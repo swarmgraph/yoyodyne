@@ -583,8 +583,8 @@ func TestAnInvocationIsMadeUnderTheAccountItWasGiven(t *testing.T) {
 		onRequest string
 		want      string
 	}{
-		{name: "the request's account", onValue: "/homes/one", onRequest: "/homes/two", want: "/homes/two"},
-		{name: "the value's account where the request names none", onValue: "/homes/one", want: "/homes/one"},
+		{name: "the request's account", onValue: "one", onRequest: "two", want: "two"},
+		{name: "the value's account where the request names none", onValue: "one", want: "one"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
@@ -595,22 +595,40 @@ func TestAnInvocationIsMadeUnderTheAccountItWasGiven(t *testing.T) {
 			if err := os.MkdirAll(filepath.Join(worktree, ".git"), 0o755); err != nil {
 				t.Fatalf("MkdirAll() error = %v", err)
 			}
-			runner := &fakeRunner{results: []execution.ProcessResult{{
+			// Each account is a home of its own, told apart by its login.
+			homes := t.TempDir()
+			for _, account := range []string{"one", "two"} {
+				writeFiles(t, filepath.Join(homes, account), map[string]string{"auth.json": "login of " + account})
+			}
+			onRequest := ""
+			if test.onRequest != "" {
+				onRequest = filepath.Join(homes, test.onRequest)
+			}
+			var login string
+			runner := &configRunner{read: func(home string) {
+				content, _ := os.ReadFile(filepath.Join(home, "auth.json"))
+				login = string(content)
+			}, fakeRunner: fakeRunner{results: []execution.ProcessResult{{
 				Status: execution.ProcessSucceeded,
 				Stdout: lines(`{"id":"0","msg":{"type":"task_complete","last_agent_message":"done"}}`),
-			}}}
-			if _, err := (Backend{Runner: runner, Clock: fixedClock{}, ConfigDir: test.onValue}).Run(context.Background(), backendapi.RunRequest{Model: "gpt-6.1-sol",
+			}}}}
+			alias := testAlias(t)
+			if _, err := (Backend{Runner: runner, Clock: fixedClock{}, ConfigDir: filepath.Join(homes, test.onValue)}).Run(context.Background(), backendapi.RunRequest{Model: "gpt-6.1-sol",
 				RunID:            testRunID,
 				Role:             domain.RoleDeveloper,
 				ScratchDirectory: testScratch,
 				WorkingDirectory: worktree,
 				Prompt:           "implement",
-				AccountConfigDir: test.onRequest,
+				AccountAlias:     alias,
+				AccountConfigDir: onRequest,
 			}); err != nil {
 				t.Fatalf("Run() error = %v", err)
 			}
-			if !hasEnvironment(runner.commands[0].Env, ProviderHomeVariable+"="+test.want) {
-				t.Fatalf("the invocation was not made in %q: %v", test.want, runner.commands[0].Env)
+			if !hasEnvironment(runner.commands[0].Env, ProviderHomeVariable+"="+testRunHome(t, alias)) {
+				t.Fatalf("the invocation was not made in the run home for %s: %v", alias, runner.commands[0].Env)
+			}
+			if login != "login of "+test.want {
+				t.Fatalf("the invocation signed in with %q, want account %s's login", login, test.want)
 			}
 			if !hasEnvironmentName(runner.commands[0].Env, "GOCACHE") {
 				t.Fatalf("the invocation carried no build cache the run may write: %v", runner.commands[0].Env)
@@ -1333,8 +1351,10 @@ func TestReadOnlyLaunchRequiresDirectory(t *testing.T) {
 func TestReadOnlyRelativeProviderHomeKeepsRepositoryResolution(t *testing.T) {
 	t.Parallel()
 	repository := t.TempDir()
+	writeFiles(t, filepath.Join(repository, "account-home"), map[string]string{"auth.json": "login"})
 	runner := &fakeRunner{errors: []error{errors.New("provider failed")}}
-	_, _ = (Backend{StateRoot: testState, Runner: runner, ConfigDir: "account-home"}).Run(context.Background(), backendapi.RunRequest{Model: "gpt-6.1-sol", RunID: testRunID, Role: domain.RoleReviewer, WorkingDirectory: repository, Prompt: "review"})
+	alias := testAlias(t)
+	_, _ = (Backend{StateRoot: testState, Runner: runner, ConfigDir: "account-home"}).Run(context.Background(), backendapi.RunRequest{Model: "gpt-6.1-sol", RunID: testRunID, Role: domain.RoleReviewer, WorkingDirectory: repository, Prompt: "review", AccountAlias: alias})
 	if len(runner.commands) != 1 {
 		t.Fatal("provider did not start")
 	}
@@ -1342,15 +1362,14 @@ func TestReadOnlyRelativeProviderHomeKeepsRepositoryResolution(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "CODEX_HOME=" + filepath.Join(canonical, "account-home")
-	found := false
-	for _, value := range runner.commands[0].Env {
-		if value == want {
-			found = true
-		}
+	// The run home's login is the relative account home's, resolved from the
+	// repository rather than from the empty directory the reviewer runs in.
+	link, err := os.Readlink(filepath.Join(testRunHome(t, alias), "auth.json"))
+	if want := filepath.Join(canonical, "account-home", "auth.json"); err != nil || link != want {
+		t.Fatalf("the run home's login links to %q, %v; want %q", link, err, want)
 	}
-	if !found {
-		t.Fatalf("provider environment lost %q", want)
+	if !hasEnvironment(runner.commands[0].Env, ProviderHomeVariable+"="+testRunHome(t, alias)) {
+		t.Fatalf("provider environment does not name the run home: %v", runner.commands[0].Env)
 	}
 }
 

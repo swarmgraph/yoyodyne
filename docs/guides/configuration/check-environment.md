@@ -234,7 +234,12 @@ trusts the worktree, to a profile of the same name given on the command line:
 a file naming `yoyodyne-developer` made a directory outside the worktree
 writable. No file written before an invocation can name its profile, so nothing
 is added to it. What those files say about `sandbox_mode` or
-`default_permissions` gives way to the profile the command line selects.
+`default_permissions` gives way to the profile the command line selects. No run
+reads the account's own `config.toml` at all, and so none is told to trust a
+worktree by it: every Codex invocation runs under a home the harness makes,
+with a settings file the harness writes
+([what a provider session is held to](../providers/what-a-provider-session-is-held-to.md#codex-skills-plugins-and-instruction-files)).
+The random ending stays as the guard for any file a run does read.
 
 | | `yoyodyne-developer` | `yoyodyne-read-only` |
 | --- | --- | --- |

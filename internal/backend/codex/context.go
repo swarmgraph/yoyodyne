@@ -6,11 +6,11 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
 	"github.com/mason-bryant/yoyodyne/internal/backend"
+	machinehome "github.com/mason-bryant/yoyodyne/internal/home"
 	"github.com/mason-bryant/yoyodyne/internal/repowrite"
 )
 
@@ -32,21 +32,15 @@ import (
 // the model from finding one another way; disabling `plugins`, `remote_plugin`,
 // and `apps` keeps plugins out. Nothing turns off the provider home's own
 // AGENTS.md — no configuration key or flag names it, and `--ignore-user-config`
-// does not reach it — so where the home has one the invocation runs under a
-// home the harness makes for it: every entry of the account's home linked in,
-// the instruction files left out. Authentication, sessions, and configuration
-// are the account's own through those links, and the made home keeps one path
-// and everything Codex writes into it from one invocation to the next, so
-// resume and the effort rule are unchanged; codex-cli 0.160.0 was seen to save auth.json through a link rather
-// than replace it, so a login refreshed during a run lands in the account's home.
-//
-// The account's config.toml can carry instruction text too, and a developer's
-// turn still reads that file. `developer_instructions` is overridden with an
-// empty value on every turn, which the same rendering showed removes it.
-// `model_instructions_file`, which replaces Codex's own base instructions, and
-// the compaction prompt keys cannot be reset from the command line — an empty
-// file path is refused — so where the account's file sets one at its top level,
-// the home the harness makes carries a copy of config.toml without those lines.
+// does not reach it — and nothing turns off everything else the account's
+// config.toml can say: MCP servers, approval and sandbox settings, profiles,
+// trusted projects, instruction keys, and whatever a later release adds. So no
+// invocation runs under the account's own home. Each runs under a home the
+// harness makes for the account under the state directory, which holds a
+// settings file the harness writes and links to the account's login and its
+// sessions, and nothing else of the account's (prepareRunHome).
+// `developer_instructions` is still overridden with an empty value on every
+// turn, for a value given any other way.
 //
 // What the project names is read by the harness and added to the prompt; see
 // internal/backend/namedcontext.go.
@@ -136,192 +130,186 @@ func resolvedPath(path string) string {
 	return filepath.Join(resolvedPath(parent), filepath.Base(path))
 }
 
-// configInstructionKeys are the top-level config.toml keys that put instruction
-// text in front of the model and cannot be reset from the command line.
-var configInstructionKeys = []string{"model_instructions_file", "experimental_compact_prompt_file", "compact_prompt"}
+// defaultAccountAlias is the account an invocation that names none runs under,
+// as config.DefaultAccountAlias names it.
+const defaultAccountAlias = "default"
 
-// withoutInstructionKeys is config.toml without the top-level lines that set an
-// instruction key, a multi-line string value included, and whether any were
-// there. Tables are left alone: a key under a table header is not the top-level
-// setting, and a profile applies only to an invocation that names it.
-func withoutInstructionKeys(content string) (string, bool) {
-	var kept []string
-	removed, skipping, closing, topLevel := false, false, "", true
-	for _, line := range strings.SplitAfter(content, "\n") {
-		if skipping {
-			if strings.Contains(line, closing) {
-				skipping = false
-			}
-			continue
-		}
-		trimmed := strings.TrimSpace(line)
-		if strings.HasPrefix(trimmed, "[") {
-			topLevel = false
-		}
-		if topLevel {
-			if key, value, found := strings.Cut(trimmed, "="); found && slices.Contains(configInstructionKeys, strings.Trim(strings.TrimSpace(key), `"'`)) {
-				removed = true
-				value = strings.TrimSpace(value)
-				for _, quote := range []string{`"""`, "'''"} {
-					if strings.HasPrefix(value, quote) && !strings.Contains(value[len(quote):], quote) {
-						skipping, closing = true, quote
-					}
-				}
-				continue
-			}
-		}
-		kept = append(kept, line)
-	}
-	return strings.Join(kept, ""), removed
-}
+// runHomeName is the folder, under the account's own folder in the state
+// directory's accounts folder, that every invocation under the account runs
+// in: <state directory>/accounts/<account>/codex-home.
+const runHomeName = "codex-home"
 
-// madeHomeName is the directory inside the account's home that an invocation
-// runs under where the account's home has to be filtered. It is never linked
-// into itself.
-const madeHomeName = ".yoyodyne-codex-home"
+// accountLinks are the only entries of the account's own Codex home a run is
+// given: the login, and the record of past sessions Codex keeps and resumes
+// from. Each is a link, so a login Codex refreshes during a run and a session
+// it writes land in the account's own home, where they always have. Nothing
+// else of the account's home is linked, its config.toml least of all.
+var accountLinks = []string{"auth.json", "sessions"}
 
-// prepareProviderHome is the provider home an invocation runs under. Where the
-// account's home holds no instruction file and its config.toml sets no
-// instruction key it is that home; otherwise it is madeHomeName inside it,
-// linking every other entry of the account's home, with a copy of config.toml
-// that leaves the instruction keys out.
-//
-// The made home has the same path for every invocation under the account and
-// is kept rather than removed, because Codex records where each session's
-// rollout file is by the path under the home it ran in, and a resume looks the
-// rollout up there: under a home with a new path each time, the next turn finds
-// the file it recorded gone and fails with "no rollout found", however the file
-// itself was kept. So each invocation brings the made home up to date instead
-// of building one: an entry the account's home has gained is linked, and the
-// config.toml copy is rewritten or put back to a link. What Codex writes through
-// a link lands in the account's home; what it creates in the made home stays
-// there for the next invocation. The sessions directory is made in the
-// account's home before linking, so the rollouts are the account's own.
-// Concurrent invocations under one account bring it up to date together, so
-// nothing here removes what another may be using.
-func prepareProviderHome(home string) (string, error) {
-	personal := false
-	for _, name := range instructionFileNames {
-		if _, err := os.Lstat(filepath.Join(home, name)); err == nil {
-			personal = true
-		} else if !errors.Is(err, os.ErrNotExist) {
-			return "", fmt.Errorf("inspect the Codex provider home: %w", err)
-		}
-	}
-	config, filtered := "", false
-	if content, err := os.ReadFile(filepath.Join(home, "config.toml")); err == nil {
-		config, filtered = withoutInstructionKeys(string(content))
-	} else if !errors.Is(err, os.ErrNotExist) {
-		return "", fmt.Errorf("read the Codex provider home's configuration: %w", err)
-	}
-	if !personal && !filtered {
-		return home, nil
-	}
-	// The account's home is resolved through its own symlinks once, because the
-	// pinned root that writes into it refuses a symlinked component, and the
-	// links name what they point at by this path.
-	home, err := filepath.EvalSymlinks(home)
-	if err != nil {
-		return "", fmt.Errorf("resolve the Codex provider home: %w", err)
-	}
-	account, err := repowrite.OpenPinnedRoot(home)
-	if err != nil {
-		return "", fmt.Errorf("open the Codex provider home: %w", err)
-	}
-	defer account.Close()
-	for _, name := range sessionDirectories {
-		if exists, err := account.Exists(name); err != nil {
-			return "", fmt.Errorf("inspect the Codex provider home: %w", err)
-		} else if !exists {
-			if err := account.MakeDirectory(name, 0o700); err != nil {
-				return "", fmt.Errorf("make %s in the Codex provider home: %w", name, err)
-			}
-		}
-	}
-	if err := account.MakeDirectory(madeHomeName, 0o700); err != nil {
-		return "", fmt.Errorf("make the Codex provider home for harness invocations: %w", err)
-	}
-	made, err := account.OpenDirectory(madeHomeName)
-	if err != nil {
-		return "", fmt.Errorf("open the Codex provider home for harness invocations: %w", err)
-	}
-	defer made.Close()
-	entries, err := os.ReadDir(home)
-	if err != nil {
-		return "", fmt.Errorf("read the Codex provider home: %w", err)
-	}
-	names := make([]string, 0, len(entries))
-	for _, entry := range entries {
-		names = append(names, entry.Name())
-	}
-	if err := linkEntries(made, home, names, config, filtered); err != nil {
-		return "", err
-	}
-	return filepath.Join(home, madeHomeName), nil
-}
+// runSettingsHeader opens the settings file the harness writes for a run.
+const runSettingsHeader = "# Written by Yoyodyne for every Codex run under this account, from the\n" +
+	"# project's configuration. The account's own config.toml is never read;\n" +
+	"# the model, sandbox, and approval settings are given on each run's command line.\n"
 
-// linkEntries brings the made home up to date with the entries names lists
-// from the account's home. Codex writes short-lived files into its home while
-// it runs, so an entry listed a moment ago may be gone by the time it is
-// linked: such an entry is skipped rather than linked, since a link to nothing
-// would stay in the made home after the file it named had gone, and nothing is
-// lost by it, because the next invocation links whatever is there then.
-func linkEntries(made *repowrite.PinnedRoot, home string, names []string, config string, filtered bool) error {
-	for _, name := range names {
-		if name == madeHomeName || isPersonalInstructionFile(name) {
-			continue
-		}
-		if name == "config.toml" && filtered {
-			if err := made.WriteFile("config.toml", []byte(config), 0o600, false); err != nil {
-				return fmt.Errorf("write the Codex provider home's configuration: %w", err)
-			}
-			continue
-		}
-		target := filepath.Join(home, name)
-		if _, err := os.Lstat(target); errors.Is(err, fs.ErrNotExist) {
-			continue
-		} else if err != nil {
-			return fmt.Errorf("inspect %s in the Codex provider home: %w", name, err)
-		}
-		if err := linkInto(made, target, name); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// linkInto links name in the made home to target unless the made home already
-// has it. An earlier invocation's filtered config.toml copy is the one entry
-// put back to a link, once the account's file no longer needs filtering;
-// anything else already there, Codex's own file or a link, is left as it is.
-func linkInto(made *repowrite.PinnedRoot, target, name string) error {
-	info, err := made.Lstat(name)
-	if err == nil && name == "config.toml" && info.Mode().IsRegular() {
-		if err := made.Remove(name); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return fmt.Errorf("replace the Codex provider home's configuration: %w", err)
-		}
-	} else if err == nil {
+// endpointSettings are the settings, one TOML assignment each, that say how
+// a run reaches its model: none for Codex's own service, and for a service
+// the project declares, that service under the harness's own key. They go in
+// the settings file a run's home carries, and on the command line of a
+// read-only role, which reads no settings file at all.
+func endpointSettings(provider *backend.CodexModelProvider) []string {
+	if provider == nil {
 		return nil
-	} else if !errors.Is(err, fs.ErrNotExist) {
-		return fmt.Errorf("inspect %s in the Codex provider home: %w", name, err)
 	}
-	if err := made.Symlink(target, name); err != nil && !errors.Is(err, fs.ErrExist) {
-		return fmt.Errorf("link %s into the Codex provider home: %w", name, err)
+	table := "name=" + tomlString(provider.Name) + ",base_url=" + tomlString(provider.BaseURL)
+	if provider.WireAPI != "" {
+		table += ",wire_api=" + tomlString(provider.WireAPI)
+	}
+	if provider.RequiresOpenAIAuth {
+		table += ",requires_openai_auth=true"
+	}
+	return []string{
+		"model_provider=" + tomlString(backend.CodexModelProviderID),
+		"model_providers={" + backend.CodexModelProviderID + "={" + table + "}}",
+	}
+}
+
+// runSettings is the whole of the settings file a run's home carries.
+func runSettings(provider *backend.CodexModelProvider) []byte {
+	content := runSettingsHeader
+	for _, setting := range endpointSettings(provider) {
+		content += setting + "\n"
+	}
+	return []byte(content)
+}
+
+// runHomeStateRoot is the state directory a run's home is made in: the one
+// the run's scratch folder sits in, which is the state directory every
+// developer is cut in, or the one the backend was given.
+func runHomeStateRoot(request backend.RunRequest, stateRoot string) string {
+	if scratch := strings.TrimSpace(request.ScratchDirectory); scratch != "" {
+		return filepath.Dir(filepath.Dir(scratch))
+	}
+	return strings.TrimSpace(stateRoot)
+}
+
+// prepareRunHome is the provider home an invocation runs under:
+// <state directory>/accounts/<alias>/codex-home, made by the harness and kept.
+//
+// It holds the settings file the harness writes (runSettings) and links to the
+// account's login and sessions (accountLinks), and nothing else the harness
+// puts there. So no setting the person keeps in their own config.toml — an MCP
+// server, an approval or sandbox setting, a profile, a trusted project, an
+// instruction file key — reaches a run, and no instruction file in the
+// account's home does either. A list of what to keep fails closed where a list
+// of what to remove, which this replaces, failed open with every Codex release
+// (docs/designs/provider-adapters-and-endpoints.md).
+//
+// Nothing is written under the account's own home: a link is made only to an
+// entry it already has, and an account with no sessions folder leaves the run
+// home to keep its own. The home keeps one path for every invocation under the
+// account and is never removed, because Codex records where each session's
+// rollout file is by its path under the home it ran in and a resume looks it up
+// there. What Codex creates in it beside the links, such as the databases that
+// index its sessions, stays for the next invocation. Concurrent invocations
+// under one account bring it up to date together, so nothing here removes what
+// another may be using, apart from a link that names somewhere else.
+func prepareRunHome(stateRoot, alias, account string, provider *backend.CodexModelProvider) (string, error) {
+	if stateRoot == "" {
+		return "", errors.New("the Codex run has no state directory to make its provider home in, so it is not started")
+	}
+	alias = strings.TrimSpace(alias)
+	if alias == "" {
+		alias = defaultAccountAlias
+	}
+	if alias == "." || alias == ".." || strings.ContainsAny(alias, `/\`) {
+		return "", fmt.Errorf("the account alias %q cannot name a folder for its Codex home", alias)
+	}
+	// The state directory is resolved through its own symlinks once, because
+	// the pinned root that writes into it refuses a symlinked component.
+	resolvedState, err := filepath.EvalSymlinks(stateRoot)
+	if err != nil {
+		return "", fmt.Errorf("resolve the state directory for the Codex home: %w", err)
+	}
+	account = resolvedPath(account)
+	state, err := repowrite.OpenPinnedRoot(resolvedState)
+	if err != nil {
+		return "", fmt.Errorf("open the state directory for the Codex home: %w", err)
+	}
+	defer state.Close()
+	home := state
+	for _, name := range []string{machinehome.AccountsDirectoryName, alias, runHomeName} {
+		if err := home.MakeDirectory(name, 0o700); err != nil {
+			return "", fmt.Errorf("make the Codex home for account %s: %w", alias, err)
+		}
+		next, err := home.OpenDirectory(name)
+		if err != nil {
+			return "", fmt.Errorf("open the Codex home for account %s: %w", alias, err)
+		}
+		if home != state {
+			defer home.Close()
+		}
+		home = next
+	}
+	defer home.Close()
+	path := filepath.Join(resolvedState, machinehome.AccountsDirectoryName, alias, runHomeName)
+	// An account whose own home is the run home, or inside it, would have the
+	// harness's settings written over its own and its entries linked into
+	// themselves.
+	if within(account, path) {
+		return "", fmt.Errorf("the Codex home %s for account %s holds the account's own home %s; give the account a home outside it", path, alias, account)
+	}
+	settings := runSettings(provider)
+	if current, err := home.ReadFile("config.toml"); err != nil || string(current) != string(settings) {
+		if err := home.WriteFile("config.toml", settings, 0o600, false); err != nil {
+			return "", fmt.Errorf("write the Codex home's settings: %w", err)
+		}
+	}
+	for _, name := range accountLinks {
+		if err := linkAccountEntry(home, account, name); err != nil {
+			return "", err
+		}
+	}
+	return path, nil
+}
+
+// linkAccountEntry links name in the run's home to the account's entry of that
+// name, where the account has one. A link the run home already has to that
+// entry is left; one naming somewhere else, such as an earlier account home
+// for the same alias, is replaced. Anything else already there — the run
+// home's own sessions folder made while the account had none — is left as it
+// is. An entry the account does not have is skipped rather than linked, since
+// a link to nothing would stay after the account gained the entry elsewhere.
+func linkAccountEntry(home *repowrite.PinnedRoot, account, name string) error {
+	target := filepath.Join(account, name)
+	if _, err := os.Lstat(target); errors.Is(err, fs.ErrNotExist) {
+		return nil
+	} else if err != nil {
+		return fmt.Errorf("inspect %s in the Codex account's home: %w", name, err)
+	}
+	info, err := home.Lstat(name)
+	switch {
+	case err == nil && info.Mode()&fs.ModeSymlink == 0:
+		return nil
+	case err == nil:
+		if existing, err := os.Readlink(filepath.Join(home.Path(), name)); err == nil && existing == target {
+			return nil
+		}
+		if err := home.Remove(name); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("replace the link to %s in the Codex home: %w", name, err)
+		}
+	case !errors.Is(err, fs.ErrNotExist):
+		return fmt.Errorf("inspect %s in the Codex home: %w", name, err)
+	}
+	if err := home.Symlink(target, name); err != nil && !errors.Is(err, fs.ErrExist) {
+		return fmt.Errorf("link %s into the Codex home: %w", name, err)
 	}
 	return nil
 }
 
-// sessionDirectories are the directories of a provider home Codex writes a
-// session into.
-var sessionDirectories = []string{"sessions"}
-
-func isPersonalInstructionFile(name string) bool {
-	for _, personal := range instructionFileNames {
-		if name == personal {
-			return true
-		}
-	}
-	return false
+// within reports whether path is dir or inside it.
+func within(path, dir string) bool {
+	relative, err := filepath.Rel(filepath.Clean(dir), filepath.Clean(path))
+	return err == nil && relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator))
 }
 
 // withProviderHome is environment with the provider home set to home, replacing

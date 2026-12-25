@@ -82,3 +82,40 @@ func TestAProjectNamesTheSkillsAndInstructionFilesItsClaudeCodeRolesAreGiven(t *
 		}
 	}
 }
+
+// A project says how its Codex runs reach their model where that is not
+// Codex's own service, since nothing in the account's own Codex settings
+// reaches a run; a service it cannot be sent to is refused, naming the key,
+// and the Claude Code section has no such key.
+func TestAProjectDeclaresTheModelServiceItsCodexRunsAreSentTo(t *testing.T) {
+	t.Parallel()
+
+	cfg, err := Decode(strings.NewReader(validBootstrapConfig + `codex:
+  instructions:
+    - path: docs/agent-notes.md
+  model_provider:
+    name: Team proxy
+    base_url: https://proxy.example/v1
+    wire_api: responses
+    requires_openai_auth: true
+`))
+	if err != nil {
+		t.Fatalf("Decode() error = %v", err)
+	}
+	want := backend.CodexModelProvider{Name: "Team proxy", BaseURL: "https://proxy.example/v1", WireAPI: "responses", RequiresOpenAIAuth: true}
+	if cfg.Codex.ModelProvider == nil || *cfg.Codex.ModelProvider != want || len(cfg.Codex.Instructions) != 1 {
+		t.Fatalf("codex = %+v, want the model service %+v beside the instruction file", cfg.Codex, want)
+	}
+	for name, section := range map[string]string{
+		"no name":           "codex:\n  model_provider:\n    base_url: https://proxy.example/v1\n",
+		"no address":        "codex:\n  model_provider:\n    name: proxy\n",
+		"not http":          "codex:\n  model_provider:\n    name: proxy\n    base_url: file:///etc/passwd\n",
+		"an unknown wire":   "codex:\n  model_provider:\n    name: proxy\n    base_url: https://proxy.example/v1\n    wire_api: grpc\n",
+		"a credential name": "codex:\n  model_provider:\n    name: proxy\n    base_url: https://proxy.example/v1\n    env_key: PROXY_KEY\n",
+		"on claude code":    "claude_code:\n  model_provider:\n    name: proxy\n    base_url: https://proxy.example/v1\n",
+	} {
+		if _, err := Decode(strings.NewReader(validBootstrapConfig + section)); err == nil {
+			t.Fatalf("%s: accepted", name)
+		}
+	}
+}

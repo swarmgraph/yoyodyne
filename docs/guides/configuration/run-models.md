@@ -106,8 +106,9 @@ accepted only for developer and reviewer run endpoint resolution. The alternate
 retains the existing `enabled`, `provider`, `model` and `account` keys and also accepts
 `effort`. For these run endpoint pairs, inherited effort is validated separately
 on each endpoint; an explicit `effort: ""` passes no effort, so that endpoint's
-provider uses its own configured level (for Codex, the Codex configuration; for
-Claude Code, its own resolution).
+provider uses its own default level (for Codex, its built-in level for the
+model, since no run reads the account's Codex configuration; for Claude Code,
+its own resolution).
 An incompatible inherited level is refused rather than silently dropped, and a
 reviewer alternate must support the reviewer's read-only access. Disabled
 reviewer alternates are validated too.

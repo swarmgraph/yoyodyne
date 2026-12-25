@@ -72,6 +72,23 @@ func (r *homeRunner) Run(ctx context.Context, command execution.Command, observe
 	return r.fakeRunner.Run(ctx, command, observer)
 }
 
+// testAlias is an account name of the test's own, so tests running together
+// under the one test state directory do not share a run home.
+func testAlias(t *testing.T) string {
+	return strings.NewReplacer("/", "-", " ", "-").Replace(t.Name())
+}
+
+// testRunHome is where an invocation under alias runs in the tests' state
+// directory.
+func testRunHome(t *testing.T, alias string) string {
+	t.Helper()
+	state, err := filepath.EvalSymlinks(testState)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return filepath.Join(state, "accounts", alias, runHomeName)
+}
+
 func completedTurn() []execution.ProcessResult {
 	return []execution.ProcessResult{{Status: execution.ProcessSucceeded, Stdout: lines(
 		`{"type":"thread.started","thread_id":"session-1"}`,
@@ -88,7 +105,7 @@ func TestNoPersonalSkillPluginOrInstructionFileReachesAnyRoleFreshOrResumed(t *t
 			runner := &homeRunner{fakeRunner: fakeRunner{results: completedTurn()}}
 			result, err := (Backend{Runner: runner, ConfigDir: home}).Run(context.Background(), backend.RunRequest{
 				RunID: testRunID, Role: role, ScratchDirectory: testScratch, WorkingDirectory: worktree, RepositoryRoot: repository,
-				Prompt: "do the work", SystemPrompt: "the role's contract", Model: "gpt-6-astra", SessionID: session,
+				Prompt: "do the work", SystemPrompt: "the role's contract", Model: "gpt-6-astra", SessionID: session, AccountAlias: testAlias(t),
 			})
 			if err != nil {
 				t.Fatalf("%s, session %q: %v", role, session, err)
@@ -132,8 +149,8 @@ func TestNoPersonalSkillPluginOrInstructionFileReachesAnyRoleFreshOrResumed(t *t
 			if runner.auth[0] != `{"auth_mode":"chatgpt"}` {
 				t.Fatalf("%s, session %q: the account's authentication was not reachable: %q", role, session, runner.auth[0])
 			}
-			if resolved, _ := filepath.EvalSymlinks(home); runner.homes[0] != filepath.Join(resolved, madeHomeName) {
-				t.Fatalf("%s, session %q: ran under %q, want the made home inside the account's", role, session, runner.homes[0])
+			if want := testRunHome(t, testAlias(t)); runner.homes[0] != want {
+				t.Fatalf("%s, session %q: ran under %q, want the account's run home %q", role, session, runner.homes[0], want)
 			}
 			for _, marker := range []string{"PERSONAL_SKILL_MARKER", "PERSONAL_AGENTS_MARKER", "PERSONAL_OVERRIDE_MARKER"} {
 				if strings.Contains(runner.prompts[0], marker) {
@@ -148,30 +165,6 @@ func TestNoPersonalSkillPluginOrInstructionFileReachesAnyRoleFreshOrResumed(t *t
 				t.Fatalf("the account's instruction file was removed: %v", err)
 			}
 		}
-	}
-}
-
-func TestAHomeWithNoInstructionFileIsUsedAsItIs(t *testing.T) {
-	t.Parallel()
-	home := personalHome(t)
-	for _, name := range instructionFileNames {
-		if err := os.Remove(filepath.Join(home, name)); err != nil {
-			t.Fatal(err)
-		}
-	}
-	repository, worktree := sandboxRepository(t, true)
-	runner := &homeRunner{fakeRunner: fakeRunner{results: completedTurn()}}
-	if _, err := (Backend{Runner: runner, ConfigDir: home}).Run(context.Background(), backend.RunRequest{
-		RunID: testRunID, Role: domain.RoleDeveloper, ScratchDirectory: testScratch, WorkingDirectory: worktree, RepositoryRoot: repository,
-		Prompt: "do the work", Model: "gpt-6-astra",
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if runner.homes[0] != home {
-		t.Fatalf("home = %q, want the account's own %q", runner.homes[0], home)
-	}
-	if strings.Contains(runner.prompts[0], "PERSONAL_SKILL_MARKER") {
-		t.Fatal("the prompt carries the personal skill")
 	}
 }
 
@@ -317,46 +310,6 @@ func TestAnUnanchoredNamedPathIsNeverReadFromTheRepositoryAReviewerInspects(t *t
 	}
 }
 
-// Instruction text the account's config.toml carries is kept out of every role
-// too: developer_instructions is emptied on the command line, and the keys the
-// command line cannot reset are left out of the configuration the made home
-// carries, while everything else in it stays.
-func TestInstructionKeysInTheAccountsConfigurationAreKeptOut(t *testing.T) {
-	t.Parallel()
-	home := filepath.Join(t.TempDir(), "codex-home")
-	writeFiles(t, home, map[string]string{
-		"auth.json": `{"auth_mode":"chatgpt"}`,
-		"config.toml": "model_reasoning_effort = \"high\"\n" +
-			"developer_instructions = \"PERSONAL_DEVELOPER_MARKER\"\n" +
-			"model_instructions_file = \"/elsewhere/model.md\"\n" +
-			"compact_prompt = \"\"\"\nPERSONAL_COMPACT_MARKER\n\"\"\"\n" +
-			"[profiles.mine]\nmodel_instructions_file = \"/elsewhere/profile.md\"\n",
-	})
-	repository, worktree := sandboxRepository(t, true)
-	var config string
-	runner := &configRunner{read: func(home string) {
-		content, _ := os.ReadFile(filepath.Join(home, "config.toml"))
-		config = string(content)
-	}, fakeRunner: fakeRunner{results: completedTurn()}}
-	if _, err := (Backend{Runner: runner, ConfigDir: home}).Run(context.Background(), backend.RunRequest{
-		RunID: testRunID, Role: domain.RoleDeveloper, ScratchDirectory: testScratch, WorkingDirectory: worktree, RepositoryRoot: repository,
-		Prompt: "work", Model: "gpt-6-astra",
-	}); err != nil {
-		t.Fatal(err)
-	}
-	args := runner.commands[0].Args
-	if index := slices.Index(args, `developer_instructions=""`); index < 1 || args[index-1] != "--config" {
-		t.Fatalf("developer_instructions is not emptied: %v", args)
-	}
-	want := "model_reasoning_effort = \"high\"\ndeveloper_instructions = \"PERSONAL_DEVELOPER_MARKER\"\n[profiles.mine]\nmodel_instructions_file = \"/elsewhere/profile.md\"\n"
-	if config != want {
-		t.Fatalf("the made home's config.toml =\n%s\nwant\n%s", config, want)
-	}
-	if content, _ := os.ReadFile(filepath.Join(home, "config.toml")); !strings.Contains(string(content), "model_instructions_file = \"/elsewhere/model.md\"") {
-		t.Fatal("the account's own config.toml was changed")
-	}
-}
-
 // configRunner hands the provider home the invocation was given to read while
 // the invocation is running.
 type configRunner struct {
@@ -483,11 +436,12 @@ func (r *rolloutRunner) Run(ctx context.Context, command execution.Command, obse
 	return r.fakeRunner.Run(ctx, command, observer)
 }
 
-// A home the harness makes for an invocation keeps its path and what Codex
-// wrote into it: on an account home with no sessions directory yet, the next
-// turn resumes the session a first turn started natively, rather than failing
-// to find the rollout the first turn recorded under its home.
-func TestTheNextTurnResumesTheSessionAFirstTurnStartedUnderAMadeHome(t *testing.T) {
+// The home the harness makes for an invocation keeps its path and what Codex
+// wrote into it, so the next turn resumes the session a first turn started
+// natively rather than failing to find the rollout the first turn recorded
+// under its home. An account with a sessions directory keeps the rollout in it;
+// one without has nothing made in its home, and the run home keeps its own.
+func TestTheNextTurnResumesTheSessionAFirstTurnStartedUnderTheRunHome(t *testing.T) {
 	t.Parallel()
 	for name, files := range map[string]map[string]string{
 		"an instruction file": {
@@ -498,6 +452,10 @@ func TestTheNextTurnResumesTheSessionAFirstTurnStartedUnderAMadeHome(t *testing.
 			"config.toml": "model_instructions_file = \"/elsewhere/model.md\"\n",
 			"auth.json":   `{"auth_mode":"chatgpt"}`,
 		},
+		"a sessions directory": {
+			"auth.json":           `{"auth_mode":"chatgpt"}`,
+			"sessions/2026/.keep": "",
+		},
 	} {
 		for _, role := range []domain.AgentRole{domain.RoleDeveloper, domain.RoleReviewer} {
 			home := filepath.Join(t.TempDir(), "codex-home")
@@ -507,7 +465,7 @@ func TestTheNextTurnResumesTheSessionAFirstTurnStartedUnderAMadeHome(t *testing.
 			provider := Backend{Runner: runner, ConfigDir: home}
 			request := backend.RunRequest{
 				RunID: testRunID, Role: role, ScratchDirectory: testScratch, WorkingDirectory: worktree, RepositoryRoot: repository,
-				Prompt: "first turn", Model: "gpt-6-astra",
+				Prompt: "first turn", Model: "gpt-6-astra", AccountAlias: testAlias(t) + "-" + strings.ReplaceAll(name, " ", "-") + "-" + string(role),
 			}
 			first, err := provider.Run(context.Background(), request)
 			if err != nil || first.SessionID != "session-1" {
@@ -527,58 +485,21 @@ func TestTheNextTurnResumesTheSessionAFirstTurnStartedUnderAMadeHome(t *testing.
 			if _, err := os.Lstat(filepath.Join(runner.homes[0], "AGENTS.md")); !os.IsNotExist(err) {
 				t.Fatalf("%s, %s: the made home holds the instruction file: %v", name, role, err)
 			}
-			// The rollout is the account's own, in its sessions directory.
-			info, err := os.Lstat(filepath.Join(home, "sessions", "2026", "10", "17", "rollout-session-1.jsonl"))
+			// The rollout is the account's own where it has a sessions
+			// directory, and the run home's otherwise.
+			keeper := runner.homes[0]
+			if _, hasSessions := files["sessions/2026/.keep"]; hasSessions {
+				keeper = home
+			} else if _, err := os.Lstat(filepath.Join(home, "sessions")); !os.IsNotExist(err) {
+				t.Fatalf("%s, %s: a sessions directory was made in the account's home: %v", name, role, err)
+			}
+			info, err := os.Lstat(filepath.Join(keeper, "sessions", "2026", "10", "17", "rollout-session-1.jsonl"))
 			if err != nil || !info.Mode().IsRegular() {
-				t.Fatalf("%s, %s: the rollout is not in the account's home: %v", name, role, err)
+				t.Fatalf("%s, %s: the rollout is not in %s: %v", name, role, keeper, err)
 			}
 			if content, _ := os.ReadFile(filepath.Join(home, "config.toml")); files["config.toml"] != "" && string(content) != files["config.toml"] {
 				t.Fatalf("%s, %s: the account's config.toml was changed to %q", name, role, content)
 			}
-		}
-	}
-}
-
-// Each invocation brings the made home up to date with the account's: an entry
-// the account has gained is linked, the configuration copy goes back to a link
-// once the account's file needs no filtering, and what Codex created in the
-// made home is left there.
-func TestTheMadeHomeIsBroughtUpToDateAndKept(t *testing.T) {
-	t.Parallel()
-	home := filepath.Join(t.TempDir(), "codex-home")
-	writeFiles(t, home, map[string]string{
-		"AGENTS.md":   "PERSONAL\n",
-		"auth.json":   "login\n",
-		"config.toml": "compact_prompt = \"mine\"\nmodel = \"x\"\n",
-	})
-	made, err := prepareProviderHome(home)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if info, err := os.Lstat(filepath.Join(home, "sessions")); err != nil || !info.IsDir() {
-		t.Fatalf("the account's home was given no sessions directory: %v", err)
-	}
-	if content, _ := os.ReadFile(filepath.Join(made, "config.toml")); string(content) != "model = \"x\"\n" {
-		t.Fatalf("the made home's config.toml = %q", content)
-	}
-	writeFiles(t, made, map[string]string{"state_5.sqlite": "codex's own\n"})
-	writeFiles(t, home, map[string]string{"models_cache.json": "new\n", "config.toml": "model = \"y\"\n"})
-	again, err := prepareProviderHome(home)
-	if err != nil || again != made {
-		t.Fatalf("second home = %q, %v; want %q", again, err, made)
-	}
-	for name, want := range map[string]string{"models_cache.json": "new\n", "config.toml": "model = \"y\"\n", "auth.json": "login\n", "state_5.sqlite": "codex's own\n"} {
-		content, err := os.ReadFile(filepath.Join(made, name))
-		if err != nil || string(content) != want {
-			t.Fatalf("%s = %q, %v; want %q", name, content, err, want)
-		}
-	}
-	if info, _ := os.Lstat(filepath.Join(made, "config.toml")); info.Mode()&os.ModeSymlink == 0 {
-		t.Fatal("config.toml was not put back to a link")
-	}
-	for _, name := range []string{"AGENTS.md", madeHomeName} {
-		if _, err := os.Lstat(filepath.Join(made, name)); !os.IsNotExist(err) {
-			t.Fatalf("the made home holds %s: %v", name, err)
 		}
 	}
 }
