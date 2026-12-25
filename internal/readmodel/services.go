@@ -425,6 +425,9 @@ func (s Standing) RenderServices() string {
 			rendered.WriteString("\n")
 		}
 	}
+	if kept, ok := services.KeptLanding(s.ObservedAt); ok {
+		rendered.WriteString("  rebuild: " + kept + "\n")
+	}
 	if services.Recorded && !record.StartedAt.IsZero() {
 		// Said so that after a restart the operator can see whether the product
 		// came back by itself, and when.
@@ -560,6 +563,17 @@ func (m SchedulerMove) Waits() string {
 		return said
 	}
 	return said + "; it is to be on the newer build by " + localMoment(m.By) + ", and has not missed its move before then"
+}
+
+// KeptLanding is the newest landing the supervisor's rebuilder keeps unbuilt,
+// since when and why, in one line (runstate.KeptLanding.Says), and false where
+// it keeps none or no supervisor is running to keep one: a record a stopped
+// supervisor left says what it kept then, not what waits now.
+func (s *Services) KeptLanding(now time.Time) (string, bool) {
+	if s == nil || !s.Recorded || !s.SupervisorRunning || s.Record.KeptLanding == nil {
+		return "", false
+	}
+	return s.Record.KeptLanding.Says(now), true
 }
 
 // SupervisorBehind is the supervisor itself on a build other than the newest

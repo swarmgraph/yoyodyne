@@ -348,3 +348,97 @@ func TestALandingIsKeptWhenTheDayCannotBeRead(t *testing.T) {
 		t.Error("an unreadable day was not said as a failed look")
 	}
 }
+
+// While a landing is kept unbuilt the rebuilder says which landing, since
+// when and why, for each of the three reasons one is kept: a moment with no
+// developer run going, midnight, and a day that could not be read. A newer
+// landing joins the one kept without starting the wait again, its standing is
+// the line the supervisor's record carries, and a build ends the keeping.
+func TestAKeptLandingSaysWhichLandingSinceWhenAndWhy(t *testing.T) {
+	t.Parallel()
+
+	start := time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC)
+	for _, each := range []struct {
+		name    string
+		counted int
+		held    time.Duration
+		unread  bool
+		wait    runstate.BuildWait
+		says    string
+		failed  bool
+	}{
+		{name: "a run is going", counted: 1, held: 22 * time.Minute, wait: runstate.BuildWaitsForNoRun,
+			says: "it waits for a moment when no developer run is going, because 1 developer run is going and a move that stops one is allowed 20 minutes; today's moves onto a new build have held work back for 22 of 30 minutes"},
+		{name: "the day is spent", counted: 0, held: 27 * time.Minute, wait: runstate.BuildWaitsForTheNextDay,
+			says: "it waits until midnight, because today's moves onto a new build have held work back for 27 of 30 minutes"},
+		{name: "the day cannot be read", unread: true, wait: runstate.BuildWaitsForTheDayToBeRead,
+			says: "it waits for the next check, because whether a move now would stop a developer run, or how long today's moves have held work back, could not be read: permission denied", failed: true},
+	} {
+		t.Run(each.name, func(t *testing.T) {
+			t.Parallel()
+			built := "aaaa"
+			checkout := &fakeCheckout{branch: "main", tip: "bbbb", changed: "internal/cli/product.go\n"}
+			counted, held := each.counted, each.held
+			rebuilder := newRebuilder(t, checkout, &built)
+			rebuilder.Day = fixedDay(&counted, &held)
+			if each.unread {
+				rebuilder.Day = func(time.Time) (runstate.BuildMoveDay, error) { return runstate.BuildMoveDay{}, os.ErrPermission }
+			}
+			if rebuilder.KeptLanding() != nil {
+				t.Fatal("a rebuilder that has not looked keeps a landing")
+			}
+			rebuilder.Look(context.Background(), start)
+			checkout.tip = "cccc"
+			rebuilder.Look(context.Background(), start.Add(time.Minute))
+			kept := rebuilder.KeptLanding()
+			if kept == nil {
+				t.Fatal("no landing is kept")
+			}
+			if kept.Branch != "main" || kept.Landing != "cccc" || !kept.Since.Equal(start) || kept.Wait != each.wait {
+				t.Fatalf("kept = %+v, want the newest landing cccc on main, kept since %s, waiting %q", kept, start, each.wait)
+			}
+			if !strings.Contains(kept.Why, each.says) {
+				t.Errorf("why = %q, want %q in it", kept.Why, each.says)
+			}
+			line := kept.Says(start.Add(12 * time.Minute))
+			for _, want := range []string{"the newest landing on main, cccc, is kept unbuilt since " + runstate.LocalStamp(start) + ", 12 minutes ago: ", each.says} {
+				if !strings.Contains(line, want) {
+					t.Errorf("line = %q, want %q in it", line, want)
+				}
+			}
+			if standing, failed := rebuilder.Standing(); standing != kept.Says(time.Time{}) || failed != each.failed {
+				t.Errorf("standing = %q (failed %v), want %q (failed %v)", standing, failed, kept.Says(time.Time{}), each.failed)
+			}
+
+			counted, held = 0, 0
+			rebuilder.Day = fixedDay(&counted, &held)
+			rebuilder.Look(context.Background(), start.Add(2*time.Minute))
+			if len(checkout.builds) != 1 || rebuilder.KeptLanding() != nil {
+				t.Fatalf("built %d times and kept %+v once the day allowed it, want one build and nothing kept", len(checkout.builds), rebuilder.KeptLanding())
+			}
+		})
+	}
+}
+
+// The supervisor carries the landing its rebuilder keeps on its record, which
+// is what `yoyo status` and the factory health check read.
+func TestTheSupervisorRecordsTheLandingItsRebuilderKeeps(t *testing.T) {
+	t.Parallel()
+
+	built := "aaaa"
+	checkout := &fakeCheckout{branch: "main", tip: "bbbb", changed: "go.mod\n"}
+	clock := &clock{now: time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC)}
+	store := newStore(t)
+	supervisor := newSupervisor(t, store, clock, &fakeChild{name: config.ServiceScheduler})
+	counted, held := 1, 22*time.Minute
+	rebuilder := newRebuilder(t, checkout, &built)
+	rebuilder.Day = fixedDay(&counted, &held)
+	supervisor.Residents = []Resident{rebuilder}
+	supervisor.Tick(context.Background())
+	clock.advance(time.Second)
+	supervisor.Tick(context.Background())
+	kept := loaded(t, store).KeptLanding
+	if kept == nil || kept.Landing != "bbbb" || kept.Wait != runstate.BuildWaitsForNoRun {
+		t.Fatalf("recorded kept landing = %+v, want bbbb kept for a moment with no run going", kept)
+	}
+}
