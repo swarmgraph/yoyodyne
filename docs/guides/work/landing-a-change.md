@@ -475,7 +475,10 @@ What can happen to a queued change instead:
 - **A check fails on the candidate and on the target too.** The failure is the
   target's: the item a red landing files for that check is found or filed, the
   change is charged nothing, and it waits for the target to move while the
-  changes behind it — the fix among them — go ahead.
+  changes behind it — the fix among them — go ahead. A required check GitHub
+  runs counts as failing on the target too only where none of its failing
+  tests is in a directory the change touches; one that is makes the failure the
+  change's, and it is handed back in that pass.
 - **The change will not merge onto the target.** Each time the target moves, the
   queue tries merging every waiting change onto it, without running any check,
   so this is found as soon as the queue sees the target move rather than when

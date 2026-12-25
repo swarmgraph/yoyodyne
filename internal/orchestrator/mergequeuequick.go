@@ -522,7 +522,21 @@ func forgeFailure(failure MergeQueueFailure, generation runstate.MergeQueueGener
 	check := failed[0]
 	failure.Check = check
 	result, read := evidence.ResultAtBase(check)
+	// A failing test in a directory the change touches is the change's,
+	// whatever the check did at the base: the target failing the same check in
+	// some other test does not explain it, and waiting for the target to move
+	// would keep the entry first in the order on every pass.
+	touched := evidence.FailureTouchesChange(check)
 	switch {
+	case touched && result != string(publish.CheckPassed):
+		failure.Reason = fmt.Sprintf("the forge's required check %s failed on generation %d's candidate %s, %s at %s with %s merged onto it, in a test in a directory the change touches, so the failure is the change's whatever the check did at that base",
+			check, generation.Number, generation.Candidate, generation.TargetBranch, generation.TargetBase, strings.Join(generation.Heads, ", "))
+		if read {
+			failure.Reason += fmt.Sprintf(" (it ended %s there)", result)
+		}
+		failure.FailedCheck = evidence.FailureOf(check)
+		failure.Reason += ". " + strings.TrimSuffix(failure.FailedCheck.DescribeTests(), ".")
+		return defect(failure, generation, suspected), true
 	case !read:
 		failure.Class = runstate.MergeQueueUnreadableEvidence
 		failure.Reason = fmt.Sprintf("the forge's required check %s failed on generation %d's candidate %s, and whether it passes at the candidate's base %s is not known yet; nothing is charged until it is",
@@ -530,7 +544,7 @@ func forgeFailure(failure MergeQueueFailure, generation runstate.MergeQueueGener
 		return failure, true
 	case result == string(publish.CheckFailed):
 		failure.Class = runstate.MergeQueueTargetFailure
-		failure.Reason = fmt.Sprintf("the forge's required check %s fails on generation %d's candidate and on %s at its base %s too, so the failure is the target's; the entry waits on the target moving, and nothing is charged for it",
+		failure.Reason = fmt.Sprintf("the forge's required check %s fails on generation %d's candidate and on %s at its base %s too, so the failure is the target's; the entry steps aside for the entries behind it until the target moves, and nothing is charged for it",
 			check, generation.Number, generation.TargetBranch, generation.TargetBase)
 		return failure, true
 	case result != string(publish.CheckPassed):

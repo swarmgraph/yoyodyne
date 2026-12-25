@@ -876,12 +876,17 @@ func placeByCandidate(read *QueueEntryStanding, generations []runstate.MergeQueu
 	case latest.Invalidated != nil:
 		read.Why = fmt.Sprintf("candidate %d stopped being one that could land (%s); it is built again on the target as it stands", latest.Number, splitInvalidationWords(latest))
 	case latest.WaitsOnTarget():
-		base := latest.BaseCheck
 		read.State = QueueEntryTargetRed
-		read.Why = fmt.Sprintf("%s fails on %s at %s as well as on candidate %d, so it waits on the target being made to pass it", base.Command, latest.TargetBranch, shortened(latest.TargetBase), latest.Number)
-		if base.RedItem != "" {
-			read.Why += " (" + base.RedItem + ")"
+		// The check is a local one its base check failed, or else the forge's
+		// required check that failed at the base as well.
+		if base := latest.BaseCheck; base.Settled() && !base.Passed {
+			read.Why = fmt.Sprintf("%s fails on %s at %s as well as on candidate %d, so it waits on the target being made to pass it", base.Command, latest.TargetBranch, shortened(latest.TargetBase), latest.Number)
+			if base.RedItem != "" {
+				read.Why += " (" + base.RedItem + ")"
+			}
+			break
 		}
+		read.Why = fmt.Sprintf("GitHub's required check %s fails on %s at %s as well as on candidate %d, in no test the change touches, so it waits on the target being made to pass it", latest.CIChecks.FailedOnForge()[0], latest.TargetBranch, shortened(latest.TargetBase), latest.Number)
 	case latest.Gate(configured) == nil:
 		read.State, read.Why = QueueEntryVerified, fmt.Sprintf("candidate %d passed its checks and its independent review and has not begun to land", latest.Number)
 		if says := latest.Review.Says(); says != "" {
