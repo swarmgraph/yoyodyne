@@ -104,6 +104,15 @@ project's own commands. What a check sees is:
   outside the repository and its `.git` directory, so a git server the project
   declares, which reads all of `.git` before it answers each call, never reads
   it ([the decision](../../decisions/shared-build-cache-outside-git.md)).
+- `PATH` with the folder `tools/path` in the harness's state directory put
+  first, once the supervisor has written the bd script there. The script is the
+  only thing in that folder. When bd's own Git hooks run it in this project's
+  repository it does nothing, and every other call it hands to the real bd
+  unchanged, so a commit, a `git worktree add` or a merge a check or a developer
+  makes here never runs bd outside the harness's turn at the tracker, while a
+  test repository with hooks of its own still reaches the real bd
+  ([the design](../../designs/bd-inside-the-turn.md), decision 1). Every other
+  process the harness launches, and its own Git commands, get the same `PATH`.
 
 And whatever that list admits, a name that reads as a credential — anything
 `yoyo` would redact from a process's output: `*TOKEN*`, `*PASSWORD*`,
@@ -392,6 +401,11 @@ worktree the harness cuts shares. So a Git command that inherited the harness's
 environment handed whatever that environment carried to a program the harness
 never wrote — the Slack tokens included, by a path the run's own built
 environment says nothing about.
+
+The same `PATH` with the bd script first, described above, is what keeps bd's
+part of this repository's hooks (in `.beads/hooks`) from running for those
+commands. The hooks themselves still run, so the project's own part of each
+hook, such as the tracker export before a commit, does what it always did.
 
 **The forge credential is added to the forge commands and to nothing else.**
 Those are the `gh` invocations the harness makes and the Git commands that reach

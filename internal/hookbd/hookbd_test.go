@@ -129,6 +129,11 @@ func (f fixture) writeScriptFor(t *testing.T, managed string) {
 	if found := Inspect(f.stateDir, want); found.State != Current {
 		t.Fatalf("Inspect() = %+v, want current", found)
 	}
+	// The repository's first commit was made before the script existed, and
+	// its hooks reached the real bd; what follows starts from nothing.
+	if err := os.Remove(f.marker); err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
 }
 
 func (f fixture) reached(t *testing.T) string {
@@ -245,6 +250,9 @@ func TestTheScriptFindsBDPastItselfOnceTheOneItNamesIsGone(t *testing.T) {
 	f := newFixture(t)
 	other := f.repository(t, "other")
 	if _, err := Ensure(f.stateDir, Want{RealBD: filepath.Join(filepath.Dir(f.hooks), "gone", "bd"), SharedGit: "/nonexistent/.git"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(f.marker); err != nil && !os.IsNotExist(err) {
 		t.Fatal(err)
 	}
 	command := exec.Command(Path(f.stateDir), "show", "x")
