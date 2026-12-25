@@ -8146,6 +8146,12 @@ func (a *activeRun) verify(ctx context.Context) error {
 	if cutShort {
 		return cut
 	}
+	// Tests the change does not touch that fail on the base commit too stop
+	// the run outside the work, with nothing spent (untouchedbase.go).
+	var onBase baseFailing
+	if errors.As(err, &onBase) {
+		return a.blockOnBaseFailing(onBase)
+	}
 	if err != nil {
 		return stoppedBy(runstate.StopChecks, fmt.Errorf("verification infrastructure failed: %w", err))
 	}
