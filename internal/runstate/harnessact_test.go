@@ -189,3 +189,41 @@ func TestHarnessActsSinceListsTheActsWithTheirStops(t *testing.T) {
 		t.Fatalf("Says() = %q", says)
 	}
 }
+
+// A wait the harness recorded on a stop is not its one act, but the continue
+// that follows it once the cause clears is still bound: past
+// execution.harness_recovery_per_hour, or after the same failure was continued
+// once already, no continue is made and no second wait is recorded.
+func TestAContinueAfterTheHarnesssOwnWaitIsStillBounded(t *testing.T) {
+	t.Parallel()
+	held := func(run State) State {
+		stop := run.Stops[len(run.Stops)-1]
+		run.RecoveryRequests = append(run.RecoveryRequests, RecoveryRequest{ID: "harness-hold", Action: RecoverHold, Outcome: RecoveryApplied,
+			RequestedAt: stop.StoppedAt.Add(time.Minute), Harness: &HarnessActing{Since: stop.StoppedAt}})
+		return run
+	}
+
+	run := held(endedOutside("run-w", "yoyodyne-w", harnessNow.Add(-time.Hour)))
+	var others []State
+	for index := range 4 {
+		others = append(others, harnessContinued(index, harnessNow.Add(-time.Duration(10*(index+1))*time.Minute)))
+	}
+	if got := ChooseHarnessAct(harnessInputs(run, others...)); got.Act != HarnessNoAct || !strings.Contains(got.Says, "harness_recovery_per_hour allows 4") || !strings.Contains(got.Says, "already recorded") {
+		t.Fatalf("ChooseHarnessAct(after its wait, four this hour) = %+v, want no continue and no second wait", got)
+	}
+	if got := ChooseHarnessAct(harnessInputs(run, others[:3]...)); got.Act != HarnessContinue {
+		t.Fatalf("ChooseHarnessAct(after its wait, three this hour) = %+v, want the continue", got)
+	}
+
+	first := harnessNow.Add(-3 * time.Hour)
+	again := endedOutside("run-s", "yoyodyne-s", first)
+	again.RecoveryRequests = []RecoveryRequest{{ID: "harness-continue", Action: RecoverContinue, Outcome: RecoveryApplied, RequestedAt: first.Add(time.Minute),
+		Harness: &HarnessActing{Since: first}}}
+	second := again.Stops[0]
+	second.Attempt, second.StoppedAt = 2, harnessNow.Add(-time.Hour)
+	again.Stops = append(again.Stops, second)
+	again = held(again)
+	if got := ChooseHarnessAct(harnessInputs(again)); got.Act != HarnessNoAct || !strings.Contains(got.Says, "same failure") {
+		t.Fatalf("ChooseHarnessAct(after its wait, same failure continued before) = %+v, want no continue", got)
+	}
+}
