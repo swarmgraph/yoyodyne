@@ -65,7 +65,11 @@ stopped run whose branch or worktree is still there, a re-run of a stopped or
 raising run whose branch is still there, whatever stopped it (it starts from
 that change), the harness's own continuation of a check stage or of a stalled AI session, and a
 finished merge. Among several of them the Lead Product Manager's order decides,
-the highest priority first, and the run's reason, on the run and on the item,
+the highest priority first, and runs paused on GitHub's checks or on other work
+are ordered with them by priority and then by the longest wait
+([how a run carries an approved item](running-an-item.md) says how); where the
+pull could not read an item's priority from the tracker, the priority the run
+recorded when it claimed the item is used instead. The run's reason, on the run and on the item,
 names the ready work of higher priority it went ahead of. Whether the change is
 still there is the same look in the repository the hold and the docket take; a
 look that fails proves nothing and leaves the decision where the order puts it.
