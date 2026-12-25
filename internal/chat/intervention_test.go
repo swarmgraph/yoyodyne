@@ -136,7 +136,7 @@ func TestAProgramManagerRecordsAHandStepItNoticed(t *testing.T) {
 	steps := interventionStore(t, root)
 	provider := &fakeBackend{results: []backendapi.RunResult{
 		{SessionID: "session-1", FinalText: "The scheduler was restarted by hand this morning.\n\n" +
-			interventionBlock(`{"kind":"restart","by":"Mason","at":"2026-08-15T03:30:00-07:00","subject":"the scheduler","said":"restarted the scheduler by hand after it stopped pulling work"}`)},
+			interventionBlock(`{"kind":"restart","by":"Mason","at":"2026-08-15T03:30:00-07:00","subject":"the scheduler","took":"12m","said":"restarted the scheduler by hand after it stopped pulling work"}`)},
 		{SessionID: "session-1", FinalText: "Noted."},
 	}}
 	options := testOptions(t, provider)
@@ -166,6 +166,9 @@ func TestAProgramManagerRecordsAHandStepItNoticed(t *testing.T) {
 	event := restarts[0]
 	if !event.Observed || event.By != "Mason" || event.RecordedBy != "factory-flow" || event.RecordedRole != domain.RoleProgramManager {
 		t.Errorf("recorded %+v, want it observed, taken by Mason, recorded by factory-flow as the program manager", event)
+	}
+	if event.TookSeconds == nil || *event.TookSeconds != 12*60 {
+		t.Errorf("recorded as taking %v seconds, want the 12 minutes the block said", event.TookSeconds)
 	}
 	// Before the test clock's noon, as a step noticed afterwards is.
 	if want := time.Date(2026, 8, 15, 10, 30, 0, 0, time.UTC); !event.At.Equal(want) {
@@ -207,6 +210,10 @@ func TestARefusedHandStepIsToldToTheRole(t *testing.T) {
 	}
 	if listed, _ := steps.List(); len(listed) != 0 {
 		t.Errorf("a refused step was recorded: %+v", listed)
+	}
+	untimed := session.performObservedWithoutToolAudit(ObservedAsk{Kind: "restart", By: "Mason", Took: "a while", Said: "restarted something"})
+	if untimed.Recorded || !strings.Contains(untimed.Failure, "is not how long the step took") {
+		t.Errorf("a step with no readable time = %+v, want it refused", untimed)
 	}
 }
 

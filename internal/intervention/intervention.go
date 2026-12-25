@@ -51,6 +51,9 @@ const (
 	// happened, to allow for two clocks that disagree. Anything later is a step
 	// that has not happened yet.
 	observedSkew = time.Minute
+	// MaxTook bounds how long one step can be recorded as taking. A step that
+	// took longer than a day is several steps, or a step nobody timed.
+	MaxTook = 24 * time.Hour
 )
 
 // Kind is what sort of hand step this was. The kinds are a closed list so the
@@ -311,6 +314,14 @@ type Event struct {
 	// itself, such as restarting a part it supervises. It is what tells the
 	// operator's own work apart from the harness's missing work in the count.
 	PersonOnly *bool `json:"person_only,omitempty"`
+	// TookSeconds is how long the step took the person who took it, in whole
+	// seconds, where whoever recorded it said. It is the time the owner's
+	// attention measure is read from. A step recorded with `yoyo intervention
+	// record` always says; one the harness recorded as it carried it out says
+	// nothing, because the harness sees only the moment the step reached it and
+	// not the time the person spent on it, and neither does a record from before
+	// the field existed.
+	TookSeconds *int64 `json:"took_seconds,omitempty"`
 	// Via is where a step the harness carried out came in: the command line, or
 	// the conversation it was typed into. An observed step came in through
 	// nothing of the harness's and has none.
@@ -393,6 +404,11 @@ func (e Event) Validate() error {
 	} else if strings.TrimSpace(e.Via) == "" {
 		problems = append(problems, errors.New("a step the harness carried out says where it came in"))
 	}
+	if e.TookSeconds != nil {
+		if err := validTook(time.Duration(*e.TookSeconds) * time.Second); err != nil {
+			problems = append(problems, err)
+		}
+	}
 	if e.Unblocked != nil {
 		if err := e.Unblocked.Validate(); err != nil {
 			problems = append(problems, err)
@@ -409,6 +425,50 @@ func (e Event) Validate() error {
 		return fmt.Errorf("invalid intervention: %w", err)
 	}
 	return nil
+}
+
+// ParseTook reads how long a step took as a person writes it, such as 20m,
+// 1h30m, or 45s, and gives it in whole seconds.
+func ParseTook(written string) (int64, error) {
+	written = strings.TrimSpace(written)
+	took, err := time.ParseDuration(written)
+	if err != nil {
+		return 0, fmt.Errorf("%q is not how long the step took; write it as 20m, 1h30m, or 45s", written)
+	}
+	took = took.Round(time.Second)
+	if err := validTook(took); err != nil {
+		return 0, err
+	}
+	return int64(took / time.Second), nil
+}
+
+func validTook(took time.Duration) error {
+	switch {
+	case took < time.Second:
+		return errors.New("how long the step took is at least one second")
+	case took > MaxTook:
+		return fmt.Errorf("how long the step took is %s, limit is %s; record a longer stretch as the steps it was", DescribeTook(took), DescribeTook(MaxTook))
+	default:
+		return nil
+	}
+}
+
+// DescribeTook says a length of time the way a listing and the weekly figures
+// do: hours and minutes, such as 1h 25m or 20m, or seconds below a minute.
+func DescribeTook(took time.Duration) string {
+	if took < time.Minute {
+		return fmt.Sprintf("%ds", int64(took/time.Second))
+	}
+	took = took.Round(time.Minute)
+	hours, minutes := int64(took/time.Hour), int64((took%time.Hour)/time.Minute)
+	switch {
+	case hours == 0:
+		return fmt.Sprintf("%dm", minutes)
+	case minutes == 0:
+		return fmt.Sprintf("%dh", hours)
+	default:
+		return fmt.Sprintf("%dh %dm", hours, minutes)
+	}
 }
 
 // Names reports whether the step touched one work item or one run.
@@ -455,6 +515,9 @@ func (e Event) Render(location *time.Location) string {
 	}
 	if e.Unblocked != nil {
 		fmt.Fprintf(&rendered, "  unblocked: %s\n", e.Unblocked.Describe())
+	}
+	if e.TookSeconds != nil {
+		fmt.Fprintf(&rendered, "  took: %s\n", DescribeTook(time.Duration(*e.TookSeconds)*time.Second))
 	}
 	if e.PersonOnly != nil {
 		if *e.PersonOnly {
