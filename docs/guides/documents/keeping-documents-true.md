@@ -566,11 +566,17 @@ history folder sit outside it. It checks that:
 - no code file is covered by two part descriptions, read by the most specific
   entry: a part naming the file, or a pattern matching it, takes it from a part
   naming its folder, so only two equally specific entries break the rule;
-- every file ever added under `docs/history` still holds what the commit that
+- every file ever added under `docs/history` still holds what the landing that
   added it put there, and has no uncommitted change. The adding commit is read
-  along the target branch's line of landings, so the landing that added a file
-  is its adding commit, and the check judges what the folder holds rather than
-  each commit: an edit later put back exactly passes. A file the change in hand
+  along the target branch's line of landings. A landing is that commit together
+  with the commits straight after it on the line whose message carries the same
+  `Run:` line, and the file is judged against the last of them, so a run whose
+  commits the target branch was moved straight onto may finish a file over
+  several of them. A commit with no `Run:` line, such as one a person made, is a
+  landing of its own, and a commit naming another run ends the landing; a
+  landing made by a merge commit is that one commit, and is judged as before.
+  The check judges what the folder holds rather than each commit: an edit later
+  put back exactly passes. A file the change in hand
   adds, one that the commit it starts from (its merge base with `origin/HEAD`,
   `origin/main` or `main`) does not hold, is not judged, so a run may finish its own file
   over several commits;
