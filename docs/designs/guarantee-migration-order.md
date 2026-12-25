@@ -7,18 +7,18 @@ supports:
 built: partly built
 parent: one-owner-for-each-guarantee
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
-    at: 2026-12-16T07:25:30.502663Z
-    reason: 'Merging the checks designs into one (yoyodyne-lssw.3): item 17''s link to choosing checks by change now points to the merged checks design''s section on what narrows today, which states the same rules; nothing else in the section changes.'
+    at: 2026-12-25T22:29:53.264651Z
+    reason: Item 19 said race check point 2 is built on the kept-result work, but the guarantees design says point 2 is not built yet, needs the analyser of point 1, and is built in item 19. The sentence now says so; nothing else changes.
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-16T07:25:30.502663Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6245, for document-6245.1 under the automatic approval policy
+    at: 2026-12-25T22:29:53.264651Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 54, for document-54.1 under the automatic approval policy
 ---
 # Moving onto one owner for each guarantee: the order of migration and the items it rules
 
@@ -65,8 +65,8 @@ What is built of each item was read from the code at main 697f81f62 on November 
    Not built as one plan. What narrows today is described in [the checks design's section on narrowing](checks-design.md#what-narrows-today).
 18. What a result proves: the result record with the five things that make two runs the same run, written through one narrow update. It includes the rule that a revision none of whose checks ran is not integrated, and the report for a finish record that failed to save (yoyodyne-ifd.429.77).
    Not built.
-19. When a result is kept or a check runs again: kept results, the single rerun of failures in untouched tests (the pieces of yoyodyne-ifd.429.87), reruns of a check stopped by its time limit, and keeping a result across commits by the analyser's answer, in shadow first. This repository's race check point 2 is built on it.
-   Partly built. Keeping a result across commits by the analyser's answer is not built, and the build items read which of the rest is.
+19. When a result is kept or a check runs again: kept results, the single rerun of failures in untouched tests (the pieces of yoyodyne-ifd.429.87), reruns of a check stopped by its time limit, and keeping a result across commits by the analyser's answer, in shadow first. This repository's race check point 2 is to be built here: it needs the analyser of point 1.
+   Partly built. Keeping a result across commits by the analyser's answer is not built, so race check point 2 is not built either, and the build items read which of the rest is.
 20. Time limits in one place: from launch, scaled for load, the stage limit as a numeric limit, and the stage limit back to 60 minutes once item 17's narrowed race check has landed (yoyodyne-g9g). The measured limits for heavy checks then apply on every path (yoyodyne-ifd.429.48).
    Status not checked in the review.
 21. The recurring run on main, with its single rerun of the failing tests on the same commit and its warning or critical report, as this repository's race check point 4 says, run as a plan of the same runner.
