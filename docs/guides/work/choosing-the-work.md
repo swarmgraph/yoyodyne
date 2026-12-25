@@ -237,7 +237,9 @@ process's run, waits for whichever comes first of one of its own runs ending and
 `execution.work_poll`, and at each poll reads the limit again against every run
 in flight wherever it runs. Only a session whose every slot is held by its own
 runs waits for one of them to end, because then nothing else can change its
-answer. A session once did not refill: two of three runs ended early,
+answer. Before it does, it reads those runs' records again: a run that ended
+while the pull went on, its change admitted to the merge queue above all, is
+named in the watch log and the session pulls again at once. A session once did not refill: two of three runs ended early,
 the pulls they woke found nothing they could start at that moment, and the
 session then waited only on the third run — so two slots stood empty for over an
 hour beside twenty-nine ready items. The same stall held a full session's slots
