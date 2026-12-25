@@ -10,26 +10,26 @@ covers:
     - internal/runstate/maintenancetasks.go
     - internal/readmodel/problems.go
     - internal/readmodel/maintenancetasks.go
-checked_at: 74d429591008bf4561f959007a8d2641480490dd
+checked_at: b3584d9313b58308dc7cb36de804a408d147e460
 built: built
 parent: status-and-factory-health
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
-    at: 2026-12-07T12:21:04.699568Z
-    reason: 'Places this design in the document tree under the status and factory health part (yoyodyne-okuj) and marks it built: at main 4da41af5 both build pieces are in the code, including the retire decision and the one-week rule in the orchestrator''s closed items file. Rewrites the one section that still said its reading had not been checked against the code. The rest of the design is unchanged.'
+    at: 2026-12-25T22:43:47.285511Z
+    reason: The design said the development manager's list entry for a kept change on a closed item offers a decision, which contradicts the status and factory health rule that a kept checkout asks nothing of a role. The code (internal/readmodel/attention.go keptChangeClears and keptChangeIfClosed; internal/orchestrator/closeditems.go) shows the harness clears it on its own and the retire decision is only an optional way to clear it sooner. Also records that a standing decision is read with its expiry, as the code now does.
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-07T12:21:04.699568Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5370, for document-5370.1 under the automatic approval policy
+    at: 2026-12-25T22:43:47.285511Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 60, for document-60.1 under the automatic approval policy
 ---
 # Clearing leftovers of finished work
 
-Part of: status-and-factory-health
+Part of: overview > status-and-factory-health
 
 ## What this is for
 
@@ -62,13 +62,13 @@ A kept change on a closed item can never land: its item is closed, and nothing s
 - Its branch is kept, so nothing written is lost.
 - The item and the run each record what was cleared, when, by whom, and which branch keeps the change.
 
-The entry on the development manager's list clears once the pull request is closed. If the pull request is found already merged or closed on the forge, the entry clears with nothing else to do.
+The entry for the kept change clears once the pull request is closed. If the pull request is found already merged or closed on the forge, the entry clears with nothing else to do. The entry asks nothing of any role: a kept change is a wait the harness is already carrying out, not a decision waiting for the development manager.
 
 **Who clears it.** The first of these that applies:
 
 1. **The harness, when the closing names a replacement.** Where the item's closing names a commit on the target branch, or another item that has landed, the harness clears the kept change at its next maintenance pass.
 2. **The harness, after a week.** Where the item has been closed for more than seven days and no run is going on it, the harness clears the kept change at its next maintenance pass.
-3. **The development manager, sooner.** Her list entry offers one decision, retire the kept change, which the harness carries out as above. She takes it when she can see the change is not wanted before the week is out.
+3. **The development manager, sooner, if she chooses.** She may record one decision on the run, retire the kept change, which the harness carries out as above. It is never needed: she takes it only when she can see the change is not wanted before the week is out. The harness reads a standing decision of hers as it reads any other, so one that has expired no longer counts.
 
 The harness clears after a week without asking anyone for three reasons. A change abandoned for a week is not going to be finished by waiting. The branch keeps it. And asking a role to approve each one would be the routine approval the autonomy goal removes. The 46 entries on the list today are all older than a week, so the first maintenance pass after this lands clears them, and each item records its own.
 
@@ -76,7 +76,7 @@ The harness clears after a week without asking anyone for three reasons. A chang
 
 **Reopening.** Reopening the item does not reopen the pull request. The record on the item names the kept branch, so whoever takes the item next can start from it.
 
-**The entry's guidance.** The text an entry shows names the way it will clear: when the harness will clear it, or the retire decision. It no longer tells anyone to close the pull request on the forge.
+**The entry's guidance.** The text an entry shows names the way it will clear: when the harness will clear it, and that she can clear it sooner with the retire decision. It no longer tells anyone to close the pull request on the forge.
 
 **Epic mode.** Clearing starts no run and calls no model. It is therefore not one of the starts epic mode decides, and it runs while epic mode is on.
 
