@@ -6,22 +6,22 @@ supports:
     - design-document-upkeep
 covers:
     - internal/artifact
-checked_at: c83b1097ccae2007e7840318befe3267bd6c204c
+checked_at: 7738c511cf1b9758b2eb856d9c9d530a10217e45
 built: built
 parent: overview
 status: active
-revision: 12
+revision: 13
 changed:
     action: amended
     by: architect
-    at: 2026-12-13T10:08:35.45528Z
-    reason: 'Splitting the documents part description (yoyodyne-hqe8), last step: the sentence about the tree check now points to the new tree check and link check part description, which landed at fe5e632f and is linked from the overview, instead of to decisions 12 to 14 of the documents pass design. Nothing else in the section changes. Read from main at c83b1097.'
+    at: 2026-12-25T04:47:33.36295Z
+    reason: The change on documents that only wait in the merge queue (yoyodyne-ifd.430.110) landed at 78cd5615. Rule 6 said every role keeps at most eight waiting documents, without saying that a document waiting only in the merge queue takes no place, that a document answering an open epic is not kept back by documents waiting only on epic mode, or that the record keeps at most 16. This is the documents part line reviewer report 5cc4df0a asked for. Read from CountWaiting, Toward and HasRoom in internal/runstate/conversation.go at main 7738c511.
 approved:
     policy: approvals.designs
-    revision: 12
+    revision: 13
     by: harness
-    at: 2026-12-13T10:08:35.45528Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5951, for document-5951.1 under the automatic approval policy
+    at: 2026-12-25T04:47:33.36295Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6929, for document-6929.1 under the automatic approval policy
 ---
 # Documents: how the harness keeps, checks, approves and publishes them
 
@@ -48,7 +48,7 @@ The tree check, which holds every document to its place under the overview, read
 3. Every read and write stays inside the repository. Configured folders are resolved inside it, symbolic links are not followed out of it, and writes go through the confined repository writer.
 4. A part description has six sections in a fixed order and at most 16 KiB below its header. It is checked when created, when revised and when loaded; one that breaks the shape is left out of the set. A developer correcting one may change every section but this one, and the reviewer, not this code, holds that line.
 5. Broken relationships are reported, never refused. The brief, decision records and part descriptions need not trace to the brief.
-6. Limits: a file at most 512 KiB; a written body at most 128 KiB; one document per reply; a reason at most 1 KiB; a title at most 200 bytes; at most 20 documents upstream; at most 50 covered paths of 512 bytes; at most 10 work items answered; at most 8 waiting documents and 4 held per role.
+6. Limits: a file at most 512 KiB; a written body at most 128 KiB; one document per reply; a reason at most 1 KiB; a title at most 200 bytes; at most 20 documents upstream; at most 50 covered paths of 512 bytes; at most 10 work items answered; at most 8 waiting documents and 4 held per role. A document whose run has passed its checks and the independent review and waits only in a merge queue takes no waiting place. A document that waits only because epic mode will not publish it takes a place from every new document except one that answers an item of an open epic. A conversation's record keeps at most 16 waiting documents, whatever each waits on, and a document the merge queue hands back counts again. This part holds the numbers 8 and 4; the counting is done with the conversation's record, in `internal/runstate`, where a new document is added.
 
 ## What it connects to
 
