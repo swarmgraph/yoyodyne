@@ -507,8 +507,13 @@ takes the first of them rather than a commit the harness makes.
 
 **Where no run can carry it, the write lands in your checkout and stops
 there, and the command says so.** That is a project with no independent reviewer
-configured. A project that keeps its intent in a companion intent repository
-lands the approval through a run cut from that repository instead:
+configured, or one that keeps its intent in a companion intent repository that
+is not at the path `intent.repository` names. Where that repository is in
+place, the approval lands through a run cut from its target branch, as above,
+with that repository's own checks
+([the companion intent repository's checks](runs.md#the-companion-intent-repositorys-checks)).
+Where no run can carry it, the command says, for a write in the project's own
+checkout:
 
 ```
 docs/product/brief.md is now an uncommitted change in /home/you/src/example, and

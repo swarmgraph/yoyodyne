@@ -29,8 +29,12 @@ manager and what each decision spends.
 
 ## Recording a decision and carrying it out
 
-Recording a decision and carrying it out are two steps, and three of the eight
-decisions have an action for the second. Two of them are the opposite answers to
+Recording a decision and carrying it out are two steps. The development manager
+can record twelve decisions, named as the harness stores them: `repair`,
+`rerun`, `rescope`, `rearm`, `wait`, `escalate`, `stop`, `proceed`,
+`retire-raise`, `retire-kept-change`, `start` and `cause-cleared`
+(`TriageDecisionVocabulary` in `internal/runstate/triagedecision.go`). Three of
+them have a `yoyo triage` command for the second step. Two of them are the opposite answers to
 a run that stopped: `yoyo triage rerun` starts the item over in a fresh run,
 from the change the stopped run kept where its branch is still there, and `yoyo triage
 repair` continues the run that stopped on the change it already has. The third,
