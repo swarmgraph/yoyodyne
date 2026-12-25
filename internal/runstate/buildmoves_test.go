@@ -208,3 +208,62 @@ func TestEachBuildMoveSaysWhatBeganItsHold(t *testing.T) {
 		}
 	}
 }
+
+// A landing may be built at once where no run is counted and the day has five
+// minutes left, or where runs are counted and it has twenty; otherwise it waits
+// for a moment with no run counted, or, with less than five left, for the next
+// day.
+func TestBuildMoveDayAllowsAMoveOnlyWhereTheDayHasRoomForIt(t *testing.T) {
+	t.Parallel()
+
+	for _, test := range []struct {
+		counted int
+		held    time.Duration
+		want    BuildWait
+	}{
+		{0, 0, BuildNow},
+		{0, 25 * time.Minute, BuildNow},
+		{0, 26 * time.Minute, BuildWaitsForTheNextDay},
+		{1, 0, BuildNow},
+		{1, 10 * time.Minute, BuildNow},
+		{1, 12 * time.Minute, BuildWaitsForNoRun},
+		{3, 25 * time.Minute, BuildWaitsForNoRun},
+		{2, 40 * time.Minute, BuildWaitsForTheNextDay},
+	} {
+		day := BuildMoveDay{Counted: test.counted, Held: test.held}
+		if got := day.Wait(); got != test.want {
+			t.Errorf("%d runs counted, %s held: Wait() = %q, want %q", test.counted, test.held, got, test.want)
+		}
+		if day.Says() == "" {
+			t.Errorf("%d runs counted, %s held: Says() is empty", test.counted, test.held)
+		}
+	}
+}
+
+// A product with no run in flight and no watch log has counted nothing and
+// held nothing, and its day begins at midnight in the zone it was read in.
+func TestBuildMoveSourcesReadAQuietProduct(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	runs, err := NewStore(root, "product")
+	if err != nil {
+		t.Fatal(err)
+	}
+	watch, err := NewWatchStore(root, "product")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pst := time.FixedZone("PST", -8*60*60)
+	now := time.Date(2026, 12, 25, 23, 50, 0, 0, pst)
+	day, err := BuildMoveSources{Runs: runs, Watch: watch}.Read(now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if day.Counted != 0 || day.Held != 0 || !day.Midnight.Equal(time.Date(2026, 12, 25, 0, 0, 0, 0, pst)) {
+		t.Fatalf("Read() = %#v, want nothing counted or held since midnight PST", day)
+	}
+	if day.Wait() != BuildNow {
+		t.Fatalf("a quiet product's landing waits: %s", day.Says())
+	}
+}

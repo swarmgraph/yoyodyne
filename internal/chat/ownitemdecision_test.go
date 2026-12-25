@@ -45,7 +45,7 @@ type storeTriage struct {
 }
 
 func (s storeTriage) RecordDecision(ctx context.Context, workItemID string, decision runstate.TriageDecision) (runstate.TriageCounters, error) {
-	if decision.Answer != nil && decision.Decision == decisionWait {
+	if decision.Answer != nil && decision.Decision == decisionWait && decision.WaitsOn == "" {
 		answer := *decision.Answer
 		answer.RevisitAfter = s.now.Add(24 * time.Hour)
 		decision.Answer = &answer
@@ -191,15 +191,93 @@ func TestADecisionNeedingAWorkItemIsRefusedOnARunNamingItself(t *testing.T) {
 	if len(reply.Actions) != 1 || reply.Actions[0].Applied {
 		t.Fatalf("actions = %#v, want the re-run refused", reply.Actions)
 	}
-	if refusal := reply.Actions[0].Failure; !strings.Contains(refusal, "rather than a work item") || !strings.Contains(refusal, "wait, escalate") {
+	if refusal := reply.Actions[0].Failure; !strings.Contains(refusal, "rather than a work item") || !strings.Contains(refusal, "wait, escalate, retire") {
 		t.Fatalf("the refusal reads %q, want it to say the run has no item and name what it accepts", refusal)
 	}
 	state, err := run.runs.Load(run.state.RunID)
 	if err != nil {
 		t.Fatalf("Load() error = %v", err)
 	}
-	if len(state.StopDecisions) != 0 || len(tracker.updates) != 0 || len(tracker.blocked) != 0 {
-		t.Fatalf("a refused decision recorded something: decisions %+v, updates %#v, blocked %#v", state.StopDecisions, tracker.updates, tracker.blocked)
+	if len(state.StopDecisions) != 0 || len(tracker.updates) != 0 || len(tracker.blocked) != 0 || len(tracker.shown) != 0 {
+		t.Fatalf("a refused decision recorded something or read the tracker: decisions %+v, updates %#v, blocked %#v, shown %v", state.StopDecisions, tracker.updates, tracker.blocked, tracker.shown)
+	}
+	if counters, err := run.runs.Triage().Counters(run.state.WorkItemID); err != nil || counters.Reruns != 0 || len(counters.Decisions) != 0 {
+		t.Fatalf("the refused re-run spent %+v (%v), want nothing", counters, err)
+	}
+}
+
+// A decision to keep such a run stopped for another item reads that item from
+// the tracker and nothing else: the run's own identifier is never looked up,
+// since the tracker holds no item by that name.
+func TestAWaitOnAnotherItemForARunNamingItselfLooksOnlyThatItemUp(t *testing.T) {
+	t.Parallel()
+	run := newOwnItemRun(t)
+	fix := beads.WorkItem{ID: "yoyodyne-fix1", Title: "Fix the document checks", Status: "open"}
+	tracker := &fakeTracker{items: map[string]beads.WorkItem{fix.ID: fix}}
+	reply := triageSend(t, run.options(t, tracker, trackerReply("It waits for the fix.", run.action(decisionWait, `,"waits_on":"`+fix.ID+`"`))))
+	if len(reply.Actions) != 1 || !reply.Actions[0].Applied {
+		t.Fatalf("actions = %#v, want the wait applied", reply.Actions)
+	}
+	for _, shown := range tracker.shown {
+		if shown != fix.ID {
+			t.Fatalf("the tracker was asked for %v, want only %s", tracker.shown, fix.ID)
+		}
+	}
+	if len(tracker.updates) != 0 || len(tracker.blocked) != 0 {
+		t.Fatalf("a wait on a run naming itself wrote to the tracker: updates %#v, blocked %#v", tracker.updates, tracker.blocked)
+	}
+	state, err := run.runs.Load(run.state.RunID)
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	stop, _ := state.LatestStop()
+	if recorded, found := state.StopDecisionOf(stop); !found || recorded.Decision != decisionWait || recorded.WaitsOn != fix.ID {
+		t.Fatalf("run record keeps %+v (%v), want her wait on %s", recorded, found, fix.ID)
+	}
+}
+
+// A decision on such a run in a conversation that cannot check it against the
+// run's own record is refused, rather than kept under the run's name, and
+// nothing is recorded or spent.
+func TestADecisionOnARunNamingItselfThatCannotReachItsRecordIsRefused(t *testing.T) {
+	t.Parallel()
+	run := newOwnItemRun(t)
+	tracker := &fakeTracker{items: map[string]beads.WorkItem{}}
+	options := run.options(t, tracker, trackerReply("Nothing to do this week.", run.action(decisionWait, "")))
+	options.StopDecisions = nil
+	reply := triageSend(t, options)
+	if len(reply.Actions) != 1 || reply.Actions[0].Applied || !strings.Contains(reply.Actions[0].Failure, "nothing was recorded and nothing was spent") {
+		t.Fatalf("actions = %#v, want the wait refused with nothing recorded", reply.Actions)
+	}
+	if counters, err := run.runs.Triage().Counters(run.state.WorkItemID); err != nil || len(counters.Decisions) != 0 {
+		t.Fatalf("the refused decision was kept under the run's name: %+v (%v)", counters, err)
+	}
+}
+
+// The development manager retires a stopped weekly header landing through the
+// same path as a document publication's retirement, and is told so.
+func TestTheDevelopmentManagerRetiresAStoppedHeaderLanding(t *testing.T) {
+	t.Parallel()
+	run := newOwnItemRun(t)
+	tracker := &fakeTracker{items: map[string]beads.WorkItem{}}
+	// A retirement names the run alone, as a document publication's does: it
+	// answers the run rather than one stop.
+	retire := `{"action":"triage","id":"` + run.state.RunID + `","run":"` + run.state.RunID + `","decision":"retire","reason":"a header landing is never run again within its week"}`
+	options := run.options(t, tracker, trackerReply("Retire it.", retire))
+	publications := &fakePublications{documents: map[string]bool{}}
+	options.Publications = publications
+	reply := triageSend(t, options)
+	if len(reply.Actions) != 1 || !reply.Actions[0].Applied {
+		t.Fatalf("actions = %#v, refused %v, text %q; want the retirement applied", reply.Actions, reply.HandedBack, reply.Text)
+	}
+	if said := reply.Actions[0].Summary; !strings.Contains(said, "triaged the weekly header landing of run "+run.state.RunID+` as "retire"`) {
+		t.Fatalf("she was told %q", said)
+	}
+	if len(publications.runs) != 1 || publications.runs[0] != run.state.RunID || len(publications.retired) != 1 {
+		t.Fatalf("retired = %v, want %s", publications.runs, run.state.RunID)
+	}
+	if len(tracker.shown) != 0 || len(tracker.updates) != 0 || len(tracker.blocked) != 0 {
+		t.Fatalf("a retirement reached the tracker: shown %v, updates %#v, blocked %#v", tracker.shown, tracker.updates, tracker.blocked)
 	}
 }
 

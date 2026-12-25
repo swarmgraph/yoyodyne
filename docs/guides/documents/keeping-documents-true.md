@@ -389,7 +389,15 @@ is a document, so it never starts ahead of code already waiting.
 What became of it is added to the record of document checks: that it started,
 with its moves; once it lands, each file with the commit its `checked_at` moved
 to, the `built` value written and the `Part of` chain written; or that it was handed back, with why, in which case every header stays as
-it was and the next week's first pass works its moves out afresh. A week with
+it was and the next week's first pass works its moves out afresh. A landing
+is never run again within its week. One that stopped is answered by the
+development manager with `wait`, `escalate` or `retire`
+([deciding what becomes of stopped work](../conversation/deciding-stopped-work.md)),
+and when the next week's landing is worked out, the harness first retires any
+earlier week's landing still stopped. A retirement closes its pull request,
+deletes its branch, removes its checkout, ends the run so the document landing
+it held is given back, and is recorded on the run; the landing is then
+recorded as handed back, naming the retirement. A week with
 nothing to move is recorded as such, so the landing is made at most once a
 week. A landing waiting for a free document landing records nothing and is
 tried again at the next day's pass, and a run left unfinished by a restart is

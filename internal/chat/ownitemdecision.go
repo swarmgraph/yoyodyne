@@ -7,12 +7,15 @@ package chat
 // The list shows such a run with the run's identifier where an item's belongs,
 // and no item the tracker holds can carry a run identifier, so nothing about a
 // decision on it is read from or written to the tracker: the decision is kept
-// on the run's own record, which is where the run's entries on the list read
-// it, and her reply says that no item was noted or blocked. Which decisions
+// on the run's own record alone, in one write, which is where the run's
+// entries on the list read it, and her reply says that no item was noted or
+// blocked. A wait for another item reads only that item. Which decisions
 // answer such a stop is the one check on a decision about a stop
-// (runstate.DecisionsAccepted): a wait or an escalation. A document
-// publication is recorded the same way and answered on its own path first
-// (documentdecision.go).
+// (runstate.DecisionsAccepted): a wait or an escalation, and for the weekly
+// header landing a retirement, which is carried out on the same path as a
+// document publication's (documentdecision.go). A decision that cannot be
+// kept on the run's own record is refused before anything is recorded or
+// spent (ownItemUnrecorded).
 
 import (
 	"fmt"
@@ -51,4 +54,13 @@ type runNotRecordedError struct {
 
 func (e runNotRecordedError) Error() string {
 	return fmt.Sprintf("no run %s is recorded, so the decision names a run that does not exist; nothing was recorded and nothing was spent. Name the run the entry you are deciding names", e.runID)
+}
+
+// ownItemUnrecorded refuses a decision about a run recorded under itself that
+// could not be kept on the run's own record: one that answers no stop, names
+// no stop, or reaches a conversation that cannot check or write the run's
+// record. Anywhere else it would be kept, and spent, under the run's name.
+func ownItemUnrecorded(runID, decision string) error {
+	return fmt.Errorf("run %s is the harness's own, recorded under its own run identifier rather than a work item, so a decision about it is kept on its own record, naming the stop it answers as its entry shows it; this %q could not be kept there, so nothing was recorded and nothing was spent. %q, %q, or for a weekly header landing %q, with the stop copied from its entry, answers it",
+		runID, decision, decisionWait, decisionEscalate, decisionRetireDocument)
 }

@@ -134,14 +134,15 @@ func DocumentPublicationAt(state State) time.Time { return documentEndedAt(state
 // publication is settled by it, whichever kind and key it is listed under, a
 // stopped run or the escalation the reviewer raised on the same stop; an entry
 // dated after it is a later publication the decision says nothing about
-// (docs/designs/stopped-runs-decisions.md, section 6, point 3).
+// (docs/designs/stopped-runs-decisions.md, section 6, point 3). A weekly
+// header landing's retirement is recorded and read the same way.
 //
 // A decision recorded before decisions named their publication is bound to the
 // latest stop the run had made by the time it was decided, or, where the run
 // kept no stop, to when the run ended, if that was no later than the decision.
 func (s State) DocumentDecisionSettles(at time.Time) bool {
 	decided := s.DocumentDecision
-	if s.Document == nil || decided == nil {
+	if (s.Document == nil && s.Headers == nil) || decided == nil {
 		return false
 	}
 	bound := decided.PublicationAt

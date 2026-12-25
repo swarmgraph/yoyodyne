@@ -699,9 +699,18 @@ func conversationPublications(parts components, role domain.AgentRole) chat.Stop
 	if role != domain.RoleDevelopmentManager || parts.store == nil {
 		return nil
 	}
+	return documentDecider(parts)
+}
+
+// documentDecider is the hand that retries or retires a stopped document
+// publication and retires a stopped weekly header landing, for the development
+// manager's conversation and for the weekly header landing's own retirement of
+// an earlier week's stopped landing.
+func documentDecider(parts components) orchestrator.DocumentDecider {
 	decider := orchestrator.DocumentDecider{
-		Runs:    parts.store,
-		Factory: factoryIdentities(parts),
+		Runs:      parts.store,
+		StateRoot: parts.stateRoot,
+		Factory:   factoryIdentities(parts),
 		Publications: publish.GitHub{
 			Runner:       parts.runner,
 			Dir:          parts.repository,
@@ -716,6 +725,7 @@ func conversationPublications(parts components, role domain.AgentRole) chat.Stop
 	// nil, for the reason remainsOf gives.
 	if parts.worktrees != nil {
 		decider.Copies = parts.worktrees
+		decider.Checkouts = parts.worktrees
 	}
 	if parts.intentWorktrees != nil {
 		decider.IntentCopies = parts.intentWorktrees

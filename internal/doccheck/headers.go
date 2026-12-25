@@ -16,12 +16,17 @@ package doccheck
 // what became of it in the record of document checks: the run started, the
 // files and the commit each moved to once it landed, or that it was handed
 // back, in which case every header stays as it was and the next week's landing
-// works its moves out afresh.
+// works its moves out afresh. A landing is never run again within its week, so
+// before the next week's is worked out, any earlier week's landing still
+// stopped is retired (docs/designs/design-document-upkeep.md, section 5).
 
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -115,6 +120,11 @@ type HeaderLander interface {
 	// for a free document landing, and is tried again at the next pass.
 	LandDocumentHeaders(ctx context.Context, landing runstate.HeaderLanding) (runstate.State, bool, error)
 	Load(runID string) (runstate.State, error)
+	// RetireHeaderLanding retires an earlier week's stopped landing, as the
+	// landing for week is worked out: it closes the run's pull request, removes
+	// its branch and checkout, ends the run where it is in flight, and records
+	// the retirement on the run's own record. It says what it did.
+	RetireHeaderLanding(ctx context.Context, runID string, week time.Time) (string, error)
 }
 
 // HeaderResult is what the weekly step of one pass did.
@@ -126,6 +136,9 @@ type HeaderResult struct {
 	// Settled are the lines this pass added about earlier landings that
 	// ended.
 	Settled []HeaderRecord
+	// Retired are the earlier weeks' stopped landings this pass retired, each
+	// with what retiring it did.
+	Retired []string
 }
 
 // landHeaders is the weekly step of the scheduled pass: it first records what
@@ -137,13 +150,19 @@ func (p UpkeepPass) landHeaders(ctx context.Context, week time.Time, head string
 	if err != nil {
 		return result, err
 	}
+	fresh := !slices.ContainsFunc(lines, func(line HeaderRecord) bool { return line.Week.Equal(week) })
+	if fresh {
+		// Retired before the earlier landings are settled, so a retired one is
+		// recorded as handed back in this same pass.
+		if result.Retired, err = p.retireStoppedHeaders(ctx, lines, week); err != nil {
+			return result, err
+		}
+	}
 	if result.Settled, err = p.settleHeaders(ctx, lines); err != nil {
 		return result, err
 	}
-	for _, line := range lines {
-		if line.Week.Equal(week) {
-			return result, nil
-		}
+	if !fresh {
+		return result, nil
 	}
 	moves, err := HeaderMoves(ctx, p.Git, documents, all, head, latest)
 	if err != nil {
@@ -174,6 +193,36 @@ func (p UpkeepPass) landHeaders(ctx context.Context, week time.Time, head string
 		result.Settled = append(result.Settled, settled)
 	}
 	return result, err
+}
+
+// retireStoppedHeaders retires every landing of a week before week whose run
+// stopped without landing and was not retired, oldest first, and says what
+// each retirement did. A run whose record is gone has nothing left to retire.
+func (p UpkeepPass) retireStoppedHeaders(ctx context.Context, lines []HeaderRecord, week time.Time) ([]string, error) {
+	var retired []string
+	seen := map[string]bool{}
+	for _, line := range lines {
+		if line.Outcome != HeaderStarted || !line.Week.Before(week) || line.RunID == "" || seen[line.RunID] {
+			continue
+		}
+		seen[line.RunID] = true
+		state, err := p.Headers.Load(line.RunID)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return retired, fmt.Errorf("read the weekly header landing's run %s: %w", line.RunID, err)
+		}
+		if !state.StoppedHeaderLanding() {
+			continue
+		}
+		said, err := p.Headers.RetireHeaderLanding(ctx, line.RunID, week)
+		if err != nil {
+			return retired, fmt.Errorf("retire the stopped weekly header landing %s before the landing for the week of %s: %w", line.RunID, week.Format("January 2, 2006"), err)
+		}
+		retired = append(retired, said)
+	}
+	return retired, nil
 }
 
 // settleHeaders records the ending of each landing started and not yet
@@ -239,6 +288,10 @@ func headerEnding(state runstate.State, week time.Time, runID string, moves []ru
 		return line, true
 	}
 	line.Outcome = HeaderHandedBack
+	if retired := state.DocumentDecision; retired != nil {
+		line.Reason = fmt.Sprintf("retired by %s: %s", retired.DecidedBy, retired.Reason)
+		return line, true
+	}
 	line.Reason = runstate.StopReason(state.RecordedStopClass(), state.Failure)
 	if line.Reason == "" {
 		line.Reason = "the run ended without landing, and nothing landed it"

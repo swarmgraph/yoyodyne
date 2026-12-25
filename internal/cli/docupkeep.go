@@ -116,7 +116,7 @@ func documentUpkeepPass(configPath string) (doccheck.UpkeepPass, error) {
 		Budget:    upkeepBudget(parts.spend, cfg.Documents),
 		MayStart:  documentCheckMayStart(parts),
 		Scope:     documentCheckScope(parts),
-		Headers:   headerLander{pipeline: pipelineFrom(parts), runs: parts.store},
+		Headers:   headerLander{pipeline: pipelineFrom(parts), runs: parts.store, decider: documentDecider(parts)},
 		ReportRefused: func(refused doccheck.RefusedWrite) error {
 			if parts.reports == nil {
 				return errors.New("no record of reports is open")
@@ -488,6 +488,9 @@ func documentUpdate(ctx context.Context, configPath, name string, stdout, stderr
 type headerLander struct {
 	pipeline orchestrator.Pipeline
 	runs     *runstate.Store
+	// decider retires an earlier week's stopped landing through the same steps
+	// as the development manager's retirement.
+	decider orchestrator.DocumentDecider
 }
 
 func (l headerLander) LandDocumentHeaders(ctx context.Context, landing runstate.HeaderLanding) (runstate.State, bool, error) {
@@ -495,3 +498,10 @@ func (l headerLander) LandDocumentHeaders(ctx context.Context, landing runstate.
 }
 
 func (l headerLander) Load(runID string) (runstate.State, error) { return l.runs.Load(runID) }
+
+func (l headerLander) RetireHeaderLanding(ctx context.Context, runID string, week time.Time) (string, error) {
+	return l.decider.RetireDocument(ctx, runID, runstate.DocumentDecision{
+		Reason:    fmt.Sprintf("a weekly header landing is never run again within its week, and the landing for the week of %s works its header moves out afresh", week.Format("January 2, 2006")),
+		DecidedBy: fmt.Sprintf("the harness, as the weekly header landing for the week of %s was worked out", week.Format("January 2, 2006")),
+	})
+}

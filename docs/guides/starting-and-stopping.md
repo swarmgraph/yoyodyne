@@ -347,7 +347,21 @@ harness developing itself, with `./bin/yoyo` in its own checkout — the supervi
 looks every thirty seconds at where the checkout's branch stands and at the
 revision the binary was built from, and where the branch has landed something
 under `cmd`, `internal`, `go.mod`, or `go.sum` since, it runs `make build` into
-that binary and says so in its log. A landing of only documentation builds
+that binary and says so in its log. Every build moves every part onto it, and a
+move that stops a developer run holds new work back for about a quarter of an
+hour, so the build waits for a look at which the day has room for its move. It
+is built at once where no developer run is counted against a slot (a run
+waiting for GitHub's checks or in the merge queue is not) and the day's moves
+have held new work back no more than 25 of their 30 minutes. While runs are
+counted it is built only where the day's moves have held no more than 10
+minutes, which in practice allows one such move a day. Otherwise the landing
+is kept until the first look that allows it, and newer landings join it, so
+the build is always of the branch as it stands then; a new day starts at
+midnight in your local time. Those limits are in the harness, not settings
+([how often the factory moves onto a new build](../decisions/how-often-the-factory-moves-onto-a-new-build.md)).
+A day that cannot be read keeps the landing too, and the supervisor's rebuild
+step says why. A build you make yourself, with `make build`, is taken up as
+before. A landing of only documentation builds
 nothing, a checkout with uncommitted changes to those paths is not built over
 until they are gone, and a build that fails is tried again when the branch next
 moves. What takes the build up is the paragraph below: a deploy reaches every

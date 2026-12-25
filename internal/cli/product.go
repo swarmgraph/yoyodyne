@@ -832,6 +832,28 @@ func (p *product) retireMaintenanceJob(ctx context.Context, by string) (said, pr
 	return said + "; recorded in " + path, ""
 }
 
+// buildMoveDay is what the rebuilder reads before it builds a landing: the
+// runs counted against the developer slots and the day's held time, the day
+// beginning at midnight in this machine's zone, the operator's. Records that
+// cannot be opened keep every landing waiting, said on the rebuilder's
+// standing, rather than building blind into runs a move would stop.
+func (p *product) buildMoveDay() func(time.Time) (runstate.BuildMoveDay, error) {
+	productID := p.resolved.Config.Product.ID
+	runs, err := runstate.NewStore(p.stateRoot, productID)
+	if err != nil {
+		return func(time.Time) (runstate.BuildMoveDay, error) { return runstate.BuildMoveDay{}, err }
+	}
+	watch, err := runstate.NewWatchStore(p.stateRoot, productID)
+	if err != nil {
+		return func(time.Time) (runstate.BuildMoveDay, error) { return runstate.BuildMoveDay{}, err }
+	}
+	sources := runstate.BuildMoveSources{Runs: runs, Watch: watch}
+	if queues, err := runstate.NewMergeQueueStore(p.stateRoot, productID); err == nil {
+		sources.Queues = queues
+	}
+	return func(now time.Time) (runstate.BuildMoveDay, error) { return sources.Read(now.Local()) }
+}
+
 // residents is the work the supervisor hosts beside its children: rebuilding
 // the product's binary when its branch lands, for a product whose binary is
 // built from its own checkout, the factory stall check, the quick check of
@@ -847,6 +869,7 @@ func (p *product) residents(host *supervise.Supervisor, log func(format string, 
 	if p.runner != nil {
 		if built, ok := supervise.NewRebuilder(repository, p.program, p.runner, slack.WithoutSecrets(p.environ), log); ok {
 			rebuilder = built
+			rebuilder.Day = p.buildMoveDay()
 			residents = append(residents, rebuilder)
 		} else {
 			noRebuild = fmt.Sprintf("the binary %s is not built from this checkout, so there is nothing here to rebuild; a release is installed by hand", p.program)

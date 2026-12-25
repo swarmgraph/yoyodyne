@@ -64,10 +64,21 @@ conversation](../documents/writing-a-document.md). A stopped weekly header
 landing, the harness's own run that brings document headers up to date, has no
 work item at all: its entry shows the run's identifier where an item's belongs,
 and she answers it with `wait` or `escalate`, naming the run as both `id` and
-`run`. Either is kept on the run's own record, which settles its entry on the
-list, and nothing is noted or blocked in the tracker. Every other decision is
-refused on it saying why, since there is no item to repair, run again or split,
-and the next week's landing works the header moves out afresh. A decision naming
+`run` with the stop copied from the entry, or with `retire`, naming the run
+alone and no stop, as for a document publication. A `wait` or an `escalate` is
+kept on the run's own record in one write, which settles its entry on the list,
+and nothing is looked up, noted or blocked in the tracker under the run's name;
+a `wait` naming the item it waits on reads that item alone. A `retire` closes
+the run's pull request with her reason, deletes the branch it carried, removes
+its checkout, ends the run where it is still in flight so the document landing
+it held is given back, and records the retirement on the run's own record;
+every header stays as it was, and the record of document checks says the
+landing was handed back. A header landing is never run again within its week,
+so every other decision is refused on it saying why, before anything is
+recorded or spent: there is no item to repair, run again or split, and the next
+week's landing works the header moves out afresh. That landing also retires,
+before it is worked out, any earlier week's header landing still stopped, so a
+`wait` never leaves one open for good. A decision naming
 a run the harness has no record of is refused saying the run does not exist. A clean-up
 of a finished run that the maintenance pass handed her, after it failed the same
 way on three passes in a row, is decided on its run too: `retry-cleanup` has the

@@ -12,6 +12,7 @@ import (
 
 	backendapi "github.com/mason-bryant/yoyodyne/internal/backend"
 	"github.com/mason-bryant/yoyodyne/internal/beads"
+	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/goal"
 )
 
@@ -236,5 +237,37 @@ func TestSurveyClauseStatesTheBoundsEnforced(t *testing.T) {
 	var action TrackerAction
 	if err := json.Unmarshal([]byte(example), &action); err != nil || action.Offset == nil {
 		t.Fatalf("survey clause example %q does not parse: %v", example, err)
+	}
+}
+
+// TestTheLiveSurveyMarksParkedWorkAsTheOpeningListingDoes: a role orders work
+// from the survey, so a parked item there says it is parked, beside its
+// priority in a plain word that needs no emphasis to read, and says why on the
+// line under it; work that is not parked says nothing of the kind.
+func TestTheLiveSurveyMarksParkedWorkAsTheOpeningListingDoes(t *testing.T) {
+	t.Parallel()
+
+	reason := "deferred until the scoped race checks design lands"
+	queue := []beads.WorkItem{
+		{ID: "yoyodyne-ifd.429.46", Title: "Scoped local race checks", Description: "race checks for the packages a change touches", Status: "open", Priority: 0, IssueType: "task", Parking: domain.WorkItemParking(reason)},
+		{ID: "yoyodyne-ifd.50", Title: "Pullable work", Description: "race checks nobody parked", Status: "open", Priority: 1, IssueType: "task"},
+	}
+	wantMarked := "- yoyodyne-ifd.429.46 [open, p0, parked, task] Scoped local race checks\n    parked: " + reason + "; nothing selects it until it is released\n"
+
+	page := renderOpenQueuePage(queue, goal.Set{}, 0)
+	if !strings.Contains(page, wantMarked) {
+		t.Fatalf("survey page = %q, want the parked item marked and its reason under it: %q", page, wantMarked)
+	}
+	if !strings.Contains(page, "- yoyodyne-ifd.50 [open, p1, task] Pullable work\n") || strings.Count(page, "parked") != 2 {
+		t.Fatalf("survey page = %q, want the unparked item unmarked", page)
+	}
+
+	search := renderSurveySearch(queue, nil, "race checks", 0)
+	if !strings.Contains(search, "- yoyodyne-ifd.429.46 [open, p0, parked, task] Scoped local race checks\n") ||
+		!strings.Contains(search, "    parked: "+reason+"; nothing selects it until it is released\n") {
+		t.Fatalf("narrowed survey = %q, want the parked item marked and its reason given", search)
+	}
+	if strings.Contains(search, "[open, p1, parked") {
+		t.Fatalf("narrowed survey = %q, want the unparked item unmarked", search)
 	}
 }

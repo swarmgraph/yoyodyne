@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/mason-bryant/yoyodyne/internal/beads"
+	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/repowrite"
 	"github.com/mason-bryant/yoyodyne/internal/triage"
 )
@@ -134,6 +135,34 @@ func TestAssembleProductListsWorkInBacklogOrder(t *testing.T) {
 		if !strings.Contains(bundle.Text, required) {
 			t.Fatalf("product context does not say %q:\n%s", required, bundle.Text)
 		}
+	}
+}
+
+// TestAssembleProductMarksParkedWorkAndSaysWhy: the opening listing marks a
+// parked item beside its priority and gives the reason under it, in the words
+// the live survey uses (chat's TestTheLiveSurveyMarksParkedWorkAsTheOpeningListingDoes).
+func TestAssembleProductMarksParkedWorkAndSaysWhy(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	writeProductFile(t, root, "docs/product/runs.md", wellFormed)
+	reason := "deferred until the scoped race checks design lands"
+	bundle, err := AssembleProduct(ProductRequest{
+		RepositoryRoot:          root,
+		SpecificationsDirectory: "docs/product",
+		WorkItems: []beads.WorkItem{
+			{ID: "yoyodyne-ifd.429.46", Title: "Scoped local race checks", Status: "open", Priority: 0, IssueType: "task", Parking: domain.WorkItemParking(reason)},
+			{ID: "yoyodyne-ifd.50", Title: "Pullable work", Status: "open", Priority: 1, IssueType: "task"},
+		},
+	})
+	if err != nil {
+		t.Fatalf("AssembleProduct() error = %v", err)
+	}
+	if want := "- yoyodyne-ifd.429.46 [open, p0, parked, task] Scoped local race checks\n    parked: " + reason + "; nothing selects it until it is released\n"; !strings.Contains(bundle.Text, want) {
+		t.Fatalf("product context does not mark the parked item with its reason %q:\n%s", want, bundle.Text)
+	}
+	if !strings.Contains(bundle.Text, "- yoyodyne-ifd.50 [open, p1, task] Pullable work\n") {
+		t.Fatalf("product context marks unparked work:\n%s", bundle.Text)
 	}
 }
 

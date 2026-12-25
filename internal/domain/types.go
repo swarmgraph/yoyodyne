@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+
+	"github.com/mason-bryant/yoyodyne/internal/oneline"
 )
 
 type ProductID string
@@ -546,6 +548,28 @@ func (p WorkItemParking) Parked() bool {
 // "parked" on its own sends whoever reads it looking for the decision.
 func (p WorkItemParking) Reason() string {
 	return strings.TrimSpace(string(p))
+}
+
+// PriorityMarker is what a listing of work writes beside a parked item's
+// priority, and is empty for work that is not parked. It is a plain word rather
+// than emphasis, so it survives a terminal that renders none. The opening
+// listing a conversation is given and the survey a role takes mid-conversation
+// both use it, so the two say the same thing about the same item.
+func (p WorkItemParking) PriorityMarker() string {
+	if !p.Parked() {
+		return ""
+	}
+	return ", parked"
+}
+
+// ListingLine is the line a listing of work puts under a parked item, saying
+// why it is parked, and is empty for work that is not. The reason is folded
+// onto one line, because a listing is read one item per entry.
+func (p WorkItemParking) ListingLine() string {
+	if !p.Parked() {
+		return ""
+	}
+	return "parked: " + oneline.Fold(p.Reason(), MaxWorkItemParkingBytes) + "; nothing selects it until it is released"
 }
 
 var identifierPattern = regexp.MustCompile(`^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$`)

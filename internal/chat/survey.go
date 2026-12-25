@@ -232,9 +232,15 @@ func renderOpenQueuePage(items []beads.WorkItem, goals goal.Set, offset int) str
 	entries := make([]string, len(ordered))
 	for index, item := range ordered {
 		var entry strings.Builder
-		fmt.Fprintf(&entry, "- %s [%s, p%d, %s%s%s%s] %s\n",
-			item.ID, item.Status, item.Priority, item.IssueType, executorLabel(item.Executor), labelsLabel(item.Labels), originLabel(item.Origin),
+		// Parked work is marked beside its priority and says why under it, in the
+		// words the opening listing uses (domain.WorkItemParking), because roles
+		// order work from this survey and parked work is work no priority pulls.
+		fmt.Fprintf(&entry, "- %s [%s, p%d%s, %s%s%s%s] %s\n",
+			item.ID, item.Status, item.Priority, item.Parking.PriorityMarker(), item.IssueType, executorLabel(item.Executor), labelsLabel(item.Labels), originLabel(item.Origin),
 			singleLine(item.Title, maxTrackerTitleBytes))
+		if line := item.Parking.ListingLine(); line != "" {
+			fmt.Fprintf(&entry, "    %s\n", line)
+		}
 		if placement := item.PlacedFirst(); placement != nil {
 			fmt.Fprintf(&entry, "    %s\n", placement.Line())
 		}
@@ -258,7 +264,11 @@ func renderSurveySearch(open, closed []beads.WorkItem, text string, offset int) 
 	}
 	entries := make([]string, 0, len(open)+len(closed))
 	for _, item := range open {
-		entries = append(entries, surveySearchEntry(item, fmt.Sprintf("%s, p%d, %s%s", item.Status, item.Priority, item.IssueType, labelsLabel(item.Labels)), words))
+		entry := surveySearchEntry(item, fmt.Sprintf("%s, p%d%s, %s%s", item.Status, item.Priority, item.Parking.PriorityMarker(), item.IssueType, labelsLabel(item.Labels)), words)
+		if line := item.Parking.ListingLine(); line != "" {
+			entry += "    " + line + "\n"
+		}
+		entries = append(entries, entry)
 	}
 	for _, item := range closed {
 		entries = append(entries, surveySearchEntry(item, fmt.Sprintf("closed %s, %s", item.ClosedAt.Format("2006-01-02"), item.IssueType), words))

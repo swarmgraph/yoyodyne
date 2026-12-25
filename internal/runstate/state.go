@@ -5483,9 +5483,13 @@ func (s State) Validate() error {
 		}
 	}
 	if s.DocumentDecision != nil {
-		if s.Document == nil {
-			problems = append(problems, errors.New("only a document run carries a document decision"))
-		} else if err := s.DocumentDecision.Validate(); err != nil {
+		switch {
+		case s.Document == nil && s.Headers == nil:
+			problems = append(problems, errors.New("only a document run or a weekly header landing carries a document decision"))
+		case s.Document == nil && s.DocumentDecision.Decision != DocumentDecisionRetire:
+			problems = append(problems, fmt.Errorf("a weekly header landing is never run again within its week, so its only document decision is %q, not %q", DocumentDecisionRetire, s.DocumentDecision.Decision))
+		}
+		if err := s.DocumentDecision.Validate(); err != nil {
 			problems = append(problems, fmt.Errorf("document decision: %w", err))
 		}
 	}
