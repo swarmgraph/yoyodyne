@@ -2379,6 +2379,10 @@ func (c Client) runWithInput(ctx context.Context, limit time.Duration, input io.
 	if runner == nil {
 		return nil, errors.New("bd process runner is required")
 	}
+	// A bare "bd" is found by the process runner, which steps past the
+	// harness's bd script where it stands first on this process's search path,
+	// as it does for a harness process started inside one of bd's Git hooks
+	// (execution's toolsfirst.go).
 	binary := c.Binary
 	if binary == "" {
 		binary = "bd"
