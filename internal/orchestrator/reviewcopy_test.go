@@ -86,7 +86,7 @@ func TestACopyTooLargeBecauseOfTheChangeIsHandedBackWithItsSizes(t *testing.T) {
 	if err := recorded.Validate(); err != nil {
 		t.Fatalf("recorded refusal %+v does not validate: %v", recorded, err)
 	}
-	prompt := reviewBoundRepairPrompt("", "/scratch", nil, pipelineReviewLimitsForTest(), recorded, 1, 2)
+	prompt := reviewBoundRepairPrompt("", "/scratch", nil, pipelineReviewLimitsForTest(), shippedDeveloperTools(), recorded, 1, 2)
 	for _, want := range []string{
 		"# Too large to review: repair required",
 		"the whole copy: the reviewer's copy would be 768000 bytes before its checks run, against the 720896 bytes allowed",

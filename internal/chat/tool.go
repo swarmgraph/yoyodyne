@@ -40,14 +40,19 @@ func auditTool[T any](ctx context.Context, s *Session, id capability.Capability,
 		}
 		metadata[key] = value
 	}
-	audit := ToolAudit{ID: fmt.Sprintf("t%d.%d", s.state.Turns, s.state.LastSequence+1), Tool: id, Role: s.state.Role, Turn: s.state.Turns, Pass: s.pass, Parameters: metadata, Bounds: registered.Tool.Bounds, Requests: count}
+	// The agent's own entry for the tool carries the limits it is held to,
+	// which its tools key may have lowered below the descriptor's.
+	held, allowed := toolcatalog.Lookup(s.grantedTools(), id)
+	bounds := registered.Tool.Bounds
+	if allowed {
+		bounds = held.Tool.Bounds
+	}
+	lowered := bounds.RoundsPerMessage < registered.Tool.Bounds.RoundsPerMessage
+	audit := ToolAudit{ID: fmt.Sprintf("t%d.%d", s.state.Turns, s.state.LastSequence+1), Tool: id, Role: s.state.Role, Turn: s.state.Turns, Pass: s.pass, Parameters: metadata, Bounds: bounds, Requests: count}
 	if id == capability.ExchangeAsk {
 		audit.Bounds.RoundsPerMessage = s.options.askRounds()
-	}
-	allowed := false
-	for _, held := range s.grantedTools() {
-		if held.Name == registered.Name {
-			allowed = true
+		if lowered {
+			audit.Bounds.RoundsPerMessage = min(audit.Bounds.RoundsPerMessage, bounds.RoundsPerMessage)
 		}
 	}
 	var result T
@@ -75,8 +80,10 @@ func auditTool[T any](ctx context.Context, s *Session, id capability.Capability,
 		id == capability.ReadModelRead || id == capability.RunInspect || id == capability.RunVerify || id == capability.HealthObserve || id == capability.HealthFollow || id == capability.RunRecover
 	if !allowed {
 		performed = errors.New("the role holds no grant for this tool")
-	} else if !handlerBoundsRounds && use.rounds > audit.Bounds.RoundsPerMessage || use.requests > audit.Bounds.RequestsPerReply {
-		performed = errors.New("tool request exceeds its descriptor's request or round bound")
+	} else if (!handlerBoundsRounds || lowered) && use.rounds > audit.Bounds.RoundsPerMessage || use.requests > audit.Bounds.RequestsPerReply {
+		// A handler that keeps its own round bound keeps it, except where the
+		// agent's tools key lowered the tool's rounds below it.
+		performed = errors.New("tool request exceeds the request or round limit this agent is held to")
 	} else {
 		performed = registered.Perform(ctx, toolcatalog.Call{Perform: func(context.Context) error { var err error; result, err = run(); return err }})
 	}
@@ -323,12 +330,14 @@ func (s *Session) performLogReads(ctx context.Context, requests []logread.Reques
 	return round
 }
 
-// grantedTools is the tools this conversation's agent holds: its role
-// definition's set where it fills one, and its shipped role's otherwise, read
-// off the same capabilities as its authority (see (*Session).authority).
+// grantedTools is the tools this conversation's agent holds, each at the
+// limits it is held to: its own set where a role definition or its tools key
+// narrowed it, and its shipped role's otherwise, read off the same capabilities
+// as its authority (see (*Session).authority), with any limit its tools key
+// lowered.
 func (s *Session) grantedTools() []action.Action[toolcatalog.Call] {
 	if s.options.Capabilities != nil {
-		return toolcatalog.GrantedHeld(s.options.Capabilities)
+		return toolcatalog.Limited(toolcatalog.GrantedHeld(s.options.Capabilities), s.options.ToolLimits)
 	}
-	return toolcatalog.Granted(s.state.Role)
+	return toolcatalog.Limited(toolcatalog.Granted(s.state.Role), s.options.ToolLimits)
 }

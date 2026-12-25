@@ -892,10 +892,10 @@ func readRoleActivations(resolved config.Resolved) (config.RoleActivationCheck, 
 	return readmodel.ActivationCheck(history), nil
 }
 
-// agentToolNames is the tools an agent holds: its role definition's set where
-// it fills one, and its shipped role's otherwise.
+// agentToolNames is the tools an agent holds: its own set where a role
+// definition or its tools key narrowed it, and its shipped role's otherwise.
 func agentToolNames(agent config.AgentConfig) []string {
-	if agent.Definition != nil {
+	if agent.OwnToolSet() {
 		return toolcatalog.NamesHeld(agent.Capabilities)
 	}
 	return toolcatalog.Names(agent.Role)

@@ -17,8 +17,10 @@ package config
 
 import (
 	"fmt"
+	"github.com/mason-bryant/yoyodyne/internal/capability"
 	"net/url"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -104,6 +106,15 @@ var mcpRoleClasses = map[domain.AgentRole][]MCPToolClass{
 	domain.RoleDeveloper:          {MCPRead},
 }
 
+// mcpClassCapability is the capability a role asks for an MCP call of class
+// with, which an agent's tools list may leave out.
+func mcpClassCapability(class MCPToolClass) capability.Capability {
+	if class == MCPAct {
+		return capability.MCPAct
+	}
+	return capability.MCPRead
+}
+
 // MCPRoleHolds reports whether an agent of role may hold a tool of class.
 func MCPRoleHolds(role domain.AgentRole, class MCPToolClass) bool {
 	for _, held := range mcpRoleClasses[role] {
@@ -171,6 +182,7 @@ func (c Config) mcpProblems() []string {
 	for _, name := range sortedNames(c.Agents) {
 		problems = append(problems, c.mcpToolProblems(name, c.Agents[name])...)
 	}
+	problems = append(problems, c.agentToolsProblems()...)
 	return problems
 }
 
@@ -296,6 +308,8 @@ func (c Config) mcpToolProblems(agent string, configured AgentConfig) []string {
 		}
 		if (class == MCPRead || class == MCPAct) && !MCPRoleHolds(configured.Role, class) {
 			problems = append(problems, fmt.Sprintf("%s, %s tool, and an agent of the %s role %s", said, mcpClassPhrase(class), configured.Role, mcpRoleRefusal(configured.Role)))
+		} else if (class == MCPRead || class == MCPAct) && configured.Tools.narrows() && !slices.Contains(configured.Capabilities, mcpClassCapability(class)) {
+			problems = append(problems, fmt.Sprintf("%s, %s tool, and the agent's tools list leaves out %s", said, mcpClassPhrase(class), mcpClassCapability(class)))
 		}
 	}
 	return problems

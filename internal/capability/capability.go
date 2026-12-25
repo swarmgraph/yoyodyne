@@ -451,3 +451,29 @@ func (c Capability) Known() bool {
 func (c Capability) String() string {
 	return string(c)
 }
+
+// NotTools is every capability whose operation no conversation or run request
+// invokes, with why: the harness's own acts, and outputs that are not requests.
+// Every other capability is a tool, which is what an agent block's tools list
+// may name (internal/config/agenttools.go); toolcatalog.Excluded is this list,
+// and its test holds every capability to exactly one of a descriptor or an
+// entry here.
+var NotTools = map[Capability]string{
+	WorktreeMutate:     "a delivery run operation, never a conversation tool",
+	TargetBranchMutate: "integration belongs only to the harness",
+	PromotionLease:     "promotion lease belongs only to the harness",
+	ProviderInvoke:     "the harness invokes roles; no role may invoke another",
+	ChecksExecute:      "commands and gate evidence are never conversation tools",
+	ForgePublish:       "publishing and pushing belong only to the harness",
+	RunStateMutate:     "durable runtime bookkeeping, never requested by a role",
+	ReviewVerdict:      "a run's output, never a tool request",
+	InvariantMutate:    "the invariant CLI, not a conversation request",
+	ExchangeAnswer:     "the harness invokes an advisory answer, not a requested action in the answering reply",
+}
+
+// Tool reports whether this is a capability a role asks for as a tool: one the
+// repository declares and NotTools does not list.
+func (c Capability) Tool() bool {
+	_, not := NotTools[c]
+	return c.Known() && !not
+}

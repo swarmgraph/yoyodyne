@@ -295,13 +295,17 @@ func (r *Resolved) bindRoleDefinitions(activations RoleActivationReader) error {
 			continue
 		}
 		agent.Role = definition.Extends
-		agent.Capabilities = definition.Holds(registry)
+		agent.heldBeforeTools = definition.Holds(registry)
+		agent.Capabilities = narrowTools(definition.Holds(registry), agent.Tools)
 		agent.Definition = &AgentDefinition{Name: definition.Name, Digest: definition.Digest, Source: definition.Source}
 		r.Config.Agents[name] = agent
 		if r.Origins == nil {
 			r.Origins = map[string]string{}
 		}
 		r.Origins["agents."+name+".capabilities"] = OriginRoleDefinition + definition.Name
+		if agent.Tools.narrows() {
+			r.Origins["agents."+name+".capabilities"] = OriginAgentTools
+		}
 		r.Origins["agents."+name+".definition"] = OriginRoleDefinition + definition.Name
 	}
 	if len(problems) > 0 {

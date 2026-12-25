@@ -14,7 +14,10 @@ code that loads and checks the file works.
   where the harness looks for the file, keeping it outside the repository, and
   where the harness keeps its state.
 - [Role definitions and program manager instances in a project configuration](guides/configuration/configuration-roles.md):
-  role definitions a person activates, and running program manager instances.
+  role definitions a person activates, an agent block's `tools` key, which
+  narrows the tools one agent holds below its role's or definition's, and
+  lowers their limits, and never widens either, and running program manager
+  instances.
 - [Configuring the services the product starts](guides/configuration/configuration-services.md):
   which parts of the product the `services` section starts.
 - [Configuring the agents, operators, personas, and reporting](guides/configuration/agents.md):

@@ -542,7 +542,14 @@ func (b BranchReviewer) collectReports(outcome *BranchReviewOutcome, entries []r
 		return
 	}
 	registered, _ := toolcatalog.Registry().Lookup(string(capability.ReportFile))
-	audit := execution.ToolAudit{ID: fmt.Sprintf("tool-%d", *sequence+1), Tool: capability.ReportFile, Role: domain.RoleReviewer, Round: 1, Requests: max(1, len(entries)), Bounds: registered.Tool.Bounds}
+	// The reviewer agent's own entry carries the limit it is held to, which its
+	// tools key may have lowered below the descriptor's.
+	held, allowed := toolcatalog.Lookup(agentTools(domain.RoleReviewer, Pipeline{Config: b.Config}.reviewer()), capability.ReportFile)
+	bounds := registered.Tool.Bounds
+	if allowed {
+		bounds = held.Tool.Bounds
+	}
+	audit := execution.ToolAudit{ID: fmt.Sprintf("tool-%d", *sequence+1), Tool: capability.ReportFile, Role: domain.RoleReviewer, Round: 1, Requests: max(1, len(entries)), Bounds: bounds}
 	emit := func(kind execution.EventType) error {
 		*sequence++
 		event, err := execution.NewEvent(outcome.ReviewID, *sequence, b.clock().Now(), kind, "harness", audit)
@@ -556,10 +563,6 @@ func (b BranchReviewer) collectReports(outcome *BranchReviewOutcome, entries []r
 		return
 	}
 	before := outcome.ReportProblem
-	allowed := false
-	for _, granted := range agentTools(domain.RoleReviewer, Pipeline{Config: b.Config}.reviewer()) {
-		allowed = allowed || granted.Name == registered.Name
-	}
 	// A block whose every entry was refused is audited as a refused call, and
 	// the caller says each refusal, so nothing more is said here.
 	if unreadable != "" {

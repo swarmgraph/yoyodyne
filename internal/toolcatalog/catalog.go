@@ -129,19 +129,10 @@ var registry = sync.OnceValue(func() action.Registry[Call] {
 func Registry() action.Registry[Call] { return registry() }
 
 // Excluded records capabilities whose operations no conversation request invokes.
-// Completeness is tested against the closed capability vocabulary.
-var Excluded = map[capability.Capability]string{
-	capability.WorktreeMutate:     "a delivery run operation, never a conversation tool",
-	capability.TargetBranchMutate: "integration belongs only to the harness",
-	capability.PromotionLease:     "promotion lease belongs only to the harness",
-	capability.ProviderInvoke:     "the harness invokes roles; no role may invoke another",
-	capability.ChecksExecute:      "commands and gate evidence are never conversation tools",
-	capability.ForgePublish:       "publishing and pushing belong only to the harness",
-	capability.RunStateMutate:     "durable runtime bookkeeping, never requested by a role",
-	capability.ReviewVerdict:      "a run's output, never a tool request",
-	capability.InvariantMutate:    "the invariant CLI, not a conversation request",
-	capability.ExchangeAnswer:     "the harness invokes an advisory answer, not a requested action in the answering reply",
-}
+// Completeness is tested against the closed capability vocabulary. The list is
+// kept beside the vocabulary (capability.NotTools) so the configuration, which
+// this package depends on, can tell a tool from a capability that is not one.
+var Excluded = capability.NotTools
 
 func Granted(role domain.AgentRole) []action.Action[Call] {
 	bundle, _ := rolecapability.MustDefault().Bundle(role)
@@ -181,6 +172,26 @@ func RunGranted(role domain.AgentRole) []action.Action[Call] {
 		}
 	}
 	return tools
+}
+
+// RunGrantedHeld is RunGranted for a capability set other than a shipped
+// role's bundle: an agent whose role definition or tools list narrowed what its
+// role holds.
+func RunGrantedHeld(holds []capability.Capability) []action.Action[Call] {
+	var tools []action.Action[Call]
+	for _, registered := range GrantedHeld(holds) {
+		if slices.Contains(RunTools, registered.Tool.ID) {
+			tools = append(tools, registered)
+		}
+	}
+	return tools
+}
+
+// RoleHolds is the capability set a shipped role's bundle grants, for a caller
+// that has no configured agent to read a narrower set from.
+func RoleHolds(role domain.AgentRole) []capability.Capability {
+	bundle, _ := rolecapability.MustDefault().Bundle(role)
+	return slices.Clone(bundle.Holds)
 }
 
 // Contract is the generated tools section of a role's conversation contract.

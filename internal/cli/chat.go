@@ -696,18 +696,19 @@ type preparedChat struct {
 }
 
 // definitionCapabilities is the capability set a conversation is held to where
-// the agent fills a role definition, and nil where the agent is on a shipped
-// role and its role's row of the authority table is the answer.
+// the agent fills a role definition or its tools list narrowed what it holds,
+// and nil where the agent holds its shipped role's bundle whole and its role's
+// row of the authority table is the answer.
 func definitionCapabilities(agent config.AgentConfig) []capability.Capability {
-	if agent.Definition == nil {
+	if !agent.OwnToolSet() {
 		return nil
 	}
 	return append([]capability.Capability{}, agent.Capabilities...)
 }
 
 // conversationAuthority is what one configured agent may ask for in a
-// conversation: its role's row, or the row its role definition's tool set
-// derives. A role the table has no row for answers with an empty row, which
+// conversation: its role's row, or the row its own tool set derives, where a
+// role definition or its tools list narrowed it. A role the table has no row for answers with an empty row, which
 // may ask for nothing.
 func conversationAuthority(role domain.AgentRole, agent config.AgentConfig) chat.Authority {
 	if held := definitionCapabilities(agent); held != nil {
@@ -999,8 +1000,11 @@ func (p preparedChat) open(ctx context.Context, hold *runstate.ConversationHold,
 		// rather than for its shipped role's row; every other agent passes
 		// nothing and is read off the table.
 		Capabilities: definitionCapabilities(p.agent),
-		Backend:      provider,
-		Store:        store,
+		// And the limits its tools key lowered, which each request is checked
+		// against and the tools section describes.
+		ToolLimits: p.agent.ToolLimits(),
+		Backend:    provider,
+		Store:      store,
 		// This process's claim on the conversation, handed over so an interactive
 		// one can put it down while the operator is at the prompt. What has to be
 		// exclusive is a turn: an idle console that never let go was the reason
@@ -1743,6 +1747,9 @@ func printChatHeader(writer io.Writer, role domain.AgentRole, evidence chat.Evid
 // lists. An agent on a shipped role prints nothing here.
 func printDefinitionHeader(writer io.Writer, agent config.AgentConfig) {
 	if agent.Definition == nil {
+		if agent.Tools != nil {
+			fmt.Fprintln(writer, "This agent's tools key narrows the tools it holds, or lowers their limits, below the role's as described above; `yoyo config show` lists them.")
+		}
 		return
 	}
 	fmt.Fprintf(writer, "This agent fills the role definition %q, so the tools and actions it holds are that definition's rather than the role's as described above; `yoyo config show` lists them.\n", agent.Definition.Name)

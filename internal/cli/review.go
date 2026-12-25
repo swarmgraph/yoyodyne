@@ -4,6 +4,7 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	"github.com/mason-bryant/yoyodyne/internal/toolcatalog"
 	"io"
 	"os"
 	"time"
@@ -141,6 +142,7 @@ func branchReviewerFrom(parts components, model string) orchestrator.BranchRevie
 			Model:   reviewerModel,
 			Effort:  cfg.InvocationEffort(reviewer, reviewerModel),
 			Persona: reviewer.Persona.Text,
+			Tools:   toolcatalog.HeldBy(reviewer),
 			// The reviewer's own time_limits.review, or the harness's figure.
 			Timeout: reviewer.TimeLimits.ReviewLimit(),
 			// A branch review spends like every other provider invocation and lands

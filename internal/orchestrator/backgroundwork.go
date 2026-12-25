@@ -14,6 +14,7 @@ package orchestrator
 import (
 	"context"
 	"fmt"
+	"github.com/mason-bryant/yoyodyne/internal/toolcatalog"
 	"strings"
 	"time"
 
@@ -81,9 +82,9 @@ func (a *activeRun) acceptDespiteBackgroundWork(account execution.AfterReply) {
 // backgroundWorkPrompt is what a developer sent back for background work is
 // asked. It says what was left running and what became of it, that the change
 // itself is untouched, and what a turn has to do before it ends.
-func backgroundWorkPrompt(invariants, scratchDirectory string, account execution.AfterReply, checks []string, limits gitworktree.DiffLimits) string {
+func backgroundWorkPrompt(invariants, scratchDirectory string, account execution.AfterReply, checks []string, limits gitworktree.DiffLimits, held toolcatalog.Held) string {
 	var prompt strings.Builder
-	prompt.WriteString(developerContract(scratchDirectory, checks, limits))
+	prompt.WriteString(developerContract(scratchDirectory, checks, limits, held))
 	prompt.WriteString("\n\n")
 	prompt.WriteString(deliveredInvariantSection(invariants))
 	prompt.WriteString("# Your turn ended while your own background work was still running\n\n")
