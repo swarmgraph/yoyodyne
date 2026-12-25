@@ -241,7 +241,7 @@
         <section id="live" class="panel live" data-state="ready" aria-labelledby="live-heading">
           <div class="panel-head">
             <h2 id="live-heading">Running now</h2>
-            <p class="panel-note">each developer run and each conversation with a turn in flight, and each developer slot standing idle with what it prefers</p>
+            <p class="panel-note">each run a live process is working on — a developer writing, checks running here, or a review being made — each conversation with a turn in flight, and each developer slot standing idle with what it prefers; runs in flight that nothing is working on are in Waiting, below</p>
           </div>
           <div class="section-ready">
             <ul id="live-problems" class="degraded" hidden></ul>
@@ -269,7 +269,16 @@
               <p id="slots-for-epics-more" class="show-all-line" hidden></p>
             </div>
             <p id="live-list" class="footnote" hidden></p>
-            <p id="live-note" class="footnote">no developer run is in flight, and no conversation has a turn in flight.</p>
+            <p id="live-note" class="footnote">no run is being worked on, and no conversation has a turn in flight.</p>
+          </div>
+        </section>
+        <section id="paused" class="panel paused" data-state="empty" aria-labelledby="paused-heading">
+          <div class="panel-head">
+            <h2 id="paused-heading">Waiting</h2>
+            <p class="panel-note">each run in flight that nothing is working on now, with what it waits on and since when</p>
+          </div>
+          <div class="section-empty">
+            <p id="paused-empty" class="empty">No run in flight is waiting on anything.</p>
           </div>
         </section>
         <section id="pipeline" class="panel pipeline" data-state="empty" aria-labelledby="pipeline-heading">

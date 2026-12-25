@@ -51,7 +51,7 @@ This guide is for an operator reading the dashboard's main page in a browser. It
 
 ## What the page presents
 
-Nine sections, top to bottom, and seven more in their places only where the
+Ten sections, top to bottom, and seven more in their places only where the
 product has something for them to list (the open epics, only in epic mode, the
 reports not yet handled, the merge
 queues, the operator's interventions, the items he raised on purpose, the MCP
@@ -137,14 +137,14 @@ ended.`
 2. **Summary** — the owner summary for today or the last seven days, in the
    read model's words, without its decisions answer, because the first section
    is that answer; `yoyo status` still prints all of its answers.
-3. **Running now** — a card for each developer run and each conversation with a
-   turn in flight: the work item's title and id, the phase (or `approved,
+3. **Running now** — a card for each run a live process is working on — a
+   developer writing, checks running on this machine, or a review being made —
+   and each conversation with a turn in flight: the work item's title and id, the phase (or `approved,
    resuming integration` where that is what the run is doing), how long it has
    been going, what it has spent so far or `cost unknown` and why, and the
-   provider, model, and account alias it is spending. A run with
-   [no process behind it](reading-where-things-stand.md#where-the-harness-stands-the-four-lines) says `no
-   process behind it` in place of the phase, with why under it, and its card
-   carries a dashed rule a running card does not. The title and the id
+   provider, model, and account alias it is spending. A run nothing works on
+   is in Waiting instead, and the count counts only these.
+   The title and the id
    each open [the item's card](#opening-a-work-item). A run's card also names
    the developer slot it is in and what that slot prefers, from
    `execution.developer_slots` in the configuration the dashboard read —
@@ -154,21 +154,27 @@ ended.`
    developer slot with no run in it is listed with what it prefers,
    `Developer slot 2 is free and prefers the usability label.`, so a slot
    standing idle stays in view; with every slot idle the section lists them
-   rather than saying it is empty. Under them the section says the running
-   figure in the terminal's words, `Running: 3 of 3 developer slots taken: 2
-   developing, 1 in its checks; 1 document publication.` A document
-   publication's card is titled `document publication`, names the document,
-   and says it holds no developer slot; a run with no phase recorded says
-   `starting`. A run waiting on GitHub's checks is drawn once, after the runs
-   and turns, as `waiting on GitHub` with `no developer working`, the commit
-   and the time waited, on a dotted rule and never as a run with no process;
-   only one whose commit GitHub has decided, with nothing taking it up, says so
-   as a problem on a dashed rule. The list of developer runs by work item,
-   opened under the cards, leaves publications and waits out, and it and an
+   rather than saying it is empty. Under them the section says the slot
+   figure in the terminal's words, `Developer slots: 3 of 3 developer slots
+   taken: 2 developing, 1 in its checks; 1 document publication.` A
+   document publication's card is titled `document publication`, names the
+   document, and says it holds no developer slot; a run with no phase recorded
+   says `starting`. The list of developer runs by work
+   item, opened under the cards, leaves publications and waits out, and it and an
    item's card name the slot beside a run in flight the same way. A
    conversation card says the agent, its role, how long the turn has been in
    flight, and how many turns are recorded before it.
-4. **Where the work stands** — admitted items; how many are held back — not
+4. **Waiting** — directly under Running now, a card for every other run in
+   flight, so each run is in one section only: titled `developer run,
+   waiting`, with the item, its spend, and one sentence, the same words `yoyo
+   status` prints, saying what it waits on and since when in local time —
+   GitHub's checks, other work by title and id, an epic, a provider hold,
+   GitHub, the shared remote, an install step, room to run a heavy check — or that
+   no process is working on it, or that its record does not say. A run with
+   no process keeps its dashed rule; a wait GitHub has decided with nothing
+   taking it up says so as a problem. With none it says `No run in flight is
+   waiting on anything.`
+5. **Where the work stands** — admitted items; how many are held back — not
    startable now — split into the read model's groups by what each waits on,
    exactly as the terminal's `-` lines under
    [the not-startable line](reading-where-things-stand.md#where-the-harness-stands-the-four-lines) count
@@ -190,7 +196,7 @@ ended.`
    and every pile offers *List the N items*, which opens
    [the list of the items in it](#opening-a-work-item). With the tracker
    unreadable the section says so in its error state.
-5. **Waiting on a decision** — every other group of
+6. **Waiting on a decision** — every other group of
    [the Blocked list](blocked-list-and-problems.md#the-blocked-list-in-groups): each role's, other work,
    faults in the harness, and, while epic mode is on, the work outside every
    open epic last, with its sentence. Each group opens and closes and is
@@ -199,7 +205,7 @@ ended.`
    *List the N items* opens
    [the list of everything waiting, and on whom](#opening-what-is-waiting-and-on-whom),
    the one place that whole is counted.
-6. **Problems** — everything the harness is not doing that it should, where
+7. **Problems** — everything the harness is not doing that it should, where
    nothing in the ordinary flow fixes it by itself, from `standing.problems`
    less the blocked entries, which are the two sections above. It is drawn
    from three lists: every entry on the needs-a-human line, every factory
@@ -255,7 +261,7 @@ ended.`
    role's pass that found something and left no trace of it are listed here
    as they are on the attention line. A list it could not read whole says so
    above the entries.
-7. **Reports not yet handled** — shown only where a report stands unhandled
+8. **Reports not yet handled** — shown only where a report stands unhandled
    or the reports could not be read: the reports line `yoyo status` prints,
    each addressee's line under it, and then
    [the list of reports not yet handled](blocked-list-and-problems.md#reports-not-yet-handled), headed
@@ -263,7 +269,7 @@ ended.`
    loads, its groups closed too; each of its entries reads as a report not yet
    handled, a critical one as a critical report not yet handled, and none is
    called blocked.
-8. **Merge queues** — shown only where the product has a merge queue record;
+9. **Merge queues** — shown only where the product has a merge queue record;
    a product with none shows no panel at all. For each target branch: how many changes wait to land and
    how many left the queue, a change handed back among those that left, what
    the queue's worker last found, why the queue last refused a change where it
@@ -281,7 +287,7 @@ ended.`
    [Merge queues on `yoyo status` and the dashboard](work/landing-a-change.md#merge-queues-on-yoyo-status-and-the-dashboard)
    says the same for the terminal. While shown it is ready, or says what could
    not be read; it is never shown loading or empty.
-9. **Spend** — opening with each account's provider usage as plain
+10. **Spend** — opening with each account's provider usage as plain
    information, never as a warning: the share of the week used with Fable's
    own week beside it, each window's reset in local time with the zone named,
    and how old the reading is, in the same sentence
@@ -301,7 +307,7 @@ ended.`
    label — *Every day for the past 30 days* — opens
    [that listing](#opening-the-month-of-spend), and another what the spend
    accomplished.
-10. **What finished** — two columns, today and the last seven days, each labeled
+11. **What finished** — two columns, today and the last seven days, each labeled
    with the local days it covers: how many runs landed their work on the target
    branch, with *List the N items* opening those runs; the other endings, in the run history's own words (stopped on a
    blocker, cancelled, timed out, failed, and succeeded without promoting
@@ -311,7 +317,7 @@ ended.`
    last 24 hours" in another is a page with two cost figures a reader has to
    reconcile, and with the money moved out this section needs no pricing at all,
    which is what keeps the page at one read of the event logs rather than two.
-11. **Program managers** — first, under **Management roles unavailable**, each
+12. **Program managers** — first, under **Management roles unavailable**, each
    management role `standing.role_availability` marks unavailable, in the read
    model's sentence that says since when and why, the list `yoyo status` prints
    [under the four lines](what-waits-on-you.md#what-is-printed-above-and-under-the-four-lines);
@@ -330,11 +336,11 @@ ended.`
    completed; when its report was written, or that it has written none; how
    many restart requests it has open; and a button that
    [opens its current report](#opening-a-program-managers-report).
-12. **The operator's interventions** — shown only where any is recorded or
+13. **The operator's interventions** — shown only where any is recorded or
     the record could not be read: the last day and each of the last four
     weeks, in the lines `yoyo status` prints under the four lines
     ([counting your hand steps](steps-only-you-can-take.md#counting-your-hand-steps)).
-13. **Items the operator raised on purpose** — shown only where an unfinished
+14. **Items the operator raised on purpose** — shown only where an unfinished
     item carries the `raised-by-operator` label or the work items could not be
     read: one line for each, in the words `yoyo status` prints under the four
     lines — the item with its priority, labels and title, when he raised it in
@@ -342,10 +348,10 @@ ended.`
     queue it stands ahead of now, and how long since his last word on it —
     read from the label and its note
     ([what is printed under the four lines](what-waits-on-you.md#what-is-printed-above-and-under-the-four-lines)).
-14. **MCP calls** — shown only where the product has made some: the calls the
+15. **MCP calls** — shown only where the product has made some: the calls the
     harness made to MCP servers in the last 24 hours, by tool and how each
     ended.
-15. **Intake messages** — shown only where a scheduled intake query has run
+16. **Intake messages** — shown only where a scheduled intake query has run
     or its record could not be read: one line for each query, in the words
     `yoyo status` prints for it — how far it has read, how many messages it
     recorded, how they ended (started work, ignored, of which how many because

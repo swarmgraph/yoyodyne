@@ -834,6 +834,16 @@ type RunningRun struct {
 	WaitingForRemote string        `json:"waiting_for_remote,omitempty"`
 	RemoteWaited     time.Duration `json:"remote_waited,omitempty"`
 	RemoteTries      int           `json:"remote_tries,omitempty"`
+	// Waiting is what the run waits on rather than being worked on, in words,
+	// with since when in local time or that its record does not say, and empty
+	// for a run a live process is working on (runwaits.go). It is what puts a run
+	// in the dashboard's Waiting section rather than Running now, and on yoyo
+	// status's waiting line rather than its running line. WaitingSince is when
+	// the wait began, where the record says.
+	Waiting      string    `json:"waiting,omitempty"`
+	WaitingSince time.Time `json:"waiting_since,omitzero"`
+	// wait is the wait before its items are named (Standing.sayWaits).
+	wait *runWait
 	// waitingForEpic is a run whose record says it stopped before its next step
 	// because its item is in no open epic the operator named (epics.go).
 	waitingForEpic bool
@@ -2069,6 +2079,7 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	if standing.Paused == "" {
 		standing.Paused = SayWaitingForGitHub(standing.PausedRuns, standing.Titles)
 	}
+	standing.sayWaits()
 	standing.WorkItemNames = standing.Titles.Names(standing.namedItems()...)
 	for index := range standing.NeedsHuman {
 		standing.NeedsHuman[index].titles = standing.Titles
@@ -2300,6 +2311,7 @@ func readRunning(ctx context.Context, sources Sources, now time.Time) ([]Running
 				run.WaitingForGitHub = state.ForgeWait.Says()
 				run.PausedSince = state.ForgeWait.Since
 			}
+			run.wait = waitOf(state, run, true)
 			paused = append(paused, run)
 			continue
 		}
@@ -2308,6 +2320,7 @@ func readRunning(ctx context.Context, sources Sources, now time.Time) ([]Running
 			run.RemoteWaited = state.SpendWait.Waited(now)
 			run.RemoteTries = state.SpendWait.Tries
 		}
+		run.wait = waitOf(state, run, false)
 		running = append(running, run)
 	}
 	for _, runs := range [][]RunningRun{running, paused} {

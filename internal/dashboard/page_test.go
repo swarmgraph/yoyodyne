@@ -1,6 +1,6 @@
 package dashboard
 
-// These tests are the evidence for the page: its nine sections, each with an
+// These tests are the evidence for the page: its ten sections, each with an
 // empty, a loading, and an error state beside its ready one, and the four
 // shown only where there is something to list, rendered from the read model
 // and from nothing else.
@@ -44,13 +44,14 @@ import (
 
 var updateRenders = flag.Bool("update-renders", false, "rewrite the rendered pages under testdata/renders from the fixtures")
 
-// sections are the nine the page always carries, by the id each carries in the
+// sections are the ten the page always carries, by the id each carries in the
 // shell, in the order the dashboard page design pass sets
 // (docs/designs/dashboard-design.md, under "The sections, in order"): what
 // waits on the operator,
-// the owner summary, Running now, where the work stands, what waits on a
-// decision, the problems, the spend, what finished, and the program managers.
-var sections = []string{"yours", "summary", "live", "pipeline", "waiting", "factory", "spend", "throughput", "managers"}
+// the owner summary, Running now, the runs in flight waiting, where the work
+// stands, what waits on a decision, the problems, the spend, what finished,
+// and the program managers.
+var sections = []string{"yours", "summary", "live", "paused", "pipeline", "waiting", "factory", "spend", "throughput", "managers"}
 
 // shownWhenPresent are the sections the page shows only where the product has
 // what they list, and hides otherwise, so a page without them is the page it
@@ -62,7 +63,7 @@ var sections = []string{"yours", "summary", "live", "pipeline", "waiting", "fact
 var shownWhenPresent = []string{"epics", "reports", "queues", "interventions", "raised", "mcp", "intake"}
 
 // pageOrder is every section in the order the page carries them.
-var pageOrder = []string{"yours", "epics", "summary", "live", "pipeline", "waiting", "factory", "reports", "queues", "spend", "throughput", "managers", "interventions", "raised", "mcp", "intake"}
+var pageOrder = []string{"yours", "epics", "summary", "live", "paused", "pipeline", "waiting", "factory", "reports", "queues", "spend", "throughput", "managers", "interventions", "raised", "mcp", "intake"}
 
 // popups are the four dialogs the page opens over the sections: a grouping —
 // of the pipeline listed by title, or of the attention line listed by what
@@ -97,7 +98,7 @@ func strict(t *testing.T, name string, body []byte, into any) {
 	}
 }
 
-// The shell carries the nine sections and the four hidden ones,
+// The shell carries the ten sections and the four hidden ones,
 // and each of them carries its four states with the lines the script fills, so
 // a section the script has not reached yet says it is reading rather than
 // being blank.
@@ -829,7 +830,7 @@ func TestARenderWithoutNodeFailsUnlessDeclaredUnavailable(t *testing.T) {
 
 // The page's script draws every section in every state from the fixtures, and
 // what it draws is what the renders under testdata/renders hold. Each of the
-// nine sections reaches each of its four states in at least one scenario, each
+// ten sections reaches each of its four states in at least one scenario, each
 // section shown only where there is something to list is hidden, ready, and
 // unreadable in at least one each, each
 // of the three pop-ups reaches each of its four and is closed in another, the
@@ -1143,7 +1144,7 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			`<li class="slot-idle">Developer slot 1 is free and prefers the reliability label.</li>`,
 			`<li class="slot-idle">Developer slot 2 is free and prefers the usability, product or performance labels.</li>`,
 			`<li class="slot-idle">Developer slot 3 is free and prefers no label.</li>`,
-			"no developer run is in flight, and no conversation has a turn in flight.",
+			"no run is being worked on, and no conversation has a turn in flight.",
 		},
 		// The reports line yoyo status prints, and under it each addressee's
 		// figures in the model's words.
@@ -1160,24 +1161,41 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 		// phase, and two runs waiting on GitHub's checks: the figure is the read
 		// model's, counting developers out of the slots and the publication
 		// apart; the run in its checks says so; the publication is titled as
-		// what it is and said as starting; each wait is drawn once as a wait,
+		// what it is and said as starting; each wait is drawn once, in Waiting,
 		// and only the one GitHub has decided as a problem.
 		"running-figure": {
-			"<span>Running: 3 of 3 developer slots taken: 2 developing, 1 in its checks; 1 document publication. </span>",
+			"<span>Developer slots: 3 of 3 developer slots taken: 2 developing, 1 in its checks; 1 document publication. </span>",
 			`<button class="grouping-open stage-list" type="button" data-grouping="running">List the 3 items</button>`,
-			`aria-expanded="true">Runs and turns in flight (4), and 2 runs waiting on GitHub</button>`,
+			`aria-expanded="true">Runs and turns being worked on (4)</button>`,
 			`<span class="phase">running the checks</span>`,
 			`<span class="card-kind">document publication</span>`,
 			`<span class="phase">starting, no phase recorded yet</span>`,
 			`<h3 class="card-title">document forward-progress (Forward progress)</h3>`,
 			`<li class="card card-wait">`,
-			`<span class="card-kind">waiting on GitHub</span>`,
-			"Waiting on the forge's checks (check) on commit 0123456789ab.",
+			`<span class="phase">not being worked on</span>`,
+			`<p class="card-waits">Waiting on GitHub's checks (check) on commit 0123456789ab; since 2026-09-19 04:05 PDT.</p>`,
 			`<li class="card card-wait card-wait-decided">`,
 			`<p class="problem">GitHub has decided (every required check passed`,
+			`aria-expanded="true">Runs in flight not being worked on (2)</button>`,
+		},
+		// The mix of November 24, 2026, with every other kind of wait beside
+		// it: Running now draws the one run in its checks and counts only it;
+		// Waiting draws the rest, each saying what it waits on and since when,
+		// a run with no process saying so.
+		"waiting": {
+			`aria-expanded="true">Runs and turns being worked on (1)</button>`,
+			"<span>Developer slots: 2 of 3 developer slots taken: 1 in its checks, 1 held by a run in Waiting. </span>",
+			`aria-expanded="true">Runs in flight not being worked on (11)</button>`,
+			`<p class="card-waits">Waiting on GitHub's checks (test, race, vet) on commit 1a2b3c4d5e00; since 2026-11-23 12:57 PST.</p>`,
+			`<p class="card-waits">Waiting on other work it depends on: (P1) The tracker reads labels (yoyodyne-ifd.432.2); since 2026-11-24 06:00 PST.</p>`,
+			`<p class="card-waits">Waiting on its item being in an epic the operator named, or epic mode being turned off; since 2026-11-24 07:00 PST.</p>`,
+			`<p class="card-waits">Its review is waiting on the hold on reviews on claude-code`,
+			`<p class="card-waits">Approved and waiting for GitHub to be reachable again`,
+			`<p class="card-waits">Waiting on the shared remote: the shared remote has not taken this run's review round`,
+			`<p class="card-waits">No process is working on it: no process holds it`,
 		},
 		"grouping-running-figure": {"running the checks, 50 minutes elapsed, in developer slot 1, which prefers no label"},
-		"quiet":                   {`<p id="yours-empty" class="empty">Nothing waits on you.</p>`, "Nothing waits on a decision by a role, on other work, or on the harness.", "Nothing is running, and no conversation has a turn in flight.", "The backlog is empty", "Nothing ran in the last 7 days", "Nothing is recorded as spent: no run, conversation, branch review, side thread, or exchange here has a priced record.", "Nothing is down, stalled, or slowed, and no work is held on provider capacity.", `<p id="managers-empty" class="empty">No instance of the program manager role is configured, and none has a restart request open.</p>`},
+		"quiet":                   {`<p id="yours-empty" class="empty">Nothing waits on you.</p>`, "Nothing waits on a decision by a role, on other work, or on the harness.", "Nothing is being worked on, and no conversation has a turn in flight.", "No run in flight is waiting on anything.", "The backlog is empty", "Nothing ran in the last 7 days", "Nothing is recorded as spent: no run, conversation, branch review, side thread, or exchange here has a priced record.", "Nothing is down, stalled, or slowed, and no work is held on provider capacity.", `<p id="managers-empty" class="empty">No instance of the program manager role is configured, and none has a restart request open.</p>`},
 		// What waits on the operator could not be read, so it is said as that
 		// and never as nothing waiting, and the queue could not be read.
 		"degraded":   {`<p id="yours-problem" class="problem">Could not be read: the recorded directives could not be read`, `<a id="yours-link" class="page-link yours-link" href="#yours">Waiting on you: could not be read</a>`, `<p id="pipeline-problem" class="problem">Could not be read: the admitted work could not be read`},
@@ -1714,6 +1732,22 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 	}
 	if !strings.Contains(page("degraded"), "card-run-no-process") {
 		t.Error("a run with no process and no wait has lost its drawing")
+	}
+	// Running now and Waiting never draw the same run, and a run with no
+	// process is drawn in Waiting, saying so.
+	waiting := page("waiting")
+	live := waiting[strings.Index(waiting, `id="live"`):strings.Index(waiting, `id="paused"`)]
+	held := waiting[strings.Index(waiting, `id="paused"`):strings.Index(waiting, `id="pipeline"`)]
+	for _, run := range []string{"run-ci-0", "run-ci-4", "run-dep", "run-epic", "run-guard", "run-forge", "run-remote", "run-dead"} {
+		if strings.Contains(live, run) || !strings.Contains(held, run) {
+			t.Errorf("run %s is not drawn in Waiting alone", run)
+		}
+	}
+	if !strings.Contains(live, "run-432-1") || strings.Contains(held, "run-432-1") {
+		t.Error("the run in its checks is not drawn in Running now alone")
+	}
+	if !strings.Contains(held, "card-run-no-process") {
+		t.Error("the run with no process is not drawn as one in Waiting")
 	}
 	if len(steps.NeedsHuman) != 4 {
 		t.Fatal("expected cleanup and dropped-merge decisions to be separate entries")

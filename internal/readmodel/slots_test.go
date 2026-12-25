@@ -175,14 +175,14 @@ func TestARunPausedOnADependencyIsSaidAsPausedAndItsSlotAsFree(t *testing.T) {
 	rendered := standing.Render()
 	for _, want := range []string{
 		"Running (1 of 2 developer slots taken: 1 developing):\n",
-		"Paused, holding no developer slot (1 developer run):\n",
-		"  yoyodyne-ifd.428.34 (not in the tracker) — waiting on unfinished work it depends on: yoyodyne-ifd.398, paused 19h00m ago\n",
+		"Waiting, not being worked on (1 run, holding no developer slot):\n",
+		"  yoyodyne-ifd.428.34 (not in the tracker) — waiting on other work it depends on: yoyodyne-ifd.398 (not in the tracker); since " + standing.PausedRuns[0].WaitingSince.Local().Format("2006-01-02 15:04 MST") + "\n",
 	} {
 		if !strings.Contains(rendered, want) {
 			t.Errorf("rendered:\n%s\nmissing: %q", rendered, want)
 		}
 	}
-	if brief := standing.RenderBrief(); !strings.Contains(brief, "Paused, holding no developer slot (1 developer run)\n") {
+	if brief := standing.RenderBrief(); !strings.Contains(brief, "Waiting, not being worked on (1 run, holding no developer slot)\n") {
 		t.Fatalf("brief rendering:\n%s\nwant the paused head kept", brief)
 	}
 }
@@ -208,7 +208,7 @@ func TestARunWaitingOnTheReadingGuardHoldIsSaidAsPausedOnIt(t *testing.T) {
 	if len(standing.DeveloperSlots) != 1 || !standing.DeveloperSlots[0].Free() {
 		t.Fatalf("developer slots = %+v, want the slot the waiting run gave back counted free", standing.DeveloperSlots)
 	}
-	want := "  yoyodyne-wyr7 (not in the tracker) — its review waits on the hold on reviews on claude-code, which the installed CLI would not start with the guard in front of the reviewer's reads, paused 2h00m ago; it is continued once the hold lifts\n"
+	want := "  yoyodyne-wyr7 (not in the tracker) — its review is waiting on the hold on reviews on claude-code, which the installed CLI would not start with the guard in front of the reviewer's reads; it is continued once the hold lifts; since " + moment.Add(-2*time.Hour).Local().Format("2006-01-02 15:04 MST") + "\n"
 	if rendered := standing.Render(); !strings.Contains(rendered, want) || strings.Contains(rendered, "unfinished work") {
 		t.Fatalf("rendered:\n%s\nwant: %q", rendered, want)
 	}
@@ -465,9 +465,9 @@ func TestARunWaitingForGitHubIsSaidAsPausedWithItsNextTry(t *testing.T) {
 	}
 	rendered := standing.Render()
 	for _, want := range []string{
-		"Paused, holding no developer slot (1 developer run):\n",
+		"Waiting, not being worked on (1 run, holding no developer slot):\n",
 		"Second MCP piece (yoyodyne-ifd.435.43) — approved and waiting for GitHub to be reachable again: GitHub could not be reached while reading where origin's main stands before landing, 4 tries since ",
-		nextSaid + ", waiting 14m\n",
+		nextSaid + "\n",
 	} {
 		if !strings.Contains(rendered, want) {
 			t.Errorf("rendered:\n%s\nmissing: %q", rendered, want)

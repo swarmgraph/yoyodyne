@@ -47,6 +47,7 @@
     },
     {
       "run_id": "run-3b94404c192f030c7462c0c18cb042f7",
+      "waiting": "no process is working on it: no process holds it, and nothing has been written to it since 2026-09-18 18:05 PDT; recorded as checking; `yoyo reconcile` settles it \u2014 a parked run once its record has not moved for 30m0s \u2014 and `yoyo run yoyodyne-ifd.230` continues it before then",
       "work_item_id": "yoyodyne-ifd.230",
       "title": "A deploy restart does not idle developer slots",
       "backend": "claude-code",

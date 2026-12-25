@@ -5,6 +5,7 @@
     { "heading": "Open epics", "optional": true },
     { "heading": "Summary" },
     { "heading": "Running now" },
+    { "heading": "Waiting" },
     { "heading": "Where the work stands" },
     { "heading": "Waiting on a decision" },
     { "heading": "Problems" },

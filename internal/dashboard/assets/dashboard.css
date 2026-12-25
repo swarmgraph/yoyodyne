@@ -905,12 +905,15 @@ input:focus-visible {
   border-left: 4px dashed var(--attention);
 }
 
-/* A run waiting on GitHub's checks is an ordinary wait: no developer works on
-   it and no process is meant to be behind it. It is told apart by its words
-   and a dotted rule, never by the no-process drawing. Only a wait GitHub has
-   already decided, which nothing has taken up, is drawn as a problem. */
+/* A run in Waiting has no process working on it. It is told apart by its
+   words and a dotted rule. Only a wait GitHub has already decided, which
+   nothing has taken up, is drawn as a problem. */
 .card-wait {
   border-left-style: dotted;
+}
+
+.card-waits {
+  margin: 0.25rem 0 0;
 }
 
 .card-wait-decided {

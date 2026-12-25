@@ -17,6 +17,7 @@ func TestAPausedRunSaysGitHubsDecisionAndWhyHerContinuationWaits(t *testing.T) {
 			WorkItemID:          "yoyodyne-ifd.429.127.2",
 			WaitingForCI:        true,
 			WaitingOn:           "the forge's checks (test, race, vet) on commit afee2181",
+			Waiting:             "waiting on GitHub's checks (test, race, vet) on commit afee2181; since 2026-11-20 13:40 PST",
 			CIWaited:            2 * time.Hour,
 			CIDecided:           "every required check passed on the commit pushed (read at 2026-11-20 14:58 PST)",
 			ContinuationWaiting: "the development manager's request dm-1120-1427-429127 to continue it has not started: developer slot 2 is held by run run-a15c973e",
@@ -30,7 +31,7 @@ func TestAPausedRunSaysGitHubsDecisionAndWhyHerContinuationWaits(t *testing.T) {
 	}
 	rendered := standing.renderPaused()
 	for _, want := range []string{
-		"waiting on GitHub's checks, no developer working: the forge's checks (test, race, vet) on commit afee2181",
+		"  yoyodyne-ifd.429.127.2 — waiting on GitHub's checks (test, race, vet) on commit afee2181; since 2026-11-20 13:40 PST\n",
 		"problem: GitHub has decided (every required check passed on the commit pushed (read at 2026-11-20 14:58 PST)), and nothing has taken the run up yet; it is due to be continued ahead of new work",
 		"the development manager's request dm-1120-1427-429127 to continue it has not started: developer slot 2 is held by run run-a15c973e",
 		"    not continued since 2026-11-20 15:00 PST: the developer slots free at this pull went to written work ahead of it",

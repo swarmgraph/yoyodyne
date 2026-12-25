@@ -85,7 +85,8 @@ func TestTheRunningFigureCountsDevelopersOutOfTheSlotsAndPublicationsApart(t *te
 		"  yoyodyne-ifd.428.181 (not in the tracker) — developing, 40m elapsed",
 		"Publishing documents (1 document publication, holding no developer slot):\n",
 		"  document forward-progress (Forward progress) — starting, no phase recorded yet, 5m elapsed",
-		"  yoyodyne-ifd.420.1 (not in the tracker) — waiting on GitHub's checks, no developer working: the forge's checks (check) on commit 0123456789ab, waited 3h00m\n",
+		"Waiting, not being worked on (2 runs, holding no developer slot):\n",
+		"  yoyodyne-ifd.420.1 (not in the tracker) — waiting on GitHub's checks (check) on commit 0123456789ab; since ",
 		"    problem: GitHub has decided (every required check passed",
 	} {
 		if !strings.Contains(rendered, want) {
@@ -99,7 +100,7 @@ func TestTheRunningFigureCountsDevelopersOutOfTheSlotsAndPublicationsApart(t *te
 	if strings.Contains(rendered, "no process can be found") || strings.Contains(rendered, "yoyodyne-ifd.420.1 (not in the tracker) — developing") {
 		t.Errorf("a wait on GitHub is drawn as a dead or developing run:\n%s", rendered)
 	}
-	if strings.Contains(rendered, "yoyodyne-ifd.420.1 (not in the tracker) — waiting on GitHub's checks, no developer working: the forge's checks (check) on commit 0123456789ab, waited 3h00m\n    problem") {
+	if strings.Contains(rendered, "on commit 0123456789ab; since "+standing.PausedRuns[1].WaitingSince.Local().Format("2006-01-02 15:04 MST")+"\n    problem") {
 		t.Errorf("an undecided wait is said as a problem:\n%s", rendered)
 	}
 

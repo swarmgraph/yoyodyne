@@ -37,8 +37,10 @@ func TestARunWaitingToTryAnInstallStepAgainSaysSoOnTheRunningLine(t *testing.T) 
 	if !strings.Contains(said, `"npm packages"`) || !strings.Contains(said, "trying again at "+next.Local().Format("15:04 MST")) {
 		t.Fatalf("install = %q, want the step and the local time of the next try", said)
 	}
-	if rendered := standing.Render(); !strings.Contains(rendered, "yoyodyne-okf6 (not in the tracker) — "+said+", 1h00m elapsed") {
-		t.Fatalf("rendered:\n%s\nmissing the wait in place of the phase", rendered)
+	// The run's process is waiting rather than working, so it is on the waiting
+	// line, not the running one.
+	if rendered := standing.Render(); !strings.Contains(rendered, "Waiting, not being worked on (1 run):\n  yoyodyne-okf6 (not in the tracker) — waiting to try an install step again: "+said+"; its record does not say since when\n") {
+		t.Fatalf("rendered:\n%s\nmissing the wait on the waiting line", rendered)
 	}
 
 	sources.Runs.(fakeRuns).incomplete[0].InstallWait = nil
