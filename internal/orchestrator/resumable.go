@@ -180,6 +180,11 @@ func matchesShape(state runstate.State, except ...func(runstate.State) bool) boo
 // which are not an item's change. A branch found gone when the run starts, or
 // already on the target, starts the run from the target, saying so on the run
 // and the item (FallBackToTarget, recordLiftSkipped).
+//
+// It records when the earlier run started (Lift.RunStartedAt), because nobody
+// has judged whether the kept change still fits the item as it reads now, so
+// the developer is told the change was written for the item as it read then
+// and to check it (liftSection).
 func keptChangeToStartFrom(latest runstate.State) *runstate.Lift {
 	if !latest.Status.Terminal() || latest.Status == runstate.StatusSucceeded || latest.Integration != nil {
 		return nil
@@ -196,5 +201,10 @@ func keptChangeToStartFrom(latest runstate.State) *runstate.Lift {
 	if strings.TrimSpace(latest.Branch) == "" || strings.TrimSpace(latest.HarnessCommit) == "" {
 		return nil
 	}
-	return &runstate.Lift{RunID: latest.RunID, Branch: latest.Branch, FallBackToTarget: true}
+	lift := &runstate.Lift{RunID: latest.RunID, Branch: latest.Branch, FallBackToTarget: true}
+	if !latest.StartedAt.IsZero() {
+		started := latest.StartedAt.UTC()
+		lift.RunStartedAt = &started
+	}
+	return lift
 }

@@ -183,6 +183,13 @@ type Lift struct {
 	// never drops a change that conflicts with the target: that change is lifted
 	// with its conflicts left for the developer to resolve.
 	FallBackToTarget bool `json:"fall_back_to_target,omitempty"`
+	// RunStartedAt is when the earlier run started, so when the item read as
+	// the kept change was written for. Only a start nobody decided records it
+	// (keptChangeToStartFrom in the orchestrator), and its developer is told to
+	// check the kept change against the item as it reads now; a re-run the
+	// development manager decided has already been judged worth carrying
+	// forward and records none (docs/decisions fresh-start-from-a-kept-change).
+	RunStartedAt *time.Time `json:"run_started_at,omitempty"`
 }
 
 // LiftSkip is why a run whose selection named a kept change to start from

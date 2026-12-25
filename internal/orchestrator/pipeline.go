@@ -10405,8 +10405,28 @@ func liftSection(state runstate.State) string {
 		}
 		section.WriteString("\nResolving them is the first part of your work: edit each file so it keeps what the kept change meant to do on top of what the target branch now holds, and leave no conflict markers. `git status` lists every file still in conflict. Do not commit, and do not run `git merge`, `git cherry-pick`, or `git commit` to finish the merge: the harness commits the resolved files with the rest of your work, and refuses a run whose worktree carries a commit it did not make.\n")
 	}
+	if state.LiftedCommit != "" {
+		section.WriteString(keptChangeWordingNote(state))
+	}
 	section.WriteString("\n")
 	return section.String()
+}
+
+// keptChangeWordingNote tells the developer of a start nobody decided from a
+// kept change that the change was written for the item as it read when the
+// earlier run started, and to check it against the item as it reads now. A
+// re-run the development manager decided, or a repair she decided, carries no
+// such note: she has already judged the change worth carrying forward
+// (docs/decisions fresh-start-from-a-kept-change). Only a fresh start records
+// the earlier run's start (keptChangeToStartFrom), so the note is empty
+// wherever that is missing.
+func keptChangeWordingNote(state runstate.State) string {
+	lift := state.Selection.Lift
+	if lift.RunStartedAt == nil || state.Selection.RerunOf != "" {
+		return ""
+	}
+	started := lift.RunStartedAt.Local().Format("January 2, 2006 at 15:04 MST")
+	return fmt.Sprintf("\nThat change was written for the work item as it read when run %s started, on %s, and nobody has checked it against the item since. Read the item as it reads now, and check the kept change against it: keep what the item still asks for, change what it now asks for differently, and remove what it no longer asks for. Removing part of the kept change is allowed, because it is uncommitted in your worktree.\n", lift.RunID, started)
 }
 
 // prepareScratch cuts this run the directory its contract names, before the
