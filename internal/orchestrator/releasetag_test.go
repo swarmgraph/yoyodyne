@@ -166,3 +166,70 @@ func TestTheOrdinaryEvidenceParkingsAreReadBackAsARunsEvidence(t *testing.T) {
 		}
 	}
 }
+
+// An item that reads like a release and that the harness does not treat as one
+// closes on landing as ordinary work, and it says so on the item first: the
+// v0.8.0 item was titled "Release v0.8.0: …", closed with nothing said, and no
+// tag was ever cut. Its reviewer is told the same, so a summary promising a tag
+// is read as untrue before the change lands.
+func TestAReleaseTheHarnessDoesNotRecogniseSaysNoTagIsOwedBeforeItCloses(t *testing.T) {
+	t.Parallel()
+
+	misnamed := beads.WorkItem{
+		ID: "yoyodyne-misnamed", Title: "Release v0.8.0: notes for everything since v0.7.0", Status: "open",
+		Labels: []string{"release"},
+		Origin: domain.WorkItemOrigin{Asker: domain.AskerOperator, AdmittedBy: domain.RoleProductManager},
+	}
+	tracker := &orchestratortest.Tracker{Item: misnamed}
+	provider := orchestratortest.RoleBackend(writeFeature, approveVerdict)
+	pipeline, store := newAutomaticPipeline(t, pipelineRepository(t), tracker, provider, []string{"exit 0"})
+
+	outcome, err := pipeline.Run(context.Background(), tracker.Item.ID)
+	if err != nil {
+		t.Fatalf("Run() error = %v", err)
+	}
+	if !tracker.Closed || outcome.OwesReleaseTag() {
+		t.Fatalf("closed = %t, owes = %t; want it closed as ordinary work", tracker.Closed, outcome.OwesReleaseTag())
+	}
+	notes := strings.Join(tracker.NoteRecords, "\n") + tracker.Notes
+	for _, want := range []string{"No release tag is owed for this item", `does not begin \"Cut vX.Y.Z\"`, `titled "Cut v0.8.0: …"`} {
+		if !strings.Contains(notes, want) && !strings.Contains(notes, strings.ReplaceAll(want, `\"`, `"`)) {
+			t.Errorf("the item's notes do not say %q:\n%s", want, notes)
+		}
+	}
+	state, err := store.Load(outcome.RunID)
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if !strings.Contains(describeLanding(state), "A summary saying a tag will be cut for it is untrue") {
+		t.Errorf("the reviewer is not told no tag is owed: %q", describeLanding(state))
+	}
+}
+
+// One titled as a release that the Lead Product Manager did not admit fails on
+// its origin, and the note says that rather than the title. A decided release
+// and ordinary work say nothing of the kind.
+func TestTheNoteNamesWhichPartOfTheReleaseTestFailed(t *testing.T) {
+	t.Parallel()
+
+	foreign := decidedRelease()
+	foreign.Origin.AdmittedBy = domain.RoleProgramManager
+	run := &activeRun{item: foreign}
+	run.claimLanding(context.Background(), "the notes are written")
+	if run.state.ReleaseTagOwed != "" || !run.state.Discharges() {
+		t.Fatalf("owed = %q, discharges = %t", run.state.ReleaseTagOwed, run.state.Discharges())
+	}
+	if got := run.state.ReleaseTagNotOwed; !strings.Contains(got, "admitted by the") || strings.Contains(got, "does not begin") {
+		t.Errorf("not owed = %q, want it to name the origin and not the title", got)
+	}
+	for _, item := range []beads.WorkItem{decidedRelease(), {ID: "yoyodyne-task", Title: "Task", Status: "open"}} {
+		run := &activeRun{item: item}
+		run.claimLanding(context.Background(), "done")
+		if run.state.ReleaseTagNotOwed != "" {
+			t.Errorf("%s: not owed = %q, want nothing said", item.Title, run.state.ReleaseTagNotOwed)
+		}
+		if strings.Contains(renderOutcomeNotes(Outcome{RunID: "run-x", ReleaseTagOwed: run.state.ReleaseTagOwed}), "No release tag is owed") {
+			t.Errorf("%s: the outcome notes say no tag is owed", item.Title)
+		}
+	}
+}

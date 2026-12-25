@@ -16,6 +16,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/artifact"
 	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/gitworktree"
+	"github.com/mason-bryant/yoyodyne/internal/releasecut"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 	"github.com/mason-bryant/yoyodyne/internal/triage"
 )
@@ -1028,11 +1029,27 @@ Relevant goals — goals the change must not break: %s
 
 %s
 
-## Notes
+%s## Notes
 
 %s
 `, item.ID, item.Title, item.Status, renderDependencies(item), relevantGoals(item.RelevantGoals),
-		emptyFallback(item.Description), emptyFallback(item.Design), emptyFallback(item.AcceptanceCriteria), emptyFallback(item.Notes))
+		emptyFallback(item.Description), emptyFallback(item.Design), emptyFallback(item.AcceptanceCriteria), renderReleaseTag(item), emptyFallback(item.Notes))
+}
+
+// renderReleaseTag says, for an item that is a release or reads like one,
+// whether the harness owes a tag for it, so the developer and the reviewer
+// say in their summaries what will happen rather than what the item's words
+// suggest. It is the same test the landing records (releasecut, recognise.go),
+// and every other item gets nothing.
+func renderReleaseTag(item beads.WorkItem) string {
+	recognition := releasecut.Recognise(releasecut.CandidateOf(item))
+	if recognition.Owed != "" {
+		return fmt.Sprintf("## Release tag\n\nThis item is the release of %s, and the harness owes its tag: when this run's change lands the item stays open, parked, until the %s tag is on the remote, and the release step of the maintenance pass closes it then.\n\n", recognition.Owed, recognition.Owed)
+	}
+	if notOwed := recognition.NotOwed(); notOwed != "" {
+		return "## Release tag\n\n" + notOwed + " Do not say in your summary that a tag will be cut for it.\n\n"
+	}
+	return ""
 }
 
 // NotesTruncation is what an item's notes lost to the context budget: how many

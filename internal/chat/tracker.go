@@ -32,6 +32,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/ownership"
 	"github.com/mason-bryant/yoyodyne/internal/protectedpath"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
+	"github.com/mason-bryant/yoyodyne/internal/releasecut"
 	"github.com/mason-bryant/yoyodyne/internal/report"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 	"github.com/mason-bryant/yoyodyne/internal/toolcatalog"
@@ -2500,6 +2501,19 @@ func (s *Session) carryOutTrackerAction(ctx context.Context, outcome *TrackerOut
 			labels = laneLabels(s.lane(), action.Labels)
 			lane = "\n\n" + s.laneNote()
 		}
+		// An item meant as a release that the release step would never cut is
+		// refused before it exists, and one that only reads like a release is
+		// admitted with the role told, each naming the title and origin a release
+		// needs (releasecut.AdmissionProblem). A release titled any other way
+		// closes on landing as ordinary work with no tag cut.
+		origin := s.creationOrigin(creation, cited, prompting)
+		releaseRefusal, releaseFlag := releasecut.AdmissionProblem(releasecut.Candidate{
+			Title: action.Title, Description: action.Description, Labels: labels, AdmittedBy: origin.AdmittedBy,
+		})
+		if releaseRefusal != "" {
+			outcome.Failure = releaseRefusal
+			return
+		}
 		created, err := s.options.Tracker.Create(ctx, beads.NewWorkItem{
 			RelevantGoals: action.RelevantGoals,
 			Title:         strings.TrimSpace(action.Title),
@@ -2538,7 +2552,7 @@ func (s *Session) carryOutTrackerAction(ctx context.Context, outcome *TrackerOut
 			// Who asked for the work, and on whose behalf, goes on as fields in this
 			// same write: the notes above say it in prose, and prose is not something
 			// a listing can count.
-			Origin: s.creationOrigin(creation, cited, prompting),
+			Origin: origin,
 			// The labels go on in the same write for the reason the executor and the
 			// parking do: an item is in the queue the moment this returns, and a seat
 			// that watches for a label sees an item labelled on the next turn only
@@ -2583,7 +2597,7 @@ func (s *Session) carryOutTrackerAction(ctx context.Context, outcome *TrackerOut
 		labelled := labelsLabel(created.Labels)
 		// Words on a conflict-surface line that the scheduler does not read are
 		// named to the role that wrote them; see ignoredSurfaceClause.
-		gating += ignoredSurfaceClause(authored.Title, authored.Description)
+		gating += ignoredSurfaceClause(authored.Title, authored.Description) + releaseFlagClause(releaseFlag)
 		if priority != nil {
 			outcome.applied("%s at priority %d: %s%s%s%s%s%s",
 				creation.applied(created.ID), *priority, singleLine(created.Title, maxSurveyTitleBytes), labelled, parked, from, answering, gating)
@@ -2624,6 +2638,23 @@ func (s *Session) carryOutTrackerAction(ctx context.Context, outcome *TrackerOut
 			outcome.Failure = refusal
 			return
 		}
+		// A retitle is judged as a release the way an admission is, with the
+		// labels and origin the item already has; only the title can be mended
+		// by an update, so only a title is refused (releasecut.RetitleProblem).
+		releaseFlag := ""
+		if change.Title != "" && outcome.target != nil {
+			candidate := releasecut.CandidateOf(*outcome.target)
+			candidate.Title = change.Title
+			if change.Description != "" {
+				candidate.Description = change.Description
+			}
+			var releaseRefusal string
+			releaseRefusal, releaseFlag = releasecut.RetitleProblem(candidate)
+			if releaseRefusal != "" {
+				outcome.Failure = releaseRefusal
+				return
+			}
+		}
 		if note := strings.TrimSpace(action.Note); note != "" {
 			change.AppendNotes = s.trackerProvenance("Noted", action.Reason) + "\n\n" + note
 		}
@@ -2646,7 +2677,7 @@ func (s *Session) carryOutTrackerAction(ctx context.Context, outcome *TrackerOut
 			outcome.fail(err)
 			return
 		}
-		outcome.applied("updated %s: %s%s", id, strings.Join(action.arguments(), ", "), ignoredSurfaceClause(change.Title, change.Description))
+		outcome.applied("updated %s: %s%s%s", id, strings.Join(action.arguments(), ", "), ignoredSurfaceClause(change.Title, change.Description), releaseFlagClause(releaseFlag))
 	case actionLabel:
 		// The label and the reason are written together, for the reason a parking's
 		// are: the label is what a filter reads and the note is what somebody
