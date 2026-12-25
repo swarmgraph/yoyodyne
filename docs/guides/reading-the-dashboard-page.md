@@ -51,7 +51,7 @@ This guide is for an operator reading the dashboard's main page in a browser. It
 
 ## What the page presents
 
-Nine sections, top to bottom, and seven more in their places only where the
+Ten sections, top to bottom, and seven more in their places only where the
 product has something for them to list (the open epics, only in epic mode, the
 reports not yet handled, the merge
 queues, the operator's interventions, the items he raised on purpose, the MCP

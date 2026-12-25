@@ -458,12 +458,13 @@ func queuedApartSays(queues []MergeQueueStanding) string {
 // doingOf is what the developer runs in the slots are doing, counted by stage
 // in the order a run passes through them: "2 developing, 1 in its checks". A
 // run asked to stop is counted as stopping, whatever its stage. A run with no
-// process behind it, one nothing is taking up, or one waiting on something
-// (RunningRun.Waits) is left out: the line says those apart (withNoProcess and
-// the waiting line), and counting one as developing would say a developer is
-// working who is not.
+// process behind it is left out, because the head says those apart
+// (withNoProcess). A run in a slot that nothing is taking up, or that waits on
+// something (RunningRun.Waits), is counted as "held by a run in Waiting" rather
+// than by its stage, so every slot the head counts taken is accounted for and
+// none is said as a developer working who is not.
 func doingOf(runs []RunningRun) string {
-	const stopping Stage = "stopping"
+	const stopping, waiting Stage = "stopping", "waiting"
 	words := []struct {
 		stage        Stage
 		one, several string
@@ -475,11 +476,14 @@ func doingOf(runs []RunningRun) string {
 		{StageIntegrating, "landing", "landing"},
 		{StageUnknown, "at a step this build does not know", "at a step this build does not know"},
 		{stopping, "being stopped", "being stopped"},
+		{waiting, "held by a run in Waiting", "held by runs in Waiting"},
 	}
 	counts := map[Stage]int{}
 	for _, run := range runs {
 		switch {
-		case run.NoProcess != "" || run.Unrecorded != "" || run.Waits():
+		case run.NoProcess != "":
+		case run.Unrecorded != "" || run.Waits():
+			counts[waiting]++
 		case run.Stopping != "":
 			counts[stopping]++
 		default:

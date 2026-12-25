@@ -89,7 +89,7 @@
   "startable": 0,
   "admitted_items": [],
   "startable_items": [],
-  "running_says": "2 of 3 developer slots taken: 1 in its checks",
+  "running_says": "2 of 3 developer slots taken: 1 in its checks, 1 held by a run in Waiting",
   "paused_runs": [
     {
       "run_id": "run-ci-0",

@@ -1184,6 +1184,7 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 		// a run with no process saying so.
 		"waiting": {
 			`aria-expanded="true">Runs and turns being worked on (1)</button>`,
+			"<span>Developer slots: 2 of 3 developer slots taken: 1 in its checks, 1 held by a run in Waiting. </span>",
 			`aria-expanded="true">Runs in flight not being worked on (11)</button>`,
 			`<p class="card-waits">Waiting on GitHub's checks (test, race, vet) on commit 1a2b3c4d5e00; since 2026-11-23 12:57 PST.</p>`,
 			`<p class="card-waits">Waiting on other work it depends on: (P1) The tracker reads labels (yoyodyne-ifd.432.2); since 2026-11-24 06:00 PST.</p>`,

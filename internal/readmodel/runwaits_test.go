@@ -191,3 +191,28 @@ func TestOneRunInItsChecksAndFiveWaitingForGitHubAreSaidApart(t *testing.T) {
 		t.Errorf("rendered:\n%s\nwant the five on the waiting line", rendered)
 	}
 }
+
+// A run waiting in a developer slot it still holds, here one waiting on the
+// shared remote, is counted where the head counts the slots taken, so the
+// breakdown beside the count says what holds that slot: every slot counted
+// taken is accounted for, and only the runs being worked on are said by stage.
+func TestASlotHeldByAWaitingRunIsAccountedForBesideTheSlotCount(t *testing.T) {
+	t.Parallel()
+	sources := quietSources()
+	sources.Capacity = 3
+	sources.Slots = []domain.DeveloperSlot{{}, {}, {}}
+	sources.Runs = fakeRuns{incomplete: []runstate.State{
+		{RunID: "run-checks", WorkItemID: "yoyodyne-ifd.432.1", Status: runstate.StatusRunning, Phase: runstate.PhaseChecking, StartedAt: moment.Add(-time.Hour)},
+		{RunID: "run-remote", WorkItemID: "yoyodyne-ifd.432.2", Status: runstate.StatusRunning, Phase: runstate.PhaseReviewing, StartedAt: moment.Add(-2 * time.Hour),
+			SpendWait: &runstate.SpendWait{Since: moment.Add(-20 * time.Minute), Tries: 4}},
+	}}
+	standing := ReadStanding(context.Background(), sources)
+	want := "2 of 3 developer slots taken: 1 in its checks, 1 held by a run in Waiting"
+	if standing.RunningSays != want {
+		t.Fatalf("running figure = %q, want %q", standing.RunningSays, want)
+	}
+	rendered := standing.Render()
+	if !strings.Contains(rendered, "Running ("+want+"):\n") || !strings.Contains(rendered, "Waiting, not being worked on (1 run):\n  yoyodyne-ifd.432.2 (not in the tracker) — waiting on the shared remote") {
+		t.Fatalf("rendered:\n%s\nwant the slot the waiting run holds accounted for, and the run on the waiting line", rendered)
+	}
+}
