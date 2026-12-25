@@ -445,6 +445,103 @@ func TestAChangeMayFinishAFileItAddsOverSeveralOfItsOwnCommits(t *testing.T) {
 	}
 }
 
+// runCommits commits a file added under docs/history in one commit and
+// finished in the next, both naming run-a, on a branch named work, with what
+// between them commits whatever lies between; it returns the adding commit.
+func runCommits(t *testing.T, root string, run func(args ...string), between func()) string {
+	t.Helper()
+	run("checkout", "-q", "-b", "work")
+	writeFile(t, root, "docs/history/run.md", "figures to come\n")
+	run("add", ".")
+	run("commit", "-q", "-m", "saved before the figures were filled in", "-m", "Run: run-a")
+	added := revision(t, root, "HEAD")
+	between()
+	writeFile(t, root, "docs/history/run.md", "the figures\n")
+	run("commit", "-q", "-am", "the figures", "-m", "Run: run-a")
+	return added
+}
+
+// editOnlyRunMD is the history rule's finding for an edit of run.md alone,
+// naming the commit that added it.
+func editOnlyRunMD(added string) []doccoverage.FolderEdit {
+	return []doccoverage.FolderEdit{{Commit: added, Change: "M", Path: "docs/history/run.md"}}
+}
+
+func TestATargetMovedStraightOntoARunsCommitsJudgesTheFileAgainstTheRunsLastCommit(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	run := gitRepository(t, root)
+	added := runCommits(t, root, run, func() {})
+	run("checkout", "-q", "main")
+	run("merge", "-q", "--ff-only", "work")
+	git := doccoverage.Git{Process: execution.OSProcessRunner{}, Directory: root}
+	if history := historyFrom(t, root, ChangeBase(context.Background(), git)); len(history.Edits) != 0 || history.CannotTell != "" {
+		t.Fatalf("on the target, a file the run finished in its own later commit was read as edited: %+v", history)
+	}
+
+	// A later, unrelated change still passes.
+	writeFile(t, root, "README.md", "later\n")
+	run("commit", "-q", "-am", "an unrelated change", "-m", "Run: run-c")
+	if history := historyOf(t, root); len(history.Edits) != 0 {
+		t.Fatalf("after an unrelated change, history = %+v", history)
+	}
+
+	// A later landing naming another run, or naming none, may not edit it, and
+	// neither may the same run once another landing came between.
+	for _, message := range [][]string{{"-m", "edit it", "-m", "Run: run-b"}, {"-m", "edit it by hand"}, {"-m", "edit it again", "-m", "Run: run-a"}} {
+		writeFile(t, root, "docs/history/run.md", "rewritten\n")
+		run(append([]string{"commit", "-q", "-a"}, message...)...)
+		if history := historyOf(t, root); !reflect.DeepEqual(history.Edits, editOnlyRunMD(added)) {
+			t.Fatalf("after %v, edits = %+v, want %+v", message, history.Edits, editOnlyRunMD(added))
+		}
+		run("reset", "-q", "--hard", "HEAD^")
+	}
+}
+
+func TestACommitNamingNoRunBetweenARunsCommitsEndsItsLanding(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	run := gitRepository(t, root)
+	added := runCommits(t, root, run, func() {
+		writeFile(t, root, "README.md", "a person's change\n")
+		run("commit", "-q", "-am", "a person's change")
+	})
+	run("checkout", "-q", "main")
+	run("merge", "-q", "--ff-only", "work")
+	history := historyOf(t, root)
+	if !reflect.DeepEqual(history.Edits, editOnlyRunMD(added)) {
+		t.Fatalf("edits = %+v, want %+v", history.Edits, editOnlyRunMD(added))
+	}
+	report := Check(newFixture(t).tree(t), tracked, history)
+	if failing := report.Failing(); len(failing) != 1 || !strings.Contains(fmt.Sprint(failing[0]), "docs/history/run.md") || !strings.Contains(fmt.Sprint(failing[0]), added) {
+		t.Fatalf("failing = %v, want one finding naming docs/history/run.md and %s", failing, added)
+	}
+}
+
+func TestALandingByAMergeCommitIsJudgedAsBefore(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	run := gitRepository(t, root)
+	runCommits(t, root, run, func() {})
+	run("checkout", "-q", "main")
+	run("merge", "-q", "--no-ff", "-m", "land the change", "-m", "Run: run-a", "work")
+	landing := revision(t, root, "HEAD")
+	if history := historyOf(t, root); len(history.Edits) != 0 || history.CannotTell != "" {
+		t.Fatalf("after a merge landing, history = %+v", history)
+	}
+	for _, message := range [][]string{{"-m", "edit it", "-m", "Run: run-b"}, {"-m", "edit it by hand"}} {
+		writeFile(t, root, "docs/history/run.md", "rewritten\n")
+		run(append([]string{"commit", "-q", "-a"}, message...)...)
+		if history := historyOf(t, root); !reflect.DeepEqual(history.Edits, editOnlyRunMD(landing)) {
+			t.Fatalf("after %v, edits = %+v, want the edit naming the merge that landed the file: %+v", message, history.Edits, editOnlyRunMD(landing))
+		}
+		run("reset", "-q", "--hard", "HEAD^")
+	}
+}
+
 func TestAShallowCloneWithoutTheAddingCommitSaysItCouldNotTell(t *testing.T) {
 	t.Parallel()
 
