@@ -3267,7 +3267,7 @@ func (m *Manager) squashChange(ctx context.Context, path, base, source, message 
 		return "", err
 	}
 	if written.Status != execution.ProcessSucceeded {
-		return "", fmt.Errorf("record the change as one commit failed with exit code %d: %s", written.ExitCode, strings.TrimSpace(written.Stderr))
+		return "", fmt.Errorf("record the change as one commit failed with %s", gitEnded(ctx, written, 0))
 	}
 	commit := strings.TrimSpace(written.Stdout)
 	if !commitPattern.MatchString(commit) {
@@ -3304,8 +3304,8 @@ func (m *Manager) applyOverTarget(ctx context.Context, path, targetCommit, sourc
 		return nil, errors.Join(err, m.resetHard(ctx, path, source))
 	}
 	if picked.Status != execution.ProcessSucceeded {
-		failed := fmt.Errorf("apply %s over %s failed with exit code %d: %s",
-			squashed, targetCommit, picked.ExitCode, strings.TrimSpace(picked.Stderr))
+		failed := fmt.Errorf("apply %s over %s failed with %s",
+			squashed, targetCommit, gitEnded(ctx, picked, 0))
 		conflicted, err := m.conflictedPaths(ctx, path)
 		if err != nil {
 			return nil, errors.Join(failed, err, m.resetHard(ctx, path, source))
@@ -3331,7 +3331,7 @@ func (m *Manager) applyOverTarget(ctx context.Context, path, targetCommit, sourc
 		return nil, err
 	}
 	if unstaged.Status != execution.ProcessSucceeded {
-		return nil, fmt.Errorf("unstage the applied change failed with exit code %d: %s", unstaged.ExitCode, strings.TrimSpace(unstaged.Stderr))
+		return nil, fmt.Errorf("unstage the applied change failed with %s", gitEnded(ctx, unstaged, 0))
 	}
 	return conflicts, nil
 }
@@ -3371,15 +3371,53 @@ func (m *Manager) clearLeftoverOperation(ctx context.Context, path string, workt
 	return m.quitCherryPick(ctx, path)
 }
 
+// resetHard puts the worktree on commit. A hard reset writes out every file
+// that differs between where the worktree stands and commit, and bringing a
+// change level with the target can be most of the tree, so it is given the
+// budget a checkout of commit is given (checkoutTimeout) rather than a plain
+// local command's. The tree is counted as a checkout counts it; a count that
+// could not be read, or that the load ended, leaves the reset bounded as an
+// uncounted tree rather than stopping it.
 func (m *Manager) resetHard(ctx context.Context, path, commit string) error {
-	result, err := m.run(ctx, "-C", path, "reset", "--hard", "--quiet", commit)
+	files, counted, _ := m.countCheckout(ctx, commit)
+	budget := m.checkoutTimeout(files, counted)
+	result, err := m.runBounded(ctx, nil, budget, "-C", path, "reset", "--hard", "--quiet", commit)
 	if err != nil {
 		return err
 	}
 	if result.Status != execution.ProcessSucceeded {
-		return fmt.Errorf("move the worktree to %s failed with exit code %d: %s", commit, result.ExitCode, strings.TrimSpace(result.Stderr))
+		return fmt.Errorf("move the worktree to %s failed with %s", commit, gitEnded(ctx, result, budget))
 	}
 	return nil
+}
+
+// gitEnded says how a Git command that did not succeed ended, for a failure a
+// person reads: its exit code, what it wrote to its error output or that it
+// wrote nothing, and, where Git did not end it itself, what did: the time limit
+// the harness gave it, or what stopped the step it was part of. A command cut
+// off by a restart and one ended at its time limit both leave exit code -1 and
+// no output, which on its own tells nobody what happened. budget is the limit
+// the command ran under where the caller knows it, and zero where it does not.
+func gitEnded(ctx context.Context, result execution.ProcessResult, budget time.Duration) string {
+	said := fmt.Sprintf("exit code %d", result.ExitCode)
+	if stderr := strings.TrimSpace(result.Stderr); stderr != "" {
+		said += ": " + stderr
+	} else {
+		said += ", writing nothing to its error output"
+	}
+	switch result.Status {
+	case execution.ProcessTimedOut, execution.ProcessStalled:
+		if budget > 0 {
+			return said + fmt.Sprintf("; the harness ended it because it was still running at its time limit of %s", budget)
+		}
+		return said + "; the harness ended it because it was still running at its time limit"
+	case execution.ProcessCancelled:
+		if cause := context.Cause(ctx); cause != nil {
+			return said + "; it was cut off before it finished: " + cause.Error()
+		}
+		return said + "; it was stopped before it finished"
+	}
+	return said
 }
 
 // quitCherryPick clears any sequencer state a stopped apply left, keeping the
@@ -3396,8 +3434,8 @@ func (m *Manager) quitCherryPick(ctx context.Context, path string) error {
 		return err
 	}
 	if result.Status != execution.ProcessSucceeded {
-		return fmt.Errorf("clear the stopped apply failed with exit code %d: %s; the worktree is left part-way through it",
-			result.ExitCode, strings.TrimSpace(result.Stderr))
+		return fmt.Errorf("clear the stopped apply failed with %s; the worktree is left part-way through it",
+			gitEnded(ctx, result, 0))
 	}
 	return nil
 }

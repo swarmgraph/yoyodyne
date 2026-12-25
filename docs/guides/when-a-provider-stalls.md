@@ -88,10 +88,14 @@ seconds was killing `git worktree list` under two race suites and the provider
 processes beside them, and the run that asked failed on the machine rather than
 on its work.
 
-One local Git command is budgeted to the work rather than to the command, and it
-is the one that does work: `git worktree add` writes the whole tree out, so its
-budget is the figure above plus fifty milliseconds for every file in the commit
-being checked out, load-scaled like the rest. A checkout bounded by the
+Two local Git commands are budgeted to the work rather than to the command,
+because they are the ones that write a tree out: `git worktree add`, and the
+`git reset --hard` that puts a change onto its target when it is brought level
+with it. Each is given the figure above plus fifty milliseconds for every file
+in the commit it writes out, load-scaled like the rest. A Git step that still
+fails says its exit code, what Git wrote to its error output or that it wrote
+nothing, and what ended it where Git did not, rather than only an exit code of
+-1. A checkout bounded by the
 command's own figure is what once killed three runs of one item in three
 hours, each of them with no Git error at all — the runner's exit
 code, and a stderr holding nothing but the checkout's progress meter, one
