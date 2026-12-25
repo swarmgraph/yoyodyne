@@ -45,7 +45,8 @@ each artifact home, the starting overview at the top of the document tree
 (`docs/overview.md`, written only where no file is there, and never into a
 repository a configuration kept outside it describes unless the project keeps
 its intent in a companion intent repository), the optional offer of
-[reporting into Slack](reporting/reporting-into-slack.md#reporting-into-slack), and, on macOS, the
+[reporting into Slack](reporting/reporting-into-slack.md#reporting-into-slack), and, on macOS,
+[keeping the factory's folders out of Time Machine](#keeping-the-factorys-folders-out-of-time-machine) and the
 [launch agent](starting-and-stopping.md) that starts the product
 with the machine, ending with `yoyo doctor`. Everything it does is something you could have typed, and it
 asks before each step.
@@ -195,6 +196,27 @@ missing or that says something other than what the supervisor would write, with
 `yoyo start` as the remedy. Until it is there, bd's hooks run as they always
 did, and no run stops. A bd you run yourself in a shell is not affected: your
 shell's `PATH` does not have the folder.
+
+### Keeping the factory's folders out of Time Machine
+
+The factory writes and deletes many gigabytes an hour, and each of Time
+Machine's hourly local snapshots keeps every file deleted after it was taken for
+about a day. So on a Mac that has `tmutil`, `yoyo setup` offers to exclude from
+Time Machine the four folders that churn: the run checkouts folder, the scratch
+folder and the shared build cache folder (`scratch` and `cache` in the state
+directory), and the harness's own `yoyodyne` folder in the system temporary
+folder, where its checks get their temporary folders. It uses
+`tmutil addexclusion`, which needs no administrator password. A folder no run
+has made yet is left for the next `yoyo setup`, and a folder `tmutil` refuses is
+said, with the command to run yourself, and setup goes on.
+
+`yoyo doctor` reports under `time-machine`, as a warning, each of those folders
+that is not excluded, with the `tmutil addexclusion` command as the remedy, and
+says in the detail how many local snapshots the disk holding the state directory
+has and the date of the oldest. `tmutil` reports no size for them, so neither
+does doctor. The mark is kept on the folder itself, so a folder that is removed
+and made again is reported until setup marks it again. On a machine without
+`tmutil`, neither command says anything about Time Machine.
 
 ### The tracker's server
 
