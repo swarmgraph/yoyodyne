@@ -278,6 +278,7 @@ they are not the labels a person reads:
 | `epic-step-not-taken` | epic step not taken |
 | `conversation-turn-too-large` | conversation stopped: turn too large |
 | `unpublished-release-tag` | release not published |
+| `low-disk-space` | low disk space |
 
 ## What each decision says
 
@@ -362,7 +363,7 @@ your hand**, never under **Yours to decide**.
 | `publication` | the harness while it can look up, re-read, re-run, or wait on a red target; the forge while it holds the merge; the development manager for a merge dropped or never asked for |
 | `degraded-service`, `config-mismatch`, `tracker-unanswered`, `forge-certificate`, `factory-stall` | the harness |
 | `failing-task` | the harness for a firing refused before its first turn; for a repeatedly failing pass, the role that resolves its failures, and yours only for a recorded person-only step |
-| `service-copies`, `check-could-not-run`, `heavy-check-kept`, `product-decision`, `unreadable-run` | the development manager |
+| `service-copies`, `check-could-not-run`, `heavy-check-kept`, `product-decision`, `unreadable-run`, `low-disk-space` | the development manager |
 | `epic-step-not-taken` | the role the step is with, which is the Lead Product Manager once work has moved up to her |
 | `conversation-turn-too-large` | the harness: what is left in the turn once everything that may be shortened is shortened is the role's instructions, the picture's fixed sections and the turn itself, so the fix is in the harness |
 | `merge-queue-overdue` | the development manager; yours only for a change the queue's worker stopped on the same way pass after pass because the forge refused the harness's token, or the Git remote refused its key or login (`credential`) |
