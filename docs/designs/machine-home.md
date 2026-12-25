@@ -9,22 +9,22 @@ covers:
     - internal/runstate/stateroot.go
     - internal/runstate/homemigrate.go
     - internal/runstate/machineidentity.go
-checked_at: 77cd7e10e75e7534f521d682a97b83fb8dd83b01
+checked_at: 6755e3165b7e1fa2d62cc5f99c469d5060b09ff2
 built: partly built
 parent: configuration
 status: active
-revision: 18
+revision: 19
 changed:
     action: amended
     by: architect
-    at: 2026-12-16T07:29:27.91374Z
-    reason: 'yoyodyne-lssw.3: the link for the heavy-checks folder now points to section 3 of the merged checks design, which holds the same rules, including that the count covers the whole machine (checked at main b502c096), instead of the capacity for heavy checks design, which is being retired. No rule changes, and the rest of the section is unchanged.'
+    at: 2026-12-25T08:26:53.93366Z
+    reason: 'The Codex run home moves to codex-homes/<alias>/ beside accounts/, as ruled on December 24 in the provider adapters design: accounts/<alias>/ is each non-default account''s own provider home (internal/config/accounts.go at main bda0f4ef), so the old folder accounts/<account>/codex-home/ put the harness''s files inside it. Only that bullet changes; the rest of the section is unchanged.'
 approved:
     policy: approvals.designs
-    revision: 18
+    revision: 19
     by: harness
-    at: 2026-12-16T07:29:27.91374Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6246, for document-6246.1 under the automatic approval policy
+    at: 2026-12-25T08:26:53.93366Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6981, for document-6981.1 under the automatic approval policy
 ---
 # The machine home
 
@@ -58,10 +58,19 @@ project owns:
   the one clone. A project that is in no group has nothing here, and a project
   that keeps its own companion intent repository outside any group keeps it
   under its project directory, as The project directory says.
-- `accounts/` — provider accounts, which serve every project. Each Codex
-  account keeps its own Codex home at `accounts/<account>/codex-home/`, with
-  the account rather than under any project, because one account serves every
-  project on the machine.
+- `accounts/` — provider accounts, which serve every project. Each account
+  other than the default keeps its own provider home at `accounts/<alias>/`.
+  That folder is the account's own, and the harness writes nothing of its own
+  into it.
+- `codex-homes/<alias>/` — the Codex home the harness makes for each
+  account's Codex runs, with the settings file the harness writes, one folder
+  for each account under its alias; the default account's folder is
+  `codex-homes/default/`, which no other account can share, because no other
+  account can take that alias. It sits beside `accounts/` rather than inside
+  it, because `accounts/<alias>/` is the account's own home, as
+  [provider adapters and execution endpoints](provider-adapters-and-endpoints.md)
+  rules. It sits at the top rather than under a project, because one account
+  serves every project on the machine.
 - `operator-hold.json` — the operator's pause, set by `yoyo pause`, which is
   machine-wide by decision: one pause stops every project on the machine, as it
   does today.
