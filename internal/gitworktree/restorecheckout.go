@@ -155,7 +155,7 @@ func (m *Manager) verifyRestoreFilters(ctx context.Context, commit string, entri
 		return nil
 	}
 	if filters.Status != execution.ProcessSucceeded {
-		return fmt.Errorf("inspect checkout filters ended as %s with %s", filters.Status, execution.DescribeEnding(filters, nil, strings.TrimSpace(filters.Stderr)))
+		return fmt.Errorf("inspect checkout filters %s", execution.DescribeEnding(filters, nil, strings.TrimSpace(filters.Stderr)))
 	}
 	if filters.OutputTruncation != "" {
 		return fmt.Errorf("checkout filters could not be verified: %s", filters.OutputTruncation)

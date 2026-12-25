@@ -158,7 +158,7 @@ func (g GitHub) PushBranch(ctx context.Context, request PushRequest) error {
 		return fmt.Errorf("push %s to %s: %w", request.Branch, remote, err)
 	}
 	if pushed.Status != execution.ProcessSucceeded {
-		return fmt.Errorf("push %s to %s was refused with %s", request.Branch, remote, execution.DescribeEnding(pushed, nil, g.redact(firstLine(strings.TrimSpace(pushed.Stderr)))))
+		return fmt.Errorf("push %s to %s %s", request.Branch, remote, execution.DescribeEnding(pushed, nil, g.redact(firstLine(strings.TrimSpace(pushed.Stderr)))))
 	}
 	listed, err := g.runGit(ctx, "-C", g.Dir, "ls-remote", "--heads", remote, ref)
 	if err != nil {

@@ -354,7 +354,7 @@ func (g GitHub) annotations(ctx context.Context, checkRun int64) ([]string, []An
 		return nil, nil, err
 	}
 	if result.Status != execution.ProcessSucceeded {
-		return nil, nil, fmt.Errorf(" %s", execution.DescribeEnding(result, nil, g.redact(firstLine(strings.TrimSpace(result.Stderr)))))
+		return nil, nil, fmt.Errorf("read the annotations %s", execution.DescribeEnding(result, nil, g.redact(firstLine(strings.TrimSpace(result.Stderr)))))
 	}
 	var reported []struct {
 		Path      string `json:"path"`

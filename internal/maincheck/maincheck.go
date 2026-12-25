@@ -977,7 +977,7 @@ func (c *Check) gitWith(ctx context.Context, timeout time.Duration, env []string
 		return "", fmt.Errorf("git %s: %w", args[0], err)
 	}
 	if result.Status != execution.ProcessSucceeded {
-		return "", fmt.Errorf("git %s ended %s with %s", args[0], result.Status, execution.DescribeEnding(result, nil, strings.TrimSpace(result.Stderr)))
+		return "", fmt.Errorf("git %s %s", args[0], execution.DescribeEnding(result, nil, strings.TrimSpace(result.Stderr)))
 	}
 	return result.Stdout, nil
 }
