@@ -846,11 +846,21 @@ type Options struct {
 	// what the repository was on at the time. It is sent once, with the first
 	// turn, because every later turn resumes a session that already has it —
 	// which is exactly why the conversation has to say how old it is.
+	//
+	// It may be left empty where Ground is set, and `yoyo chat` leaves it empty:
+	// the session then gathers the picture from Ground the first time a turn
+	// will carry it (openingBriefing), so a message, a delivery, or a recurring
+	// turn that resumes a session already holding a picture reads nothing but
+	// the freshness measurement.
 	Briefing Briefing
 	// Ground is the repository and the tracker the picture came from, kept so
 	// the conversation can say what has moved since and take a new picture when
 	// the operator asks. It is optional like the rest.
 	Ground Ground
+	// BriefingWarnings is where what a picture gathered by the session itself
+	// could not read is written, as the caller would have written the
+	// problems of a picture it gathered before opening. Nil discards them.
+	BriefingWarnings io.Writer
 	// RefreshAfterLandings is how many landings on the target branch the picture
 	// may fall behind before a turn re-reads it unasked. Zero takes the harness
 	// default, and nothing turns the re-read off: see refreshAfterLandings.
@@ -1016,6 +1026,11 @@ type Session struct {
 	// carried is the picture the turn being taken is delivering, kept as the
 	// picture the agent last received once that turn succeeds.
 	carried *Briefing
+	// gatherCtx is the context of the message being answered, which a picture
+	// the session gathers for itself mid-turn is read under (openingBriefing):
+	// a rebuild or a compaction decides it needs one deep inside the turn,
+	// where no context is passed. It is nil between messages.
+	gatherCtx context.Context
 	// carriedChanges says the turn being taken carries only what moved between
 	// the picture the agent last received and the one it is delivering, rather
 	// than the whole of it. A turn rebuilt for a provider holding no session has
@@ -1904,6 +1919,10 @@ func (s *Session) send(ctx context.Context, message string) (Reply, error) {
 	// wait the last message's ending cut short does not close this one's.
 	s.trackerRetries = nil
 	s.trackerWaitStopped = false
+	// A picture the session gathers for itself while answering this message is
+	// read under its context.
+	s.gatherCtx = ctx
+	defer func() { s.gatherCtx = nil }()
 	// How old the picture this answer will rest on is, measured before the prompt
 	// is built because the answer to it changes what the prompt carries: a
 	// picture past the threshold is re-read here and delivered below, and one
@@ -1911,7 +1930,12 @@ func (s *Session) send(ctx context.Context, message string) (Reply, error) {
 	// record would not take fails the message before the provider is asked, for
 	// the reason a refresh that could not be recorded does: an answer whose
 	// picture the record cannot say the age of is the exact gap this closes.
-	picture, err := s.measurePicture(ctx)
+	//
+	// A recurring turn's first message starts a provider session of its own and
+	// carries a whole picture, as a conversation's first turn does; every other
+	// message resumes a session that already holds one and is given the
+	// measurement alone.
+	picture, err := s.measurePicture(ctx, s.pass != "" && s.passFresh)
 	reply.Picture = picture
 	if err != nil {
 		reply.Evidence = s.Evidence()
@@ -6206,7 +6230,9 @@ func (o Options) validate() error {
 	if strings.TrimSpace(o.Repository) == "" {
 		problems = append(problems, errors.New("repository is required"))
 	}
-	if strings.TrimSpace(o.Briefing.Text) == "" {
+	// A conversation with a ground behind it gathers its own picture when a turn
+	// needs one; one without has nothing to gather from and must be handed one.
+	if strings.TrimSpace(o.Briefing.Text) == "" && o.Ground == nil {
 		problems = append(problems, errors.New("product context is required"))
 	}
 	if err := domain.ValidateIdentifier("product id", string(o.ProductID)); err != nil {
