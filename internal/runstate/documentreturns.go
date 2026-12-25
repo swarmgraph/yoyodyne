@@ -30,6 +30,47 @@ type DocumentReturnsHold struct {
 	Told     bool                     `json:"told,omitempty"`
 }
 
+// ReturnedRun is one run that returned a document without landing it after
+// judging it, and what it said. A conversation keeps the latest
+// MaxDocumentReturns of them for each document (Conversation.DocumentReturnedRuns),
+// and a revision written once publication has stopped carries them
+// (PendingWrite.ReturnedRuns), so the development manager reads why every one
+// of the runs that stopped it returned it.
+type ReturnedRun struct {
+	// Run is the returning run, where it is known.
+	Run string `json:"run,omitempty"`
+	// Findings is what the run said, at most MaxHandedBackReasonBytes.
+	Findings string    `json:"findings"`
+	At       time.Time `json:"at"`
+}
+
+// KeepReturnedRun adds one returned run to a document's, keeping the latest
+// MaxDocumentReturns.
+func KeepReturnedRun(runs []ReturnedRun, run ReturnedRun) []ReturnedRun {
+	kept := append(append([]ReturnedRun(nil), runs...), run)
+	if len(kept) > MaxDocumentReturns {
+		kept = kept[len(kept)-MaxDocumentReturns:]
+	}
+	return kept
+}
+
+// validateReturnedRuns refuses more runs than the stop counts, or findings past
+// their bound.
+func validateReturnedRuns(runs []ReturnedRun) error {
+	if len(runs) > MaxDocumentReturns {
+		return fmt.Errorf("%d returned runs are kept, limit is %d", len(runs), MaxDocumentReturns)
+	}
+	for i, run := range runs {
+		if strings.TrimSpace(run.Findings) == "" || run.At.IsZero() {
+			return fmt.Errorf("returned run %d records no findings or no time", i)
+		}
+		if len(run.Findings) > MaxHandedBackReasonBytes {
+			return fmt.Errorf("returned run %d keeps %d bytes of findings, limit is %d", i, len(run.Findings), MaxHandedBackReasonBytes)
+		}
+	}
+	return nil
+}
+
 // The two things the development manager decides about a held revision.
 const (
 	DocumentReturnsRelease = "release"

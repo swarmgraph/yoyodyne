@@ -468,6 +468,7 @@ func (s *Session) confirmDocument(record *writeRecord, publishes, landsDecided b
 		if restarted != nil {
 			delete(s.state.DocumentReturns, candidate.Artifact.ID)
 			delete(s.state.DocumentLastReturn, candidate.Artifact.ID)
+			delete(s.state.DocumentReturnedRuns, candidate.Artifact.ID)
 		}
 	}
 	if !released && s.state.DocumentReturns[candidate.Artifact.ID] >= runstate.MaxDocumentReturns {
@@ -661,8 +662,12 @@ func (s *Session) resumeStoppedDocuments(publisher DocumentPublisher) error {
 		changed = true
 		if judged[id] == 0 {
 			delete(s.state.DocumentReturns, id)
+			delete(s.state.DocumentReturnedRuns, id)
 		} else {
 			s.state.DocumentReturns[id] = judged[id]
+			if runs := s.state.DocumentReturnedRuns[id]; len(runs) > judged[id] {
+				s.state.DocumentReturnedRuns[id] = runs[len(runs)-judged[id]:]
+			}
 		}
 	}
 	s.documentsResumed = !waiting

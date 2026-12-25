@@ -1133,6 +1133,9 @@ func (p preparedChat) open(ctx context.Context, hold *runstate.ConversationHold,
 		// Where her release or decline of a document held after returned runs is
 		// recorded, in its writer's conversation. Wired for that role alone.
 		ReturnedDocuments: conversationReturnedDocuments(parts, role),
+		// The documents held for her decision, listed on every ordinary turn of
+		// her conversation as her pass lists them. Wired for that role alone.
+		HeldConversations: conversationHeldDocuments(parts, role),
 		// The hand that carries out her retry or retirement of a stopped document
 		// publication, which has no work item to record either on. Wired for that
 		// role alone.

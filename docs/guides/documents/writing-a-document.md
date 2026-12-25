@@ -428,7 +428,12 @@ run for that content. After three such returned runs for the same document in
 that conversation, automatic publication stops. The owner receives that reason
 and must revise its plan, and its next revision of the document is kept, unsent,
 for the development manager. Her list and `yoyo status` say which document it is,
-who wrote it, and why it is held. She decides it with the `held_document` action
+who wrote it, and why it is held. Her list also shows the held revision, the
+writer's reason for it, and each of the returned runs that stopped publication,
+by name and with what it found, and it is given
+to her on every turn of her own conversation as well as on her pass, so a
+document she is asked about there is decided on that evidence. Where the list
+cannot be read, the turn says so rather than leaving it out. She decides it with the `held_document` action
 in her conversation: `release` starts one reviewed run of that revision, at the
 writer's next message or a watching session's next offer of it, whichever comes
 first, and `decline` sends nothing. The decision and its reason

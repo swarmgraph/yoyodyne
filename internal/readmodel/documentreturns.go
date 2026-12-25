@@ -30,9 +30,13 @@ type DocumentReturnsWait struct {
 	// for the revision, and Body its text, cut to maxHeldDocumentBody. They are
 	// in her list and not in the status line's JSON.
 	Findings string `json:"-"`
-	Reason   string `json:"-"`
-	Section  string `json:"-"`
-	Body     string `json:"-"`
+	// Runs are the returned runs that stopped its publication, each with what
+	// it said, oldest first; a revision recorded before they were kept has
+	// only Findings.
+	Runs    []runstate.ReturnedRun `json:"-"`
+	Reason  string                 `json:"-"`
+	Section string                 `json:"-"`
+	Body    string                 `json:"-"`
 	// Line is Says as the reading worded it, for the dashboard.
 	Line string `json:"says"`
 	// Items are the work items the revision answers, covers or names, which say
@@ -85,7 +89,7 @@ func HeldDocuments(conversations []runstate.Conversation) []DocumentReturnsWait 
 				Reference: documentApprovalID(conversation.ConversationID, write.ID),
 				Document:  strings.TrimSpace(write.Artifact), Title: strings.TrimSpace(write.Title), Owner: conversation.Role,
 				Why: write.ReturnsHold.Why, LastRun: write.ReturnsHold.LastRun, Since: write.ReturnsHold.HeldAt,
-				Findings: write.ReturnedFindings, Reason: strings.TrimSpace(write.Reason), Section: strings.TrimSpace(write.Section),
+				Findings: write.ReturnedFindings, Runs: slices.Clone(write.ReturnedRuns), Reason: strings.TrimSpace(write.Reason), Section: strings.TrimSpace(write.Section),
 				Body:  runstate.FitText(write.Body, maxHeldDocumentBody, keptIn),
 				Items: items, Answers: slices.Clone(write.Answers),
 			}
@@ -123,8 +127,17 @@ func RenderHeldDocuments(held []DocumentReturnsWait) string {
 			out.WriteString("  Its text is left out here for room; it is listed in full once the ones above are decided.\n")
 			continue
 		}
-		if wait.Findings != "" {
-			out.WriteString("  What came back last time:\n" + quoted(wait.Findings))
+		if len(wait.Runs) > 0 {
+			out.WriteString("  Why each returned run returned it, oldest first:\n")
+			for _, run := range wait.Runs {
+				name := "a run whose name was not recorded"
+				if run.Run != "" {
+					name = "run " + run.Run
+				}
+				fmt.Fprintf(&out, "  - %s, returned %s:\n%s", name, localMoment(run.At), quoted(run.Findings))
+			}
+		} else if wait.Findings != "" {
+			out.WriteString("  What came back last time (the earlier returned runs were not kept):\n" + quoted(wait.Findings))
 		}
 		if wait.Reason != "" {
 			out.WriteString("  The writer's reason for this revision:\n" + quoted(wait.Reason))

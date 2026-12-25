@@ -183,6 +183,7 @@ func (s *Session) settleDelivery(record *writeRecord, delivery runstate.Document
 		if s.state.DocumentReturns[record.pending.Write.ID] < runstate.MaxDocumentReturns {
 			s.state.DocumentReturns[record.pending.Write.ID]++
 		}
+		s.keepReturnedRun(record.pending.Write.ID, delivery)
 		if delivery.RunID != "" {
 			if s.state.DocumentLastReturn == nil {
 				s.state.DocumentLastReturn = map[string]string{}

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -33,6 +34,7 @@ func stopDocument(t *testing.T) *stoppedDocument {
 	t.Helper()
 	_, provider, pipeline, runs, _ := contestedFixture(t)
 	stopped := &stoppedDocument{provider: provider, runs: runs}
+	var reviewed atomic.Int64
 	provider.Respond = func(request backend.RunRequest) (backend.RunResult, error) {
 		if request.Role == domain.RoleArchitect {
 			if stopped.quiet {
@@ -41,7 +43,10 @@ func stopDocument(t *testing.T) *stoppedDocument {
 			turn := len(provider.RequestsForRole(domain.RoleArchitect))
 			return backend.RunResult{SessionID: "author", FinalText: fmt.Sprintf("Revised.\n%s\n{\"documents\":[{\"action\":\"revise\",\"id\":%q,\"body\":\"# Revision %d\",\"reason\":\"revised by the architect\"}]}\n```", artifact.WriteFence, contestedDesign, turn)}, nil
 		}
-		return backend.RunResult{SessionID: "independent", FinalText: `{"decision":"repair","summary":"revise the document","findings":[{"severity":"blocker","message":"state the missing decision"}]}`}, nil
+		// Each review says something of its own, so the list can be checked for
+		// every returned run's findings and not only the last one's.
+		reviews := reviewed.Add(1)
+		return backend.RunResult{SessionID: "independent", FinalText: fmt.Sprintf(`{"decision":"repair","summary":"revise the document","findings":[{"severity":"blocker","message":"state the missing decision (review %d)"}]}`, reviews)}, nil
 	}
 	options, store := publicationConversation(t, pipeline, provider)
 	stopped.store = store
@@ -95,8 +100,8 @@ func returnsDecision(decision, reason string) runstate.DocumentReturnsDecision {
 }
 
 // The revision written after three returned runs is held, and listed for the
-// development manager with the document, its writer, why it is held, what the
-// last run found, and its text. It starts no run however many messages pass.
+// development manager with the document, its writer, why it is held, what each
+// returned run found, and its text. It starts no run however many messages pass.
 func TestARevisionAfterThreeReturnedRunsIsHeldForTheDevelopmentManager(t *testing.T) {
 	t.Parallel()
 
@@ -110,6 +115,19 @@ func TestARevisionAfterThreeReturnedRunsIsHeldForTheDevelopmentManager(t *testin
 	for _, want := range []string{contestedDesign, held.Reference, "the architect's", "stopped after 3 returned runs", "same copy", "state the missing decision", "# Revision 4"} {
 		if !strings.Contains(rendered, want) {
 			t.Errorf("her list does not say %q:\n%s", want, rendered)
+		}
+	}
+	// Every one of the three returned runs is listed by name with what its
+	// review said, oldest first.
+	if len(held.Runs) != runstate.MaxDocumentReturns {
+		t.Fatalf("held runs = %+v, want one for each returned run", held.Runs)
+	}
+	for i, run := range held.Runs {
+		if run.Run == "" || !strings.Contains(rendered, "run "+run.Run) {
+			t.Errorf("returned run %d is not named on her list: %+v", i, run)
+		}
+		if want := fmt.Sprintf("(review %d)", i+1); !strings.Contains(run.Findings, want) || !strings.Contains(rendered, want) {
+			t.Errorf("returned run %d's findings %q are not on her list as %q:\n%s", i, run.Findings, want, rendered)
 		}
 	}
 	saved := conversationRecord(t, stopped.store)
