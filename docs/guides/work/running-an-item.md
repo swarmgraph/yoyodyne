@@ -108,7 +108,13 @@ continuations of a kept change are all work a run has already written, and a
 freed slot takes them in one order: the item's priority first, then the longest
 wait, all ahead of fresh work.** The wait counts from when the work became ready
 to be taken up: the decision being recorded, GitHub's checks being read as
-decided, or, for a run paused on its dependencies, the pause. A paused run passed
+decided, or, for a run paused on its dependencies, the pause. The priority is
+the item's as the pull reads it from the tracker; where that reading failed or
+does not hold the item, it is the priority the run recorded when it claimed the
+item, for a paused run and for the stopped run a decision is about alike, so a
+pull that could not read the tracker still puts priority before the wait. A
+run that recorded no priority is taken after every one whose priority is
+known. A paused run passed
 over at a pull records why on its own run — the slots went to written work ahead
 of it, which it names; a hold or your pause; a dependency still open; a stop
 somebody asked for — and `yoyo status` shows that reason under the run in its
@@ -121,7 +127,11 @@ a quarter of an hour before a pull attempts it again, rather than being tried at
 every poll. One declined only because no developer slot was free is the
 exception: it is attempted again at the next pull, ahead of new work, because
 the slot freeing is all it waits for and leaving it would hand that slot to new
-work. A continued run takes the first free slot whichever slot it recorded: where
+work. So is a run that went on and pushed again, a new commit or the same one
+later, and is now waiting for GitHub's checks on that push: it did its work, so
+it is taken up at the first pull after GitHub decides those checks rather than
+a quarter of an hour after it paused. One that comes back on the very wait it
+was continued from went nowhere, and is left the quarter of an hour. A continued run takes the first free slot whichever slot it recorded: where
 another run holds the one it recorded it goes on in the free one, a slot kept
 for one kind of work included, and one that keeps its slot's endpoint pair is
 switched to the new slot's own endpoints — that slot's pair, or the developer's
