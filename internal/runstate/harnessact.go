@@ -203,7 +203,7 @@ type HarnessActOnStop struct {
 	// WorkItemTitle is what the item was called when the run started, as the
 	// run's record keeps it; empty where the record names none.
 	WorkItemTitle string
-	Request    RecoveryRequest
+	Request       RecoveryRequest
 	// Stop is the stop it answered: the run's latest recorded at or before it.
 	Stop RunStop
 }

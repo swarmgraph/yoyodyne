@@ -513,7 +513,10 @@ the merge queue held, goes back to `ResumeAtPromotion`
 (`runstate.State.CheckedWholeSinceApproval`, which `ApprovedAwaitingIntegration`
 also reads, so the integration resumer takes a held one up). An ended run that
 kept its change is not resumed, but `Run`'s next fresh start of the item lifts
-that change (`keptChangeToStartFrom`, then `liftPreserved`).
+that change (`keptChangeToStartFrom`, then `liftPreserved`). That lift records
+when the earlier run started (`runstate.Lift.RunStartedAt`), and `liftSection`
+then tells the developer, through `keptChangeWordingNote`, to check the kept
+change against the item as it reads now; a decided re-run is not told this.
 
 ### Where are the content fingerprint and "checks passed" bound together?
 `verify` records `ChecksPassed` with `Worktrees.ContentIdentity`, and with

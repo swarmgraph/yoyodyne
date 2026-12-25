@@ -118,8 +118,8 @@ func newHarnessActsHomeStopped(t *testing.T, reason runstate.StopClass) *harness
 	if err != nil {
 		t.Fatal(err)
 	}
-	if stop, found := read.LatestStop(); !found || stop.Cause != runstate.StopCauseOutside || !stop.Kept {
-		t.Fatalf("stop = %+v, want one outside the work with its change kept", stop)
+	if stop, found := read.LatestStop(); !found || !stop.Kept || (reason != runstate.StopChecks && stop.Cause != runstate.StopCauseOutside) {
+		t.Fatalf("stop = %+v, want one with its change kept, outside the work unless it is a check failure", stop)
 	}
 	resets := time.Now().UTC().Add(time.Hour)
 	return &harnessActsHome{
@@ -407,5 +407,37 @@ func TestTheHarnessTakesNoFurtherActOnceSheIsBack(t *testing.T) {
 	}
 	if _, outstanding := h.load(t).HarnessContinueOutstanding(); outstanding {
 		t.Fatal("no continue is asked for once she is back")
+	}
+}
+
+// With the development manager unavailable, a check failure on the change is
+// hers to decide: the harness never continues it, and records only a wait
+// owned by her that keeps the stop on her list, once.
+func TestTheHarnessKeepsACheckFailureOnTheChangeListedForHer(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	h := newHarnessActsHomeStopped(t, runstate.StopChecks)
+	if stop, _ := h.run.LatestStop(); stop.Cause == runstate.StopCauseOutside {
+		t.Fatalf("stop = %+v, want one on the work", stop)
+	}
+	h.unavailable = true
+	h.usage.refusals = nil
+	taken, err := h.actor(t).Act(ctx)
+	if err != nil || len(taken) != 1 || taken[0].Act != runstate.HarnessKeepListed || taken[0].Action != runstate.RecoverHold || taken[0].Outcome != runrecover.Applied {
+		t.Fatalf("Act() = %#v, %v; want one wait owned by her", taken, err)
+	}
+	state := h.load(t)
+	if state.RecoveryHold == nil || state.RecoveryHold.Owner != domain.RoleDevelopmentManager {
+		t.Fatalf("hold = %#v, want one owned by the development manager", state.RecoveryHold)
+	}
+	entry, found := state.RecoveryRequest(taken[0].Request)
+	if !found || entry.Harness == nil || !entry.Harness.Since.Equal(h.since) {
+		t.Fatalf("entry = %#v, want the harness named as the one acting", entry)
+	}
+	if _, outstanding := state.HarnessContinueOutstanding(); outstanding {
+		t.Fatal("a check failure on the change must not be continued")
+	}
+	if again, err := h.actor(t).Act(ctx); err != nil || len(again) != 0 {
+		t.Fatalf("Act() again = %#v, %v; want no second wait", again, err)
 	}
 }
