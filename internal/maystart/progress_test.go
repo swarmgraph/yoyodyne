@@ -88,6 +88,28 @@ func TestEitherFileNotWholeMeansTheDecisionCannotBeMade(t *testing.T) {
 	}
 }
 
+// A field a newer build added to the epics' progress is stepped over by the
+// decision, which reads to decide and writes nothing back
+// (records-shared-across-builds, rule 1); a version higher than this build knows
+// is still refused, naming it.
+func TestAFieldANewerBuildAddedDoesNotStopTheDecision(t *testing.T) {
+	t.Parallel()
+	root := joined(t)
+	content, err := os.ReadFile(fileOf(root, progressFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	newer := strings.Replace(string(content), "{", `{"added_by_a_newer_build": {"any": "shape"},`, 1)
+	put(t, root, progressFile, newer)
+	wantAnswer(t, root, Run(ReadyWork, piece), May)
+	wantAnswer(t, root, Run(ReadyWork, member), May)
+	if after, err := os.ReadFile(fileOf(root, progressFile)); err != nil || string(after) != newer {
+		t.Fatalf("deciding wrote the file: %v", err)
+	}
+	put(t, root, progressFile, strings.Replace(string(content), "{", `{"record_version": 9,`, 1))
+	wantAnswer(t, root, Run(ReadyWork, piece), CouldNotTell, "record version 9")
+}
+
 func TestAnUnreadableEpicStartsNothingOfItsOwnAndOthersCarryOn(t *testing.T) {
 	t.Parallel()
 	for _, missing := range []string{progressFile, begunFile} {

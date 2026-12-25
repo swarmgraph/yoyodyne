@@ -10,6 +10,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/epicscope"
+	"github.com/mason-bryant/yoyodyne/internal/recordjson"
 	"github.com/mason-bryant/yoyodyne/internal/repowrite"
 )
 
@@ -41,6 +42,10 @@ type Tie struct {
 	At           time.Time        `json:"at"`
 	Reason       string           `json:"reason"`
 }
+
+// RecordKey is the member and when it was tied: a member tied again keeps each
+// earlier tie in EarlierTies (recordjson.Keyed).
+func (t Tie) RecordKey() string { return t.Member + "@" + t.At.UTC().Format(time.RFC3339Nano) }
 
 func (t Tie) valid() bool {
 	return beads.ValidIssueID(t.Member) && beads.ValidIssueID(t.DeliveredBy) && t.Member != t.DeliveredBy &&
@@ -109,7 +114,7 @@ func (s *Store) Tie(tie Tie) error {
 		if len(holders) == 0 {
 			return fmt.Errorf("%s is in no epic the operator has not ended, so a tie would count nowhere; close it without delivered_by", tie.Member)
 		}
-		return s.under(Of(holders[0]), func(product *repowrite.PinnedRoot, progress *Progress, _ int) error {
+		return s.under(Of(holders[0]), func(product *repowrite.PinnedRoot, kept *recordjson.Kept, progress *Progress, _ int) error {
 			at := slices.IndexFunc(progress.Ties, func(standing Tie) bool { return standing.Member == tie.Member })
 			switch {
 			case at < 0:
@@ -120,7 +125,7 @@ func (s *Store) Tie(tie Tie) error {
 				progress.EarlierTies = append(progress.EarlierTies, progress.Ties[at])
 				progress.Ties[at] = tie
 			}
-			return write(product, progressName, *progress, func(p Progress) error { return p.validate(s.product) })
+			return write(product, progressName, kept, *progress, func(p Progress) error { return p.validate(s.product) })
 		})
 	})
 }

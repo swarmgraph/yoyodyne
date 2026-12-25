@@ -1,9 +1,7 @@
 package epicprogress
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -16,6 +14,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/epicscope"
 	"github.com/mason-bryant/yoyodyne/internal/home"
 	"github.com/mason-bryant/yoyodyne/internal/ownership"
+	"github.com/mason-bryant/yoyodyne/internal/recordjson"
 	"github.com/mason-bryant/yoyodyne/internal/report"
 	"github.com/mason-bryant/yoyodyne/internal/repowrite"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
@@ -1290,20 +1289,21 @@ var errUnchanged = errors.New("nothing to change")
 // change begins the naming where it was not, and then applies one change, each
 // write finished before the next.
 func (s *Store) change(naming Naming, apply func(*Entry) error) error {
-	return s.under(naming, func(product *repowrite.PinnedRoot, progress *Progress, at int) error {
+	return s.under(naming, func(product *repowrite.PinnedRoot, kept *recordjson.Kept, progress *Progress, at int) error {
 		if err := apply(&progress.Entries[at]); errors.Is(err, errUnchanged) {
 			return nil
 		} else if err != nil {
 			return err
 		}
-		return write(product, progressName, *progress, func(p Progress) error { return p.validate(s.product) })
+		return write(product, progressName, kept, *progress, func(p Progress) error { return p.validate(s.product) })
 	})
 }
 
 // under takes the progress lock, reads both files whole, begins the naming where
 // it was not, and hands the record and the naming's entry to apply, which writes
-// what it changes. The lock is held until apply returns.
-func (s *Store) under(naming Naming, apply func(product *repowrite.PinnedRoot, progress *Progress, at int) error) error {
+// what it changes through kept, the progress file as it was written. The lock is
+// held until apply returns.
+func (s *Store) under(naming Naming, apply func(product *repowrite.PinnedRoot, kept *recordjson.Kept, progress *Progress, at int) error) error {
 	root, err := runstate.PinStateRoot(s.stateRoot)
 	if err != nil {
 		return fmt.Errorf("pin the state root: %w", err)
@@ -1330,7 +1330,7 @@ func (s *Store) under(naming Naming, apply func(product *repowrite.PinnedRoot, p
 	}
 	defer release()
 
-	view, err := Read(root.Path(), s.product, epicscope.Record{})
+	view, err := readToWrite(root.Path(), s.product)
 	if err != nil {
 		return err
 	}
@@ -1342,39 +1342,39 @@ func (s *Store) under(naming Naming, apply func(product *repowrite.PinnedRoot, p
 	if at < 0 {
 		at = len(progress.Entries)
 		progress.Entries = append(progress.Entries, Entry{Naming: naming, BegunAt: s.now().UTC(), NamedBeforeKept: naming.NamedAt.Before(keptSince)})
-		if err := write(product, progressName, progress, func(p Progress) error { return p.validate(s.product) }); err != nil {
+		if err := write(product, progressName, view.progressKept, progress, func(p Progress) error { return p.validate(s.product) }); err != nil {
 			return err
 		}
 	}
 	if !begun.has(naming) {
 		begun.Namings = append(begun.Namings, naming)
-		if err := write(product, begunName, begun, func(b Begun) error { return b.validate(s.product) }); err != nil {
+		if err := write(product, begunName, view.begunKept, begun, func(b Begun) error { return b.validate(s.product) }); err != nil {
 			return err
 		}
 	}
-	return apply(product, &progress, at)
+	return apply(product, view.progressKept, &progress, at)
 }
 
-// write replaces a file whole, and writes nothing that a read would refuse.
-func write[T any](product *repowrite.PinnedRoot, name string, content T, validate func(T) error) error {
-	var encoded bytes.Buffer
-	encoder := json.NewEncoder(&encoded)
-	encoder.SetEscapeHTML(false)
-	encoder.SetIndent("", "  ")
-	if err := encoder.Encode(content); err != nil {
-		return fmt.Errorf("encode the epics' progress: %w", err)
-	}
-	if encoded.Len() > maxFileBytes {
-		return fmt.Errorf("refused the epics' progress: it is larger than %d bytes", maxFileBytes)
-	}
+// write replaces a file whole from kept, the file as it was read, so that every
+// field a newer build wrote and this build does not know is written back where
+// it was (records-shared-across-builds, rule 2). It writes nothing that a read
+// would refuse, and nothing where such a field would be lost.
+func write[T any](product *repowrite.PinnedRoot, name string, kept *recordjson.Kept, content T, validate func(T) error) error {
 	if err := validate(content); err != nil {
 		return fmt.Errorf("refused the epics' progress: %w", err)
+	}
+	encoded, err := kept.Save(content)
+	if err != nil {
+		return err
+	}
+	if len(encoded) > maxFileBytes {
+		return fmt.Errorf("refused the epics' progress: it is larger than %d bytes", maxFileBytes)
 	}
 	// Both sides of the change, as repository-writes-are-physically-confined asks.
 	if err := product.Unchanged(); err != nil {
 		return err
 	}
-	if err := product.WriteFile(name, encoded.Bytes(), 0o600, false); err != nil {
+	if err := product.WriteFile(name, encoded, 0o600, false); err != nil {
 		return fmt.Errorf("write the epics' progress: %w", err)
 	}
 	return errors.Join(product.Unchanged(), product.Sync())

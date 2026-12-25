@@ -10,13 +10,10 @@
 package epicprogress
 
 import (
-	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -30,6 +27,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/home"
 	"github.com/mason-bryant/yoyodyne/internal/oneline"
 	"github.com/mason-bryant/yoyodyne/internal/ownership"
+	"github.com/mason-bryant/yoyodyne/internal/recordjson"
 	"github.com/mason-bryant/yoyodyne/internal/report"
 )
 
@@ -45,6 +43,15 @@ const (
 	lockName     = progressName + ".lock"
 
 	judgingLockName = progressName + ".judging.lock"
+)
+
+// Both files are records several builds share
+// (docs/decisions/records-shared-across-builds.md). A read that only decides
+// steps over a field a newer build added, and a save keeps it as written.
+// Neither has needed a version above 1.
+var (
+	progressKind = recordjson.Kind{Name: "the epics' progress", Version: 1}
+	begunKind    = recordjson.Kind{Name: "the list of epics whose progress was begun", Version: 1}
 )
 
 // keptSince is about when the harness first kept progress. An epic named before
@@ -68,6 +75,12 @@ func (n Naming) same(other Naming) bool {
 }
 
 func (n Naming) valid() bool { return beads.ValidIssueID(n.WorkItemID) && !n.NamedAt.IsZero() }
+
+// RecordKey is which naming it is, by which a save finds it again in the list as
+// read (recordjson.Keyed). An entry is known by its naming.
+func (n Naming) RecordKey() string {
+	return n.WorkItemID + "@" + n.NamedAt.UTC().Format(time.RFC3339Nano)
+}
 
 // Progress is epic-progress.json.
 type Progress struct {
@@ -120,6 +133,9 @@ type CopiedLate struct {
 	At         time.Time      `json:"at"`
 }
 
+// RecordKey is the member copied (recordjson.Keyed).
+func (c CopiedLate) RecordKey() string { return c.WorkItemID }
+
 // MemberText is the text a piece split from a member is judged against: the copy
 // the operator's act made, or the one copied late. late says it is the second.
 func (e Entry) MemberText(epic epicscope.Epic, item string) (text epicscope.Text, late, found bool) {
@@ -144,6 +160,9 @@ type Blocker struct {
 	At         time.Time `json:"at"`
 }
 
+// RecordKey is the item outside the epic (recordjson.Keyed).
+func (b Blocker) RecordKey() string { return b.WorkItemID }
+
 // Blocker is the question kept for an item, where one is.
 func (e Entry) Blocker(item string) (Blocker, bool) {
 	at := slices.IndexFunc(e.Blockers, func(b Blocker) bool { return b.WorkItemID == item })
@@ -162,6 +181,9 @@ type Joined struct {
 	Session    string    `json:"session"`
 	At         time.Time `json:"at"`
 }
+
+// RecordKey is the piece that joined (recordjson.Keyed).
+func (j Joined) RecordKey() string { return j.WorkItemID }
 
 // MaxJoined is how many pieces may join one naming. Nothing raises it. A piece the
 // operator took out still counts, and an item the operator added does not.
@@ -208,6 +230,9 @@ type Piece struct {
 	// that member, and its question, as a finding's, is the operator's.
 	Build *BuildPiece `json:"build,omitempty"`
 }
+
+// RecordKey is the piece (recordjson.Keyed).
+func (p Piece) RecordKey() string { return p.WorkItemID }
 
 // Reread is a question about scope that a judgment made once more answers. Judged
 // inside, Answered is set: the judgment answered the question, which the Lead
@@ -281,6 +306,9 @@ type Seen struct {
 	At     time.Time `json:"at"`
 }
 
+// RecordKey is the text seen (recordjson.Keyed).
+func (s Seen) RecordKey() string { return s.Digest }
+
 // EarlierJudgment is a judgment of a piece's text that a later one followed.
 type EarlierJudgment struct {
 	Judgment string  `json:"judgment"`
@@ -288,6 +316,9 @@ type EarlierJudgment struct {
 	Outcome  Outcome `json:"outcome"`
 	Question string  `json:"question,omitempty"`
 }
+
+// RecordKey is the judgment and the text it judged (recordjson.Keyed).
+func (e EarlierJudgment) RecordKey() string { return e.Judgment + " " + e.Digest }
 
 // TextDigest is the digest of what a joining judgment judges of an item: its
 // title, description and acceptance criteria. Its notes, priority and labels are
@@ -478,6 +509,9 @@ type Comment struct {
 	Later *Later `json:"later,omitempty"`
 }
 
+// RecordKey is the forge's identifier (recordjson.Keyed).
+func (c Comment) RecordKey() string { return c.ID }
+
 // Later is what feedback after delivery became.
 type Later struct {
 	// Says is who said what, as the item and the Lead Product Manager are shown it.
@@ -571,6 +605,9 @@ type Check struct {
 	// over was repaired (Entry.Repaired). It is not a round of correction.
 	Again bool `json:"again,omitempty"`
 }
+
+// RecordKey is the check's identifier (recordjson.Keyed).
+func (c Check) RecordKey() string { return c.ID }
 
 // Asked is the one report the harness files the Lead Product Manager for a check
 // that could not tell, asking what evidence would settle it. Its identifier is
@@ -830,6 +867,9 @@ type Finding struct {
 	ForAPerson bool        `json:"for_a_person,omitempty"`
 }
 
+// RecordKey is the thing the description asks (recordjson.Keyed).
+func (f Finding) RecordKey() string { return f.Asks }
+
 func (f Finding) valid() bool {
 	if strings.TrimSpace(f.Asks) == "" || f.ForAPerson && f.Answer != CannotBeTold {
 		return false
@@ -868,6 +908,9 @@ type Delivery struct {
 	Evidence string    `json:"evidence"`
 }
 
+// RecordKey is when it was delivered (recordjson.Keyed).
+func (d Delivery) RecordKey() string { return d.At.UTC().Format(time.RFC3339Nano) }
+
 // Reservation is a start or a paid call written down before it is made.
 type Reservation struct {
 	ID  string    `json:"id"`
@@ -884,6 +927,9 @@ type Reservation struct {
 	Renewed  bool     `json:"renewed,omitempty"`
 }
 
+// RecordKey is the reservation's identifier (recordjson.Keyed).
+func (r Reservation) RecordKey() string { return r.ID }
+
 // Result is what became of a reservation. Unknown is that it cannot be known.
 // Report is the report the harness files about a result that cannot be known,
 // written beside it before it is filed: to the development manager the first
@@ -895,6 +941,9 @@ type Result struct {
 	Unknown bool      `json:"unknown,omitempty"`
 	Report  string    `json:"report,omitempty"`
 }
+
+// RecordKey is when the result was kept (recordjson.Keyed).
+func (r Result) RecordKey() string { return r.At.UTC().Format(time.RFC3339Nano) }
 
 // Refusal is why the answer a call gave was refused and nothing of it kept, where
 // that is why its result cannot be known (Store.Refused).
@@ -1049,34 +1098,49 @@ type View struct {
 	Record   epicscope.Record
 	progress Progress
 	begun    Begun
+	// progressKept and begunKept are the files as written, kept only by a read
+	// before a write (readToWrite), so that a save keeps what this build does
+	// not know.
+	progressKept, begunKept *recordjson.Kept
 }
 
-// Read reads the two files beside a reading of the operator's record. A file
+// Read reads the two files beside a reading of the operator's record, for a
+// reading that only decides: a field a newer build added is stepped over. A file
 // that is there and cannot be read whole is an error, and never read as no file.
 //
 // The list is read on both sides of the entries. An entry is begun with one write
 // and listed with another, so two readings of the list that agree are of the
 // entries read between them.
 func Read(stateRoot string, product domain.ProductID, record epicscope.Record) (View, error) {
+	return read(stateRoot, product, record, false)
+}
+
+// readToWrite is Read for a write under the progress lock: it keeps both files
+// as written, for the save.
+func readToWrite(stateRoot string, product domain.ProductID) (View, error) {
+	return read(stateRoot, product, epicscope.Record{}, true)
+}
+
+func read(stateRoot string, product domain.ProductID, record epicscope.Record, keep bool) (View, error) {
 	if err := place(stateRoot, product); err != nil {
 		return View{}, err
 	}
 	directory := home.ProductDirectory(stateRoot, string(product))
-	readBegun := func() (Begun, error) {
-		return readFile(filepath.Join(directory, begunName), Begun{SchemaVersion: SchemaVersion, ProductID: product}, func(b Begun) error { return b.validate(product) })
+	readBegun := func() (Begun, *recordjson.Kept, error) {
+		return readFile(filepath.Join(directory, begunName), begunKind, keep, Begun{SchemaVersion: SchemaVersion, ProductID: product}, func(b Begun) error { return b.validate(product) })
 	}
-	begun, err := readBegun()
+	begun, _, err := readBegun()
 	if err != nil {
 		return View{}, err
 	}
 	for range 5 {
-		progress, problem := readFile(filepath.Join(directory, progressName), Progress{SchemaVersion: SchemaVersion, ProductID: product}, func(p Progress) error { return p.validate(product) })
-		again, err := readBegun()
+		progress, progressKept, problem := readFile(filepath.Join(directory, progressName), progressKind, keep, Progress{SchemaVersion: SchemaVersion, ProductID: product}, func(p Progress) error { return p.validate(product) })
+		again, againKept, err := readBegun()
 		if problem != nil || err != nil {
 			return View{}, errors.Join(problem, err)
 		}
 		if slices.EqualFunc(begun.Namings, again.Namings, Naming.same) {
-			return View{Record: record, progress: progress, begun: begun}, nil
+			return View{Record: record, progress: progress, begun: again, progressKept: progressKept, begunKept: againKept}, nil
 		}
 		begun = again
 	}
@@ -1090,39 +1154,43 @@ func place(stateRoot string, product domain.ProductID) error {
 	return domain.ValidateIdentifier("product id", string(product))
 }
 
-// readFile reads one file whole, and answers missing where there is none. It is
-// strict because every read either precedes a write of the whole file or decides
-// whether something may start.
-func readFile[T any](path string, missing T, validate func(T) error) (T, error) {
+// readFile reads one file whole, and answers missing where there is none. A
+// field this build does not know is stepped over, never refused
+// (records-shared-across-builds, rule 1); where keep is set, the file is kept as
+// written so that its save writes that field back (rule 2). Anything else that
+// is not a whole record this build can read is refused, because progress nobody
+// can read whole starts nothing rather than being taken for part of it.
+func readFile[T any](path string, kind recordjson.Kind, keep bool, missing T, validate func(T) error) (T, *recordjson.Kept, error) {
 	var none, read T
 	// Only the name's own absence is the absence of a file.
 	info, err := os.Lstat(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return missing, nil
+		kept, _ := kind.Load(path, nil, &read)
+		return missing, kept, nil
 	}
 	if err != nil {
-		return none, fmt.Errorf("look for the epics' progress: %w", err)
+		return none, nil, fmt.Errorf("look for the epics' progress: %w", err)
 	}
 	if !info.Mode().IsRegular() || info.Size() > maxFileBytes {
-		return none, fmt.Errorf("the epics' progress, %s, is not a regular file of at most %d bytes", path, maxFileBytes)
+		return none, nil, fmt.Errorf("the epics' progress, %s, is not a regular file of at most %d bytes", path, maxFileBytes)
 	}
 	encoded, err := os.ReadFile(path)
 	if err != nil {
-		return none, fmt.Errorf("read the epics' progress: %w", err)
+		return none, nil, fmt.Errorf("read the epics' progress: %w", err)
 	}
-	decoder := json.NewDecoder(bytes.NewReader(encoded))
-	decoder.DisallowUnknownFields()
-	err = decoder.Decode(&read)
-	if _, after := decoder.Token(); err == nil && !errors.Is(after, io.EOF) {
-		err = errors.New("something follows the record")
-	}
-	if err == nil {
-		err = validate(read)
+	var kept *recordjson.Kept
+	if keep {
+		kept, err = kind.Load(path, encoded, &read)
+	} else {
+		err = kind.Decide(path, encoded, &read)
 	}
 	if err != nil {
-		return none, fmt.Errorf("the epics' progress, %s: %w", path, err)
+		return none, nil, err
 	}
-	return read, nil
+	if err := validate(read); err != nil {
+		return none, nil, fmt.Errorf("the epics' progress, %s: %w", path, err)
+	}
+	return read, kept, nil
 }
 
 // Entry is what is kept of a naming, where anything is.
