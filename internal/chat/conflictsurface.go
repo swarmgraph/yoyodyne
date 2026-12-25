@@ -40,3 +40,13 @@ func ignoredSurfaceClause(texts ...string) string {
 	}
 	return clause + " (write a top-level file or folder with a slash, such as ./Makefile or docs/)"
 }
+
+// releaseFlagClause is what an admission or an update reports of an item that
+// reads like a release the harness would not cut (releasecut.AdmissionProblem),
+// or nothing.
+func releaseFlagClause(flag string) string {
+	if flag == "" {
+		return ""
+	}
+	return "; note that " + flag
+}

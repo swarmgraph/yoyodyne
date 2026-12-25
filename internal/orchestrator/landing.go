@@ -47,10 +47,15 @@ func (a *activeRun) claimLanding(ctx context.Context, text string) string {
 	// the item is left open for the tag whatever the claim says
 	// (runstate.State.ReleaseTagOwed). A run holding no item keeps what its
 	// record already says.
+	// An item that reads like a release and fails the test owes no tag, and the
+	// run records why, so the item says it as the run records its outcome
+	// rather than closing as if a tag were coming (releasecut, recognise.go).
 	if a.item.ID != "" {
 		a.state.ReleaseTagOwed, _ = releasecut.ItemVersion(a.item)
+		a.state.ReleaseTagNotOwed = releasecut.NotOwedFor(a.item)
 	}
 	a.outcome.ReleaseTagOwed = a.state.ReleaseTagOwed
+	a.outcome.ReleaseTagNotOwed = a.state.ReleaseTagNotOwed
 	if err != nil {
 		// An unreadable claim is not swallowed the way an unreadable report is. A
 		// report decides nothing, so losing one costs the operator a note; this
@@ -285,6 +290,10 @@ func describeLanding(state runstate.State) string {
 	}
 	if version := strings.TrimSpace(state.ReleaseTagOwed); version != "" {
 		described += "\n" + fmt.Sprintf("This item is the release of %s. Approving its notes does not close it: it stays open after the change lands until the %s tag is on the remote, and the release step closes it then.", version, version)
+	} else if notOwed := strings.TrimSpace(state.ReleaseTagNotOwed); notOwed != "" {
+		// A summary saying a tag will be cut for this item is untrue, and the
+		// reviewer is the reader who can say so before it lands.
+		described += "\n" + notOwed + " A summary saying a tag will be cut for it is untrue."
 	}
 	if state.LandingDischarges() {
 		return described + "\n" + judgingDischarge

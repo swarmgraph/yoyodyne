@@ -45,7 +45,7 @@ The tree check holds every governed document to one tree under the overview, as 
 - the text below its header is within its level's limit;
 - it covers only code inside what its parent covers, unless its parent is the overview, it is a guide, or its parent is a part description and it is not one, since those covers choose what is read again after a landing rather than which part a file belongs to;
 - no code file is covered by two part descriptions, where of the entries matching a file a file beats a pattern, a pattern beats a folder and a deeper folder beats a shallower one;
-- no file in docs/history is ever edited or deleted, only added;
+- every file ever added to docs/history still holds what the commit that added it put there, read along the target branch's line of landings, and has no uncommitted change; a file the change in hand adds is not judged, and an edit later put back exactly passes;
 - its `Part of:` line matches its chain of parents.
 
 It also counts the code files no part description covers. `yoyo document tree` prints the tree from the overview, or from the document named, with each document's level, size against its limit, built value and state, then the documents not placed yet and what the check found. `yoyo artifact check`, which a document landing runs, runs the same check for any project.
@@ -72,7 +72,7 @@ The link check resolves every link the repository's Markdown makes to itself: a 
 
 ## Where its code is
 
-- The tree check is in `internal/doctree`: building the tree from the set, each document's level and limit, the nine rules and which of them fail (`internal/doctree/doctree.go`, where `Failing` is this repository's test and `FailingDocuments` is `yoyo artifact check`), and the history rule read from Git (`internal/doctree/history.go`).
+- The tree check is in `internal/doctree`: building the tree from the set, each document's level and limit, the nine rules and which of them fail (`internal/doctree/doctree.go`, where `Failing` is this repository's test and `FailingDocuments` is `yoyo artifact check`), and the history rule read from Git (`internal/doctree/history.go`, with the Git readings it uses in `internal/doccoverage/git.go`).
 - The commands are in `internal/cli`: `yoyo document tree` (`internal/cli/documenttree.go`), the tree findings of `yoyo artifact check`, each naming the role that fixes it (`internal/cli/artifact_check_tree.go`), and the tree check over this repository (`internal/cli/document_tree_repository_test.go`).
 - The link check is in `internal/doclink`: walking the repository, resolving links and cited headings, paths in code formatting, and the links one document makes before it is written (`internal/doclink/doclink.go`); the same for a document read at a given commit (`internal/doclink/atcommit.go`); and the run over this repository, with the routing of each broken link (`internal/doclink/repository_links_test.go`). `LinkTargets` gives the tree check the documents a parent links to, reading a paragraph at a time so a link wrapped across lines is still found; `LinkingDocuments` gives retiring the files that link to a document.
 
@@ -82,7 +82,8 @@ Run the project's Go tests for `internal/doctree` and `internal/doclink`. The tr
 
 ## Known traps
 
-- **The history rule cannot always tell.** On a checkout made without its whole history that lacks the commit which created docs/history, the committed edits are not read, and the check says so rather than passing them as none; uncommitted edits are still read. The merge queue's checks run with the whole history, so they hold the rule on every landing.
+- **The history rule cannot always tell.** On a checkout made without its whole history, a file whose adding commit is the oldest the checkout holds may have been added earlier, so the check names it as one it could not tell about and passes over it; uncommitted edits are still read.
+- **The change in hand is read from its merge base.** The base is the merge base of HEAD with `origin/HEAD`, `origin/main` or `main`, the first that gives one. A file added by a commit on HEAD's first-parent line after that base is the change's own and is not judged, so a run may commit a file more than once; where no base is found, every file is judged against its adding commit. The merge queue's checks run with the whole history, so they hold the rule on every landing.
 - **A header naming two parents is refused by the loader**, so the document is not in the set; the tree check names that file anyway, so the reason is visible.
 - **The limit leaves the header out.** Size is the text below the header, trimmed, so a long revision record never pushes a document over.
 - **A link inside a code block or a code span is not a link**, and a blank line ends a paragraph, so text cannot wrap a link across it.

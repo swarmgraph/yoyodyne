@@ -470,6 +470,31 @@ its tag. A release the Lead Product Manager parks for any other reason, and
 one a run parked because it was raised or its claim could not be read,
 carries its own reason instead and is left alone.
 
+**Only an item that passes the release test owes a tag.** The test is the
+whole of how the harness knows a release: the item is unfinished, its title
+begins `Cut <version>` or `Cut release <version>`, such as `Cut v0.9.0: …`,
+and the Lead Product Manager admitted it. An item titled `Release v0.8.0: …`,
+or one titled as a release that another role admitted, closes on landing as
+ordinary work and no tag is cut for it. So the test is asked wherever that
+would otherwise go unsaid (`internal/releasecut/recognise.go`):
+
+- **At admission.** A creation whose title opens by releasing a version in
+  another form, or a release title a role other than the Lead Product Manager
+  is admitting, is refused with the title and origin a release needs, and
+  nothing is written. A creation that only reads like a release, because it is
+  labelled `release` or its description asks for a version to be cut, is
+  admitted and the role is told no tag would be cut for it. An update that
+  retitles an item is judged the same way, and only a title is refused, since
+  no update can change who admitted the item.
+- **In what the run is shown.** The developer and the reviewer of a release, or
+  of an item that reads like one, are told whether the harness owes its tag,
+  and the reviewer is told that a summary promising a tag nobody owes is
+  untrue.
+- **On the item when it lands.** An item that reads like a release and fails
+  the test has a line beginning "No release tag is owed for this item" written
+  in its run's notes before it closes, naming which part of the test it failed
+  and the title and origin it would have needed.
+
 **Under `human`** the cut is yours, exactly as
 [cutting a release](developing-yoyo/cutting-a-release.md#cutting-a-release) describes:
 `make release VERSION=<version>` in the primary checkout, then the

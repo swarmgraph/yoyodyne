@@ -122,6 +122,7 @@ type PendingWrite struct {
 	// ReturnsHold and ReturnedFindings are runstate.PendingWrite's.
 	ReturnsHold      *runstate.DocumentReturnsHold `json:"returns_hold,omitempty"`
 	ReturnedFindings string                        `json:"returned_findings,omitempty"`
+	ReturnedRuns     []runstate.ReturnedRun        `json:"returned_runs,omitempty"`
 	// WaitsForRoom is a document kept until there is room among the waiting
 	// documents; see runstate.PendingWrite.WaitsForRoom and keptForRoom.
 	WaitsForRoom bool `json:"waits_for_room,omitempty"`
@@ -612,6 +613,7 @@ func (s *Session) recordWritesWithoutToolAudit(writes []artifact.Write) ([]Pendi
 			return pending, err
 		}
 		record.pending.ReturnedFindings = s.returnedFindings(strings.TrimSpace(write.ID))
+		record.pending.ReturnedRuns = s.returnedRuns(strings.TrimSpace(write.ID))
 		// A document written while every waiting place is taken is kept until one
 		// is settled, rather than refused (refuseWriteCount): one already waiting
 		// under this identifier holds its place for it.
@@ -1239,6 +1241,7 @@ func (p PendingWrite) recorded() runstate.PendingWrite {
 
 		ReturnsHold:      p.ReturnsHold,
 		ReturnedFindings: p.ReturnedFindings,
+		ReturnedRuns:     p.ReturnedRuns,
 		// Where a confirmed document waits for a person to put it.
 		AwaitsPlacement: p.AwaitsPlacement,
 		InMergeQueue:    p.InMergeQueue,
@@ -1266,6 +1269,7 @@ func restoredWrite(conversationID string, recorded runstate.PendingWrite) Pendin
 
 		ReturnsHold:      recorded.ReturnsHold,
 		ReturnedFindings: recorded.ReturnedFindings,
+		ReturnedRuns:     recorded.ReturnedRuns,
 		// Where a confirmed document waits for a person to put it.
 		AwaitsPlacement: recorded.AwaitsPlacement,
 		InMergeQueue:    recorded.InMergeQueue,
