@@ -689,9 +689,10 @@ operators:
       - decide-amendments
 ```
 
-and, for the keychain, store the token where it names: `security
-add-generic-password -s yoyo-dashboard.<product id>.<name> -a yoyo -w`. For the
-file there is nothing to do: where
+and, for `keychain`, paste the token into its file, readable by you alone:
+`(umask 077 && mkdir -p <state root>/services/secrets && cat >
+<state root>/services/secrets/yoyo-dashboard.<product id>.<name>)`. For
+`file` there is nothing to do: where
 <state root>/services/dashboard-<product id>/dashboard.<name>.token, in the
 harness's services folder, is not there,
 the dashboard creates it with a fresh token, readable and writable by the user
@@ -699,8 +700,8 @@ the harness runs as alone, and says in its log where it is; paste the token in
 that file into the page. A token file that is there is never replaced or
 rotated, so one you wrote yourself is the one read. `yoyo dashboard` reads each
 person's token as it starts and says, in a line per person, which were bound
-and which could not be read, with the command that stores a missing keychain
-item, and reads them all again every ten
+and which could not be read, with the command that stores a missing one, and
+reads them all again every ten
 seconds while it runs, so a token stored after it started is accepted and one
 changed or removed is refused without a restart ([who the dashboard accepts is
 applied while it runs](running-the-dashboard.md#the-dashboard-under-the-product)); a token shorter than sixty-four

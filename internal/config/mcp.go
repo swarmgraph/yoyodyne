@@ -80,7 +80,10 @@ type MCPCredentialStore string
 const (
 	// MCPCredentialNone is a server that needs no credential.
 	MCPCredentialNone MCPCredentialStore = ""
-	// MCPCredentialKeychain is the macOS keychain.
+	// MCPCredentialKeychain is the file services/secrets/yoyo-mcp.<product>.<server>
+	// in the services folder, readable only by the user the harness runs as.
+	// Earlier builds kept it in the macOS keychain, and the product's start
+	// moves it from there.
 	MCPCredentialKeychain MCPCredentialStore = "keychain"
 	// MCPCredentialFile is a file under the product's state directory, readable
 	// only by the user the harness runs as.

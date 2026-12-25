@@ -132,7 +132,7 @@ func TestMCPLoginNamesWhatToDoForAServerWithNoLogin(t *testing.T) {
 	configPath := writeConfig(t, mcpCLIConfig)
 
 	_, stderr, code := runCLI(t, "mcp", "login", "tickets", "--config", configPath)
-	if code != 1 || !strings.Contains(stderr, "declares no login") || !strings.Contains(stderr, "tickets.token") {
+	if code != 1 || !strings.Contains(stderr, "declares no login") || !strings.Contains(stderr, "services/secrets/yoyo-mcp.yoyodyne.tickets") {
 		t.Fatalf("mcp login tickets: code %d, stderr %q; want the command that stores the file", code, stderr)
 	}
 	_, stderr, code = runCLI(t, "mcp", "login", "calendar", "--config", configPath)

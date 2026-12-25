@@ -111,7 +111,7 @@ func installOneDashboard(ctx context.Context, agent *launchd.Agent, self, home s
 // whose own token is refused sees why without opening the dashboard's log.
 // The token's own value is never printed.
 func dashboardPeopleSaid(ctx context.Context, home string, stdout, stderr io.Writer) {
-	people, problems, err := machinedash.ReadBound(ctx, home, directorKeychain(), "")
+	people, problems, err := machinedash.ReadBound(ctx, home, directorKeychain(home), "")
 	if err != nil {
 		fmt.Fprintf(stderr, "the director's configuration could not be read, so who the one dashboard accepts is not known: %v\n", err)
 		return

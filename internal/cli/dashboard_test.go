@@ -88,7 +88,7 @@ func TestDashboardReadsTheTokenFromTheConfiguredSource(t *testing.T) {
 			t.Fatalf("the supplied token is printed:\n%s", printed)
 		}
 		for _, want := range []string{
-			"read from the keychain item yoyo-dashboard.yoyodyne under the account yoyo",
+			"read from the file " + runstate.HarnessSecretFile(stateRoot, "yoyo-dashboard.yoyodyne"),
 			"is not printed",
 			"a restarted dashboard reads the same one",
 		} {
@@ -98,17 +98,20 @@ func TestDashboardReadsTheTokenFromTheConfiguredSource(t *testing.T) {
 		}
 	})
 
-	t.Run("a missing keychain item refuses with the command that stores it", func(t *testing.T) {
-		_, _, err := dashboardServer(context.Background(), config.DashboardTokenKeychain, product, stores(&fakeKeychain{}), reader)
+	t.Run("a missing keychain source's file refuses with the command that stores it", func(t *testing.T) {
+		s := stores(nil)
+		s.Keychain = runstate.SecretFiles{Root: stateRoot}
+		_, _, err := dashboardServer(context.Background(), config.DashboardTokenKeychain, product, s, reader)
 		if !errors.Is(err, dashboard.ErrTokenUnavailable) {
 			t.Fatalf("err = %v, want the token unavailable", err)
 		}
 		// The remedy is the doctor's, from the one function both read it from.
-		if want := "security add-generic-password -s yoyo-dashboard.yoyodyne -a yoyo -w"; !strings.Contains(err.Error(), want) || dashboard.KeychainStoreCommand(product) != want {
-			t.Fatalf("err = %v, want it to carry %q", err, want)
+		want := dashboard.KeychainStoreCommand(stateRoot, product)
+		if !strings.Contains(err.Error(), want) || strings.Contains(err.Error(), "security ") {
+			t.Fatalf("err = %v, want it to carry %q and no keychain command", err, want)
 		}
-		if !strings.Contains(err.Error(), "yoyo-dashboard.yoyodyne under the account yoyo") {
-			t.Fatalf("err = %v, want the item named", err)
+		if !strings.Contains(err.Error(), runstate.HarnessSecretFile(stateRoot, "yoyo-dashboard.yoyodyne")) {
+			t.Fatalf("err = %v, want the file named", err)
 		}
 	})
 

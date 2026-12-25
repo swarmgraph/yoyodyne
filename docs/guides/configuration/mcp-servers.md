@@ -72,8 +72,10 @@ mcp:
 
 - **How to reach it.** `command` is a program the harness starts on this
   machine, once for each batch of calls, and stops afterwards; it runs as your
-  user, outside every sandbox, with its own folder under the state directory
-  as its working directory and its home. `url` is a server somewhere else, at
+  user, outside every sandbox, with its own folder,
+  `services/mcp/<product id>/<server>/` in the state directory's services
+  folder, open to your user alone and refused to every agent, as its working
+  directory and its home. `url` is a server somewhere else, at
   an `https` address with no user name or password in it. A server has one or
   the other.
 - **Which repository it reads.** A server the harness starts is given the
@@ -131,14 +133,22 @@ runs the project.
 - **A server that declares `login`:** run `yoyo mcp login mail` at your own
   terminal. It runs the declared login with the server's own folder as its
   working directory and its home, so the files it writes stay where the server
-  will find them and where no agent can read them. It is refused from a process
+  will find them and where no agent can read them. A folder an earlier build
+  kept as `mcp/<server>/` under the product's state directory, which every
+  session can read, is moved there by the product's next start, which says so
+  in its log; one that others can open, or whose new place already holds files,
+  is left and the reason given. `yoyo doctor` names anything still left in that
+  old `mcp` folder, under `mcp-old-folder`, with `yoyo start` as the remedy. It is refused from a process
   the harness started for an agent.
 - **A server whose credential you store by hand:** declare `credential: keychain`
   or `credential: file`, never a path. `yoyo mcp login <server>` then prints the
-  exact command that stores it: a keychain item named
-  `yoyo-mcp.<product id>.<server>` under the account `yoyo`, or a file
-  `<server>.token` in the `mcp` folder of the product's state directory,
-  readable by your user alone. A server the harness starts is handed that
+  exact command that stores it, the same for both: the file
+  `services/secrets/yoyo-mcp.<product id>.<server>` in the state directory's
+  services folder, which no agent can read, readable by your user alone. A
+  `<server>.token` an earlier build kept in the `mcp` folder of the product's
+  state directory, which every session can read, is moved there by the
+  product's next start, and `yoyo doctor` names it with `yoyo start` as the
+  remedy until then. A server the harness starts is handed that
   credential in the environment variable its `credential_env` names.
 
 `yoyo doctor` names every server whose credential is missing on this machine and

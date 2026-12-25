@@ -115,10 +115,10 @@ and paste it into the page. The one dashboard makes a new shared token every tim
 
 1. Make sure `yoyo director start` has run on this build (step 3). An older watch refuses a configuration with keys it does not know, and would stop telling you about factories.
 2. Make a token of at least 64 characters and store it, in either place.
-   - In the macOS keychain, with your name in place of `mason`. The command asks for the value; paste the token from the first line:
+   - For `token: keychain`, in the file `services/secrets/yoyo-director-dashboard.<name>` under the machine home, readable by you alone, with your name in place of `mason`. Earlier builds kept it in the macOS login keychain, where any session the harness starts can likely read it; the one dashboard moves an entry it finds there into this file as it starts, and says so. The second command waits for the token: paste it from the first line, press Return, then Control-D:
      ```sh
      openssl rand -hex 32
-     security add-generic-password -s yoyo-director-dashboard.mason -a yoyo -w
+     (umask 077 && mkdir -p ~/.yoyodyne/services/secrets && cat > ~/.yoyodyne/services/secrets/yoyo-director-dashboard.mason)
      ```
    - Or in a file only you can read, under the machine home (`~/.yoyodyne` by default; `yoyo project list --json` names it as `home`):
      ```sh
@@ -134,7 +134,7 @@ and paste it into the page. The one dashboard makes a new shared token every tim
 4. Wait up to ten seconds: the one dashboard reads `dashboard.people` again every ten seconds while it runs, so the binding and the stored token take effect without a restart, in whichever order you write them. Running `yoyo director start` also restarts it and says whose own token it now accepts, such as `the one dashboard accepts mason's own token`, or, on standard error, why it does not.
 5. On the page, choose to use a different token and paste your own. The page then says who you are signed in as.
 
-A token that is too short, is the shared token, or cannot be read binds nobody, and the one dashboard says why in `director/dashboard.log` in the machine home, with the command that stores a missing keychain item. Your own token does not change when the one dashboard restarts.
+A token that is too short, is the shared token, or cannot be read binds nobody, and the one dashboard says why in `director/dashboard.log` in the machine home, with the command that stores a missing one. Your own token does not change when the one dashboard restarts.
 
 ## 5. The director's configuration: `director/config.yaml`
 
@@ -200,5 +200,4 @@ The director runs elsewhere too, but nothing keeps it running, and it can only t
 - `yoyo director start` starts the watch in the background with no launch agent, so nothing starts it again if it ends or the machine restarts. Start it again yourself, or run `yoyo director start --foreground` under whatever keeps programs running on that machine.
 - Nothing starts the one dashboard. Run `yoyo director dashboard` yourself, in a terminal of its own; it prints its shared token as it starts, and `yoyo director help` gives its options. While it runs, a factory that does not state `services.dashboard.serve` still serves its own page, because the move onto the one dashboard follows its launch agent, which exists only on macOS.
 - There are no desktop notifications: a factory stopping is told only to the Slack webhook in `slack_webhook`, so set one, or nothing tells you.
-- There is no keychain: bind your own token with `token: file` (step 4).
 - `yoyo director stop` stops the watch; stop a one dashboard you started by hand yourself.

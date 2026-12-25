@@ -127,11 +127,12 @@ Binding yourself takes three steps:
    file, because it refuses keys it does not know, and so fails to start,
    and you stop being told when a factory stops; running
    `yoyo director start` first moves the watch onto a build that reads it.
-2. Store the token, at least 64 characters, in one of two places. In the
-   macOS keychain, as the item `yoyo-director-dashboard.<name>` under the
-   account `yoyo`:
-   `security add-generic-password -s yoyo-director-dashboard.<name> -a yoyo -w`,
-   which asks for the token. Or in the file
+2. Store the token, at least 64 characters, in one of two files, each readable
+   only by you. For `keychain`, the file
+   `services/secrets/yoyo-director-dashboard.<name>` under the machine home:
+   `(umask 077 && mkdir -p <home>/services/secrets && cat > <that file>)`,
+   which waits for the token to be pasted; an entry an earlier build kept in
+   the login keychain is moved there as the one dashboard starts. Or in the file
    `person.<name>.token` in `services/director-dashboard/` under the machine
    home, readable only by you:
    `(umask 077 && openssl rand -hex 32 > <that file>)`.

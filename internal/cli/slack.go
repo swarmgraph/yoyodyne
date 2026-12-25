@@ -19,7 +19,6 @@ import (
 	"io"
 	"os"
 	"regexp"
-	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -186,7 +185,7 @@ func sayProviderKeysReachNoInvocation(stdout io.Writer) {
 // checkout rather than something a machine keeps a list of. A machine running
 // several harnesses runs this in each of them, and the three things that keep
 // those apart are all per product: the lease that answers whether a sink is
-// running, the keychain items the tokens come from, and the state the sink
+// running, the secret files the tokens come from, and the state the sink
 // writes. None of them can see a sibling's, so no pass ever double-starts a
 // sink or starts one holding the wrong project's tokens.
 //
@@ -227,17 +226,6 @@ func ensureSlackSink(ctx context.Context, args []string, stdout, stderr io.Write
 			Detail:  "set slack.enabled and slack.channel in " + resolved.Path + " to turn it on",
 		})
 	}
-	if runtime.GOOS != "darwin" {
-		// The keychain is macOS's. Elsewhere the pair lives in a file this
-		// project's own launch sources, and starting a sink from that is nothing
-		// this has been asked to do -- so it says which arrangement it supports
-		// rather than reporting a keychain that was never going to be there.
-		fmt.Fprintf(stderr, "slack ensure reads this product's tokens from the macOS keychain, and this machine is %s\n", runtime.GOOS)
-		fmt.Fprintf(stderr, "start the sink from the environment file instead: (set -a; . ~/.config/yoyo/%s/slack.env; %s=%s exec yoyo slack)\n",
-			productID, slack.SecretNamespaceVariable, productID)
-		return 1
-	}
-
 	stateRoot, err := productStateRoot(resolved)
 	if err != nil {
 		fmt.Fprintf(stderr, "slack ensure failed: %v\n", err)
@@ -258,7 +246,7 @@ func ensureSlackSink(ctx context.Context, args []string, stdout, stderr io.Write
 	}
 	supervision, err := slack.Supervisor{
 		Store:    store,
-		Secrets:  slack.Keychain{Runner: execution.OSProcessRunner{}},
+		Secrets:  runstate.SecretFiles{Root: stateRoot},
 		Launcher: slack.DetachedLauncher{},
 		Program:  program,
 		// The configuration this pass read, named to the sink rather than left
@@ -306,7 +294,7 @@ func describeSupervision(supervision slack.Supervision) string {
 		// sentence for a pair nobody stored and a pair kept somewhere this does
 		// not read — and only one of those is the operator's to do anything
 		// about.
-		return fmt.Sprintf("no Slack sink is reporting for %s and the keychain would not produce its tokens: %s\n%s\nrun `yoyo doctor` for what this machine has stored and the command that stores the rest",
+		return fmt.Sprintf("no Slack sink is reporting for %s and its token files in the services folder would not produce its tokens: %s\n%s\nrun `yoyo doctor` for what this machine has stored and the command that stores the rest",
 			supervision.Product, strings.Join(supervision.Secrets, " and "), supervision.Detail)
 	case slack.OutcomeReportingOff:
 		return fmt.Sprintf("Slack reporting is off for %s, so there is no sink to run: %s", supervision.Product, supervision.Detail)

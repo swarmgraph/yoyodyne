@@ -229,8 +229,10 @@ type DashboardService struct {
 	// default and the loopback arrangement — a token made at each start and
 	// printed once where the operator can read it — and it is refused for a bind
 	// outside loopback, because a token printed to one terminal is unusable from
-	// another device. `keychain` and `file` name the two stores the Slack tokens
-	// already use, under names that carry the product.
+	// another device. `keychain` and `file` each name a file readable by its
+	// owner alone in the harness's services folder, under a name that carries
+	// the product; `keychain` keeps the name the login keychain entry had in
+	// earlier builds, which moved it there.
 	Token DashboardTokenSource `yaml:"token" json:"token"`
 	// HideSummary leaves the owner summary, the section that opens the page,
 	// out of the page altogether: no panel, heading, or request for it, and the
@@ -335,11 +337,12 @@ const (
 	// DashboardTokenGenerated is a token made at each start and printed once,
 	// which is what a loopback dashboard has always had.
 	DashboardTokenGenerated DashboardTokenSource = "generated"
-	// DashboardTokenKeychain is the macOS keychain, under an item named for the
-	// product beside the two Slack tokens.
+	// DashboardTokenKeychain is the file services/secrets/yoyo-dashboard.<product>
+	// in the services folder, beside the two Slack tokens. Earlier builds kept it
+	// in the macOS keychain, and the product's start moves it from there.
 	DashboardTokenKeychain DashboardTokenSource = "keychain"
-	// DashboardTokenFile is a file under the state root, named for the product,
-	// which is the store a machine with no keychain has.
+	// DashboardTokenFile is a file in the dashboard's folder in the services
+	// folder, named for the product.
 	DashboardTokenFile DashboardTokenSource = "file"
 )
 

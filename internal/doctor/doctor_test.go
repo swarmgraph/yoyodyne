@@ -167,7 +167,7 @@ func brokenInstallations() map[string]func(*world) {
 		},
 		"reporting is on and this project's secrets are not stored": func(w *world) {
 			w.configuration = reportingConfig
-			w.runner.reply("find-generic-password", failed("The specified item could not be found in the keychain."))
+			w.noSecrets = true
 			w.sinkRunning(slack.Presence{Version: currentVersion, SecretNamespace: "yoyodyne", Channel: "C1"})
 		},
 		"reporting is on and this project's secrets file was made and never filled in": func(w *world) {
@@ -178,6 +178,7 @@ func brokenInstallations() map[string]func(*world) {
 		"reporting is on, this is not macOS, and no environment file holds the secrets": func(w *world) {
 			w.goos = "linux"
 			w.configuration = reportingConfig
+			w.noSecrets = true
 			w.sinkRunning(slack.Presence{Version: currentVersion, SecretNamespace: "yoyodyne", Channel: "C1"})
 		},
 		"reporting is on and no sink is running": func(w *world) {
@@ -228,12 +229,12 @@ func brokenInstallations() map[string]func(*world) {
 		},
 		"the slack service is on and this project's secrets are not stored": func(w *world) {
 			w.configuration = servicesConfig("slack:\n    enabled: true\n")
-			w.runner.reply("find-generic-password", failed("The specified item could not be found in the keychain."))
+			w.noSecrets = true
 			w.sinkRunning(slack.Presence{Version: currentVersion, SecretNamespace: "yoyodyne", Channel: "C1"})
 		},
 		"the dashboard service is on and its keychain token was never stored": func(w *world) {
 			w.configuration = servicesConfig("dashboard:\n    enabled: true\n    bind: 192.168.1.20\n    token: keychain\n")
-			w.runner.reply("find-generic-password -s yoyo-dashboard", failed("The specified item could not be found in the keychain."))
+			w.unstored = map[string]bool{"yoyo-dashboard.yoyodyne": true}
 		},
 		"the dashboard service is on with a keychain token on a machine with no keychain": func(w *world) {
 			w.goos = "linux"
@@ -287,7 +288,7 @@ func TestTheSlackServiceWithoutItsTokensIsAWarningWithTheStoreCommand(t *testing
 
 	world := newWorld(t)
 	world.configuration = servicesConfig("slack:\n    enabled: true\n")
-	world.runner.reply("find-generic-password", failed("The specified item could not be found in the keychain."))
+	world.noSecrets = true
 	report := world.diagnose()
 
 	finding, found := findingFor(report, "service:slack")
@@ -408,13 +409,13 @@ func TestTheDashboardServiceIsCheckedAgainstTheStoreItsEntryNames(t *testing.T) 
 		t.Parallel()
 		world := newWorld(t)
 		world.configuration = servicesConfig("dashboard:\n    enabled: true\n    bind: 192.168.1.20\n    token: keychain\n")
-		world.runner.reply("find-generic-password -s yoyo-dashboard", failed("The specified item could not be found in the keychain."))
+		world.unstored = map[string]bool{"yoyo-dashboard.yoyodyne": true}
 		report := world.diagnose()
 		finding, _ := findingFor(report, "service:dashboard")
 		if finding.Status != StatusWarning {
 			t.Fatalf("service:dashboard = %s, want a warning", finding.Status)
 		}
-		if want := "security add-generic-password -s yoyo-dashboard.yoyodyne -a yoyo -w"; finding.Remedy != want {
+		if want := runstate.HarnessSecretStoreCommand(world.stateRoot, "yoyo-dashboard.yoyodyne"); finding.Remedy != want {
 			t.Errorf("remedy = %q, want %q", finding.Remedy, want)
 		}
 	})
@@ -840,11 +841,18 @@ func TestSecretsAreCheckedForThisInstanceRatherThanForAnyToken(t *testing.T) {
 
 	world := newWorld(t)
 	world.configuration = reportingConfig
-	// The sibling's pair is in the keychain and this project's is not, which is
-	// exactly the state a generic check calls healthy.
-	world.runner.reply("find-generic-password", failed("The specified item could not be found in the keychain."))
-	world.runner.reply("yoyo-slack-bot.sibling", succeeded("password has been found"))
-	world.runner.reply("yoyo-slack-app.sibling", succeeded("password has been found"))
+	// The sibling's pair is stored and this project's is not, which is exactly
+	// the state a generic check calls healthy.
+	world.noSecrets = true
+	secrets, err := runstate.NewHarnessSecrets(world.stateRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"yoyo-slack-bot.sibling", "yoyo-slack-app.sibling"} {
+		if err := secrets.Write(name, "not-a-real-token"); err != nil {
+			t.Fatal(err)
+		}
+	}
 	report := world.diagnose()
 
 	finding, found := findingFor(report, "slack-secrets")
@@ -857,8 +865,8 @@ func TestSecretsAreCheckedForThisInstanceRatherThanForAnyToken(t *testing.T) {
 		}
 	}
 	// Storing a token by pasting it onto a command line puts it in a shell
-	// history. The keychain prompts for it instead, which `-w` with no value is.
-	if strings.Contains(finding.Remedy, "xoxb") || strings.Contains(finding.Remedy, "-w '") {
+	// history. The store command reads it from the terminal instead.
+	if strings.Contains(finding.Remedy, "xoxb") || strings.Contains(finding.Remedy, "security") || !strings.Contains(finding.Remedy, "cat > ") {
 		t.Fatalf("slack-secrets remedy = %q, want the value prompted for rather than written", finding.Remedy)
 	}
 }
@@ -1082,34 +1090,84 @@ func TestASinkThatSaidNothingCanStillBeStopped(t *testing.T) {
 	}
 }
 
-// TestAMachineWithNoKeychainIsStillRoutedOut keeps the completeness promise off
-// macOS. A platform whose secret store this build cannot ask is not a state
-// doctor gets to leave somebody in: the route out is the namespaced environment
-// file, and the remedy has to name it.
-func TestAMachineWithNoKeychainIsStillRoutedOut(t *testing.T) {
+// TestAMachineWithNoKeychainKeepsItsSecretsAsFilesToo holds every platform to
+// the one store: a machine without the macOS keychain is told to store the pair
+// as the same files in the services folder, and is never handed a keychain
+// command it cannot run.
+func TestAMachineWithNoKeychainKeepsItsSecretsAsFilesToo(t *testing.T) {
 	t.Parallel()
 
 	world := newWorld(t)
 	world.goos = "linux"
 	world.configuration = reportingConfig
+	world.noSecrets = true
 	report := world.diagnose()
 
 	secrets, found := findingFor(report, "slack-secrets")
 	if !found || secrets.Status != StatusWarning {
 		t.Fatalf("slack-secrets = %#v, want a warning: %s", secrets, render(report))
 	}
-	wanted := filepath.Join("yoyo", "yoyodyne", "slack.env")
-	if !strings.Contains(secrets.Remedy, wanted) {
-		t.Fatalf("slack-secrets remedy = %q, want the namespaced environment file %q", secrets.Remedy, wanted)
+	wanted := filepath.Join("services", "secrets", "yoyo-slack-bot.yoyodyne")
+	if !strings.Contains(secrets.Remedy, wanted) || !strings.Contains(secrets.Remedy, "umask 077") {
+		t.Fatalf("slack-secrets remedy = %q, want the token's file %q stored readable by its owner alone", secrets.Remedy, wanted)
 	}
 	sink, found := findingFor(report, "slack-sink")
 	if !found || !strings.Contains(sink.Remedy, wanted) {
 		t.Fatalf("slack-sink remedy = %q, want the sink started from that file", sink.Remedy)
 	}
-	// The keychain is macOS's, so a machine without one must not be told to use
-	// it -- a remedy that cannot run is worse than the problem it answers.
 	if strings.Contains(secrets.Remedy, "security ") || strings.Contains(sink.Remedy, "security ") {
 		t.Fatalf("a machine with no keychain was given a keychain remedy: %q / %q", secrets.Remedy, sink.Remedy)
+	}
+	if _, found := findingFor(report, "keychain-secrets"); found {
+		t.Fatal("a machine with no keychain was told about entries left in one")
+	}
+}
+
+// A secret an earlier build left in the login keychain is named, with the start
+// that moves it as the remedy, and the keychain is asked for the entry and
+// never for its value.
+func TestASecretLeftInTheKeychainIsNamedWithTheStartThatMovesIt(t *testing.T) {
+	t.Parallel()
+
+	world := newWorld(t)
+	world.configuration = reportingConfig
+	world.runner.reply("find-generic-password -s yoyo-slack-bot.yoyodyne", succeeded("keychain: \"/Users/you/Library/Keychains/login.keychain-db\""))
+	report := world.diagnose()
+
+	finding, found := findingFor(report, "keychain-secrets")
+	if !found || finding.Status != StatusWarning {
+		t.Fatalf("keychain-secrets = %#v, want a warning: %s", finding, render(report))
+	}
+	if !strings.Contains(finding.Summary, "yoyo-slack-bot.yoyodyne") || strings.Contains(finding.Summary, "yoyo-slack-app.yoyodyne") {
+		t.Fatalf("keychain-secrets summary = %q, want only the entry left there named", finding.Summary)
+	}
+	if finding.Remedy != "yoyo start" || !strings.Contains(finding.Detail, "next start moves") {
+		t.Fatalf("keychain-secrets = remedy %q detail %q, want the start that moves it", finding.Remedy, finding.Detail)
+	}
+	for _, command := range world.runner.commands {
+		if contains(command, "find-generic-password") && contains(command, "-w") {
+			t.Fatalf("the diagnosis asked the keychain for a value: %v", command)
+		}
+	}
+}
+
+// A secret file anybody else can read is not counted as stored: the harness
+// refuses to use it, so the diagnosis says it is not stored and why.
+func TestASecretFileOthersCanReadIsNotCountedAsStored(t *testing.T) {
+	t.Parallel()
+
+	world := newWorld(t)
+	world.configuration = reportingConfig
+	world.storeSecrets()
+	if err := os.Chmod(runstate.HarnessSecretFile(world.stateRoot, "yoyo-slack-app.yoyodyne"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	report := Diagnose(context.Background(), world.environment())
+
+	finding, found := findingFor(report, "slack-secrets")
+	if !found || finding.Status != StatusWarning || !strings.Contains(finding.Summary, "yoyo-slack-app.yoyodyne") || strings.Contains(finding.Summary, "yoyo-slack-bot.yoyodyne") {
+		t.Fatalf("slack-secrets = %#v, want the file others can read reported as not stored", finding)
 	}
 }
 
@@ -1400,6 +1458,39 @@ type world struct {
 	// system temporary folder the diagnosis is given.
 	tmutil    bool
 	temporary string
+	// unstored are the harness's secrets this machine has no file for, and
+	// noSecrets is a machine with none of them stored; every other secret the
+	// configurations here name is stored as its file in the services folder.
+	unstored  map[string]bool
+	noSecrets bool
+}
+
+// storedSecrets are the secrets a machine where everything answers has stored
+// as files in the services folder.
+var storedSecrets = []string{"yoyo-slack-bot.yoyodyne", "yoyo-slack-app.yoyodyne", "yoyo-dashboard.yoyodyne", "yoyo-mcp.yoyodyne.calendar"}
+
+// storeSecrets writes each stored secret's file, and removes the file of each
+// one the world has not stored.
+func (w *world) storeSecrets() {
+	w.t.Helper()
+	// A root that is not there is one a test means the diagnosis to find
+	// missing, and writing a secret would make it.
+	if info, err := os.Stat(w.stateRoot); !filepath.IsAbs(w.stateRoot) || err != nil || !info.IsDir() {
+		return
+	}
+	secrets, err := runstate.NewHarnessSecrets(w.stateRoot)
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	for _, name := range storedSecrets {
+		if w.noSecrets || w.unstored[name] {
+			os.Remove(secrets.Path(name))
+			continue
+		}
+		if err := secrets.Write(name, "not-a-real-secret-"+name); err != nil {
+			w.t.Fatal(err)
+		}
+	}
 }
 
 const currentVersion = "v1.2.3"
@@ -1440,7 +1531,9 @@ func newWorld(t *testing.T) *world {
 	w.runner.reply("gh --version", succeeded("gh version 2.60.0"))
 	w.runner.reply("gh auth status", succeeded("Logged in to github.com"))
 	w.runner.reply("remote get-url", succeeded("git@github.com:example/thing.git"))
-	w.runner.reply("find-generic-password", succeeded("keychain item"))
+	// Every secret is a file in the services folder (storeSecrets), and nothing
+	// is left in the login keychain.
+	w.runner.reply("find-generic-password", failed("The specified item could not be found in the keychain."))
 	// No operator's launchd job manages the product's parts beside the
 	// supervisor on a machine where everything answers.
 	w.runner.reply("launchctl print", failed("Could not find service \"com.yoyodyne.maintenance\" in domain for user gui: 501"))
@@ -1592,7 +1685,13 @@ type leaseHold struct{ release func() }
 
 func (w *world) diagnose() Report {
 	w.t.Helper()
-	return Diagnose(context.Background(), Environment{
+	w.storeSecrets()
+	return Diagnose(context.Background(), w.environment())
+}
+
+// environment is what the diagnosis is given on this machine.
+func (w *world) environment() Environment {
+	return Environment{
 		Runner:      w.runner,
 		LookPath:    w.lookPath,
 		Getenv:      w.getenv,
@@ -1608,7 +1707,7 @@ func (w *world) diagnose() Report {
 		},
 		TemporaryDirectory: func() string { return w.temporary },
 		StoreHolders:       w.holders,
-	})
+	}
 }
 
 // runningPart records a part of the product as running, as pid, on build,

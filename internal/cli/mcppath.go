@@ -1,14 +1,11 @@
 package cli
 
 import (
-	"runtime"
-
 	"github.com/mason-bryant/yoyodyne/internal/buildinfo"
-	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/mcpcall"
 	"github.com/mason-bryant/yoyodyne/internal/mcpcredential"
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator"
-	"github.com/mason-bryant/yoyodyne/internal/slack"
+	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
 // runMCPCalls is the one MCP call path a run's developer asks through and the
@@ -17,8 +14,8 @@ import (
 // of the block, read every reply as they always have, and show the reviewer
 // nothing about MCP. The record is built once and is the same one the path
 // writes to. The path's record lives under the state root, its credentials come
-// from this machine's stores (the keychain on macOS, the file under the state
-// root everywhere), and the operator's pause is the same one every run reads.
+// from each server's owner-only file in the services folder on every platform
+// (mcpcredential), and the operator's pause is the same one every run reads.
 //
 // The two are returned as interfaces, each nil as a value, so that no caller
 // holds a typed nil pointer that compares as set.
@@ -35,9 +32,7 @@ func runMCPCalls(parts components) (orchestrator.MCPCalls, orchestrator.MCPCallR
 		return nil, nil
 	}
 	stores := mcpcredential.Stores{StateRoot: parts.stateRoot, Product: cfg.Product.ID}
-	if runtime.GOOS == "darwin" {
-		stores.Keychain = slack.Keychain{Runner: execution.OSProcessRunner{}}
-	}
+	stores.Keychain = runstate.SecretFiles{Root: parts.stateRoot}
 	path := &mcpcall.Path{
 		Config:        cfg,
 		Stores:        stores,

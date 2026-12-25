@@ -81,8 +81,8 @@ launcher that reads **this project's own** secrets, stored under names that carr
 the product, into exactly one process:
 
 ```sh
-SLACK_BOT_TOKEN="$(security find-generic-password -s yoyo-slack-bot.<product id> -a yoyo -w)" \
-SLACK_APP_TOKEN="$(security find-generic-password -s yoyo-slack-app.<product id> -a yoyo -w)" \
+SLACK_BOT_TOKEN="$(cat <state>/services/secrets/yoyo-slack-bot.<product id>)" \
+SLACK_APP_TOKEN="$(cat <state>/services/secrets/yoyo-slack-app.<product id>)" \
 YOYO_SLACK_SECRET_NAMESPACE=<product id> \
 exec yoyo slack
 ```
@@ -93,9 +93,9 @@ how the sink records whose secrets it was launched with, so
 running from one that is running for this project. Leave it out and the sink
 still works; what is lost is anything being able to notice when it is wrong.
 
-On macOS, `yoyo slack ensure` is that launcher done by the harness: it starts a
-sink only if nothing is reporting for this product, reading this product's own
-keychain items into that one process. It is safe to run on a schedule — an
+`yoyo slack ensure` is that launcher done by the harness: it starts a sink only
+if nothing is reporting for this product, reading this product's own token
+files, in the services folder, into that one process. It is safe to run on a schedule — an
 unattended pass every few minutes meets a running sink and does nothing — and it
 is safe on a machine running several harnesses, because whether a sink is
 running is asked of this product's lease rather than of the process table, where
