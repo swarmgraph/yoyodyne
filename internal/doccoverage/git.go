@@ -486,9 +486,10 @@ func pathspecs(paths []string) []string {
 	return out
 }
 
-// FolderEdit is one change to a file under a folder that is not adding it: a
-// change of content or type, or a deletion, made by a commit or, with Commit
-// empty, waiting uncommitted in the checkout.
+// FolderEdit is one file under a folder that no longer holds what the commit
+// that added it put there: a change of content or type, or a deletion. Commit
+// is that adding commit; it is empty for a change waiting uncommitted in the
+// checkout.
 type FolderEdit struct {
 	Commit string `json:"commit,omitempty"`
 	// Change is Git's letter for it: M, T or D.
@@ -496,46 +497,100 @@ type FolderEdit struct {
 	Path   string `json:"path"`
 }
 
-// FolderCreated is the earliest commit that added a file under folder, and
-// whether this checkout holds a parent of it. A shallow checkout shows the
-// oldest commit it holds with no parent and every file in it added, so a
-// creation with no parent may be only where the checkout's history stops. It
-// is empty for a folder no commit this checkout holds ever added to.
-func (g Git) FolderCreated(ctx context.Context, folder string) (string, bool, error) {
-	out, err := g.run(ctx, "log", "--no-renames", "--diff-filter=A", "--format=%H %P", "--reverse", "--", folder)
-	if err != nil {
-		return "", false, err
-	}
-	first, _, _ := strings.Cut(strings.TrimSpace(out), "\n")
-	fields := strings.Fields(first)
-	if len(fields) == 0 {
-		return "", false, nil
-	}
-	return fields[0], len(fields) > 1, nil
+// FolderAddition is the commit that first added a file under a folder, along
+// the first-parent line of HEAD, and what it put there. Parented says whether
+// this checkout holds a parent of that commit: a shallow checkout shows the
+// oldest commit it holds with no parent and every file in it added, so an
+// addition with no parent may be only where the checkout's history stops.
+type FolderAddition struct {
+	Commit   string
+	Parented bool
+	Path     string
+	Mode     string
+	Blob     string
 }
 
-// EditsUnder lists, newest first, every change a commit made to a file under
-// folder other than adding it. Renames are read as a deletion and an addition,
-// so a file renamed out of the folder, or within it, is a deletion.
-func (g Git) EditsUnder(ctx context.Context, folder string) ([]FolderEdit, error) {
-	out, err := g.run(ctx, "log", "--no-renames", "--diff-filter=DMT", "--format=commit %H", "--name-status", "--", folder)
+// AdditionsUnder lists every file ever added under folder, each once, with the
+// earliest commit on HEAD's first-parent line that added it. The first-parent
+// line is the target branch's line of landings, so a file a landing's own
+// commits added and then finished is added by the landing as a whole, with the
+// content it landed with. Renames are read as a deletion and an addition.
+func (g Git) AdditionsUnder(ctx context.Context, folder string) ([]FolderAddition, error) {
+	out, err := g.run(ctx, "log", "--first-parent", "--reverse", "--no-renames", "--diff-filter=A",
+		"--raw", "--no-abbrev", "--format=commit %H %P", "HEAD", "--", folder)
 	if err != nil {
 		return nil, err
 	}
-	var edits []FolderEdit
-	commit := ""
+	var additions []FolderAddition
+	seen := map[string]bool{}
+	commit, parented := "", false
 	for _, line := range strings.Split(out, "\n") {
-		if id, found := strings.CutPrefix(line, "commit "); found {
-			commit = strings.TrimSpace(id)
+		if header, found := strings.CutPrefix(line, "commit "); found {
+			fields := strings.Fields(header)
+			commit, parented = "", false
+			if len(fields) > 0 {
+				commit, parented = fields[0], len(fields) > 1
+			}
 			continue
 		}
-		change, file, found := strings.Cut(line, "\t")
-		if !found || commit == "" {
+		// :000000 100644 0000... <blob> A<TAB>path
+		meta, file, found := strings.Cut(line, "\t")
+		fields := strings.Fields(meta)
+		if !found || commit == "" || len(fields) < 5 || !strings.HasPrefix(fields[0], ":") || seen[file] {
 			continue
 		}
-		edits = append(edits, FolderEdit{Commit: commit, Change: strings.TrimSpace(change), Path: file})
+		seen[file] = true
+		additions = append(additions, FolderAddition{Commit: commit, Parented: parented, Path: file, Mode: fields[1], Blob: fields[3]})
 	}
-	return edits, nil
+	return additions, nil
+}
+
+// TreeEntry is one file as a commit holds it.
+type TreeEntry struct {
+	Mode string
+	Blob string
+}
+
+// FilesUnder is every file under folder as commit holds it, by repository path.
+func (g Git) FilesUnder(ctx context.Context, commit, folder string) (map[string]TreeEntry, error) {
+	out, err := g.run(ctx, "ls-tree", "-r", "--full-tree", commit, "--", folder)
+	if err != nil {
+		return nil, err
+	}
+	files := map[string]TreeEntry{}
+	for _, line := range strings.Split(out, "\n") {
+		// 100644 blob <id><TAB>path
+		meta, file, found := strings.Cut(line, "\t")
+		fields := strings.Fields(meta)
+		if !found || len(fields) < 3 {
+			continue
+		}
+		files[file] = TreeEntry{Mode: fields[0], Blob: fields[2]}
+	}
+	return files, nil
+}
+
+// MergeBase is the best common ancestor of HEAD and other.
+func (g Git) MergeBase(ctx context.Context, other string) (string, error) {
+	out, err := g.run(ctx, "merge-base", "HEAD", other)
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(out), nil
+}
+
+// FirstParentsSince is the set of commits on HEAD's first-parent line that
+// base does not hold: the commits of the change in hand.
+func (g Git) FirstParentsSince(ctx context.Context, base string) (map[string]bool, error) {
+	out, err := g.run(ctx, "rev-list", "--first-parent", base+"..HEAD")
+	if err != nil {
+		return nil, err
+	}
+	commits := map[string]bool{}
+	for _, id := range strings.Fields(out) {
+		commits[id] = true
+	}
+	return commits, nil
 }
 
 // UncommittedEditsUnder lists the files under folder the checkout has changed

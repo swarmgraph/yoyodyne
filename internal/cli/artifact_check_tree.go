@@ -68,7 +68,7 @@ func documentTreeFindings(ctx context.Context, repository, intent string, set ar
 	var history doctree.History
 	if _, err := documents.Head(ctx); err != nil {
 		history.CannotTell = fmt.Sprintf("Git could not read a commit in %s, so whether a file in %s was edited could not be told: %v", intent, product.HistoryHome(), err)
-	} else if history, err = doctree.CheckHistory(ctx, documents, product.HistoryHome()); err != nil {
+	} else if history, err = doctree.CheckHistory(ctx, documents, product.HistoryHome(), doctree.ChangeBase(ctx, documents)); err != nil {
 		return treeFindings{}, err
 	}
 

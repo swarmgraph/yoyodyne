@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -306,11 +307,30 @@ func writeFile(t *testing.T, root, relative, content string) {
 
 func historyOf(t *testing.T, root string) History {
 	t.Helper()
-	history, err := CheckHistory(context.Background(), doccoverage.Git{Process: execution.OSProcessRunner{}, Directory: root}, "docs/history")
+	return historyFrom(t, root, "")
+}
+
+// historyFrom is the history rule read with the change in hand starting at
+// base, empty for none.
+func historyFrom(t *testing.T, root, base string) History {
+	t.Helper()
+	history, err := CheckHistory(context.Background(), doccoverage.Git{Process: execution.OSProcessRunner{}, Directory: root}, "docs/history", base)
 	if err != nil {
 		t.Fatalf("CheckHistory() error = %v", err)
 	}
 	return history
+}
+
+// revision is the commit Git names for what, in root.
+func revision(t *testing.T, root, what string) string {
+	t.Helper()
+	command := exec.Command("git", "rev-parse", what)
+	command.Dir = root
+	out, err := command.Output()
+	if err != nil {
+		t.Fatalf("git rev-parse %s: %v", what, err)
+	}
+	return strings.TrimSpace(string(out))
 }
 
 func TestAddingToTheHistoryFolderPassesAndEditingOrDeletingFailsFromTheStart(t *testing.T) {
@@ -318,24 +338,30 @@ func TestAddingToTheHistoryFolderPassesAndEditingOrDeletingFailsFromTheStart(t *
 
 	root := t.TempDir()
 	run := gitRepository(t, root)
+	addedOld := revision(t, root, "HEAD")
 	writeFile(t, root, "docs/history/new.md", "a correction naming old.md\n")
 	run("add", ".")
 	run("commit", "-q", "-m", "add to history")
+	addedNew := revision(t, root, "HEAD")
 	if history := historyOf(t, root); len(history.Edits) != 0 || history.CannotTell != "" {
 		t.Fatalf("an addition was read as an edit: %+v", history)
 	}
 
 	writeFile(t, root, "docs/history/old.md", "rewritten\n")
 	uncommitted := historyOf(t, root)
-	if len(uncommitted.Edits) != 1 || uncommitted.Edits[0].Commit != "" {
+	if len(uncommitted.Edits) != 1 || uncommitted.Edits[0].Commit != "" || uncommitted.Edits[0].Path != "docs/history/old.md" {
 		t.Fatalf("an uncommitted edit = %+v", uncommitted)
 	}
 	run("commit", "-q", "-am", "edit history")
 	run("rm", "-q", "docs/history/new.md")
 	run("commit", "-q", "-m", "delete history")
 	history := historyOf(t, root)
-	if len(history.Edits) != 2 {
-		t.Fatalf("edits = %+v, want the edit and the deletion", history.Edits)
+	want := []doccoverage.FolderEdit{
+		{Commit: addedOld, Change: "M", Path: "docs/history/old.md"},
+		{Commit: addedNew, Change: "D", Path: "docs/history/new.md"},
+	}
+	if !reflect.DeepEqual(history.Edits, want) {
+		t.Fatalf("edits = %+v, want the edit and the deletion, each naming the commit that added it: %+v", history.Edits, want)
 	}
 	// An unplaced document does not hold the history rule back.
 	f := newFixture(t)
@@ -344,9 +370,82 @@ func TestAddingToTheHistoryFolderPassesAndEditingOrDeletingFailsFromTheStart(t *
 	if report.Placed || len(report.Failing()) != 2 || report.Failing()[0].Rule != RuleHistory {
 		t.Fatalf("failing = %v", report.Failing())
 	}
+	for _, finding := range report.Failing() {
+		if !strings.Contains(finding.Detail, addedOld) && !strings.Contains(finding.Detail, addedNew) {
+			t.Errorf("finding %q does not name the commit that added the file", finding)
+		}
+	}
 }
 
-func TestAShallowCloneWithoutTheStartingCommitSaysItCouldNotTell(t *testing.T) {
+func TestAnEditPutBackExactlyPasses(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	run := gitRepository(t, root)
+	writeFile(t, root, "docs/history/old.md", "rewritten\n")
+	run("commit", "-q", "-am", "edit history")
+	if history := historyOf(t, root); len(history.Edits) != 1 {
+		t.Fatalf("the edit was not found: %+v", history)
+	}
+	writeFile(t, root, "docs/history/old.md", "what was true\n")
+	run("commit", "-q", "-am", "put it back")
+	if history := historyOf(t, root); len(history.Edits) != 0 || history.CannotTell != "" {
+		t.Fatalf("an edit put back exactly still fails: %+v", history)
+	}
+}
+
+func TestAChangeMayFinishAFileItAddsOverSeveralOfItsOwnCommits(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	run := gitRepository(t, root)
+	addedOld := revision(t, root, "HEAD")
+	run("checkout", "-q", "-b", "work")
+	writeFile(t, root, "docs/history/run.md", "figures to come\n")
+	run("add", ".")
+	run("commit", "-q", "-m", "saved before the figures were filled in")
+	writeFile(t, root, "docs/history/run.md", "the figures\n")
+	run("commit", "-q", "-am", "the figures")
+	writeFile(t, root, "docs/history/run.md", "the figures, read again\n")
+
+	git := doccoverage.Git{Process: execution.OSProcessRunner{}, Directory: root}
+	base := ChangeBase(context.Background(), git)
+	if base != addedOld {
+		t.Fatalf("ChangeBase() = %q, want the commit main stands at, %s", base, addedOld)
+	}
+	if history := historyFrom(t, root, base); len(history.Edits) != 0 {
+		t.Fatalf("the change's own file was judged commit by commit: %+v", history)
+	}
+	// Judged with no base, the file's own adding commit is what it must hold.
+	if history := historyFrom(t, root, ""); len(history.Edits) != 2 {
+		t.Fatalf("with no base, edits = %+v, want the committed and the uncommitted change", history.Edits)
+	}
+
+	// A file that was there before the change is still held to its adding commit.
+	run("commit", "-q", "-am", "read again")
+	writeFile(t, root, "docs/history/old.md", "rewritten\n")
+	run("commit", "-q", "-am", "edit an older account")
+	history := historyFrom(t, root, base)
+	if want := []doccoverage.FolderEdit{{Commit: addedOld, Change: "M", Path: "docs/history/old.md"}}; !reflect.DeepEqual(history.Edits, want) {
+		t.Fatalf("edits = %+v, want %+v", history.Edits, want)
+	}
+	writeFile(t, root, "docs/history/old.md", "what was true\n")
+	run("commit", "-q", "-am", "put it back")
+
+	// Landed with a merge, the landing is what added the file on main, so main
+	// holds what it added.
+	run("checkout", "-q", "main")
+	run("merge", "-q", "--no-ff", "-m", "land the change", "work")
+	landed := ChangeBase(context.Background(), git)
+	if landed != revision(t, root, "HEAD") {
+		t.Fatalf("on main, ChangeBase() = %q, want HEAD", landed)
+	}
+	if history := historyFrom(t, root, landed); len(history.Edits) != 0 || history.CannotTell != "" {
+		t.Fatalf("after landing, history = %+v", history)
+	}
+}
+
+func TestAShallowCloneWithoutTheAddingCommitSaysItCouldNotTell(t *testing.T) {
 	t.Parallel()
 
 	origin := t.TempDir()
@@ -356,11 +455,16 @@ func TestAShallowCloneWithoutTheStartingCommitSaysItCouldNotTell(t *testing.T) {
 	clone := filepath.Join(t.TempDir(), "clone")
 	run("clone", "-q", "--depth", "1", "file://"+origin, clone)
 	history := historyOf(t, clone)
-	if history.CannotTell == "" || len(history.Edits) != 0 {
-		t.Fatalf("history = %+v, want could not tell", history)
+	if !strings.Contains(history.CannotTell, "docs/history/old.md") || len(history.Edits) != 0 {
+		t.Fatalf("history = %+v, want could not tell for old.md", history)
 	}
 	if report := Check(newFixture(t).tree(t), tracked, history); report.HistoryCannotTell == "" || len(report.Failing()) != 0 {
 		t.Fatalf("report = %+v", report)
+	}
+	// An uncommitted change is still read.
+	writeFile(t, clone, "docs/history/old.md", "rewritten again\n")
+	if history := historyOf(t, clone); len(history.Edits) != 1 || history.Edits[0].Commit != "" {
+		t.Fatalf("an uncommitted edit on a shallow clone = %+v", history)
 	}
 }
 
@@ -371,7 +475,7 @@ func TestAFolderNeverCreatedHasNothingToCheck(t *testing.T) {
 	run := gitRepository(t, root)
 	run("rm", "-rq", "docs/history")
 	run("commit", "-q", "-m", "drop it")
-	history, err := CheckHistory(context.Background(), doccoverage.Git{Process: execution.OSProcessRunner{}, Directory: root}, "docs/elsewhere")
+	history, err := CheckHistory(context.Background(), doccoverage.Git{Process: execution.OSProcessRunner{}, Directory: root}, "docs/elsewhere", "")
 	if err != nil || len(history.Edits) != 0 || history.CannotTell != "" {
 		t.Fatalf("history = %+v, err = %v", history, err)
 	}

@@ -58,7 +58,7 @@ func checkDocumentTree(ctx context.Context, repository string, set artifact.Set,
 	if err != nil {
 		return doctree.Tree{}, doctree.Report{}, err
 	}
-	kept, err := doctree.CheckHistory(ctx, git, history)
+	kept, err := doctree.CheckHistory(ctx, git, history, doctree.ChangeBase(ctx, git))
 	if err != nil {
 		return doctree.Tree{}, doctree.Report{}, err
 	}
