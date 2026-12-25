@@ -98,9 +98,13 @@ brings the kept change up to date with the target and queues the merge again,
 where the run can be replayed; the line names the re-run where it cannot.
 
 A run whose change the harness's merge queue landed is never docketed for its
-own pull request, which is not how its change reached the target. Its request
-can already be listed, for sitting past `triage.stuck_merge_age` while the
-change waited its turn in the queue; it is listed from the run's record, so it
+own pull request, which is not how its change reached the target. Nor is a run
+whose change still waits its turn in the queue, however long it has waited
+past `triage.stuck_merge_age`: while the queue's own record shows its entry not
+yet landed, handed back, released, set aside or passed over, its request is
+left off the list. Once the queue hands the change back or lets it go, the
+request is listed again as it would have been, with its reason. A queue whose
+record cannot be read hides nothing. A request listed from the run's record
 leaves the list once the landing is on that record. A line an earlier build
 wrote for such a request is closed by the harness at the next build of the
 docket, naming the commit and the queue entry. A wait the development manager

@@ -253,6 +253,18 @@ type Docketer struct {
 	// refused update of a run is what shows that update is due (updateRefused).
 	// Nil shows none due, so nothing is left off.
 	NotStarted func() (maystart.Refusals, error)
+	// MergeQueues is the product's merge queues, read for the publications of
+	// runs whose change still waits in one (withoutStandingQueueEntries). Nil
+	// reads no queue, so nothing is left off.
+	MergeQueues DocketMergeQueues
+}
+
+// DocketMergeQueues is what the docket reads of the merge queues: a queue's
+// entries and an entry's landing record, which together say whether a run's
+// change still waits its turn (runstate.MergeQueueStore).
+type DocketMergeQueues interface {
+	Entries(key runstate.MergeQueueKey) ([]runstate.MergeQueueEntry, error)
+	Landing(key runstate.MergeQueueKey, entryID string) (runstate.MergeQueueLanding, bool, error)
 }
 
 // DocketUnready reads again the items the docket holds as unready. It is given
@@ -532,6 +544,7 @@ func (d Docketer) Build() (DocketBuild, error) {
 	listable, awaited := withoutAwaitedPublications(listable, now)
 	unlisted += awaited
 	listable = d.withoutRefusedUpdates(listable, byID, now)
+	listable = d.withoutStandingQueueEntries(listable, byID, now)
 	// A repair or re-run decided and not yet carried out and checked, or
 	// refused, is being carried out, and stays on her list as that until it
 	// ends (beingCarriedOut).
@@ -2195,6 +2208,67 @@ func (d Docketer) withoutRefusedUpdates(entries []triage.Entry, runs map[string]
 	for _, entry := range entries {
 		if entry.Class == triage.ClassPublication && entry.Undecided(now) &&
 			!entry.CarryOutStopped() && !entry.SpentClaim.Stranded() && d.updateRefused(runs[entry.RunID], now) {
+			continue
+		}
+		kept = append(kept, entry)
+	}
+	return kept
+}
+
+// waitsInMergeQueue reports a run whose approved change has an entry in the
+// harness's merge queue that the queue has not finished with: not landed,
+// handed back, released, set aside, or passed over (MergeQueueLanding.Waiting).
+// Such a run ended succeeded with its own pull request open, and that request
+// is not how its change reaches the target, so its age says nothing about the
+// change: the queue lands it, hands it back, or lets it go, and each of those
+// is what ends the wait. The queue's own record says which, so it is read here
+// rather than the run's, which a release or a set-aside never writes.
+//
+// The run's latest entry is the one read, since an entry admitted again after
+// the first left the queue supersedes it. A queue that cannot be read, or that
+// holds no entry for the run, says the run does not wait, so its publication is
+// listed as before rather than hidden.
+func (d Docketer) waitsInMergeQueue(state runstate.State) bool {
+	if d.MergeQueues == nil || state.MergeQueue == nil || landedByMergeQueue(state) {
+		return false
+	}
+	key := state.MergeQueue.Key()
+	entries, err := d.MergeQueues.Entries(key)
+	if err != nil {
+		return false
+	}
+	latest := -1
+	for index, entry := range entries {
+		if entry.RunID == state.RunID {
+			latest = index
+		}
+	}
+	if latest < 0 {
+		return false
+	}
+	landing, found, err := d.MergeQueues.Landing(key, entries[latest].EntryID)
+	if err != nil {
+		return false
+	}
+	// An entry with no landing record yet is one the queue has not begun
+	// landing, which is waiting.
+	return !found || landing.Waiting()
+}
+
+// withoutStandingQueueEntries leaves out the open publication entries whose
+// run's change still waits in the merge queue (waitsInMergeQueue), however
+// long the entry has stood. Once the queue hands the change back or lets it
+// go, the entry is listed again as it would have been. It is not counted among
+// the entries left out as settled, because nobody has decided it. An entry that
+// is back because a decision of hers could not be carried out stays.
+func (d Docketer) withoutStandingQueueEntries(entries []triage.Entry, runs map[string]runstate.State, now time.Time) []triage.Entry {
+	if d.MergeQueues == nil {
+		return entries
+	}
+	kept := make([]triage.Entry, 0, len(entries))
+	for _, entry := range entries {
+		if entry.Class == triage.ClassPublication && entry.Undecided(now) &&
+			!entry.CarryOutStopped() && !entry.SpentClaim.Stranded() && d.waitsInMergeQueue(runs[entry.RunID]) {
 			continue
 		}
 		kept = append(kept, entry)
