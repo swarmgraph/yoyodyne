@@ -142,6 +142,16 @@ func TestADueContinuationStartsWhileAMoveWaitsOnAHostedRunAndTheMoveGoesAheadAtI
 				stage.Store(2)
 			}
 		case 2:
+			// The pass after the one the continuation fell due in waits for a
+			// start the scheduler may already have begun: a run is started in
+			// a goroutine of its own, and on a loaded machine it can record its
+			// start after this pass has opened. A pass that never began one
+			// waits the bound out and is counted as late, as it should be.
+			if pulls == dueAt+1 {
+				for deadline := time.Now().Add(5 * time.Second); !slices.Contains(h.pullOrder(), waitingID) && time.Now().Before(deadline); {
+					time.Sleep(time.Millisecond)
+				}
+			}
 			if slices.Contains(h.pullOrder(), waitingID) {
 				seenAt = pulls
 				// The move reaches its limit.
