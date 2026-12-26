@@ -270,6 +270,11 @@ func (c upkeepConversation) Write(ctx context.Context, permit budget.Permission,
 		}
 	}
 	written.StillTrue, written.Reason = readUpkeepReply(reply.Text)
+	if len(request.Contradictions) > 0 {
+		if wrong, why := readUpkeepOtherWrong(reply.Text); wrong {
+			written.StillTrue, written.OtherWrong, written.Reason = false, true, why
+		}
+	}
 	if written.StillTrue && written.WriteID == "" {
 		written.Built = readUpkeepBuilt(reply.Text)
 	}
@@ -303,6 +308,41 @@ func readUpkeepReply(text string) (bool, string) {
 		prose = prose[:600] + "..."
 	}
 	return false, prose
+}
+
+// upkeepOtherWrong opens the line a writing turn on a contradicted document
+// answers with where it finds this document right and the one it contradicts
+// wrong.
+const upkeepOtherWrong = "the other is wrong:"
+
+// readUpkeepOtherWrong says whether the turn answered that the other document
+// is the wrong one, and why: the line after upkeepOtherWrong, where it comes
+// before any upkeepStillTrue line, so the turn's first answer is the one taken.
+func readUpkeepOtherWrong(text string) (bool, string) {
+	for _, line := range strings.Split(text, "\n") {
+		trimmed := strings.TrimSpace(line)
+		lower := strings.ToLower(trimmed)
+		if strings.HasPrefix(lower, upkeepStillTrue) {
+			return false, ""
+		}
+		if strings.HasPrefix(lower, upkeepOtherWrong) {
+			return true, strings.TrimSpace(trimmed[len(upkeepOtherWrong):])
+		}
+	}
+	return false, ""
+}
+
+// upkeepContradictionLine tells a turn taken because the document contradicts
+// another what each of its answers does (doccheck.WriteRequest.Contradictions).
+func upkeepContradictionLine(request doccheck.WriteRequest) string {
+	if len(request.Contradictions) == 0 {
+		return ""
+	}
+	others := make([]string, 0, len(request.Contradictions))
+	for _, contradiction := range request.Contradictions {
+		others = append(others, contradiction.Upper)
+	}
+	return fmt.Sprintf("# The contradiction\n\nThis turn is taken because the document contradicts %s, as quoted above. Answer in one of three ways. Where this document is wrong, write the revision that brings it into line. Where the two passages do not really disagree, write no document and say so on a line of its own beginning \"Still true:\" with why; the contradiction is then settled. Where this document is right and the other is the one that is wrong, write no document and say so on a line of its own beginning \"The other is wrong:\" with what is wrong in it; the other document is then marked as needing an update, with your reason, and this one leaves the list.\n\n", strings.Join(others, ", "))
 }
 
 // upkeepBuilt opens the line a writing turn gives the built value on where it
@@ -383,6 +423,7 @@ If, having read the code, you find the document is still true, write no document
 // upkeepMessageTail is what every turn's message ends with: the built line,
 // the epic line, and the change to the code the document covers.
 func upkeepMessageTail(out *strings.Builder, request doccheck.WriteRequest) {
+	out.WriteString(upkeepContradictionLine(request))
 	out.WriteString(upkeepBuiltLine(request))
 	out.WriteString(upkeepEpicLine(request))
 	fmt.Fprintf(out, "# The change to the code it covers (%s), since it was last checked\n\n", strings.Join(request.Document.Covers, ", "))
