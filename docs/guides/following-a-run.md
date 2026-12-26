@@ -15,20 +15,26 @@ covers:
     - internal/runstate/spend.go
     - internal/runstate/price.go
     - internal/runstate/shipped.go
-checked_at: d622d7998ee61291df2265fdf142bbfff2eb3015
+checked_at: 0e6fbb50d619429317ab8df8f740a4975af2d80f
 built: built
 parent: developer-runs
 status: active
-revision: 1
+revision: 2
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-13T23:40:00Z
-    reason: "moved out of docs/operations.md into the guides folder, a piece of splitting the operations guide by reader; the sections 'What became of the runs, and what remains of them' and 'What each invocation of a run was sent' are moved as they were, with only their relative links fixed for the new folder, and this opening paragraph added."
+    at: 2026-12-26T04:31:30.258787Z
+    reason: 'The word ''failed'' is still given to a run that ended without succeeding and whose item carries no blocker (internal/runstate/summary.go, Ending). But the table row read as if nobody is then left holding the run, which contradicts developer-runs: such a stop is classified and listed for the development manager. The row now says the item carries no blocker and that the stop is still listed, and the paragraph after the table says the same. Nothing else in the section changes.'
+approved:
+    policy: approvals.designs
+    revision: 2
+    by: harness
+    at: 2026-12-26T04:31:30.258787Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 62, for document-62.1 under the automatic approval policy
 ---
 # Following a run: what became of it, and what it was sent
 
-Part of: developer-runs
+Part of: overview > developer-runs
 
 This guide is for an operator looking back at the runs the harness made, one item's or all of them. It answers what `yoyo status` says each run came to — the word for what became of the work, the cause that stopped it, what remains of its branch and checkout, why it was chosen, what it ran under, and what it cost — what a named item has spent of its review rounds, repair grants, re-runs, and merge re-arms, how to read back, with `yoyo invocations`, the exact text every developer and reviewer invocation of a run was sent, how to follow a run, a conversation, or a branch review as it works and list what was recorded lately, what `yoyo status --spend` says the runs, conversations, reviews, side threads, and exchanges cost, and what `yoyo status --shipped` says the items that shipped lately cost and took.
 
@@ -80,7 +86,7 @@ comes from a small fixed set:
 | `stopped` | it ended on a durable blocker: the item carries it and nothing was discarded; the development manager decides what happens next, except for a first stall of a silent provider stream or of a session whose total budget ran out, including during a repair, which the harness [continues once itself](when-a-provider-stalls.md) and which becomes hers only if it stalls again |
 | `cancelled` | something stopped it rather than judged it — the operator, a killed process, or retirement after another run confirmed the item's merge |
 | `timed out` | the harness stopped it on time; nothing judged the change, and only checks a time limit left unfinished are acted on afterwards — [run again by the harness](checks-and-review-limits.md#what-a-check-stage-may-cost-and-where-the-whole-suite-runs), then the development manager's once those reruns are spent |
-| `failed` | it ended without succeeding and without leaving anybody a blocker |
+| `failed` | it ended without succeeding and its item carries no blocker; the run's record still classifies the stop and the harness puts it on the development manager's list, as [the docket](conversation/the-triage-docket.md) says |
 | `pending`, `running` | it has not finished |
 
 Beside the status and blocker, `stop_class` names the one cause that ended a run
