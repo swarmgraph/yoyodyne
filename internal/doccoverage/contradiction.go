@@ -28,12 +28,21 @@ type Contradiction struct {
 	// question was answered.
 	Commit string    `json:"commit"`
 	At     time.Time `json:"at"`
+	// Moved is set where the contradiction was first found against Upper, and
+	// a document upkeep turn on Upper answered that Lower is the one that is
+	// wrong (internal/doccheck, upkeep.go): it says why. Empty where the
+	// question asked after a landing placed the contradiction.
+	Moved string `json:"moved,omitempty"`
 }
 
 // Says is the contradiction in one sentence, quoting both passages.
 func (c Contradiction) Says() string {
-	return fmt.Sprintf("%s contradicts %s at %s: %s says %q, where %s says %q",
+	said := fmt.Sprintf("%s contradicts %s at %s: %s says %q, where %s says %q",
 		c.Lower, c.Upper, short(c.Commit), c.Lower, c.LowerPassage, c.Upper, c.UpperPassage)
+	if c.Moved != "" {
+		said += fmt.Sprintf(", and the document upkeep turn on %s found %s the one that is wrong: %s", c.Upper, c.Lower, c.Moved)
+	}
+	return said
 }
 
 // productKinds are the kinds the product manager owns. Where the overview and

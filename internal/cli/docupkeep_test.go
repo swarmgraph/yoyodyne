@@ -57,6 +57,36 @@ func TestTheUpkeepConversationIsNamedApartAndItsReplyIsRead(t *testing.T) {
 	if strings.Contains(message, "Epic mode") {
 		t.Errorf("the message speaks of epic mode while it is off:\n%s", message)
 	}
+	if strings.Contains(message, "The other is wrong:") {
+		t.Errorf("a turn handed no contradiction is offered the answer that the other document is wrong:\n%s", message)
+	}
+}
+
+// A turn taken because its document contradicts another is told its three
+// answers, and its reply is read for the answer that the other document is
+// the wrong one, the first of its answer lines being the one taken.
+func TestAnUpkeepTurnOnAContradictionIsToldItsThreeAnswers(t *testing.T) {
+	t.Parallel()
+
+	message := upkeepMessage(doccheck.WriteRequest{
+		Document: doccoverage.Document{ID: "queue", Title: "The queue", Path: "docs/designs/queue.md", Covers: []string{"internal/queue"}},
+		Head:     "abc", Finding: "it contradicts another document", Text: "# The queue\nNo queue.\n",
+		Contradictions: []doccoverage.Contradiction{{Lower: "queue", Upper: "overview", LowerPassage: "No queue.", UpperPassage: "Every run is queued."}},
+	})
+	for _, want := range []string{"contradicts overview", "do not really disagree", `"Still true:"`, `"The other is wrong:"`, "marked as needing an update"} {
+		if !strings.Contains(message, want) {
+			t.Errorf("the message does not say %q:\n%s", want, message)
+		}
+	}
+	if wrong, why := readUpkeepOtherWrong("I read both.\nThe other is wrong: the overview still names the old queue.\n"); !wrong || why != "the overview still names the old queue." {
+		t.Fatalf("readUpkeepOtherWrong() = %v, %q", wrong, why)
+	}
+	if wrong, _ := readUpkeepOtherWrong("Still true: they agree.\nThe other is wrong: no.\n"); wrong {
+		t.Fatal("readUpkeepOtherWrong() took a later line over the turn's first answer")
+	}
+	if wrong, _ := readUpkeepOtherWrong("I could not tell."); wrong {
+		t.Fatal("readUpkeepOtherWrong() found an answer in a reply that gave none")
+	}
 }
 
 // A turn on a document too large to hand whole is handed the part found

@@ -285,8 +285,10 @@ they were read at; where the overview and a product document (the brief, the
 goals, the non-goals or the operating rules) disagree, the overview is the
 one marked. It is a finding on the same record, not a new list of waiting
 work, and nothing refuses a change or a landing for it. It stands until the
-marked document is revised, or until a later question about the same two
-documents finds they no longer contradict. A reply that cannot be read
+marked document is revised, until a later question about the same two
+documents finds they no longer contradict, or until the document upkeep turn
+on the marked document answers it without a revision, as the scheduled pass
+below describes. A reply that cannot be read
 settles nothing. A landing may ask at most 12 such questions, counted apart
 from the round's checks against the code, so neither takes the other's calls;
 they spend from the week's budget, and stop at the same quarter kept for the
@@ -344,8 +346,18 @@ with no further quick check. So does a document found to contradict another
 document in the document tree, whether or not it covers code, with no writing
 turn taken on it since the contradiction was found: a check against the code
 says nothing about the contradiction, so the turn is handed both passages as
-what was found wrong, and once it has been taken the document waits for its
-revision to land, which ends the contradiction. Each document is one turn of that conversation,
+what was found wrong, and is told it may answer in one of three ways. It may
+write a revision, and the document then waits for that revision to land, which
+ends the contradiction. It may find the two passages do not really disagree,
+writing no document and saying so on a line beginning `Still true:` with why,
+which settles the contradiction at once. Or it may find this document right
+and the other wrong, writing no document and saying so on a line beginning
+`The other is wrong:` with what is wrong in it: the contradiction then moves
+to the other document, which is marked **needs update** with that reason, and
+the first leaves the list. Each answer is added to the record of document
+checks with its reason. A contradiction moved this way is not moved back: a
+turn on the other document that answers the same leaves it standing for the
+architect. Each document is one turn of that conversation,
 started in a fresh provider session, on the same cheaper model, handed the
 document whole, what was found wrong, and the change to its code. A document
 over 64 KiB is revised one section at a time: the turn is handed the part the
