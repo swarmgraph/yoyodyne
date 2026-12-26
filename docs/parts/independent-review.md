@@ -7,21 +7,21 @@ supports:
 covers:
     - internal/review
     - internal/separation
-checked_at: 2b710afc86fc0dc91fe72a462049f94216762d81
+checked_at: 3efef81a1f99c0acabd7447a770e7719990d1c0a
 parent: overview
 status: active
-revision: 4
+revision: 5
 changed:
     action: amended
     by: architect
-    at: 2026-12-25T21:58:12.849084Z
-    reason: 'yoyodyne-kh1qe: the part said the reviewer is started with no tools. As built (provider adapters part rule 19; claudecode reviewerreads_test.go, read at main 2b710afc), a Claude Code reviewer gets Read, Glob, Grep and a shell held to read-only Git, and a Codex reviewer runs under its read-only sandbox. Only the first paragraph changes; the rest of the section is copied word for word. Rule 1 and the overview line follow in their own revisions.'
+    at: 2026-12-26T01:37:37.916558Z
+    reason: 'yoyodyne-kh1qe: rule 1 said the reviewer is started with no tools; the code gives it tools that only read (Read, Glob, Grep and a Git shell held to reading commands on Claude Code, a read-only sandbox on Codex), as the provider adapters part''s rule 19 and this part''s own rule 6 already assume. Only rule 1 changes.'
 approved:
     policy: approvals.designs
-    revision: 4
+    revision: 5
     by: harness
-    at: 2026-12-25T21:58:12.849084Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7101, for document-7101.1 under the automatic approval policy
+    at: 2026-12-26T01:37:37.916558Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7102, for document-7102.1 under the automatic approval policy
 ---
 # Independent review
 
@@ -47,7 +47,7 @@ The verdict is one of three decisions. Approve lands the change and says whether
 
 ## Rules that must hold
 
-1. The reviewer is never the author. Its call is separate from the developer's, is started with no tools, and resumes only its own session, for one of two reasons: to ask again for a reply that could not be read, or to hand back, once, a call it made to a tool named after one of the harness's blocks, asking for its whole answer again with the block written as text.
+1. The reviewer is never the author. Its call is separate from the developer's, is started with tools that only read the repository and none that write, and resumes only its own session, for one of two reasons: to ask again for a reply that could not be read, or to hand back, once, a call it made to a tool named after one of the harness's blocks, asking for its whole answer again with the block written as text.
 2. These separation rules hold over any workflow a project writes, not only the built one: no step both writes the change and returns the verdict on it; no step that returns a verdict also moves the branch; no role holds the branch move or the lease that admits one move at a time; the branch move is taken with that lease; and every path to the branch move crosses both a check step and a review step after the last step that wrote the change.
 3. Nothing the verdict rules do not accept is an approval, including a provider failure.
 4. An approval that carries a blocker or major finding the change still owes is refused as contradicting itself. An approval of a work item's change that names any finding the change still owes becomes a repair.

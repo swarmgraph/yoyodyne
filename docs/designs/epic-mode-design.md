@@ -13,22 +13,22 @@ covers:
     - internal/epiccheck
     - internal/epicwake
     - internal/epiccost
-checked_at: 4a94b9fc33c7979a152b0f4f811a79a53115bd65
+checked_at: 98dfe17ea0e7631e6b1be4b66947ec157d54b2ab
 built: partly built
 parent: epic-mode
 status: active
-revision: 8
+revision: 9
 changed:
     action: amended
     by: architect
-    at: 2026-12-24T19:01:15.666583Z
-    reason: The change for retired correcting pieces (yoyodyne-aept1, approved at d1561f15, in the merge queue) lets the development manager write a new correcting piece in place of one closed before it joined, keeping the closed one in the correction's closed list. Section 6 still says any second piece is refused. Held until that change lands, so the design never says more than main does. Raised by the reviewer's report 384b9932.
+    at: 2026-12-26T02:56:53.313768Z
+    reason: 'Replaces document-7157.1, which the reviewer refused because the design then contradicted itself: section 6''s new rule for keeping each failing test''s output is not built, but the built list and the build pieces did not say so. This revision marks the section 6 paragraph not built and says what the check keeps now, adds it as item 4 under Not built, and adds build piece G of about 200 to 300 changed lines. Nothing else changes.'
 approved:
     policy: approvals.designs
-    revision: 8
+    revision: 9
     by: harness
-    at: 2026-12-24T19:01:15.666583Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6863, for document-6863.1 under the automatic approval policy
+    at: 2026-12-26T02:56:53.313768Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7159, for document-7159.1 under the automatic approval policy
 ---
 # Epic mode
 
@@ -53,6 +53,7 @@ Not built:
 1. **A build piece a member's design names joining without the operator** (the fifth act under piece 9). Nothing in `internal/epicjoin` or `internal/epicprogress` takes it yet.
 2. **Documents landed with no run, kept in each conversation's record** (under when a member is done). Status still reads every conversation's event log to find such a landing.
 3. **Managing work as epics**: the standing epic, the Lead Product Manager's proposals and choices, the order across epics, and the passes it allows. There is no second record yet.
+4. **A failing test's output kept by the check of the whole epic** (section 6). The checks it runs itself are given no folder for their output, and a result it takes from a landed change carries only the failing tests' names.
 
 Each is a build piece at the end of this design.
 
@@ -259,6 +260,8 @@ For each thing the description asks it answers met, with where it looked; taken 
 
 **Check results for the commit it reads.** The session never starts without them. Results of the configured checks, run whole on that commit with the digest of the check set, are taken from a merge queue candidate that landed as it or the scheduled check of the target branch. Any missing are run whole on that commit in a checkout of their own, under the usual limits. A failure is given as it is and starts no repair. A check the machine ended is run once more; ended again or unable to start, the session is told and what rests on it is cannot be told.
 
+**What a failing check keeps.** Not built. Today the check keeps only each failing test's name, and the checks it runs itself are given no folder for their output, so the correction to the restart test for stopped-run recovery (yoyodyne-ifd.428.99.44) had to run its failing test again to learn why it failed. Ruled December 25, 2026: the check keeps the end of each failing test's output, under the same limits and the same hiding of secrets as the scheduled check of the target branch. A check it runs itself writes that output into the check's own folder; a result taken from a landed candidate or from the scheduled check carries the output that check kept, or says none was kept. An owed correction names the file holding it, so the developer starts from the error. Build piece G.
+
 **An environment's test, such as the browser test.** For each environment whose test passed in any of the epic's runs (a member's, a removed item's, or a child of either) where no such pass counts for the commit read, because something its test covers changed, the harness runs its install steps and test on that commit, one such test at a time on the machine, at most once per commit. One no run of the epic passed is not run.
 
 Running checks is part of the check: reserved before it starts, looked up after a restart, charged to the epic, and made past its budget.
@@ -331,6 +334,8 @@ C. **Documents landed with no run, in the conversation's record** (about 250 to 
 D. **Managing work as epics**, in seven pieces in this order: the second record and the decision reading it; the standing epic; the proposal; the choice; the order; waking; what status and the guides show. The first needs nothing; the second and third need the first; the fourth the third; the fifth and sixth need the second and fourth; the seventh the fourth.
 
 E. **Code comments that cite the merged designs** are pointed at this design, by section and piece, in the change that next touches each file; until then the piece numbers still lead here.
+
+G. **A failing test's output in the check of the whole epic** (about 200 to 300 lines, below the usual range because it changes only the check's results and its record). The check's own folder for the output of the checks it runs, the output carried with a result taken from a landed candidate or the scheduled check or a note that none was kept, the scheduled check's limits and hiding of secrets, and the file named in the owed correction, as section 6 says. Its test fails a check inside the epic check and finds the output through the owed correction.
 
 None of these needs a further ruling under [the rule on new records of waiting work](../decisions/invariants/new-waiting-records-need-a-ruling.md): each record and question is named here.
 

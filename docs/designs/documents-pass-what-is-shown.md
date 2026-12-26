@@ -11,22 +11,22 @@ covers:
     - internal/readmodel
     - internal/dashboard
     - internal/cli/document.go
-checked_at: ff7ee5c6299366be2dc243ac7ba190a43fa32a2f
+checked_at: 495fa274d3542fae88f8fae8c48677e8a4390940
 built: partly built
 parent: documents-pass
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
-    at: 2026-12-14T07:53:56.239111Z
-    reason: 'The reviewer''s note on the Raw/Formatted switch (yoyodyne-xty1c): the section said the Formatted and Raw views were not built. Read from the approved change 6073459003c0, which matches decision 17 as written. Built stays partly built because piece 10 is unfinished. Held until the switch item closes so the section is never ahead of main.'
+    at: 2026-12-26T01:27:12.529596Z
+    reason: 'Carries the approved change e612d18d: for a held document that covers no code, the old wording described a release that cannot happen. The new wording matches what yoyo document due and the dashboard label already say.'
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-14T07:53:56.239111Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5998, for document-5998.1 under the automatic approval policy
+    at: 2026-12-26T01:27:12.529596Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7147, for document-7147.1 under the automatic approval policy
 ---
 # Documents pass, what is shown: contradictions counted, documents held until epic mode ends, and the tree page
 
@@ -59,7 +59,12 @@ The fixes are worked by the upkeep run out of the weekly document budget and lan
 
 ### 16. Held until epic mode ends
 
-While epic mode is on, a document that needs review or needs update and that no open epic covers, by the same inside test the upkeep pass applies (it neither answers an epic's work nor covers code an epic member touches), is labelled `held until epic mode ends` beside its state, everywhere it is shown: the tree page, `yoyo document due`, status and the count of contradictions in each turn. The label says how it is released: the operator runs `yoyo document update <name>`, or an epic covering its code is named or extended. `yoyo document due` uses the same words instead of its present ones.
+While epic mode is on, a document that needs review or needs update and that no open epic covers, by the same inside test the upkeep pass applies (it neither answers an epic's work nor covers code an epic member touches), is labelled `held until epic mode ends` beside its state, everywhere it is shown: the tree page, `yoyo document due`, status and the count of contradictions in each turn. The label says how it is released, and the words depend on whether the document's header names code it covers:
+
+- **It covers code.** The operator runs `yoyo document update <name>`, or an epic covering its code is named or extended.
+- **It covers no code.** No epic can touch code it does not cover, so naming or extending an epic never releases it. It is released when the operator runs `yoyo document update <name>`, or when its owner's conversation writes it naming an open epic, or a work item in one, among the document's answers.
+
+`yoyo document due` and the per-document label on the dashboard use the same words.
 
 Held documents are counted apart: the page summary says how many need work, how many of those can be worked now and how many are held, with their sizes; each branch's count says how many of its documents are held.
 

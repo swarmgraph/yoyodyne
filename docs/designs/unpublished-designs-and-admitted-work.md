@@ -8,26 +8,26 @@ covers:
     - internal/orchestrator/documentoverlap.go
     - internal/designagreement
     - internal/chat/agreement.go
-checked_at: 1bc80bed07b2f05c767e831555808743f4dfd6a2
+checked_at: 01477b6c66663ee9a3613c809af0ddaf7521cad0
 built: built
 parent: writing-and-publishing-documents
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
-    at: 2026-12-07T12:00:15.675395Z
-    reason: 'yoyodyne-okuj: places this design in the document tree under the part for writing, approving and publishing documents, which the overlap check sits beside, and marks it built after checking the code and its tests at main 1bc80bed. The build pieces section drops the sentence saying the architect cannot write on items, which stopped being true once the agree action was built; the rest of the document is unchanged.'
+    at: 2026-12-26T01:55:14.635602Z
+    reason: 'yoyodyne-yzn36: carries the approved change to the definition of an unpublished document. A revision its run handed back drops off the list once a later revision of the same document has landed, and a waiting revision drops off once the branch holds the revision number it was confirmed to land as. This matches the overlap-list fix and answers the reviewer''s note on it. The rest of the document is unchanged.'
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-07T12:00:15.675395Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5357, for document-5357.1 under the automatic approval policy
+    at: 2026-12-26T01:55:14.635602Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7150, for document-7150.1 under the automatic approval policy
 ---
 # A design not yet published is checked against the admitted work it touches
 
-Part of: writing-and-publishing-documents
+Part of: overview > writing-and-publishing-documents
 
 Serves the goal that configurable roles collaborate without a downstream role silently redefining upstream intent, and the goal of a traceable chain from goals through designs to work. It answers the item asking how a design or ruling waiting to be copied into a companion intent repository is checked against admitted work, and who is told when they disagree (yoyodyne-ifd.78.8).
 
@@ -45,7 +45,12 @@ A document is unpublished when a role has written it and the branch it is filed 
 - handed back by its publishing run and not yet revised or withdrawn;
 - finished and waiting for a person to copy it into the project's companion intent repository.
 
-A document leaves this list when its revision is on the branch it is filed on, or when it is withdrawn.
+A document leaves this list when its revision is on the branch it is filed on, or when it is withdrawn. Two further cases also take it off the list, so a revision is never listed once nothing can still land it:
+
+- a revision its publishing run handed back stops being unpublished once the branch holds a revision of the same document recorded after that revision was written, because the later one replaced it;
+- a waiting revision stops being unpublished once the branch holds the revision number it was confirmed to land as, whichever write put it there.
+
+The agree action of section 5 accepts every revision this list names, by the identifier the list gives it, so an overlap the list shows can always be answered.
 
 ## 2. When a document overlaps an item
 
