@@ -599,7 +599,7 @@ func CheckWithRemovable(root string) (problems []Problem, removable []Problem, e
 		if err != nil {
 			return nil, nil, fmt.Errorf("read %s: %w", document, err)
 		}
-		found := scan{path: document, patterns: patterns, registered: registered, excused: excused[document], carried: carried}
+		found := scan{path: document, patterns: patterns, registered: registered, excused: excused[document], carried: carried, markdown: true}
 		problems = append(problems, found.problems(passages(strings.Split(content, "\n")))...)
 	}
 	guides, err := GuideFiles(root)
@@ -611,7 +611,7 @@ func CheckWithRemovable(root string) (problems []Problem, removable []Problem, e
 		if err != nil {
 			return nil, nil, fmt.Errorf("read %s: %w", guide, err)
 		}
-		found := scan{path: guide, patterns: patterns, registered: registered, guide: true}
+		found := scan{path: guide, patterns: patterns, registered: registered, guide: true, markdown: true}
 		problems = append(problems, found.problems(passages(strings.Split(content, "\n")))...)
 	}
 	files, err := SourceFiles(root)
@@ -936,12 +936,36 @@ type scan struct {
 	// guide is set for an operator guide, which is read only for the terms
 	// marked Guides.
 	guide bool
+	// markdown is set for a Markdown document, whose code spans with no space
+	// in them are names rather than words; see withoutNamesInCode.
+	markdown bool
+}
+
+// nameInCode is a code span with no space in it: `usage-window`,
+// `operator-hold.json`.
+var nameInCode = regexp.MustCompile("`[^`\\s]+`")
+
+// withoutNamesInCode is Markdown text with every code span that holds no space
+// blanked out, byte for byte, so nothing after them moves.
+//
+// It is the document's half of the rule the source strings are read by (see
+// spoken): a literal with no space in it is a key, a file name, or a cause a
+// record is filed under, and it keeps its name when the words around it change.
+// In a document such a name is written as a code span, so `usage-window`, the
+// run record's cause, is not the retired phrase it is spelled from. A code span
+// with a space in it is words, and the term written in prose is the term
+// however its parts are spaced, so both are still read.
+func withoutNamesInCode(text string) string {
+	return nameInCode.ReplaceAllStringFunc(text, blank)
 }
 
 // problems reports the unregistered coinage in some passages of one file.
 func (s scan) problems(stretches []passage) []Problem {
 	var problems []Problem
 	for _, stretch := range stretches {
+		if s.markdown {
+			stretch.text = withoutNamesInCode(stretch.text)
+		}
 		// Collected by line first and reported afterwards, so problems come out in
 		// the order the file is written whichever term was searched for first,
 		// and a term written twice on one line is one problem rather than two.
