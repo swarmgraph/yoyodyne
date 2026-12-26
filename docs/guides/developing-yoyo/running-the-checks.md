@@ -19,22 +19,22 @@ covers:
     - internal/dashboard/browser
     - internal/dashboard/fixtureserver
     - internal/execution/gocache.go
-checked_at: 711ea4090c7c8f768fa3ff3c30d7b3da82a56f8e
+checked_at: 84865505f09c1cabee30b4e368d012acbbc7c3c9
 built: built
 parent: checks
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
-    at: 2026-12-16T13:52:53.898671Z
-    reason: 'yoyodyne-lssw.3: the browser tests design was merged into the single dashboard design. The three links in this section now point at its Browser tests section, because the two subsections they used to name are not in the merged design. The rest of the section is unchanged from main at 711ea409.'
+    at: 2026-12-26T07:41:38.520467Z
+    reason: The guide said only a change Git cannot read runs the whole module. The harness's own list also names the whole module for a root that is not a Go module, a change to the module or workspace files, a change to vendored code, and imports that cannot be read. The one sentence is corrected; every heading is kept exactly so the links into this guide still resolve.
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-16T13:52:53.898671Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6286, for document-6286.1 under the automatic approval policy
+    at: 2026-12-26T07:41:38.520467Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 108, for document-108.1 under the automatic approval policy
 ---
 # Running yoyo's checks while changing yoyo itself
 
@@ -102,8 +102,11 @@ named tests, as the developer persona says.
 becomes: the listed packages and only those, with any package the change,
 read from Git since its merge base with `main`, touches that the list leaves
 out added to them. A file outside every package — the Makefile, a script, the
-configuration, a document — widens neither target; only a change Git cannot
-read runs the whole module. An empty list runs the whole module when the change
+configuration, a document — widens neither target on its own. The whole module
+runs where the harness's own list already names it (a root that is not a Go
+module, a change to the module or workspace files, a change to vendored code,
+or imports that cannot be read, with the reason on the check's start event),
+and where Git cannot say what changed. An empty list runs the whole module when the change
 touches such a file other than Markdown, because there are no packages to stand
 in for it. For `make race` a file outside every package is left out, and an
 empty list over a change made only of Markdown outside every directory holding
