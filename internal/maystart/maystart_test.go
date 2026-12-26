@@ -125,14 +125,17 @@ func TestEveryRule(t *testing.T) {
 	cases := []driven{
 		{"unmet goal review", GoalReview(), false, out},
 		{"message reading", MessageReading(), false, answers{May, May}},
-		{"document check after a landing", DocumentCheckAfterLanding(), false, out},
+		{"document check", CheckOfADocument(), false, answers{May, May}},
 		{"document check by another path", Start{path: MessagesForWork, what: documentCheck}, false, unknown},
-		{"document check of a document answering a member", DocumentCheckOf(epicScope, []string{member}, nil), false, in},
-		{"document check of a document answering the epic", DocumentCheckOf(epicScope, []string{openEpicID}, nil), false, in},
-		{"document check of a document covering a member's code", DocumentCheckOf(epicScope, nil, []string{"internal/x"}), false, in},
-		{"document check of a document outside the epics", DocumentCheckOf(epicScope, []string{outside}, []string{"internal/y"}), false, out},
-		{"document check judged against epics read with epic mode off", DocumentCheckOf(Scope{}, []string{member}, nil), false, unknown},
-		{"document check inside only an epic that has ended", DocumentCheckOf(Scope{On: true, Epics: []ScopeEpic{{ID: endedEpic, Members: []ScopeMember{{ID: endedItem}}}}}, []string{endedItem}, nil), false, out},
+		{"document check by the writing turn's path", Start{path: DocumentWriting, what: documentCheck}, false, unknown},
+		{"writing turn by the check's path", Start{path: DocumentCheck, what: documentWriting, checked: &checkedDocument{read: true}}, false, unknown},
+		{"writing turn naming no document", Start{path: DocumentWriting, what: documentWriting}, false, out},
+		{"writing turn on a document answering a member", DocumentWritingOf(epicScope, []string{member}, nil), false, in},
+		{"writing turn on a document answering the epic", DocumentWritingOf(epicScope, []string{openEpicID}, nil), false, in},
+		{"writing turn on a document covering a member's code", DocumentWritingOf(epicScope, nil, []string{"internal/x"}), false, in},
+		{"writing turn on a document outside the epics", DocumentWritingOf(epicScope, []string{outside}, []string{"internal/y"}), false, out},
+		{"writing turn judged against epics read with epic mode off", DocumentWritingOf(Scope{}, []string{member}, nil), false, unknown},
+		{"writing turn inside only an epic that has ended", DocumentWritingOf(Scope{On: true, Epics: []ScopeEpic{{ID: endedEpic, Members: []ScopeMember{{ID: endedItem}}}}}, []string{endedItem}, nil), false, out},
 		{"team branch update", UpdateFromTeam("staging"), false, in},
 		{"team branch update of no branch", UpdateFromTeam(""), false, unknown},
 		{"judgment for an open epic", JudgmentOfAPiece(named(openEpicID)), false, in},
@@ -177,7 +180,7 @@ func TestEveryRule(t *testing.T) {
 			if entry.Path == RecurringPass || entry.Path == NeedsDesignPass {
 				passes = out
 			}
-		case startsGoalReview, startsMessageReading, startsTeamBranchUpdate, startsJoiningJudgment, startsWholeEpicCheck, startsCommentJudgment, startsDocumentCheck, startsByAPerson:
+		case startsGoalReview, startsMessageReading, startsTeamBranchUpdate, startsJoiningJudgment, startsWholeEpicCheck, startsCommentJudgment, startsDocumentCheck, startsDocumentWriting, startsByAPerson:
 		default:
 			t.Fatalf("%s starts nothing this test knows", entry.Path)
 		}
@@ -300,7 +303,7 @@ func TestTheClosedListOfPaths(t *testing.T) {
 		ReadyWork, NamedRun, HoldTest, DecidedRerun, DecidedStart, DecidedRepair, FinishMerge, ContinueRun, PickUpRun,
 		FeedbackRepair, PublishDocument, BringUpToDate, ResolveConflict, BringInFile,
 		UpdateQueued, UpdateForPerson, AfterLogin, RecurringPass, PromptedPass, NeedsDesignPass, UnmetGoalReview, MessagesForWork,
-		TeamBranchUpdate, JoiningJudgment, WholeEpicCheck, CommentJudgment, DocumentCheck, OperatorReview,
+		TeamBranchUpdate, JoiningJudgment, WholeEpicCheck, CommentJudgment, DocumentCheck, DocumentWriting, OperatorReview,
 	}
 	wired := map[Path]bool{
 		ReadyWork: true, NamedRun: true, HoldTest: true, DecidedRerun: true, DecidedStart: true, DecidedRepair: true, FeedbackRepair: true,
@@ -309,7 +312,7 @@ func TestTheClosedListOfPaths(t *testing.T) {
 		BringUpToDate: true,
 		RecurringPass: true, PromptedPass: true, NeedsDesignPass: true, UnmetGoalReview: true, MessagesForWork: true,
 		FinishMerge: true, ContinueRun: true, PickUpRun: true,
-		TeamBranchUpdate: true, JoiningJudgment: true, WholeEpicCheck: true, CommentJudgment: true, DocumentCheck: true, OperatorReview: true,
+		TeamBranchUpdate: true, JoiningJudgment: true, WholeEpicCheck: true, CommentJudgment: true, DocumentCheck: true, DocumentWriting: true, OperatorReview: true,
 	}
 
 	got := Paths()

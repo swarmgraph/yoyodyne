@@ -85,18 +85,13 @@ type Checker struct {
 	Asker     Asker
 	Record    *Record
 	Now       func() time.Time
-	// MayStart is asked before each document is checked, as every way the
-	// harness starts work asks (internal/maystart). While the factory works
-	// only on the epics the operator named, it lets a document be checked only
-	// when the document is inside one of them; one it refuses is not checked,
-	// nothing is recorded for it, and it stays listed as behind the code. Nil
-	// asks nothing.
+	// MayStart is asked once a landing before any document is checked, as
+	// every way the harness starts work asks (internal/maystart). Every
+	// document is checked whether or not epic mode is on, inside the open epics
+	// or outside them, so it refuses only where the record of named epics
+	// cannot be read; then nothing is checked and the documents stay listed as
+	// behind the code. Nil asks nothing.
 	MayStart func(maystart.Start) maystart.Decision
-	// Scope reads the open epics and the code their members touch, which each
-	// document is judged against while epic mode is on; it is read once a
-	// landing. Nil, or one that cannot be read, leaves every document unjudged,
-	// so none is checked while epic mode is on.
-	Scope func(context.Context) (maystart.Scope, error)
 	// Budget reads the week's budget for document upkeep. Once it is spent no
 	// check is made: the documents the landing touched are left behind the
 	// code and listed as needs review. Nil holds the checks to no budget.
@@ -117,7 +112,7 @@ func (c Checker) CheckLanding(ctx context.Context, commit string) ([]Check, erro
 	if err != nil {
 		return nil, err
 	}
-	may := mayCheck(ctx, c.MayStart, c.Scope)
+	may := mayCheck(c.MayStart)
 	var week *Budget
 	if c.Budget != nil {
 		read, err := c.Budget()
@@ -217,20 +212,19 @@ func (c Checker) check(ctx context.Context, permit func(calls int) (budget.Permi
 	return check, got.Calls, false, nil
 }
 
-// mayCheck is the decision on what may start, asked of each document: whether
-// it may be checked now. The open epics are read once, and only where epic
-// mode is what the answer turns on.
-func mayCheck(ctx context.Context, mayStart func(maystart.Start) maystart.Decision, scope func(context.Context) (maystart.Scope, error)) func(doccoverage.Document) bool {
-	inside := insideOf(ctx, mayStart, scope)
-	return func(document doccoverage.Document) bool {
-		may, _ := inside(document)
-		return may
-	}
+// mayCheck is the decision on what may start, asked once of a check of a
+// document. Every document is checked, inside the open epics or outside them
+// (docs/designs/documents-in-epic-mode.md, "Checking every document"), so the
+// answer is the same for each.
+func mayCheck(mayStart func(maystart.Start) maystart.Decision) func(doccoverage.Document) bool {
+	may := mayStart == nil || mayStart(maystart.CheckOfADocument()).MayStart()
+	return func(doccoverage.Document) bool { return may }
 }
 
-// insideOf is mayCheck that also says why a document that may start is inside
-// an open epic: the open epics or members its latest revision answers, and
-// the members whose code it covers. Both are empty while epic mode is off. The
+// insideOf is the decision on what may start, asked of a writing turn on each
+// document: whether the turn may start, and why a document that may is inside
+// an open epic: the open epics or members its latest revision answers, and the
+// members whose code it covers. Both are empty while epic mode is off. The
 // scheduled pass hands that to a writing turn, so the revision it writes stays
 // inside by the same test the write's refusal applies.
 func insideOf(ctx context.Context, mayStart func(maystart.Start) maystart.Decision, scope func(context.Context) (maystart.Scope, error)) func(doccoverage.Document) (bool, maystart.Inside) {
@@ -244,7 +238,7 @@ func insideOf(ctx context.Context, mayStart func(maystart.Start) maystart.Decisi
 		}
 	}
 	return func(document doccoverage.Document) (bool, maystart.Inside) {
-		if !mayStart(maystart.DocumentCheckOf(read, document.Answers, document.Covers)).MayStart() {
+		if !mayStart(maystart.DocumentWritingOf(read, document.Answers, document.Covers)).MayStart() {
 			return false, maystart.Inside{}
 		}
 		inside, _ := read.Inside(document.Answers, document.Covers)
