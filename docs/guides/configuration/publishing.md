@@ -11,26 +11,26 @@ covers:
     - internal/teamclaim
     - internal/teamrecords
     - internal/workflow
-checked_at: fbc86ebd525f53a167fe302326700e8a0ba9a23b
+checked_at: 175fc56fe42f69cd84cb709e0cc170ec8a6bac5d
 built: built
 parent: configuration
 status: active
-revision: 3
+revision: 4
 changed:
     action: amended
     by: architect
-    at: 2026-12-08T18:20:08.058638Z
-    reason: Adds internal/workflow to the code this guide covers, because the workflow-definition section moves here in the configuration index work (yoyodyne-fxc0.11); a change to the workflow code then prompts a check of this guide. The section's wording is unchanged and every earlier covered path is restated.
+    at: 2026-12-26T04:47:29.094009Z
+    reason: The guide said a developer's separation from pushing and merging was not a boundary the harness enforces, which contradicts the overview's statement that no agent pushes or merges. The Claude Code developer run's shell is in an operating-system sandbox the harness requires, allows no unsandboxed commands, and grants no network host beyond local ports (internal/backend/claudecode/backend.go, developerSettings). The paragraph now says so and points to the guides that say what each provider's developer sandbox permits. Nothing else in the section changes.
 approved:
     policy: approvals.designs
-    revision: 3
+    revision: 4
     by: harness
-    at: 2026-12-08T18:20:08.058638Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5690, for document-5690.1 under the automatic approval policy
+    at: 2026-12-26T04:47:29.094009Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 68, for document-68.1 under the automatic approval policy
 ---
 # Configuring publishing, branches, and promotion
 
-Part of: configuration
+Part of: overview > configuration
 
 This guide is for an operator setting up or changing, in
 `.yoyodyne/config.yaml`, how a finished change leaves this machine and lands.
@@ -178,14 +178,21 @@ no network, and on Codex it runs under Codex's read-only sandbox. So the role
 whose verdict authorizes a merge has no way to perform one, and cannot be talked
 into merging something the checks would have refused.
 
-For the developer it is not. A developer has a shell in its worktree and runs
-under your account, so it could in principle reach a `gh` you have
-authenticated; what stands in the way is its backend's sandbox and the harness
-contract in its prompt, not a boundary the harness enforces. What does hold is
-that your local target branch is authoritative: work an agent pushed by itself
-is not integrated by having been pushed, and a pull request merged behind the
-harness's back moves the remote away from the local branch, which the harness's
-own check of the remote target then refuses rather than force-resolves.
+For the developer it holds too, by a different means. A developer has a shell in
+its worktree, but the harness runs that shell in an operating-system sandbox. On
+Claude Code the run does not start if the sandbox is unavailable, no command may
+run outside it, and its one network grant is local ports: it names no remote
+host, so the developer cannot reach the forge to push a branch or to open or
+merge a pull request, whatever `gh` you have authenticated. The contract in the
+developer's prompt says the same, but nothing rests on the prompt alone. [What a
+provider session is held
+to](../providers/what-a-provider-session-is-held-to.md) and [the check
+environment](check-environment.md) say what each provider's developer sandbox
+permits. What also holds is that your local target branch is authoritative: work
+an agent pushed by itself is not integrated by having been pushed, and a pull
+request merged behind the harness's back moves the remote away from the local
+branch, which the harness's own check of the remote target then refuses rather
+than force-resolves.
 
 ### Publishing from a fork
 
