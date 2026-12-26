@@ -10,26 +10,26 @@ covers:
     - internal/slack/decision.go
     - internal/slack/dm.go
     - internal/slack/stranger.go
-checked_at: d1d8d60c1373c180dd7b8ecac91ac6361eaed89e
+checked_at: 56cdf07802d8c630af06b09e0b3227525e6460a1
 built: built
 parent: slack
 status: active
-revision: 1
+revision: 2
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-07T02:00:00Z
-    reason: Moved from docs/slack/setup.md into the guides folder and split by reader into three guides, each under 60 KB, for the documents pass; the text is moved, with links repointed, item identifiers, dates and UTC times taken out of the running text, and an opening paragraph saying who each guide is for.
+    at: 2026-12-26T05:18:32.747775Z
+    reason: The guide promised the thread says back the identifier of the work. The code says back the outcome as the carrier recorded it, and the Slack channel rule is that messages name work in words. Only that paragraph changes.
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-08T17:12:15.625538Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5696, for document-5696.1 under the automatic approval policy
+    at: 2026-12-26T05:18:32.747775Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 75, for document-75.1 under the automatic approval policy
 ---
 # Talking to the harness from Slack
 
-Part of: slack
+Part of: overview > slack
 
 This guide is for a person who wants to steer the work from Slack rather than
 from a terminal: replying in a work item's thread to give an instruction or ask
@@ -187,9 +187,12 @@ has nothing to resolve. What settles one of those is somebody carrying it out,
 and the case that reaches most replies is the Lead Product Manager admitting the work
 you asked for: the item it admits names your directive, and the directive's own
 record is told which item it became. That is what the thread then says back to
-you — the identifier of the work, not just that you were heard — so a reply that
-turned into a work item stops wearing :thinking_face: at the moment there is
-something to go and read.
+you — what became of your reply, in the words whoever carried it out recorded,
+not just that you were heard. Like every other message in a thread it names the
+work in words, and the directive's own identifier is never posted; `yoyo
+directive list` shows what the directive became. So a reply that turned into a
+work item stops wearing :thinking_face: at the moment there is something to go
+and read.
 
 The check mark says you have an answer, not that your instruction has lapsed.
 An operational directive applies from the moment it is recorded and stays
