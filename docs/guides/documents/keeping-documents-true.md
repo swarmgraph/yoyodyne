@@ -403,7 +403,10 @@ and when the next week's landing is worked out, the harness first retires any
 earlier week's landing still stopped. A retirement closes its pull request,
 deletes its branch, removes its checkout, ends the run so the document landing
 it held is given back, and is recorded on the run; the landing is then
-recorded as handed back, naming the retirement. A week with
+recorded as handed back, naming the retirement. A landing that ended without
+landing has its pull request closed by the next maintenance sweep, with a
+comment saying why, before it is decided or retired
+([clearing up after interrupted runs](../clearing-up-after-interrupted-runs.md)). A week with
 nothing to move is recorded as such, so the landing is made at most once a
 week. A landing waiting for a free document landing records nothing and is
 tried again at the next day's pass, and a run left unfinished by a restart is
