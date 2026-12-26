@@ -6,22 +6,22 @@ supports:
     - v1-goals
 covers:
     - internal/doctree
-checked_at: 4b97ef603f873207f9be8f2e92045209376b8c1c
-built: partly built
+checked_at: 84a8baf3c95b20cf8d6b1500f0b916a4bf6fb88f
+built: built
 parent: documents-pass
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-25T09:06:09.60298Z
-    reason: 'The ruling on where a landing ends, sent into decision 13 of the documents pass as document-6991.1, was handed back three times: with it the documents pass is 63,397 bytes below its header, over the 61,440 a level 2 design may hold. Decisions 13 and 14 move into this child, unchanged except for the new ruling, which now keys on the Run: line that developer and document commits both carry, not on the subject line. A revision of the documents pass that replaces decisions 13 and 14 with a pointer here follows once this lands.'
+    at: 2026-12-26T09:02:15.686903Z
+    reason: Build piece 19 landed at b378f0bcc (yoyodyne-7ia7v), and the code in internal/doccoverage/git.go and internal/doctree/history.go does what decision 13 says, so the section stops calling it new and the design is marked built.
 approved:
     policy: approvals.designs
-    revision: 0
+    revision: 1
     by: harness
-    at: 2026-12-25T09:06:09.60298Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6994, for document-6994.1 under the automatic approval policy
+    at: 2026-12-26T09:02:15.686903Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7245, for document-7245.1 under the automatic approval policy
 ---
 # Documents pass, the history folder and the tree check
 
@@ -86,9 +86,9 @@ Rejected: putting such a document on the list of documents due for it as needs u
 
 ## Build pieces
 
-Read at d161436b on main. Pieces 5 and 18 of the documents pass, which built decision 14 and the history rule, are on main in `internal/doctree` and `internal/doccoverage`. One piece is new:
+Read at 84a8baf3 on main. Pieces 5 and 18 of the documents pass, which built decision 14 and the history rule, are on main in `internal/doctree` and `internal/doccoverage`. Piece 19 is on main too, landed at b378f0bcc by the work on finding where a landing ends when the target branch is moved forward (yoyodyne-7ia7v):
 
-19. **Where a landing ends (about 200 lines, Go).** Decision 13's reading of a landing as the adding commit and the commits straight after it on the first-parent line that carry the same `Run:` line, in `CheckHistory` in `internal/doctree/history.go` and the Git reader in `internal/doccoverage` that lists the commits adding files under a folder, which then also reads each commit's `Run:` line. Tests: a run of two commits moved straight onto the target, the second finishing a history file the first added, passes; the same with a commit carrying no `Run:` line between them fails, naming the file; a landing made by a merge commit is judged as before. It is one piece because the reader and the rule are checked by the same tests.
+19. **Where a landing ends (built).** Decision 13's reading of a landing as the adding commit and the commits straight after it on the first-parent line that carry the same `Run:` line. `FirstParentRuns` in `internal/doccoverage/git.go` lists the first-parent line with the run each commit's `Run:` line names, and `landings.end` in `internal/doctree/history.go` ends a landing at a commit naming no run or another run. Its tests are in `internal/doctree/doctree_test.go`: a run of two commits moved straight onto the target, the second finishing a history file the first added, passes; the same with a commit carrying no `Run:` line between them fails, naming the file; a landing made by a merge commit is judged as before.
 
 ## Who owns it, restarts, and what anyone can see
 
