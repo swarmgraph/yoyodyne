@@ -72,6 +72,50 @@ var recordedStreams = map[string]recordedStream{
 		},
 		warnings: 2,
 	},
+	// A turn that ran one shell command, made by the CLI against a stand-in
+	// model on this machine that asked for `ls` and then replied. The command is
+	// an item.started and an item.completed of type command_execution under one
+	// item id. The stand-in reports 100 input tokens, 40 of them cached, 10
+	// output and 3 reasoning for each of the turn's two responses.
+	"codex-cli-0.180.0-alpha.5.1/command-and-reply.jsonl": {
+		sessionID: "01a2af98-beeb-7a83-890f-96e35fe62c84",
+		terminal:  true,
+		reply:     "done",
+		usage: map[string]int64{
+			"input_tokens":            200 - 80,
+			"cache_read_input_tokens": 80,
+			"output_tokens":           20,
+			"reasoning_output_tokens": 6,
+		},
+		providerUsage: map[string]int64{
+			"input_tokens":             200,
+			"cached_input_tokens":      80,
+			"cache_write_input_tokens": 0,
+			"output_tokens":            20,
+			"reasoning_output_tokens":  6,
+		},
+	},
+	// The same session resumed for a second turn of the same two responses. Its
+	// usage is the session's running total, twice the first turn's
+	// (TestAResumedCodexTurnReportsTheSessionsRunningTotal).
+	"codex-cli-0.180.0-alpha.5.1/resumed-command-and-reply.jsonl": {
+		sessionID: "01a2af98-beeb-7a83-890f-96e35fe62c84",
+		terminal:  true,
+		reply:     "done",
+		usage: map[string]int64{
+			"input_tokens":            400 - 160,
+			"cache_read_input_tokens": 160,
+			"output_tokens":           40,
+			"reasoning_output_tokens": 12,
+		},
+		providerUsage: map[string]int64{
+			"input_tokens":             400,
+			"cached_input_tokens":      160,
+			"cache_write_input_tokens": 0,
+			"output_tokens":            40,
+			"reasoning_output_tokens":  12,
+		},
+	},
 }
 
 func TestEveryRecordedStreamIsReadAsTheCLIWroteIt(t *testing.T) {

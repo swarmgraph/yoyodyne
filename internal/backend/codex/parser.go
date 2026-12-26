@@ -216,11 +216,11 @@ func (u turnUsage) harnessUsage() (json.RawMessage, bool) {
 // apart and kept apart; no recording has shown a non-zero one, so whether the
 // provider also counts them inside its input is not known.
 //
-// It is marked as a running total for the session. The provider adapters design
-// rules that Codex carries a session's total forward on resume, and a fresh
-// session's first total is its own amount under that rule, so the marking is
-// right for a fresh session whichever way the provider counts; a resumed one is
-// what no recording here yet shows (see testdata/streams/README.md).
+// It is marked as a running total for the session, which is how Codex counts: a
+// resumed turn's turn.completed carries the session's total so far, not the
+// turn's own amount, as the harness's own resumed sessions and a recorded
+// resumed stream show (TestAResumedCodexTurnReportsTheSessionsRunningTotal,
+// testdata/sessions/README.md).
 func (u turnUsage) reading(session string) (usage.Reading, bool) {
 	if u.InputTokens == nil && u.CachedInputTokens == nil && u.CacheWriteInputTokens == nil && u.OutputTokens == nil && u.ReasoningOutputTokens == nil {
 		return usage.Reading{}, false
