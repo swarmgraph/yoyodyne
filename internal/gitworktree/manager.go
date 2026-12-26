@@ -1971,7 +1971,7 @@ func (m *Manager) verifyHarnessHistory(ctx context.Context, path, baseCommit, he
 		return err
 	}
 	if ancestor.Status != execution.ProcessSucceeded {
-		return errors.New("recorded harness commit does not descend from the worktree base; Git commits are owned by the harness")
+		return notHarnessHistory("recorded harness commit does not descend from the worktree base; Git commits are owned by the harness")
 	}
 	revisions := []string{baseCommit + ".." + headCommit}
 	if mergedCommit != "" {
@@ -1980,7 +1980,7 @@ func (m *Manager) verifyHarnessHistory(ctx context.Context, path, baseCommit, he
 			return err
 		}
 		if len(parents) != 2 || parents[0] != baseCommit || parents[1] != mergedCommit {
-			return errors.New("recorded harness commit is not the merge of the worktree base and the commit the harness merged in; Git commits are owned by the harness")
+			return notHarnessHistory("recorded harness commit is not the merge of the worktree base and the commit the harness merged in; Git commits are owned by the harness")
 		}
 		revisions = append(revisions, "^"+mergedCommit)
 	}
@@ -1997,11 +1997,32 @@ func (m *Manager) verifyHarnessHistory(ctx context.Context, path, baseCommit, he
 			continue
 		}
 		if line != expected {
-			return errors.New("recorded harness commit does not carry the harness identity; Git commits are owned by the harness")
+			return notHarnessHistory("recorded harness commit does not carry the harness identity; Git commits are owned by the harness")
 		}
 	}
 	return nil
 }
+
+// ErrNotHarnessHistory is what every refusal of verifyHarnessHistory unwraps
+// to: a HEAD that is exactly the commit the harness recorded, whose history is
+// still not the harness's own. A caller tells it apart from a HEAD that moved
+// (ErrOwnedHeadMoved) and from a repository that could not be read without
+// matching on the words.
+//
+// It says the harness's record of the branch is wrong, not that the change is.
+// A developer cannot cause it, because a commit the developer makes moves HEAD
+// off the recorded commit, which is refused as ErrOwnedHeadMoved before this is
+// asked. What is left is the harness's own commit carrying history that is not
+// its own, as one that finished a merge the developer left in progress did
+// before clearLeftoverOperation, or a repository changed by hand underneath it.
+var ErrNotHarnessHistory = errors.New("the history of the commit the harness recorded is not the harness's own")
+
+// notHarnessHistory is one refusal of verifyHarnessHistory, in its own words.
+type notHarnessHistory string
+
+func (e notHarnessHistory) Error() string { return string(e) }
+
+func (e notHarnessHistory) Is(target error) bool { return target == ErrNotHarnessHistory }
 
 // summarize describes the change against the worktree's recorded base commit.
 // Every part of it is base-relative, including the file list: publishing

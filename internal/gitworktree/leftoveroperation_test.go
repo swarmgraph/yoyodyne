@@ -2,6 +2,7 @@ package gitworktree
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -143,8 +144,81 @@ func TestARecordedMergeOfSomebodyElsesCommitIsStillRefused(t *testing.T) {
 	worktree.HarnessCommit = strings.TrimSpace(gitOutput(t, worktree.Path, "rev-parse", "HEAD"))
 	writeFile(t, worktree.Path, "work.txt", "the developer's change\n")
 
-	if _, err := manager.CommitAttempt(ctx, worktree, ""); err == nil || !strings.Contains(err.Error(), "does not carry the harness identity") {
+	_, err = manager.CommitAttempt(ctx, worktree, "")
+	if err == nil || !strings.Contains(err.Error(), "does not carry the harness identity") {
 		t.Fatalf("CommitAttempt() error = %v, want the refusal of a history holding somebody else's commit", err)
+	}
+	// The refusal is one a caller can tell from a moved HEAD without reading
+	// its words, which is what holds the run for the development manager.
+	if !errors.Is(err, ErrNotHarnessHistory) || errors.Is(err, ErrOwnedHeadMoved) {
+		t.Fatalf("CommitAttempt() error = %v, want it to be ErrNotHarnessHistory and not ErrOwnedHeadMoved", err)
+	}
+}
+
+// A repair on a run whose checkout was swept and rebuilt from the commit the
+// harness kept for it, as on October 22 at 09:04 PDT: the run had stood ten
+// days, so its target had moved on, and the repair's developer merged the
+// target in and left the merge for the harness to commit. Finishing that merge
+// put the target's commits, made by other people, into the history the next
+// read of the checkout checks, and the harness refused its own commit as not
+// carrying its identity. The commit step now commits only the checkout, so the
+// rebuilt checkout's repair goes on past every read of it.
+func TestARepairOnACheckoutRebuiltFromItsKeptCommitGoesOnPastTheIdentityCheck(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	repository := newRepository(t)
+	manager := newManager(t, repository, filepath.Join(t.TempDir(), "worktrees"))
+	worktree, err := manager.Create(ctx, CreateRequest{RunID: testRunID, WorkItemID: "yoyodyne-rebuilt", BaseRef: "HEAD", TargetBranch: "main"})
+	if err != nil {
+		t.Fatalf("Create() error = %v", err)
+	}
+	writeFile(t, worktree.Path, "work.txt", "the first attempt's change\n")
+	kept, err := manager.CommitAttempt(ctx, worktree, "")
+	if err != nil {
+		t.Fatalf("CommitAttempt() error = %v", err)
+	}
+	worktree.HarnessCommit = kept
+
+	// The sweep takes the checkout, and the target moves on under somebody
+	// else's name while the run waits.
+	if removal, err := manager.RemovePreservedWorktree(ctx, worktree, KeepUncommittedWork); err != nil || !removal.Removed {
+		t.Fatalf("RemovePreservedWorktree() = %#v, error = %v", removal, err)
+	}
+	somebodyElsesCommits(t, repository)
+
+	restored, err := manager.RestoreWorktree(ctx, worktree)
+	if err != nil {
+		t.Fatalf("RestoreWorktree() error = %v", err)
+	}
+
+	// The repair round: the developer brings the target in, stops before
+	// committing because commits are the harness's, and adds its repair.
+	runGit(t, restored.Path, "merge", "--no-commit", "--no-ff", "main")
+	writeFile(t, restored.Path, "repair.txt", "the repair\n")
+	repaired, err := manager.CommitAttempt(ctx, restored, "")
+	if err != nil {
+		t.Fatalf("CommitAttempt() on the rebuilt checkout error = %v", err)
+	}
+	restored.HarnessCommit = repaired
+	if parents := strings.Fields(gitOutput(t, restored.Path, "log", "-1", "--format=%P", repaired)); len(parents) != 1 || parents[0] != kept {
+		t.Fatalf("the repair's commit has parents %v, want only the kept commit %s", parents, kept)
+	}
+
+	// Every read the run makes of the checkout after the round passes.
+	if err := manager.VerifyOwnedHead(ctx, restored); err != nil {
+		t.Fatalf("VerifyOwnedHead() after the repair error = %v", err)
+	}
+	summary, err := manager.SummarizeChanges(ctx, restored)
+	if err != nil {
+		t.Fatalf("SummarizeChanges() after the repair error = %v", err)
+	}
+	for _, file := range []string{"work.txt", "repair.txt", "shared.txt"} {
+		if !strings.Contains(summary.Status, file) {
+			t.Fatalf("summary = %q, want it to name %s: the change is the files the developer left, the merged-in ones included", summary.Status, file)
+		}
+	}
+	if _, err := manager.ContentIdentity(ctx, restored); err != nil {
+		t.Fatalf("ContentIdentity() after the repair error = %v", err)
 	}
 }
 

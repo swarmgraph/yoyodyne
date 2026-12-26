@@ -114,7 +114,9 @@ field holds X" questions are answered in `internal/runstate/state.go`.
 8. **Repair inputs and budget-spent stops.** `recordCheckFailure`,
    `reviewBeforeCheck`, `recordPathRefusal`, `blockOnUnresolvedFindings`, `blockOnFailingCheck`,
    `blockOnRefusedPaths`, `verifyHandback`, `blockOnMissingPreservedChange`,
-   `block` (writes the blocker on the item).
+   `block` (writes the blocker on the item). A recorded commit whose history
+   the harness refuses as not its own is held by `holdOnForeignHistory` in
+   `harnesshistory.go`, reached from `stop`, charging nothing.
 9. **Environment-caused stops.** `recordEnvironmentalRefusal`,
    `settleEnvironmentalRound`, `roundDelivered`, `environmentalCauseOf`,
    `integrationStopCauseOf`, `recordIntegrationStop`,
