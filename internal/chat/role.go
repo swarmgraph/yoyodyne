@@ -21,6 +21,7 @@ package chat
 
 import (
 	"fmt"
+	"github.com/mason-bryant/yoyodyne/internal/config"
 	"slices"
 	"strings"
 
@@ -265,7 +266,7 @@ func buildAuthorities() map[domain.AgentRole]Authority {
 		if !described {
 			continue
 		}
-		built[role] = authorityFrom(role, bundle.Owns, bundle.Holds)
+		built[role] = authorityFrom(role, bundle.Owns, bundle.Holds, nil)
 	}
 	return built
 }
@@ -274,7 +275,7 @@ func buildAuthorities() map[domain.AgentRole]Authority {
 // holds for an agent rather than off its role's name. The contract, the title,
 // and what the role owns are the shipped role's; everything a row lets a turn
 // ask for is a capability in the set.
-func authorityFrom(role domain.AgentRole, owns string, holds []capability.Capability) Authority {
+func authorityFrom(role domain.AgentRole, owns string, holds []capability.Capability, limits map[capability.Capability]config.ToolLimits) Authority {
 	has := func(required capability.Capability) bool { return slices.Contains(holds, required) }
 	contract := contracts[role]
 	if has(capability.WorkItemRead) {
@@ -286,7 +287,7 @@ func authorityFrom(role domain.AgentRole, owns string, holds []capability.Capabi
 	if has(capability.ReportHandleAddressed) && !has(capability.BacklogAdmit) {
 		contract += "\n\n" + addressedHandleClause
 	}
-	contract += "\n\n" + toolcatalog.ContractHeld(holds)
+	contract += "\n\n" + toolcatalog.Held{Capabilities: holds, Limits: limits}.Contract()
 	return Authority{
 		Role:                role,
 		Title:               role.Title(),
@@ -385,11 +386,17 @@ func holdsLaneScoped(has func(capability.Capability) bool, action string) bool {
 // exactly the row AuthorityFor returns. The role must be one the table has a row
 // for: a definition extends a shipped role, and its contract is that role's.
 func AuthorityHeld(role domain.AgentRole, holds []capability.Capability) (Authority, bool) {
+	return authorityLimited(role, holds, nil)
+}
+
+// authorityLimited is AuthorityHeld with the request and round limits an
+// agent's tools key lowered, which the generated tools section describes.
+func authorityLimited(role domain.AgentRole, holds []capability.Capability, limits map[capability.Capability]config.ToolLimits) (Authority, bool) {
 	shipped, known := authorities[role]
 	if !known {
 		return Authority{}, false
 	}
-	return authorityFrom(role, shipped.Owns, holds), true
+	return authorityFrom(role, shipped.Owns, holds, limits), true
 }
 
 // AuthorityFor reports what a role may do in a conversation, and whether the
@@ -637,7 +644,7 @@ func (s *Session) systemPrompt() string {
 	// with the generated tools section ahead of the persona. An agent holding
 	// no MCP tool has none, and its prompt is exactly what it was.
 	section := s.mcpInstructions()
-	if s.options.Capabilities == nil && section == "" {
+	if s.options.Capabilities == nil && section == "" && len(s.options.ToolLimits) == 0 {
 		return SystemPrompt(s.state.Role, s.options.Admission, s.artifactFiling(), s.options.Persona)
 	}
 	authority := s.authority()
@@ -651,11 +658,15 @@ func (s *Session) systemPrompt() string {
 }
 
 func (s *Session) authority() Authority {
-	if s.options.Capabilities != nil {
-		authority, _ := AuthorityHeld(s.state.Role, s.options.Capabilities)
-		return authority
+	holds := s.options.Capabilities
+	if holds == nil {
+		if len(s.options.ToolLimits) == 0 {
+			authority, _ := AuthorityFor(s.state.Role)
+			return authority
+		}
+		holds = toolcatalog.RoleHolds(s.state.Role)
 	}
-	authority, _ := AuthorityFor(s.state.Role)
+	authority, _ := authorityLimited(s.state.Role, holds, s.options.ToolLimits)
 	return authority
 }
 

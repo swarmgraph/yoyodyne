@@ -3,6 +3,7 @@ package orchestrator
 import (
 	"context"
 	"fmt"
+	"github.com/mason-bryant/yoyodyne/internal/toolcatalog"
 	"sort"
 	"strings"
 
@@ -323,9 +324,9 @@ func (a *activeRun) recordReviewBoundRefusal(refused reviewBoundRefusal) {
 // change fit starts from, and it says that a second refusal stops the run, so a
 // developer that cannot make the change smaller says so rather than trying
 // again.
-func reviewBoundRepairPrompt(invariants, scratchDirectory string, checks []string, limits gitworktree.DiffLimits, refusal runstate.ReviewBoundRefusal, attempt, limit int) string {
+func reviewBoundRepairPrompt(invariants, scratchDirectory string, checks []string, limits gitworktree.DiffLimits, held toolcatalog.Held, refusal runstate.ReviewBoundRefusal, attempt, limit int) string {
 	var prompt strings.Builder
-	prompt.WriteString(developerContract(scratchDirectory, checks, limits))
+	prompt.WriteString(developerContract(scratchDirectory, checks, limits, held))
 	prompt.WriteString("\n\n")
 	prompt.WriteString(deliveredInvariantSection(invariants))
 	prompt.WriteString("# Too large to review: repair required\n\n")

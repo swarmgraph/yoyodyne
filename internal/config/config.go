@@ -1438,6 +1438,16 @@ type AgentConfig struct {
 	// (mcp.go). Like the mcp section, it is the operator's: a role's write to it
 	// is refused (roleapply.go).
 	MCPTools []string `yaml:"mcp_tools,omitempty" json:"mcp_tools,omitempty"`
+	// Tools is the agent block's tools key: the tools this agent keeps, or the
+	// tools it takes away, of those its role or role definition holds, and the
+	// limits it lowers, and nil where the block names none. It narrows
+	// Capabilities and never widens it: a tool the agent does not already hold,
+	// or a limit above a tool's own, is refused when the file loads
+	// (agenttools.go).
+	Tools *AgentTools `yaml:"tools,omitempty" json:"tools,omitempty"`
+	// heldBeforeTools is what the role or definition held before the tools key
+	// narrowed it, kept so the key's names can be checked against it.
+	heldBeforeTools []capability.Capability
 	// Capabilities is everything the harness may do on this agent's behalf,
 	// stated in the closed vocabulary rather than implied by the role's name. It
 	// is read from `internal/rolecapability` as the configuration resolves, so
@@ -1484,12 +1494,13 @@ type AgentDefinition struct {
 }
 
 // Holds reports whether the harness may do one thing on this agent's behalf.
-// An agent filling a role definition holds exactly the definition's set; any
+// An agent filling a role definition, or whose tools list narrowed what it
+// holds, holds exactly its own set; any
 // other agent holds its shipped role's bundle, read from the registry rather
 // than from Capabilities so an agent assembled by hand without the derived set
 // is not mistaken for one that holds nothing.
 func (a AgentConfig) Holds(required capability.Capability) bool {
-	if a.Definition != nil {
+	if a.OwnToolSet() {
 		return slices.Contains(a.Capabilities, required)
 	}
 	registry, err := rolecapability.Default()

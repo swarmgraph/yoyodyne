@@ -3,6 +3,7 @@ package review
 import (
 	"context"
 	"errors"
+	"github.com/mason-bryant/yoyodyne/internal/toolcatalog"
 	"testing"
 	"time"
 
@@ -92,7 +93,7 @@ func TestABranchReviewIsNeverRecordedAsARunsInvocation(t *testing.T) {
 func TestTheReviewersSystemPromptIsNamedAsContractAndPersona(t *testing.T) {
 	t.Parallel()
 	for _, scope := range []Scope{ScopeBranch, ""} {
-		parts := reviewSystemParts(scope, "Look hard at tests.", "repository file .yoyodyne/personas/reviewer.md, persona version v1")
+		parts := reviewSystemParts(scope, "Look hard at tests.", "repository file .yoyodyne/personas/reviewer.md, persona version v1", toolcatalog.Held{})
 		if len(parts) != 2 || parts[0].Name != "reviewer contract" || parts[1].Name != "persona" {
 			t.Fatalf("parts = %+v", parts)
 		}
@@ -100,7 +101,7 @@ func TestTheReviewersSystemPromptIsNamedAsContractAndPersona(t *testing.T) {
 			t.Fatalf("origin %q, or the parts do not join to the system prompt", parts[1].Origin)
 		}
 	}
-	if parts := reviewSystemParts("", "  ", ""); len(parts) != 1 {
+	if parts := reviewSystemParts("", "  ", "", toolcatalog.Held{}); len(parts) != 1 {
 		t.Fatalf("a reviewer with no persona has parts %+v", parts)
 	}
 }

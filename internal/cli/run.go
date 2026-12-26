@@ -5,6 +5,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"github.com/mason-bryant/yoyodyne/internal/toolcatalog"
 	"io"
 	"os"
 	"path/filepath"
@@ -989,6 +990,7 @@ func pipelineFrom(parts components) orchestrator.Pipeline {
 			Effort:        cfg.InvocationEffort(agentForRole(cfg, domain.RoleReviewer), agentModel(cfg, domain.RoleReviewer)),
 			Persona:       agentForRole(cfg, domain.RoleReviewer).Persona.Text,
 			PersonaOrigin: personaOrigin(agentForRole(cfg, domain.RoleReviewer).Persona),
+			Tools:         toolcatalog.HeldBy(agentForRole(cfg, domain.RoleReviewer)),
 			// The reviewer's own time_limits.review, or the harness's figure.
 			Timeout: agentForRole(cfg, domain.RoleReviewer).TimeLimits.ReviewLimit(),
 			// The reviewer's invocation is its own spend and lands in the same log
@@ -2108,6 +2110,7 @@ func reviewerForEndpoint(parts components) orchestrator.ReviewerForEndpoint {
 			Effort:        endpoint.Effort,
 			Persona:       reviewer.Persona.Text,
 			PersonaOrigin: personaOrigin(reviewer.Persona),
+			Tools:         toolcatalog.HeldBy(reviewer),
 			Timeout:       reviewer.TimeLimits.ReviewLimit(),
 			Spend:         parts.spend,
 			ToolUse:       parts.toolUse(),

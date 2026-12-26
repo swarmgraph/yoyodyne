@@ -507,7 +507,7 @@ DOCUMENT_TESTS = $(DOCCHECK_TESTS) \
 	./internal/review='^(TestALargeChangeIsReviewedOrRefusedBeforeItsChecksNeverAfter)$$' \
 	./internal/runstate='^(TestEveryStrictDecodeIsAWriterOrAValidator|TestNoRoutineReaderReadsEveryRunRecordUnlisted|TestNoRunRecordWriterOutsideThisPackageIsUnlisted|TestOnlyTheCommandLineRecordsARoleActivation|TestOnlyTheCommandLineWritesARecordedHumanAct|TestTheBoundedReadSweepNamesAnAddedReader|TestTheOutsideSweepFailsAListedEntryWithNoSite|TestTheOutsideSweepNamesEachAddedSite)$$' \
 	./internal/slack='^(TestEverySlackPostFlagsRetiredWordsEvenWithoutATracker)$$' \
-	./internal/toolcatalog='^(TestTheToolsSectionUsesOrdinaryWords)$$' \
+	./internal/toolcatalog='^(TestTheGuidesToolsExamplesLoad|TestTheToolsSectionUsesOrdinaryWords)$$' \
 	./internal/watchdog='^(TestTheStallAndStaleDerivationsReachNoProviderCall|TestTheLivenessSweepRecognisesAProviderInvocation)$$' \
 	./scripts/director='^(TestDirector)$$'
 

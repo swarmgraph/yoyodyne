@@ -83,6 +83,18 @@ var expresses = map[string]expression{
 		},
 		gap: "the set is a definition's rather than a bundle's, and the contract and the title are still the shipped role's: a definition changes what an agent may ask for and not what it is sent or called",
 	},
+	"conversation.authority-limited": {
+		question: "which of these does the agent's own set hold, after its tools key narrowed it, and what follows from that about the conversation?",
+		asks: []capability.Capability{
+			capability.WorkItemRead, capability.WorkItemMutate, capability.BacklogAdmit,
+			capability.BacklogOrder, capability.WorkDecompose, capability.WorkTriage,
+			capability.ProposalRaise, capability.ConcernRaise, capability.ResearchCommission,
+			capability.EvaluationRecord, capability.ExchangeAsk, capability.ExchangeAnswer,
+			capability.RepositoryRead, capability.RepositoryList, capability.AgentContextMutate,
+			capability.LaneReportWrite, capability.ServiceRequestRestart,
+		},
+		gap: "the lowered request and round limits it describes are a tool's limits rather than a capability: they are held to the tool's own in its descriptor, and the contract and the title are still the shipped role's",
+	},
 	"role-definition.activated-binding": {
 		question: "none: activation is a person's recorded decision about one file's exact content",
 		gap:      "no capability is asked, because whether a definition supplies an agent's authority at all is the operator's act and not a capability any role or the harness holds",

@@ -29,6 +29,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/mason-bryant/yoyodyne/internal/toolcatalog"
 	"strings"
 
 	"github.com/mason-bryant/yoyodyne/internal/beads"
@@ -260,7 +261,7 @@ func (p Pipeline) ResolveTeamBranchConflict(ctx context.Context, request TeamBra
 // the merge.
 func (run *activeRun) resolveTeamConflict(ctx context.Context, request TeamBranchConflictRequest, result TeamBranchConflictResult, paths []string) (TeamBranchConflictResult, error) {
 	p, worktree := run.pipeline, run.worktree
-	prompt := withInstallSection(teamConflictPrompt(p.developer().Persona.Text, run.deliveredInvariants().Text(), run.context, run.scratch, p.Config.Checks, p.reviewDiffLimits(), request, worktree.BaseCommit, paths), p.Config.Install)
+	prompt := withInstallSection(teamConflictPrompt(p.developer().Persona.Text, run.deliveredInvariants().Text(), run.context, run.scratch, p.Config.Checks, p.reviewDiffLimits(), p.developerTools(), request, worktree.BaseCommit, paths), p.Config.Install)
 	if err := run.develop(ctx, prompt, run.state.ProviderSessionID); err != nil {
 		_, failure := run.stop(ctx, err)
 		var forEpic epicPause
@@ -414,9 +415,9 @@ func (r *teamBranchRun) setAsideWaitingRun(ctx context.Context) error {
 
 // teamConflictPrompt is what the developer is told: the open merge, the files
 // it conflicts in, and what to leave.
-func teamConflictPrompt(persona, invariants, bundle, scratchDirectory string, checks []string, limits gitworktree.DiffLimits, request TeamBranchConflictRequest, base string, paths []string) string {
+func teamConflictPrompt(persona, invariants, bundle, scratchDirectory string, checks []string, limits gitworktree.DiffLimits, held toolcatalog.Held, request TeamBranchConflictRequest, base string, paths []string) string {
 	var prompt strings.Builder
-	prompt.WriteString(developerContract(scratchDirectory, checks, limits))
+	prompt.WriteString(developerContract(scratchDirectory, checks, limits, held))
 	prompt.WriteString("\n\n")
 	prompt.WriteString(personaSection(persona))
 	prompt.WriteString(deliveredInvariantSection(invariants))

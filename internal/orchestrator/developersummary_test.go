@@ -270,10 +270,10 @@ func TestADeveloperInvocationRetainsTheLatestAccountUntilItsReplacement(t *testi
 
 func TestTheDeveloperIsToldEachAttemptsSummaryStandsOnItsOwn(t *testing.T) {
 	t.Parallel()
-	if !strings.Contains(developerContract(scratchForTest, nil, gitworktree.DiffLimits{}), "Each attempt's summary stands on its own.") {
+	if !strings.Contains(developerContract(scratchForTest, nil, gitworktree.DiffLimits{}, shippedDeveloperTools()), "Each attempt's summary stands on its own.") {
 		t.Fatal("the developer contract does not say each attempt's summary stands on its own")
 	}
-	repair, err := repairPrompt("", "", scratchForTest, nil, gitworktree.DiffLimits{}, []runstate.Finding{{Severity: "major", Message: "fix"}}, 1, 3)
+	repair, err := repairPrompt("", "", scratchForTest, nil, gitworktree.DiffLimits{}, shippedDeveloperTools(), []runstate.Finding{{Severity: "major", Message: "fix"}}, 1, 3)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -397,7 +397,7 @@ func TestReviewIsToldTheHarnessCutASummaryPastTheBound(t *testing.T) {
 // record keeps it to.
 func TestTheDeveloperIsToldTheSizeItsSummaryIsKeptTo(t *testing.T) {
 	t.Parallel()
-	contract := developerContract(scratchForTest, nil, gitworktree.DiffLimits{})
+	contract := developerContract(scratchForTest, nil, gitworktree.DiffLimits{}, shippedDeveloperTools())
 	if want := fmt.Sprintf("keeps at most %d KiB of your final summary", runstate.MaxDeveloperSummaryBytes>>10); !strings.Contains(contract, want) {
 		t.Fatalf("the developer contract does not say %q", want)
 	}
