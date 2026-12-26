@@ -8,26 +8,26 @@ covers:
     - internal/readiness
     - internal/humangate
     - internal/beads
-checked_at: d1d8d60c1373c180dd7b8ecac91ac6361eaed89e
+checked_at: 41424b1de5396ad14cfec1a19ef4f17ae858f2a0
 built: built
 parent: backlog-order-and-scheduler
 status: active
-revision: 1
+revision: 2
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-07T00:00:00Z
-    reason: moved out of docs/work.md into the guides folder, the work guide split by reader so no file is over about 60 KB; the text is moved, with work item identifiers, dates and times taken out of its running text and headings added by subject
+    at: 2026-12-26T06:19:31.840661Z
+    reason: 'A person''s check found the guide untrue: it said a run that fails inside its own process never has a blocker. A run refused over commit history the harness does not recognise as its own ends failed and, while it holds its claim, writes a blocker on the item (internal/orchestrator/harnesshistory.go). The paragraph now says that exception; the rest of the section is unchanged.'
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-08T17:06:29.314719Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5694, for document-5694.1 under the automatic approval policy
+    at: 2026-12-26T06:19:31.840661Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 91, for document-91.1 under the automatic approval policy
 ---
 # Letting the harness choose the work
 
-Part of: backlog-order-and-scheduler
+Part of: overview > backlog-order-and-scheduler
 
 This guide is for an operator who lets `yoyo work` pick the next item rather than naming one, and wants to know why it picked what it did: which items it reads as ready, how it claims one whose status says blocked, what holds an item back and what releases it, how free developer slots are filled, and what it records about each choice. [Carrying out decisions and keeping a session watching](decisions-and-watching.md) carries on from here with what a pass does besides choosing, and [how a run carries an approved item](running-an-item.md) is what happens to the item once it is chosen.
 
@@ -166,10 +166,16 @@ branch it found standing, once.
 
 **A run that ended `failed` holding its change is held exactly as one that ended
 `stopped` is.** The two look different in a listing and are the same fact to a
-reader: a run that fails inside its own process deliberately hands nobody a
+reader: a run that fails inside its own process ordinarily hands nobody a
 blocker — the harness may yet resume it, and a blocked item is one it would
 refuse to resume — so its record ends `failed` with no blocker on it while its
-branch sits there exactly as a stoppage's does. Reading only the blocker is what once cost an item a second run: its run's change was
+branch sits there exactly as a stoppage's does. One kind of failed run does
+write a blocker: a run the harness refuses over commit history it does not
+recognise as its own ends `failed`, charges nothing against the item, and, where
+it still holds its claim, blocks the item with a note for the development
+manager naming the run, its branch and its worktree. The branch is preserved in
+that case too, so the hold reads it the same way, and the blocker is not what
+holds the item. Reading only the blocker is what once cost an item a second run: its run's change was
 approved and then stopped short of `main` by a tracker read that timed out, and
 the pull found nothing holding the item. The [claim
 audit](../why-work-is-not-starting.md#claims-with-nothing-working-on-them) reads the same endings

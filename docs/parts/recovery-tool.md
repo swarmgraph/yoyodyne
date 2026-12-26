@@ -7,22 +7,22 @@ supports:
 covers:
     - internal/runrecover/recover.go
     - internal/runrecover/runrecover.go
-checked_at: 00f7f47603a8faa7cb37ec7947a5052be9e03524
+checked_at: 7297f3ecec5722a3b9e5a17ea6561903af256c86
 built: built
 parent: stopped-runs
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
-    at: 2026-12-24T03:37:55.841468Z
-    reason: 'Reviewer''s report 2361528d on the harness''s own acts on a stop (yoyodyne-ifd.428.99.6.1): the change at f37b634d lets the harness, while the development manager is unavailable, send the recovery tool a continue, a finish of the merge, or a hold owned by her (internal/runrecover/harness.go, harnessRefusal), and accepts the harness''s continue of a run that has ended where runstate.HarnessContinuable allows it (recover.go; runstate/harnessact.go). Rule 1 now names the harness and its three acts; rule 8 names the one continue of an ended run that is accepted. Rules 2 to 7 and 9 to 11 are unchanged from main at 79b8f328. Held until the item closes so the rules land with their code.'
+    at: 2026-12-26T06:40:01.584118Z
+    reason: 'yoyodyne-wk3ma.3: the part was behind its code. Commit 7fcd17d8 (yoyodyne-qe0yq) made the request''s step comparison in recover.go go through runstate.BoundStep, so a run that stopped before its first step can be acted on; this adds that as a known trap. The other change since 00f7f476, a finish of the merge on a run a restart stopped at its promotion (yoyodyne-nfhnr), is already described in the part''s opening. No rule changes; rules 1 to 11 still match recover.go and runrecover.go at main 7297f3ec.'
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-24T03:37:55.841468Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6840, for document-6840.1 under the automatic approval policy
+    at: 2026-12-26T06:40:01.584118Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7201, for document-7201.1 under the automatic approval policy
 ---
 # The recovery tool: the development manager's requests on one run
 
@@ -80,4 +80,5 @@ Run the project's Go tests for the run recovery folder. A change to the recovery
 - **The decision is recorded after the request's entry**, except a repair's and a rerun's. A decision that could not be recorded then leaves the stop on her list beside a request the harness still carries out, and the answer says so; recording it first would leave a stop settled with nothing to carry it out. A repair or rerun is recorded first because it spends the item's limits, and the decision itself is what the work session carries out.
 - **A carry-out left part way is settled from the run's records.** One recorded before its act whose result was never written is found carried out where the run names a repair taken up since, or a rerun claim names a fresh run since, and is then not taken again; otherwise it is carried as if new, and the repair and rerun actions' own checks keep that from acting twice.
 - **A stop on her list is checked exactly.** The request's own comparison allows a second's difference in the stop time; the one check on decisions about a stop does not, so a request answering a stop on her list copies the stop as the list shows it.
+- **A run can stop before its first step.** Such a run saves no step, and her list names its step as `runstate.StepBeforeFirst`. The request's comparison of the step the caller expects with the run's saved step therefore compares both through `runstate.BoundStep` (`expectationDiffers` in `recover.go`), so a request copying the step the list shows is not refused for naming a step the run never saved. Compare a run's step through `runstate.BoundStep` anywhere a request or a stop names one.
 - **A wait clears an outstanding continuation.** Otherwise the work session would take up a run that is meant to be waiting.

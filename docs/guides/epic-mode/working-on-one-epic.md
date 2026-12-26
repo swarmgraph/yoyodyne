@@ -8,23 +8,33 @@ covers:
     - internal/epicprogress
     - internal/epiccheck
     - internal/epiccost
+checked_at: 41424b1de5396ad14cfec1a19ef4f17ae858f2a0
 built: built
 parent: epic-mode
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-07T06:00:00Z
-    reason: 'Moved from docs/epic-mode.md into the guides folder for the documents pass, under the epic-mode part description, with every link to it repointed; the text is otherwise unchanged.'
+    at: 2026-12-26T06:14:17.695502Z
+    reason: The guide said nothing outside a named epic starts while epic mode is on. The code starts the check of a document whether or not epic mode is on (internal/maystart/maystart.go, the documentCheck case), so the opening now says so.
+approved:
+    policy: approvals.designs
+    revision: 1
+    by: harness
+    at: 2026-12-26T06:14:17.695502Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 90, for document-90.1 under the automatic approval policy
 ---
 # Working on one epic: a short guide
 
-Part of: epic-mode
+Part of: overview > epic-mode
 
 An epic is a work item that holds other work items below it. Naming an epic tells
 the factory to work on that epic's items and nothing else until you say otherwise.
 This is epic mode. While it is on, work outside every epic you named does not start.
+One thing is not held back: the check of whether a document is still true of the
+code it covers runs whether or not epic mode is on, for a document inside the open
+epics or outside them. It starts no work item, so it is not work outside the epics.
 
 This page takes you from naming an epic to seeing it delivered. It says what to
 type and what to expect. The full rules are in the guide to choosing what the factory works on, under
