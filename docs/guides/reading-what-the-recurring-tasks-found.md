@@ -17,16 +17,22 @@ covers:
     - internal/readmodel/amendments.go
     - internal/readmodel/failingtasks.go
     - internal/slack/failingtasks.go
-checked_at: ff7ee5c6299366be2dc243ac7ba190a43fa32a2f
+checked_at: 175fc56fe42f69cd84cb709e0cc170ec8a6bac5d
 built: built
 parent: conversations
 status: active
-revision: 1
+revision: 2
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-14T07:00:00Z
-    reason: "moved out of docs/operations.md into the guides folder, a piece of splitting the operations guide by reader; the first half of the section 'Reading what the recurring tasks found', up to the paragraph on the health observation each development manager and factory-flow program manager pass opens with, is moved as it was, with only its relative links fixed for the new folder, and this opening paragraph added."
+    at: 2026-12-26T04:53:47.455202Z
+    reason: The check refused earlier revisions for the word 'cadence' and for 'whose move', neither of which the project's register of terms defines. This replaces them with plain words (a schedule, who has to act, waiting on you) and drops the heading anchor that carried 'cadence'; nothing else changes, and the claims I checked against the code at commit 0e6fbb50d619 still hold.
+approved:
+    policy: approvals.designs
+    revision: 2
+    by: harness
+    at: 2026-12-26T04:53:47.455202Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 70, for document-70.1 under the automatic approval policy
 ---
 # Reading what the recurring tasks found with yoyo sweeps
 
@@ -36,7 +42,7 @@ This guide is for an operator reading back the passes the roles' recurring tasks
 
 ## Reading what the recurring tasks found
 
-A [recurring task](configuration/recurring-tasks.md) wakes a role on a cadence to
+A [recurring task](configuration/recurring-tasks.md) wakes a role on a schedule to
 look at its own domain. Nobody is watching those turns, so each firing ends in a
 durable report, and `yoyo sweeps` is where they are read:
 
@@ -119,7 +125,7 @@ Under the header a pass says how long it stood due before it was taken —
 `--json` carries the due time as `due_at`. A pass waits while its role's
 conversation is taking another pass's turns, or while every firing a session
 takes at once is in flight; firings of different roles are taken side by side,
-so a wait of more than a poll or two on a busy cadence is the thing to look at.
+so a wait of more than a poll or two on a task that repeats often is the thing to look at.
 A task's first pass, a summoned pass, and one recorded before passes carried it
 say nothing about waiting.
 
@@ -295,7 +301,7 @@ afterwards, what a queue was waiting on.
 Every firing of her task, scheduled or summoned by the brake, has two sections
 in the message that wakes her: the triage docket, and `Waiting on the operator`
 — every entry on [the "Needs a human" line](what-waits-on-you.md#the-fourth-line-needs-a-human)
-whose move is yours, read from the same standing `yoyo status` reads. Each entry
+that is waiting on you, read from the same standing `yoyo status` reads. Each entry
 gives its kind and the record it is about, what it says, since when in this
 machine's zone, and how long ago — `[owed-step run-…, item …] … — since
 2026-09-28 09:40 PDT, 3 hours ago`. Each is dated from its own record: a hold
@@ -337,7 +343,7 @@ admits a correction: a work item whose `corrects` names the closed items it
 corrects. Its priority is hers to give, as the operating rules give it for any
 defect, so a rewording is not priority 0, and a correction she gives none is
 admitted at priority 1. Three things keep corrections from filling the queue
-every cadence. The duplicate check matches a correction against every
+every time the task repeats. The duplicate check matches a correction against every
 correction that already names one of the same closed items, so one violation
 across several closed items or several passes is one item, widened by an
 update naming the further items rather than filed again. One pass admits at
@@ -415,7 +421,7 @@ same list after the undecided proposals, and `--json` carries it under
 `unlanded`, each entry with its proposal, its approval and, under `carried`,
 those revisions and runs; `yoyo amendment show <id>` lists the same revisions
 and runs and, once one has landed, the revision, run and commit that carry it. [Working the amendment queue on a
-cadence](configuration/recurring-tasks.md#working-the-amendment-queue-on-a-cadence) says how
+schedule](configuration/recurring-tasks.md) says how
 the pass is configured.
 
 These outcomes look similar in a listing and are not the same thing:
@@ -427,7 +433,7 @@ These outcomes look similar in a listing and are not the same thing:
   turn the provider failed, or a role that still omitted the closing block after
   the harness's one request for it. It is recorded as failed and never shown as
   a quiet or completed pass.
-- **A missed cadence** is shown the same way: a pass that took no turn, starting
+- **A missed firing** is shown the same way: a pass that took no turn, starting
   when the task fell due and ending when the miss was noticed, and naming what
   kept the task from firing, under a `MISSED PASS` line naming the trigger that
   owed it. It is recorded once a task has gone a whole interval
@@ -504,8 +510,8 @@ second such firing in a row — counted back to the last firing that took a turn
 with firings the provider refused neither counting nor resetting the count —
 the task is an entry on `yoyo status`'s fourth line naming the task,
 the cause, the latest refusal, and how many in a row — under `Needs a human`
-where the operator's move ends it, and under `Waiting on the harness` where the
-harness's does:
+where the operator is the one to end it, and under `Waiting on the harness` where the
+harness is:
 
 ```text
 Needs a human: nothing
@@ -513,7 +519,7 @@ Waiting on the harness (1):
   the recurring task development-manager-sweep has failed before its first turn 2 times in a row since 2026-09-25 23:39 PDT: the harness refused the message it composed for the pass; latest: scheduled pass's message is 47768 bytes, limit is 32768; … — the harness's — the harness refuses what it composed for the pass, which is a defect in the harness rather than anything waiting it out will end; every firing meets the same refusal until the harness is fixed, and the first firing that takes a turn clears this
 ```
 
-Whose move it is follows the cause. A message the harness refused, or a turn it
+Who has to act follows the cause. A message the harness refused, or a turn it
 could not assemble, is **the harness's**: it composed what it then refused. A
 conversation that would not open is **the operator's**: what stops it is a role
 no agent fills, a conversation record that will not load, or a session somebody
@@ -539,7 +545,7 @@ its own summary, naming how many entries are not listed — a shortened list tha
 said nothing would read as a pass that found less than it did.
 
 The reports live beside the run state, under
-`<state root>/projects/<product id>/state/sweeps/`, with each task's cadence recorded
+`<state root>/projects/<product id>/state/sweeps/`, with each task's schedule recorded
 in its own file there. Nothing in the repository holds them: like the collected
 reports, a sweep outlives the session that produced it.
 
