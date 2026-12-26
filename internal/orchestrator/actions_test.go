@@ -981,6 +981,11 @@ func phasesDeclaredInRunstate(t *testing.T) []runstate.Phase {
 // fails the test, so the next person has to make the same judgement out loud
 // instead of the question never being asked.
 var notAStep = map[string]string{
+	// A push the forge refused for what the change contains (pushrefusal.go):
+	// recording the refusal on the run's copy, and rebuilding the repaired change
+	// as one commit before it is pushed again, are part of the publish step.
+	"recordRefusedPush":      "part of the publish step: records on the run's copy that the forge refused the push for what the change contains, with its words",
+	"rebuildPastRefusedPush": "part of the publish step: rebuilds a repaired change as one commit onto the last commit the forge accepted before it is pushed again",
 	// The words a publishing run stops on when its pull request could not be
 	// opened (publish.go): it changes nothing and decides nothing, and only says
 	// where the change is kept and that the development manager decides.
