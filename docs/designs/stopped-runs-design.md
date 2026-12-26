@@ -35,22 +35,22 @@ covers:
     - internal/orchestrator/docketsupersededruns.go
     - internal/orchestrator/forgewait.go
     - internal/orchestrator/leasewait.go
-checked_at: 56cdf07802d8c630af06b09e0b3227525e6460a1
+checked_at: f59f2314954c2814eeeebdeb9b45acfd5da151d5
 built: partly built
 parent: stopped-runs
 status: active
-revision: 11
+revision: 12
 changed:
     action: amended
     by: architect
-    at: 2026-12-26T05:12:03.998604Z
-    reason: 'yoyodyne-0i1dw: checked against main 0e6fbb50. Carries the approved change c5901fa3 (the thirty-minute AI provider window is built) and goes further: the fifteen-minute limit on waits while holding the promotion lease is built too, in leasewait.go, which this revision adds to covers. Rewritten shorter than before so the design gets smaller; the earlier write, document-7177.1, was turned back for going over the size limit.'
+    at: 2026-12-26T06:55:51.889627Z
+    reason: 'Pieces 3 and 5 are built and piece 4 is built apart from two actions, as the tracker and the code at main 56cdf078 show: slices 2 and 3 and the item that stops reading old stop lines are closed and landed, the recovery tool takes repair, rerun and the hold, and forward progress piece 7 is built. Replaces document-7180.1, which also marked pieces 1 and 6 built and narrowed piece 2; that is kept here.'
 approved:
     policy: approvals.designs
-    revision: 11
+    revision: 12
     by: harness
-    at: 2026-12-26T05:12:03.998604Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7179, for document-7179.1 under the automatic approval policy
+    at: 2026-12-26T06:55:51.889627Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7182, for document-7182.1 under the automatic approval policy
 ---
 # Stopped runs
 
@@ -300,14 +300,14 @@ Which comes first, carrying out a decision or pulling new work, is pull order, w
 
 ## Build pieces not yet built
 
-Each piece carries a test that walks its step from the stop to the checked outcome in a test home. Turning them into work items is the development manager's.
+Each piece carries a test that walks its step from the stop to the checked outcome in a test home. Turning them into work items is the development manager's. Read against the code and the tracker at main 56cdf078. The pieces keep their numbers, because other text in this design names them by number; a piece that is built says so in one line.
 
-1. **Stops outside the work at the tracker and the catch up** (yoyodyne-ifd.428.99.35): a tracker write or catch up whose retries ran out is kept out of the hold and charged nothing.
-2. **What failed, and the refusal of a third same act:** the four parts on every stop, and the refusal in step 3.
-3. **The list worked out from run records** (slice 2, yoyodyne-ifd.428.99.3), then **decisions and waits on the run record** (slice 3, yoyodyne-ifd.428.99.4), then the small item that stops reading the logs.
-4. **The remaining `run.recover` actions:** repair, rerun, giving the item back and asking the Lead Product Manager, on slices 2 and 3; the unresolved hold becomes a wait that keeps the stop listed, as piece 4 of fewer lifecycle states.
-5. **The harness's own continues** while the development manager is unavailable, as piece 7 of forward progress, on pieces 2 and 4.
-6. **The provider window of thirty minutes,** and **the limit of fifteen minutes while holding the promotion lease,** with the lease given back and the state recorded.
+1. **Stops outside the work at the tracker and the catch up** (yoyodyne-ifd.428.99.35): built.
+2. **The refusal of a third same act** on the same failure, in step 3. The four parts of what failed are on every stop already (yoyodyne-ifd.428.99.5.1), and `runstate.SameFailure` compares them; only the refusal is still to build.
+3. **The list worked out from run records** (slice 2, yoyodyne-ifd.428.99.3), **decisions and waits on the run record** (slice 3, yoyodyne-ifd.428.99.4), and the small item that stops reading the old stop lines (yoyodyne-ifd.428.99.4.4): built. The old logs are still read for the kinds of entry that keep their lines, as [the list of stopped runs](stopped-runs-list.md#retiring-the-two-logs) says.
+4. **The remaining `run.recover` actions.** Repair, rerun, and the unresolved hold recorded as a wait that keeps the stop listed are built, in `internal/runrecover/recover.go`. Giving the item back and asking the Lead Product Manager are still refused as not yet built; they are what is left of this piece.
+5. **The harness's own continues** while the development manager is unavailable: built, as piece 7 of [forward progress](forward-progress.md#build) (yoyodyne-ifd.428.99.6.1, yoyodyne-ifd.428.99.6.2).
+6. **The provider window of thirty minutes,** and **the limit of fifteen minutes while holding the promotion lease:** built.
 7. **The base commit run** after a second failure confined to untouched tests, with its warning report; then the count across runs and its dashboard entry; later, the same rule for checks on CI.
 
 ## Rejected
