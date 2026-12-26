@@ -6,22 +6,22 @@ covers:
     - internal/backend/claudecode
     - internal/backend/codex
     - internal/backend/toolcalls.go
-checked_at: 8a7b7ca0188568f1d21d82ad78fd8a87831df674
+checked_at: 02fe427230b9acc5bd1fce799ded243dfda546ca
 built: built
 parent: provider-plugins
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
-    at: 2026-12-21T01:34:59.657639Z
-    reason: The table gave the Codex architect read-only inspection like the reviewer. The Codex adapter gives an architect no reads of its clean checkout, because no Codex profile keeps reads inside one folder, and runs the turn against the repository as it always has (provider-adapters).
+    at: 2026-12-26T07:20:37.440854Z
+    reason: 'The guide said arguments are never kept and that the Claude Code adapter keeps no input but a block call''s. The code and provider-adapters keep a second thing: in a session reading a checkout, what each call read (the path opened, the search and where it looked, or the command) is kept so a ruling can cite it. Both sentences now say so.'
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-21T01:34:59.657639Z
-    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 47, for document-47.1 under the automatic approval policy
+    at: 2026-12-26T07:20:37.440854Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 102, for document-102.1 under the automatic approval policy
 ---
 # What a provider session is held to
 
@@ -506,7 +506,12 @@ another agent, keeps notes inside the session, or reaches outside the invocation
 such as scheduling a job or switching worktrees), the call it was made inside if
 any, and whether it ran, failed,
 was refused, or was started with no result seen. A call reported twice, as a
-start and a completion or as a replay, is one call. Arguments are never kept.
+start and a completion or as a replay, is one call. What a call was handed is
+never kept, with two exceptions: what a call named after one of the harness's
+blocks carried (below), and, in a session reading a checkout, what each call
+read (the file opened, the search and where it looked, or the command line), so
+that a ruling can cite what it rests on. Everywhere else arguments are not kept,
+because what a call is handed can carry anything the agent read.
 
 Each adapter also says what tool access it launched the session under:
 
@@ -576,7 +581,8 @@ test in `internal/toolcatalog` holds every grant the catalog lists to it. Each
 role's instructions list these under the heading `Blocks this role may write`,
 which opens by saying none of them is a tool to call, and each entry's heading
 names what it does and its block before the grant. The Claude Code adapter keeps what such a call was
-handed, redacted and cut at 64 KiB, and keeps no other call's input. The harness
+handed, redacted and cut at 64 KiB; the only other thing it keeps of a call's
+arguments is what a call read in a session reading a checkout. The harness
 applies nothing from the call; a write reaches it only as a block in the reply.
 In a conversation turn and in a review, the call's content is handed back to the
 role in a further turn of the same message, or a resumed turn of the reviewer's
