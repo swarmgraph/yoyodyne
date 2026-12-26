@@ -115,7 +115,24 @@ disagreement is written, and says so. A later sweep finds the same run again and
 adds nothing: the entry keeps the time the disagreement was found, so a wait or
 other decision the development manager records on it stands on every later
 sweep until it lapses or the run's record changes. Once a listed run's change
-does reach the target branch, the next sweep takes its entry off the list. The sweep only records and lists —
+does reach the target branch, the next sweep takes its entry off the list.
+
+**A listed run whose work landed another way is recorded as replaced.** Once
+the work item of a run listed this way is closed, the sweep reads the remote
+target branch for it again. If the run's own change has arrived, its entry is
+taken off the list as above. If not, the sweep looks at each later run of the
+same item, or of an item filed beneath it such as its rebuild, that is recorded
+as merged into the same branch, earliest first and at most five of them, and
+reads the branch for that run's landing commit. A later run's record is never
+taken on its word: only a commit the branch is found to carry counts. The first
+one found is written on the listed run as its replacement, naming that run, its
+item, its pull request and the commit, and the run is then no longer counted as
+merged, its entry is taken off the development manager's list, and later sweeps
+leave it alone; everything else the run's record said is kept beside it. A run
+whose dropped merge already kept it from counting as merged, but whose record
+still says its change was integrated, is treated the same way. Where no later
+change is on the branch, the run stays on the list as a lost change, and the
+sweep says why. The sweep only records and lists —
 it merges nothing, re-runs nothing, closes no pull request and spends no budget
 — and `--json` carries what it found under `merge_disagreements`. A watch
 session (`yoyo work --watch`) makes the same read once as it starts, and says on

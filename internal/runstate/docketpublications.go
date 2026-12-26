@@ -358,9 +358,10 @@ func recordedPublication(state State, now time.Time, stuckMergeAge time.Duration
 //
 // Unlike the mark on a stop, the answer goes back to no once the record says
 // the publication is finished, merged, handed back, superseded or retired,
-// except while the record keeps a merge disagreement.
+// except while the record keeps a merge disagreement that no replacement has
+// answered (MergeReplacement).
 func publicationMayBeListed(state State) bool {
-	if state.OutsideFile != nil || state.Document != nil {
+	if state.OutsideFile != nil || state.Document != nil || state.MergeReplacement != nil {
 		return false
 	}
 	return state.MergeDisagreement != nil || publicationStanding(state) != publicationFinished

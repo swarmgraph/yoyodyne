@@ -1564,6 +1564,9 @@ func printMergeDisagreements(stdout, stderr io.Writer, findings []orchestrator.M
 			fmt.Fprintf(stderr, "run %s (%s) is recorded as merged and could not be checked against its target branch: %s\n", finding.RunID, finding.WorkItemID, finding.Failure)
 		case finding.Kept != "":
 			fmt.Fprintf(stdout, "run %s (%s) is recorded as merged and was left alone: %s\n", finding.RunID, finding.WorkItemID, finding.Kept)
+		case finding.Replaced:
+			fmt.Fprintf(stdout, "run %s (%s) was recorded as merged, but pull request #%d never reached its target branch; it is now recorded as %s, is no longer counted as merged, and is taken off the development manager's list\n",
+				finding.RunID, finding.WorkItemID, finding.Number, finding.ReplacedBy)
 		case finding.Settled:
 			fmt.Fprintf(stdout, "run %s (%s) is recorded as merged and pull request #%d is now on its target branch, so it is taken off the development manager's list\n",
 				finding.RunID, finding.WorkItemID, finding.Number)

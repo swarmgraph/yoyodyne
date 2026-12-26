@@ -1990,12 +1990,13 @@ func (d MergeDisagreement) Validate() error {
 //
 // A landing through the pull request whose merge the forge dropped is not one:
 // it moved no branch, and the change is on its pull request and on no target
-// branch (MergeDropped).
+// branch (MergeDropped). Nor is a run whose work another run's change carried
+// instead (MergeReplacement).
 func (s State) RecordedAsMerged() bool {
 	if s.Integration != nil && s.Integration.ThroughPullRequest && s.MergeDropped() {
 		return false
 	}
-	return s.Retirement == nil && s.Status == StatusSucceeded && s.Integration != nil &&
+	return s.Retirement == nil && s.MergeReplacement == nil && s.Status == StatusSucceeded && s.Integration != nil &&
 		(s.PullRequest == nil || !s.PullRequest.MergeQueued)
 }
 
@@ -3062,6 +3063,9 @@ func (s *State) recordedTexts() []recordedText {
 	if s.MergeDisagreement != nil {
 		unstated("merge_disagreement.detail", "merge_disagreement.detail", &s.MergeDisagreement.Detail, MaxRecordedTextBytes)
 		unstated("merge_disagreement.forge_state", "merge_disagreement.forge_state", &s.MergeDisagreement.ForgeState, MaxRecordedTextBytes)
+	}
+	if s.MergeReplacement != nil {
+		unstated("merge_replacement.detail", "merge_replacement.detail", &s.MergeReplacement.Detail, MaxRecordedTextBytes)
 	}
 	own("failure", &s.Failure, MaxBlockerBytes, failureCutNote)
 	own("blocker", &s.Blocker, MaxBlockerBytes, blockerCutNote)
@@ -5306,6 +5310,10 @@ type State struct {
 	// run's change while the record or the forge said it had merged. It is what
 	// puts the run on the development manager's docket with an uncertain cause.
 	MergeDisagreement *MergeDisagreement `json:"merge_disagreement,omitempty"`
+	// MergeReplacement names the other run whose change carried this run's work
+	// onto the target branch, where a merge disagreement had found this run's
+	// own change missing. A run carrying one is not recorded as merged.
+	MergeReplacement *MergeReplacement `json:"merge_replacement,omitempty"`
 	// Failure is why this run ended, in the words of whoever ended it, and it is
 	// what every surface prints where it answers "why did this stop". It is
 	// written by whatever made the run terminal — the pipeline as it fails a run,
@@ -6349,6 +6357,14 @@ func (s State) Validate() error {
 		}
 		if s.Integration == nil {
 			problems = append(problems, errors.New("a recorded merge_disagreement requires the integration whose commit was looked for"))
+		}
+	}
+	if s.MergeReplacement != nil {
+		if err := s.MergeReplacement.Validate(s.RunID); err != nil {
+			problems = append(problems, err)
+		}
+		if s.MergeDisagreement == nil {
+			problems = append(problems, errors.New("a recorded merge_replacement requires the merge disagreement that found the run's own change missing"))
 		}
 	}
 	// A removal is only ever recorded with the evidence that earned it. There are

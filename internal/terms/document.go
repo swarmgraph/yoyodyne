@@ -68,6 +68,7 @@ func CheckDocument(root, documentPath, content string) ([]Problem, error) {
 		registered: registered,
 		excused:    excusedDocuments(replacements)[documentPath],
 		carried:    make(map[string]map[string]bool),
+		markdown:   true,
 	}
 	problems := vocabulary.problems(stretches)
 	compounds := newCompoundScan(accountFor(entries, replacements, ordinary, names), inventory.Unread)
