@@ -755,6 +755,77 @@ func UnpublishedWrites(conversations []Conversation) []PendingWrite {
 	return writes
 }
 
+// LandedDocument is a document as the branch it is filed on holds it, and
+// false where that branch holds no document with the identifier.
+type LandedDocument func(id string) (artifact.Artifact, bool)
+
+// StillUnpublished is the revisions UnpublishedWrites lists, less each one the
+// branch its document is filed on has already taken: a waiting revision that
+// has landed there (PendingWrite.LandedIn), and a revision handed back that a
+// revision landed since has replaced (HandedBackDocument.ReplacedIn). A
+// conversation's record can go on holding either after the branch has moved
+// on, until its own role next opens it or revises the document, so a list read
+// from the records alone names revisions nobody can answer any more.
+func StillUnpublished(conversations []Conversation, landed LandedDocument) []PendingWrite {
+	isLanded := func(id string) (artifact.Artifact, bool) {
+		if landed == nil {
+			return artifact.Artifact{}, false
+		}
+		return landed(strings.TrimSpace(id))
+	}
+	var writes []PendingWrite
+	for _, conversation := range conversations {
+		for _, write := range conversation.PendingWrites {
+			if document, ok := isLanded(write.Artifact); ok && write.LandedIn(document) {
+				continue
+			}
+			writes = append(writes, write)
+		}
+	}
+	for _, conversation := range conversations {
+		for _, back := range conversation.HandedBack {
+			if document, ok := isLanded(back.Artifact); ok && back.ReplacedIn(document) {
+				continue
+			}
+			if !slices.ContainsFunc(writes, func(w PendingWrite) bool { return w.ID == back.ID && w.Artifact == back.Artifact }) {
+				writes = append(writes, back.AsWrite())
+			}
+		}
+	}
+	return writes
+}
+
+// LandedIn reports whether the waiting revision is on the branch, given its
+// document as the branch holds it. A revision confirmed for publication carries
+// the revision number it lands as, so it has landed, or a later revision has
+// replaced it, once the branch's document has reached that number. A revision
+// not yet confirmed has not landed whatever the branch holds: it is sent on top
+// of what the branch holds when it is confirmed.
+func (w PendingWrite) LandedIn(document artifact.Artifact) bool {
+	if w.Publication == nil || strings.TrimSpace(w.Artifact) != document.ID {
+		return false
+	}
+	candidate := w.Publication.Candidate.Artifact
+	if candidate.ID != document.ID || candidate.RevisionNumber() < 0 {
+		return false
+	}
+	return document.RevisionNumber() >= candidate.RevisionNumber()
+}
+
+// ReplacedIn reports whether a revision landed on the branch since this one
+// was written, given its document as the branch holds it: the branch's latest
+// revision that said something was recorded at or after this one was written.
+// A handed-back revision did not land itself, so a revision recorded since is
+// another one, and this one can no longer land as it stands. A record that did
+// not keep when the revision was written cannot be placed, and is not replaced.
+func (h HandedBackDocument) ReplacedIn(document artifact.Artifact) bool {
+	if h.Written.IsZero() || strings.TrimSpace(h.Artifact) != document.ID {
+		return false
+	}
+	latest, ok := document.ChangedRevision()
+	return ok && !latest.At.Before(h.Written)
+}
+
 // MaxHandedBackDocuments bounds the revisions handed back a conversation keeps
 // for its role to see, and MaxHandedBackReasonBytes the reason each carries.
 // The latest are kept; the role was told of every one as it was handed back.

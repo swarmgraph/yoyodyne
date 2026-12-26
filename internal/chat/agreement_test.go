@@ -324,3 +324,47 @@ func TestTheArchitectsInstructionsOfferTheAgreementAction(t *testing.T) {
 		}
 	}
 }
+
+// A revision the list of overlaps named from this conversation's saved record is
+// still agreed with by that identifier after this conversation has settled it,
+// as it does when the revision publishes: the list was read from the record,
+// and the agreement accepts every revision the list names.
+func TestARevisionThisConversationHasSettledIsStillAgreedWithByItsIdentifier(t *testing.T) {
+	t.Parallel()
+
+	options, _ := documentOptions(t, &fakeBackend{})
+	options.Role, options.Agent = domain.RoleArchitect, string(domain.RoleArchitect)
+	store := options.Documents.(artifact.Store)
+	if _, err := store.Create(domain.RoleArchitect, artifact.Draft{ID: "agreed-design", Kind: artifact.KindDesign, Title: "A design", Directory: "docs/designs", Body: "# Design\n\nOne.\n", Reason: "first"}, fixedClock{}.Now()); err != nil {
+		t.Fatal(err)
+	}
+	identity := runstate.ConversationIdentity{Agent: string(domain.RoleArchitect), Role: domain.RoleArchitect}
+	openTestSession(t, options)
+	recorded, err := options.Store.Load(identity)
+	if err != nil {
+		t.Fatal(err)
+	}
+	recorded.PendingWrites = append(recorded.PendingWrites, agreementWaiting)
+	if err := options.Store.Save(recorded); err != nil {
+		t.Fatal(err)
+	}
+	session := openTestSession(t, options)
+	settled := false
+	for _, record := range session.writes {
+		if record.pending.ID == agreementWaiting.ID {
+			record.decided, settled = true, true
+		}
+	}
+	if !settled {
+		t.Fatalf("the session did not load %s from its record", agreementWaiting.ID)
+	}
+
+	landed, waiting, found, err := session.documentRevisions("agreed-design")
+	if err != nil || !found || landed != 1 {
+		t.Fatalf("documentRevisions() = %d, %v, %v, want one landed revision", landed, found, err)
+	}
+	name, refused := agreedRevisionName("agreed-design", AgreedRevision{ID: agreementWaiting.ID}, landed, waiting)
+	if refused != "" || name != agreementWaiting.ID {
+		t.Fatalf("agreedRevisionName() = %q, %q, want %s accepted", name, refused, agreementWaiting.ID)
+	}
+}

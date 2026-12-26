@@ -189,7 +189,13 @@ section over 64 KiB, one that needs more than four parts, or a change to its
 code over 32 KiB, is recorded as cannot tell and nothing is sent. Once the week's budget for
 document upkeep is spent no check is made. One landing makes at most 12
 checks, and the supervisor checks at most the last five landings it finds at
-one look; a provider with no lightest model makes none. While epic mode is on,
+one look; a provider with no lightest model makes none. Each landing whose
+checks are finished is written down in the record of document checks, so a
+supervisor that restarts, as it does when it moves onto a new build, carries
+on from the last landing written down and checks the landings since, up to
+the same five, before it takes new ones. A supervisor starting with nothing
+written down starts from where the target branch stands, and checks nothing
+that landed before. While epic mode is on,
 a document is checked only where it is inside an open epic, by the same test a
 document written then is held to: it answers an open epic or a member of one,
 by the work item its latest revision's reason names first, or it covers code

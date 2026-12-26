@@ -23,6 +23,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/artifact"
 	"github.com/mason-bryant/yoyodyne/internal/backend"
 	"github.com/mason-bryant/yoyodyne/internal/backlog"
 	"github.com/mason-bryant/yoyodyne/internal/beads"
@@ -205,7 +206,7 @@ func recurringTrigger(parts components, configPath string, stderr io.Writer) orc
 	// architect's and the Lead Product Manager's passes are handed the ones that
 	// overlap open work (orchestrator/documentoverlap.go).
 	if store, err := runstate.NewConversationStore(parts.stateRoot, parts.config.Product.ID); err == nil {
-		trigger.Unpublished = unpublishedDocuments{store: store}
+		trigger.Unpublished = unpublishedDocuments{store: store, landed: artifactStore(parts.repository, parts.config.Product)}
 		trigger.OpenWork = withTrackerRecords(chatTracker(parts.runner, parts.repository), parts.trackerListings, parts.trackerSlowCalls)
 	}
 	// The run records of the architect's documents that landed naming build
@@ -1959,10 +1960,19 @@ func roleEndpoint(cfg config.Config) func(domain.AgentRole, string) (readmodel.A
 }
 
 // unpublishedDocuments lists the documents every role's conversation keeps
-// waiting to be published, held for sending or not. It reads the records and
+// waiting to be published, held for sending or not, less those the repository's
+// documents show have landed or been replaced by a revision landed since
+// (runstate.StillUnpublished). It reads the records and the documents and
 // changes nothing.
 type unpublishedDocuments struct {
-	store *runstate.ConversationStore
+	store  *runstate.ConversationStore
+	landed artifactLoader
+}
+
+// artifactLoader is the part of a document store that loads the documents as
+// the repository holds them.
+type artifactLoader interface {
+	Load() (artifact.Set, error)
 }
 
 func (d unpublishedDocuments) Unpublished() ([]runstate.PendingWrite, error) {
@@ -1970,5 +1980,15 @@ func (d unpublishedDocuments) Unpublished() ([]runstate.PendingWrite, error) {
 	if err != nil {
 		return nil, err
 	}
-	return runstate.UnpublishedWrites(conversations), nil
+	if d.landed == nil {
+		return runstate.UnpublishedWrites(conversations), nil
+	}
+	// Documents that will not load leave every recorded revision listed, as it
+	// was before landed ones were left out: one listed twice is a pass's
+	// nuisance, and none listed would hide every overlap.
+	set, err := d.landed.Load()
+	if err != nil {
+		return runstate.UnpublishedWrites(conversations), nil
+	}
+	return runstate.StillUnpublished(conversations, set.Find), nil
 }

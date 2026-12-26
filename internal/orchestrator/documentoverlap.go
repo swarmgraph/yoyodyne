@@ -29,8 +29,10 @@ import (
 )
 
 // RecurringUnpublishedDocuments lists every document a role has written that is
-// not yet published, as the conversation records keep them. It is satisfied in
-// internal/cli over the conversation store.
+// not yet published, as the conversation records keep them, less those the
+// repository's documents show have landed or been replaced by a revision landed
+// since (runstate.StillUnpublished). It is satisfied in internal/cli over the
+// conversation store and the document store.
 type RecurringUnpublishedDocuments interface {
 	Unpublished() ([]runstate.PendingWrite, error)
 }
