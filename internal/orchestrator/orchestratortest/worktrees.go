@@ -129,3 +129,7 @@ func (PartialWorktreeManager) CatchUpTarget(context.Context, string) (gitworktre
 func (PartialWorktreeManager) CommitsChanging(context.Context, string, string, int) ([]string, error) {
 	return nil, errors.New("partial worktree has no history")
 }
+
+func (PartialWorktreeManager) RebuildOnto(context.Context, gitworktree.Worktree, string, string) (string, error) {
+	return "", errors.New("partial worktree cannot be rebuilt")
+}

@@ -424,6 +424,10 @@ type CheckFailure struct {
 	// every finding as its reviewer wrote it, where that review rather than a
 	// check is what failed. Output holds only the hand-back's bounded reason.
 	QueueReview *ReviewBefore `json:"queue_review,omitempty"`
+	// RefusedPush says what failed is the forge refusing the change's push for
+	// what it carries, rather than a check: Output is the forge's words, and
+	// Command names the push (runstate.PushRefusal).
+	RefusedPush bool `json:"refused_push,omitempty"`
 }
 
 // Same reports whether two check failures say the same thing. Several of the
@@ -2833,6 +2837,9 @@ func (s *State) recordedTexts() []recordedText {
 		nested("integration_stop.waiting", "integration_stop.waiting", &s.IntegrationStop.Waiting, MaxBlockerBytes)
 		nested("integration_stop.harness_refused", "integration_stop.harness_refused", &s.IntegrationStop.HarnessRefused, MaxBlockerBytes)
 	}
+	if s.PushRefusal != nil {
+		nested("push_refusal.says", "push_refusal.says", &s.PushRefusal.Says, MaxPushRefusalBytes)
+	}
 	if s.IdentityStop != nil {
 		nested("identity_stop.detail", "identity_stop.detail", &s.IdentityStop.Detail, MaxEnvironmentalDetailBytes)
 	}
@@ -4905,6 +4912,11 @@ type State struct {
 	// IdentityTakeUps records each time the harness took the run up again after
 	// such a stop. Absent is every run nothing took up.
 	IdentityTakeUps []IdentityTakeUp `json:"identity_take_ups,omitempty"`
+	// PushRefusal is the forge refusing the run's push for what the change
+	// carries, such as a secret, kept as the record of the refusal and of the
+	// repair round it became. Absent is every run whose pushes the forge did not
+	// refuse for that. See pushrefusal.go.
+	PushRefusal *PushRefusal `json:"push_refusal,omitempty"`
 	// MergeQueue is this run's approved change admitted to its target branch's
 	// merge queue rather than promoted by the run itself, for a project that
 	// integrates through a merge queue. The run ends succeeded once it is admitted,
@@ -6021,6 +6033,7 @@ func (s State) Validate() error {
 	}
 	problems = append(problems, s.validateIntegrationResume()...)
 	problems = append(problems, s.validateIdentityStop()...)
+	problems = append(problems, s.validatePushRefusal()...)
 	problems = append(problems, s.validateRecovery()...)
 	problems = append(problems, s.validateSweepContinuations()...)
 	if s.UnrecordedContinuations != nil {

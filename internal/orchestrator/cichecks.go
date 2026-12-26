@@ -118,6 +118,11 @@ func (a *activeRun) checkRound(ctx context.Context) error {
 // checkRoundChecks is checkRound's checks, before the environments' results
 // are made sure of.
 func (a *activeRun) checkRoundChecks(ctx context.Context) error {
+	// A push the forge refused for what the change carries is handed back
+	// before anything is checked (pushrefusal.go).
+	if failing, owed := a.refusedPushFailure(); owed {
+		return failing
+	}
 	if a.state.CIWait != nil {
 		return a.settleCIWait(ctx)
 	}
@@ -134,12 +139,19 @@ func (a *activeRun) checkRoundChecks(ctx context.Context) error {
 
 // pushAndWait pushes the candidate commit, records the wait with the commit,
 // the push time and the required checks, and parks the run, which gives its
-// developer slot back. A push the forge refuses holds the run for the
-// development manager with the forge's refusal, because integration would need
-// the same forge.
+// developer slot back. A push the forge refuses for what the change carries
+// goes back to the developer as a repair round (pushrefusal.go). Any other
+// refusal holds the run for the development manager with the forge's refusal,
+// because integration would need the same forge.
 func (a *activeRun) pushAndWait(ctx context.Context) error {
 	p := a.pipeline
 	ci := p.Config.Execution.CIChecks
+	// A repair of a change the forge refused for what it carried is rebuilt
+	// before it is pushed, with the same files the checks just passed on
+	// (pushrefusal.go).
+	if err := a.rebuildPastRefusedPush(ctx); err != nil {
+		return err
+	}
 	commit := strings.ToLower(strings.TrimSpace(a.state.HarnessCommit))
 	if commit == "" {
 		// An attempt that changed nothing has no commit to wait on; the reviewer
@@ -156,6 +168,13 @@ func (a *activeRun) pushAndWait(ctx context.Context) error {
 	}
 	if previous != commit {
 		if err := p.CIForge.PushBranch(ctx, publish.PushRequest{Branch: branch, Commit: commit, Previous: previous}); err != nil {
+			// A refusal for what the change carries goes back to the developer
+			// as a repair round (pushrefusal.go); any other is held as before.
+			if a.recordRefusedPush(err, commit, branch) {
+				if failing, owed := a.refusedPushFailure(); owed {
+					return failing
+				}
+			}
 			return a.blockOnRefusedPush(fmt.Errorf("push the candidate commit for the forge's checks: %w", err))
 		}
 	}
@@ -205,7 +224,8 @@ func (a *activeRun) pushAndWait(ctx context.Context) error {
 }
 
 // blockOnRefusedPush holds a run whose push, or the draft pull request that
-// carries it, the forge refused. Integration would need the same forge, so
+// carries it, the forge refused for a reason other than what the change
+// carries (pushrefusal.go hands that one back). Integration would need the same forge, so
 // nothing is gained by checking the change on this machine instead: the item is
 // blocked for the development manager with the forge's own words, the branch
 // and worktree are kept, and no repair round is spent, because the refusal is
