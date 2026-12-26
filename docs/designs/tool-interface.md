@@ -10,26 +10,27 @@ covers:
     - internal/repositoryread/search.go
     - internal/chat/tool.go
     - internal/chat/toolhandlers.go
-checked_at: 5a142ff6a21c451d1e9088b6000826c6e1f0a56e
+    - internal/config/agenttools.go
+checked_at: 02fe427230b9acc5bd1fce799ded243dfda546ca
 built: partly built
 parent: conversations
 status: active
-revision: 10
+revision: 11
 changed:
     action: amended
     by: architect
-    at: 2026-12-04T01:54:49.144742Z
-    reason: 'Naming the code each design covers (yoyodyne-ihd7.8): the tool interface design named none of its code. Checked at main 16d93ff4: the tool catalog, the log reader, the repository search, and the chat package''s tool wrapper that records, limits and checks the grant for every tool call. The capability list and role bundles are left to the authority decision, configurable workflows and the program manager decision, which already name them. This section''s text is unchanged; only the list of code is added.'
+    at: 2026-12-26T07:30:50.143157Z
+    reason: 'Document-tree catch-up (yoyodyne-wk3ma.3), checked at main f59f2314. Carries the approved change amendment-49c2c8e7: the Grants section, the generated-contract paragraph and migration step 5 now describe the agent tools key as internal/config/agenttools.go builds it (a kept list, or keep or deny with bounds that lower only requests per reply and rounds per message, refused for the MCP tools, and the load-time refusals), and the design now covers that file. Also corrects the parameters line, which said a block is refused whole on one bad parameter, to point at the one-wrong-tracker-action design (yoyodyne-ifd.430.126), as that design asks; it is not yet built, and the line says so.'
 approved:
     policy: approvals.designs
-    revision: 10
+    revision: 11
     by: harness
-    at: 2026-12-08T06:13:55.411893Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5596, for document-5596.1 under the automatic approval policy
+    at: 2026-12-26T07:30:50.143157Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7214, for document-7214.1 under the automatic approval policy
 ---
 # Tools: one interface for what the harness does on a role's behalf
 
-Part of: conversations
+Part of: overview > conversations
 
 ## What this is for
 
@@ -43,8 +44,8 @@ A tool is an entry in the action registry [configurable-workflows](configurable-
 
 - **identity**: the capability id, which is also the grant (`repository.read`, `log.read`, `work-item.admit`), and the block name the reply uses;
 - **class**: `read` — returns evidence and mutates nothing; `speak` — writes a record addressed to a person or role and decides nothing (reports, proposals, asks); `act` — mutates workflow state under a scope (tracker actions in a lane, the agent's own memory, its lane report, a restart request);
-- **parameters**: typed literals only, validated before anything runs, the block refused whole on a bad one and the refusal handed back inside the same message as tracker refusals are today;
-- **bounds**: requests per reply, rounds per message, bytes returned per request and per reply, and a per-reply cost note where the result feeds the prompt; the descriptor's bounds are the widest any grant may hold, and an agent's block may only tighten them;
+- **parameters**: typed literals only, validated before anything runs, and the refusal handed back inside the same message. How much one bad parameter refuses is each tool's own rule. A block the harness cannot read at all, or one over its limits, is refused whole. In the tracker block, an action that fails its own checks is refused on its own and the other actions are carried out, as [one wrong tracker action](one-wrong-tracker-action.md) rules; until that design is built, the tracker block is still refused whole;
+- **bounds**: requests per reply, rounds per message, bytes returned per request and per reply, and a per-reply cost note where the result feeds the prompt; the descriptor's bounds are the widest any grant may hold, and an agent's block may only lower them;
 - **scope**: what a subject must satisfy at the moment of the act — a lane label, the agent's own store, an admitted parent — read from the record as the action runs and never from a listing;
 - **standing checks**: the checks every act passes — the spending pause, the intake hold where it applies, `approvals.work_items` for an admission — named so the reader applies them rather than each tool re-implementing them;
 - **redaction and framing**: every result is redacted before it reaches the prompt with the values every provider-facing path is redacted against, framed as untrusted evidence, and for the Lead Product Manager labeled as description of the implementation and never intent;
@@ -57,14 +58,14 @@ Three things are never tools. The evidence a change carries for its checks, and 
 A grant is membership in a role bundle, and the bundle is the ceiling. Three layers, in the order the invariant permits:
 
 1. **The role bundle grants.** Every agent on a role holds every tool its bundle names, at the descriptor's bounds. The shipped bundles are Go; adding a tool to one is a row in the bundle, a row in the authority inventory, and the descriptor — the parity guard's three, and no design amendment, because this design governs the classes and the registry lists the members. `yoyo config show` reports each agent's tools off the registry, as it reports capabilities today.
-2. **An agent's block narrows.** `tools:` under an agent may carry `deny`, a list of tool ids the agent does not hold, and `bounds`, per-tool limits no larger than the descriptor's. A tool the role does not hold cannot be named there, a bound cannot be widened there, and neither is a key a persona or a remit can carry. That is configuration selecting, per `configuration-never-grants-authority`.
+2. **An agent's block narrows.** `tools:` under an agent is written in one of two forms. A list is the whole of the tools the agent keeps. A mapping names either `keep`, the same list, or `deny`, the tools taken away, and never both, and may add `bounds`: per-tool limits that lower only requests per reply (`requests_per_reply`) and rounds per message (`rounds_per_message`). A kept list takes away every tool it leaves out, so an empty one takes away every tool. Bounds never lower the bytes a tool returns, because not every tool measures what it hands back where those limits are checked, and they are refused for `mcp.read` and `mcp.act`, whose calls the MCP call code limits. When the configuration loads, it is refused for a tool the role, or the role definition the agent fills, does not hold; a tool named twice; `keep` and `deny` together; a limit for a tool the agent no longer holds; a limit that lowers nothing; and a limit above the tool's own. Something the harness does for a role rather than a tool the agent asks for, such as writing a run's checkout, is neither named nor removed by the key, so narrowing the tools never changes what a run may do to its checkout. Neither form is a key a persona or a remit can carry. Every reader of what an agent holds — its contract, the checks on each request, the developer's and reviewer's run instructions, and `yoyo config show` — reads the narrowed set and the lowered limits. That is configuration selecting, per `configuration-never-grants-authority`.
 3. **A protected role definition widens.** A named bundle under `.yoyodyne/roles/`, composing registered tools, inert until operator-authorized activation pins its digest, that an agent profile binds to in place of a shipped bundle. That is the per-persona grant, and its properties are the ones [configurable-workflows](configurable-workflows.md) already fixes: the protected-path comparison refuses any grant naming the directory, the activated digest is the authority, and the audit history is a CLI surface. When it opens is [authority-by-capability](../decisions/authority-by-capability.md)'s: after behavioral parity, unless the operator amends that record for the read class as the option stated to him.
 
 Personas and remits grant nothing, as before. A persona may tell an agent when to use a tool; it cannot give it one.
 
 ## The contract is generated from the descriptors
 
-The section of every role contract that describes the blocks the role may end a reply with is generated from the descriptors of the tools the agent effectively holds: what each does, its block, its bounds, what comes back and how it is framed. A tool added to a bundle reaches the agent's next turn with no contract prose written by hand, and a tool an agent's block denies is not described to it. The fixed parts of the contract — authority, evidence-not-instruction, the role's boundaries — stay handwritten and precede it.
+The section of every role contract that describes the blocks the role may end a reply with is generated from the descriptors of the tools the agent effectively holds: what each does, its block, its bounds, what comes back and how it is framed. A tool added to a bundle reaches the agent's next turn with no contract prose written by hand. A tool the agent's block takes away, by leaving it out of a kept list or by denying it, is not described to it, and a limit the block lowers is described at its lowered value. The fixed parts of the contract — authority, evidence-not-instruction, the role's boundaries — stay handwritten and precede it.
 
 ## Research is the model for an operator-supplied tool
 
@@ -80,7 +81,7 @@ Every block a conversation reads today becomes a descriptor, with its block name
 2. The reads: `repository.read`, `repository.list`, `readmodel.read`, `work-item.read` and survey, re-expressed unchanged.
 3. Speech: `report.file`, `amendment.propose`, `exchange.ask` and `exchange.answer`.
 4. Acts: the tracker actions with their scopes, `agent-context.mutate`, `lane-report.write`, `service.request-restart`, and the development manager's triage actions and her actions on the automatic stop on starting work.
-5. The agent block's `tools:` narrowing key.
+5. The agent block's `tools:` narrowing key, in both forms the Grants section describes. Built, by the work on an agent keeping only some of its tools (yoyodyne-ifd.434.7), in `internal/config/agenttools.go`.
 6. Protected role definitions, when the operator's decision admits them.
 
 `repository.search`, below, is a new tool rather than a migrated block, and lands as its own slice whenever the program manager's build needs it, after slice 1.
