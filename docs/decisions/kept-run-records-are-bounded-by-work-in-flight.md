@@ -8,28 +8,33 @@ covers:
     - internal/runstate/keptreading.go
     - internal/runstate/keptlogs.go
     - internal/readmodel/keptstanding.go
-checked_at: 5896456cc2d125d5963038c8bc5f075b32ba7f26
-built: partly built
+    - internal/runstate/endedsince.go
+    - internal/runstate/savedrunrecords.go
+    - internal/runstate/savedtrackerreading.go
+    - internal/beads/heldtext.go
+    - internal/doccoverage/savedanswers.go
+checked_at: f59f2314954c2814eeeebdeb9b45acfd5da151d5
+built: built
 parent: dashboard
 status: active
-revision: 4
+revision: 5
 changed:
     action: amended
     by: architect
-    at: 2026-12-23T15:44:47.096361Z
-    reason: 'The developer on the status speed piece (yoyodyne-wy1zt) reported that the document coverage reading''s one Git question per document is now most of what yoyo status costs, and that keeping those answers between calls needs a ruling. Adds rules 12 to 14: answers about two full commit ids are saved between calls, carried to a new tip only where the old tip is on its line of first parents and no new commit changed the answer''s paths, and status gives the same answer as asking Git for every document. Rules 1 to 11 are unchanged; still partly built.'
+    at: 2026-12-26T07:15:51.659567Z
+    reason: 'Document tree catch-up (yoyodyne-wk3ma.3): every rule is now built on main at f59f2314. Rules 6 to 14 were built by the status speed piece (yoyodyne-wk3ma.3''s twelve-document list, item 9; built under yoyodyne-wy1zt on December 23). Marks the decision built, adds the five files that build rules 6 to 14 to what it covers, and adds a section naming where each rule is built. No rule''s wording changes.'
 approved:
     policy: approvals.designs
-    revision: 4
+    revision: 5
     by: harness
-    at: 2026-12-23T15:44:47.096361Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6783, for document-6783.1 under the automatic approval policy
+    at: 2026-12-26T07:15:51.659567Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7208, for document-7208.1 under the automatic approval policy
 ---
 # What the dashboard keeps of run records and logs is limited by the runs still in progress, not by age or size
 
 Part of: overview > dashboard
 
-Decided on December 13, 2026 by the architect, from the reviewer's note on the fix that makes rebuilding the dashboard's status picture cheap (yoyodyne-y5ses). Read from main at commit 7f675f84 and from that fix's change at commit a1310b7c. Rule 2 was restated on December 14, 2026, when the follow-up that builds these rules (yoyodyne-evor6) was reviewed: see "How rule 2 was built" below. Rules 6 to 9, on a command that runs once, such as `yoyo status`, were added on December 23, 2026, from the developer's and the reviewer's reports on the status speed piece (yoyodyne-wy1zt), read from main at commit 22b16009. Rules 10 and 11, on the saved tracker reading in such a command, were added later the same day from the developer's second report on that piece, read from main at commit 6d0c22c5. Rules 12 to 14, on the answers the document coverage reading gets from Git, were added the same day from the developer's third report on that piece, read from main at commit 5896456c.
+Decided on December 13, 2026 by the architect, from the reviewer's note on the fix that makes rebuilding the dashboard's status picture cheap (yoyodyne-y5ses). Read from main at commit 7f675f84 and from that fix's change at commit a1310b7c. Rule 2 was restated on December 14, 2026, when the follow-up that builds these rules (yoyodyne-evor6) was reviewed: see "How rule 2 was built" below. Rules 6 to 9, on a command that runs once, such as `yoyo status`, were added on December 23, 2026, from the developer's and the reviewer's reports on the status speed piece (yoyodyne-wy1zt), read from main at commit 22b16009. Rules 10 and 11, on the saved tracker reading in such a command, were added later the same day from the developer's second report on that piece, read from main at commit 6d0c22c5. Rules 12 to 14, on the answers the document coverage reading gets from Git, were added the same day from the developer's third report on that piece, read from main at commit 5896456c. On December 26, 2026 every rule was checked against main at commit f59f2314 and found built: see "Where the rules are built" below.
 
 ## What was found
 
@@ -76,6 +81,19 @@ The follow-up also covers every other process that keeps these readings for its 
 ## How rule 2 was built
 
 Rule 2 first said an ended run is kept as only its price and the fields the picture's lists read. The follow-up (yoyodyne-evor6) keeps instead the whole record less three long text fields (`shownOf` in `internal/runstate/keptreading.go`). That reading was accepted on December 14, 2026. The three fields are most of an ended record's bytes, so what is kept still grows with the runs in progress rather than with every run the product has had. Keeping every other field means no field the picture reads can be left out by mistake, which is what rule 4 needs. Choosing only the fields the lists read would save little more and would have to be kept in step with every change to the picture.
+
+## Where the rules are built
+
+Checked against main at commit f59f2314 on December 26, 2026. Every rule is built.
+
+- Rules 1 to 4: `RecordMemo` and `shownOf` in `internal/runstate/keptreading.go`, the kept logs in `internal/runstate/keptlogs.go`, and `KeptReadings` in `internal/readmodel/keptstanding.go`, from the follow-up that builds these rules (yoyodyne-evor6).
+- Rule 5: the count of records kept whole and kept as stamps in `internal/readmodel/keptstanding.go`, written at most once an hour to the dashboard's own log.
+- Rule 6: `RunsEndedOrStartedSince` in `internal/runstate/endedsince.go`, which chooses runs through the run index by when they ended.
+- Rule 7: the saved copy of ended records in `internal/runstate/savedrunrecords.go`.
+- Rules 10 and 11: the tracker summary in `internal/runstate/savedtrackerreading.go`, with each item's long text held undecoded until a reader asks for it in `internal/beads/heldtext.go`.
+- Rules 12 to 14: the saved answers from Git in `internal/doccoverage/savedanswers.go`.
+
+Rules 6 to 14 were built by the status speed piece (yoyodyne-wy1zt) on December 23, 2026.
 
 ## Rejected
 
