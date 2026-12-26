@@ -355,9 +355,12 @@ and the other wrong, writing no document and saying so on a line beginning
 `The other is wrong:` with what is wrong in it: the contradiction then moves
 to the other document, which is marked **needs update** with that reason, and
 the first leaves the list. Each answer is added to the record of document
-checks with its reason. A contradiction moved this way is not moved back: a
-turn on the other document that answers the same leaves it standing for the
-architect. Each document is one turn of that conversation,
+checks with its reason. Two contradictions are not moved, and stay on the
+document for the architect, with the reason recorded: one already moved there
+by a turn on the other document, so the two are never sent back and forth; and
+one whose other document is a product document (the brief, the goals, the
+non-goals or the operating rules), because a contradiction is never marked on
+a product document, as the overview rule above says. Each document is one turn of that conversation,
 started in a fresh provider session, on the same cheaper model, handed the
 document whole, what was found wrong, and the change to its code. A document
 over 64 KiB is revised one section at a time: the turn is handed the part the

@@ -45,10 +45,11 @@ func (c Contradiction) Says() string {
 	return said
 }
 
-// productKinds are the kinds the product manager owns. Where the overview and
-// one of them disagree, the overview is wrong, although the product home sits
-// below it in the tree (docs/designs/documents-pass.md, decision 11).
-func productKind(kind string) bool {
+// ProductKind says kind is one the product manager owns. Where the overview
+// and one of them disagree, the overview is wrong, although the product home
+// sits below it in the tree (docs/designs/documents-pass.md, decision 11), so
+// no contradiction is ever marked on such a document.
+func ProductKind(kind string) bool {
 	switch artifact.Kind(kind) {
 	case artifact.KindBrief, artifact.KindGoals, artifact.KindNonGoals, artifact.KindRules:
 		return true
@@ -60,7 +61,7 @@ func productKind(kind string) bool {
 // needs update, upper being the one higher in the tree: the lower, unless the
 // upper is the overview and the lower a product document.
 func LowerOf(upper, lower Document) (marked, other Document) {
-	if upper.Kind == string(artifact.KindOverview) && productKind(lower.Kind) {
+	if upper.Kind == string(artifact.KindOverview) && ProductKind(lower.Kind) {
 		return upper, lower
 	}
 	return lower, upper

@@ -463,7 +463,7 @@ func (p UpkeepPass) Run(ctx context.Context) (PassResult, error) {
 			result.Waiting++
 			continue
 		}
-		written, settled, refusal, wrote, err := p.write(ctx, allowed, head, standing, finding, untrue, against, why[id], true)
+		written, settled, refusal, wrote, err := p.write(ctx, allowed, head, standing, finding, untrue, against, productDocuments(documents), why[id], true)
 		if err != nil {
 			return result, err
 		}
@@ -577,7 +577,7 @@ func (p UpkeepPass) UpdateOne(ctx context.Context, name string) (Check, error) {
 	if finding == "" {
 		finding = "yoyo document update asked for this document to be brought up to date with the code it covers"
 	}
-	check, settled, _, wrote, err := p.write(ctx, decision.Permission, head, standing, finding, latestParts(checks)[standing.Document.ID], standing.Contradictions, placed, false)
+	check, settled, _, wrote, err := p.write(ctx, decision.Permission, head, standing, finding, latestParts(checks)[standing.Document.ID], standing.Contradictions, productDocuments(documents), placed, false)
 	if err != nil {
 		return Check{}, err
 	}
@@ -612,13 +612,14 @@ func (p UpkeepPass) UpdateOne(ctx context.Context, name string) (Check, error) {
 // due as untrue, marked Writing, so no pass takes it again until its covered
 // code changes. against are the contradictions the turn is taken for, and
 // settled the line that carries its answer to them, for the caller to record
-// after check (settleContradictions).
+// after check (settleContradictions); product names the product documents no
+// contradiction is moved onto.
 //
 // A large document that cannot be revised one section at a time gets no turn:
 // the check returned is marked Writing but not Spent, says why in plain
 // words, and is for the caller to record, which leaves the document at needs
 // update and keeps the pass from trying it again until its code changes.
-func (p UpkeepPass) write(ctx context.Context, permit budget.Permission, head string, standing doccoverage.Standing, finding string, untrue *CheckedPart, against []doccoverage.Contradiction, inside maystart.Inside, scheduled bool) (check Check, settled *Check, refusal string, wrote bool, err error) {
+func (p UpkeepPass) write(ctx context.Context, permit budget.Permission, head string, standing doccoverage.Standing, finding string, untrue *CheckedPart, against []doccoverage.Contradiction, product map[string]bool, inside maystart.Inside, scheduled bool) (check Check, settled *Check, refusal string, wrote bool, err error) {
 	document := standing.Document
 	text, err := p.Git.Show(ctx, head, document.Path)
 	if err != nil {
@@ -659,17 +660,11 @@ func (p UpkeepPass) write(ctx context.Context, permit budget.Permission, head st
 		if idErr != nil {
 			return Check{}, nil, "", false, idErr
 		}
-		var left []doccoverage.Contradiction
-		settled, left = settleContradictions(settledID, document, head, check.At, against, written)
+		var left []string
+		settled, left = settleContradictions(settledID, document, head, check.At, against, product, written)
 		if len(left) > 0 {
-			// Found wrong by a turn on the other document already: it is not
-			// moved back, so the two cannot be sent to and fro between turns.
-			var others []string
-			for _, contradiction := range left {
-				others = append(others, contradiction.Upper)
-			}
 			check.Answer = doccoverage.AnswerUntrue
-			check.Reason = bound(check.Reason+"; a turn on "+strings.Join(others, ", ")+" had already found this document the wrong one, so that contradiction is not moved back and is left for the architect", maxReasonBytes)
+			check.Reason = bound(check.Reason+"; "+strings.Join(left, "; ")+", so that contradiction stays on this document and is left for the architect", maxReasonBytes)
 		}
 	}
 	return check, settled, refusal, true, nil
@@ -686,10 +681,12 @@ func (p UpkeepPass) write(ctx context.Context, permit budget.Permission, head st
 // Still true clears each contradiction: the two passages do not really
 // disagree. The other being wrong moves each to the other document, which is
 // then marked needs update with the turn's reason, and this one leaves the
-// list. A contradiction already moved here by a turn on the other document is
-// not moved back; it is returned in left and stays standing for the
-// architect.
-func settleContradictions(id string, document doccoverage.Document, head string, at time.Time, against []doccoverage.Contradiction, written Written) (settled *Check, left []doccoverage.Contradiction) {
+// list. Two are not moved, and stay standing for the architect, each said in
+// left: one already moved here by a turn on the other document, so the two
+// are never sent to and fro between turns; and one whose other document is a
+// product document (product), which the product manager owns and which no
+// contradiction is marked on (doccoverage.LowerOf).
+func settleContradictions(id string, document doccoverage.Document, head string, at time.Time, against []doccoverage.Contradiction, product map[string]bool, written Written) (settled *Check, left []string) {
 	if len(against) == 0 || written.WriteID != "" || (!written.StillTrue && !written.OtherWrong) {
 		return nil, nil
 	}
@@ -699,7 +696,11 @@ func settleContradictions(id string, document doccoverage.Document, head string,
 	for _, contradiction := range against {
 		if written.OtherWrong {
 			if contradiction.Moved != "" {
-				left = append(left, contradiction)
+				left = append(left, "a turn on "+contradiction.Upper+" had already found this document the wrong one, so it is not moved back")
+				continue
+			}
+			if product[contradiction.Upper] {
+				left = append(left, contradiction.Upper+" is a product document, which the product manager owns and which a contradiction is never moved onto")
 				continue
 			}
 			question.Found = append(question.Found, doccoverage.Contradiction{
@@ -1047,6 +1048,18 @@ func contradictionFinding(standing doccoverage.Standing) string {
 		says = append(says, contradiction.Says())
 	}
 	return "it contradicts another document in the document tree, and it is the one marked to bring into line: " + strings.Join(says, "; ")
+}
+
+// productDocuments are the ids of the product documents among documents: the
+// brief, the goals, the non-goals and the operating rules.
+func productDocuments(documents []doccoverage.Document) map[string]bool {
+	product := map[string]bool{}
+	for _, document := range documents {
+		if doccoverage.ProductKind(document.Kind) {
+			product[document.ID] = true
+		}
+	}
+	return product
 }
 
 // lastWritten is when each document's latest writing turn was taken, by
