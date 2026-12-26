@@ -6,22 +6,22 @@ supports:
     - v1-harness-design
 covers:
     - internal/artifact
-checked_at: bda0f4efca67c5143bcdb9687aab94b0040299e8
+checked_at: 175fc56fe42f69cd84cb709e0cc170ec8a6bac5d
 built: built
 parent: documents
 status: active
-revision: 21
+revision: 22
 changed:
     action: amended
     by: architect
-    at: 2026-12-25T08:15:12.868854Z
-    reason: 'Amendment d49af0ba, approved this pass: once yoyodyne-hryg lands, a revision held after three returned runs keeps what each of those runs said, and the development manager is shown all of them. Point 5 said only the last. Nothing else in the section changes.'
+    at: 2026-12-26T04:45:57.335867Z
+    reason: 'Document tree piece 1 (yoyodyne-0i1dw): the contract contradicted the documents part and the code at main 0e6fbb50. It said a covered entry is only a file or a folder (covers.go reads patterns too and ranks which entry decides), that there are ten kinds (artifact.go has eleven, with the overview), that the history folder is not built (history.go retires into it), and it gave no numbers for waiting documents (the part''s rule 6 gives them). Each is now said as the code does it; nothing else changes.'
 approved:
     policy: approvals.designs
-    revision: 21
+    revision: 22
     by: harness
-    at: 2026-12-25T08:15:12.868854Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6954, for document-6954.1 under the automatic approval policy
+    at: 2026-12-26T04:45:57.335867Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7169, for document-7169.1 under the automatic approval policy
 ---
 # The artifact contract: specification shape and identity
 
@@ -59,9 +59,9 @@ A revision that only places a document in the document tree is recorded as a pla
 
 Three header fields say what code a document describes and how much of that code exists. What they are for is in [design document upkeep](design-document-upkeep.md) and the documents pass; this contract states what is checked of them.
 
-- `covers`: a list of repository paths, each a file or a folder, a folder covering everything under it. It is given as a field of the document write action. A revision that leaves it out keeps the header's existing list, and a revision that gives an empty list removes it. A document that describes no code leaves it out and is not refused for that.
+- `covers`: a list of repository paths, each a file, a folder, or a pattern. A folder covers everything under it. A pattern is a folder followed by a file name holding `*`, and names the files directly in that folder that match it, not those in folders below it; only the file name may hold pattern characters, and a pattern that matches no file is refused when it is written. Where entries in two documents both match one file, the more specific entry decides: a file beats a pattern, a pattern beats a folder, and a deeper folder beats a shallower one (`internal/artifact/covers.go`; the documents pass, decision 14). It is given as a field of the document write action. A revision that leaves it out keeps the header's existing list, and a revision that gives an empty list removes it. A document that describes no code leaves it out and is not refused for that.
 - `checked_at`: the full id of the commit on the target branch that the document was last checked against. The run that publishes the document sets it to the target branch commit that run started from. No role types it.
-- `built`: how much of what the document describes the code does — `proposed`, `partly built` or `built`, and no other value. It is carried by designs, specifications, decisions, part descriptions and guides, and refused on the brief, goals, non-goals and rules, which state intent rather than describe code. A revision that leaves it out keeps it. A document without it is put on the list of documents due as needing review until its owner writes it. There is no value for a document that is only history: `history` is refused like any other value. Such a document is to be retired and moved to a history folder, which is not built yet (piece 4 of the documents pass).
+- `built`: how much of what the document describes the code does — `proposed`, `partly built` or `built`, and no other value. It is carried by designs, specifications, decisions, part descriptions and guides, and refused on the brief, goals, non-goals and rules, which state intent rather than describe code. A revision that leaves it out keeps it. A document without it is put on the list of documents due as needing review until its owner writes it. There is no value for a document that is only history: `history` is refused like any other value. Such a document is retired into the history folder instead, as the section on retiring below says.
 
 A person editing a header by hand may set any of these, and is held to the same check. A header is refused when its `covers` names a path that does not exist at the commit being checked, or when its `checked_at` is not a commit on the target branch. Invariants are not given these fields: their scope is read as what they cover.
 
@@ -71,9 +71,13 @@ A person editing a header by hand may set any of these, and is held to the same 
 
 Every write puts a `Part of:` line directly under the title, naming the chain of parent ids from the top of the tree down to the document's own parent, joined by ` > `. The line is the harness's, not the owner's: each write drops whatever line stood there and writes it again from the parents as they stand, and a document with no parent has none. Invariants carry no such line.
 
+### Retiring
+
+A document that has stopped applying is retired rather than revised. The harness moves its file into `docs/history`, under the folder named after its home, so a guide in a folder inside `docs/guides` moves to `docs/history/guides` and a goals document under `docs/product/goals` to `docs/history/product`. It clears the document's `covers`, `checked_at` and `parent`, and records the reason as its changed line. A retired document is never revised again, and its id still resolves, because the history folders are read with the rest of the set. A retire is refused while any Markdown file outside `docs/history` links to the document, and the refusal names each one. This is `internal/artifact/history.go`, with the linking files found by `internal/doclink`.
+
 ## Kinds
 
-The kind decides who owns a document. There are ten.
+The kind decides who owns a document. There are eleven.
 
 | Kind | Owner | What it states |
 | --- | --- | --- |
@@ -81,6 +85,7 @@ The kind decides who owns a document. There are ten.
 | `goals` | Lead Product Manager | Goals under a `Goals` heading, each supporting the brief. |
 | `non-goals` | Lead Product Manager | What a version deliberately does not do, under a `Non-goals` heading. |
 | `rules` | Lead Product Manager | Standing rules the operator gave as directives, under a `Rules` heading. |
+| `overview` | architect | The top of the document tree: what the product is, who it serves, its main goals, and each part, each linking down. |
 | `design` | architect | How what the goals ask for gets built. |
 | `specification` | architect | A normative statement a design rests on, such as this one. |
 | `decision` | architect | How something was decided, what was decided against, and what that cost. |
@@ -91,6 +96,8 @@ The kind decides who owns a document. There are ten.
 The Lead Product Manager's role key in configuration and revision logs is `product-manager`; the name a person reads is Lead Product Manager.
 
 **Rules** serve the goal that user directives are durable, discoverable, and enforceable whichever agent received them. Each rule is one top-level list entry under a heading whose whole text is `Rules`, and names the directive it came from. A rules document states no goals and is not reported for it. Every role reads it as product intent and applies it to its own work. A rules document that a message intake query names by its path, wherever the project files it, is the exception: it is read by the message reader at the commit the query run records, as [scheduled message intake](scheduled-message-intake.md) says, and is not delivered to every role as product intent. This contract names no fixed place for such a document, because the project chooses one.
+
+**The overview** is one document, filed at `docs/overview.md` with the id `overview`. An overview filed anywhere else, and a document of another kind at that file, are each refused from the set. It names no parent and covers no code. Once it exists, a new document of any other kind names a parent, and a creation that names none is refused, saying which parent its kind usually takes; the invariant aside. The overview restates the brief and the goals and adds no intent, so its revisions follow the designs approval policy, with one exception: its first real version waits for the operator's approval whatever that policy says. That first version is the write creating it, or, where the overview is still the starting page setup wrote, the first revision of that page (`internal/artifact/overview.go`; the documents pass, decision 11).
 
 **Part descriptions and guides** describe the product as built. A part description need not trace to the brief, and is held to its six sections and a size limit below its header. A guide supports nothing and is refused if it names something it supports; it names the code it covers, and a developer whose change makes one untrue corrects it in the same change.
 
@@ -105,7 +112,7 @@ An earlier revision of this contract listed a `guidance` kind for advice that st
 
    A document held until a work item closes is the one exception for links. It may link to what that item lands, so a link that leads nowhere does not refuse it: the writer is told each such link and its line in the answer to its write, while it still holds the reasoning, and a coined word still refuses it. When the hold lifts, its links are checked again against the target branch as it stands then, not the checkout it was written from. The check reads the local target branch where it holds the commit the item's change landed on, and otherwise the last copy fetched from GitHub where that holds it. Where neither does yet, the document stays held, the writer is told why, and it is checked at a later message; it is never handed back because a branch was behind. An item closed with no recorded landing is checked against the local branch as it stands. A link that still leads nowhere hands the document back to its writer naming each one and its line, gives back its place among the held documents, and opens no run, so it is not one of the three returned runs in point 5. A check that cannot be run at that point, as in a project that keeps its documents in a repository of their own, lets the document go on with a notice to the writer. Why, and what was rejected, is rule 8 of [the route for landing documents](document-landing-route.md#the-rules).
 3. **Confirmed as its kind's approval policy says.** An approval is never recorded by editing a document by hand.
-   - **The architect's documents** — design, specification, decision, part description, guide and invariant. Where the designs approval policy is automatic, the harness confirms the revision without asking the operator and records, under its own name, the policy that confirmed it. Otherwise the operator approves it with the harness's approve command, recorded against that revision.
+   - **The architect's documents** — overview, design, specification, decision, part description, guide and invariant. Where the designs approval policy is automatic, the harness confirms the revision without asking the operator and records, under its own name, the policy that confirmed it. Otherwise the operator approves it with the harness's approve command, recorded against that revision. The overview's first real version is the exception: it always waits for the operator's approval.
    - **The Lead Product Manager's documents** — brief, goals, non-goals and rules, whether she creates the document or revises it. Each is confirmed by one of three cases, and no approval setting confirms one on its own:
      - *Marked consistent with intent,* with its directing work item opening the reason. The harness confirms it without asking the operator, whatever the kind's approval setting, under the authority the operator gave her on September 26. The approval is recorded as hers, naming her and the directing item, never as the operator's, and it is refused where it would be attached to any revision other than the one she marked.
      - *Marked as a change of fundamental intent.* It always waits for the operator's approval, whatever the kind's approval setting.
@@ -119,7 +126,7 @@ An earlier revision of this contract listed a `guidance` kind for advice that st
 
    A run stopped by something outside the work, such as the machine being busy, is not a return: the same text is tried again, up to three runs in all, and if the last of those stops the same way it is held for the development manager to decide.
 6. **Held for the development manager when the target branch's copy changed before the run began.** When a run's checkout is cut from the target branch, the harness compares the document there with the copy its text was written against. If they differ, the run stops before anything is committed, the harness does not start it again on its own, and it is held for the development manager; its record names the document, the commit the text was written against, and the commit the target branch has now. She either retries it or retires it. A retry starts a fresh run of the same text and closes the earlier run's pull request; it is refused before any run starts when the target branch already carries a later confirmed revision of the same document, and the refusal names that revision and when it was confirmed. Retiring closes the run's pull request and lands nothing. Whatever the writer still has to say is a fresh revision written from the target branch's copy. Only this check holds a run in this way: a conflict found later, while the change is being landed, is a return under point 5.
-7. **Bounded while waiting.** Each document keeps one waiting revision: a newer revision of a document whose run has not started replaces the one waiting, and the writer is told which it replaced. Each conversation has a limit, set by the harness, on how many documents it has waiting to land. A document written past that limit is not refused. It is kept, counted against a second, smaller limit together with the documents held back from sending, and sent once a waiting place frees, so its writer does not write it again. Only a write past both limits is refused with the reason, and then nothing is recorded.
+7. **Bounded while waiting.** Each document keeps one waiting revision: a newer revision of a document whose run has not started replaces the one waiting, and the writer is told which it replaced. Each role keeps at most eight documents waiting to land. A document written past that limit is not refused. It is kept, counted together with the documents held back from sending against a second limit of four, and sent once a waiting place frees, so its writer does not write it again. Only a write past both limits is refused with the reason, and then nothing is recorded. A document whose run has passed its checks and the independent review and waits only in a merge queue takes no waiting place; if the queue hands it back, it counts again. A document that waits only because epic mode will not publish it takes a place from every new document except one that answers an item of an open epic. A conversation's record keeps at most sixteen waiting documents, whatever each waits on. The numbers eight and four are held in `internal/artifact`; the counting is done with the conversation's record in `internal/runstate`.
 
 This route leaves no uncommitted document in the primary checkout.
 
@@ -132,7 +139,10 @@ Enforced in code, whatever a configuration or a role's instructions say:
 - the kind list above, and the owner of each kind; a write of a kind the writer does not own is refused;
 - the short header on every write, with revision numbers that only rise and approvals that name a revision the document has had;
 - the three `built` values, and `built` only on the kinds that carry it;
+- a `covers` pattern that only the file name holds and that matches a file, and the ranking of which entry decides for a file;
 - a `parent` that names an existing document, not the document itself, and no loop; and the `Part of:` line written by the harness from the parents as they stand;
+- the one overview at its own file, a parent on every other new document once it exists, and its first real version waiting for the operator;
+- retiring into the history folder, refused while any file outside it links to the document;
 - the word and link checks, before anything is recorded, except that a link leading nowhere does not refuse a document held until a work item closes;
 - for such a held document, its links checked again against the target branch when its hold lifts, keeping it held while no copy of the branch holds the item's landing, and handing it back with no run where a link still leads nowhere;
 - for the architect's documents, confirmation by the designs approval policy, recorded under the harness with the policy that confirmed it;
