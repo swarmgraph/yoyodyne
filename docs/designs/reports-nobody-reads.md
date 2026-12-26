@@ -6,22 +6,22 @@ supports:
     - v1-goals
 covers:
     - internal/report
-checked_at: 713da83e6383a1ffc2dd120840f0a28cffa9910c
+checked_at: 7297f3ecec5722a3b9e5a17ea6561903af256c86
 built: built
 parent: reports-and-asks
 status: active
-revision: 6
+revision: 7
 changed:
     action: amended
     by: architect
-    at: 2026-12-24T22:21:22.839841Z
-    reason: 'Upkeep: Decision 3 said a report is refused only for a long message, a bad severity, or an addressee that is not a role. The code (internal/report/epiccommand.go, called from Entry.problems) also refuses a report whose epic step for the operator is malformed, names another epic, lacks one of its two fields, or is addressed to a role. Decision 3 and the reviewer test list now say so.'
+    at: 2026-12-26T06:47:51.358876Z
+    reason: 'Upkeep against main 7297f3ec: the item matching a report to one already handled (yoyodyne-ifd.430.35) landed in f86577ab (internal/report/answered.go). The design still said a report filed after a handling is always new, and its reviewer test expected that. Decision 2 gains a subsection describing the match as built, the handling line and the reviewer test are corrected, and the build pieces record it as a fourth piece, built. Nothing else changes.'
 approved:
     policy: approvals.designs
-    revision: 6
+    revision: 7
     by: harness
-    at: 2026-12-24T22:21:22.839841Z
-    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 51, for document-51.1 under the automatic approval policy
+    at: 2026-12-26T06:47:51.358876Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7203, for document-7203.1 under the automatic approval policy
 ---
 # Reports in a project no role pass reads
 
@@ -120,7 +120,8 @@ A repeat is a third kind of record, kept beside the reports and the handlings. I
 - the run, the work item, the role, the agent, and the build;
 - the severity;
 - the time;
-- the new message whole.
+- the new message whole;
+- whether the report it repeats had already been handled when the repeat was recorded, as the subsection on handled reports below says.
 
 The standing report is never edited. Its count is the number of repeat records naming it.
 
@@ -131,8 +132,20 @@ A repeat is written under the same lock as a new report. The check that the stan
 - **`yoyo reports` and `/reports`.** They show the standing report once, with a line under it such as "repeated 16 times, the latest by run <id> on <item> at 14:02 PST", in the reader's local time. `--json` carries the repeat records under the report.
 - **A role's pass.** It is shown the standing report once, with the same line.
 - **A run's closing lines.** They say the run repeated that report and give its new count, in place of saying it reported something.
-- **Handling.** A handling of the standing report covers its repeats, and nothing about a repeat needs handling of its own. A repeat filed after the handling is a new report. Matching a report to one already handled belongs to the item on that (yoyodyne-ifd.430.35), which this design does not change.
+- **Handling.** A handling of the standing report covers its repeats, and nothing about a repeat needs handling of its own. A report filed after the handling is compared with the handled reports, as the next subsection says; where it matches none of them it is a new report.
 - **The count in Decision 1.** It counts standing reports, not repeats.
+
+### A report that says again what a handled one says
+
+This was built under the item on reports repeating one already handled (yoyodyne-ifd.430.35), in internal/report/answered.go.
+
+A report a run files on a work item that matches no report still waiting is compared with the reports already handled about that item. Those are the reports filed on that item, and the reports whose handling named it, either as the item answering one of the report's requests or, where the handling mapped no request, in its reason. Only a report in the same project for the same addressee, or with both naming none, is compared, and the newest handled copy is tried first. A report filed with no work item, such as a branch review's, and a digest are compared with none.
+
+- **The same thing again.** The message is equal in plain form, or the run names a handled report that was on its list, and the severity is the same or lower. The report is kept as a repeat of the handled report, marked as recorded after the handling, and is offered to no role as new. The run's closing lines say which report it repeated and what answers it: the items the handling named, who handled it and when in the reader's local time, and the start of the handling's reason, at most 240 bytes of it. The listings count it on the handled report and say "after it was handled" in the line under it. The next developer or reviewer turn by the same role on the same item is handed the handled reports its earlier copies said again, at most five and 2 KiB, each with what answers it, and is told not to file them again.
+- **The same thing and more.** The message's plain form holds the handled one's whole and adds to it, or it is the same thing at a higher severity. The report is filed as new, naming the handled one, and every listing and the Lead Product Manager's pass show under it what the earlier handling decided, so whoever handles it reads that first.
+- **Anything else** about the item is filed as a new report.
+
+Both matches are decided by the words alone, for the reasons given under Alternatives rejected.
 
 ### Reports already filed
 
@@ -191,11 +204,12 @@ The design assumes each developer and reviewer run already prints closing lines 
 
 ## Build pieces
 
-There are three pieces, each sized for the range of 300 to 600 changed lines:
+There are four pieces, each sized for the range of 300 to 600 changed lines:
 
 1. The repeat record, plain form, the named repeat with the list handed to a run at its start, and what `yoyo reports`, `/reports`, a pass's listing and a run's closing lines show, with tests.
 2. The status line and the dashboard figures, with tests.
 3. Decision 3: the Lead Product Manager's pass shown reports no other pass reads, the line of things needing a person naming them at once where no pass reads them, what the run prints when it ends, and the refusal that keeps the fact, with tests.
+4. Matching a report to one already handled, as the subsection on handled reports in Decision 2 says, with tests. It was built under yoyodyne-ifd.430.35.
 
 Pieces 2 and 3 share the test of which pass reads an addressee's reports; whichever lands first builds it and the other uses it. None waits on another. If two of them together are expected to come under 600 lines, the development manager may keep them as one item.
 
@@ -204,7 +218,7 @@ Pieces 2 and 3 share the test of which pass reads an addressee's reports; whiche
 - A test files two reports from two runs whose messages differ only in a run identifier, a commit hash, and a number. It finds one standing report and one repeat record naming it.
 - A test files a repeat at a higher severity and finds two reports.
 - A test names a report that was not on the run's list and finds a new report, with the reason on the run's closing lines.
-- A test handles the standing report and then files a repeat, and finds a new report.
+- A test handles the standing report and then files the same message on the same work item. It finds a repeat of the handled report recorded after the handling, no new report, and the run's closing line naming what answers it. The same message filed with no work item, or on an item the handling neither was filed on nor named, is a new report. A longer message holding the handled one's whole is a new report naming the handled one.
 - A test of status with 27, 4 and 3 unhandled reports and no recurring task shows the line above. With a task enabled only for the development manager's agent, the line names the other two addressees as the ones no pass reads.
 - A test with a recurring task only for the Lead Product Manager's agent files a report for the development manager and finds it in her pass's listing, marked as addressed to a role no pass reads here.
 - A test with no recurring task files a report for the development manager and finds it named at once on the line of things needing a person, and printed whole in what the run prints when it ends and in the item's notes.
