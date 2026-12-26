@@ -3,18 +3,18 @@ id: overview
 kind: overview
 title: 'Yoyodyne: what it is, who it serves, and its parts'
 status: active
-revision: 4
+revision: 5
 changed:
     action: amended
     by: architect
-    at: 2026-12-23T19:36:07.106752Z
-    reason: The director setup guide (yoyodyne-0h8pb) asks for links to the new guide from the overview. Checking main at 75556846 also showed that the director part description names the overview as its parent, but the overview had no line linking down to it, and the goals paragraph left out the director goals. This revision adds a section linking down to the director part, names the director goals beside the other goals beyond the first version, and adds a line for the setup guide under Getting started. Nothing else changes.
+    at: 2026-12-25T22:01:12.379602Z
+    reason: 'yoyodyne-kh1qe: the independent review line said the reviewer is ''started with no tools that only reads'', which reads as if it had no tools; the code gives it tools that only read and none that write. Only that line changes.'
 approved:
     policy: approvals.designs
-    revision: 4
+    revision: 5
     by: harness
-    at: 2026-12-23T19:36:07.106752Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6817, for document-6817.1 under the automatic approval policy
+    at: 2026-12-25T22:01:12.379602Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7103, for document-7103.1 under the automatic approval policy
 ---
 # Yoyodyne
 
@@ -56,7 +56,7 @@ Each part below has a description saying how that part of the code works now, an
 
 - [Developer runs](parts/developer-runs.md) take one work item from claim to close in its own working copy: the developer writes the change, the checks run, the reviewer judges it, and the run carries out what follows.
 - [Checks](parts/checks.md) runs the lines of shell a project declares, in order and under time limits, for a run, for a landing, and regularly on the head of the target branch. Yoyo knows nothing about the project's own tools.
-- [Independent review](parts/independent-review.md) judges every change before it lands, by a reviewer started with no tools that only reads, against the intent the change serves and the goals that apply to everything.
+- [Independent review](parts/independent-review.md) judges every change before it lands, by a reviewer started with tools that only read and none that write, against the intent the change serves and the goals that apply to everything.
 - [Stopped runs](parts/stopped-runs.md) records why a run stopped at the moment it stops, waits out a dropped connection or a sleeping laptop instead of stopping, and gives the development manager what it needs to act.
 - [Provider adapters](parts/provider-adapters.md) put every call to an AI provider through one contract, whichever role makes it. This build ships adapters for Claude Code and for Codex.
 

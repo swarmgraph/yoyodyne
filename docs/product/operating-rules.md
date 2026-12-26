@@ -6,18 +6,18 @@ supports:
     - brief
 parent: brief
 status: active
-revision: 14
+revision: 15
 changed:
     action: amended
     by: product-manager
-    at: 2026-12-25T06:28:09.339013Z
-    reason: 'yoyodyne-ifd.437.64: intent: consistent. Two rules refer to the operator as ''he'', ''him'' and ''his''; they now say ''they'', ''them'' and ''their'', as the built-in instructions are being changed to. No rule''s meaning changes and no goal is added, removed or changed, so the goals admit and refuse exactly the work they did before.'
+    at: 2026-12-25T22:19:22.479491Z
+    reason: 'yoyodyne-ifd.434.31: intent: consistent. Carries the approved change amendment-0a41eaa95b86ca5171825ad93b5ab96d. The rule that the product''s parts move onto a new build together now says that together means within the time the supervisor allows for the move, while the scheduler finishes what it is running. No rule''s intent changes and no goal is added, removed or changed, so the goals admit and refuse exactly the work they did before.'
     intent: consistent
 approved:
-    revision: 14
+    revision: 15
     by: product-manager
-    at: 2026-12-25T06:28:09.339013Z
-    reason: yoyodyne-ifd.437.64 - approved by the Lead Product Manager, who recorded this amendment as consistent with intent; a change consistent with the goals is hers to approve under the operator's ruling of 2026-09-26, so he was not asked
+    at: 2026-12-25T22:19:22.479491Z
+    reason: yoyodyne-ifd.434.31 - approved by the Lead Product Manager, who recorded this amendment as consistent with intent; a change consistent with the goals is hers to approve under the operator's ruling of 2026-09-26, so he was not asked
 ---
 # Operating rules
 
@@ -39,7 +39,7 @@ Lead Product Manager.
 - When the operator asks for another priority 0 feature while one they asked for is still unfinished, the Lead Product Manager asks them whether to lower the first before admitting the second at priority 0. (the operator, 2026-11-15, recorded on yoyodyne-q2l)
 - A work item targets about 300 to 600 changed lines, counting code and its tests together, lines added plus lines deleted. A piece expected under about 150 lines is combined with a neighbour that touches the same code, and anything expected over about 1,200 lines is split. The Lead Product Manager sizes the work she admits to this range, the development manager sizes the pieces she splits, and the architect sizes the build pieces she names; work already in flight is not split again. (the operator, 2026-11-22, recorded on yoyodyne-ifd.437.86)
 - A run is never killed for a flaky network or a sleeping laptop: a transport that drops or a machine that sleeps is waited out, and only a person or a bound on the work itself ends a run. (fb5a74a9)
-- Slack, the dashboard, the scheduler, and maintenance are parts of one product: started, stopped, restarted, and moved onto a new build together, by the product and not by a person. (6de828a8)
+- Slack, the dashboard, the scheduler, and maintenance are parts of one product: started, stopped, restarted, and moved onto a new build together, by the product and not by a person. Together means within the time the supervisor allows for the move: the dashboard and Slack may move first, and the scheduler follows once it has finished what it is running, inside that time. (6de828a8; clarified on yoyodyne-ifd.434.31)
 - Developer seats are tagged, and a seat may be dedicated to one kind of work, named by the labels it prefers. Such a seat takes ready work of its own kind, carrying any of its labels, first, ahead of priority 0 work carrying none of them, with no exception after a wait. When its own kind of work has nothing ready, it takes the ordinary order, so it never sits idle while other ready work waits; a priority 0 item that no seat's labels cover therefore starts when some seat has none of its own work ready. When a ready priority 0 item is not moving and the Lead Product Manager thinks it should, she tells the operator, in her reply to them or their assistant and in her recurring pass's account, naming the item, how long it has waited, and why it should move. (a43f7677, d83b6391; the Lead Product Manager, 2026-10-28, on the operator's direction that day, recorded on yoyodyne-ifd.428.130; the operator, 2026-11-21, recorded on yoyodyne-ifd.428.189, replacing the one-hour exception the architect's ruling proposed; the dedicated reliability seat was ended by the operator on 2026-11-22; merged from three rules on yoyodyne-kkf3)
 - Work on a change a run has already written and kept, such as a decided repair or continuation, or a merge being tried again, is taken first by any freed developer seat, any dedicated seat included, ahead of fresh work of any priority. (the operator, 2026-10-25, recorded on yoyodyne-ifd.428.126.2.1)
 - When the intake brake trips, it summons the development manager to decide, never the operator; the operator is told and may release it. (789c052c)
