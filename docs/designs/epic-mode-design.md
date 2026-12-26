@@ -13,22 +13,22 @@ covers:
     - internal/epiccheck
     - internal/epicwake
     - internal/epiccost
-checked_at: 4a94b9fc33c7979a152b0f4f811a79a53115bd65
+checked_at: d460ffcc71d4151053fc242778f135a56d64a6d8
 built: partly built
 parent: epic-mode
 status: active
-revision: 8
+revision: 9
 changed:
     action: amended
     by: architect
-    at: 2026-12-24T19:01:15.666583Z
-    reason: The change for retired correcting pieces (yoyodyne-aept1, approved at d1561f15, in the merge queue) lets the development manager write a new correcting piece in place of one closed before it joined, keeping the closed one in the correction's closed list. Section 6 still says any second piece is refused. Held until that change lands, so the design never says more than main does. Raised by the reviewer's report 384b9932.
+    at: 2026-12-26T02:39:47.224412Z
+    reason: 'Rules the developer''s report on the restart test correction for stopped-run recovery (yoyodyne-ifd.428.99.44): the check of the whole epic kept only failing tests'' names, so its corrections started by reproducing the failure. It now keeps each failing test''s output as the scheduled check of the target branch does, and the owed correction names where. Checked against internal/cli/epiccheck.go at d460ffcc, whose checkout for the epic check sets no output directory.'
 approved:
     policy: approvals.designs
-    revision: 8
+    revision: 9
     by: harness
-    at: 2026-12-24T19:01:15.666583Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6863, for document-6863.1 under the automatic approval policy
+    at: 2026-12-26T02:39:47.224412Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7157, for document-7157.1 under the automatic approval policy
 ---
 # Epic mode
 
@@ -259,13 +259,15 @@ For each thing the description asks it answers met, with where it looked; taken 
 
 **Check results for the commit it reads.** The session never starts without them. Results of the configured checks, run whole on that commit with the digest of the check set, are taken from a merge queue candidate that landed as it or the scheduled check of the target branch. Any missing are run whole on that commit in a checkout of their own, under the usual limits. A failure is given as it is and starts no repair. A check the machine ended is run once more; ended again or unable to start, the session is told and what rests on it is cannot be told.
 
+**What is kept of a failing test.** A failing check is kept with the end of each failing test's output, not only the test's name, under the same limits and the same masking of secrets as the scheduled check of the target branch (`internal/maincheck/output.go`). A check the harness runs itself for the epic keeps that output in a directory of the epic check's own under the product's state, as the scheduled check keeps its own. A result taken from a merge queue candidate or from the scheduled check carries the output that check kept, or says none was kept. The session is given the output beside each failing test, and where a correction is owed for a check that failed, the progress entry names the file the output is kept in, so the piece written for the correction starts from the failure message rather than from reproducing it. Before this, the check kept only the failing tests' names, and the correction for the restart test of stopped-run recovery (yoyodyne-ifd.428.99.44) had to rebuild its failure by running it again. Building this is about 200 to 300 changed lines with its tests.
+
 **An environment's test, such as the browser test.** For each environment whose test passed in any of the epic's runs (a member's, a removed item's, or a child of either) where no such pass counts for the commit read, because something its test covers changed, the harness runs its install steps and test on that commit, one such test at a time on the machine, at most once per commit. One no run of the epic passed is not run.
 
 Running checks is part of the check: reserved before it starts, looked up after a restart, charged to the epic, and made past its budget.
 
 **How a correcting piece names its check.** On not met, the harness writes in the progress entry that one correction is owed for that check, naming what is missing. On cannot be told with no step reserved for a person, it files a report to the Lead Product Manager, its identifier written first; her recorded handling is the answer. A handling naming the operator for a reason on his list makes the epic wait on him; any other owes one correction naming her reason. The development manager writes the piece naming the epic as parent and the check in an optional field. It is refused where no correction is owed, or where a piece is already written for the correction, with one exception: where that earlier piece was closed, or is no longer in the tracker, before it joined the epic, the new piece is written in its place. The earlier piece is then kept in the correction's list of closed pieces, oldest first, and a piece on that list is refused if it is written for the same correction again. The harness asks the tracker whether the earlier piece was closed before it decides, and makes the replacement only in place of that same piece. The harness writes the piece's identifier into the owed correction, then a note of one fixed form on the item; after a replacement the note is owed on the new piece. Only an owed correction naming the piece makes it a correction; a note alone makes nothing join. A piece correcting a review comment (section 7) is written and replaced the same way.
 
-Refusing every second piece was rejected: once the only piece written for a correction was retired before it joined, nothing could ever settle that correction, and it woke the Lead Product Manager every hour (yoyodyne-aept1). Reopening the retired piece was rejected too, because it was retired for a reason the Lead Product Manager recorded, and undoing that is hers rather than the harness's.
+Refusing every second piece was rejected: once the only piece written for a correction was retired before it joined, nothing could ever settle that correction, and it woke the Lead Product Manager every hour (yoyodyne-aept1). Reopening the retired piece was rejected too, because it was retired for a reason the Lead Product Manager recorded, and undoing that is hers rather than the harness's. Keeping only the failing tests' names was rejected because a correction then starts by reproducing a failure the check already saw.
 
 ## 7. Review comments and questions about scope: piece 11
 
