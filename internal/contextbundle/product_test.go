@@ -2252,3 +2252,23 @@ func TestADocketWaitOnClosedWorkIsListedAsNeedingHerDecision(t *testing.T) {
 		t.Fatalf("docket says the open item closed:\n%s", window.Text)
 	}
 }
+
+// The opening listing says each item's relevant goals as the tracker read gave
+// them, and "none recorded" only for an item that carries none.
+func TestTheOpeningListingShowsRecordedRelevantGoals(t *testing.T) {
+	t.Parallel()
+
+	recorded := []string{"Maintain a traceable chain.", "Use ordinary words."}
+	rendered := renderWorkItems([]beads.WorkItem{
+		{ID: "yoyodyne-recorded", Title: "Rename the goal", Status: "open", Priority: 2, IssueType: "task", RelevantGoals: recorded},
+		{ID: "yoyodyne-none", Title: "Older work", Status: "open", Priority: 2, IssueType: "task"},
+	}, "")
+	for _, want := range []string{
+		"- yoyodyne-recorded [open, p2, task] Rename the goal\n    relevant goals: Maintain a traceable chain.; Use ordinary words.\n",
+		"- yoyodyne-none [open, p2, task] Older work\n    relevant goals: none recorded\n",
+	} {
+		if !strings.Contains(rendered, want) {
+			t.Fatalf("listing omitted %q:\n%s", want, rendered)
+		}
+	}
+}
