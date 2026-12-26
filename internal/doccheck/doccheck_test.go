@@ -159,12 +159,18 @@ func TestDocumentsOnlyOwnRevisionsAndOversizedChangesSpendNothing(t *testing.T) 
 	}
 	// The queue design's own revision is not checked against it; the other
 	// design covering the same code is, and its oversized change is not sent.
-	ownRevision := repo.commit(map[string]string{"docs/designs/queue.md": "# The queue, again\n", "internal/queue/order.go": strings.Repeat("x", MaxChangeBytes) + "\n"})
+	// Five files of 40 KiB each are five parts of the change, more than one
+	// check may take.
+	files := map[string]string{"docs/designs/queue.md": "# The queue, again\n"}
+	for index := 0; index < MaxChangeParts+1; index++ {
+		files[fmt.Sprintf("internal/queue/file%d.go", index)] = strings.Repeat("x\n", 20<<10)
+	}
+	ownRevision := repo.commit(files)
 	checks, err := c.CheckLanding(context.Background(), ownRevision)
 	if err != nil {
 		t.Fatalf("CheckLanding() error = %v", err)
 	}
-	if len(checks) != 1 || checks[0].DocumentID != "big" || checks[0].Answer != doccoverage.AnswerCannotTell || checks[0].Spent || !strings.Contains(checks[0].Reason, "nothing was sent") {
+	if len(checks) != 1 || checks[0].DocumentID != "big" || checks[0].Answer != doccoverage.AnswerCannotTell || checks[0].Spent || !strings.Contains(checks[0].Reason, "5 parts of at most 64 KiB, more than the 4 one check may take, so nothing was sent") {
 		t.Fatalf("checks = %+v", checks)
 	}
 	if len(ask.asked) != 0 {

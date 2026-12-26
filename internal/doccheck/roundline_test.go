@@ -2,6 +2,7 @@ package doccheck
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -17,8 +18,14 @@ func TestARoundOfChecksRecordsWhatItCheckedAndLeftOver(t *testing.T) {
 
 	count := MaxChecksPerRound + 3
 	repo, head, documents := manyBehind(t, count)
-	// A second landing changes d00's code by more than a check is sent.
-	second := repo.commit(map[string]string{"internal/d00/code.go": strings.Repeat("a long line of changed code\n", 2000)})
+	// A second landing changes d00's code by more than a check is sent: five
+	// files of 40 KiB each are five parts of the change, more than one check
+	// may take.
+	files := map[string]string{}
+	for index := 0; index < MaxChangeParts+1; index++ {
+		files[fmt.Sprintf("internal/d00/file%d.go", index)] = strings.Repeat("x\n", 20<<10)
+	}
+	second := repo.commit(files)
 	ask := &asker{reply: `{"answer": "still true", "why": "fine"}`}
 	c := checker(t, repo, ask, documents)
 
