@@ -1,7 +1,7 @@
 ---
 id: why-work-is-not-starting
 kind: guide
-title: 'Why work is not starting'
+title: Why work is not starting
 covers:
     - internal/beads/schedulingwait.go
     - internal/readmodel/schedulingwait.go
@@ -13,16 +13,22 @@ covers:
     - internal/orchestrator/leftoverassignees.go
     - internal/runstate/assigneecleanup.go
     - internal/orchestrator/conversationlanding.go
-checked_at: e3ab752f0038cb66bd284d3462c44e74e8fced1e
+checked_at: 56cdf07802d8c630af06b09e0b3227525e6460a1
 built: built
 parent: status-and-factory-health
 status: active
-revision: 1
+revision: 2
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-13T23:00:00Z
-    reason: "moved out of docs/operations.md into the guides folder, a piece of splitting the operations guide by reader; the sections 'Reading why the scheduler has not started an item' and 'When nothing happened at all' are moved as they were, with only their relative links fixed for the new folder, and this opening paragraph added."
+    at: 2026-12-26T05:01:11.28695Z
+    reason: 'The guide quoted the no-watch-session line without ", so nothing pulls the queue" and without the closing "and no process holds the product''s watch now"; the code (internal/readmodel/stall.go) now writes both. Only that quote changed, plus three words the register refuses: usage window, wedged, cadence.'
+approved:
+    policy: approvals.designs
+    revision: 2
+    by: harness
+    at: 2026-12-26T05:01:11.28695Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 72, for document-72.1 under the automatic approval policy
 ---
 # Why work is not starting
 
@@ -110,7 +116,7 @@ that work is where a problem shows. The JSON reading carries the same items as
 Under the four lines, `yoyo status` reads back every stretch in which this
 product went quiet: nothing started at all, while the tracker reported work
 ready, and no hold, no full machine, no still-moving run, no provider usage
-window and no move onto a new build within its limit accounted for it.
+limit still waiting to reset and no move onto a new build within its limit accounted for it.
 
 Work the tracker reports ready counts only where a developer run could be
 started for it: not work a conversation carries, not parked work, and, while
@@ -127,13 +133,14 @@ nothing started on this product for 7h30m0s from 2026-08-31 23:05 PDT, with 3 it
 The second line is the one to act on. A stall cannot say why it happened —
 it is precisely the absence of anything having been written down — so what is
 recorded beside it is the last thing the watch log holds, and that is what tells a
-scheduler that died from one that is wedged: a session whose last word was
+scheduler that died from one that is stuck: a session whose last word was
 `stopped` wants starting, and one still claiming to be `watching` wants killing
 first. The stall check `yoyo reconcile` takes, and the one a watching session
 takes of itself, read which session is still running from the product's watch
 lock, as `yoyo status` does: a session that died without writing its stop is
-recorded as `no watch session is running; the last one, watch-…, last wrote at
-… and never recorded stopping`, or, where another session replaced it, the
+recorded as `no watch session is running, so nothing pulls the queue; the last
+one, watch-…, last wrote at … and never recorded stopping, and no process holds
+the product's watch now`, or, where another session replaced it, the
 session holding the lock is the one named. The diagnosis of a missed recurring
 pass reads the lock the same way, so a pass the dead session took and never
 finished is not named as one that may have held the missed pass.
@@ -258,8 +265,8 @@ it. That was once the other way round, and it meant the products least able to n
 harness were the ones with no stall history at all.
 
 How promptly a stall is noticed is `--stall-after` — ten minutes by default, and
-the same flag on both commands — and, for the sweep, the cadence of whatever runs
-it. The product's supervisor runs it on its
+the same flag on both commands — and, for the sweep, how often whatever runs
+it repeats. The product's supervisor runs it on its
 [maintenance pass](supervisor-passes.md#the-supervisors-maintenance-pass), every
 `services.maintenance.every`; a product with that part off, or with no
 supervisor running, schedules `yoyo reconcile` itself. A machine
