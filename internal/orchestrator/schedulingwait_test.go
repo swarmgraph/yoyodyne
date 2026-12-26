@@ -2,6 +2,7 @@ package orchestrator
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -155,5 +156,70 @@ func TestAnItemWaitingOnClaimedWorkKeepsWhatItWaitsOn(t *testing.T) {
 	}
 	if kept["yoyodyne-lone"] != "the tracker does not report it as ready to pull" {
 		t.Fatalf("kept = %q, want the queue's own words for an item nothing explains", kept["yoyodyne-lone"])
+	}
+}
+
+// reasonReads is a tracker that counts how a held decision's reason is read.
+type reasonReads struct {
+	items  map[string]beads.WorkItem
+	shown  []string
+	listed [][]string
+}
+
+func (r *reasonReads) Show(_ context.Context, id string) (beads.WorkItem, error) {
+	r.shown = append(r.shown, id)
+	if item, found := r.items[id]; found {
+		return item, nil
+	}
+	return beads.WorkItem{}, fmt.Errorf("no issue found matching %q", id)
+}
+
+// reasonShowOnly reads the reason's words with Show alone, as a tracker that cannot
+// read several items at once does.
+type reasonShowOnly struct{ reads *reasonReads }
+
+func (s reasonShowOnly) Show(ctx context.Context, id string) (beads.WorkItem, error) {
+	return s.reads.Show(ctx, id)
+}
+
+func (r *reasonReads) ItemsAsListed(_ context.Context, ids []string) (map[string]beads.WorkItem, error) {
+	r.listed = append(r.listed, append([]string(nil), ids...))
+	read := make(map[string]beads.WorkItem)
+	for _, id := range ids {
+		if item, found := r.items[id]; found {
+			read[id] = item
+		}
+	}
+	return read, nil
+}
+
+func TestAHeldDecisionsReasonIsReadInOneListingWithEachWordOnce(t *testing.T) {
+	t.Parallel()
+
+	reads := &reasonReads{items: map[string]beads.WorkItem{"yoyodyne-zr90": {ID: "yoyodyne-zr90", Title: "Split the agents guide"}}}
+	reason := "yoyodyne-zr90's record counts 1 re-run(s) decided and 1 already claimed for run-507bdb0b, so this re-run of yoyodyne-zr90 has nothing left"
+	got := carryOutWaitReason(context.Background(), reads, reason)
+	want := "Split the agents guide (yoyodyne-zr90)'s record counts 1 re-run(s) decided and 1 already claimed for run-507bdb0b, so this re-run of Split the agents guide (yoyodyne-zr90) has nothing left"
+	if got != want {
+		t.Fatalf("reason = %q, want %q", got, want)
+	}
+	if len(reads.shown) != 0 {
+		t.Fatalf("shown = %q, want every word read in the one listing", reads.shown)
+	}
+	if len(reads.listed) != 1 || strings.Join(reads.listed[0], ",") != "yoyodyne-zr90,re-run" {
+		t.Fatalf("listed = %q, want one listing naming each word once and no run", reads.listed)
+	}
+}
+
+func TestAHeldDecisionsReasonIsShownOnceAWordWhereTheTrackerCannotList(t *testing.T) {
+	t.Parallel()
+
+	reads := &reasonReads{items: map[string]beads.WorkItem{"yoyodyne-zr90": {ID: "yoyodyne-zr90", Title: "Split the agents guide"}}}
+	got := carryOutWaitReason(context.Background(), reasonShowOnly{reads}, "1 re-run(s) of yoyodyne-zr90; this re-run of yoyodyne-zr90")
+	if want := "1 re-run(s) of Split the agents guide (yoyodyne-zr90); this re-run of Split the agents guide (yoyodyne-zr90)"; got != want {
+		t.Fatalf("reason = %q, want %q", got, want)
+	}
+	if strings.Join(reads.shown, ",") != "re-run,yoyodyne-zr90" {
+		t.Fatalf("shown = %q, want each word shown once", reads.shown)
 	}
 }

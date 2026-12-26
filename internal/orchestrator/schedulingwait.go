@@ -138,22 +138,56 @@ func acceptSchedulingWait(ctx context.Context, tracker any, id string, now time.
 	return recordSchedulingWait(ctx, tracker, id, "", "", now)
 }
 
+// carryOutWaitReason is a held decision's reason with each item it names given
+// its title (schedulingWaitReason). Every word with a hyphen may be an item, and
+// most are not: a reason such as "counts 1 re-run(s) … this re-run" names none.
+// So each word is asked about once, and all of them in one listing where the
+// tracker can read several items at once (listedItems), which answers a word it
+// holds no item under by leaving it out. Read with a show of each word, every
+// held decision cost the store one call per hyphenated word, repeats included,
+// on every pull
+// (docs/history/diagnoses/yoyodyne-ifd-428-126-4-44-slow-listings-whole-hour.md).
 func carryOutWaitReason(ctx context.Context, tracker interface {
 	Show(context.Context, string) (beads.WorkItem, error)
 }, reason string) string {
 	if tracker == nil {
 		return reason
 	}
-	items := make(map[string]beads.WorkItem)
+	var ids []string
+	seen := make(map[string]bool)
 	for _, id := range schedulingReasonIDs.FindAllString(reason, -1) {
-		if !strings.Contains(id, "-") || strings.HasPrefix(id, "run-") {
+		if seen[id] || !strings.Contains(id, "-") || strings.HasPrefix(id, "run-") || !beads.ValidIssueID(id) {
 			continue
 		}
+		seen[id] = true
+		ids = append(ids, id)
+	}
+	if len(ids) == 0 {
+		return reason
+	}
+	items := make(map[string]beads.WorkItem, len(ids))
+	if many, batched := tracker.(listedItems); batched {
+		if read, err := many.ItemsAsListed(ctx, ids); err == nil {
+			for _, id := range ids {
+				if item, found := read[id]; found && item.ID == id {
+					items[id] = item
+				}
+			}
+		}
+		return schedulingWaitReason(reason, items)
+	}
+	for _, id := range ids {
 		if item, err := tracker.Show(ctx, id); err == nil && item.ID == id {
 			items[id] = item
 		}
 	}
 	return schedulingWaitReason(reason, items)
+}
+
+// listedItems reads several work items in one call, leaving out an id it holds
+// no item under. The tracker client satisfies it (beads.Client.ItemsAsListed).
+type listedItems interface {
+	ItemsAsListed(ctx context.Context, ids []string) (map[string]beads.WorkItem, error)
 }
 
 // A failed reporting write never stops accepted execution. The run keeps the
