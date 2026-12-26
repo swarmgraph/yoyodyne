@@ -133,7 +133,11 @@ writes a revision, and is described with the scheduled pass below):
   in one, and no work item in an open epic touches the code it covers) and how
   it is released: you run
   `yoyo document update <name>`, or an epic covering its code is named or
-  extended. A held document stays on the list and the scheduled pass does not
+  extended. A held document whose header names no covered code is not offered
+  an epic, since no epic can touch code it does not have: it is released when
+  you run `yoyo document update <name>`, or when its owner, writing it from
+  their own conversation, names an open epic or a work item in one among what
+  it answers. A held document stays on the list and the scheduled pass does not
   settle it until then; the list closes by counting how many can be worked now
   and how many are held.
 

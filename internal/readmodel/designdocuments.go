@@ -307,7 +307,7 @@ func ReadDesignDocuments(ctx context.Context, sources DesignDocumentSources) (De
 				reading.WorkableNow++
 			} else {
 				reading.WaitingForEpics++
-				document.HeldSays = doccoverage.HeldSays(document.ID)
+				document.HeldSays = doccoverage.HeldSays(document.ID, standing.Document.Covers)
 			}
 		}
 		reading.Documents = append(reading.Documents, document)

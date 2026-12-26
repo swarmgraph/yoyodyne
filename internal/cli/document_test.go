@@ -8,7 +8,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
 	"github.com/mason-bryant/yoyodyne/internal/maystart"
 )
 
@@ -176,5 +178,61 @@ func TestDocumentDueLabelsADocumentOutsideEveryOpenEpicHeld(t *testing.T) {
 	}
 	if got := stdout.String(); strings.Count(got, `"held_reason":"held because no open epic covers it`) != 1 {
 		t.Fatalf("the JSON listing does not give the held document its reason once:\n%s", got)
+	}
+	if strings.Contains(said, "covers no code") {
+		t.Fatalf("due says a document covering code covers none:\n%s", said)
+	}
+}
+
+// A held document whose header names no covered code cannot be released by
+// naming or extending an epic, since it has no code for one to touch, so
+// `yoyo document due` does not offer that and says what does release it: a
+// write from its owner's conversation that names an open epic or a work item
+// in one among what it answers.
+func TestDocumentDueTellsAHeldDocumentCoveringNoCodeWhatReleasesIt(t *testing.T) {
+	t.Parallel()
+
+	configPath := writeConfig(t, withOwnProduct(validConfig, "held-no-code"))
+	project := filepath.Dir(configPath)
+	gitIn(t, project, "init", "-q", "-b", "main")
+	writeArtifact(t, project, "docs/designs/notes.md",
+		strings.Replace(artifactDocument("notes", "design", "How notes work", nil), "status: ", "built: partly built\nstatus: ", 1)+"\nProse.\n")
+	gitIn(t, project, "add", "-A")
+	gitIn(t, project, "commit", "-q", "-m", "design")
+	head := gitIn(t, project, "rev-parse", "HEAD")
+
+	loaded, err := loadDocumentMap(configPath)
+	if err != nil {
+		t.Fatalf("loadDocumentMap() error = %v", err)
+	}
+	if loaded.checks == nil {
+		loaded.checks = map[string]doccoverage.CheckResult{}
+	}
+	loaded.checks["notes"] = doccoverage.CheckResult{Commit: head, At: time.Now(), Answer: doccoverage.AnswerUntrue, Reason: "the notes moved"}
+	scope := maystart.Scope{On: true, Epics: []maystart.ScopeEpic{{ID: "yoyodyne-epic"}}}
+	var stdout, stderr bytes.Buffer
+	if code := listDocumentsDue(context.Background(), loaded, scope, "", false, &stdout, &stderr); code != 0 {
+		t.Fatalf("listDocumentsDue() = %d, stderr = %q", code, stderr.String())
+	}
+	said := stdout.String()
+	for _, want := range []string{
+		"notes: needs update",
+		"held until epic mode ends",
+		"released when the operator runs `yoyo document update notes`, or when its owner, writing it from their own conversation, names an open epic or a work item in one among what it answers; it covers no code, so naming or extending an epic does not release it",
+		"each is released when the operator runs `yoyo document update <name>` for it, or when its owner, writing it from their own conversation, names an open epic",
+	} {
+		if !strings.Contains(said, want) {
+			t.Fatalf("due does not say %q:\n%s", want, said)
+		}
+	}
+	if strings.Contains(said, "an epic covering its code is named or extended") {
+		t.Fatalf("due offers extending an epic to a document that covers no code:\n%s", said)
+	}
+	stdout.Reset()
+	if code := listDocumentsDue(context.Background(), loaded, scope, "", true, &stdout, &stderr); code != 0 {
+		t.Fatalf("listDocumentsDue(json) = %d, stderr = %q", code, stderr.String())
+	}
+	if got := stdout.String(); strings.Contains(got, "an epic covering its code") || !strings.Contains(got, "it covers no code") {
+		t.Fatalf("the JSON listing offers extending an epic to a document that covers no code:\n%s", got)
 	}
 }
