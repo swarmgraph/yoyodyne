@@ -567,6 +567,12 @@ func redeployCutOff(cause error) string {
 	return oneline.Fold(strings.Join(cut, "; "), runstate.MaxRedeployCutOffBytes/2)
 }
 
+// stoppedCheckCommandBytes bounds each command the record of a stop at a run's
+// checks names (runstate.RedeployStopChecks): a command is kept on one line and
+// cut to this many bytes, and whatever compares a configured check with the
+// record folds the check the same way first.
+const stoppedCheckCommandBytes = 512
+
 // stoppedChecks is what a stop at a run's checks did to them: the check the
 // session let finish, where it waited for one, and, from the stage's results,
 // a check the stop cut short and each that said it could not run. Every other
@@ -577,9 +583,9 @@ func stoppedChecks(drained RedeployDrain, results []checks.Result) *runstate.Red
 		switch {
 		case result.Passed:
 		case result.CouldNotRun != "":
-			stopped.CouldNotRun = append(stopped.CouldNotRun, oneline.Fold(result.Command, 512))
+			stopped.CouldNotRun = append(stopped.CouldNotRun, oneline.Fold(result.Command, stoppedCheckCommandBytes))
 		case result.StoppedByCaller && !result.NotLaunched:
-			stopped.CutShort = oneline.Fold(result.Command, 512)
+			stopped.CutShort = oneline.Fold(result.Command, stoppedCheckCommandBytes)
 		}
 	}
 	return stopped
