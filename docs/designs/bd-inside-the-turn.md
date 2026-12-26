@@ -8,22 +8,26 @@ covers:
     - internal/beads/turns.go
     - internal/beads/trackerserver.go
     - internal/execution/environment.go
-checked_at: d161436b9ff58cdc4f50f8d9cc3756e30310aaa7
-built: proposed
+    - internal/execution/toolsfirst.go
+    - internal/hookbd
+    - internal/cli/bdscript.go
+    - internal/doctor/bdscript.go
+checked_at: 175fc56fe42f69cd84cb709e0cc170ec8a6bac5d
+built: partly built
 parent: tracker
 status: active
-revision: 3
+revision: 4
 changed:
     action: amended
     by: architect
-    at: 2026-12-25T08:43:46.07302Z
-    reason: 'Reviewer report 8af93ced on the bd Git hooks fix (yoyodyne-j592.1): the tools folder under the state directory already holds the harness''s own dolt (internal/dolttool), so putting that folder first on every launched process''s search path would hand dolt to every session, which the tracker store size design forbids. The script now goes in its own folder, tools/path, and only that folder goes on the search path. Nothing else in the section changes.'
+    at: 2026-12-26T04:50:04.708606Z
+    reason: 'Document tree piece 1 (yoyodyne-0i1dw): the design said nothing was built, but build piece 1 landed at a0e32c240 on December 24. Checked against main 0e6fbb50: the section now says what piece 1 built and where, says piece 2 and the sync.remote test are not built, and the covered code adds the four places piece 1 wrote. The decisions are unchanged.'
 approved:
     policy: approvals.designs
-    revision: 3
+    revision: 4
     by: harness
-    at: 2026-12-25T08:43:46.07302Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6985, for document-6985.1 under the automatic approval policy
+    at: 2026-12-26T04:50:04.708606Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7170, for document-7170.1 under the automatic approval policy
 ---
 # Every bd write on this machine waits its turn
 
@@ -105,4 +109,12 @@ The supervisor writes the bd script, and removes any server lines an older build
 
 ## What is built
 
-Nothing yet.
+Build piece 1, the bd script first on every launched process's search path (decision 1), landed on December 24, 2026 at a0e32c240 under the bd Git hooks fix (yoyodyne-j592.1):
+
+- `internal/hookbd` writes the script into `tools/path` under the state directory, and checks what is there against what this build would write.
+- `internal/execution/toolsfirst.go` puts that folder first on the search path of every process the harness launches, and finds the real bd past it.
+- `internal/cli/bdscript.go` is the supervisor's upkeep of the script: written as the supervisor starts, then looked at again every five minutes and rewritten where it differs.
+- `internal/doctor/bdscript.go` reports a missing or wrong script.
+- The tracker part description records what each of bd 1.1.2's five hooks does, as the build found it.
+
+Build piece 2 (decisions 2 to 4) is not built. `takesTurns` in internal/beads/turns.go still leaves a client in server mode out of the line, which is what the tracker part's rule 3 describes, so the part is right about the code as it stands today. The repository test that fails when `sync.remote` is empty is not built either.
