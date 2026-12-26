@@ -70,8 +70,8 @@ type Start struct {
 
 	document Document
 
-	// checked is the document a quick check is about, judged against the open
-	// epics as the caller read them; see DocumentCheckOf.
+	// checked is the document a writing turn is about, judged against the open
+	// epics as the caller read them; see DocumentWritingOf.
 	checked *checkedDocument
 
 	// target is the branch a team branch update is for.
@@ -119,6 +119,7 @@ const (
 	wholeEpicCheck
 	commentJudgment
 	documentCheck
+	documentWriting
 	operatorConversation
 	roleQuestion
 )
@@ -204,26 +205,28 @@ func JudgmentOfAComment(naming epicprogress.Naming) Start {
 	return Start{path: CommentJudgment, what: commentJudgment, naming: naming}
 }
 
-// DocumentCheckAfterLanding is a quick check of documents after a landing that
-// names no document. While epic mode is on it is refused, because a check is
-// judged document by document (DocumentCheckOf). Nothing is kept of a refusal:
-// the documents it would have checked are listed as behind the code.
-func DocumentCheckAfterLanding() Start { return Start{path: DocumentCheck, what: documentCheck} }
+// CheckOfADocument is the check of one document against the code it covers:
+// the quick check after a landing, the questions about contradictions a landing
+// asks, or the daily document pass settling a document due (internal/doccheck).
+// Every document is checked whether or not epic mode is on, inside the open
+// epics or outside them, so while epic mode is on it always may start
+// (docs/designs/documents-in-epic-mode.md, "Checking every document"). It asks
+// all the same, so a check is judged by the one decision every start is.
+func CheckOfADocument() Start { return Start{path: DocumentCheck, what: documentCheck} }
 
-// DocumentCheckOf is the quick check of one document after a landing, or the
-// scheduled document pass settling it (internal/doccheck), judged by whether
-// the document is inside an open epic: whether it answers an open epic or a
-// member of one, or covers code a member touches, as scope reads them
-// (docs/designs/design-document-upkeep.md, section 7). The items that place it
-// inside are then judged against the record of named epics as a document's
-// run is. Nothing is kept of a refusal: the document stays listed as behind
-// the code.
-func DocumentCheckOf(scope Scope, answers, covers []string) Start {
+// DocumentWritingOf is the daily document pass's writing turn on one document
+// a check found untrue, judged by whether the document is inside an open epic:
+// whether it answers an open epic or a member of one, or covers code a member
+// touches, as scope reads them (docs/designs/documents-in-epic-mode.md,
+// "Inside and outside"). The items that place it inside are then judged
+// against the record of named epics as a document's run is. Nothing is kept of
+// a refusal: the document stays listed with what its check found.
+func DocumentWritingOf(scope Scope, answers, covers []string) Start {
 	inside, _ := scope.Inside(answers, covers)
-	return Start{path: DocumentCheck, what: documentCheck, checked: &checkedDocument{read: scope.On, inside: inside}}
+	return Start{path: DocumentWriting, what: documentWriting, checked: &checkedDocument{read: scope.On, inside: inside}}
 }
 
-// checkedDocument is what DocumentCheckOf found of one document: whether the
+// checkedDocument is what DocumentWritingOf found of one document: whether the
 // open epics were read with epic mode on, and why the document is inside.
 type checkedDocument struct {
 	read   bool
@@ -408,7 +411,9 @@ func decide(view epicprogress.View, start Start) Decision {
 		// operator configured"). A record that cannot be read was refused above.
 		return Decision{Answer: May}
 	case documentCheck:
-		return decideDocumentCheck(view, start.checked)
+		return Decision{Answer: May}
+	case documentWriting:
+		return decideDocumentWriting(view, start.checked)
 	case teamBranchUpdate:
 		if openEpic(view, func(string) bool { return true }) {
 			return Decision{Answer: May}
@@ -453,6 +458,8 @@ func (s Start) problem() string {
 		fits = starts == startsCommentJudgment
 	case documentCheck:
 		fits = starts == startsDocumentCheck
+	case documentWriting:
+		fits = starts == startsDocumentWriting
 	}
 	if !fits {
 		return fmt.Sprintf("what is about to start is not something %q starts", s.path)
@@ -575,17 +582,17 @@ func decideDocument(view epicprogress.View, answers []string) Decision {
 	return mayNot("the document answers no open epic the operator named and no work item in one")
 }
 
-// decideDocumentCheck lets a document be checked while epic mode is on only
-// when it is inside an open epic, and then as a run publishing it would be
-// judged, by the items that place it inside.
-func decideDocumentCheck(view epicprogress.View, checked *checkedDocument) Decision {
+// decideDocumentWriting lets a writing turn on a document start while epic
+// mode is on only when the document is inside an open epic, and then as a run
+// publishing it would be judged, by the items that place it inside.
+func decideDocumentWriting(view epicprogress.View, checked *checkedDocument) Decision {
 	switch {
 	case checked == nil:
-		return mayNot("while the factory works only on the epics the operator named, a document is checked only once it is judged inside one of them, and this check named no document; the documents the landing touched stay listed as behind the code")
+		return mayNot("while the factory works only on the epics the operator named, a document is rewritten only once it is judged inside one of them, and this turn named no document")
 	case !checked.read:
-		return couldNotTell("the open epics the document is judged against were not read with epic mode on, so it is not checked and stays listed as behind the code")
+		return couldNotTell("the open epics the document is judged against were not read with epic mode on, so it is not rewritten and stays listed with what its check found")
 	case !checked.inside.Holds():
-		return mayNot("the document answers no open epic or member of one and covers no code such a member touches, so it is not checked while the factory works only on the epics the operator named; it stays listed as behind the code")
+		return mayNot("the document answers no open epic or member of one and covers no code such a member touches, so it is not rewritten while the factory works only on the epics the operator named; it stays listed with what its check found")
 	}
 	return decideDocument(view, append(slices.Clone(checked.inside.Answered), checked.inside.Covered...))
 }

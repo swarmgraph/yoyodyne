@@ -119,6 +119,7 @@ func TestEveryPartThatBeginsARunIsWiredTheDecisionOnTheNamedEpics(t *testing.T) 
 	}
 	wiredTo[maystart.CommentJudgment] = []orchestrator.StartDecision{commentJudge.MayStart}
 	wiredTo[maystart.DocumentCheck] = []orchestrator.StartDecision{documentCheckMayStart(parts)}
+	wiredTo[maystart.DocumentWriting] = []orchestrator.StartDecision{documentCheckMayStart(parts)}
 	notRuns := map[maystart.Path]maystart.Start{
 		maystart.RecurringPass:   maystart.Pass(maystart.RecurringPass, domain.RoleProgramManager),
 		maystart.PromptedPass:    maystart.Pass(maystart.PromptedPass, domain.RoleProgramManager),
@@ -127,7 +128,7 @@ func TestEveryPartThatBeginsARunIsWiredTheDecisionOnTheNamedEpics(t *testing.T) 
 		maystart.JoiningJudgment: maystart.JudgmentOfAPiece(epicprogress.Naming{WorkItemID: "yoyodyne-other", NamedAt: time.Now()}),
 		maystart.WholeEpicCheck:  maystart.CheckOfTheEpic(epicprogress.Naming{WorkItemID: "yoyodyne-other", NamedAt: time.Now()}),
 		maystart.CommentJudgment: maystart.JudgmentOfAComment(epicprogress.Naming{WorkItemID: "yoyodyne-other", NamedAt: time.Now()}),
-		maystart.DocumentCheck:   maystart.DocumentCheckOf(maystart.Scope{On: true}, []string{"yoyodyne-other"}, nil),
+		maystart.DocumentWriting: maystart.DocumentWritingOf(maystart.Scope{On: true}, []string{"yoyodyne-other"}, nil),
 	}
 	if trigger.WouldStart(notRuns[maystart.RecurringPass]).MayStart() || trigger.EpicsChanged().IsZero() {
 		t.Error("the check for missed passes does not read this product's named epics")
@@ -158,6 +159,15 @@ func TestEveryPartThatBeginsARunIsWiredTheDecisionOnTheNamedEpics(t *testing.T) 
 				// pull's decision is shown to read the named epics above.
 				if asking == nil || !asking(maystart.MessageReading()).MayStart() {
 					t.Errorf("%s, part %d refuses a configured query with epic mode on", path.Path, part)
+				}
+				continue
+			}
+			if path.Path == maystart.DocumentCheck {
+				// Every document is checked while epic mode is on, inside the open
+				// epics or outside them; only rewriting one outside is refused
+				// (docs/designs/documents-in-epic-mode.md).
+				if asking == nil || !asking(maystart.CheckOfADocument()).MayStart() {
+					t.Errorf("%s, part %d refuses a check of a document with epic mode on", path.Path, part)
 				}
 				continue
 			}

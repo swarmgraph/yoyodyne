@@ -91,14 +91,14 @@ func documentChecker(configPath string) (doccheck.Checker, error) {
 		Asker:     documentAsker{parts: parts, agent: name, model: model, account: account, backend: architect.Backend},
 		Record:    record,
 		MayStart:  documentCheckMayStart(parts),
-		Scope:     documentCheckScope(parts),
 		Budget:    upkeepBudget(parts.spend, cfg.Documents),
 	}, nil
 }
 
-// documentCheckMayStart is the decision every quick check after a landing asks
-// first: whether work may start this way for this product, read from the
-// record of the epics the operator named (internal/maystart).
+// documentCheckMayStart is the decision every check of a document and every
+// writing turn of the document upkeep asks first: whether work may start this
+// way for this product, read from the record of the epics the operator named
+// (internal/maystart).
 func documentCheckMayStart(parts components) func(maystart.Start) maystart.Decision {
 	return func(start maystart.Start) maystart.Decision {
 		return maystart.Decide(parts.stateRoot, parts.config.Product.ID, start)
@@ -106,9 +106,10 @@ func documentCheckMayStart(parts components) func(maystart.Start) maystart.Decis
 }
 
 // documentCheckScope reads the open epics and the code their members touch,
-// which each document is judged against while epic mode is on: the same
-// reading a writing role's documents are judged by (epicdocuments.go), so a
-// document that may be written is one that may be checked.
+// which the document upkeep's writing turn on each document is judged against
+// while epic mode is on: the same reading a writing role's documents are
+// judged by (epicdocuments.go), so a document the pass may rewrite is one its
+// owner may write.
 func documentCheckScope(parts components) func(context.Context) (maystart.Scope, error) {
 	return func(ctx context.Context) (maystart.Scope, error) {
 		return conversationEpicDocuments(parts, chatTracker(parts.runner, parts.repository)).DocumentScope(ctx, domain.RoleArchitect, true)

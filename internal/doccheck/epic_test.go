@@ -3,11 +3,16 @@ package doccheck
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
 	"github.com/mason-bryant/yoyodyne/internal/epicscope"
+	"github.com/mason-bryant/yoyodyne/internal/home"
 	"github.com/mason-bryant/yoyodyne/internal/maystart"
 )
 
@@ -39,44 +44,78 @@ func memberTouches(paths ...string) func(context.Context) (maystart.Scope, error
 	}
 }
 
-// While epic mode is on, the quick check after a landing is made for a
-// document inside an open epic, by the code it covers or the item it answers,
-// and not for one outside, which is left behind the code with nothing recorded.
-func TestInEpicModeOnlyDocumentsInsideAnOpenEpicAreCheckedAfterALanding(t *testing.T) {
+// epicModeUnreadable is a product whose record of named epics cannot be read,
+// and the decision on what may start for it.
+func epicModeUnreadable(t *testing.T) func(maystart.Start) maystart.Decision {
+	t.Helper()
+	root := t.TempDir()
+	directory := home.ProductDirectory(root, "yoyodyne")
+	if err := os.MkdirAll(directory, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(directory, "epic-scope.json"), []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return func(start maystart.Start) maystart.Decision { return maystart.Decide(root, "yoyodyne", start) }
+}
+
+// The quick check after a landing is made for every document covering code the
+// landing changed, whether or not epic mode is on, and inside the open epics or
+// outside them (docs/designs/documents-in-epic-mode.md, "Checking every
+// document").
+func TestEveryDocumentIsCheckedAfterALandingInAndOutOfEpicMode(t *testing.T) {
 	t.Parallel()
 
-	repo := newRepository(t)
-	repo.commit(map[string]string{
-		"internal/queue/order.go": "one\n", "internal/lease/lease.go": "one\n", "internal/slot/slot.go": "one\n",
-		"docs/designs/queue.md": "# The queue\n", "docs/designs/lease.md": "# The lease\n", "docs/designs/slot.md": "# The slot\n",
-	})
-	landing := repo.commit(map[string]string{"internal/queue/order.go": "two\n", "internal/lease/lease.go": "two\n", "internal/slot/slot.go": "two\n"})
-	documents := []doccoverage.Document{
-		{ID: "queue", Title: "The queue", Path: "docs/designs/queue.md", Covers: []string{"internal/queue"}},
-		{ID: "lease", Title: "The lease", Path: "docs/designs/lease.md", Covers: []string{"internal/lease"}},
-		{ID: "slot", Title: "The slot", Path: "docs/designs/slot.md", Covers: []string{"internal/slot"}, Answers: []string{epicMember}},
-	}
-	ask := &asker{reply: `{"answer": "still true", "why": "Nothing it says changed."}`}
-	c := checker(t, repo, ask, documents)
-	c.MayStart = epicModeOn(t)
-	c.Scope = memberTouches("internal/queue/order.go")
+	for _, mode := range []struct {
+		name   string
+		decide func(*testing.T) func(maystart.Start) maystart.Decision
+	}{
+		{"epic mode on", epicModeOn},
+		{"epic mode off", func(t *testing.T) func(maystart.Start) maystart.Decision {
+			root := t.TempDir()
+			return func(start maystart.Start) maystart.Decision { return maystart.Decide(root, "yoyodyne", start) }
+		}},
+	} {
+		t.Run(mode.name, func(t *testing.T) {
+			t.Parallel()
+			repo := newRepository(t)
+			repo.commit(map[string]string{
+				"internal/queue/order.go": "one\n", "internal/lease/lease.go": "one\n", "internal/slot/slot.go": "one\n",
+				"docs/designs/queue.md": "# The queue\n", "docs/designs/lease.md": "# The lease\n", "docs/designs/slot.md": "# The slot\n",
+			})
+			landing := repo.commit(map[string]string{"internal/queue/order.go": "two\n", "internal/lease/lease.go": "two\n", "internal/slot/slot.go": "two\n"})
+			// The queue covers the member's code, the slot answers the member,
+			// and the lease is inside no open epic.
+			documents := []doccoverage.Document{
+				{ID: "queue", Title: "The queue", Path: "docs/designs/queue.md", Covers: []string{"internal/queue"}},
+				{ID: "lease", Title: "The lease", Path: "docs/designs/lease.md", Covers: []string{"internal/lease"}},
+				{ID: "slot", Title: "The slot", Path: "docs/designs/slot.md", Covers: []string{"internal/slot"}, Answers: []string{epicMember}},
+			}
+			ask := &asker{reply: `{"answer": "untrue", "why": "It says one."}`}
+			c := checker(t, repo, ask, documents)
+			c.MayStart = mode.decide(t)
 
-	checks, err := c.CheckLanding(context.Background(), landing)
-	if err != nil {
-		t.Fatalf("CheckLanding() error = %v", err)
-	}
-	var checked []string
-	for _, check := range checks {
-		checked = append(checked, check.DocumentID)
-	}
-	if strings.Join(checked, ",") != "queue,slot" || len(ask.asked) != 2 {
-		t.Fatalf("checked %v, asked %d; want the queue, covering the member's code, and the slot, answering the member, and not the lease", checked, len(ask.asked))
+			checks, err := c.CheckLanding(context.Background(), landing)
+			if err != nil {
+				t.Fatalf("CheckLanding() error = %v", err)
+			}
+			var checked []string
+			for _, check := range checks {
+				if check.Commit != landing || check.Answer != doccoverage.AnswerUntrue {
+					t.Errorf("check %+v, want it recorded untrue against the landing", check)
+				}
+				checked = append(checked, check.DocumentID)
+			}
+			if strings.Join(checked, ",") != "lease,queue,slot" || len(ask.asked) != 3 {
+				t.Fatalf("checked %v, asked %d; want every document the landing's code touched, the lease outside the epics among them", checked, len(ask.asked))
+			}
+		})
 	}
 }
 
-// Where the open epics cannot be read, nothing is checked while epic mode is
-// on: a skipped check never shows a document as current.
-func TestInEpicModeNothingIsCheckedWhenTheOpenEpicsCannotBeRead(t *testing.T) {
+// Where the record of named epics cannot be read, nothing is checked: a
+// skipped check never shows a document as current.
+func TestNothingIsCheckedWhenTheRecordOfNamedEpicsCannotBeRead(t *testing.T) {
 	t.Parallel()
 
 	repo := newRepository(t)
@@ -85,10 +124,7 @@ func TestInEpicModeNothingIsCheckedWhenTheOpenEpicsCannotBeRead(t *testing.T) {
 	documents := []doccoverage.Document{{ID: "queue", Title: "The queue", Path: "docs/designs/queue.md", Covers: []string{"internal/queue"}, Answers: []string{epicMember}}}
 	ask := &asker{reply: `{"answer": "still true", "why": "fine"}`}
 	c := checker(t, repo, ask, documents)
-	c.MayStart = epicModeOn(t)
-	c.Scope = func(context.Context) (maystart.Scope, error) {
-		return maystart.Scope{}, errors.New("the tracker did not answer")
-	}
+	c.MayStart = epicModeUnreadable(t)
 
 	checks, err := c.CheckLanding(context.Background(), landing)
 	if err != nil || len(checks) != 0 || len(ask.asked) != 0 {
@@ -96,9 +132,9 @@ func TestInEpicModeNothingIsCheckedWhenTheOpenEpicsCannotBeRead(t *testing.T) {
 	}
 }
 
-// While epic mode is on, the scheduled pass settles only documents due inside
-// an open epic; the rest stay on the list, counted, and are not drafted.
-func TestInEpicModeTheScheduledPassSettlesOnlyDocumentsInsideAnOpenEpic(t *testing.T) {
+// While epic mode is on, the scheduled pass checks every document due, inside
+// the open epics and outside them, as it does with epic mode off.
+func TestInEpicModeTheScheduledPassChecksEveryDocumentDue(t *testing.T) {
 	t.Parallel()
 
 	repo := newRepository(t)
@@ -120,74 +156,108 @@ func TestInEpicModeTheScheduledPassSettlesOnlyDocumentsInsideAnOpenEpic(t *testi
 	if err != nil {
 		t.Fatalf("Run() error = %v", err)
 	}
-	if len(result.Settled) != 1 || result.Settled[0].DocumentID != "queue" || result.Outside != 1 || len(ask.asked) != 1 {
-		t.Fatalf("result = %+v, asked %d; want the queue settled and the lease left outside", result, len(ask.asked))
+	var settled []string
+	for _, check := range result.Settled {
+		settled = append(settled, check.DocumentID)
+	}
+	if strings.Join(settled, ",") != "lease,queue" || result.Outside != 0 || len(ask.asked) != 2 {
+		t.Fatalf("result = %+v, asked %d; want the lease, outside the epics, and the queue both checked", result, len(ask.asked))
 	}
 }
 
-// While epic mode is on, the scheduled pass decides which documents due are
-// inside an open epic before it starts any turn: a document outside gets no
-// quick check and no writing turn, and costs nothing, while each turn it starts
-// is handed what keeps its document inside, so its revision names the member
-// it answers, or leaves its covers to reach the member's code.
-func TestInEpicModeADocumentOutsideGetsNoWritingTurnAndEachTurnIsToldWhatKeepsItInside(t *testing.T) {
+// The scheduled pass checks a document outside the open epics while epic mode
+// is on, and the one it finds untrue gets no writing turn: rewriting it stays
+// refused. A document already found untrue, with nothing changed since, gets
+// neither a check nor a turn. Each turn the pass does start is handed what
+// keeps its document inside. With epic mode off, every document found untrue
+// is rewritten.
+func TestTheScheduledPassRewritesOnlyDocumentsInsideTheOpenEpicsWhileEpicModeIsOn(t *testing.T) {
 	t.Parallel()
 
-	repo := newRepository(t)
-	base := repo.commit(map[string]string{
-		"internal/queue/order.go": "one\n", "internal/lease/lease.go": "one\n", "internal/slot/slot.go": "one\n",
-		"docs/designs/queue.md": "# The queue\n", "docs/designs/lease.md": "# The lease\n", "docs/designs/slot.md": "# The slot\n",
-	})
-	head := repo.commit(map[string]string{"internal/queue/order.go": "two\n", "internal/lease/lease.go": "two\n", "internal/slot/slot.go": "two\n"})
-	documents := []doccoverage.Document{
-		{ID: "lease", Title: "The lease", Path: "docs/designs/lease.md", Covers: []string{"internal/lease"}, CheckedAt: base},
-		{ID: "queue", Title: "The queue", Path: "docs/designs/queue.md", Covers: []string{"internal/queue"}, CheckedAt: base},
-		{ID: "slot", Title: "The slot", Path: "docs/designs/slot.md", Covers: []string{"internal/slot"}, CheckedAt: base, Answers: []string{epicMember}},
-	}
-	ask := &asker{reply: `{"answer": "untrue", "why": "unused"}`}
-	pass := upkeepPass(t, repo, ask, documents, Budget{Unlimited: true})
-	write := &writer{free: 8, answer: wroteRevision()}
-	pass.Writer = write
-	pass.MayStart = epicModeOn(t)
-	pass.Scope = memberTouches("internal/queue/order.go")
-	// Each was already found untrue at the head, so each would go straight to a
-	// writing turn were it inside.
-	for _, document := range documents {
-		if err := pass.Record.Append(Check{ID: "document-check-" + document.ID, DocumentID: document.ID, Path: document.Path, Commit: head, At: at.Add(-1), Answer: doccoverage.AnswerUntrue, Reason: "it changed"}); err != nil {
-			t.Fatal(err)
+	setUp := func(t *testing.T) (UpkeepPass, *asker, *writer) {
+		repo := newRepository(t)
+		base := repo.commit(map[string]string{
+			"internal/queue/order.go": "one\n", "internal/lease/lease.go": "one\n", "internal/slot/slot.go": "one\n", "internal/gate/gate.go": "one\n",
+			"docs/designs/queue.md": "# The queue\n", "docs/designs/lease.md": "# The lease\n", "docs/designs/slot.md": "# The slot\n", "docs/designs/gate.md": "# The gate\n",
+		})
+		head := repo.commit(map[string]string{"internal/queue/order.go": "two\n", "internal/lease/lease.go": "two\n", "internal/slot/slot.go": "two\n", "internal/gate/gate.go": "two\n"})
+		documents := []doccoverage.Document{
+			{ID: "gate", Title: "The gate", Path: "docs/designs/gate.md", Covers: []string{"internal/gate"}, CheckedAt: base},
+			{ID: "lease", Title: "The lease", Path: "docs/designs/lease.md", Covers: []string{"internal/lease"}, CheckedAt: base},
+			{ID: "queue", Title: "The queue", Path: "docs/designs/queue.md", Covers: []string{"internal/queue"}, CheckedAt: base},
+			{ID: "slot", Title: "The slot", Path: "docs/designs/slot.md", Covers: []string{"internal/slot"}, CheckedAt: base, Answers: []string{epicMember}},
 		}
+		ask := &asker{reply: `{"answer": "untrue", "why": "It says one."}`}
+		pass := upkeepPass(t, repo, ask, documents, Budget{Unlimited: true})
+		write := &writer{free: 8, answer: wroteRevision()}
+		pass.Writer = write
+		// The lease, the queue and the slot were already found untrue at the
+		// head, so each goes straight to a writing turn where one may start. The
+		// gate is behind the code and is checked first.
+		for _, document := range documents[1:] {
+			if err := pass.Record.Append(Check{ID: "document-check-" + document.ID, DocumentID: document.ID, Path: document.Path, Commit: head, At: at.Add(-1), Answer: doccoverage.AnswerUntrue, Reason: "it changed"}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return pass, ask, write
+	}
+	turnsOf := func(write *writer) string {
+		var turns []string
+		for _, request := range write.asked {
+			turns = append(turns, request.Document.ID)
+		}
+		slices.Sort(turns)
+		return strings.Join(turns, ",")
 	}
 
-	result, err := pass.Run(context.Background())
-	if err != nil {
-		t.Fatalf("Run() error = %v", err)
-	}
-	if len(ask.asked) != 0 || result.Outside != 1 {
-		t.Fatalf("asked %d, result %+v; want no quick check and the lease left outside", len(ask.asked), result)
-	}
-	var turns []string
-	for _, request := range write.asked {
-		turns = append(turns, request.Document.ID)
-	}
-	if strings.Join(turns, ",") != "queue,slot" || len(result.Written) != 2 {
-		t.Fatalf("writing turns for %v, written %d; want the queue and the slot and no turn for the lease", turns, len(result.Written))
-	}
-	for _, written := range result.Written {
-		if written.DocumentID == "lease" {
-			t.Fatal("a turn was recorded for the document outside the epics")
+	t.Run("epic mode on", func(t *testing.T) {
+		t.Parallel()
+		pass, ask, write := setUp(t)
+		pass.MayStart = epicModeOn(t)
+		pass.Scope = memberTouches("internal/queue/order.go")
+
+		result, err := pass.Run(context.Background())
+		if err != nil {
+			t.Fatalf("Run() error = %v", err)
 		}
-	}
-	for _, request := range write.asked {
-		if request.ForPerson {
-			t.Fatalf("the scheduled pass's turn on %s was marked as a person's command", request.Document.ID)
+		if len(ask.asked) != 1 || len(result.Settled) != 1 || result.Settled[0].DocumentID != "gate" || result.Settled[0].Answer != doccoverage.AnswerUntrue {
+			t.Fatalf("asked %d, settled %+v; want the gate, outside the epics, checked and found untrue", len(ask.asked), result.Settled)
 		}
-	}
-	if queue := write.asked[0]; len(queue.Names()) != 0 || strings.Join(queue.Inside.Covered, ",") != epicMember {
-		t.Fatalf("the queue's turn was handed %+v; want it inside through the member's code, with nothing to name", queue.Inside)
-	}
-	if slot := write.asked[1]; strings.Join(slot.Names(), ",") != epicMember {
-		t.Fatalf("the slot's turn has to name %v; want the member it answers", slot.Names())
-	}
+		if got := turnsOf(write); got != "queue,slot" || len(result.Written) != 2 || result.Outside != 2 {
+			t.Fatalf("writing turns for %q, written %d, outside %d; want turns for the queue and the slot only, and the gate and the lease left without one", got, len(result.Written), result.Outside)
+		}
+		for _, request := range write.asked {
+			if request.ForPerson {
+				t.Fatalf("the scheduled pass's turn on %s was marked as a person's command", request.Document.ID)
+			}
+		}
+		if queue := write.asked[0]; len(queue.Names()) != 0 || strings.Join(queue.Inside.Covered, ",") != epicMember {
+			t.Fatalf("the queue's turn was handed %+v; want it inside through the member's code, with nothing to name", queue.Inside)
+		}
+		if slot := write.asked[1]; strings.Join(slot.Names(), ",") != epicMember {
+			t.Fatalf("the slot's turn has to name %v; want the member it answers", slot.Names())
+		}
+		for _, check := range mustList(t, pass.Record) {
+			if check.DocumentID == "gate" && (check.Writing || check.Answer != doccoverage.AnswerUntrue) {
+				t.Fatalf("the gate has %+v recorded; want only its untrue check, with no writing turn", check)
+			}
+		}
+	})
+
+	t.Run("epic mode off", func(t *testing.T) {
+		t.Parallel()
+		pass, ask, write := setUp(t)
+		root := t.TempDir()
+		pass.MayStart = func(start maystart.Start) maystart.Decision { return maystart.Decide(root, "yoyodyne", start) }
+
+		result, err := pass.Run(context.Background())
+		if err != nil {
+			t.Fatalf("Run() error = %v", err)
+		}
+		if got := turnsOf(write); len(ask.asked) != 1 || got != "gate,lease,queue,slot" || result.Outside != 0 {
+			t.Fatalf("asked %d, writing turns for %q, outside %d; want the gate checked and every document rewritten", len(ask.asked), got, result.Outside)
+		}
+	})
 }
 
 // A person's check makes the quick check of the one document named against
@@ -347,4 +417,56 @@ func mustList(t *testing.T, record *Record) []Check {
 		t.Fatal(err)
 	}
 	return checks
+}
+
+// While epic mode is on, a document outside the open epics found to contradict
+// another gets no writing turn, which is all a contradiction would get. Where
+// its code has also changed since its last check, it is still checked against
+// that code; where it has not, nothing is spent on it.
+func TestInEpicModeAContradictedDocumentOutsideIsCheckedAgainstItsCodeAndNotRewritten(t *testing.T) {
+	t.Parallel()
+
+	for _, behind := range []bool{true, false} {
+		name := "its code unchanged"
+		if behind {
+			name = "its code changed"
+		}
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			repo := newRepository(t)
+			repo.commit(map[string]string{"README.md": "start\n"})
+			checked := repo.commit(map[string]string{"internal/lease/lease.go": "one\n", "docs/designs/lease.md": "# The lease\nNo lease.\n"})
+			head := checked
+			if behind {
+				head = repo.commit(map[string]string{"internal/lease/lease.go": "two\n"})
+			}
+			documents := []doccoverage.Document{{ID: "lease", Title: "The lease", Path: "docs/designs/lease.md", Covers: []string{"internal/lease"}, CheckedAt: checked, Parent: "overview"}}
+			ask := &asker{reply: `{"answer": "untrue", "why": "It says one."}`}
+			pass := upkeepPass(t, repo, ask, documents, Budget{Unlimited: true})
+			write := &writer{free: 8, answer: wroteRevision()}
+			pass.Writer = write
+			pass.MayStart = epicModeOn(t)
+			pass.Scope = memberTouches("internal/queue")
+			found := doccoverage.Contradiction{Lower: "lease", Upper: "overview", LowerPassage: "No lease.", UpperPassage: "Every run holds a lease.", Commit: head, At: at.Add(-time.Minute)}
+			if err := pass.Record.Append(Check{ID: "document-check-1", DocumentID: "overview", Commit: head, At: found.At, Answer: doccoverage.AnswerUntrue,
+				Contradiction: &ContradictionQuestion{Asked: []string{"lease"}, Found: []doccoverage.Contradiction{found}}}); err != nil {
+				t.Fatal(err)
+			}
+
+			result, err := pass.Run(context.Background())
+			if err != nil {
+				t.Fatalf("Run() error = %v", err)
+			}
+			if len(write.asked) != 0 || result.Outside != 1 {
+				t.Fatalf("wrote %d, result %+v; want no writing turn and the lease left outside", len(write.asked), result)
+			}
+			want := 0
+			if behind {
+				want = 1
+			}
+			if len(ask.asked) != want || len(result.Settled) != want {
+				t.Fatalf("asked %d, settled %d; want %d checks against the code", len(ask.asked), len(result.Settled), want)
+			}
+		})
+	}
 }
