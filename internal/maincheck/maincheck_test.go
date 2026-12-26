@@ -448,9 +448,26 @@ func assertCheckedAndClean(t *testing.T, f *fixture, repo string) {
 	if _, err := os.Stat(filepath.Join(f.check.WorkRoot, "main")); err == nil {
 		t.Fatal("the checkout is still there after the run")
 	}
-	if listed := realGit(t, repo, "worktree", "list", "--porcelain"); strings.Contains(listed, "main-check") {
-		t.Fatalf("a worktree record is left behind:\n%s", listed)
+	// Only the repository's own checkout may be listed. The listing is read by
+	// its entries rather than searched for "main-check": the checks a run on
+	// main starts are given a temporary folder named after their run id, which
+	// begins "main-check-", so under them every path in it carries those words.
+	listed := realGit(t, repo, "worktree", "list", "--porcelain")
+	if worktrees := listedWorktrees(listed); len(worktrees) != 1 {
+		t.Fatalf("a worktree record is left behind; want only the repository's own:\n%s", listed)
 	}
+}
+
+// listedWorktrees is the path of every worktree in `git worktree list
+// --porcelain` output, the repository's own checkout first.
+func listedWorktrees(porcelain string) []string {
+	var paths []string
+	for _, line := range strings.Split(porcelain, "\n") {
+		if path, found := strings.CutPrefix(line, "worktree "); found {
+			paths = append(paths, path)
+		}
+	}
+	return paths
 }
 
 func TestARealLockedHalfWrittenCheckoutIsClearedAndTheNextRunChecks(t *testing.T) {
