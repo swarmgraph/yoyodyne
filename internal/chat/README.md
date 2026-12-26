@@ -111,7 +111,9 @@ message from the command line, and every recurring role pass
 `Session.Send`, whose body is `send`. It validates the message
 (`openMessage`), measures the picture
 (`measurePicture`, `freshness.go`, which also gathers the picture a first turn
-or a recurring turn's fresh session carries, through `openingBriefing`; a
+or a recurring turn's fresh session carries, through `openingBriefing`, and
+re-reads rather than hands a recurring turn's fresh session a re-read an
+earlier turn left waiting; a
 rebuild gathers its own the same way, in `workingBriefing`), readies and holds the architect's clean
 checkout for the whole message (`holdReadCheckout`, `readcheckout.go`; nil for
 every other role), builds the prompt with `turnPrompt`, then

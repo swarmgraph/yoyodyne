@@ -285,7 +285,9 @@ func (p PictureAge) stale() bool {
 // measured again, because it can be any age: on 2026-09-23 one was carried
 // through thirty hours of failing turns while the branch moved on under it. One
 // that has itself fallen past the threshold is read again, and the agent is
-// still told everything that moved since the picture it last received.
+// still told everything that moved since the picture it last received. One a
+// recurring turn starting a session of its own would carry is read again
+// whatever its age, because that turn is handed the picture whole.
 //
 // It is also where a turn that carries a whole picture of its own has that
 // picture gathered, and the only place outside a rebuild or a compaction that
@@ -306,7 +308,13 @@ func (s *Session) measurePicture(ctx context.Context, freshPass bool) (*PictureA
 	}
 	var unrecorded error
 	if s.refresh != nil && s.refresh.carried {
-		if movement := s.options.Ground.Movement(ctx, s.refresh.briefing); movement.RepositoryProblem == "" && movement.Commits > s.options.refreshAfterLandings() {
+		// A recurring turn starting a session of its own is read afresh whatever
+		// the carried picture's age: it is handed the picture whole, as the work
+		// it opens with, and a carried one can be hours old in the tracker while
+		// still inside the landing threshold, which counts commits and not tracker
+		// writes. Carried, it listed goals and statuses recorded since as missing.
+		movement := s.options.Ground.Movement(ctx, s.refresh.briefing)
+		if freshPass || (movement.RepositoryProblem == "" && movement.Commits > s.options.refreshAfterLandings()) {
 			// The carried picture stands where the new read cannot be taken: it is
 			// still nearer the branch than what the agent holds. A new read the
 			// record would not take fails the message, as it does below.
