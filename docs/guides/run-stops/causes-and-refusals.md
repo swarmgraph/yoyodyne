@@ -6,26 +6,26 @@ covers:
     - internal/runstate
     - internal/orchestrator
     - internal/triage
-checked_at: aa5c8b6ba441842137bbda77e3a4e76fd5dd18cd
+checked_at: 02fe427230b9acc5bd1fce799ded243dfda546ca
 built: built
 parent: stopped-runs
 status: active
-revision: 1
+revision: 2
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-06T23:40:00Z
-    reason: Moved from docs/run-stops.md into the guides folder and split by reader so each file is under about 60 KB (documents pass, piece 5, yoyodyne-9gtg). The text is moved, with an opening paragraph added, links corrected for the new folder, and one retired word and one date taken out of the running text.
+    at: 2026-12-26T07:25:29.838672Z
+    reason: The sweep for runs recorded as merged now records a run whose change never reached the target branch, but whose work a later run's landed change carried, as replaced (runstate.MergeReplacement). Such a run is no longer counted as merged and no longer keeps its publication on the development manager's list. The guide said every run carrying a merge disagreement is listed; that now holds only while no replacement answers it. The provider usage limit cause is described without its stored name because the word check refuses that name as a coined term.
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-08T16:03:58.333042Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5680, for document-5680.1 under the automatic approval policy
+    at: 2026-12-26T07:25:29.838672Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 104, for document-104.1 under the automatic approval policy
 ---
 # Causes outside the work, and refused decisions
 
-Part of: stopped-runs
+Part of: overview > stopped-runs
 
 This guide is for a development manager deciding what to do about a stopped
 run, and for an operator reading why a stop charged nothing or why a decision
@@ -145,7 +145,10 @@ a marked stop that is not settled for good, and a later stop names the run
 again (a stop is settled for good once the harness has closed it in a way that
 ends it: a merge it confirmed, the item found closed, or the stop left by a
 stall it continued); every run whose record says its publication is unfinished or
-carries a merge disagreement; and every document run handed to her, or whose
+carries a merge disagreement that no replacement has answered (a run whose change
+never reached the target branch, but whose work a later run's landed change
+carried, is recorded as replaced, is no longer counted as merged, and leaves her
+list); and every document run handed to her, or whose
 pull request is still open, until its publication finishes or is handed back
 to its owner. Her list reads those runs as well as the runs its lines name, so
 each is listed from the run's record even with no line, a document run where
@@ -173,7 +176,7 @@ closed once is passed over, so building the list again changes nothing.
 
 The set of causes outside the work currently has twenty-six values. A named cause alone does not forgive a
 round: normally the settlement must also find an empty delivery. With a change
-present it spends as an ordinary round does. `usage-window`,
+present it spends as an ordinary round does. The provider usage limit cause,
 `check-stage-bound`, `check-time-limit`, `no-check-ran`, `install-unavailable`, `install-never-worked`, `git-lock-held`, and `environments-missing` are the exceptions: they stopped before judgment, so they
 settle without treating the preserved change as delivery. A round charged by a
 previous process is not returned by this process; a return that could not be
@@ -190,7 +193,7 @@ when a usable checkout may never have existed.
 | `stale-binary-dispatch` | Dispatch used an older harness than the decision relied on. | Vocabulary reserved for the cause; no code currently records it. It must not be inferred from a run's age. |
 | `transport-failure` | An approved integration was stopped by an unanswered tracker, Git, forge, or network operation. | Failed integration can resume under its retained approval; accounting for the transport failure uses the normal empty-delivery rule. Recovery at supported boundaries is tried first. |
 | `process-vanished` | No live lease holder, no ending, and no continuation before the park's grace elapsed, and the run's last write was not a refusal. Also a run the maintenance pass was carrying on with no process behind it, on any of its three paths (after a usage limit's wait has passed, to bring a queued change up to date with its target, or to repair it for feedback on its pull request), whose continuation came back three times in a row (`runstate.MaxUnrecordedContinuations`) without taking the run up, such as when its item gained a dependency after the run started. Each of those endings is counted on the run's record, and a continuation that takes the run up, or any other write to the run, starts the count again. The stop names what the pass tried, how many times, and what came back; while the count stands, `yoyo status` says the run is not being worked on, and the run does not hold back ready work that shares its files. | Sweep fails the run without judging it; an empty delivery returns the unspent grant, and existing judgment stays spent. |
-| `usage-window` | The provider reset or next probe would exceed the remaining maximum pause. | Cancelled, claim returned; owed current round and grant returned regardless of preserved diff. |
+| The provider usage limit cause | The provider reset or next probe would exceed the remaining maximum pause. | Cancelled, claim returned; owed current round and grant returned regardless of preserved diff. |
 | `replay-killed` | Git's replay was stopped on cancellation, or on time after the harness's three retries, and the original branch was restored. | Failed integration with approval retained; no conflict is invented from an interrupted rebase. Normal empty-delivery accounting. |
 | `diverged-target` | Local and remote target histories disagree, or unowned primary state prevents fast-forward. | Integration stops with approval retained until the target can be reconciled. Normal empty-delivery accounting. |
 | `remote-auth-refused` | SSH or forge refused or lacked the required credential. | Integration stops with approval retained; no transport backoff on a credential refusal. A person renews the credential where it lapsed; the harness asks GitHub again with the same identity at its regular look at held work, never on a clock, and resumes the run at its promotion the first time GitHub answers, with no role deciding and no repair or re-run spent. A machine that cannot name its user and a GitHub command line tool that is not logged in are read the same way, and a decided re-run or repair refused for these causes is asked again once GitHub answers. A run whose branch or checkout is gone is not taken up and is left for the development manager. Normal empty-delivery accounting. |
