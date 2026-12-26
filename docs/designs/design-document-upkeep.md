@@ -8,22 +8,22 @@ supports:
 covers:
     - internal/doccoverage
     - internal/doccheck
-checked_at: 536a9d0fa37885bd503d162adc3f21e8cd1e3b1c
+checked_at: e4e67398f55990a126755e4327d80acac52aa7d1
 built: partly built
 parent: documents
 status: active
-revision: 23
+revision: 24
 changed:
     action: amended
     by: architect
-    at: 2026-12-25T19:21:30.348663Z
-    reason: 'Puts back the ''Not asked again'' rule that revision document-7051.1 dropped by mistake: a document whose latest recorded answer is untrue, and whose covered paths have not changed since, goes straight to a writing turn with no further quick check. The reviewer of that revision''s run noticed (report 7775e6bf), and the guide on keeping documents true and the code still rely on the rule. Nothing else in the section changes from document-7051.1, including the ruling on the stopped weekly header landing (yoyodyne-arenz).'
+    at: 2026-12-26T02:25:28.981068Z
+    reason: 'Writes in the approved change from keeping the last checked landing on disk (yoyodyne-pdpre): after a restart the check carries on from the last landing it wrote down, at most five at one look, replacing the sentence that described the old in-memory behaviour. The earlier attempt was refused for taking the design 18 bytes over its size limit, so the section is tightened further; no rule changes.'
 approved:
     policy: approvals.designs
-    revision: 23
+    revision: 24
     by: harness
-    at: 2026-12-25T19:21:30.348663Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7053, for document-7053.1 under the automatic approval policy
+    at: 2026-12-26T02:25:28.981068Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7156, for document-7156.1 under the automatic approval policy
 ---
 # Design document upkeep
 
@@ -133,19 +133,21 @@ The first descriptions are not drafted by hand. Once piece 2 lands, each missing
 
 ## 4. The quick check after each landing, and one list of documents due
 
-When a change lands on the target branch, the harness takes each document covering a path it touched and asks one question of the lightest configured model: given this document and this change, is the document still true, untrue, or can it not tell? The check after a landing is handed the document whole and the change that landing made to the covered paths only. It answers with one of the three words and at most three sentences saying why. It has no tools.
+When a change lands on the target branch, the harness asks the lightest configured model, for each document covering a path the change touched: is this document still true, untrue, or can it not tell? It is handed the document whole and that landing's change to the covered paths only, has no tools, and answers with one of the three words and at most three sentences saying why.
 
-- A document over 64 KiB is checked section by section (yoyodyne-ejvv). It is cut at its headings, outside code blocks and the frontmatter, into as few parts as fit, each made of whole sections and at most 64 KiB, and at most four parts. Each part is one call, handed that part, the same change, and a line saying which part of how many it holds. One untrue part makes the document untrue, naming the part, and the parts after it are not asked. Otherwise, any part that cannot tell, or that was not asked, makes it cannot tell. Only every part found still true makes it still true. Each part counts as one check against the limits on checks and against the budget, and a document is not begun unless what remains can cover all of its parts.
+- A document over 64 KiB is checked section by section (yoyodyne-ejvv): cut at its headings, outside code blocks and the frontmatter, into as few parts of whole sections as fit, each at most 64 KiB, and at most four. Each part is one call, handed that part, the same change, and a line saying which part of how many it holds. One untrue part makes the document untrue, naming the part, and later parts are not asked; otherwise any part that cannot tell or was not asked makes it cannot tell, and only every part still true makes it still true. Each part counts as one check against the limits on checks and the budget, and a document is not begun unless what remains covers all its parts.
 - A document with one section over 64 KiB, a document that would need more than four parts, or a change to its covered paths over 32 KiB, is not sent. It is recorded as cannot tell, with that reason, and nothing is spent.
-- A person's check (section 8) and the scheduled run (section 5) are handed what the document's last check has not seen, not one landing's change. That is the change to the covered paths since the last check, starting from the commit before it when the document is untrue or not behind, or the covered files whole when it was never checked. A person's check holds this to 32 KiB, as the check after a landing does, and the scheduled run holds it to 64 KiB. Past its limit nothing is sent and the check is recorded as cannot tell.
+- A person's check (section 8) and the scheduled run (section 5) are handed what the document's last check has not seen: the change to the covered paths since the last check, starting from the commit before it when the document is untrue or not behind, or the covered files whole when it was never checked. A person's check holds this to 32 KiB and the scheduled run to 64 KiB. Past its limit nothing is sent and the check is recorded as cannot tell.
 - A change that only touches documents, or that is itself the document's own revision, is not checked against that document.
 - A **still true** answer is recorded against that commit, and nothing more is spent on the document.
 - An **untrue** answer puts the document on the list as needs update, with the check's reason.
 - A **cannot tell** answer puts it on the list as needs review, with the reason.
 
-**Why section by section.** Without it, a large design found true could never leave the list: the check refused it, and nothing else could record it as checked at a commit. The other way considered was to record a role's own finding that a document is still true as a check. It was rejected because it would add a second way to clear a document, apart from the one record of checks, and its finding would not say what was compared. Four parts is the limit because it caps a large document at four calls; a document needing more is too large to keep true this way, and splitting it is the architect's to do.
+**Why section by section.** Without it, a large design found true could never leave the list. Recording a role's own finding that a document is still true as a check was rejected: it would add a second way to clear a document beside the one record of checks, and would not say what was compared. Four parts caps a large document at four calls; one needing more is the architect's to split.
 
 The check runs after the landing, never before it, and nothing waits on it. Its cost is recorded under the kind document upkeep, per document and per landing, and counts against the weekly budget (section 5). When the budget is spent, no quick check is made: covered documents are left behind, and the list says the budget is spent.
+
+**After a restart.** The check writes down each landing it finishes with in the record of document checks, so a supervisor restarting onto a new build carries on from that landing and checks the landings since, at most five at one look (`internal/doccheck/watch.go`). Only landings older than those five, or from before anything was written down, stay behind and show as needs review. On December 25, before this, 9 of 28 landings that changed covered code went unchecked across restarts (yoyodyne-pdpre).
 
 **The list of documents due.** There is one list, worked out from the map and the record of document checks, never stored apart. Each document on it is in one of three states, each a word:
 
@@ -153,9 +155,9 @@ The check runs after the landing, never before it, and nothing waits on it. Its 
 - **needs review**: the last check could not tell, or it is behind the code with no check since.
 - **current**: neither.
 
-Status shows how many documents are in each of the first two states and the oldest of them. If the harness was down while changes landed, those documents are simply behind and shown as needs review; nothing tries to make up the missed checks at once.
+Status shows how many documents are in each of the first two states and the oldest of them.
 
-**The review of every design against the code (yoyodyne-ifd.437.84).** Its findings records under the diagnoses folder become the first list. When piece 3 lands, every design a finding marks as built differently or not built is seeded as needs update with that finding as its reason, and every design with no findings record as needs review. The revisions that review still owes are then worked from the list under the budget like any other, and consolidating overlapping designs stays the architect's judgment, recorded on the list as needs update with the consolidation as its reason. The Lead Product Manager decides whether that item then closes as replaced.
+**The first list.** The findings records of the review of every design against the code (yoyodyne-ifd.437.84), under the diagnoses folder, seed it when piece 3 lands: a design a finding marks as built differently or not built as needs update, with that finding as its reason, and a design with no findings record as needs review. Those revisions are then worked from the list under the budget like any other. Consolidating overlapping designs stays the architect's judgment, listed as needs update with the consolidation as its reason, and the Lead Product Manager decides whether that item then closes as replaced.
 
 ## 5. The scheduled run within a weekly budget
 
