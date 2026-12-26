@@ -442,3 +442,226 @@ func TestThePassHoldsItsWritingTurnsToTheirOwnBound(t *testing.T) {
 		t.Fatalf("asked %d, settled %d; want the last document checked after the writing turns ran out", len(ask.asked), len(result.Settled))
 	}
 }
+
+// contradictedQueue is a repository whose design, queue, is current against
+// its code but contradicted by its parent, overview, as the question asked
+// after a landing found it.
+func contradictedQueue(t *testing.T) (repository, string, []doccoverage.Document, UpkeepPass, *writer) {
+	t.Helper()
+	repo := newRepository(t)
+	repo.commit(map[string]string{"README.md": "start\n"})
+	head := repo.commit(map[string]string{"internal/queue/order.go": "one\n", "docs/designs/queue.md": "# The queue\nNo queue.\n", "docs/overview.md": "# Overview\nEvery run is queued.\n"})
+	documents := []doccoverage.Document{
+		{ID: "queue", Title: "The queue", Path: "docs/designs/queue.md", Covers: []string{"internal/queue"}, CheckedAt: head, Parent: "overview"},
+		{ID: "overview", Title: "Overview", Path: "docs/overview.md", Kind: "overview"},
+	}
+	pass := upkeepPass(t, repo, &asker{reply: `{"answer": "still true", "why": "the code agrees"}`}, documents, Budget{Unlimited: true})
+	write := &writer{free: 8}
+	pass.Writer = write
+	found := doccoverage.Contradiction{Lower: "queue", Upper: "overview", LowerPassage: "No queue.", UpperPassage: "Every run is queued.", Commit: head, At: at.Add(-time.Minute)}
+	if err := pass.Record.Append(Check{ID: "document-check-1", DocumentID: "overview", Commit: head, At: found.At, Answer: doccoverage.AnswerUntrue,
+		Contradiction: &ContradictionQuestion{Asked: []string{"queue"}, Found: []doccoverage.Contradiction{found}}}); err != nil {
+		t.Fatal(err)
+	}
+	return repo, head, documents, pass, write
+}
+
+// standingOf is each document's standing as the list of documents due reads
+// the record now, by id; a document not listed is absent.
+func standingOf(t *testing.T, repo repository, head string, documents []doccoverage.Document, pass UpkeepPass) map[string]doccoverage.Standing {
+	t.Helper()
+	latest, err := pass.Record.Latest()
+	if err != nil {
+		t.Fatal(err)
+	}
+	standings, err := doccoverage.Stand(context.Background(), repo.reader(), documents, head, latest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	byID := map[string]doccoverage.Standing{}
+	for _, standing := range standings {
+		byID[standing.Document.ID] = standing
+	}
+	return byID
+}
+
+// A writing turn on a contradicted document that answers it is still true,
+// writing no revision, settles the contradiction: the document leaves the
+// list, the answer is recorded with its reason, and no later pass takes it
+// again.
+func TestAStillTrueAnswerOnAContradictedDocumentSettlesTheContradiction(t *testing.T) {
+	t.Parallel()
+
+	repo, head, documents, pass, write := contradictedQueue(t)
+	write.answer = Written{ConversationID: "chat-upkeep", StillTrue: true, Reason: "the overview speaks of runs and the design of documents, so they do not disagree", CostUSD: 0.1, CostKnown: true}
+
+	if _, err := pass.Run(context.Background()); err != nil {
+		t.Fatalf("Run() error = %v", err)
+	}
+	if len(write.asked) != 1 || len(write.asked[0].Contradictions) != 1 {
+		t.Fatalf("wrote %+v; want one turn handed the contradiction", write.asked)
+	}
+	standings := standingOf(t, repo, head, documents, pass)
+	if queue, listed := standings["queue"]; listed && (len(queue.Contradictions) > 0 || queue.State != doccoverage.StateCurrent) {
+		t.Fatalf("queue stands %+v; want it off the list with no contradiction", queue)
+	}
+	if overview, listed := standings["overview"]; listed && len(overview.Contradictions) > 0 {
+		t.Fatalf("overview stands %+v; want no contradiction moved to it", overview)
+	}
+	checks, err := pass.Record.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	settled := checks[len(checks)-1]
+	if settled.Contradiction == nil || settled.DocumentID != "queue" || len(settled.Contradiction.Found) != 0 ||
+		!strings.Contains(settled.Reason, "do not really disagree") || !strings.Contains(settled.Reason, "speaks of runs") {
+		t.Fatalf("the last line recorded is %+v; want the settlement with its reason", settled)
+	}
+
+	if _, err := pass.Run(context.Background()); err != nil || len(write.asked) != 1 {
+		t.Fatalf("second pass: %v, wrote %d; want nothing taken again", err, len(write.asked))
+	}
+}
+
+// A writing turn that answers that the other document is the wrong one moves
+// the contradiction to it, with the turn's reason, and the first document
+// leaves the list. A turn on that other document that answers the same is not
+// carried out, so the two are never sent to and fro: the contradiction stays
+// for the architect.
+func TestAnAnswerThatTheOtherDocumentIsWrongMovesTheContradictionToIt(t *testing.T) {
+	t.Parallel()
+
+	repo, head, documents, pass, write := contradictedQueue(t)
+	write.answer = Written{ConversationID: "chat-upkeep", OtherWrong: true, Reason: "the overview still names the queue that was removed", CostUSD: 0.1, CostKnown: true}
+
+	if _, err := pass.Run(context.Background()); err != nil {
+		t.Fatalf("Run() error = %v", err)
+	}
+	standings := standingOf(t, repo, head, documents, pass)
+	if queue, listed := standings["queue"]; listed && (len(queue.Contradictions) > 0 || queue.State != doccoverage.StateCurrent) {
+		t.Fatalf("queue stands %+v; want it off the list", queue)
+	}
+	overview, listed := standings["overview"]
+	if !listed || overview.State != doccoverage.StateNeedsUpdate || len(overview.Contradictions) != 1 {
+		t.Fatalf("overview stands %+v (listed %v); want it at needs update with the contradiction", overview, listed)
+	}
+	moved := overview.Contradictions[0]
+	if moved.Lower != "overview" || moved.Upper != "queue" || moved.LowerPassage != "Every run is queued." || moved.UpperPassage != "No queue." ||
+		!strings.Contains(moved.Moved, "names the queue that was removed") || !strings.Contains(overview.Finding, "names the queue that was removed") {
+		t.Fatalf("the moved contradiction is %+v, finding %q; want it against overview with the turn's reason", moved, overview.Finding)
+	}
+
+	// The next pass takes overview to a turn of its own, which answers that the
+	// other is wrong too: not moved back.
+	if _, err := pass.Run(context.Background()); err != nil {
+		t.Fatalf("second Run() error = %v", err)
+	}
+	if len(write.asked) != 2 || write.asked[1].Document.ID != "overview" {
+		t.Fatalf("wrote %+v; want a second turn, on overview", write.asked)
+	}
+	standings = standingOf(t, repo, head, documents, pass)
+	if queue, listed := standings["queue"]; listed && len(queue.Contradictions) > 0 {
+		t.Fatalf("queue stands %+v; want the contradiction not moved back", queue)
+	}
+	if overview := standings["overview"]; len(overview.Contradictions) != 1 {
+		t.Fatalf("overview stands %+v; want the contradiction left standing for the architect", overview)
+	}
+	latest, err := pass.Record.Latest()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := latest["overview"]; got.Answer != doccoverage.AnswerUntrue || !strings.Contains(got.Reason, "left for the architect") {
+		t.Fatalf("overview's latest turn = %+v; want it left for the architect", got)
+	}
+	if _, err := pass.Run(context.Background()); err != nil || len(write.asked) != 2 {
+		t.Fatalf("third pass: %v, wrote %d; want no turn taken again", err, len(write.asked))
+	}
+}
+
+// A writing turn that writes a revision leaves the contradiction standing
+// until the revision lands, which answers it, as before.
+func TestARevisionStillAnswersTheContradictionWhenItLands(t *testing.T) {
+	t.Parallel()
+
+	repo, head, documents, pass, write := contradictedQueue(t)
+	write.answer = wroteRevision()
+
+	if _, err := pass.Run(context.Background()); err != nil {
+		t.Fatalf("Run() error = %v", err)
+	}
+	if queue := standingOf(t, repo, head, documents, pass)["queue"]; len(queue.Contradictions) != 1 {
+		t.Fatalf("queue stands %+v; want the contradiction standing while its revision waits", queue)
+	}
+	checks, err := pass.Record.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, check := range checks[1:] {
+		if check.Contradiction != nil {
+			t.Fatalf("recorded %+v; want no settlement for a turn that wrote a revision", check)
+		}
+	}
+
+	landed := append([]doccoverage.Document(nil), documents...)
+	landed[0].Revised = at.Add(time.Hour)
+	if queue := standingOf(t, repo, head, landed, pass)["queue"]; len(queue.Contradictions) != 0 {
+		t.Fatalf("queue stands %+v once its revision landed; want the contradiction answered", queue)
+	}
+}
+
+// A turn on the overview that answers that the brief is the wrong one does
+// not move the contradiction onto the brief: no contradiction is marked on a
+// product document, which the product manager owns. It stays on the overview
+// for the architect, with why, and is not taken again.
+func TestAContradictionIsNeverMovedOntoAProductDocument(t *testing.T) {
+	t.Parallel()
+
+	repo := newRepository(t)
+	repo.commit(map[string]string{"README.md": "start\n"})
+	head := repo.commit(map[string]string{"docs/overview.md": "# Overview\nNo queue.\n", "docs/product/brief.md": "# Brief\nEvery run is queued.\n"})
+	documents := []doccoverage.Document{
+		{ID: "overview", Title: "Overview", Path: "docs/overview.md", Kind: "overview"},
+		{ID: "brief", Title: "Brief", Path: "docs/product/brief.md", Kind: "brief", Parent: "overview"},
+	}
+	pass := upkeepPass(t, repo, &asker{reply: `{"answer": "still true", "why": "the code agrees"}`}, documents, Budget{Unlimited: true})
+	write := &writer{free: 8, answer: Written{ConversationID: "chat-upkeep", OtherWrong: true, Reason: "the brief still names the old queue", CostUSD: 0.1, CostKnown: true}}
+	pass.Writer = write
+	found := doccoverage.Contradiction{Lower: "overview", Upper: "brief", LowerPassage: "No queue.", UpperPassage: "Every run is queued.", Commit: head, At: at.Add(-time.Minute)}
+	if err := pass.Record.Append(Check{ID: "document-check-1", DocumentID: "brief", Commit: head, At: found.At, Answer: doccoverage.AnswerUntrue,
+		Contradiction: &ContradictionQuestion{Asked: []string{"overview"}, Found: []doccoverage.Contradiction{found}}}); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := pass.Run(context.Background()); err != nil {
+		t.Fatalf("Run() error = %v", err)
+	}
+	if len(write.asked) != 1 || write.asked[0].Document.ID != "overview" {
+		t.Fatalf("wrote %+v; want one turn, on the overview", write.asked)
+	}
+	standings := standingOf(t, repo, head, documents, pass)
+	if brief, listed := standings["brief"]; listed && len(brief.Contradictions) > 0 {
+		t.Fatalf("brief stands %+v; want no contradiction moved onto a product document", brief)
+	}
+	if overview := standings["overview"]; len(overview.Contradictions) != 1 || overview.State != doccoverage.StateNeedsUpdate {
+		t.Fatalf("overview stands %+v; want the contradiction left on it", overview)
+	}
+	checks, err := pass.Record.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, check := range checks[1:] {
+		if check.Contradiction != nil {
+			t.Fatalf("recorded %+v; want no line moving the contradiction", check)
+		}
+	}
+	latest, err := pass.Record.Latest()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := latest["overview"]; got.Answer != doccoverage.AnswerUntrue || !strings.Contains(got.Reason, "product document") || !strings.Contains(got.Reason, "left for the architect") {
+		t.Fatalf("overview's latest turn = %+v; want it left for the architect, saying why", got)
+	}
+	if _, err := pass.Run(context.Background()); err != nil || len(write.asked) != 1 {
+		t.Fatalf("second pass: %v, wrote %d; want no turn taken again", err, len(write.asked))
+	}
+}

@@ -204,6 +204,12 @@ type WriteRequest struct {
 	// the turn is handed this part instead of Text, and revises one section of
 	// it. Text is still the document whole, for its size.
 	Part *WritePart
+	// Contradictions are set where the turn is taken because the document
+	// contradicts another in the document tree. Beside writing a revision, the
+	// turn may then answer that the two do not really disagree, which settles
+	// each of them, or that the other document is the wrong one, which moves
+	// each to that document (settleContradictions).
+	Contradictions []doccoverage.Contradiction
 }
 
 // WritePart is the one part of a large document a writing turn is handed.
@@ -248,9 +254,14 @@ type Written struct {
 	WriteID        string
 	ConversationID string
 	// StillTrue says the turn found the document true after all, Reason why,
-	// or, where it neither wrote nor found it true, what it said instead.
+	// or, where it neither wrote nor found it true, what it said instead. For a
+	// turn handed contradictions, still true means the two passages do not
+	// really disagree.
 	StillTrue bool
 	Reason    string
+	// OtherWrong says a turn handed contradictions found this document right
+	// and the other document of each pair the one that is wrong, Reason why.
+	OtherWrong bool
 	// Built is the built value the turn gave where it found the document still
 	// true and its header does not say, empty where it gave none. A revision the
 	// turn wrote carries built itself.
@@ -404,8 +415,9 @@ func (p UpkeepPass) Run(ctx context.Context) (PassResult, error) {
 		}
 		var allowed budget.Permission
 		finding, untrue := standing.Finding, untrueParts[id]
+		var against []doccoverage.Contradiction
 		if contradicted {
-			finding, untrue = contradictionFinding(standing), nil
+			finding, untrue, against = contradictionFinding(standing), nil, standing.Contradictions
 		}
 		if !straight {
 			if _, ok := permitCheck(id, 0); !ok {
@@ -451,7 +463,7 @@ func (p UpkeepPass) Run(ctx context.Context) (PassResult, error) {
 			result.Waiting++
 			continue
 		}
-		written, refusal, wrote, err := p.write(ctx, allowed, head, standing, finding, untrue, why[id], true)
+		written, settled, refusal, wrote, err := p.write(ctx, allowed, head, standing, finding, untrue, against, productDocuments(documents), why[id], true)
 		if err != nil {
 			return result, err
 		}
@@ -473,6 +485,11 @@ func (p UpkeepPass) Run(ctx context.Context) (PassResult, error) {
 		result.Budget.Add(written.CostUSD, written.CostKnown)
 		if err := p.Record.Append(written); err != nil {
 			return result, err
+		}
+		if settled != nil {
+			if err := p.Record.Append(*settled); err != nil {
+				return result, err
+			}
 		}
 		result.Written = append(result.Written, written)
 		if written.Written != "" {
@@ -560,7 +577,7 @@ func (p UpkeepPass) UpdateOne(ctx context.Context, name string) (Check, error) {
 	if finding == "" {
 		finding = "yoyo document update asked for this document to be brought up to date with the code it covers"
 	}
-	check, _, wrote, err := p.write(ctx, decision.Permission, head, standing, finding, latestParts(checks)[standing.Document.ID], placed, false)
+	check, settled, _, wrote, err := p.write(ctx, decision.Permission, head, standing, finding, latestParts(checks)[standing.Document.ID], standing.Contradictions, productDocuments(documents), placed, false)
 	if err != nil {
 		return Check{}, err
 	}
@@ -573,7 +590,13 @@ func (p UpkeepPass) UpdateOne(ctx context.Context, name string) (Check, error) {
 		}
 		return Check{}, errors.New(check.Reason)
 	}
-	return check, p.Record.Append(check)
+	if err := p.Record.Append(check); err != nil {
+		return Check{}, err
+	}
+	if settled != nil {
+		return check, p.Record.Append(*settled)
+	}
+	return check, nil
 }
 
 // write runs one writing turn on one document and says whether a turn was
@@ -587,25 +610,28 @@ func (p UpkeepPass) UpdateOne(ctx context.Context, name string) (Check, error) {
 // a person's own command does (WriteRequest.ForPerson). refusal is what epic
 // mode said where it refused the turn's revision, which leaves the document
 // due as untrue, marked Writing, so no pass takes it again until its covered
-// code changes.
+// code changes. against are the contradictions the turn is taken for, and
+// settled the line that carries its answer to them, for the caller to record
+// after check (settleContradictions); product names the product documents no
+// contradiction is moved onto.
 //
 // A large document that cannot be revised one section at a time gets no turn:
 // the check returned is marked Writing but not Spent, says why in plain
 // words, and is for the caller to record, which leaves the document at needs
 // update and keeps the pass from trying it again until its code changes.
-func (p UpkeepPass) write(ctx context.Context, permit budget.Permission, head string, standing doccoverage.Standing, finding string, untrue *CheckedPart, inside maystart.Inside, scheduled bool) (check Check, refusal string, wrote bool, err error) {
+func (p UpkeepPass) write(ctx context.Context, permit budget.Permission, head string, standing doccoverage.Standing, finding string, untrue *CheckedPart, against []doccoverage.Contradiction, product map[string]bool, inside maystart.Inside, scheduled bool) (check Check, settled *Check, refusal string, wrote bool, err error) {
 	document := standing.Document
 	text, err := p.Git.Show(ctx, head, document.Path)
 	if err != nil {
-		return Check{}, "", false, nil
+		return Check{}, nil, "", false, nil
 	}
 	change, err := evidence(ctx, p.Git, head, standing, MaxPassEvidenceBytes)
 	if err != nil || len(change) > MaxPassEvidenceBytes {
-		return Check{}, "", false, nil
+		return Check{}, nil, "", false, nil
 	}
 	id, err := NewCheckID()
 	if err != nil {
-		return Check{}, "", false, err
+		return Check{}, nil, "", false, err
 	}
 	var part *WritePart
 	if len(text) > MaxDocumentBytes {
@@ -616,15 +642,90 @@ func (p UpkeepPass) write(ctx context.Context, permit budget.Permission, head st
 				Answer: doccoverage.AnswerUntrue, Part: untrue,
 				Reason: bound(fmt.Sprintf("it was found untrue, but the document upkeep conversation cannot revise it, so it is left for the architect: it is %d KiB, more than the %d KiB a writing turn is handed whole, and %s. What was found: %s",
 					len(text)>>10, MaxDocumentBytes>>10, why, oneLine(finding)), maxReasonBytes),
-			}, "", true, nil
+			}, nil, "", true, nil
 		}
 	}
-	written, err := p.Writer.Write(ctx, permit, WriteRequest{Document: document, Head: head, Finding: finding, Text: string(text), Change: change, Inside: inside, ForPerson: !scheduled, Part: part})
+	written, err := p.Writer.Write(ctx, permit, WriteRequest{Document: document, Head: head, Finding: finding, Text: string(text), Change: change, Inside: inside, ForPerson: !scheduled, Part: part, Contradictions: against})
+	if len(against) == 0 {
+		// Only a turn handed contradictions is asked whether the other document
+		// is the wrong one.
+		written.OtherWrong = false
+	}
 	check = WritingCheck(id, document, head, p.now(), scheduled, written, err)
-	if err == nil && written.WriteID == "" && !written.StillTrue {
+	if err == nil && written.WriteID == "" && !written.StillTrue && !written.OtherWrong {
 		refusal = written.EpicRefusal
 	}
-	return check, refusal, true, nil
+	if err == nil && written.WriteID == "" {
+		settledID, idErr := NewCheckID()
+		if idErr != nil {
+			return Check{}, nil, "", false, idErr
+		}
+		var left []string
+		settled, left = settleContradictions(settledID, document, head, check.At, against, product, written)
+		if len(left) > 0 {
+			check.Answer = doccoverage.AnswerUntrue
+			check.Reason = bound(check.Reason+"; "+strings.Join(left, "; ")+", so that contradiction stays on this document and is left for the architect", maxReasonBytes)
+		}
+	}
+	return check, settled, refusal, true, nil
+}
+
+// settleContradictions is the line on the record that carries a writing
+// turn's answer to the contradictions it was handed, as a question asked after
+// a landing would: for each pair it settles, the line is the latest word on
+// whether the two contradict each other (Latest). It is nil where the turn was
+// handed none, or answered neither that the document is still true nor that
+// the other document is the wrong one; a revision it wrote answers them once
+// it lands, as doccoverage.Stand reads it.
+//
+// Still true clears each contradiction: the two passages do not really
+// disagree. The other being wrong moves each to the other document, which is
+// then marked needs update with the turn's reason, and this one leaves the
+// list. Two are not moved, and stay standing for the architect, each said in
+// left: one already moved here by a turn on the other document, so the two
+// are never sent to and fro between turns; and one whose other document is a
+// product document (product), which the product manager owns and which no
+// contradiction is marked on (doccoverage.LowerOf).
+func settleContradictions(id string, document doccoverage.Document, head string, at time.Time, against []doccoverage.Contradiction, product map[string]bool, written Written) (settled *Check, left []string) {
+	if len(against) == 0 || written.WriteID != "" || (!written.StillTrue && !written.OtherWrong) {
+		return nil, nil
+	}
+	reason := oneLine(written.Reason)
+	question := &ContradictionQuestion{}
+	var others []string
+	for _, contradiction := range against {
+		if written.OtherWrong {
+			if contradiction.Moved != "" {
+				left = append(left, "a turn on "+contradiction.Upper+" had already found this document the wrong one, so it is not moved back")
+				continue
+			}
+			if product[contradiction.Upper] {
+				left = append(left, contradiction.Upper+" is a product document, which the product manager owns and which a contradiction is never moved onto")
+				continue
+			}
+			question.Found = append(question.Found, doccoverage.Contradiction{
+				Lower: contradiction.Upper, Upper: contradiction.Lower,
+				LowerPassage: contradiction.UpperPassage, UpperPassage: contradiction.LowerPassage,
+				Commit: contradiction.Commit, At: at, Moved: bound(reason, maxReasonBytes/2),
+			})
+		}
+		question.Asked = append(question.Asked, contradiction.Upper)
+		others = append(others, contradiction.Upper)
+	}
+	if len(question.Asked) == 0 {
+		return nil, left
+	}
+	named := strings.Join(others, ", ")
+	check := &Check{ID: id, DocumentID: document.ID, Path: document.Path, Commit: head, At: at, Answer: doccoverage.AnswerStillTrue, Contradiction: question}
+	if written.OtherWrong {
+		check.Answer = doccoverage.AnswerUntrue
+		check.Reason = bound(fmt.Sprintf("the document upkeep conversation found %s right and %s the one that is wrong, so the contradiction is moved to %s: %s",
+			document.ID, named, named, reason), maxReasonBytes)
+	} else {
+		check.Reason = bound(fmt.Sprintf("the document upkeep conversation found that %s and %s do not really disagree, so the contradiction is settled: %s",
+			document.ID, named, reason), maxReasonBytes)
+	}
+	return check, left
 }
 
 // WritingCheck is the check one writing turn is recorded as. scheduled says
@@ -646,6 +747,8 @@ func WritingCheck(id string, document doccoverage.Document, head string, at time
 		check.Reason = "the document upkeep conversation could not write a revision, so it stays due: " + oneLine(err.Error())
 	case written.WriteID != "":
 		check.Reason = fmt.Sprintf("revision %s was written in the architect's document upkeep conversation %s and waits to land", written.WriteID, written.ConversationID)
+	case written.OtherWrong:
+		check.Answer, check.Reason = doccoverage.AnswerStillTrue, "the document upkeep conversation found it right and the document it contradicts the one that is wrong: "+oneLine(written.Reason)
 	case written.StillTrue:
 		check.Answer, check.Reason = doccoverage.AnswerStillTrue, "the document upkeep conversation found it still true: "+oneLine(written.Reason)
 		if document.BuiltMissing() && artifact.Built(written.Built).Valid() {
@@ -916,9 +1019,13 @@ func (w writingTurns) straight(standing doccoverage.Standing, latest map[string]
 // writing turn has been taken on it since the latest contradiction was found.
 // A check against the code says nothing about a contradiction, so the quick
 // check is not asked first: it would find such a document still true and
-// leave it due for ever. Once a turn has been taken the document waits for
-// its revision to land, which answers the contradiction, or for a later
-// question to find it again.
+// leave it due for ever. Once a turn has been taken the contradiction is
+// answered by what the turn came to: a revision it wrote answers it when the
+// revision lands; an answer that the two do not really disagree settles it,
+// and one that the other document is the wrong one moves it to that document,
+// each recorded at once (settleContradictions). A turn that did none of these
+// leaves the document for the architect, or for a later question to find the
+// contradiction again.
 func (w writingTurns) contradicted(standing doccoverage.Standing) bool {
 	if !w.writes || len(standing.Contradictions) == 0 {
 		return false
@@ -940,7 +1047,19 @@ func contradictionFinding(standing doccoverage.Standing) string {
 	for _, contradiction := range standing.Contradictions {
 		says = append(says, contradiction.Says())
 	}
-	return "it contradicts another document in the document tree, and as the lower of the two it is the one to bring into line: " + strings.Join(says, "; ")
+	return "it contradicts another document in the document tree, and it is the one marked to bring into line: " + strings.Join(says, "; ")
+}
+
+// productDocuments are the ids of the product documents among documents: the
+// brief, the goals, the non-goals and the operating rules.
+func productDocuments(documents []doccoverage.Document) map[string]bool {
+	product := map[string]bool{}
+	for _, document := range documents {
+		if doccoverage.ProductKind(document.Kind) {
+			product[document.ID] = true
+		}
+	}
+	return product
 }
 
 // lastWritten is when each document's latest writing turn was taken, by
