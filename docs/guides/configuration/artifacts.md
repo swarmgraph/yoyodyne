@@ -7,22 +7,22 @@ covers:
     - internal/artifact
     - internal/artifacthome
     - internal/contextbundle
-checked_at: 795c5ccbd0c7c4a6457ac76a0a90cc6400a4aaf9
+checked_at: 84865505f09c1cabee30b4e368d012acbbc7c3c9
 built: built
 parent: configuration
 status: active
-revision: 1
+revision: 2
 changed:
     action: amended
     by: architect
-    at: 2026-12-12T08:48:52.226577Z
-    reason: The reviewer reported (report-0268ab57) that this section's count of Yoyodyne's own shipped documentation ('thirty-two') and its hand-written list had drifted from HarnessShippedDocumentation, which holds 34 entries at d23ba495 and grows with every piece of the operations guide split. The section now names the code list as the only record, describes the set by kind, and gives no count, so it stops drifting. The rest of the section is unchanged.
+    at: 2026-12-26T07:54:25.444032Z
+    reason: 'Document tree piece 2 (yoyodyne-l6y23): the ownership table said every other role proposes amendments, against the protected-paths guide, which says only the developer carries that block. At main 84865505 only a developer run''s reply is read for proposals (internal/toolcatalog/catalog.go line 52; amendment.Collect is called only from internal/orchestrator/amendments.go), and the program manager''s grant is held before anything uses it (declaredAhead in internal/rolecapability/bundles.go). The table now says what other roles do today, adds the guide and overview kinds the architect owns (internal/artifact/approval.go line 435), and one sentence says where proposals come from. The rest of the section is unchanged.'
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-12T08:48:52.226577Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5860, for document-5860.1 under the automatic approval policy
+    at: 2026-12-26T07:54:25.444032Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7224, for document-7224.1 under the automatic approval policy
 ---
 # Configuring artifact homes, identity, and ownership
 
@@ -679,8 +679,15 @@ weaken.
 
 | Kind | Owner | Every other role |
 | --- | --- | --- |
-| `brief`, `goals`, `non-goals`, `rules` | Lead Product Manager | Asks questions and [proposes amendments](protected-paths-and-proposals.md#proposing-a-change-to-a-document-you-do-not-own) |
-| `design`, `specification`, `decision`, `part` | Architect | Identifies risks, asks questions, and [proposes amendments](protected-paths-and-proposals.md#proposing-a-change-to-a-document-you-do-not-own); a developer whose change makes a part description untrue corrects it in that change, all but its rules ([part descriptions](../documents/keeping-documents-true.md#part-descriptions)) |
+| `brief`, `goals`, `non-goals`, `rules` | Lead Product Manager | Asks questions and reports what it believes is wrong; a developer run also [proposes amendments](protected-paths-and-proposals.md#proposing-a-change-to-a-document-you-do-not-own) |
+| `design`, `specification`, `decision`, `part`, `guide`, `overview` | Architect | Identifies risks, asks questions, and reports what it believes is wrong; a developer run also [proposes amendments](protected-paths-and-proposals.md#proposing-a-change-to-a-document-you-do-not-own), and a developer whose change makes a part description untrue corrects it in that change, all but its rules ([part descriptions](../documents/keeping-documents-true.md#part-descriptions)) |
+
+A proposed amendment comes only from a developer run's reply today: that is the
+one reply the harness reads the block in, as
+[proposing a change to a document you do not own](protected-paths-and-proposals.md#proposing-a-change-to-a-document-you-do-not-own)
+says. The program manager holds the permission to propose one, but no
+conversation's reply is read for it yet, so every role other than the developer
+puts its case to the owner as a question or as a report addressed to that role.
 
 The development manager appears in neither row, because it owns no repository
 document: its decomposition is Beads work rather than Markdown. Nothing here
