@@ -332,6 +332,9 @@ func (s *Session) refuseWrites(ctx context.Context, writes []artifact.Write) err
 	if err := s.refuseCopies(writes); err != nil {
 		return err
 	}
+	if err := refuseMaskedValues(writes); err != nil {
+		return err
+	}
 	// Refused before anything is checked, so a role whose document is outside
 	// every open epic spends no check on it (epicdocuments.go).
 	if err := s.refuseOutsideEpics(ctx, writes); err != nil {
@@ -378,6 +381,41 @@ func (s *Session) refuseUnnamedMarks(writes []artifact.Write) error {
 		if why := s.unnamedConsistentMark(write); why != "" {
 			problems = append(problems, fmt.Errorf("document %s is not recorded: %s", strings.TrimSpace(write.ID), why))
 		}
+	}
+	return errors.Join(problems...)
+}
+
+// refuseMaskedValues refuses a document whose title, reason, or body carries
+// the marker secret masking leaves where it removed a value. A role's reply is
+// masked by shape on its way to the harness (execution.Redactor.
+// WithSecretShapes), so a value in a document that looked like a credential
+// arrives as the marker, and recording it would publish the document differing
+// from what its author wrote. The harness never saw the removed value, so it
+// names the lines, and the role writes them again: a real credential left out,
+// or a value that is not one written so it no longer looks like one. Example
+// placeholders such as `xoxb-...` or `<token>` are not masked, so a document
+// showing one is recorded as written (execution's placeholder).
+func refuseMaskedValues(writes []artifact.Write) error {
+	var problems []error
+	for _, write := range writes {
+		var found []string
+		if strings.Contains(write.Title, execution.RedactedMarker) {
+			found = append(found, "the title")
+		}
+		if strings.Contains(write.Reason, execution.RedactedMarker) {
+			found = append(found, "the reason")
+		}
+		for number, line := range strings.Split(write.Body, "\n") {
+			if strings.Contains(line, execution.RedactedMarker) {
+				found = append(found, fmt.Sprintf("body line %d: %s", number+1, strings.TrimSpace(line)))
+			}
+		}
+		if len(found) == 0 {
+			continue
+		}
+		problems = append(problems, fmt.Errorf(
+			"document %s is not recorded: it carries %s where secret masking removed a value it took for a credential, so it would be published with the marker rather than what you wrote, in %s. A real credential never belongs in a document, so leave it out. A value that is not a credential is written so it no longer looks like one, such as a placeholder like <token> or a prefix and an ellipsis like xoxb-...; if you meant the marker itself, describe it in words",
+			strings.TrimSpace(write.ID), execution.RedactedMarker, strings.Join(found, "; ")))
 	}
 	return errors.Join(problems...)
 }

@@ -99,10 +99,14 @@ func notSecretValue(value string) bool {
 
 // placeholder reports a value that stands for a secret rather than being one:
 // the marker itself, a name in angle brackets such as <token> or <secret>, an
-// ellipsis, or a reference to an environment variable such as $GITHUB_TOKEN or
-// ${TOKEN}. No token, key, or password is written with angle brackets around
-// it or as a dollar sign before capitals.
+// ellipsis, a token's well-known prefix followed by an ellipsis such as
+// xoxb-... (elidedPrefix), or a reference to an environment variable such as
+// $GITHUB_TOKEN or ${TOKEN}. No token, key, or password is written with angle
+// brackets around it or as a dollar sign before capitals.
 func placeholder(value string) bool {
+	if elidedPrefix(value) {
+		return true
+	}
 	value = strings.TrimRight(value, ".:)")
 	switch {
 	case value == redactedMarker, value == "…", value == "...":
@@ -115,6 +119,37 @@ func placeholder(value string) bool {
 		return len(value) > 1 && placeholderName(value[1:], false)
 	}
 	return false
+}
+
+// elidedPrefix reports a value that is only the start of a token followed by
+// an ellipsis, as a document shows the form of one: xoxb-..., xapp-…, sk-...,
+// ghp_.... What comes before the ellipsis is at most sixteen letters, hyphens
+// and underscores, which is a prefix that names a kind of token and never the
+// token itself: every token, key, and generated password carries digits or is
+// far longer. A value with a digit before its ellipsis, such as a real token
+// cut short in an error message, is not one of these and is still removed.
+func elidedPrefix(value string) bool {
+	value = strings.TrimRight(value, ":)")
+	var prefix string
+	switch {
+	case strings.HasSuffix(value, "..."):
+		prefix = strings.TrimRight(value, ".")
+	case strings.HasSuffix(value, "…"):
+		prefix = strings.TrimRight(strings.TrimSuffix(value, "…"), ".")
+	default:
+		return false
+	}
+	if prefix == "" || len(prefix) > 16 {
+		return false
+	}
+	for _, r := range prefix {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r == '-', r == '_':
+		default:
+			return false
+		}
+	}
+	return true
 }
 
 // headerSchemeWord reports a value that is only the name of a scheme an
