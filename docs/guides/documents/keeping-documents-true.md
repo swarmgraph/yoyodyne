@@ -126,7 +126,8 @@ writes a revision, and is described with the scheduled pass below):
   first in each, except that a document due only because its header does not
   say whether it is built comes after every other document due for review,
   with what each one's last check found, and closes with the
-  week's budget for document upkeep. While epic mode is on it marks each
+  week's budget for document upkeep and the line on checks missed that
+  `yoyo status` shows ([below](#the-quick-check-after-each-landing)). While epic mode is on it marks each
   document no open epic covers, by the same test the scheduled pass applies, as
   **held until epic mode ends**, in the words the Design Documents page uses,
   and says under it why in plain words (it answers no open epic or work item
@@ -157,7 +158,9 @@ states and the same count of code with no part description
 a review, which has waited longest, while epic mode is on how many of them can
 be worked now and how many are held until epic mode ends, pointing to
 `yoyo document due` and the Design Documents page for which, and how many code
-files no part description covers.
+files no part description covers. Under it, beside the budget, one more line
+says how many checks were missed
+([the quick check after each landing](#the-quick-check-after-each-landing)).
 
 Working out where each document stands means asking Git, for each one, which
 commits since its last check changed the code it covers. What Git answered is
@@ -227,6 +230,32 @@ whether or not epic mode is on, inside the open epics or outside them, and so
 is the question about contradictions below. Only where the record of the named
 epics cannot be read is no document checked. A document a round did not check
 is simply behind the code, and listed as needs review.
+
+Each round that finishes adds one line to the record of document checks: the
+commit it checked at and when, how many documents it found behind the code,
+how many of them it checked, and how many it left over, counted by why: the
+round reached its 48 checks, what is left of the week's budget is the quarter
+kept for the daily pass, the week's budget is spent, or the document or the
+change to its code is too large to send. A round that fails, or that the
+supervisor stopping cuts short, adds no line, and the next round takes its
+documents. The line records what happened and nothing waits on it.
+
+`yoyo status` and `yoyo document due` read those lines and show one line about
+checks missed, such as:
+
+```text
+document checks: 41 documents are behind the code with no check since their code changed, the oldest since Dec 24 09:12 PST; in the last 24 hours, 612 checks were made in 29 rounds, 37 documents were left for a later round because a round reached its limit, and 3 documents were too large to send
+```
+
+The first count is every document whose covered code changed after its last
+check, with when the oldest of them fell behind. The rest adds up the rounds
+of the last 24 hours, each round counted on its own, so a document two rounds
+left over counts twice. Times are in your local time with the zone named.
+Where nothing was left over, the line says so in those words; where a round
+left documents because of the budget or the part of it kept for the daily
+pass, it says when the next week's
+budget begins. `yoyo document due --json` carries the same figures under
+`missed_checks`.
 
 Each answer is added to the record of document checks, one line per check in
 `document-checks/` under the product's state folder; nothing in the repository
@@ -351,10 +380,16 @@ The upkeep conversation has its own places for waiting documents, eight as
 every conversation has, with a document that only waits in the merge queue
 taking none, and its own count of returned runs, so it never takes
 the architect's places or holds her ordinary conversation. When all eight are
-taken, the pass writes nothing more, stops for the day, and leaves the
-documents due listed; `yoyo status` says so under the documents due line.
+taken, the pass starts no more writing turns, but goes on checking the
+documents that need review and records their answers. A document it then
+finds untrue stays at needs update for the next pass, and the documents due
+stay listed; `yoyo status` says so under the documents due line.
 
-One pass checks or writes at most 20 documents. It runs once a day whether or
+One pass makes at most 40 calls for checks and takes at most 20 writing
+turns, each bound counted on its own: a check is one call on the lightest
+model and costs little, while a writing turn runs on the standard model and
+costs more. A document checked section by section makes one call for each
+part. What a bound leaves waits for the next pass. It runs once a day whether or
 not epic mode is on, and checks every document due, inside the open epics or
 outside them. While epic mode is on it starts a writing turn only for a
 document inside an open epic, by the same test a document written then is held
@@ -389,9 +424,10 @@ cost: `documents.upkeep_weekly_budget` in dollars
 ([configuration](../configuration/artifacts.md#documentsupkeep_weekly_budget)), or, left
 unset, a tenth of the previous week's known provider spend, and no limit in a
 project's first recorded week. The week is the one the weekly cost figures
-count, Monday to Sunday in Pacific time. The pass starts a document only where
-what is left covers the larger of that document's last upkeep cost and one
-dollar. `yoyo status` says the budget under the documents due line: what is
+count, Monday to Sunday in Pacific time. The pass starts a writing turn only
+where what is left covers the larger of that document's last upkeep cost and
+one dollar, and a check only where something is left that covers what that
+document's last check cost. `yoyo status` says the budget under the documents due line: what is
 left and where the limit comes from, or, once it is spent, that the documents
 due wait until the next week begins, and when.
 

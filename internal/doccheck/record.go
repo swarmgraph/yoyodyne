@@ -92,6 +92,10 @@ type Check struct {
 	// else. A writing turn on a document too large to be handed whole is
 	// handed that part (upkeep.go).
 	Part *CheckedPart `json:"part,omitempty"`
+	// tooLarge says the check sent nothing because the document, or the
+	// change to its code, is too large to send, which a round counts as left
+	// over (round.go). It is not written to the record.
+	tooLarge bool
 }
 
 // CheckedPart names one part of a document checked section by section: its
