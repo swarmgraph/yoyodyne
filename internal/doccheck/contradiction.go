@@ -10,8 +10,9 @@ package doccheck
 // update until that document is revised or a later question finds the pair no
 // longer contradicts. It is a finding on the record of document checks, not a
 // new record of waiting work, and nothing refuses a change or a landing for
-// it. It spends from the same weekly budget and the same limit on calls per
-// landing as the check against the code.
+// it. It spends from the same weekly budget as the check against the code,
+// and keeps the same reserve for the daily pass, but has a limit on calls of
+// its own for each landing (MaxContradictionsPerLanding, round.go).
 
 import (
 	"context"
@@ -49,15 +50,16 @@ type ContradictionQuestion struct {
 
 // askContradictions asks the question of every document the landing at commit
 // changed, among documents, that has a document above or below it, and
-// records each answer. asked counts the calls the landing has made, and week
-// is the week's budget where there is one. It says whether the landing's
-// limit on calls left no room, after which nothing more is asked.
-func (c Checker) askContradictions(ctx context.Context, commit string, files []string, documents []doccoverage.Document, may func(doccoverage.Document) bool, week *Budget, asked *int) ([]Check, bool, error) {
+// records each answer, within MaxContradictionsPerLanding calls for the
+// landing. week is the week's budget where there is one: once a round would
+// eat into the reserve it keeps for the daily pass, nothing more is asked.
+func (c Checker) askContradictions(ctx context.Context, commit string, files []string, documents []doccoverage.Document, may func(doccoverage.Document) bool, week *Budget) ([]Check, error) {
 	touched := make(map[string]bool, len(files))
 	for _, file := range files {
 		touched[file] = true
 	}
 	var recorded []Check
+	asked := 0
 	for _, document := range documents {
 		if document.Path == "" || !touched[document.Path] {
 			continue
@@ -66,29 +68,29 @@ func (c Checker) askContradictions(ctx context.Context, commit string, files []s
 		if len(ancestors)+len(children) == 0 || !may(document) {
 			continue
 		}
-		if week != nil && week.Spent() {
-			return recorded, true, nil
+		if week != nil && week.Reserved() {
+			return recorded, nil
 		}
-		permission := budget.Decide(budget.Spent{Turns: *asked}, budget.Limits{Turns: MaxChecksPerLanding}).Permission
+		permission := budget.Decide(budget.Spent{Turns: asked}, budget.Limits{Turns: MaxContradictionsPerLanding}).Permission
 		if !permission.Granted() {
-			return recorded, true, nil
+			return recorded, nil
 		}
 		check, err := c.askOne(ctx, permission, commit, document, ancestors, children)
 		if err != nil {
-			return recorded, false, err
+			return recorded, err
 		}
 		if check.Spent {
-			*asked++
+			asked++
 			if week != nil {
 				week.Add(check.CostUSD, check.CostKnown)
 			}
 		}
 		if err := c.Record.Append(check); err != nil {
-			return recorded, false, err
+			return recorded, err
 		}
 		recorded = append(recorded, check)
 	}
-	return recorded, false, nil
+	return recorded, nil
 }
 
 // askOne asks the question of one landed document and returns its line. A

@@ -2,6 +2,7 @@ package doccheck
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -39,17 +40,22 @@ func TestARestartBetweenALandingAndItsCheckChecksThatLanding(t *testing.T) {
 	// keeps it, then stops before the landing that follows is checked.
 	before := &Watch{Git: repo.reader(), Every: time.Nanosecond, Checker: func() (Checker, error) { return c, nil }, Kept: c.Record}
 	before.Look(ctx, at)
-	first := repo.commit(map[string]string{"internal/a.go": "two\n"})
+	waitForChecks(t, before)
+	repo.commit(map[string]string{"internal/a.go": "two\n"})
 	second := repo.commit(map[string]string{"internal/a.go": "three\n"})
 
-	// The new build's supervisor carries on from the landing kept and checks
-	// both landings since, oldest first.
+	// The new build's supervisor carries on from the landing kept: one round
+	// at the newest commit checks the document once, against the change from
+	// both landings since.
 	after := &Watch{Git: repo.reader(), Every: time.Nanosecond, Checker: func() (Checker, error) { return c, nil }, Kept: c.Record}
 	after.Look(ctx, at.Add(time.Minute))
 	waitForChecks(t, after)
 	checks, err := c.Record.List()
-	if err != nil || len(checks) != 2 || checks[0].Commit != first || checks[1].Commit != second {
-		t.Fatalf("record = %+v, %v; want a check after each landing since the one kept", checks, err)
+	if err != nil || len(checks) != 1 || checks[0].Commit != second || len(ask.asked) != 1 {
+		t.Fatalf("record = %+v, %v, asked %d; want one check at the newest commit", checks, err, len(ask.asked))
+	}
+	if prompt := ask.asked[0].Prompt; !strings.Contains(prompt, "+three") || !strings.Contains(prompt, "-one") {
+		t.Fatalf("prompt = %q; want the change from both landings", prompt)
 	}
 	if kept, found, err := c.Record.LastLanding(); err != nil || !found || kept != second {
 		t.Fatalf("LastLanding() = %q, %v, %v; want %s", kept, found, err, second)
@@ -59,7 +65,7 @@ func TestARestartBetweenALandingAndItsCheckChecksThatLanding(t *testing.T) {
 	again := &Watch{Git: repo.reader(), Every: time.Nanosecond, Checker: func() (Checker, error) { return c, nil }, Kept: c.Record}
 	again.Look(ctx, at.Add(2*time.Minute))
 	waitForChecks(t, again)
-	if checks, err := c.Record.List(); err != nil || len(checks) != 2 {
+	if checks, err := c.Record.List(); err != nil || len(checks) != 1 {
 		t.Fatalf("record = %+v, %v; nothing landed after the restart", checks, err)
 	}
 }

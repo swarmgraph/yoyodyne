@@ -3,6 +3,7 @@ package doccheck
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -194,14 +195,14 @@ func TestAnAnswerThatCannotBeReadIsRecordedAsCannotTell(t *testing.T) {
 	}
 }
 
-func TestOneLandingMakesAtMostTheLimitOfChecks(t *testing.T) {
+func TestOneRoundMakesAtMostTheLimitOfChecks(t *testing.T) {
 	t.Parallel()
 
 	repo := newRepository(t)
 	files := map[string]string{"internal/a.go": "one\n"}
 	var documents []doccoverage.Document
-	for index := 0; index < MaxChecksPerLanding+3; index++ {
-		name := "d" + string(rune('a'+index))
+	for index := 0; index < MaxChecksPerRound+3; index++ {
+		name := fmt.Sprintf("d%02d", index)
 		files["docs/designs/"+name+".md"] = "# " + name + "\n"
 		documents = append(documents, doccoverage.Document{ID: name, Path: "docs/designs/" + name + ".md", Covers: []string{"internal"}})
 	}
@@ -209,7 +210,7 @@ func TestOneLandingMakesAtMostTheLimitOfChecks(t *testing.T) {
 	landing := repo.commit(map[string]string{"internal/a.go": "two\n"})
 	ask := &asker{reply: `{"answer": "still true", "why": "fine"}`}
 	checks, err := checker(t, repo, ask, documents).CheckLanding(context.Background(), landing)
-	if err != nil || len(checks) != MaxChecksPerLanding || len(ask.asked) != MaxChecksPerLanding {
+	if err != nil || len(checks) != MaxChecksPerRound || len(ask.asked) != MaxChecksPerRound {
 		t.Fatalf("checks = %d, asked = %d, err = %v", len(checks), len(ask.asked), err)
 	}
 }
@@ -224,9 +225,14 @@ func TestTheWatchChecksWhatLandedSinceItLastLooked(t *testing.T) {
 	watch := &Watch{Git: repo.reader(), Every: time.Nanosecond, Checker: func() (Checker, error) { return c, nil }}
 	ctx := context.Background()
 
-	// The first look only learns where the branch stands: what landed while
-	// the harness was down is not made up.
+	// The first look makes a round at where the branch stands, which finds
+	// nothing behind the code: the document was never checked and nothing has
+	// landed since the harness started.
 	watch.Look(ctx, at)
+	waitForChecks(t, watch)
+	if len(ask.asked) != 0 {
+		t.Fatalf("asked %d times at the first look, want none", len(ask.asked))
+	}
 	landing := repo.commit(map[string]string{"internal/a.go": "two\n"})
 	watch.Look(ctx, at.Add(time.Second))
 	deadline := time.Now().Add(30 * time.Second)

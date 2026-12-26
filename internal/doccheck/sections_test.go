@@ -278,15 +278,15 @@ func TestThePassAndAPersonsCheckSettleALargeDocument(t *testing.T) {
 	}
 }
 
-// A landing whose remaining calls cannot cover every part of a large document
+// A round whose remaining calls cannot cover every part of a large document
 // begins none of them, and records nothing for it.
-func TestALargeDocumentIsNotBegunWhereTheLandingCannotFinishIt(t *testing.T) {
+func TestALargeDocumentIsNotBegunWhereTheRoundCannotFinishIt(t *testing.T) {
 	t.Parallel()
 
 	parts, _ := splitDocument(largeDocument(), MaxDocumentBytes)
 	ask := &partAsker{}
 	permit := func(calls int) (budget.Permission, bool) {
-		decision := budget.Decide(budget.Spent{Turns: MaxChecksPerLanding - 1 + calls}, budget.Limits{Turns: MaxChecksPerLanding})
+		decision := budget.Decide(budget.Spent{Turns: MaxChecksPerRound - 1 + calls}, budget.Limits{Turns: MaxChecksPerRound})
 		return decision.Permission, decision.Permission.Granted()
 	}
 	got := askDocument(context.Background(), ask, "document-check-x", systemPrompt, parts, func(part documentPart) string { return part.Text }, permit, "failed: ")
