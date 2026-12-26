@@ -121,6 +121,14 @@ func (b Budget) Left() float64 {
 // scheduled document pass spends until the next week begins.
 func (b Budget) Spent() bool { return !b.Unlimited && b.SpentUSD >= b.LimitUSD }
 
+// Reserved says a round of checks after a landing (round.go) makes no more
+// calls: what is left of the week's budget is below the RoundReserveShare of
+// its limit kept for the daily pass, or nothing is left at all. An unlimited
+// week keeps no reserve.
+func (b Budget) Reserved() bool {
+	return !b.Unlimited && (b.Spent() || b.Left() < b.LimitUSD*RoundReserveShare)
+}
+
 // Covers says what is left covers one more document whose last upkeep cost
 // last: the larger of that and MinimumDocumentCost.
 func (b Budget) Covers(last float64) bool {
