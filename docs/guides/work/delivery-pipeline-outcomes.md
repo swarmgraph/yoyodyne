@@ -385,10 +385,12 @@ them.
   check, and a reviewer's findings each have a trace spending the budget alone;
   none mixes two of them in one run, so what is frozen is three budgets behaving
   identically rather than one budget serving three failures.
-- **A protected-path refusal clearing a recorded check failure and any
-  findings**, and a passing gate clearing the other two. The traced refusal is
-  the first thing that happens to its change, so there is nothing recorded for
-  it to clear.
+- **A protected-path refusal clearing a recorded check failure and the review's
+  verdict while keeping that review's findings on the refusal**, and a passing
+  gate clearing the other two. The traced refusal is the first thing that
+  happens to its change, so there is nothing recorded for it to clear or keep.
+  Keeping the findings is asserted in
+  `internal/orchestrator/reviewbeforerefusal_test.go` and held by no trace here.
 - **`Tracker.Block` running on its own deadline rather than the run's context.**
   What that exists for is blocking an item whose run was cancelled or timed out,
   and no trace drives a block under a cancelled context.

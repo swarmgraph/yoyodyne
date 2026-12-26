@@ -240,12 +240,17 @@ invocation. Three different failures are repair input for the same developer,
 and all three draw on **one** budget, `execution.repair_attempts_before_replan`:
 
 1. **A protected-path refusal**, decided before the checks run. Recording it
-   clears any check failure and any findings, because those describe a change
-   the gate has already moved past.
+   clears any check failure and the review's verdict, because those describe a
+   change the gate has already moved past. The findings of a review the refused
+   change answered are kept on the refusal as `path_refusal.review_before`, with
+   the commit the reviewer read, so the next attempt is shown them beside the
+   refused paths and does not undo them; they stay with the run through a
+   failing check after it until the checks pass.
 2. **A failing check**, decided before the reviewer is asked. Recording it clears
-   the findings for the same reason. A check that could not run at all — timed
-   out, cancelled, or infrastructure that failed — is not repair input and ends
-   the run.
+   the review's verdict for the same reason, and keeps the findings of the
+   review it came after as `check_failure.review_before`. A check that could not
+   run at all — timed out, cancelled, or infrastructure that failed — is not
+   repair input and ends the run.
 3. **A reviewer's repair verdict**, with its findings recorded in full because
    they are the next attempt's input.
 

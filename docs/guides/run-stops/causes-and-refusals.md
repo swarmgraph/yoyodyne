@@ -83,7 +83,8 @@ Each stop also writes one entry in the run record's `stops` list, oldest
 first: the attempt that stopped it, the stop time, the step, the candidate
 commit, whether the change is kept, the evidence the run carried (its failure
 or blocker, the failing check and its output, the reviewer's summary and
-findings, including those of a review a later failing check came after, and how
+findings, including those of a review a later failing check or refused path
+came after, and how
 the AI provider's part ended), and one of three causes. A stop is `outside` the
 work when its class is one the hold leaves out, one `runstate.StopSideOf`
 puts outside the work, which adds the harness's own failures around the run,

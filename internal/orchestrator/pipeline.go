@@ -3201,6 +3201,13 @@ type activeRun struct {
 	// is recorded as a narrow update on the record as stored rather than a save
 	// of a copy that may be out of date (recovery.go, recordRetry).
 	narrowRetries bool
+	// reviewPastRefusal is the review a refused path came after, held from the
+	// moment the protected-path gate passes the answer to that refusal and clears
+	// it, until the checks behind the gate have judged that answer. A check that
+	// fails in between came after that review too (reviewBeforeCheck). It is held
+	// here rather than on the record because the gate and the checks run in one
+	// pass of one process.
+	reviewPastRefusal *runstate.ReviewBefore
 	// repairBegunHere is the repair attempt this process counted and handed to
 	// its developer (repair), and zero before it began one. A run given its
 	// endpoint pair at that round opens it as a genuine new operation rather than
@@ -4552,7 +4559,7 @@ func (a *activeRun) repairLoop(ctx context.Context) error {
 				// the next state: the gate has to have left the check before the
 				// developer's own state can be entered again.
 				a.observeCheckEnded(ctx, err, stillRepairable)
-				if err := a.repair(ctx, pathRefusalRepairPrompt(a.deliveredInvariants().Text(), a.scratch, a.pipeline.Config.Checks, a.pipeline.reviewDiffLimits(), a.pipeline.developerTools(), refused.refusal, refused.set, a.state.RepairAttempts+1, limit)); err != nil {
+				if err := a.repair(ctx, pathRefusalRepairPrompt(a.deliveredInvariants().Text(), a.scratch, a.pipeline.Config.Checks, a.pipeline.reviewDiffLimits(), a.pipeline.developerTools(), *a.state.PathRefusal, refused.set, a.state.RepairAttempts+1, limit)); err != nil {
 					return err
 				}
 				continue
@@ -4825,6 +4832,7 @@ func (a *activeRun) repair(ctx context.Context, prompt string) error {
 func (a *activeRun) recordCheckFailure(failing checkFailure) {
 	result := failing.result
 	before := a.reviewBeforeCheck()
+	a.reviewPastRefusal = nil
 	a.clearReviewEvidence()
 	a.state.ChecksPassed = nil
 	// A conflict handed back before this attempt has been answered by it: what
@@ -4863,11 +4871,11 @@ func judgeFailingTests(failing checkFailure) *checks.TouchedTests {
 	return &judgment
 }
 
-// reviewBeforeCheck is the review a check failing now came after, if one
-// recorded findings no reviewer has judged answered since. That is the review
-// recorded beside the failure, or, where this is a second failure in a row, the
-// one the first failure kept: the attempt between them never reached a
-// reviewer, so the findings are as outstanding as they were.
+// reviewBeforeCheck is the review a check failing or a path refused now came
+// after, if one recorded findings no reviewer has judged answered since. That is
+// the review recorded beside the failure, or, where this is a second failure or
+// refusal in a row, the one the first kept: the attempt between them never
+// reached a reviewer, so the findings are as outstanding as they were.
 func (a *activeRun) reviewBeforeCheck() *runstate.ReviewBefore {
 	if len(a.state.ReviewFindingDetails) > 0 {
 		return &runstate.ReviewBefore{
@@ -4883,23 +4891,33 @@ func (a *activeRun) reviewBeforeCheck() *runstate.ReviewBefore {
 		if failure.QueueReview != nil && len(failure.QueueReview.Findings) > 0 {
 			return failure.QueueReview
 		}
-		return failure.ReviewBefore
+		if failure.ReviewBefore != nil {
+			return failure.ReviewBefore
+		}
 	}
-	return nil
+	if refusal := a.state.PathRefusal; refusal != nil && refusal.ReviewBefore != nil {
+		return refusal.ReviewBefore
+	}
+	return a.reviewPastRefusal
 }
 
 // recordPathRefusal makes the refused paths the run's outstanding repair input.
 // It clears both of the others for the reason recordCheckFailure clears the
-// findings, and it clears one more of them than that does: this gate is decided
-// in front of the checks, so a check failure recorded beside it describes a
-// suite that did not run on the change now in the worktree.
+// review's verdict, and it clears one more of them than that does: this gate is
+// decided in front of the checks, so a check failure recorded beside it
+// describes a suite that did not run on the change now in the worktree. The
+// findings of the review the refusal came after, recorded beside it or kept on
+// the failure or refusal before it, go onto the refusal (reviewBeforeCheck).
 func (a *activeRun) recordPathRefusal(refusal runstate.PathRefusal) {
+	before := a.reviewBeforeCheck()
+	a.reviewPastRefusal = nil
 	a.clearReviewEvidence()
 	a.state.CheckFailure = nil
 	a.state.ChecksPassed = nil
 	a.state.ReplayConflict = nil
 	a.state.ReviewBoundRefusal = nil
 	recorded := refusal
+	recorded.ReviewBefore = before
 	a.state.PathRefusal = &recorded
 }
 
@@ -8264,6 +8282,7 @@ func (a *activeRun) verify(ctx context.Context) error {
 	}
 	a.state.CheckFailure = nil
 	a.state.KeptChecks = nil
+	a.reviewPastRefusal = nil
 	commands := make([]string, 0, len(checkResults))
 	for _, check := range checkResults {
 		if check.CouldNotRun == "" {
@@ -8690,7 +8709,11 @@ func (a *activeRun) gateProtectedPaths(ctx context.Context) ([]string, error) {
 	}
 	if len(refused) == 0 {
 		// The change in the worktree is within its scope now, so a refusal an
-		// earlier attempt was handed no longer describes it.
+		// earlier attempt was handed no longer describes it. The review it came
+		// after is still unanswered until the checks judge this change.
+		if a.state.PathRefusal != nil && a.state.PathRefusal.ReviewBefore != nil {
+			a.reviewPastRefusal = a.state.PathRefusal.ReviewBefore
+		}
 		a.state.PathRefusal = nil
 		return changed, nil
 	}
@@ -12361,6 +12384,11 @@ func pathRefusalRepairPrompt(invariants, scratchDirectory string, checks []strin
 		}
 		prompt.WriteString("\n" + protectedpath.IntakeInstruction + "\n")
 	}
+	if before := refusal.ReviewBefore; before != nil {
+		prompt.WriteString("\n")
+		writeReviewBefore(&prompt, *before, "## The review this refusal came after\n\n",
+			"Then the change that answered them was refused for the paths above before any check ran, so no reviewer has yet seen whether it resolves them. Take the refused paths back out without undoing what these findings ask for; the reviewer reads the change again once it touches only what it was granted and every check passes.")
+	}
 	prompt.WriteString("\nRestore each refused path to what it held before your change, finish the work you were assigned within the paths that are yours, and finish with a concise summary of what you changed. The harness compares your change against those paths again afterwards; the checks, review, and integration stay out of reach until the change touches nothing it was not granted.")
 	return prompt.String()
 }
@@ -12400,26 +12428,8 @@ func checkRepairPrompt(invariants, scratchDirectory string, checks []string, lim
 		prompt.WriteString("What failed is the merge queue's review rather than a check. This hand-back was recorded before the queue kept its reviewer's findings, so only the summary above is here, cut at the queue's limit, and the findings themselves are left out.\n\n")
 	}
 	if before := failure.ReviewBefore; before != nil {
-		encoded, err := json.MarshalIndent(before.Findings, "", "  ")
-		if err == nil {
-			prompt.WriteString("## The review this check failed after\n\n")
-			prompt.WriteString("First an independent reviewer examined an earlier version of your change")
-			if before.ReviewedCommit != "" {
-				prompt.WriteString(" (commit " + before.ReviewedCommit + ")")
-			}
-			if before.Decision == runstate.ReviewApprove {
-				prompt.WriteString(" and approved it with the findings below.")
-			} else {
-				prompt.WriteString(" and sent it back with the findings below.")
-			}
-			prompt.WriteString(" Then the change that answered them failed the check above, so no reviewer has yet seen whether it resolves them. Fix the check without undoing what these findings ask for; the reviewer reads the change again once every check passes.\n\n")
-			if trimmed := strings.TrimSpace(before.Summary); trimmed != "" {
-				prompt.WriteString("Reviewer summary: " + trimmed + "\n\n")
-			}
-			prompt.WriteString("Findings:\n\n")
-			prompt.Write(encoded)
-			prompt.WriteString("\n\n")
-		}
+		writeReviewBefore(&prompt, *before, "## The review this check failed after\n\n",
+			"Then the change that answered them failed the check above, so no reviewer has yet seen whether it resolves them. Fix the check without undoing what these findings ask for; the reviewer reads the change again once every check passes.")
 	}
 	if failure.ForgeHeadCommit != "" {
 		prompt.WriteString("Work from the forge's account above; nothing asks you to fetch the forge. Run the relevant local checks and finish with a concise summary of what you changed. The harness runs fresh configured checks and independent review before publishing the repaired change.")
@@ -12429,6 +12439,34 @@ func checkRepairPrompt(invariants, scratchDirectory string, checks []string, lim
 		prompt.WriteString("Fix the cause, run the command yourself to confirm it passes, and finish with a concise summary of what you changed. The harness re-runs every configured check afterwards; review and integration stay out of reach until they all pass.")
 	}
 	return prompt.String()
+}
+
+// writeReviewBefore says what a review that came before a failing check or a
+// refused path asked for, so the repair of that failure does not undo it.
+// heading names the section and then says what became of the change that
+// answered the findings and what the developer is to do.
+func writeReviewBefore(prompt *strings.Builder, before runstate.ReviewBefore, heading, then string) {
+	encoded, err := json.MarshalIndent(before.Findings, "", "  ")
+	if err != nil {
+		return
+	}
+	prompt.WriteString(heading)
+	prompt.WriteString("First an independent reviewer examined an earlier version of your change")
+	if before.ReviewedCommit != "" {
+		prompt.WriteString(" (commit " + before.ReviewedCommit + ")")
+	}
+	if before.Decision == runstate.ReviewApprove {
+		prompt.WriteString(" and approved it with the findings below.")
+	} else {
+		prompt.WriteString(" and sent it back with the findings below.")
+	}
+	prompt.WriteString(" " + then + "\n\n")
+	if trimmed := strings.TrimSpace(before.Summary); trimmed != "" {
+		prompt.WriteString("Reviewer summary: " + trimmed + "\n\n")
+	}
+	prompt.WriteString("Findings:\n\n")
+	prompt.Write(encoded)
+	prompt.WriteString("\n\n")
 }
 
 // accountPrompt asks a developer that ended an invocation without accounting for
