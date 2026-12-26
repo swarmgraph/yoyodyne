@@ -70,12 +70,17 @@ func (w DocumentReturnsWait) Next() string {
 }
 
 // HeldDocuments is every revision held for the development manager in the given
-// conversations, longest held first.
+// conversations, longest held first. A revision on which any of them keeps a
+// decision made while its writer was mid-turn (runstate.KeptDocumentDecision)
+// is decided, and is not listed.
 func HeldDocuments(conversations []runstate.Conversation) []DocumentReturnsWait {
 	var held []DocumentReturnsWait
 	for _, conversation := range conversations {
 		for _, write := range conversation.PendingWrites {
 			if !write.AwaitsDevelopmentManager() {
+				continue
+			}
+			if _, kept := runstate.KeptDecisionOn(conversations, conversation.ConversationID, write.ID); kept {
 				continue
 			}
 			var items []string
