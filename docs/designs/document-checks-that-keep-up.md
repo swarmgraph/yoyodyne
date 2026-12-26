@@ -6,22 +6,22 @@ supports:
     - v1-goals
 covers:
     - internal/doccheck
-checked_at: c781bb79cbeaaf6b0e1dfaf6fe244df1c52bb833
-built: proposed
+checked_at: 481793413f4751bc640082accdef8184b31a94b2
+built: partly built
 parent: design-document-upkeep
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-26T00:33:45.985736Z
-    reason: 'Rules on yoyodyne-topm4: how many checks a landing''s round may make and how they are shared, which documents go first, how a change too large to send is checked, how a document missed once is checked later against everything changed since, and what status shows about checks missed, with three build pieces sized to the project''s range.'
+    at: 2026-12-26T08:39:19.036776Z
+    reason: Pieces 1 (yoyodyne-kd2h9) and 3 (yoyodyne-4lm8y) have landed on main at 48179341; piece 2 (yoyodyne-crni9) has not. The ruling still said proposed, which the reviewer of piece 2 reported as untrue. This marks it partly built and says which piece is which.
 approved:
     policy: approvals.designs
-    revision: 0
+    revision: 1
     by: harness
-    at: 2026-12-26T00:33:45.985736Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7132, for document-7132.1 under the automatic approval policy
+    at: 2026-12-26T08:39:19.036776Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7238, for document-7238.1 under the automatic approval policy
 ---
 Part of: overview > documents > design-document-upkeep
 
@@ -126,9 +126,9 @@ The round's limit, the separate allowance for contradiction questions, the reser
 
 ## Build pieces, in order, with expected sizes
 
-1. **Rounds at the newest commit (about 500 changed lines).** Covers points 1, 2, 3 and 5: one round at the branch's newest commit in place of one check for each landing, the change since each document's last check, the order, `MaxChecksPerRound` of 48, the separate 12 calls for contradiction questions, the quarter of the week's limit kept for the pass, the hourly round, and the round at start. Tests show that a document passed over by a full round is checked by the next one, against the change from both landings; that three landings found at one look cost one check for each document; that a contradiction question never takes a check's call; and that a round stops at the reserve.
-2. **Large changes in parts (about 350 changed lines).** Covers point 4: the 64 KiB limit, splitting at file boundaries, the 8-call limit, the rule for one file too large, and how the answers combine. Tests show a 100 KiB change checked in two parts, one part untrue making the document untrue without the next call, a document needing nine calls recorded as cannot tell with nothing spent, and an answer of still true recorded as cannot tell where a file was too large to show.
-3. **The daily pass and status (about 400 changed lines).** Covers points 6 and 7: the pass goes on checking when its writing places are full, its two bounds, the round line in the record of document checks, and the line on `yoyo status` and `yoyo document due`. Tests show a pass with no place left that still checks the documents that need review and records their answers, and the status line's counts and local times worked out from a record of rounds.
+1. **Rounds at the newest commit (about 500 changed lines).** Built: landed with yoyodyne-kd2h9 (`internal/doccheck/round.go`, `MaxChecksPerRound` 48, `MaxContradictionsPerLanding` 12). Covers points 1, 2, 3 and 5: one round at the branch's newest commit in place of one check for each landing, the change since each document's last check, the order, `MaxChecksPerRound` of 48, the separate 12 calls for contradiction questions, the quarter of the week's limit kept for the pass, the hourly round, and the round at start. Tests show that a document passed over by a full round is checked by the next one, against the change from both landings; that three landings found at one look cost one check for each document; that a contradiction question never takes a check's call; and that a round stops at the reserve.
+2. **Large changes in parts (about 350 changed lines).** Not yet built: on main at 48179341 `MaxChangeBytes` in `internal/doccheck/doccheck.go` is still 32 KiB, and the work is yoyodyne-crni9. Covers point 4: the 64 KiB limit, splitting at file boundaries, the 8-call limit, the rule for one file too large, and how the answers combine. Tests show a 100 KiB change checked in two parts, one part untrue making the document untrue without the next call, a document needing nine calls recorded as cannot tell with nothing spent, and an answer of still true recorded as cannot tell where a file was too large to show.
+3. **The daily pass and status (about 400 changed lines).** Built: landed with yoyodyne-4lm8y (`MaxChecksPerPass` 40 in `internal/doccheck/upkeep.go`, the round line in `internal/doccheck/roundline.go`). Covers points 6 and 7: the pass goes on checking when its writing places are full, its two bounds, the round line in the record of document checks, and the line on `yoyo status` and `yoyo document due`. Tests show a pass with no place left that still checks the documents that need review and records their answers, and the status line's counts and local times worked out from a record of rounds.
 
 Piece 1 goes first. Pieces 2 and 3 each build on it and do not depend on each other.
 
