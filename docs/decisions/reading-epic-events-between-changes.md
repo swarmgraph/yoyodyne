@@ -4,21 +4,21 @@ kind: decision
 title: The scheduler reuses one status picture for epic events until something it reads changes
 supports:
     - v1-goals
-built: proposed
+built: built
 parent: epic-mode-design
 status: active
-revision: 1
+revision: 2
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-12T06:53:07.850011Z
-    reason: The idle-scheduler fix (yoyodyne-wqzv) waits on the architect's choice of how the epic events stop rebuilding the whole status picture at every pull; this records that choice, what was rejected and why, and how it is checked.
+    at: 2026-12-26T09:13:36.793639Z
+    reason: The code this decision describes has landed (the fix to the idle scheduler's CPU use, yoyodyne-wqzv), so it is marked built and the section names where the code and tests are. The previous revision (document-7246.1) was refused for listing code outside its parent's covered code; this one lists none.
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-15T10:24:20.875565Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6064, for document-6064.1 under the automatic approval policy
+    at: 2026-12-26T09:13:36.793639Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7247, for document-7247.1 under the automatic approval policy
 ---
 # The scheduler reuses one status picture for epic events until something it reads changes
 
@@ -59,14 +59,17 @@ Status, the dashboard and Slack build their own pictures and are not changed by 
 
 ## How it is checked
 
-The build is injected, as the epic check's test already does (`internal/cli/epiccheck.go`), and a test counts the builds:
+Built, and checked on main at commit edc208c6. The kept picture is in `internal/cli/keptstanding.go`, the epic events use it from `internal/cli/epicwake.go`, and the tests are in `internal/cli/keptstanding_test.go`.
+
+The build is injected, as the epic check's test already does (`internal/cli/epiccheck.go`), and the tests count the builds:
 
 - ten pulls with nothing changed and the clock moved less than five minutes build the picture once;
 - a report filed or handled between two pulls builds it again at the second;
 - a pass ended between two pulls builds it again;
 - an epic named or ended between two pulls builds it again;
 - the clock moved past five minutes builds it again;
-- a new scheduler builds it at its first pull.
+- a new scheduler builds it at its first pull;
+- one pull builds it once for the epic events and the check of the whole epic together.
 
 The idle measurement the item asks for, the scheduler's CPU over at least ten minutes with about 1,700 run records, is not a step for the operator. The scheduler can record its own CPU time, which the process can read for itself, and the harness can show it. Asking the operator to take it would break the standing goal that development runs nearly autonomously.
 
