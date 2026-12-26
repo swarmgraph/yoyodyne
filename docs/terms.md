@@ -334,7 +334,10 @@ test names the wording it refuses as often as the wording it wants. A struct
 tag is not read either: it is the key a field is written under in a file or a
 record, and a key keeps its name when the words around it change. Nor is a
 literal with no space in it, in these strings or in a role contract, for the same reason: `usage-window` is a cause a
-run record is filed under and `operator-hold.json` a file name. A wording a
+run record is filed under and `operator-hold.json` a file name. A document is
+read by the same rule: a code span with no space in it, such as `usage-window`,
+is a name and is not read, while the phrase written as words, in prose or in a
+code span with a space in it, is. A wording a
 durable record already carries is excused as that exact literal in the one file
 `internal/terms` lists it for, because a newer build still has to read the
 record back; the excuse is refused once the file no longer carries the wording. The

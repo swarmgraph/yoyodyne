@@ -61,3 +61,55 @@ func TestCheckDocumentSaysSoWhereNoRegisterIsKept(t *testing.T) {
 		t.Fatalf("CheckDocument() error = %v, want ErrNoRegister", err)
 	}
 }
+
+// A record name with no space in it, written as a code span, keeps its name: the
+// run record's `usage-window` cause is not the retired phrase it is spelled
+// from, as the same literal in the Go source is not. The phrase written as
+// words is still refused, in prose and in a code span with a space in it, and
+// so is its hyphenated spelling in prose, which a reader reads as the phrase.
+func TestCheckDocumentPassesARecordNameInCodeAndRefusesTheRetiredPhrase(t *testing.T) {
+	t.Parallel()
+
+	directory := root(t, register(), nil)
+	guide := "docs/guides/run-stops/causes-and-refusals.md"
+	problems, err := CheckDocument(directory, guide,
+		"# Causes\n\n| `usage-window` | The provider reset would exceed the pause. |\n\nA stop filed as `usage-window` or `operator-hold.json` charges nothing.\n")
+	if err != nil {
+		t.Fatalf("CheckDocument() error = %v", err)
+	}
+	if len(problems) != 0 {
+		t.Fatalf("CheckDocument() = %v, want the record name passed", problems)
+	}
+
+	problems, err = CheckDocument(directory, guide,
+		"# Causes\n\nThe run waits out the usage window.\n\nIt says `paused on the usage window`.\n\nThe usage-window ended.\n")
+	if err != nil {
+		t.Fatalf("CheckDocument() error = %v", err)
+	}
+	var lines []int
+	for _, problem := range problems {
+		if problem.Term != "usage window" {
+			t.Fatalf("CheckDocument() = %v, want only usage window refused", problems)
+		}
+		lines = append(lines, problem.Line)
+	}
+	if len(lines) != 3 || lines[0] != 3 || lines[1] != 5 || lines[2] != 7 {
+		t.Fatalf("CheckDocument() refused usage window on lines %v, want 3, 5 and 7", lines)
+	}
+}
+
+// The repository check reads a governed document the same way.
+func TestCheckPassesARecordNameInCodeInADocument(t *testing.T) {
+	t.Parallel()
+
+	directory := root(t, register(), map[string]string{
+		"docs/designs/stops.md": "# Stops\n\nA stop filed as `usage-window` charges nothing.\n\nThe run waits out the usage window.\n",
+	})
+	problems, err := Check(directory)
+	if err != nil {
+		t.Fatalf("Check() error = %v", err)
+	}
+	if len(problems) != 1 || problems[0].Term != "usage window" || problems[0].Line != 5 {
+		t.Fatalf("Check() = %v, want only the phrase on line 5 refused", problems)
+	}
+}
