@@ -77,6 +77,19 @@ records nothing, where:
   request to add work to an epic you named is recorded under; a hold the
   harness's own brake placed is not yours, and a hold, or epic mode, that cannot
   be read counts as standing, with the request saying it could not be read;
+- it is given as `repository-setting` and only asks you to confirm a setting
+  rather than to change one, such as "confirm that main requires the merge
+  queue". The harness reads the repository's settings on the forge itself —
+  the default branch's protection and the checks it requires, every ruleset
+  that applies to it by name with its rules, whether the forge's merge queue
+  is required, and which ways of merging the repository allows — and the
+  refusal hands that reading back to the role, so nothing waits on you. A
+  request that asks for a change is recorded with that reading appended under
+  "What the harness read of the repository's settings", so you see the
+  setting's current value beside the change you are asked for. Where the forge
+  could not be read, a confirm-only request stands and the appended line says
+  the settings could not be read and why. The management roles can read the
+  same settings for themselves before they ask, with a `yoyodyne-forge` block;
 - it asks you, under any reason, to restart part of the product, which the
   product does itself under the rule that Slack, the dashboard, the scheduler,
   and maintenance are started, stopped, restarted, and moved onto a new build by

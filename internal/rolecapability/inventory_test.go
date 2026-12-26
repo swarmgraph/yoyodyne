@@ -113,6 +113,7 @@ var expresses = map[string]expression{
 			capability.ProposalRaise, capability.ConcernRaise, capability.ResearchCommission,
 			capability.EvaluationRecord, capability.ExchangeAsk, capability.WorkItemMutate,
 			capability.RepositoryRead, capability.RepositoryList, capability.RepositorySearch,
+			capability.ForgeSettingsRead,
 			capability.AgentContextMutate, capability.LaneReportWrite, capability.StopCauseRecord, capability.ServiceRequestRestart, capability.PassRequest,
 			capability.RunRecordLandedDefect, capability.ConfigurationWriteRoleKey,
 			capability.MCPRead, capability.MCPAct, capability.RepositoryAsk,

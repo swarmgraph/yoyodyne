@@ -1057,12 +1057,17 @@ func (s *Session) carryOutTriage(ctx context.Context, outcome *TrackerOutcome) {
 	// An escalation to the operator is checked for a step he can take, as a
 	// report handling naming him is (ownership.CheckOperatorStep), before anything
 	// is recorded or blocked.
+	// One under "repository-setting" is recorded with what the harness read of
+	// the repository's settings.
 	if decision == decisionEscalate && action.escalatedTo() == "" && action.Hand == "" {
-		if err := ownership.CheckOperatorStep(action.OperatorReason, action.Reason, nil, s.stepWorld()); err != nil {
+		world := s.stepWorld()
+		if err := ownership.CheckOperatorStep(action.OperatorReason, action.Reason, nil, world); err != nil {
 			outcome.refused(fmt.Errorf("escalating %s to the operator was not recorded and the item was not blocked, because the step it asks of him does not hold: %w", id, err))
 			return
 		}
-		defer outcome.noteUnreadHold(ownership.OwnHoldUnread(action.OperatorReason, s.stepWorld()))
+		defer outcome.noteUnreadHold(ownership.OwnHoldUnread(action.OperatorReason, world))
+		action.Reason = ownership.WithRepositoryReading(action.OperatorReason, action.Reason, world)
+		outcome.Action.Reason = action.Reason
 	}
 	if action.decidesDocument() {
 		s.carryOutDocumentDecision(ctx, outcome, decision, run)

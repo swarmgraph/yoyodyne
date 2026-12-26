@@ -658,6 +658,12 @@ type Options struct {
 	// an ask by saying nothing was wired to read it rather than with an empty
 	// record.
 	ReadModel ReadModelQueries
+	// ForgeSettings reads the repository's settings on the forge, for a role
+	// that asks with a yoyodyne-forge block and for the check on a request
+	// naming the operator for a repository setting (forgesettings.go). A
+	// conversation without one answers an ask by saying nothing was wired to
+	// read it, and checks such a request against nothing.
+	ForgeSettings ForgeSettingsReader
 	// Goals are the goals the repository records, which is what work admitted
 	// here has to name. It is what makes traceability something the harness holds
 	// rather than something the product manager asserts: a goal named on an item
@@ -1408,6 +1414,9 @@ type Reply struct {
 	// refused, in the order it asked. The answers themselves went to the role and
 	// are not repeated here.
 	ReadModel []ReadModelRound `json:"read_model,omitempty"`
+	// ForgeSettings is the readings of the repository's settings on the forge
+	// this reply asked for, answered or refused. The settings went to the role.
+	ForgeSettings []ForgeSettingsRound `json:"forge_settings,omitempty"`
 	// Picture is how old the picture of the repository this reply was answered
 	// from was, in landings on the target branch, and what the harness did about
 	// it: nothing where it was current, a re-read before the turn where it was
@@ -2072,6 +2081,9 @@ type messageRounds struct {
 	recoveryRounds   int
 	// readModelRounds counts the read-model queries this message has answered.
 	readModelRounds int
+	// forgeSettingsRounds counts the readings of the forge's settings this message has
+	// answered.
+	forgeSettingsRounds int
 	// documentHandedBack and concernHandedBack say a refused document or concern
 	// has already been handed back once in this message; another waits for the
 	// role's next turn instead of looping.
@@ -2735,6 +2747,12 @@ func (s *Session) performRoundRunTools(ctx context.Context, m *messageRounds, r 
 	if r.parsed.ReadModel != nil {
 		round, rendered := s.performReadModelAsk(ctx, *r.parsed.ReadModel, &m.readModelRounds)
 		reply.ReadModel = append(reply.ReadModel, round)
+		r.undelivered += rendered
+	}
+	// One reading of the repository's settings on the forge.
+	if r.parsed.ForgeSettings != nil {
+		round, rendered := s.performForgeSettingsRead(ctx, *r.parsed.ForgeSettings, &m.forgeSettingsRounds)
+		reply.ForgeSettings = append(reply.ForgeSettings, round)
 		r.undelivered += rendered
 	}
 }
@@ -4195,7 +4213,10 @@ type parsedReply struct {
 	Tie []artifact.Tie
 	// ReadModel is the one read-model query this reply asked for, or why the
 	// block it carried named none the harness can answer.
-	ReadModel     *ReadModelAsk
+	ReadModel *ReadModelAsk
+	// ForgeSettings is the one reading of the forge's settings this reply
+	// asked for, or why the block was refused.
+	ForgeSettings *ForgeSettingsAsk
 	Reports       []report.Entry
 	ReportProblem error
 	// MCPCalls are the MCP calls this reply asked the harness to make.
@@ -4375,6 +4396,12 @@ func splitReply(role domain.AgentRole, answer string) (parsedReply, error) {
 		return parsed, &ReadModelError{Err: err}
 	}
 	parsed.ReadModel = readModelAsk
+	prose, forgeSettingsAsk, err := extractForgeSettingsAsk(prose)
+	if err != nil {
+		parsed.Prose = rest
+		return parsed, &ForgeSettingsError{Err: err}
+	}
+	parsed.ForgeSettings = forgeSettingsAsk
 	parsed.Prose = prose
 	parsed.Actions = actions
 	parsed.RefusedActions = refusedActions
@@ -5154,6 +5181,7 @@ func (s *Session) converse(ctx context.Context, screen console.Console) error {
 		// of him and he should hear it from here first.
 		s.harnessBlock(screen, func(w io.Writer) { s.reportObserved(w, reply) })
 		s.harnessBlock(screen, func(w io.Writer) { s.reportReadModel(w, reply) })
+		s.harnessBlock(screen, func(w io.Writer) { s.reportForgeSettings(w, reply) })
 		// That the record holds only part of what was just said, because the
 		// operator read it whole and would otherwise take the record to hold it.
 		reportRecordCuts(out, reply)

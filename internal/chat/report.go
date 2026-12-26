@@ -659,11 +659,16 @@ func (s *Session) recordReportHandling(ctx context.Context, outcome *TrackerOutc
 		outcome.refused(err)
 		return
 	}
-	if err := ownership.CheckOperatorStep(operatorReason, outcome.Action.Reason, outcome.Action.PersonOnly, s.stepWorld()); err != nil {
+	world := s.stepWorld()
+	if err := ownership.CheckOperatorStep(operatorReason, outcome.Action.Reason, outcome.Action.PersonOnly, world); err != nil {
 		outcome.refused(fmt.Errorf("the handling of %s names the operator and was not recorded, because the step it asks of him does not hold: %w", strings.TrimSpace(outcome.Action.Report), err))
 		return
 	}
-	defer outcome.noteUnreadHold(ownership.OwnHoldUnread(operatorReason, s.stepWorld()))
+	defer outcome.noteUnreadHold(ownership.OwnHoldUnread(operatorReason, world))
+	// A handling naming him for a repository setting is recorded with what the
+	// harness read of the repository's settings, so he sees the current value
+	// beside the change he is asked for.
+	handlingReason := ownership.WithRepositoryReading(operatorReason, strings.TrimSpace(outcome.Action.Reason), world)
 	requests, err := s.resolveRequests(ctx, outcome)
 	if err != nil {
 		outcome.fail(fmt.Errorf("nothing was recorded: %w", err))
@@ -684,7 +689,7 @@ func (s *Session) recordReportHandling(ctx context.Context, outcome *TrackerOutc
 		RunID:          s.state.ConversationID,
 		ProductID:      s.options.ProductID,
 		RepositoryID:   s.options.RepositoryID,
-		Reason:         strings.TrimSpace(outcome.Action.Reason),
+		Reason:         handlingReason,
 		References:     s.findReferences(strings.TrimSpace(outcome.Action.Reason)),
 		Requests:       requests,
 		RecordedAt:     s.options.clock().Now(),
@@ -791,8 +796,9 @@ func (s *Session) handlingOperatorReason(action TrackerAction) (ownership.Operat
 
 // stepWorld is what the step a handling asks of the operator is checked
 // against (ownership.CheckOperatorStep): the repository this conversation
-// reads, the person's home, and the operator's own pause, intake hold, and
-// epic mode.
+// reads, the person's home, the operator's own pause, intake hold, and epic
+// mode, and the repository's settings on the forge, read at most once for the
+// world returned.
 func (s *Session) stepWorld() ownership.StepWorld {
 	home, _ := os.UserHomeDir()
 	var pause readmodel.OperatorHolds
@@ -803,7 +809,7 @@ func (s *Session) stepWorld() ownership.StepWorld {
 	if s.options.Intake != nil {
 		intake = s.options.Intake
 	}
-	return ownership.StepWorld{Repository: s.options.Repository, Home: home, OwnHold: readmodel.OwnHoldStands(pause, intake, s.options.Epics)}
+	return ownership.StepWorld{Repository: s.options.Repository, Home: home, OwnHold: readmodel.OwnHoldStands(pause, intake, s.options.Epics), RepositorySettings: s.repositorySettingsReading()}
 }
 
 // reportedOn names the work the report was about, where it was about any. A
