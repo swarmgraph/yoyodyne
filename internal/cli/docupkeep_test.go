@@ -57,14 +57,14 @@ func TestTheUpkeepConversationIsNamedApartAndItsReplyIsRead(t *testing.T) {
 	if strings.Contains(message, "Epic mode") {
 		t.Errorf("the message speaks of epic mode while it is off:\n%s", message)
 	}
-	if strings.Contains(message, "The other is wrong:") {
+	if strings.Contains(message, "The other is wrong:") || strings.Contains(message, "They agree:") {
 		t.Errorf("a turn handed no contradiction is offered the answer that the other document is wrong:\n%s", message)
 	}
 }
 
 // A turn taken because its document contradicts another is told its three
-// answers, and its reply is read for the answer that the other document is
-// the wrong one, the first of its answer lines being the one taken.
+// answers, and that still true answers none of them; its reply is read for
+// the first of its answer lines.
 func TestAnUpkeepTurnOnAContradictionIsToldItsThreeAnswers(t *testing.T) {
 	t.Parallel()
 
@@ -73,19 +73,47 @@ func TestAnUpkeepTurnOnAContradictionIsToldItsThreeAnswers(t *testing.T) {
 		Head:     "abc", Finding: "it contradicts another document", Text: "# The queue\nNo queue.\n",
 		Contradictions: []doccoverage.Contradiction{{Lower: "queue", Upper: "overview", LowerPassage: "No queue.", UpperPassage: "Every run is queued."}},
 	})
-	for _, want := range []string{"contradicts overview", "do not really disagree", `"Still true:"`, `"The other is wrong:"`, "marked as needing an update"} {
+	for _, want := range []string{"contradicts overview", "one of these three answers", "do not really disagree", `"They agree:"`, `"The other is wrong:"`, "marked as needing an update", `"Still true:" answers none of these`, "the contradiction stays"} {
 		if !strings.Contains(message, want) {
 			t.Errorf("the message does not say %q:\n%s", want, message)
 		}
 	}
-	if wrong, why := readUpkeepOtherWrong("I read both.\nThe other is wrong: the overview still names the old queue.\n"); !wrong || why != "the overview still names the old queue." {
-		t.Fatalf("readUpkeepOtherWrong() = %v, %q", wrong, why)
+	for _, tc := range []struct {
+		reply, answer, why string
+	}{
+		{"I read both.\nThey agree: one speaks of runs, the other of documents.\n", upkeepAgree, "one speaks of runs, the other of documents."},
+		{"I read both.\nThe other is wrong: the overview still names the old queue.\n", upkeepOtherWrong, "the overview still names the old queue."},
+		{"Still true: the supervisor part is out of date.\n", upkeepStillTrue, "the supervisor part is out of date."},
+		{"Still true: it is right.\nThe other is wrong: no.\n", upkeepStillTrue, "it is right."},
+		{"I could not tell.", "", ""},
+	} {
+		if answer, why := readUpkeepContradictionAnswer(tc.reply); answer != tc.answer || why != tc.why {
+			t.Errorf("readUpkeepContradictionAnswer(%q) = %q, %q; want %q, %q", tc.reply, answer, why, tc.answer, tc.why)
+		}
 	}
-	if wrong, _ := readUpkeepOtherWrong("Still true: they agree.\nThe other is wrong: no.\n"); wrong {
-		t.Fatal("readUpkeepOtherWrong() took a later line over the turn's first answer")
-	}
-	if wrong, _ := readUpkeepOtherWrong("I could not tell."); wrong {
-		t.Fatal("readUpkeepOtherWrong() found an answer in a reply that gave none")
+}
+
+// What a contradicted turn's reply comes to: only "They agree:" settles the
+// contradiction, and a still true answer whose words blame the other document
+// stays a plain still true, which settles nothing.
+func TestAContradictedUpkeepReplyIsReadForItsAnswer(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name, reply                  string
+		stillTrue, agree, otherWrong bool
+	}{
+		{"they agree", "They agree: one speaks of runs, the other of documents.\n", true, true, false},
+		{"the other is wrong", "The other is wrong: the overview names the old queue.\n", false, false, true},
+		{"still true blaming the other", "Still true: the supervisor part is out of date, not this guide.\n", true, false, false},
+		{"no answer", "I could not settle it.\n", false, false, false},
+	} {
+		var written doccheck.Written
+		written.StillTrue, written.Reason = readUpkeepReply(tc.reply)
+		readUpkeepContradictionReply(&written, tc.reply)
+		if written.StillTrue != tc.stillTrue || written.Agree != tc.agree || written.OtherWrong != tc.otherWrong {
+			t.Errorf("%s: read %+v; want still true %v, agree %v, other wrong %v", tc.name, written, tc.stillTrue, tc.agree, tc.otherWrong)
+		}
 	}
 }
 
