@@ -103,7 +103,7 @@ func (m *Manager) LiftChange(ctx context.Context, worktree Worktree, branch stri
 		return Lift{}, err
 	}
 	if ahead.Status != execution.ProcessSucceeded {
-		return Lift{}, fmt.Errorf("count what %s carries past %s failed with exit code %d: %s", branch, worktree.BaseCommit, ahead.ExitCode, strings.TrimSpace(ahead.Stderr))
+		return Lift{}, fmt.Errorf("count what %s carries past %s %s", branch, worktree.BaseCommit, execution.DescribeEnding(ahead, nil, strings.TrimSpace(ahead.Stderr)))
 	}
 	if strings.TrimSpace(ahead.Stdout) == "0" {
 		return Lift{Branch: branch, Commit: commit}, fmt.Errorf("%w: %s stands at %s", ErrNothingToLift, branch, commit)
@@ -138,7 +138,7 @@ func (m *Manager) unmergedPaths(ctx context.Context, path string) ([]string, err
 		return nil, err
 	}
 	if result.Status != execution.ProcessSucceeded {
-		return nil, fmt.Errorf("list conflicting files failed with exit code %d: %s", result.ExitCode, strings.TrimSpace(result.Stderr))
+		return nil, fmt.Errorf("list conflicting files %s", execution.DescribeEnding(result, nil, strings.TrimSpace(result.Stderr)))
 	}
 	var paths []string
 	for _, name := range strings.Split(result.Stdout, "\x00") {
@@ -162,7 +162,7 @@ func (m *Manager) restoreLift(ctx context.Context, path string) error {
 		return err
 	}
 	if result.Status != execution.ProcessSucceeded {
-		return fmt.Errorf("reset failed with exit code %d: %s", result.ExitCode, strings.TrimSpace(result.Stderr))
+		return fmt.Errorf("reset %s", execution.DescribeEnding(result, nil, strings.TrimSpace(result.Stderr)))
 	}
 	return nil
 }

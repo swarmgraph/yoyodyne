@@ -321,7 +321,7 @@ func (m *Manager) resolveCommonGitDirectory(ctx context.Context) (string, error)
 		return "", err
 	}
 	if result.Status != execution.ProcessSucceeded {
-		return "", fmt.Errorf("resolve the common Git directory failed with exit code %d: %s", result.ExitCode, strings.TrimSpace(result.Stderr))
+		return "", fmt.Errorf("resolve the common Git directory %s", execution.DescribeEnding(result, nil, strings.TrimSpace(result.Stderr)))
 	}
 	directory := strings.TrimSpace(result.Stdout)
 	if directory == "" {

@@ -1515,7 +1515,7 @@ func TestABrakeDecisionIsRecordedOnTheBrakesOwnHold(t *testing.T) {
 		options.Reports = &fakeReports{}
 		options.Intake = intake
 		if reply, err := openTestSession(t, options).Send(context.Background(), "Work the docket."); refusalOf(reply, err) == "" {
-			t.Fatalf("block %s: Send() refused nothing, want the malformed decision refused whole", block)
+			t.Fatalf("block %s: Send() refused nothing, want the malformed decision refused", block)
 		}
 	}
 	if len(intake.decisions) != 1 {

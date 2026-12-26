@@ -212,8 +212,7 @@ func TestAnUnreadableTrackerBlockIsHandedBackBesideTheRestOfTheReply(t *testing.
 		"yoyodyne-ifd.138": {ID: "yoyodyne-ifd.138", Title: "Promote the brief", Status: "open"},
 	}}
 	provider := &fakeBackend{results: []backendapi.RunResult{
-		{SessionID: "session-1", FinalText: trackerReply("Settling it and remembering it.",
-			`{"action":"handle","report":"not-a-report-id","reason":"already fixed"}`) +
+		{SessionID: "session-1", FinalText: unreadableTrackerReply("Settling it and remembering it.", "not-a-report-id") +
 			"\n" + memoryBlock(`{"memories":[{"action":"remember","memory":"settling","summary":"What settling holds","text":"Reports are settled by identifier."}]}`)},
 		{SessionID: "session-1", FinalText: trackerReply("Again, correctly.",
 			`{"action":"update","id":"yoyodyne-ifd.138","note":"the brief is promoted","reason":"the architect carried it out"}`)},
@@ -271,7 +270,7 @@ func TestAnUnhandedTrackerRefusalStillCarriesOutTheRestOfTheReply(t *testing.T) 
 			FinalText: trackerReply("Reading.", `{"action":"read","id":"yoyodyne-ifd.404"}`)})
 	}
 	results = append(results, backendapi.RunResult{SessionID: "session-1",
-		FinalText: trackerReply("Settling the report.", `{"action":"handle","report":"not-a-report-id","reason":"already fixed"}`) +
+		FinalText: unreadableTrackerReply("Settling the report.", "not-a-report-id") +
 			"\n" + memoryBlock(`{"memories":[{"action":"remember","memory":"settling","summary":"What settling holds","text":"Reports are settled by identifier."}]}`)})
 	backend := &fakeBackend{results: results}
 	options := testOptions(t, backend)

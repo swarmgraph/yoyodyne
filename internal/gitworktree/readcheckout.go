@@ -256,7 +256,7 @@ func (m *Manager) rebuildReadCheckout(ctx context.Context, path, commit string) 
 		return err
 	}
 	if result.Status != execution.ProcessSucceeded {
-		failed := fmt.Errorf("git worktree add failed with exit code %d: %s", result.ExitCode, strings.TrimSpace(result.Stderr))
+		failed := fmt.Errorf("git worktree add %s", execution.DescribeEnding(result, nil, strings.TrimSpace(result.Stderr)))
 		if err := m.removeCheckout(ctx, path); err != nil {
 			return errors.Join(failed, fmt.Errorf("remove the half-made checkout at %s: %w", path, err))
 		}

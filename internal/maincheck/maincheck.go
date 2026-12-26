@@ -491,7 +491,7 @@ func endedNamingNoTest(result checks.Result) string {
 	case result.Process.Status == execution.ProcessTimedOut:
 		return fmt.Sprintf("it was reported out of time after %s, before any time limit it was given had run out, and named no failing test", ran)
 	}
-	return fmt.Sprintf("it ended %s with exit code %d and named no failing test", result.Process.Status, result.Process.ExitCode)
+	return "it " + execution.Ending(result.Process, nil) + " and named no failing test"
 }
 
 // overall is the run's ending: failed where any check failed, could not run
@@ -977,7 +977,7 @@ func (c *Check) gitWith(ctx context.Context, timeout time.Duration, env []string
 		return "", fmt.Errorf("git %s: %w", args[0], err)
 	}
 	if result.Status != execution.ProcessSucceeded {
-		return "", fmt.Errorf("git %s ended %s with exit code %d: %s", args[0], result.Status, result.ExitCode, strings.TrimSpace(result.Stderr))
+		return "", fmt.Errorf("git %s %s", args[0], execution.DescribeEnding(result, nil, strings.TrimSpace(result.Stderr)))
 	}
 	return result.Stdout, nil
 }

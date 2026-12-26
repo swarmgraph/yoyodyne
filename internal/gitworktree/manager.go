@@ -1349,7 +1349,7 @@ func (m *Manager) Create(ctx context.Context, request CreateRequest) (Worktree, 
 		return Worktree{}, err
 	}
 	if baseResult.Status != execution.ProcessSucceeded {
-		return Worktree{}, fmt.Errorf("resolve base ref %s failed with exit code %d: %s", request.BaseRef, baseResult.ExitCode, strings.TrimSpace(baseResult.Stderr))
+		return Worktree{}, fmt.Errorf("resolve base ref %s %s", request.BaseRef, execution.DescribeEnding(baseResult, nil, strings.TrimSpace(baseResult.Stderr)))
 	}
 	baseCommit := strings.TrimSpace(baseResult.Stdout)
 	if !commitPattern.MatchString(baseCommit) {
@@ -1394,7 +1394,7 @@ func (m *Manager) Create(ctx context.Context, request CreateRequest) (Worktree, 
 		return Worktree{}, fmt.Errorf("branch already exists: %s", branch)
 	}
 	if branchResult.ExitCode != 1 {
-		return Worktree{}, fmt.Errorf("check branch %s failed with exit code %d: %s", branch, branchResult.ExitCode, strings.TrimSpace(branchResult.Stderr))
+		return Worktree{}, fmt.Errorf("check branch %s %s", branch, execution.DescribeEnding(branchResult, nil, strings.TrimSpace(branchResult.Stderr)))
 	}
 	// How much tree the add below has to write, which is what its budget is sized
 	// by. It is asked here rather than under the lease because it reads history
@@ -1447,7 +1447,7 @@ func (m *Manager) Create(ctx context.Context, request CreateRequest) (Worktree, 
 		return Worktree{}, err
 	}
 	if created.Status != execution.ProcessSucceeded {
-		return Worktree{}, fmt.Errorf("create branch %s failed with exit code %d: %s", branch, created.ExitCode, strings.TrimSpace(created.Stderr))
+		return Worktree{}, fmt.Errorf("create branch %s %s", branch, execution.DescribeEnding(created, nil, strings.TrimSpace(created.Stderr)))
 	}
 	budget := m.checkoutTimeout(files, counted)
 	result, err := m.runBounded(ctx, nil, budget, "-C", m.repositoryRoot, "worktree", "add", path, branch)
@@ -1474,7 +1474,7 @@ func (m *Manager) Create(ctx context.Context, request CreateRequest) (Worktree, 
 	}
 	if result.Status != execution.ProcessSucceeded {
 		m.discardUncheckedOutBranch(ctx, branch, baseCommit)
-		return Worktree{}, fmt.Errorf("create worktree failed with exit code %d: %s", result.ExitCode, strings.TrimSpace(result.Stderr))
+		return Worktree{}, fmt.Errorf("create worktree %s", execution.DescribeEnding(result, nil, strings.TrimSpace(result.Stderr)))
 	}
 	worktree := Worktree{
 		RunID:        request.RunID,
@@ -1520,7 +1520,7 @@ func (m *Manager) CurrentBranch(ctx context.Context) (string, error) {
 		if result.ExitCode == 1 {
 			return "", errors.New("primary checkout has no current branch; HEAD is detached")
 		}
-		return "", fmt.Errorf("resolve current branch failed with exit code %d: %s", result.ExitCode, strings.TrimSpace(result.Stderr))
+		return "", fmt.Errorf("resolve current branch %s", execution.DescribeEnding(result, nil, strings.TrimSpace(result.Stderr)))
 	}
 	branch := strings.TrimSpace(result.Stdout)
 	if err := validateTargetBranch(branch); err != nil {
@@ -1608,7 +1608,7 @@ func (m *Manager) ChangedPaths(ctx context.Context, worktree Worktree) ([]string
 		return nil, err
 	}
 	if names.Status != execution.ProcessSucceeded {
-		return nil, fmt.Errorf("list changed worktree paths failed with exit code %d: %s", names.ExitCode, strings.TrimSpace(names.Stderr))
+		return nil, fmt.Errorf("list changed worktree paths %s", execution.DescribeEnding(names, nil, strings.TrimSpace(names.Stderr)))
 	}
 	var changed []string
 	for _, entry := range strings.Split(strings.TrimSuffix(names.Stdout, "\n"), "\x00") {
@@ -1989,7 +1989,7 @@ func (m *Manager) verifyHarnessHistory(ctx context.Context, path, baseCommit, he
 		return err
 	}
 	if identities.Status != execution.ProcessSucceeded {
-		return fmt.Errorf("inspect worktree commit identities failed with exit code %d: %s", identities.ExitCode, strings.TrimSpace(identities.Stderr))
+		return fmt.Errorf("inspect worktree commit identities %s", execution.DescribeEnding(identities, nil, strings.TrimSpace(identities.Stderr)))
 	}
 	expected := harnessCommitAuthorEmail + " " + harnessCommitAuthorEmail
 	for _, line := range strings.Split(strings.TrimSuffix(identities.Stdout, "\n"), "\n") {
@@ -2015,7 +2015,7 @@ func (m *Manager) summarize(ctx context.Context, path string, worktree Worktree)
 		return ChangeSummary{}, err
 	}
 	if names.Status != execution.ProcessSucceeded {
-		return ChangeSummary{}, fmt.Errorf("summarize worktree status failed with exit code %d: %s", names.ExitCode, strings.TrimSpace(names.Stderr))
+		return ChangeSummary{}, fmt.Errorf("summarize worktree status %s", execution.DescribeEnding(names, nil, strings.TrimSpace(names.Stderr)))
 	}
 	// Untracked files are not part of a diff against the base until something
 	// adds them, so they are listed alongside it in the shape Git reports them.
@@ -2028,7 +2028,7 @@ func (m *Manager) summarize(ctx context.Context, path string, worktree Worktree)
 		return ChangeSummary{}, err
 	}
 	if diffStat.Status != execution.ProcessSucceeded {
-		return ChangeSummary{}, fmt.Errorf("summarize worktree diff failed with exit code %d: %s", diffStat.ExitCode, strings.TrimSpace(diffStat.Stderr))
+		return ChangeSummary{}, fmt.Errorf("summarize worktree diff %s", execution.DescribeEnding(diffStat, nil, strings.TrimSpace(diffStat.Stderr)))
 	}
 	return ChangeSummary{
 		Status:   renderChangedNames(names.Stdout, untracked),
@@ -2072,7 +2072,7 @@ func (m *Manager) untrackedFiles(ctx context.Context, path string) ([]string, er
 		return nil, err
 	}
 	if result.Status != execution.ProcessSucceeded {
-		return nil, fmt.Errorf("list untracked worktree files failed with exit code %d: %s", result.ExitCode, strings.TrimSpace(result.Stderr))
+		return nil, fmt.Errorf("list untracked worktree files %s", execution.DescribeEnding(result, nil, strings.TrimSpace(result.Stderr)))
 	}
 	var files []string
 	for _, entry := range strings.Split(strings.TrimSuffix(result.Stdout, "\n"), "\x00") {
@@ -2170,7 +2170,7 @@ func (m *Manager) untrackedPatch(ctx context.Context, path, relative string) (st
 	// `git diff` exits 1 to report differences, which is the normal outcome
 	// here because every untracked file differs from /dev/null.
 	if result.Status != execution.ProcessSucceeded && result.ExitCode != 1 {
-		return "", fmt.Errorf("diff untracked worktree file failed with exit code %d: %s", result.ExitCode, strings.TrimSpace(result.Stderr))
+		return "", fmt.Errorf("diff untracked worktree file %s", execution.DescribeEnding(result, nil, strings.TrimSpace(result.Stderr)))
 	}
 	return result.Stdout, nil
 }
@@ -2282,14 +2282,14 @@ func (m *Manager) trackedSections(ctx context.Context, dir, baseCommit, headComm
 		return nil, err
 	}
 	if patch.Status != execution.ProcessSucceeded {
-		return nil, fmt.Errorf("diff tracked changes failed with exit code %d: %s", patch.ExitCode, strings.TrimSpace(patch.Stderr))
+		return nil, fmt.Errorf("diff tracked changes %s", execution.DescribeEnding(patch, nil, strings.TrimSpace(patch.Stderr)))
 	}
 	names, err := m.run(ctx, append(namesArgs, "--")...)
 	if err != nil {
 		return nil, err
 	}
 	if names.Status != execution.ProcessSucceeded {
-		return nil, fmt.Errorf("list tracked changes failed with exit code %d: %s", names.ExitCode, strings.TrimSpace(names.Stderr))
+		return nil, fmt.Errorf("list tracked changes %s", execution.DescribeEnding(names, nil, strings.TrimSpace(names.Stderr)))
 	}
 	entries := parseNameStatus(names.Stdout)
 	blocks := splitPatchSections(patch.Stdout)
@@ -2381,7 +2381,7 @@ func (m *Manager) listChangedFiles(ctx context.Context, path, baseCommit, headCo
 		return nil, 0, err
 	}
 	if names.Status != execution.ProcessSucceeded {
-		return nil, 0, fmt.Errorf("list changed files failed with exit code %d: %s", names.ExitCode, strings.TrimSpace(names.Stderr))
+		return nil, 0, fmt.Errorf("list changed files %s", execution.DescribeEnding(names, nil, strings.TrimSpace(names.Stderr)))
 	}
 	// Git's numstat reports a binary file as "-\t-", which is its own reading of
 	// the content rather than a guess made here from the name.
@@ -2390,7 +2390,7 @@ func (m *Manager) listChangedFiles(ctx context.Context, path, baseCommit, headCo
 		return nil, 0, err
 	}
 	if numstat.Status != execution.ProcessSucceeded {
-		return nil, 0, fmt.Errorf("measure changed files failed with exit code %d: %s", numstat.ExitCode, strings.TrimSpace(numstat.Stderr))
+		return nil, 0, fmt.Errorf("measure changed files %s", execution.DescribeEnding(numstat, nil, strings.TrimSpace(numstat.Stderr)))
 	}
 	binary := map[string]bool{}
 	for _, entry := range strings.Split(strings.TrimSuffix(numstat.Stdout, "\x00"), "\x00") {
@@ -2408,7 +2408,7 @@ func (m *Manager) listChangedFiles(ctx context.Context, path, baseCommit, headCo
 			return nil, 0, err
 		}
 		if published.Status != execution.ProcessSucceeded {
-			return nil, 0, fmt.Errorf("list committed files failed with exit code %d: %s", published.ExitCode, strings.TrimSpace(published.Stderr))
+			return nil, 0, fmt.Errorf("list committed files %s", execution.DescribeEnding(published, nil, strings.TrimSpace(published.Stderr)))
 		}
 		for _, entry := range strings.Split(strings.TrimSuffix(published.Stdout, "\x00"), "\x00") {
 			if entry != "" {
@@ -2559,7 +2559,7 @@ func (m *Manager) Observe(ctx context.Context, worktree Worktree) (Observation, 
 			return Observation{}, err
 		}
 		if head.Status != execution.ProcessSucceeded {
-			return Observation{}, fmt.Errorf("resolve worktree HEAD failed with exit code %d: %s", head.ExitCode, strings.TrimSpace(head.Stderr))
+			return Observation{}, fmt.Errorf("resolve worktree HEAD %s", execution.DescribeEnding(head, nil, strings.TrimSpace(head.Stderr)))
 		}
 		observation.WorktreeHead = strings.TrimSpace(head.Stdout)
 	}
@@ -2655,7 +2655,7 @@ func (m *Manager) LocalBranches(ctx context.Context) (map[string]bool, error) {
 		return nil, err
 	}
 	if listed.Status != execution.ProcessSucceeded {
-		return nil, fmt.Errorf("list the local branches failed with exit code %d: %s", listed.ExitCode, strings.TrimSpace(listed.Stderr))
+		return nil, fmt.Errorf("list the local branches %s", execution.DescribeEnding(listed, nil, strings.TrimSpace(listed.Stderr)))
 	}
 	if listed.OutputTruncation != "" {
 		return nil, fmt.Errorf("the listing of the local branches was cut short: %s", listed.OutputTruncation)
@@ -2680,7 +2680,7 @@ func (m *Manager) optionalBranchCommit(ctx context.Context, branch string) (stri
 	case existing.ExitCode == 1:
 		return "", false, nil
 	case existing.Status != execution.ProcessSucceeded:
-		return "", false, fmt.Errorf("check branch %s failed with exit code %d: %s", branch, existing.ExitCode, strings.TrimSpace(existing.Stderr))
+		return "", false, fmt.Errorf("check branch %s %s", branch, execution.DescribeEnding(existing, nil, strings.TrimSpace(existing.Stderr)))
 	}
 	commit, err := m.resolveBranchCommit(ctx, branch)
 	if err != nil {
@@ -3046,8 +3046,8 @@ func (m *Manager) replay(ctx context.Context, path string, worktree Worktree, ta
 	if stopped, killed := killedReplay(rebased.Status); killed {
 		return m.abandonKilledReplay(ctx, path, worktree, targetCommit, fmt.Sprintf("%s; its budget was %s, %s", stopped, budget, work))
 	}
-	failed := fmt.Errorf("replay %s onto %s at %s failed with exit code %d: %s",
-		worktree.Branch, worktree.TargetBranch, targetCommit, rebased.ExitCode, strings.TrimSpace(rebased.Stderr))
+	failed := fmt.Errorf("replay %s onto %s at %s %s",
+		worktree.Branch, worktree.TargetBranch, targetCommit, execution.DescribeEnding(rebased, nil, strings.TrimSpace(rebased.Stderr)))
 	started, err := m.replayInProgress(ctx, path)
 	if err != nil {
 		return errors.Join(failed, err)
@@ -3070,8 +3070,8 @@ func (m *Manager) replay(ctx context.Context, path string, worktree Worktree, ta
 		return errors.Join(failed, err)
 	}
 	if aborted.Status != execution.ProcessSucceeded {
-		return errors.Join(failed, fmt.Errorf("abandon the replay failed with exit code %d: %s; the worktree is left part-way through it",
-			aborted.ExitCode, strings.TrimSpace(aborted.Stderr)))
+		return errors.Join(failed, fmt.Errorf("abandon the replay %s; the worktree is left part-way through it",
+			execution.DescribeEnding(aborted, nil, strings.TrimSpace(aborted.Stderr))))
 	}
 	return &RebaseConflict{
 		Branch:       worktree.Branch,
@@ -3092,7 +3092,7 @@ func (m *Manager) conflictedPaths(ctx context.Context, path string) ([]string, e
 		return nil, err
 	}
 	if listed.Status != execution.ProcessSucceeded {
-		return nil, fmt.Errorf("list the unmerged paths failed with exit code %d: %s", listed.ExitCode, strings.TrimSpace(listed.Stderr))
+		return nil, fmt.Errorf("list the unmerged paths %s", execution.DescribeEnding(listed, nil, strings.TrimSpace(listed.Stderr)))
 	}
 	var paths []string
 	for _, line := range strings.Split(listed.Stdout, "\n") {
@@ -3267,7 +3267,7 @@ func (m *Manager) squashChange(ctx context.Context, path, base, source, message 
 		return "", err
 	}
 	if written.Status != execution.ProcessSucceeded {
-		return "", fmt.Errorf("record the change as one commit failed with %s", gitEnded(ctx, written, 0))
+		return "", fmt.Errorf("record the change as one commit %s", gitEnded(ctx, written, 0))
 	}
 	commit := strings.TrimSpace(written.Stdout)
 	if !commitPattern.MatchString(commit) {
@@ -3304,7 +3304,7 @@ func (m *Manager) applyOverTarget(ctx context.Context, path, targetCommit, sourc
 		return nil, errors.Join(err, m.resetHard(ctx, path, source))
 	}
 	if picked.Status != execution.ProcessSucceeded {
-		failed := fmt.Errorf("apply %s over %s failed with %s",
+		failed := fmt.Errorf("apply %s over %s %s",
 			squashed, targetCommit, gitEnded(ctx, picked, 0))
 		conflicted, err := m.conflictedPaths(ctx, path)
 		if err != nil {
@@ -3331,7 +3331,7 @@ func (m *Manager) applyOverTarget(ctx context.Context, path, targetCommit, sourc
 		return nil, err
 	}
 	if unstaged.Status != execution.ProcessSucceeded {
-		return nil, fmt.Errorf("unstage the applied change failed with %s", gitEnded(ctx, unstaged, 0))
+		return nil, fmt.Errorf("unstage the applied change %s", gitEnded(ctx, unstaged, 0))
 	}
 	return conflicts, nil
 }
@@ -3386,38 +3386,26 @@ func (m *Manager) resetHard(ctx context.Context, path, commit string) error {
 		return err
 	}
 	if result.Status != execution.ProcessSucceeded {
-		return fmt.Errorf("move the worktree to %s failed with %s", commit, gitEnded(ctx, result, budget))
+		return fmt.Errorf("move the worktree to %s %s", commit, gitEnded(ctx, result, budget))
 	}
 	return nil
 }
 
 // gitEnded says how a Git command that did not succeed ended, for a failure a
-// person reads: its exit code, what it wrote to its error output or that it
-// wrote nothing, and, where Git did not end it itself, what did: the time limit
-// the harness gave it, or what stopped the step it was part of. A command cut
-// off by a restart and one ended at its time limit both leave exit code -1 and
-// no output, which on its own tells nobody what happened. budget is the limit
-// the command ran under where the caller knows it, and zero where it does not.
+// person reads, in the shared words of execution.DescribeEnding. It adds what
+// only the caller knows: the time limit the command ran under, where the
+// runner did not record it, and what stopped the step it was part of. budget
+// is that limit where the caller knows it, and zero where it does not.
 func gitEnded(ctx context.Context, result execution.ProcessResult, budget time.Duration) string {
-	said := fmt.Sprintf("exit code %d", result.ExitCode)
-	if stderr := strings.TrimSpace(result.Stderr); stderr != "" {
-		said += ": " + stderr
-	} else {
-		said += ", writing nothing to its error output"
+	if result.Status == execution.ProcessTimedOut && result.Limit == 0 {
+		result.Limit = budget
 	}
-	switch result.Status {
-	case execution.ProcessTimedOut, execution.ProcessStalled:
-		if budget > 0 {
-			return said + fmt.Sprintf("; the harness ended it because it was still running at its time limit of %s", budget)
+	if result.Status == execution.ProcessCancelled && result.CancelledBy == "" {
+		if cause := context.Cause(ctx); cause != nil && !errors.Is(cause, context.Canceled) {
+			result.CancelledBy = cause.Error()
 		}
-		return said + "; the harness ended it because it was still running at its time limit"
-	case execution.ProcessCancelled:
-		if cause := context.Cause(ctx); cause != nil {
-			return said + "; it was cut off before it finished: " + cause.Error()
-		}
-		return said + "; it was stopped before it finished"
 	}
-	return said
+	return execution.DescribeEnding(result, nil, result.Stderr)
 }
 
 // quitCherryPick clears any sequencer state a stopped apply left, keeping the
@@ -3434,7 +3422,7 @@ func (m *Manager) quitCherryPick(ctx context.Context, path string) error {
 		return err
 	}
 	if result.Status != execution.ProcessSucceeded {
-		return fmt.Errorf("clear the stopped apply failed with %s; the worktree is left part-way through it",
+		return fmt.Errorf("clear the stopped apply %s; the worktree is left part-way through it",
 			gitEnded(ctx, result, 0))
 	}
 	return nil
@@ -3485,8 +3473,8 @@ func (m *Manager) abandonKilledReplay(ctx context.Context, path string, worktree
 			return errors.Join(errors.New(account), err)
 		}
 		if aborted.Status != execution.ProcessSucceeded {
-			return fmt.Errorf("%s, and abandoning it failed with exit code %d: %s; the worktree is left part-way through it",
-				account, aborted.ExitCode, strings.TrimSpace(aborted.Stderr))
+			return fmt.Errorf("%s, and abandoning it %s; the worktree is left part-way through it",
+				account, execution.DescribeEnding(aborted, nil, strings.TrimSpace(aborted.Stderr)))
 		}
 		if left, err := m.replayInProgress(cleanup, path); err != nil || left {
 			return errors.Join(fmt.Errorf("%s, and its state directory survived the abort; the worktree is left part-way through it", account), err)
@@ -3517,7 +3505,7 @@ func (m *Manager) replayInProgress(ctx context.Context, path string) (bool, erro
 			return false, err
 		}
 		if result.Status != execution.ProcessSucceeded {
-			return false, fmt.Errorf("resolve the %s state directory failed with exit code %d: %s", state, result.ExitCode, strings.TrimSpace(result.Stderr))
+			return false, fmt.Errorf("resolve the %s state directory %s", state, execution.DescribeEnding(result, nil, strings.TrimSpace(result.Stderr)))
 		}
 		directory := strings.TrimSpace(result.Stdout)
 		if directory == "" {
@@ -3545,7 +3533,7 @@ func (m *Manager) resolveWorktreeHead(ctx context.Context, path string) (string,
 		return "", err
 	}
 	if head.Status != execution.ProcessSucceeded {
-		return "", fmt.Errorf("resolve worktree HEAD failed with exit code %d: %s", head.ExitCode, strings.TrimSpace(head.Stderr))
+		return "", fmt.Errorf("resolve worktree HEAD %s", execution.DescribeEnding(head, nil, strings.TrimSpace(head.Stderr)))
 	}
 	commit := strings.TrimSpace(head.Stdout)
 	if !commitPattern.MatchString(commit) {
@@ -3571,7 +3559,7 @@ func (m *Manager) commitWorktree(ctx context.Context, path string, worktree Work
 		return "", err
 	}
 	if staged.Status != execution.ProcessSucceeded {
-		return "", fmt.Errorf("stage worktree changes failed with exit code %d: %s", staged.ExitCode, strings.TrimSpace(staged.Stderr))
+		return "", fmt.Errorf("stage worktree changes %s", execution.DescribeEnding(staged, nil, strings.TrimSpace(staged.Stderr)))
 	}
 	pending, err := m.run(ctx, "-C", path, "diff", "--cached", "--quiet")
 	if err != nil {
@@ -3581,7 +3569,7 @@ func (m *Manager) commitWorktree(ctx context.Context, path string, worktree Work
 	case pending.Status == execution.ProcessSucceeded:
 		return "", ErrNoChanges
 	case pending.ExitCode != 1:
-		return "", fmt.Errorf("inspect staged worktree changes failed with exit code %d: %s", pending.ExitCode, strings.TrimSpace(pending.Stderr))
+		return "", fmt.Errorf("inspect staged worktree changes %s", execution.DescribeEnding(pending, nil, strings.TrimSpace(pending.Stderr)))
 	}
 	// Command-line config disables every repository hook, including post-commit
 	// and reference-transaction hooks that --no-verify does not bypass. Explicit
@@ -3595,14 +3583,14 @@ func (m *Manager) commitWorktree(ctx context.Context, path string, worktree Work
 		return "", err
 	}
 	if committed.Status != execution.ProcessSucceeded {
-		return "", fmt.Errorf("commit worktree changes failed with exit code %d: %s", committed.ExitCode, strings.TrimSpace(committed.Stderr))
+		return "", fmt.Errorf("commit worktree changes %s", execution.DescribeEnding(committed, nil, strings.TrimSpace(committed.Stderr)))
 	}
 	head, err := m.run(ctx, "-C", path, "rev-parse", "--verify", "HEAD^{commit}")
 	if err != nil {
 		return "", err
 	}
 	if head.Status != execution.ProcessSucceeded {
-		return "", fmt.Errorf("resolve integrated commit failed with exit code %d: %s", head.ExitCode, strings.TrimSpace(head.Stderr))
+		return "", fmt.Errorf("resolve integrated commit %s", execution.DescribeEnding(head, nil, strings.TrimSpace(head.Stderr)))
 	}
 	commit := strings.TrimSpace(head.Stdout)
 	if !commitPattern.MatchString(commit) {
@@ -3635,7 +3623,7 @@ func (m *Manager) fastForward(ctx context.Context, branch, target, previousTarge
 			return err
 		}
 		if merged.Status != execution.ProcessSucceeded {
-			return fmt.Errorf("%w: merge %s from %s into %s failed with exit code %d: %s", ErrNotFastForward, sourceCommit, branch, target, merged.ExitCode, strings.TrimSpace(merged.Stderr))
+			return fmt.Errorf("%w: merge %s from %s into %s %s", ErrNotFastForward, sourceCommit, branch, target, execution.DescribeEnding(merged, nil, strings.TrimSpace(merged.Stderr)))
 		}
 		return nil
 	}
@@ -3646,7 +3634,7 @@ func (m *Manager) fastForward(ctx context.Context, branch, target, previousTarge
 		return err
 	}
 	if updated.Status != execution.ProcessSucceeded {
-		return fmt.Errorf("%w: update %s to %s failed with exit code %d: %s", ErrNotFastForward, target, sourceCommit, updated.ExitCode, strings.TrimSpace(updated.Stderr))
+		return fmt.Errorf("%w: update %s to %s %s", ErrNotFastForward, target, sourceCommit, execution.DescribeEnding(updated, nil, strings.TrimSpace(updated.Stderr)))
 	}
 	return nil
 }
@@ -3695,7 +3683,7 @@ func (m *Manager) resolveBranchCommit(ctx context.Context, branch string) (strin
 		return "", err
 	}
 	if result.Status != execution.ProcessSucceeded {
-		return "", fmt.Errorf("resolve branch %s failed with exit code %d: %s", branch, result.ExitCode, strings.TrimSpace(result.Stderr))
+		return "", fmt.Errorf("resolve branch %s %s", branch, execution.DescribeEnding(result, nil, strings.TrimSpace(result.Stderr)))
 	}
 	commit := strings.TrimSpace(result.Stdout)
 	if !commitPattern.MatchString(commit) {
@@ -3822,7 +3810,7 @@ func (m *Manager) removeIntegratedWorktree(ctx context.Context, worktree Worktre
 			return Cleanup{}, err
 		}
 		if head.Status != execution.ProcessSucceeded {
-			return Cleanup{}, fmt.Errorf("resolve worktree HEAD failed with exit code %d: %s", head.ExitCode, strings.TrimSpace(head.Stderr))
+			return Cleanup{}, fmt.Errorf("resolve worktree HEAD %s", execution.DescribeEnding(head, nil, strings.TrimSpace(head.Stderr)))
 		}
 		// A change brought up to date while a person merged it leaves the
 		// checkout at a commit other than the integrated one: past it, or at the
@@ -3867,7 +3855,7 @@ func (m *Manager) removeIntegratedWorktree(ctx context.Context, worktree Worktre
 		return Cleanup{}, err
 	}
 	if removed.Status != execution.ProcessSucceeded {
-		return Cleanup{}, fmt.Errorf("remove worktree failed with exit code %d: %s", removed.ExitCode, strings.TrimSpace(removed.Stderr))
+		return Cleanup{}, fmt.Errorf("remove worktree %s", execution.DescribeEnding(removed, nil, strings.TrimSpace(removed.Stderr)))
 	}
 	// Removal is only believed once the exact registration is gone. If the check
 	// itself cannot run, the removal that already succeeded is still reported:
@@ -3902,7 +3890,7 @@ func (m *Manager) deleteIntegratedBranch(ctx context.Context, branch, sourceComm
 	case existing.ExitCode == 1:
 		return true, nil
 	case existing.Status != execution.ProcessSucceeded:
-		return false, fmt.Errorf("check branch %s failed with exit code %d: %s", branch, existing.ExitCode, strings.TrimSpace(existing.Stderr))
+		return false, fmt.Errorf("check branch %s %s", branch, execution.DescribeEnding(existing, nil, strings.TrimSpace(existing.Stderr)))
 	}
 	commit, err := m.resolveBranchCommit(ctx, branch)
 	if err != nil {
@@ -3943,7 +3931,7 @@ func (m *Manager) deleteIntegratedBranch(ctx context.Context, branch, sourceComm
 		return false, err
 	}
 	if deleted.Status != execution.ProcessSucceeded {
-		return false, fmt.Errorf("delete integrated branch %s at %s failed with exit code %d: %s", branch, sourceCommit, deleted.ExitCode, strings.TrimSpace(deleted.Stderr))
+		return false, fmt.Errorf("delete integrated branch %s at %s %s", branch, sourceCommit, execution.DescribeEnding(deleted, nil, strings.TrimSpace(deleted.Stderr)))
 	}
 	// As with the worktree, a compare-and-swap deletion that already succeeded
 	// stays reported as a deletion even when this confirmation cannot run. Only
@@ -4035,7 +4023,7 @@ func (m *Manager) isDirty(ctx context.Context, path string) (bool, error) {
 		return false, err
 	}
 	if result.Status != execution.ProcessSucceeded {
-		return false, fmt.Errorf("inspect Git status failed with exit code %d: %s", result.ExitCode, strings.TrimSpace(result.Stderr))
+		return false, fmt.Errorf("inspect Git status %s", execution.DescribeEnding(result, nil, strings.TrimSpace(result.Stderr)))
 	}
 	return strings.TrimSpace(result.Stdout) != "", nil
 }
@@ -4116,7 +4104,7 @@ func (m *Manager) readWorktreeListing(ctx context.Context) (execution.ProcessRes
 		return result, nil
 	}
 	if result.Status != execution.ProcessFailed {
-		return execution.ProcessResult{}, fmt.Errorf("list worktrees failed with exit code %d: %s", result.ExitCode, strings.TrimSpace(result.Stderr))
+		return execution.ProcessResult{}, fmt.Errorf("list worktrees %s", execution.DescribeEnding(result, nil, strings.TrimSpace(result.Stderr)))
 	}
 	return execution.ProcessResult{}, listingRefused{exitCode: result.ExitCode, stderr: strings.TrimSpace(result.Stderr)}
 }

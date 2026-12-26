@@ -271,7 +271,7 @@ func TestSplitReplySeparatesActingFromProposing(t *testing.T) {
 
 	// A block the harness cannot read leaves the answer whole and reports a typed
 	// failure, so the caller can say what was lost and nothing is run from it.
-	broken := "Closing it.\n\n" + trackerFence + "\n{\"actions\":[{\"action\":\"close\"}]}\n```\n"
+	broken := "Closing it.\n\n" + trackerFence + "\n{\"actions\":[{\"action\":\"close\",\"id\":\"yoyodyne-2\",\"reason\":\"r\"}]\n```\n"
 	parsed, err = splitReply(domain.RoleProductManager, broken)
 	var unreadable *TrackerError
 	if !errors.As(err, &unreadable) {
@@ -1253,8 +1253,8 @@ func TestARefusedTrackerBlockRecordsTheWakeupItIsOwed(t *testing.T) {
 
 	root := t.TempDir()
 	options := testOptions(t, &fakeBackend{results: []backendapi.RunResult{
-		{SessionID: "session-1", FinalText: trackerReply("Parking it.",
-			`{"action":"park","id":"yoyodyne-ifd.7","reason":"`+strings.Repeat("x", domain.MaxWorkItemParkingBytes+1)+`"}`)},
+		{SessionID: "session-1", FinalText: unreadableTrackerReply("Parking it.", "until",
+			`{"action":"park","id":"yoyodyne-ifd.7","reason":"waiting on the design"}`)},
 	}})
 	options.Store = newTestStore(t, root)
 	options.Tracker = &fakeTracker{}
@@ -1313,13 +1313,12 @@ func TestASecondRefusedTrackerBlockGoesToTheOperatorRatherThanLooping(t *testing
 
 	root := t.TempDir()
 	first := testOptions(t, &fakeBackend{results: []backendapi.RunResult{
-		{SessionID: "session-1", FinalText: trackerReply("Settling the report.",
-			`{"action":"handle","report":"not-a-report-id","reason":"already fixed"}`)},
+		{SessionID: "session-1", FinalText: unreadableTrackerReply("Settling the report.", "not-a-report-id")},
 	}})
 	first.Store = newTestStore(t, root)
 	first.Tracker = &fakeTracker{}
 	if _, err := openTestSession(t, first).Send(context.Background(), "settle the reports"); err == nil {
-		t.Fatalf("Send() error = nil, want the malformed handle id refused")
+		t.Fatalf("Send() error = nil, want the unreadable block refused")
 	}
 
 	// The harness woke the conversation for that refusal, which is what a claim on
@@ -1330,8 +1329,7 @@ func TestASecondRefusedTrackerBlockGoesToTheOperatorRatherThanLooping(t *testing
 	}
 
 	second := testOptions(t, &fakeBackend{results: []backendapi.RunResult{
-		{SessionID: "session-1", FinalText: trackerReply("Trying again.",
-			`{"action":"handle","report":"still-not-a-report-id","reason":"already fixed"}`)},
+		{SessionID: "session-1", FinalText: unreadableTrackerReply("Trying again.", "still-not-a-report-id")},
 	}})
 	second.Store = newTestStore(t, root)
 	second.Tracker = first.Tracker
@@ -1372,14 +1370,14 @@ func TestAWokenTurnThatReIssuedNothingReachesTheOperator(t *testing.T) {
 
 	root := t.TempDir()
 	losing := testOptions(t, &fakeBackend{results: []backendapi.RunResult{
-		{SessionID: "session-1", FinalText: trackerReply("Closing them out.",
+		{SessionID: "session-1", FinalText: unreadableTrackerReply("Closing them out.", "not-a-report-id",
 			`{"action":"close","id":"yoyodyne-ifd.9","reason":"done"}`,
-			`{"action":"handle","report":"not-a-report-id","reason":"already fixed"}`)},
+			`{"action":"close","id":"yoyodyne-ifd.10","reason":"done"}`)},
 	}})
 	losing.Store = newTestStore(t, root)
 	losing.Tracker = &fakeTracker{}
 	if _, err := openTestSession(t, losing).Send(context.Background(), "clear the pile"); err == nil {
-		t.Fatalf("Send() error = nil, want the malformed handle id refused")
+		t.Fatalf("Send() error = nil, want the unreadable block refused")
 	}
 
 	// The harness wakes the conversation, which is what the claim on the record
@@ -1405,7 +1403,7 @@ func TestAWokenTurnThatReIssuedNothingReachesTheOperator(t *testing.T) {
 	}
 	// And the loss is said out loud, as what it is rather than as a second refusal.
 	payload := onlyEventPayload(t, root, session, execution.EventTrackerRefusalUnresolved)
-	for _, wanted := range []string{`"woken":true`, `"refused_again":false`, `"actions":2`, "not a report identifier"} {
+	for _, wanted := range []string{`"woken":true`, `"refused_again":false`, `"actions":2`, "not-a-report-id"} {
 		if !strings.Contains(payload, wanted) {
 			t.Fatalf("the recorded loss does not carry %q: %s", wanted, payload)
 		}
@@ -1420,8 +1418,7 @@ func TestATurnNobodyWokeThatReIssuedNothingIsNotEscalated(t *testing.T) {
 
 	root := t.TempDir()
 	losing := testOptions(t, &fakeBackend{results: []backendapi.RunResult{
-		{SessionID: "session-1", FinalText: trackerReply("Settling it.",
-			`{"action":"handle","report":"not-a-report-id","reason":"already fixed"}`)},
+		{SessionID: "session-1", FinalText: unreadableTrackerReply("Settling it.", "not-a-report-id")},
 	}})
 	losing.Store = newTestStore(t, root)
 	losing.Tracker = &fakeTracker{}
@@ -1445,11 +1442,17 @@ func TestATurnNobodyWokeThatReIssuedNothingIsNotEscalated(t *testing.T) {
 	}
 }
 
-// refusalOf is what a message says about a tracker block the harness refused
-// whole: the error where the refusal ended the message, and the hand-back where
-// the harness gave it back to the role within the message instead.
+// refusalOf is what a message says about tracker actions the harness refused:
+// the error where a block refused whole ended the message, the hand-back where
+// the harness gave a whole refusal back to the role within the message instead,
+// and the reason for each action refused on its own.
 func refusalOf(reply Reply, err error) string {
 	refusals := append([]string(nil), reply.HandedBack...)
+	for _, outcome := range reply.Actions {
+		if outcome.Refused {
+			refusals = append(refusals, outcome.Failure)
+		}
+	}
 	if err != nil {
 		refusals = append(refusals, err.Error())
 	}
@@ -1470,9 +1473,8 @@ func TestARefusedTrackerBlockIsCorrectedWithinTheSameMessage(t *testing.T) {
 	root := t.TempDir()
 	tracker := &fakeTracker{}
 	backend := &fakeBackend{results: []backendapi.RunResult{
-		{SessionID: "session-1", FinalText: trackerReply("Closing it and settling the report.",
-			`{"action":"close","id":"yoyodyne-1","reason":"the work landed"}`,
-			`{"action":"handle","report":"not-a-report-id","reason":"already fixed"}`)},
+		{SessionID: "session-1", FinalText: unreadableTrackerReply("Closing it and settling the report.", "not-a-report-id",
+			`{"action":"close","id":"yoyodyne-1","reason":"the work landed"}`)},
 		{SessionID: "session-1", FinalText: trackerReply("The report identifier was wrong; re-issuing the close alone.",
 			`{"action":"close","id":"yoyodyne-1","reason":"the work landed"}`)},
 		{SessionID: "session-1", FinalText: "Closed."},
@@ -1486,7 +1488,7 @@ func TestARefusedTrackerBlockIsCorrectedWithinTheSameMessage(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Send() error = %v, want the corrected block to have ended the message well", err)
 	}
-	if len(reply.HandedBack) != 1 || !strings.Contains(reply.HandedBack[0], "not a report identifier") {
+	if len(reply.HandedBack) != 1 || !strings.Contains(reply.HandedBack[0], `unknown field "not-a-report-id"`) {
 		t.Fatalf("handed back = %#v, want the refusal said to the operator", reply.HandedBack)
 	}
 	// The corrected block landed within the message, on the round after the one
@@ -1539,10 +1541,8 @@ func TestABlockRefusedAgainWithinTheMessageGoesToTheOperator(t *testing.T) {
 
 	root := t.TempDir()
 	options := testOptions(t, &fakeBackend{results: []backendapi.RunResult{
-		{SessionID: "session-1", FinalText: trackerReply("Settling the report.",
-			`{"action":"handle","report":"not-a-report-id","reason":"already fixed"}`)},
-		{SessionID: "session-1", FinalText: trackerReply("Trying again.",
-			`{"action":"handle","report":"still-not-a-report-id","reason":"already fixed"}`)},
+		{SessionID: "session-1", FinalText: unreadableTrackerReply("Settling the report.", "not-a-report-id")},
+		{SessionID: "session-1", FinalText: unreadableTrackerReply("Trying again.", "still-not-a-report-id")},
 	}})
 	options.Store = newTestStore(t, root)
 	options.Tracker = &fakeTracker{}
@@ -1579,8 +1579,7 @@ func TestAHandBackAnsweredWithNoActionsReachesTheOperator(t *testing.T) {
 
 	root := t.TempDir()
 	options := testOptions(t, &fakeBackend{results: []backendapi.RunResult{
-		{SessionID: "session-1", FinalText: trackerReply("Settling the report.",
-			`{"action":"handle","report":"not-a-report-id","reason":"already fixed"}`)},
+		{SessionID: "session-1", FinalText: unreadableTrackerReply("Settling the report.", "not-a-report-id")},
 		{SessionID: "session-1", FinalText: "I will leave the report for now."},
 	}})
 	options.Store = newTestStore(t, root)
@@ -1594,7 +1593,7 @@ func TestAHandBackAnsweredWithNoActionsReachesTheOperator(t *testing.T) {
 		t.Fatalf("refused block = %#v, want it cleared by the round that answered", *recorded.RefusedBlock)
 	}
 	payload := onlyEventPayload(t, root, session, execution.EventTrackerRefusalUnresolved)
-	for _, wanted := range []string{`"handed_back":true`, `"refused_again":false`, "not a report identifier"} {
+	for _, wanted := range []string{`"handed_back":true`, `"refused_again":false`, "not-a-report-id"} {
 		if !strings.Contains(payload, wanted) {
 			t.Fatalf("the recorded loss does not carry %q: %s", wanted, payload)
 		}
@@ -1613,7 +1612,7 @@ func TestARefusalOnTheLastRoundIsLeftToTheWakeup(t *testing.T) {
 			FinalText: trackerReply("Reading.", `{"action":"read","id":"yoyodyne-ifd.404"}`)})
 	}
 	results = append(results, backendapi.RunResult{SessionID: "session-1",
-		FinalText: trackerReply("Settling the report.", `{"action":"handle","report":"not-a-report-id","reason":"already fixed"}`)})
+		FinalText: unreadableTrackerReply("Settling the report.", "not-a-report-id")})
 	backend := &fakeBackend{results: results}
 	options := testOptions(t, backend)
 	options.Store = newTestStore(t, root)

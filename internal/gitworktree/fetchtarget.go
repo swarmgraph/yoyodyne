@@ -165,7 +165,7 @@ func (m *Manager) recordFetch(ctx context.Context, targetBranch, fetched string,
 		return err
 	}
 	if made.Status != execution.ProcessSucceeded {
-		return fmt.Errorf("record the fetch of %s failed with exit code %d: %s", targetBranch, made.ExitCode, strings.TrimSpace(made.Stderr))
+		return fmt.Errorf("record the fetch of %s %s", targetBranch, execution.DescribeEnding(made, nil, strings.TrimSpace(made.Stderr)))
 	}
 	entry := strings.TrimSpace(made.Stdout)
 	updated, err := m.run(ctx, "-C", m.repositoryRoot,
@@ -175,7 +175,7 @@ func (m *Manager) recordFetch(ctx context.Context, targetBranch, fetched string,
 		return err
 	}
 	if updated.Status != execution.ProcessSucceeded {
-		return fmt.Errorf("record the fetch of %s failed with exit code %d: %s", targetBranch, updated.ExitCode, strings.TrimSpace(updated.Stderr))
+		return fmt.Errorf("record the fetch of %s %s", targetBranch, execution.DescribeEnding(updated, nil, strings.TrimSpace(updated.Stderr)))
 	}
 	return nil
 }
@@ -201,7 +201,7 @@ func (m *Manager) commitTime(ctx context.Context, commit string) (time.Time, err
 		return time.Time{}, err
 	}
 	if result.Status != execution.ProcessSucceeded {
-		return time.Time{}, fmt.Errorf("read the time of %s failed with exit code %d: %s", commit, result.ExitCode, strings.TrimSpace(result.Stderr))
+		return time.Time{}, fmt.Errorf("read the time of %s %s", commit, execution.DescribeEnding(result, nil, strings.TrimSpace(result.Stderr)))
 	}
 	seconds, err := strconv.ParseInt(strings.TrimSpace(result.Stdout), 10, 64)
 	if err != nil {

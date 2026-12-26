@@ -2382,7 +2382,7 @@ func (s *Session) judgeTrackerBlock(m *messageRounds, r *replyRound, reply *Repl
 	// woke that came back with no tracker action at all has ended the
 	// correction with the actions still lost, and the settling is what says
 	// so.
-	if settled := s.settleRefusedTrackerBlock(len(r.parsed.Actions) > 0); settled != nil {
+	if settled := s.settleRefusedTrackerBlock(len(r.parsed.Actions)+len(r.parsed.RefusedActions) > 0); settled != nil {
 		return errors.Join(parseErr, settled)
 	}
 	if parseErr != nil {
@@ -2549,14 +2549,14 @@ func (s *Session) recordRoundWrites(ctx context.Context, m *messageRounds, r *re
 // performRoundTrackerActions carries out the reply's tracker actions, at most
 // maxTrackerRounds of them in one message.
 func (s *Session) performRoundTrackerActions(ctx context.Context, m *messageRounds, r *replyRound, reply *Reply) error {
-	if len(r.parsed.Actions) == 0 {
+	if len(r.parsed.Actions) == 0 && len(r.parsed.RefusedActions) == 0 {
 		return nil
 	}
 	// The harness now goes to the tracker on the product manager's behalf,
 	// which emits no provider events, so the display is told directly rather
 	// than left saying the provider is still writing.
 	s.activity.doing(phaseTracker)
-	outcomes, err := s.performTrackerActions(ctx, r.parsed.Actions)
+	outcomes, err := s.performTrackerActions(ctx, r.parsed.Actions, r.parsed.RefusedActions)
 	reply.Actions = append(reply.Actions, outcomes...)
 	reply.Proposals = append(reply.Proposals, s.takeLaneProposals()...)
 	if err != nil {
@@ -4115,10 +4115,15 @@ func (s *Session) typedMessages() []string {
 // decides nothing — a report the harness could not read costs the turn nothing,
 // so it travels as its own problem rather than as the turn's error.
 type parsedReply struct {
-	Prose     string
-	Actions   []TrackerAction
-	Proposals []Proposal
-	Concerns  []Concern
+	Prose   string
+	Actions []TrackerAction
+	// RefusedActions are the actions of a readable tracker block the harness
+	// would not carry out, each refused on its own. None of them is in Actions,
+	// so nothing that judges or runs Actions ever sees one; each is handed back
+	// in its place among the results.
+	RefusedActions []refusedTrackerAction
+	Proposals      []Proposal
+	Concerns       []Concern
 	// Queries are the questions this reply asked the harness to put to the
 	// configured research sources, and Evaluation the recommendation it recorded.
 	// Most replies carry neither.
@@ -4224,12 +4229,14 @@ func splitReply(role domain.AgentRole, answer string) (parsedReply, error) {
 	rest, parsed.MCPCalls, parsed.MCPCarried, parsed.MCPProblem = mcpcall.Extract(rest)
 	// A tracker block that cannot be read is refused alone like any other: its
 	// text stays in the prose, no action comes of it, and the failure is returned
-	// beside a fully taken-apart reply for Send to hand back to the role.
+	// beside a fully taken-apart reply for Send to hand back to the role. One
+	// action in a readable block that the harness cannot accept is refused on its
+	// own instead, and carried as RefusedActions beside the rest.
 	var trackerErr error
-	prose, actions, requested, err := extractTrackerActions(rest)
+	prose, actions, refusedActions, requested, err := extractTrackerBlock(rest)
 	if err != nil {
 		trackerErr = &TrackerError{Role: role, Actions: requested, Err: err}
-		prose, actions = rest, nil
+		prose, actions, refusedActions = rest, nil, nil
 	}
 	// Every other block is refused alone when it cannot be read: the reply goes on
 	// being taken apart from the prose as it was before that block's extractor ran,
@@ -4365,6 +4372,7 @@ func splitReply(role domain.AgentRole, answer string) (parsedReply, error) {
 	parsed.ReadModel = readModelAsk
 	parsed.Prose = prose
 	parsed.Actions = actions
+	parsed.RefusedActions = refusedActions
 	parsed.Proposals = proposals
 	parsed.Concerns = concerns
 	parsed.Queries = queries

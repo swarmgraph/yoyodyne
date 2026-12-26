@@ -217,5 +217,5 @@ func ended(result execution.ProcessResult) string {
 	case execution.ProcessCancelled:
 		return "they were stopped because the harness was stopping"
 	}
-	return fmt.Sprintf("they ended with exit status %d and gave no reason", result.ExitCode)
+	return "they " + execution.Ending(result, nil) + " and gave no reason"
 }

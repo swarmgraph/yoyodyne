@@ -224,8 +224,12 @@ type Supervision struct {
 	// TakeUpWait is, while the supervisor itself is on a build other than
 	// Deployed, what it waits for before it re-executes into Deployed, in words
 	// that finish "it moves onto it": "at its next look" where nothing holds it.
-	TakeUpWait string    `json:"take_up_wait,omitempty"`
-	StartedAt  time.Time `json:"started_at"`
+	TakeUpWait string `json:"take_up_wait,omitempty"`
+	// KeptLanding is the newest landing the supervisor's rebuilder keeps
+	// unbuilt, since when and why, while it keeps one, and nil otherwise
+	// (supervise.Rebuilder.KeptLanding).
+	KeptLanding *KeptLanding `json:"kept_landing,omitempty"`
+	StartedAt   time.Time    `json:"started_at"`
 	// StartedBy is why this supervisor started, in words that follow "it
 	// started at <time>, because": its launch agent at login after the machine
 	// started, `yoyo start`, taking up a deployed build. It is empty in a record
@@ -266,6 +270,9 @@ func (s Supervision) Validate() error {
 	}
 	if len(s.TakeUpWait) > MaxChildReasonBytes {
 		problems = append(problems, fmt.Errorf("what the supervisor waits for is %d bytes, which exceeds the %d byte bound", len(s.TakeUpWait), MaxChildReasonBytes))
+	}
+	if kept := s.KeptLanding; kept != nil && len(kept.Why)+len(kept.Branch)+len(kept.Landing) > MaxChildReasonBytes {
+		problems = append(problems, fmt.Errorf("why the newest landing is kept unbuilt is longer than the %d byte bound", MaxChildReasonBytes))
 	}
 	seen := make(map[config.ServiceName]struct{}, len(s.Children))
 	for _, child := range s.Children {

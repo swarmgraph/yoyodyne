@@ -99,7 +99,7 @@ func (m *Manager) CheckMergeCommit(ctx context.Context, mergeCommit, recordedBas
 		return check, err
 	}
 	if listed.Status != execution.ProcessSucceeded {
-		return check, fmt.Errorf("compare merge %s with the change replayed onto %s failed with exit code %d: %s", mergeCommit, check.FirstParent, listed.ExitCode, strings.TrimSpace(listed.Stderr))
+		return check, fmt.Errorf("compare merge %s with the change replayed onto %s %s", mergeCommit, check.FirstParent, execution.DescribeEnding(listed, nil, strings.TrimSpace(listed.Stderr)))
 	}
 	// The runner ends the output with a newline after git's last NUL.
 	for _, path := range strings.Split(strings.TrimSuffix(listed.Stdout, "\n"), "\x00") {
@@ -121,7 +121,7 @@ func (m *Manager) replayOnto(ctx context.Context, base, onto, candidate string) 
 		return "", false, err
 	}
 	if merged.Status != execution.ProcessSucceeded && merged.ExitCode != 1 {
-		return "", false, fmt.Errorf("replay %s onto %s in memory failed with exit code %d: %s", candidate, onto, merged.ExitCode, strings.TrimSpace(merged.Stderr))
+		return "", false, fmt.Errorf("replay %s onto %s in memory %s", candidate, onto, execution.DescribeEnding(merged, nil, strings.TrimSpace(merged.Stderr)))
 	}
 	lines := strings.Fields(merged.Stdout)
 	if len(lines) == 0 || !commitPattern.MatchString(lines[0]) {
@@ -164,7 +164,7 @@ func (m *Manager) LandedPullRequests(ctx context.Context, ref string, since time
 		return nil, err
 	}
 	if result.Status != execution.ProcessSucceeded {
-		return nil, fmt.Errorf("list the landings on %s since %s failed with exit code %d: %s", ref, since.UTC().Format(time.RFC3339), result.ExitCode, strings.TrimSpace(result.Stderr))
+		return nil, fmt.Errorf("list the landings on %s since %s %s", ref, since.UTC().Format(time.RFC3339), execution.DescribeEnding(result, nil, strings.TrimSpace(result.Stderr)))
 	}
 	var landings []LandedPullRequest
 	for _, line := range strings.Split(strings.TrimSpace(result.Stdout), "\n") {

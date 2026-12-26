@@ -194,10 +194,22 @@ that changed it, and the reason given, appended to the item's notes in the same
 write as the priority. If the live item cannot be read, the priority is left
 alone: the harness cannot record an old priority it did not establish.
 
-**A tracker block the harness refuses is handed straight back, inside the same
-message.** A refused tracker block is refused whole, so nothing in it happens:
-one title over 200 bytes loses all ten actions beside it. Everything else the
-reply asked for is carried out as if the block had not been there. The refusal
+**One tracker action the harness cannot accept is refused on its own.** A title
+over 200 bytes, a missing reason, a field no action takes or a decision naming a
+run but no item refuses that action and nothing else: the other actions in the
+block are carried out in the order the role wrote them, and the results the role
+is given back list the refused one in its place, saying which action it was,
+that it was not carried out, and why, so the role can send it again corrected
+within the rounds the message has left. A refused action does not fail the turn
+or a recurring pass, and is recorded as refused, never as tried and failed
+([the design](../../designs/one-wrong-tracker-action.md)).
+
+**A tracker block the harness refuses whole is handed straight back, inside the
+same message.** Only a block the harness cannot read is refused whole: one that
+is not valid JSON, has something after the list or a field no block carries, is
+over its size limit, or asks for no actions or more than ten. Nothing in it
+happens. Everything else the reply asked for is carried out as if the block had
+not been there. The refusal
 is a result like any other, so it comes back to the role as a further round of
 the message you sent, in the harness's own words and saying how many rounds of
 tracker actions the message has left, and the role reissues the corrected block

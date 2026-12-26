@@ -500,7 +500,7 @@ func (r Reader) gitWithin(ctx context.Context, timeout time.Duration, maxOutput 
 	default:
 		detail := singleLine(firstNonEmpty(result.Stderr, result.Stdout))
 		if detail == "" {
-			return result, fmt.Errorf("git %s failed with exit code %d", args[0], result.ExitCode)
+			return result, fmt.Errorf("git %s %s", args[0], execution.DescribeEnding(result, nil, ""))
 		}
 		return result, fmt.Errorf("git %s failed: %s", args[0], detail)
 	}

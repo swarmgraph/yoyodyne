@@ -538,7 +538,7 @@ func (s *Supervisor) record(now time.Time) {
 	supervision := s.Supervision(now)
 	// Compared without the observation time, which moves on every tick and
 	// would make every tick a write.
-	rendered := fmt.Sprintf("%+v %s %s %s %s %s", supervision.Children, supervision.Deployed, supervision.DeployedAt, supervision.TakeUpWait, supervision.BehindSince, supervision.BehindBy)
+	rendered := fmt.Sprintf("%+v %s %s %s %s %s %+v", supervision.Children, supervision.Deployed, supervision.DeployedAt, supervision.TakeUpWait, supervision.BehindSince, supervision.BehindBy, supervision.KeptLanding)
 	if rendered == s.recorded {
 		return
 	}
@@ -581,6 +581,7 @@ func (s *Supervisor) Supervision(now time.Time) runstate.Supervision {
 		Deployed:      s.deployed,
 		DeployedAt:    s.deployedAt.UTC(),
 		TakeUpWait:    s.behindWait(),
+		KeptLanding:   s.keptLanding(),
 		BehindSince:   utc(s.behindSince),
 		BehindBy:      utc(s.behindBy),
 		StartedAt:     s.startedAt.UTC(),
@@ -588,6 +589,23 @@ func (s *Supervisor) Supervision(now time.Time) runstate.Supervision {
 		ObservedAt:    now.UTC(),
 		Children:      children,
 	}
+}
+
+// keepsLanding is a resident that may keep a landing unbuilt: the rebuilder.
+type keepsLanding interface {
+	KeptLanding() *runstate.KeptLanding
+}
+
+// keptLanding is the landing a resident keeps unbuilt, for the record.
+func (s *Supervisor) keptLanding() *runstate.KeptLanding {
+	for _, resident := range s.Residents {
+		if keeper, ok := resident.(keepsLanding); ok {
+			if kept := keeper.KeptLanding(); kept != nil {
+				return kept
+			}
+		}
+	}
+	return nil
 }
 
 // readPrevious reads, once, the record the supervisor before this one left.

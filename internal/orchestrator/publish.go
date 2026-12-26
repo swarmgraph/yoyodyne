@@ -321,7 +321,7 @@ func (a *activeRun) publishAttempt(ctx context.Context) error {
 		})
 	})
 	if err != nil {
-		return fmt.Errorf("open the pull request for the developer branch: %w", err)
+		return a.pullRequestNotOpened(ctx, publication.Branch, err)
 	}
 	pushedAt := a.pipeline.clock().Now()
 	published := &runstate.PullRequest{
@@ -352,6 +352,28 @@ func (a *activeRun) publishAttempt(ctx context.Context) error {
 	// the same document (documentsupersession.go).
 	a.closeEarlierDocumentCopies(ctx)
 	return nil
+}
+
+// pullRequestNotOpened is the error a developer run stops on when its pull
+// request could not be opened and the retries above did not get it opened.
+//
+// A refusal the harness recognises keeps the words it has: GitHub turning the
+// harness's own login away is taken up again by the harness once GitHub accepts
+// it (recordIdentityStop), a stop of the run's own context is a pause or a
+// person's stop, and a document run's stop goes back to the document's owner.
+// Anything else is a failure the harness cannot read, such as a forge command
+// killed with nothing printed, and nobody can tell from it whether asking again
+// would work. That run stops failed with its branch and worktree kept, and is
+// put on the development manager's list as every stopped run is (fail); the
+// words say so, so the run's record and the note on its item name her as the
+// one to decide rather than leaving a reader to guess that a person must.
+func (a *activeRun) pullRequestNotOpened(ctx context.Context, branch string, err error) error {
+	err = fmt.Errorf("open the pull request for the developer branch: %w", err)
+	if ctx.Err() != nil || a.state.Document != nil ||
+		errors.Is(err, gitworktree.ErrRemoteAuthRefused) || recovery.AuthenticationRefusedDetail(err.Error()) {
+		return err
+	}
+	return fmt.Errorf("%w; the change is kept on branch %s, and the development manager decides what becomes of the run", err, branch)
 }
 
 // republishRebase puts a replayed run branch back where the pull request that

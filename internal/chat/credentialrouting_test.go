@@ -164,10 +164,7 @@ func TestAnEscalationUnderCredentialSaysWhichSecretOrAccount(t *testing.T) {
 			reply, err := openTestSession(t, options).Send(context.Background(), "Work the docket.")
 			decision, decided := budgets.counters(t, "yoyodyne-ifd.1.9").DecisionOf(stoppedRun)
 			if !testCase.applied {
-				refusal := strings.Join(reply.HandedBack, "\n")
-				if err != nil {
-					refusal += "\n" + err.Error()
-				}
+				refusal := refusalOf(reply, err)
 				if decided || len(tracker.blocked) != 0 || !strings.Contains(refusal, `"to": "product-manager"`) {
 					t.Fatalf("decided = %v, blocked = %#v, refusal:\n%s\nwant it refused, pointing at the Lead Product Manager", decided, tracker.blocked, refusal)
 				}

@@ -129,7 +129,7 @@ func (g Git) runWith(ctx context.Context, input io.Reader, args ...string) (stri
 	}
 	detail := strings.TrimSpace(result.Stderr)
 	if detail == "" {
-		detail = fmt.Sprintf("exit code %d", result.ExitCode)
+		detail = "it " + execution.DescribeEnding(result, nil, "")
 	}
 	return "", fmt.Errorf("git %s failed: %s", args[0], detail)
 }

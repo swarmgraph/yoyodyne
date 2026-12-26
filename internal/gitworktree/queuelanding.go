@@ -129,12 +129,12 @@ func (m *Manager) PublishQueueCandidate(ctx context.Context, branch, candidate, 
 		return err
 	}
 	if pushInterrupted(result) {
-		return fmt.Errorf("%w: publish %s on %s over %q ended %s with exit code %d and no answer from the remote: %s",
-			ErrRemotePushInterrupted, candidate, branch, expected, result.Status, result.ExitCode, nonEmptyText(strings.TrimSpace(result.Stderr), "nothing printed"))
+		return fmt.Errorf("%w: publish %s on %s over %q %s, with no answer from the remote",
+			ErrRemotePushInterrupted, candidate, branch, expected, execution.DescribeEnding(result, nil, strings.TrimSpace(result.Stderr)))
 	}
 	if result.Status != execution.ProcessSucceeded {
-		return fmt.Errorf("%w: publish %s on %s over %q failed with exit code %d: %s",
-			ErrRemotePushRejected, candidate, branch, expected, result.ExitCode, strings.TrimSpace(result.Stderr))
+		return fmt.Errorf("%w: publish %s on %s over %q %s",
+			ErrRemotePushRejected, candidate, branch, expected, execution.DescribeEnding(result, nil, strings.TrimSpace(result.Stderr)))
 	}
 	published, exists, err := m.remoteCommit(ctx, m.pushRemote, branch)
 	if err != nil {
@@ -170,7 +170,7 @@ func (m *Manager) CandidatePaths(ctx context.Context, base, candidate string) ([
 		return nil, err
 	}
 	if result.Status != execution.ProcessSucceeded {
-		return nil, fmt.Errorf("list the paths %s changes against %s failed with exit code %d: %s", candidate, base, result.ExitCode, strings.TrimSpace(result.Stderr))
+		return nil, fmt.Errorf("list the paths %s changes against %s %s", candidate, base, execution.DescribeEnding(result, nil, strings.TrimSpace(result.Stderr)))
 	}
 	var paths []string
 	for _, path := range strings.Split(result.Stdout, "\x00") {
