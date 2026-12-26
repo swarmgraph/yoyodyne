@@ -1399,6 +1399,13 @@ type PathRefusal struct {
 	// put back; this says which part of it, since no grant would have admitted
 	// that part (protectedpath.IntakeChanges).
 	Intake []string `json:"intake,omitempty"`
+	// ReviewBefore is the reviewer's verdict this refusal came after: a review
+	// recorded findings, the developer answered them, and the answer was refused
+	// for its paths before any check ran or any reviewer saw it. It is kept for
+	// the reason CheckFailure.ReviewBefore is: the findings are still what the
+	// reviewer asked for, and a repair that cannot see them can undo them. Its
+	// place on the refusal is the order: the review came first.
+	ReviewBefore *ReviewBefore `json:"review_before,omitempty"`
 }
 
 // MaxIntakeSettings bounds how many intake settings a refusal carries, and
@@ -1436,6 +1443,14 @@ func (p PathRefusal) Validate() error {
 	}
 	if p.Omitted < 0 {
 		problems = append(problems, errors.New("omitted cannot be negative"))
+	}
+	if p.ReviewBefore != nil {
+		if len(p.ReviewBefore.Findings) == 0 {
+			problems = append(problems, errors.New("review_before: findings are required"))
+		}
+		if err := p.ReviewBefore.Validate(); err != nil {
+			problems = append(problems, fmt.Errorf("review_before: %w", err))
+		}
 	}
 	return errors.Join(problems...)
 }
@@ -2709,6 +2724,9 @@ func (s *State) recordedTexts() []recordedText {
 		touchedTestTexts(unstated, "check_failure.touched_tests", "check_failure.touched_tests", s.CheckFailure.TouchedTests)
 		reviewBefore("check_failure.review_before", "check_failure.review_before", s.CheckFailure.ReviewBefore, MaxRecordedTextBytes)
 		reviewBefore("check_failure.queue_review", "check_failure.queue_review", s.CheckFailure.QueueReview, MaxQueueReviewFindingBytes)
+	}
+	if s.PathRefusal != nil {
+		reviewBefore("path_refusal.review_before", "path_refusal.review_before", s.PathRefusal.ReviewBefore, MaxRecordedTextBytes)
 	}
 	// What people wrote on the forge, in their own words.
 	s.forgeFeedbackTexts(unstated)

@@ -351,7 +351,8 @@ type StopEvidence struct {
 	CheckExitCode int    `json:"check_exit_code,omitempty"`
 	CheckOutput   string `json:"check_output,omitempty"`
 	// ReviewSummary and Findings are the reviewer's, including those of a
-	// review a later failing check came after (CheckFailure.ReviewBefore).
+	// review a later failing check or refused path came after
+	// (CheckFailure.ReviewBefore, PathRefusal.ReviewBefore).
 	ReviewSummary   string    `json:"review_summary,omitempty"`
 	Findings        []Finding `json:"findings,omitempty"`
 	FindingsDropped int       `json:"findings_dropped,omitempty"`
@@ -422,6 +423,9 @@ func stopEvidenceOf(state State) StopEvidence {
 		} else if before := failure.ReviewBefore; before != nil && len(findings) == 0 {
 			findings, summary = before.Findings, before.Summary
 		}
+	}
+	if refusal := state.PathRefusal; refusal != nil && refusal.ReviewBefore != nil && len(findings) == 0 {
+		findings, summary = refusal.ReviewBefore.Findings, refusal.ReviewBefore.Summary
 	}
 	evidence.ReviewSummary = cut(summary)
 	if len(findings) > MaxStopFindings {

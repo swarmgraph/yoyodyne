@@ -296,3 +296,26 @@ func TestAStopAfterACheckFailingAReviewedChangeKeepsTheFindings(t *testing.T) {
 		t.Fatalf("Validate() error = %v", err)
 	}
 }
+
+// A stop written after a path refused on the answer to a review keeps the
+// reviewer's findings the same way.
+func TestAStopAfterARefusedPathOnAReviewedChangeKeepsTheFindings(t *testing.T) {
+	t.Parallel()
+
+	state := stopAt(testState(t, StatusRunning), time.Date(2026, 8, 14, 13, 0, 0, 0, time.UTC), StopChecks)
+	state.PathRefusal = &PathRefusal{Paths: []string{"docs/product/brief.md"}, ReviewBefore: &ReviewBefore{
+		Decision: ReviewRepair, Summary: "two things", Findings: []Finding{{Severity: "blocker", Message: "handle nil"}},
+	}}
+	stop := stopOf(state)
+	if len(stop.Evidence.Findings) != 1 || stop.Evidence.Findings[0].Message != "handle nil" || stop.Evidence.ReviewSummary != "two things" {
+		t.Fatalf("evidence = %#v, want the reviewer's findings kept", stop.Evidence)
+	}
+	if err := stop.Validate(); err != nil {
+		t.Fatalf("Validate() error = %v", err)
+	}
+	// A refusal carrying a review with no findings is not a review it came after.
+	state.PathRefusal.ReviewBefore.Findings = nil
+	if err := state.PathRefusal.Validate(); err == nil {
+		t.Fatal("PathRefusal.Validate() = nil, want a review before with no findings refused")
+	}
+}
