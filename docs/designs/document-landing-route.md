@@ -15,22 +15,22 @@ covers:
     - internal/runstate/conversation.go
     - internal/runstate/documentreturns.go
     - internal/runstate/store.go
-checked_at: b64ea4fc69b83041af5dd20d3500517d53a94202
+checked_at: 84865505f09c1cabee30b4e368d012acbbc7c3c9
 built: built
 parent: writing-and-publishing-documents
 status: active
-revision: 10
+revision: 11
 changed:
     action: amended
     by: architect
-    at: 2026-12-25T09:22:38.331042Z
-    reason: The change that shows the development manager why each run returned a held document (yoyodyne-hryg) landed at a550be3e on December 24, 2026. Rule 7 still said only the findings of the last returned run are kept with a held revision. The code now keeps each run the stop counted, at most three, with what it found, and the development manager is shown all of them (keepReturnedRun and returnedRuns in internal/chat/documentreturns.go, KeepReturnedRun in internal/runstate/documentreturns.go, read at main b64ea4fc). This is the line reviewer report 709a8dea asked for. Only the opening line of rule 7's list of how the hold works and its first bullet change; the rest of the section is copied as it stood.
+    at: 2026-12-26T08:00:02.828994Z
+    reason: 'Rule 5 said the waiting places are counted per role. The code at main 84865505 counts them per conversation: waitingCount in internal/chat/sendinghold.go counts one conversation''s own writes, and the document upkeep command reads the places of the architect''s separate upkeep conversation from that conversation''s own record (upkeepRoom in internal/cli/docupkeep.go). Rule 5 now says per conversation and names that code; the rest of the section is copied as it stood. Part of document tree piece 2 (yoyodyne-l6y23).'
 approved:
     policy: approvals.designs
-    revision: 10
+    revision: 11
     by: harness
-    at: 2026-12-25T09:22:38.331042Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7002, for document-7002.1 under the automatic approval policy
+    at: 2026-12-26T08:00:02.828994Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7226, for document-7226.1 under the automatic approval policy
 ---
 # A route of its own for landing confirmed documents
 
@@ -48,16 +48,16 @@ The ruling was made on October 11 and recorded on yoyodyne-eek; this document is
 2. **Which changes qualify.** Only a candidate whose every changed path is inside `docs/product`, `docs/designs`, `docs/decisions` (including its invariants), or `docs/parts`, where part descriptions are filed, or one of their directory indexes. Part descriptions land through this route under the same approval setting as designs, without asking the operator, as built under yoyodyne-arwd. Any other candidate is refused from this route before any check runs, and goes the ordinary way.
 3. **Checks.** The project declares `document_checks`. In this repository the development manager sets them under section 6 of portable agent configuration: `internal/terms`, `scripts/vocabulary`, `internal/doclink`, `internal/artifact`, `internal/conformance`, and any other test that reads a governed document. The race check is never one of them, carrying forward yoyodyne-au1. A project that declares no `document_checks` runs its full checks. Evidence is bound to the exact candidate and to the digest of the document check set, as the invariant on evidence bound to the reviewed revision requires. A test that reads documents but is missing from the list is caught by the full checks on the target branch: that is a failure on the target branch, the development manager adds the test to the list, and the landing is not reversed.
 4. **Unchanged: review and the protected merge.** An independent reviewer judges every document against the intent it claims to serve. The merge goes through the pull request, and through the merge queue when it is switched on. No document lands on the say of the role that wrote it.
-5. **What replaces the two-document limit.**
-   - One waiting revision per document per role: a new revision replaces an unstarted waiting one, and otherwise waits behind the one already started.
-   - At most eight waiting documents per role take a place. A document that has passed its checks and its review and only waits in the merge queue takes no place. If the queue hands it back, it takes a place again; the role keeps every document it has, and only a further new document is refused until the role is back under eight.
+5. **What replaces the two-document limit.** The places below are counted for each conversation a role writes in, not for the role as a whole: each conversation's record keeps its own documents. A role that writes in more than one conversation has these places in each. The architect, for example, writes in its own conversation and in the separate conversation the document upkeep runs use.
+   - One waiting revision per document in a conversation: a new revision replaces an unstarted waiting one, and otherwise waits behind the one already started.
+   - At most eight waiting documents in a conversation take a place. A document that has passed its checks and its review and only waits in the merge queue takes no place. If the queue hands it back, it takes a place again; the conversation keeps every document it has, and only a further new document is refused until it is back under eight.
    - A document that waits only because epic mode will not publish it takes a place from every new document except one that answers an item of an open epic, which is never kept back behind it.
-   - Whatever each one waits on, the record keeps at most sixteen waiting documents per role, twice the eight places.
-   - Documents held for sending until a work item closes, or kept until a place frees, are counted apart from these, at most four per role.
+   - Whatever each one waits on, the record keeps at most sixteen waiting documents per conversation, twice the eight places.
+   - Documents held for sending until a work item closes, or kept until a place frees, are counted apart from these, at most four per conversation.
    - A typed withdraw action, with which a role takes back its own unstarted waiting document.
    - Every write is answered by the end of the writing role's next pass: confirmed, refused with the reason, or waiting with the reason. A write left unanswered past that is reported as a harness defect.
 
-   The places are counted by `CountWaiting` and `WaitingCount.HasRoom` in `internal/runstate/conversation.go`, built under yoyodyne-ifd.430.110 and read at main 7cbc6ecf. Rejected: counting a document in the merge queue against the eight, because a role whose documents had all passed review would then be stopped from writing while nothing it could do would move them; dropping the bound on the record altogether, because the record has one megabyte and a role could otherwise fill it with documents the queue had not yet landed.
+   The places are counted by `CountWaiting` and `WaitingCount.HasRoom` in `internal/runstate/conversation.go`, built under yoyodyne-ifd.430.110 and read at main 7cbc6ecf. They are counted from one conversation's documents: `waitingCount` in `internal/chat/sendinghold.go` counts that conversation's own writes, and the document upkeep command reads the places of its own conversation from that conversation's record (`upkeepRoom` in `internal/cli/docupkeep.go`), read at main 84865505. Rejected: counting a document in the merge queue against the eight, because a role whose documents had all passed review would then be stopped from writing while nothing it could do would move them; dropping the bound on the record altogether, because the record has one megabyte and a role could otherwise fill it with documents the queue had not yet landed.
 6. **Its own deadline.** A landing's time limit is set by its document check set, and is never inherited from the message that confirmed the document (built under yoyodyne-trt).
 7. **The stop after three returned runs, and how it is lifted.** A run is returned to its writer when its checks fail, when its reviewer refuses it, or when it conflicts with the target branch while it is being landed, as point 5 of the [artifact contract](artifact-contract.md) says. A run stopped by something outside the work is not a return. After three returned runs for one document in one conversation, automatic publication of that document stops and the writer revises its plan. Two things let it be sent again:
    - a revision written against a newer copy of the document on the target branch than the last returned run used, which starts a fresh count, as built under yoyodyne-fp3.6;
