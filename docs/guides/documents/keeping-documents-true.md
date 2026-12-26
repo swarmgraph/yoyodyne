@@ -172,44 +172,67 @@ the file as a new build starts. Deleting it costs one slower reading.
 
 ### The quick check after each landing
 
-When a change lands on the target branch, the supervisor checks each document
-covering a path it changed. It hands one session on the lightest model of the
-architect's provider (`execution.model_kinds`) the document whole and the
-change to the code it covers, with no tools, and the session answers **still
-true**, **untrue**, or **cannot tell**, with at most three sentences saying
-why. The check runs after the landing and nothing waits on it. A landing that
-changes only documents is not checked against the code, nor is a document
-against the landing that revised it; a document a landing changed is asked
-instead whether it contradicts the documents above and below it, as the next
-section says. A document over 64 KiB is checked section by section: it is
+When the target branch moves, the supervisor makes one round of checks at the
+commit the branch now stands at, rather than a check for each landing. The
+round takes every document behind the code there: one where a commit after its
+last check changed code it covers. It hands each one session on the lightest
+model of the architect's provider (`execution.model_kinds`) the document whole
+and the change to the code it covers since its last check, from the later of
+its header's `checked_at` and its latest recorded check up to the round's
+commit, with no tools, and the session answers **still true**, **untrue**, or
+**cannot tell**, with at most three sentences saying why. So several landings
+close together cost one check of each document, and a document a round passed
+over is checked by a later round against everything that changed since its
+last check. A document never checked is taken where a landing since the last
+round changed code it covers, and handed the change since the first of those
+landings; otherwise the scheduled pass takes it. The rounds run after the
+landings and nothing waits on them. Only one round runs at a time, and a
+landing found while one runs is taken by the next.
+
+A round leaves out a document whose own file one of its landings changed,
+because that revision was written from the code, and a document whose latest
+answer is untrue, because the scheduled pass takes it straight to a writing
+turn. A document a landing changed is asked instead whether it contradicts the
+documents above and below it, as the next section says. The documents behind
+are checked longest behind first, by when the first commit since its last check
+changed code it covers; among documents that fell behind at the same commit,
+part descriptions first, then designs and specifications, then decisions and
+guides, then anything else, and then by path.
+
+A document over 64 KiB is checked section by section: it is
 cut at its headings into at most four parts of at most 64 KiB each, and each
 part is one session handed that part and the same change, told which part it
 holds. The document is still true only where every part is; one untrue part
 makes it untrue, naming the part, and the parts after it are not asked; any
 other part that cannot tell, or was not asked, makes it cannot tell. Each part
 counts as one check against the limits below, and a document whose parts the
-landing's remaining checks cannot all cover is not begun. A document with one
+round's remaining checks cannot all cover is not begun. A document with one
 section over 64 KiB, one that needs more than four parts, or a change to its
-code over 32 KiB, is recorded as cannot tell and nothing is sent. Once the week's budget for
-document upkeep is spent no check is made. One landing makes at most 12
-checks, and the supervisor checks at most the last five landings it finds at
-one look; a provider with no lightest model makes none. Each landing whose
-checks are finished is written down in the record of document checks, so a
-supervisor that restarts, as it does when it moves onto a new build, carries
-on from the last landing written down and checks the landings since, up to
-the same five, before it takes new ones. A supervisor starting with nothing
-written down starts from where the target branch stands, and checks nothing
-that landed before. Every document covering a path the landing changed is
-checked whether or not epic mode is on, inside the open epics or outside them,
-and so is the question about contradictions below. Only where the record of
-the named epics cannot be read is no document checked. A document a landing
-was not checked against is simply behind the code, and listed as needs review.
+code since its last check over 32 KiB, is recorded as cannot tell and nothing
+is sent.
+
+One round makes at most 48 checks against the code; the documents past that
+stay behind and come first in the next round. A round makes no check once less
+than a quarter of the week's budget for document upkeep is left, which is kept
+for the scheduled pass's writing turns, except in a week with no limit. A
+provider with no lightest model makes none. Besides the rounds made when the
+branch moves, a round is made once an hour while nothing lands, so documents a
+busy hour left behind are checked in a quiet one, and at the supervisor's first
+look after it starts. Each round that finishes writes down the commit it was
+made at in the record of document checks, so a supervisor that restarts, as it
+does when it moves onto a new build, asks about contradictions for every
+landing since. A supervisor starting with nothing written down starts from
+where the target branch stands. Every document behind the code is checked
+whether or not epic mode is on, inside the open epics or outside them, and so
+is the question about contradictions below. Only where the record of the named
+epics cannot be read is no document checked. A document a round did not check
+is simply behind the code, and listed as needs review.
 
 Each answer is added to the record of document checks, one line per check in
 `document-checks/` under the product's state folder; nothing in the repository
 changes. The last check of a document is the later of its header's
-`checked_at` and the record: still true moves it to that landing, so the
-landing no longer counts as behind. A check older than the document's latest
+`checked_at` and the record: still true moves it to the round's commit, so the
+landings up to it no longer count as behind. A check older than the document's latest
 revision says nothing about it. What each check cost is in the cost log under
 the phase `document-upkeep`, named by the check, and counts in every total of
 that log.
@@ -235,8 +258,10 @@ one marked. It is a finding on the same record, not a new list of waiting
 work, and nothing refuses a change or a landing for it. It stands until the
 marked document is revised, or until a later question about the same two
 documents finds they no longer contradict. A reply that cannot be read
-settles nothing. Each question counts as one check against the landing's
-limit of 12 and spends from the week's budget like any other check; its line
+settles nothing. A landing may ask at most 12 such questions, counted apart
+from the round's checks against the code, so neither takes the other's calls;
+they spend from the week's budget, and stop at the same quarter kept for the
+scheduled pass, like any other check; its line
 on the record is written at a version of its own, so a build from before the
 question skips it.
 

@@ -13,12 +13,12 @@ const Name = "document check"
 
 const (
 	// DefaultWatchEvery is how often the watch asks where the target branch
-	// stands. A landing waits at most this long for its checks to start.
+	// stands. A landing waits at most this long for its round to start.
 	DefaultWatchEvery = 30 * time.Second
-	// MaxLandingsAtOnce bounds how many landings found at one look are
-	// checked. Older ones are left behind the code, listed as needs review,
-	// rather than made up all at once.
-	MaxLandingsAtOnce = 5
+	// RoundEvery is how long the watch waits, with nothing landed, before it
+	// makes another round, so documents a busy hour left behind the code are
+	// checked in a quiet one rather than waiting for the daily pass.
+	RoundEvery = time.Hour
 )
 
 // Landings keeps, outside the process, the last landing the watch finished
@@ -29,16 +29,19 @@ type Landings interface {
 	KeepLanding(commit string, at time.Time) error
 }
 
-// Watch is the supervisor's resident that checks documents after each
-// landing. It keeps the last landing it finished with in Kept, so a
-// supervisor that restarts, as it does when it moves onto a new build a
-// minute after a landing, carries on from there and checks every landing
-// since, at most MaxLandingsAtOnce of them, before it takes new ones. Where
-// nothing has been kept yet, it starts from where the target branch stands.
+// Watch is the supervisor's resident that checks documents in rounds
+// (round.go). It makes a round at the newest commit when the target branch has
+// moved, at its first look after the harness starts, and once RoundEvery has
+// passed with no round, and never two at once: a landing found while a round
+// runs is taken by the next one. It keeps the last landing a round finished
+// with in Kept, so a supervisor that restarts, as it does when it moves onto a
+// new build a minute after a landing, asks the questions about contradictions
+// for every landing since. Where nothing has been kept yet, it starts from
+// where the target branch stands.
 type Watch struct {
 	Git   doccoverage.Git
 	Every time.Duration
-	// Checker builds the checker for one look, so it reads the configuration
+	// Checker builds the checker for one round, so it reads the configuration
 	// and the documents as they are then. An error is said and nothing is
 	// checked.
 	Checker func() (Checker, error)
@@ -51,14 +54,15 @@ type Watch struct {
 	seen     string
 	started  bool
 	looked   time.Time
+	rounded  time.Time
 	checking bool
 }
 
 func (w *Watch) Name() string { return Name }
 
-// Look checks the landings since the head it last saw, when the branch has
-// moved and no check is under way. The checks run beside the supervisor's
-// loop, so a slow provider never holds it up, and end with ctx.
+// Look makes a round when one is due and none is under way. The round runs
+// beside the supervisor's loop, so a slow provider never holds it up, and
+// ends with ctx.
 func (w *Watch) Look(ctx context.Context, now time.Time) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -75,35 +79,29 @@ func (w *Watch) Look(ctx context.Context, now time.Time) {
 		w.log("could not read where the target branch stands: %v", err)
 		return
 	}
-	if !w.started {
+	first := !w.started
+	if first {
 		w.started = true
 		w.seen = w.lastKept()
 	}
-	if w.seen == "" || w.seen == head {
-		if w.seen == "" {
-			w.keep(head)
+	var landings []string
+	if w.seen != "" && w.seen != head {
+		if landings, err = w.Git.FirstParents(ctx, w.seen, head); err != nil {
+			w.log("could not read what landed, so asks nothing about contradictions for it: %v", err)
+			landings = nil
 		}
-		w.seen = head
+	}
+	moved := w.seen != head
+	if !first && !moved && now.Sub(w.rounded) < RoundEvery {
 		return
 	}
-	landings, err := w.Git.FirstParents(ctx, w.seen, head)
-	w.seen = head
-	if err != nil {
-		w.log("could not read what landed: %v", err)
-		w.keep(head)
-		return
-	}
-	if len(landings) > MaxLandingsAtOnce {
-		landings = landings[len(landings)-MaxLandingsAtOnce:]
-	}
-	if len(landings) == 0 {
-		w.keep(head)
-		return
-	}
+	w.seen, w.rounded = head, now
 	checker, err := w.Checker()
 	if err != nil {
-		w.log("checks nothing after this landing: %v", err)
-		w.keep(head)
+		w.log("checks nothing at %s: %v", short(head), err)
+		if moved {
+			w.keep(head)
+		}
 		return
 	}
 	w.checking = true
@@ -113,22 +111,21 @@ func (w *Watch) Look(ctx context.Context, now time.Time) {
 			w.checking = false
 			w.mu.Unlock()
 		}()
-		for _, landing := range landings {
-			if ctx.Err() != nil {
-				return
-			}
-			checks, err := checker.CheckLanding(ctx, landing)
-			// A check ended by the supervisor stopping is not finished with, so
-			// the next start checks this landing again.
-			if ctx.Err() != nil {
-				return
-			}
-			if err != nil {
-				w.log("stopped checking the documents after %s: %v", short(landing), err)
-			} else if len(checks) > 0 {
-				w.log("checked %d document(s) after %s", len(checks), short(landing))
-			}
-			w.keep(landing)
+		checks, err := checker.CheckRound(ctx, head, landings)
+		// A round ended by the supervisor stopping is not finished with, so
+		// the next start asks about these landings again.
+		if ctx.Err() != nil {
+			return
+		}
+		if err != nil {
+			w.log("stopped the round of checks at %s: %v", short(head), err)
+		} else if len(checks) > 0 {
+			w.log("checked %d document(s) at %s", len(checks), short(head))
+		}
+		// A round made only because an hour passed found the branch where
+		// it was kept, so there is nothing new to keep.
+		if moved {
+			w.keep(head)
 		}
 	}()
 }
