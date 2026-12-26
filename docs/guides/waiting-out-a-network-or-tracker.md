@@ -13,20 +13,26 @@ covers:
     - internal/runstate/trackerlisting.go
     - internal/runstate/trackerslowcall.go
     - internal/runstate/trackercalllog.go
-checked_at: 6a3d9c8a46bfca828993c7849b7fd82f064c6d13
+checked_at: f59f2314954c2814eeeebdeb9b45acfd5da151d5
 built: built
 parent: waiting-out-a-provider-or-network
 status: active
-revision: 1
+revision: 2
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-12T22:00:00Z
-    reason: split out of docs/guides/waiting-out-a-provider-or-network.md, which was over the 60 KB limit for a guide (yoyodyne-y7r2); the sections from 'Waiting out a network that dropped' to the end are moved as they were, with this opening paragraph added
+    at: 2026-12-26T07:03:45.542144Z
+    reason: The check after the landing of bc1bb9e94b3a found the guide said every queue wait is kept beside the queue; the worker's wait for pushing a candidate is kept on the candidate's own record instead.
+approved:
+    policy: approvals.designs
+    revision: 2
+    by: harness
+    at: 2026-12-26T07:03:45.542144Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 98, for document-98.1 under the automatic approval policy
 ---
 # Waiting out a network or a tracker
 
-Part of: waiting-out-a-provider-or-network
+Part of: overview > provider-adapters > waiting-out-a-provider-or-network
 
 This guide is for the operator. It answers how a run, the merge queue, a dispatch and a watching session wait out a network or a tracker that dropped or did not answer, and what the harness keeps and shows while it does. It sits under [waiting out a provider or a network](waiting-out-a-provider-or-network.md), the guide for a provider that refuses work, dies mid-run or cannot be reached.
 
@@ -173,11 +179,20 @@ was not made, so nothing is pushed or merged twice.
 
 `yoyo status` and the dashboard label such a pass `waiting for GitHub to be
 reachable again` and say what the queue was doing, how many tries have failed
-since when, and when it next tries, in local time with the zone named. The
-wait is kept beside the queue, so a watch session that restarts mid-wait takes
-it up at the try it had reached rather than starting again. A refusal about
-the change — a failing check, a conflict, a push refused for its content, a
-merge GitHub will not make — is an answer and is handled as it always was.
+since when, and when it next tries, in local time with the zone named. Where the
+wait is kept depends on who was waiting. The landing steps (the remote target
+check, the merge, confirming it and bringing the local target onto it) keep
+their wait beside the queue. The worker's push of a candidate for GitHub's
+checks while it verifies the entry — reading the candidate branch, returning its
+pull request to draft, the push, and opening the pull request — keeps its wait
+on the candidate's own record instead, saved with the candidate as the worker
+saves everything else about it. A try that is not yet due asks GitHub nothing,
+and the pass sleeps until it is due. A try GitHub answers, whatever the answer,
+takes the wait off the candidate. Either way a watch session that restarts
+mid-wait takes the wait up at the try it had reached rather than starting
+again. A refusal about the change — a failing check, a conflict, a push refused
+for its content, a merge GitHub will not make — is an answer and is handled as
+it always was.
 
 A Git remote refusing the harness's key or login in words the harness
 recognizes, such as `Permission denied (publickey)`, is an answer too: it stops
@@ -185,7 +200,8 @@ the pass rather than being waited out, and
 [three such stops in a row are yours](work/landing-a-change.md#merge-queues-on-yoyo-status-and-the-dashboard).
 GitHub refusing the login can also look like no answer at all, so a wait that has failed fifteen tries in a row, about half an hour, files one warning
 for the development manager and says on status that something other than the
-network may be wrong. It goes on waiting all the same.
+network may be wrong. The landing's wait and the worker's wait for its push file
+the same warning. It goes on waiting all the same.
 
 ### The read a dispatch makes before there is a run
 
