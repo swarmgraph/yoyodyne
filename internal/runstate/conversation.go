@@ -366,6 +366,11 @@ type Conversation struct {
 	// HandedBack are the latest revisions of this role's documents a reviewed
 	// run handed back without landing; see HandedBackDocument.
 	HandedBack []HandedBackDocument `json:"handed_back,omitempty"`
+	// HeldDocumentDecisions are the decisions this conversation's role made on
+	// documents held in other conversations while those were mid-turn, until
+	// each writer carries one out or its revision stops being held; see
+	// KeptDocumentDecision.
+	HeldDocumentDecisions []KeptDocumentDecision `json:"held_document_decisions,omitempty"`
 	// PendingNotices is the account of harness activity the agent has not been
 	// told about yet, and PendingNoticesDropped says older activity was cut to
 	// keep it bounded. They are durable for the same reason the tracker results
@@ -1480,6 +1485,15 @@ func (c Conversation) Validate() error {
 			problems = append(problems, errors.New("returned runs are kept for a document with no identifier"))
 		} else if err := validateReturnedRuns(runs); err != nil {
 			problems = append(problems, fmt.Errorf("document %q: %w", id, err))
+		}
+	}
+	if len(c.HeldDocumentDecisions) > MaxKeptDocumentDecisions {
+		problems = append(problems, fmt.Errorf("%d kept decisions on held documents are recorded, limit is %d",
+			len(c.HeldDocumentDecisions), MaxKeptDocumentDecisions))
+	}
+	for i, kept := range c.HeldDocumentDecisions {
+		if err := kept.Validate(); err != nil {
+			problems = append(problems, fmt.Errorf("held_document_decisions[%d]: %w", i, err))
 		}
 	}
 	for id, run := range c.DocumentLastReturn {

@@ -48,7 +48,9 @@ func (a TrackerAction) heldDocumentProblems() []error {
 }
 
 // decideHeldDocument records her decision on the held revision. The writer's
-// conversation carries it out and tells the writer at its next message.
+// conversation carries it out and tells the writer at its next message; where
+// the writer is mid-turn, the decision is kept here until it can
+// (helddecisions.go).
 func (s *Session) decideHeldDocument(ctx context.Context, outcome *TrackerOutcome) {
 	if s.options.ReturnedDocuments == nil {
 		outcome.fail(errors.New("this conversation cannot reach held documents, so nothing was decided; the development manager's conversation is the one that can"))
@@ -56,12 +58,23 @@ func (s *Session) decideHeldDocument(ctx context.Context, outcome *TrackerOutcom
 	}
 	action := outcome.Action
 	conversationID, writeID := action.heldDocument()
-	write, err := s.options.ReturnedDocuments.DecideReturnedDocument(ctx, conversationID, writeID, runstate.DocumentReturnsDecision{
+	if kept, ok := s.keptDecisionOn(conversationID, writeID); ok {
+		outcome.fail(fmt.Errorf("document %s was already decided %q at %s, which stands and is carried out when its writer's conversation finishes its turn; nothing was recorded", writeID, kept.Decision.Decision, localTime(kept.Decision.DecidedAt)))
+		return
+	}
+	decision := runstate.DocumentReturnsDecision{
 		Decision:  strings.TrimSpace(action.Decision),
 		Reason:    strings.TrimSpace(action.Reason),
 		DecidedBy: fmt.Sprintf("the %s in conversation %s at turn %d", RoleTitle(s.state.Role), s.state.ConversationID, s.state.Turns),
 		DecidedAt: s.options.clock().Now().UTC(),
-	})
+	}
+	write, err := s.options.ReturnedDocuments.DecideReturnedDocument(ctx, conversationID, writeID, decision)
+	if errors.Is(err, runstate.ErrWriterMidTurn) {
+		// Never refused for the writer being busy: the decision is kept on this
+		// conversation's record and carried out when that turn ends.
+		s.keepHeldDocumentDecision(outcome, conversationID, write, decision)
+		return
+	}
 	if err != nil {
 		outcome.fail(err)
 		return
@@ -201,6 +214,10 @@ func (s *Session) renderHeldForDecision() string {
 	if err != nil {
 		return fmt.Sprintf("## Documents held for your decision\n\nThe list of documents held for your decision could not be read, so this turn does not show any of them, their revisions, or why their runs were returned: %v. Do not release or decline a held document until a later turn shows it to you.\n\n", err)
 	}
+	// This conversation's own kept decisions are read from the session, which
+	// may be ahead of its saved record, so a document she decided this turn is
+	// not offered back to her.
+	recorded = append(recorded, runstate.Conversation{HeldDocumentDecisions: s.state.HeldDocumentDecisions})
 	held := readmodel.RenderHeldDocuments(readmodel.HeldDocuments(recorded))
 	if held == "" {
 		return ""

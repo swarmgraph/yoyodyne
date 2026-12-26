@@ -458,9 +458,15 @@ writer's next message or a watching session's next offer of it, whichever comes
 first, and `decline` sends nothing. The decision and its reason
 are recorded on the revision, and the writer is told at their next turn. If the
 released run is returned, the next revision is held again. You are not asked, and
-`approve` and `decline` are refused on a held revision. Her decision is refused,
-with nothing recorded, while the writer's conversation is in the middle of a
-turn, and she makes it again later. A new revision replaces the one held and is
+`approve` and `decline` are refused on a held revision. A decision she makes
+while the writer's conversation is in the middle of a turn is not refused: it is
+kept on her own conversation's record, the document leaves her list, and the
+writer's conversation carries it out once that turn finishes, at the end of the
+round or at its next message or offer. At a later message she is told when it
+was carried out, or why it no longer applies, such as the writer having replaced
+the revision during that turn, in which case the new revision is on her list to
+decide. A second decision on a document with one kept is refused as already
+decided. A new revision replaces the one held and is
 held in its turn, with one exception. A revision written against a newer copy of the document on the
 target branch than the copy the last returned run was written against opens a
 fresh run and starts the count of returned runs again from zero; the run

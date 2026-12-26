@@ -244,8 +244,19 @@ func TestADecisionAboutAHeldDocumentIsRefusedWhereItCannotBeRecorded(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := decideMidTurn(func(ctx context.Context) error { return decide(ctx, conversation, write) }); !errors.Is(err, runstate.ErrConversationHeld) || !strings.Contains(err.Error(), "nothing was recorded") {
-		t.Errorf("a conversation mid-turn: %v", err)
+	// Mid-turn, the decision is neither refused nor waited on: the held
+	// revision comes back for the decider to keep, and nothing is written in
+	// the writer's record.
+	began := time.Now()
+	kept, err := stopped.store.DecideReturnedDocument(context.Background(), conversation, write, returnsDecision(runstate.DocumentReturnsRelease, "ready"))
+	if !errors.Is(err, runstate.ErrWriterMidTurn) || kept.ID != write {
+		t.Errorf("a conversation mid-turn: %+v, %v; want the held revision and ErrWriterMidTurn", kept, err)
+	}
+	if waited := time.Since(began); waited > 5*time.Second {
+		t.Errorf("the decision waited %s for the writer's turn", waited)
+	}
+	if saved := conversationRecord(t, stopped.store); saved.PendingWrites[0].ReturnsHold.Decision != nil {
+		t.Errorf("a decision was written into the writer's record mid-turn: %+v", saved.PendingWrites[0].ReturnsHold)
 	}
 	hold.Release()
 	stopped.held(t)
@@ -254,29 +265,6 @@ func TestADecisionAboutAHeldDocumentIsRefusedWhereItCannotBeRecorded(t *testing.
 	}
 	if err := decide(context.Background(), conversation, write); err == nil || !strings.Contains(err.Error(), "already decided") {
 		t.Errorf("a second decision: %v", err)
-	}
-}
-
-// decideMidTurn makes a decision while the writer's conversation is held, with
-// a short deadline so the test does not wait out the store's own minute. The
-// deadline is what ends the wait, so it has to outlast the reading the store
-// does before it tries the conversation: on a loaded machine that reading alone
-// can take longer than a short deadline, and the decision then ends with the
-// bare deadline before it ever found the conversation held. Such an attempt
-// reached nothing and recorded nothing, so it is made again with twice the
-// deadline; any other answer, the refusal for a held conversation included, is
-// returned as it came.
-func decideMidTurn(decide func(context.Context) error) error {
-	wait := 50 * time.Millisecond
-	for {
-		ctx, cancel := context.WithTimeout(context.Background(), wait)
-		err := decide(ctx)
-		cancel()
-		reachedNothing := errors.Is(err, context.DeadlineExceeded) && !errors.Is(err, runstate.ErrConversationHeld)
-		if !reachedNothing || wait >= 10*time.Second {
-			return err
-		}
-		wait *= 2
 	}
 }
 
@@ -341,5 +329,87 @@ func TestAHeldDocumentSavedByAnOlderBuildReadsAndKeepsLaterReturnedRuns(t *testi
 		if !strings.Contains(rendered, want) {
 			t.Errorf("her list does not say %q:\n%s", want, rendered)
 		}
+	}
+}
+
+// keepDecision saves a development manager's conversation keeping a decision
+// on the held revision, as her session does when its writer is mid-turn.
+func (s *stoppedDocument) keepDecision(t *testing.T, held readmodel.DocumentReturnsWait, decision runstate.DocumentReturnsDecision) runstate.KeptDocumentDecision {
+	t.Helper()
+	conversation, write, _ := strings.Cut(held.Reference, "/")
+	kept := runstate.KeptDocumentDecision{Conversation: conversation, Write: write, Artifact: held.Document, Decision: decision}
+	writer := conversationRecord(t, s.store)
+	now := time.Now().UTC()
+	if err := s.store.Save(runstate.Conversation{
+		SchemaVersion: writer.SchemaVersion, ConversationID: "chat-" + strings.Repeat("d", 32), ProductID: writer.ProductID, RepositoryID: writer.RepositoryID,
+		Agent: "development-manager", Role: domain.RoleDevelopmentManager, Backend: writer.Backend, StartedAt: now, UpdatedAt: now,
+		HeldDocumentDecisions: []runstate.KeptDocumentDecision{kept},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	return kept
+}
+
+// A decision kept by the development manager's conversation while the writer
+// was mid-turn takes the document off her list, and the writer's next message
+// carries it out: the revision records it with when it was taken up, and a
+// release starts its one run there. A direct decision after it is refused as
+// already decided.
+func TestADecisionKeptWhileTheWriterWasMidTurnIsCarriedOutByTheWriter(t *testing.T) {
+	t.Parallel()
+
+	stopped := stopDocument(t)
+	kept := stopped.keepDecision(t, stopped.held(t), returnsDecision(runstate.DocumentReturnsRelease, "it now states the missing decision"))
+	recorded, err := stopped.store.Recorded()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if held := readmodel.HeldDocuments(recorded); len(held) != 0 {
+		t.Fatalf("held = %+v, want a kept decision off her list", held)
+	}
+	if _, err := stopped.store.DecideReturnedDocument(context.Background(), kept.Conversation, kept.Write, returnsDecision(runstate.DocumentReturnsDecline, "second thoughts")); err == nil || !strings.Contains(err.Error(), "already decided") {
+		t.Errorf("a second decision on a kept one: %v", err)
+	}
+
+	before := len(stopped.provider.RequestsForRole(domain.RoleArchitect))
+	stopped.send()
+	requests := stopped.provider.RequestsForRole(domain.RoleArchitect)
+	if len(requests) != before+1 || !strings.Contains(requests[before].Prompt, "it now states the missing decision") {
+		t.Fatalf("the writer's next turn did not carry the release")
+	}
+	if got := stopped.runCount(t); got != runstate.MaxDocumentReturns+1 {
+		t.Fatalf("runs = %d, want one for the release", got)
+	}
+	var decided *runstate.DocumentReturnsDecision
+	for _, state := range documentRuns(t, stopped.runs) {
+		if state.Document.Released != nil {
+			decided = state.Document.Released
+		}
+	}
+	if decided == nil || decided.AdoptedAt.IsZero() || !decided.DecidedAt.Equal(kept.Decision.DecidedAt) || decided.DecidedBy != kept.Decision.DecidedBy {
+		t.Fatalf("the released run carries %+v, want the kept decision with when it was taken up", decided)
+	}
+}
+
+// A revision its writer replaced during the turn is not decided by a decision
+// kept on the one it replaced: the replacement is held, undecided, on her list.
+func TestAKeptDecisionDoesNotDecideTheRevisionThatReplacedIt(t *testing.T) {
+	t.Parallel()
+
+	stopped := stopDocument(t)
+	decided := stopped.held(t)
+	// The writer replaces the revision in the turn the decision was made in,
+	// and the decision is kept on the one she read.
+	stopped.quiet = false
+	stopped.send()
+	stopped.quiet = true
+	kept := stopped.keepDecision(t, decided, returnsDecision(runstate.DocumentReturnsRelease, "ready"))
+	stopped.send()
+	if got := stopped.runCount(t); got != runstate.MaxDocumentReturns {
+		t.Fatalf("runs = %d, want the replacement held and no run started", got)
+	}
+	held := stopped.held(t)
+	if _, write, _ := strings.Cut(held.Reference, "/"); write == kept.Write {
+		t.Fatalf("held = %s, want the replacement and not %s", held.Reference, kept.Write)
 	}
 }
