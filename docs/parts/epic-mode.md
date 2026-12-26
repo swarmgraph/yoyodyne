@@ -12,21 +12,21 @@ covers:
     - internal/epiccheck
     - internal/epicwake
     - internal/epiccost
-checked_at: d161436b9ff58cdc4f50f8d9cc3756e30310aaa7
+checked_at: 84865505f09c1cabee30b4e368d012acbbc7c3c9
 parent: overview
 status: active
-revision: 7
+revision: 8
 changed:
     action: amended
     by: architect
-    at: 2026-12-25T08:38:38.666096Z
-    reason: Second half of the split of the epic mode part (yoyodyne-q4ia1), now that the child part epic-mode-pacing-and-cost has landed at main d161436b. Drops the pacing and cost folder bullets, the pass half of rule 7, rules 9 and 10 (left as numbered pointers so rule numbers 11 to 15 cited elsewhere still hold), and the eight traps the child now states; keeps rule 7's intake-reading sentence and the ChecksSaid sentence of the long-event trap, which describes epicprogress code this part still covers; adds the line linking down to the child. Covers are unchanged because the child's file patterns must sit under folders this part lists.
+    at: 2026-12-26T07:47:37.265751Z
+    reason: 'Document tree piece 2 (yoyodyne-l6y23), correction marked to do early: rule 8 said a document''s quick check after a landing runs only for a document inside an open epic. At main 84865505, CheckOfADocument in internal/maystart/maystart.go may start for every document, and DocumentWritingOf refuses only the rewrite of a document outside the open epics. Rule 8 now says so; every other rule is unchanged.'
 approved:
     policy: approvals.designs
-    revision: 7
+    revision: 8
     by: harness
-    at: 2026-12-25T08:38:38.666096Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6984, for document-6984.1 under the automatic approval policy
+    at: 2026-12-26T07:47:37.265751Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7221, for document-7221.1 under the automatic approval policy
 ---
 # Epic mode and how the harness keeps to the epics the operator named
 
@@ -55,7 +55,7 @@ Two more folders, `internal/epicwake` (what starts a role's pass while epic mode
 5. The operator's own conversation with a role, and a question one role asks another inside a turn already allowed, always may start, even where the record cannot be read.
 6. An item in more than one open epic may not start until the operator ends all but one or takes it out of the others. An epic whose progress cannot be read lets nothing in it start, and other open epics carry on.
 7. A query in the project's intake configuration is still read on its own schedule, whether or not an epic is open, because only the operator writes that section; where the record of named epics or the progress files cannot be read, the reading is refused with the reason. An item a message admits starts nothing until the operator adds it to an open epic or epic mode ends. Which role passes start while epic mode is on is stated in [the part below this one](epic-mode-pacing-and-cost.md), rule 1.
-8. A run that publishes a document starts only where the document answers an open epic or a member of one. A write a person's own command asked for is never refused, and the operator's answer letting one write land lifts the refusal for that write alone. A quick check of a document after a landing runs only for a document judged inside an open epic.
+8. A run that publishes a document starts only where the document answers an open epic or a member of one. A write a person's own command asked for is never refused, and the operator's answer letting one write land lifts the refusal for that write alone. A quick check of a document after a landing runs for every document that covers the landed code, inside the open epics or outside them, wherever the record of named epics can be read (`CheckOfADocument`). While epic mode is on, what that check finds untrue is rewritten only for a document inside an open epic: one that answers an open epic or a member of one, or covers code a member touches (`DocumentWritingOf`). Any other document is not rewritten and stays listed with what its check found.
 9. What a budget refuses is stated in [the part below this one](epic-mode-pacing-and-cost.md), rule 2.
 10. How cost that cannot be priced is shown and shared is stated in [the part below this one](epic-mode-pacing-and-cost.md), rule 3.
 11. A member's text is copied when the operator puts it in, and a piece split from it is judged against that copy, so a later edit of the member cannot widen what its pieces may ask. A piece's text, for judging, is its title, description and acceptance criteria only. A piece that joined and was edited since starts no developer until its new text is judged.
