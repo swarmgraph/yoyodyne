@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -38,6 +39,9 @@ const (
 	// registry, so what an agent holds is the registry's statement wherever the
 	// rest of the agent came from.
 	OriginRoleCapabilities = "registry:role-capabilities"
+	// OriginAgentTools marks an agent's capability set that its tools list
+	// narrowed from its role's or definition's.
+	OriginAgentTools = "agent-tools:narrowed"
 	// OriginInput marks a configuration decoded from a stream rather than read
 	// from a project file.
 	OriginInput = "configuration input"
@@ -1117,6 +1121,11 @@ func (r *resolution) applyAgent(name string, document agentDocument, applied lay
 		}
 		agent.origins["mcp_tools"] = applied.origin
 	}
+	if document.Tools != nil {
+		tools := document.Tools.trimmed()
+		agent.config.Tools = &tools
+		agent.origins["tools"] = applied.origin
+	}
 	if document.Conversations != nil {
 		// Stated empty removes an inherited choice rather than leaving it in place,
 		// so a layer can put an agent back to queueing without having to know which
@@ -1179,8 +1188,12 @@ func (r *resolution) finish(sources []string) (Resolved, error) {
 		// when the effective configuration is validated, which names the mistake
 		// where an operator can fix it.
 		if bundle, described := holders.Bundle(effectiveAgent.Role); described {
-			effectiveAgent.Capabilities = bundle.Holds
+			effectiveAgent.heldBeforeTools = slices.Clone(bundle.Holds)
+			effectiveAgent.Capabilities = narrowTools(slices.Clone(bundle.Holds), effectiveAgent.Tools)
 			agent.origins["capabilities"] = OriginRoleCapabilities
+			if effectiveAgent.Tools.narrows() {
+				agent.origins["capabilities"] = OriginAgentTools
+			}
 		}
 		if agent.persona != nil {
 			text, source, err := agent.persona.loader.load("persona", agent.persona.path)

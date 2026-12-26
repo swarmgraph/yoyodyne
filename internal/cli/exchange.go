@@ -226,6 +226,8 @@ func (v exchangeVoice) Answer(ctx context.Context, question exchange.Question) (
 		held := "its role"
 		if agent.Definition != nil {
 			held = fmt.Sprintf("role definition %q", agent.Definition.Name)
+		} else if agent.OwnToolSet() {
+			held = "its tools key"
 		}
 		return exchange.Spoken{}, fmt.Errorf("the %s agent %s does not answer on this channel: %s does not hold %s", question.Role, name, held, capability.ExchangeAnswer)
 	}

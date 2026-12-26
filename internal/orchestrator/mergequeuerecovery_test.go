@@ -264,7 +264,7 @@ func TestARepairOfAQueueReviewIsGivenEveryFindingWhole(t *testing.T) {
 	if stops := saved.CheckFailure.QueueReview; stops == nil || stops.ReviewedCommit != f.generations()[0].Candidate {
 		t.Fatalf("queue review = %#v, want the candidate's", stops)
 	}
-	prompt, err := resumedDeveloperPrompt(saved, "", "", "", "/scratch", nil, gitworktree.DiffLimits{}, protectedpath.Set{}, 2)
+	prompt, err := resumedDeveloperPrompt(saved, "", "", "", "/scratch", nil, gitworktree.DiffLimits{}, shippedDeveloperTools(), protectedpath.Set{}, 2)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -387,7 +387,7 @@ func TestASentBackReviewsLongFindingsCanEachBeReadWholeFromTheRun(t *testing.T) 
 func TestAQueueReviewRecordedWithoutItsFindingsSaysSo(t *testing.T) {
 	t.Parallel()
 
-	prompt := checkRepairPrompt("", "/scratch", nil, gitworktree.DiffLimits{}, runstate.CheckFailure{
+	prompt := checkRepairPrompt("", "/scratch", nil, gitworktree.DiffLimits{}, shippedDeveloperTools(), runstate.CheckFailure{
 		Command: queueReviewCommand, ExitCode: 1, Output: `the independent reviewer decided "repair" on generation 1's candidate: one false statement`,
 	}, 1, 2)
 	if !strings.Contains(prompt, "the findings themselves are left out") {

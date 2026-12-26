@@ -494,7 +494,9 @@ checked against. While epic mode is on, a document due that no open epic
 covers, by the same test the scheduled document pass applies, also says **held
 until epic mode ends**, and a line under it says how it is released: you run
 `yoyo document update <name>`, or an epic covering its code is named or
-extended. Then come the document's name, its
+extended; for a document that covers no code it says instead that its owner
+releases it by writing it from their own conversation with an open epic, or a
+work item in one, among what it answers. Then come the document's name, its
 kind and level, its path, and its size: the bytes of text below its header
 against the limit its level allows, saying so where it is over. Under those, a
 document that covers code shows how many days it has been behind the code, what

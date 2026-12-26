@@ -148,7 +148,7 @@ func TestAResumedRunIsHandedTheReviewBoundRefusalAgain(t *testing.T) {
 	state := runstate.State{RepairAttempts: 1, ReviewBoundRefusal: &runstate.ReviewBoundRefusal{
 		Files: []string{"internal/big/big.go, source, 307200 bytes, diff 307300 bytes, over the whole 262144-byte patch bound"}, Omitted: 3,
 	}}
-	prompt, err := resumedDeveloperPrompt(state, "", "", "", t.TempDir(), nil, gitworktree.DiffLimits{}, protectedpath.Set{}, 2)
+	prompt, err := resumedDeveloperPrompt(state, "", "", "", t.TempDir(), nil, gitworktree.DiffLimits{}, shippedDeveloperTools(), protectedpath.Set{}, 2)
 	if err != nil {
 		t.Fatal(err)
 	}

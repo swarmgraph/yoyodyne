@@ -392,7 +392,7 @@ func listDocumentsDue(ctx context.Context, loaded documentMap, scope maystart.Sc
 			_, inside := scope.Inside(standing.Document.Answers, standing.Document.Covers)
 			entry.OutsideEpics = !inside
 			if entry.OutsideEpics {
-				entry.HeldSays = doccoverage.HeldSays(standing.Document.ID)
+				entry.HeldSays = doccoverage.HeldSays(standing.Document.ID, standing.Document.Covers)
 				entry.HeldReason = "held because " + doccoverage.HeldReason
 			}
 		}
@@ -409,7 +409,7 @@ func listDocumentsDue(ctx context.Context, loaded documentMap, scope maystart.Sc
 		}{Commit: head, Documents: listed, Budget: week, BudgetLine: budgetLine, EpicMode: scope.On, EpicsProblem: scopeProblem})
 	}
 	now := time.Now()
-	outside := 0
+	outside, outsideNoCode := 0, 0
 	for _, entry := range listed {
 		late := ""
 		if entry.Behind() {
@@ -418,8 +418,11 @@ func listDocumentsDue(ctx context.Context, loaded documentMap, scope maystart.Sc
 		mark, release := "", ""
 		if entry.OutsideEpics {
 			outside++
+			if !entry.Document.DescribesCode() {
+				outsideNoCode++
+			}
 			mark = ", " + doccoverage.HeldLabel
-			release = "\n  " + entry.HeldReason + "\n  " + doccoverage.HeldRelease(entry.Document.ID)
+			release = "\n  " + entry.HeldReason + "\n  " + doccoverage.HeldRelease(entry.Document.ID, entry.Document.Covers)
 		}
 		fmt.Fprintf(stdout, "%s%s: %s%s%s\n  %s\n  %s%s\n", builtFirst(entry.Document), entry.Document.ID, entry.State, late, mark, entry.Document.Path, entry.Finding, release)
 	}
@@ -435,7 +438,7 @@ func listDocumentsDue(ctx context.Context, loaded documentMap, scope maystart.Sc
 			verb, pronoun = "is", "it"
 		}
 		fmt.Fprintf(stdout, "epic mode is on: %d can be worked now and %s %s %s, because no open epic covers %s; the scheduled pass does not settle %s, and %s; `yoyo document check <id>` still checks one\n",
-			len(listed)-outside, countOf(outside, "document"), verb, doccoverage.HeldLabel, pronoun, pronoun, doccoverage.HeldReleaseAny)
+			len(listed)-outside, countOf(outside, "document"), verb, doccoverage.HeldLabel, pronoun, pronoun, doccoverage.HeldReleaseCounted(outside-outsideNoCode, outsideNoCode))
 	}
 	if scopeProblem != "" {
 		fmt.Fprintf(stdout, "which documents are inside the open epics could not be read: %s\n", scopeProblem)
