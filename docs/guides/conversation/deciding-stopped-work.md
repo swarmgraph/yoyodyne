@@ -78,7 +78,11 @@ so every other decision is refused on it saying why, before anything is
 recorded or spent: there is no item to repair, run again or split, and the next
 week's landing works the header moves out afresh. That landing also retires,
 before it is worked out, any earlier week's header landing still stopped, so a
-`wait` never leaves one open for good. A decision naming
+`wait` never leaves one open for good. Its pull request does not wait that
+long: once the run has ended without landing, the next maintenance sweep closes
+it with a comment saying why and records that on the run, whether or not she
+has decided the stop, and a later `retire` finds it already closed (see
+[clearing up after interrupted runs](../clearing-up-after-interrupted-runs.md)). A decision naming
 a run the harness has no record of is refused saying the run does not exist. A clean-up
 of a finished run that the maintenance pass handed her, after it failed the same
 way on three passes in a row, is decided on its run too: `retry-cleanup` has the

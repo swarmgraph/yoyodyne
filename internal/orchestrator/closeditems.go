@@ -65,6 +65,20 @@ package orchestrator
 // it whatever its item says, or where it has no item, because the document's
 // owner has written the copy on the target since (documentReplacement).
 //
+// A weekly header landing is the harness's own run and has no work item: its
+// record holds its own run identifier where an item belongs, and the tracker
+// holds no such item, so nothing here looks one up or notes one under the
+// run's name (publicationItem). Once such a run has ended without landing,
+// nothing can land it, because a header landing is never run again within its
+// week (docs/designs/design-document-upkeep.md, section 5). So its request is
+// closed at the first sweep after it ended, with a comment saying the landing
+// ended and every header stays as it was, its branch is deleted, its checkout
+// removed, and the close recorded on the run (endedHeaderLanding). That holds
+// whether or not the development manager has decided the stop yet: a `wait`
+// leaves nothing to merge, and a later `retire` finds the request already
+// closed. A header landing still going, one that succeeded, and one whose
+// change was promoted are left alone, as any run's are.
+//
 // A request the earlier sweep in the same pass already acted on is left to it,
 // so no request is closed twice.
 
@@ -78,6 +92,7 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/gitworktree"
+	"github.com/mason-bryant/yoyodyne/internal/oneline"
 	"github.com/mason-bryant/yoyodyne/internal/ownership"
 	"github.com/mason-bryant/yoyodyne/internal/publish"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
@@ -200,8 +215,13 @@ func keptChangeCandidate(state runstate.State) bool {
 
 // publicationItem is the work item a run's request belongs to. A document run
 // records its own run identifier where a work item belongs, so its item is the
-// one the run records for its publication, and empty where it records none.
+// one the run records for its publication, and empty where it records none. A
+// weekly header landing records its own run identifier too and has no item at
+// all, so its is empty.
 func publicationItem(state runstate.State) string {
+	if state.Headers != nil {
+		return ""
+	}
 	if state.Document != nil {
 		return state.DocumentItemSays()
 	}
@@ -393,6 +413,9 @@ func (r Reconciler) keptChangeClearingOf(ctx context.Context, state runstate.Sta
 // tracker's closed work could not be read or does not include the item, which
 // is read as open; landing is nil where it could not be read.
 func decideClosedItemPublication(state runstate.State, item *beads.WorkItem, landing *gitworktree.ChangeLanding, replacement string) requestDecision {
+	if state.Headers != nil {
+		return endedHeaderLanding(state)
+	}
 	target := state.TargetBranch
 	if landing != nil && landing.Landed && landing.Number > 0 && landing.Number != state.PullRequest.Number {
 		return requestDecision{
@@ -438,6 +461,31 @@ func decideClosedItemPublication(state runstate.State, item *beads.WorkItem, lan
 		action: keepRequest,
 		why: fmt.Sprintf("the work item is closed, but nothing shows its change on %s or names what replaced it, so this may be the only copy of the work; pull request #%d %s to decide",
 			target, state.PullRequest.Number, ownership.PublicationKeptForDecision),
+	}
+}
+
+// endedHeaderLanding decides the request of a weekly header landing that has
+// ended: closed, with its branch and checkout let go, since a header landing is
+// never run again within its week and nothing can land this one (see the top
+// of this file). One that succeeded has landed its moves or is waiting for
+// their merge, and is left alone.
+func endedHeaderLanding(state runstate.State) requestDecision {
+	if state.Headers == nil || state.Status == runstate.StatusSucceeded {
+		return requestDecision{action: leaveRequest}
+	}
+	week := state.Headers.Week.Format("January 2, 2006")
+	ended := "ended without landing"
+	if retired := state.DocumentDecision; retired != nil {
+		ended = fmt.Sprintf("was retired by %s (%s)", retired.DecidedBy, oneline.Fold(retired.Reason, 300))
+	} else if failure := strings.TrimSpace(state.Failure); failure != "" {
+		ended = fmt.Sprintf("ended without landing (%s)", oneline.Fold(failure, 300))
+	}
+	return requestDecision{
+		action: closeRequest,
+		why: fmt.Sprintf("the weekly header landing for the week of %s %s, and a header landing is never run again within its week, so this pull request will not be merged; every header on %s stays as it was, and the next week's landing works the header moves out afresh",
+			week, ended, state.TargetBranch),
+		vehicle: fmt.Sprintf("nothing: the weekly header landing for the week of %s ended, and a header landing is never run again within its week", week),
+		release: true,
 	}
 }
 
@@ -842,8 +890,12 @@ func renderClosedItemComment(state runstate.State, title string, decision reques
 }
 
 // closedItemCommentItem is the line naming what the request was for: its work
-// item, or, for a document run that records none, the document.
+// item, or, for a document run that records none, the document, or, for a
+// weekly header landing, which has no item, the landing.
 func closedItemCommentItem(state runstate.State, title string) string {
+	if state.Headers != nil {
+		return fmt.Sprintf("- Weekly header landing for the week of %s: a run of Yoyodyne's own that brings document headers up to date, with no work item", state.Headers.Week.Format("January 2, 2006"))
+	}
 	if item := publicationItem(state); item != "" {
 		return fmt.Sprintf("- Work item: %s (`%s`)", title, item)
 	}
