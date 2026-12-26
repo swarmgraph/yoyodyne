@@ -21,16 +21,22 @@ covers:
     - internal/orchestrator/rearm.go
     - internal/orchestrator/carryrearm.go
     - internal/orchestrator/publication.go
-checked_at: 7753c5961696bb2b74c8d59561a7ae705442dbee
+checked_at: 02fe427230b9acc5bd1fce799ded243dfda546ca
 built: built
 parent: supervisor-passes
 status: active
-revision: 1
+revision: 2
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-13T04:00:00Z
-    reason: moved out of docs/operations.md into the guides folder, a piece of splitting the operations guide by reader; the opening of the section 'Recovering interrupted runs', up to the paragraph on a merge the forge still holds, is moved as it was, with only its relative links fixed for the new folder and this opening paragraph added. The rest of the section follows in later pieces.
+    at: 2026-12-26T07:17:42.801094Z
+    reason: The guide said reconcile's refresh asks the forge about every other publication. The code (unsettledPublication in internal/orchestrator/publication.go) skips a request waiting for a person to merge it, which the forge check reads instead. The sentence now says so and links the forge check, matching supervisor-passes.
+approved:
+    policy: approvals.designs
+    revision: 2
+    by: harness
+    at: 2026-12-26T07:17:42.801094Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 101, for document-101.1 under the automatic approval policy
 ---
 # Recovering interrupted runs
 
@@ -692,8 +698,10 @@ integrated anything, or one whose request the forge merged after the harness had
 stopped watching — used to keep whatever the forge last said at the moment the
 run ended, for good: a pull request somebody merged days later stayed recorded
 open and unmerged, and the triage docket and the status surfaces read that rather
-than the truth. Reconcile asks the forge about each of those and records the
-answer — merged, closed, or still open. The refresh updates the publication
+than the truth. Reconcile asks the forge about each of those, except a request
+waiting for a person to merge it, which [the forge check](supervisor-passes.md#the-supervisors-forge-check)
+reads instead because what it finds settles the item as well as the record, and
+records the answer — merged, closed, or still open. The refresh updates the publication
 record and records a refused answer as a finding on that run and its work item.
 What the sweep does close, one step later, is decided on the
 harness's own promotion record and described below; the refresh is what makes
