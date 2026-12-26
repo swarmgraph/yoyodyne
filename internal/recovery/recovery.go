@@ -307,3 +307,43 @@ var authenticationPhrases = []string{
 	"not logged into any github hosts",
 	"gh auth login",
 }
+
+// ContentRefusedDetail reports text in which the forge refused a push for what
+// the pushed commits carry: GitHub's push protection finding a secret, or a
+// file larger than GitHub accepts. It is the third closed reading, and its
+// verdict is the reverse of AuthenticationRefusedDetail's: the refusal is about
+// the change, so asking again earns the same answer until the change is
+// different, and the one who can make it different is its developer.
+//
+// A credential refusal is never this, whatever else the remote printed. Nor is
+// a protected branch, a required signature, or any other rule about the branch
+// or the harness's own commits: those are refusals no change to the files
+// answers, and GitHub words them under the same GH013 heading, so the heading
+// alone is deliberately not matched.
+func ContentRefusedDetail(detail string) bool {
+	if AuthenticationRefusedDetail(detail) {
+		return false
+	}
+	normalized := strings.ToLower(detail)
+	for _, phrase := range contentRefusalPhrases {
+		if strings.Contains(normalized, phrase) {
+			return true
+		}
+	}
+	return false
+}
+
+// contentRefusalPhrases are GitHub's own words for a push refused for its
+// content, kept as it writes them.
+var contentRefusalPhrases = []string{
+	// Push protection under repository rules, the form that refused the
+	// secret-scrubbing tests' branch.
+	"push cannot contain secrets",
+	"github push protection",
+	// Push protection's older form, and the reason Git prints for the ref.
+	"gh009: secrets detected",
+	"push declined due to secret",
+	// A file over GitHub's size limit.
+	"gh001: large files detected",
+	"exceeds github's file size limit",
+}

@@ -292,6 +292,12 @@ func (a *activeRun) publishAttempt(ctx context.Context) error {
 	// exists, including when the push that followed it failed. Recorded after the
 	// retries instead, the retry's own ownership check would read a HEAD the run
 	// had not yet been told about and refuse the push it was asked to repeat.
+	//
+	// A repair of a change the forge refused for what it carried is rebuilt
+	// first, so the refused commit is not pushed again (pushrefusal.go).
+	if err := a.rebuildPastRefusedPush(ctx); err != nil {
+		return err
+	}
 	publication, err := recoveringValue(ctx, a, runstate.RetryPublishBranch, func(ctx context.Context) (gitworktree.Publication, error) {
 		published, publishErr := a.pipeline.Worktrees.PublishBranch(ctx, a.worktree, attemptMessage(a.item, a.outcome))
 		if published.Commit != "" {
@@ -306,7 +312,14 @@ func (a *activeRun) publishAttempt(ctx context.Context) error {
 		return nil
 	}
 	if err != nil {
-		return fmt.Errorf("publish the developer branch: %w", err)
+		err = fmt.Errorf("publish the developer branch: %w", err)
+		// A refusal for what the change carries is recorded, and a caller that
+		// hands it to the developer passes over it (pushrefusal.go); every other
+		// caller stops on it as before.
+		if a.recordRefusedPush(err, publication.Commit, a.worktree.Branch) {
+			return refusedForContent{err: err}
+		}
+		return err
 	}
 	// Opening the request is idempotent by contract — a repair attempt updates the
 	// request its first attempt opened — so a reset connection here is asked again

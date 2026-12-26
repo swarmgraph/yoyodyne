@@ -83,6 +83,28 @@ func TestPushBranchReportsARefusalAndABranchThatDidNotMove(t *testing.T) {
 	}
 }
 
+// A push refused for what the change carries keeps every line GitHub printed,
+// because the lines after the first say which secret and where, and those are
+// what the developer is handed. Any other refusal keeps its first line only.
+func TestPushBranchKeepsAllOfARefusalForTheChangesContent(t *testing.T) {
+	t.Parallel()
+
+	refused := ciRunner()
+	refused.reply(" push ", execution.ProcessResult{Status: execution.ProcessFailed, ExitCode: 1,
+		Stderr: "remote: error: GH013: Repository rule violations found for refs/heads/run.\nremote:   - Push cannot contain secrets\nremote:       path: scrub_test.go:12\n"})
+	err := (GitHub{Runner: refused, Dir: t.TempDir()}).PushBranch(context.Background(), PushRequest{Branch: ciBranch, Commit: ciCommit})
+	if err == nil || !strings.Contains(err.Error(), "Push cannot contain secrets") || !strings.Contains(err.Error(), "path: scrub_test.go:12") {
+		t.Errorf("refused push error = %v, want every line of GitHub's refusal", err)
+	}
+
+	other := ciRunner()
+	other.reply(" push ", execution.ProcessResult{Status: execution.ProcessFailed, ExitCode: 1, Stderr: "remote: protected branch\nremote: second line\n"})
+	err = (GitHub{Runner: other, Dir: t.TempDir()}).PushBranch(context.Background(), PushRequest{Branch: ciBranch, Commit: ciCommit})
+	if err == nil || strings.Contains(err.Error(), "second line") {
+		t.Errorf("refused push error = %v, want only its first line", err)
+	}
+}
+
 func TestEnsureDraftOpensADraftAndUpdatesTheSameRequestLater(t *testing.T) {
 	t.Parallel()
 

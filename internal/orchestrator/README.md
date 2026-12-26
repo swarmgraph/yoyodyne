@@ -302,8 +302,23 @@ through `handCIWaitConflict`. After the fallback `lateCIResult` reads the forge 
 commit — once the local checks pass, and from `checkCandidateWhole` before
 promotion — records any answer on `runstate.CIWaitLate`, and returns a forge
 failure as a `checkFailure` carrying the failing tests and the end of each
-failing check's log (`lateCIFailureSays`). A refused push ends in
-`blockOnRefusedPush`.
+failing check's log (`lateCIFailureSays`). A push refused for what the change
+carries goes back to the developer (`pushrefusal.go`, below); any other refused
+push ends in `blockOnRefusedPush`.
+
+### What happens when the forge refuses a push for what the change carries?
+`pushrefusal.go`. `publishAttempt` and `pushAndWait` ask `recordRefusedPush`,
+which reads the error with `recovery.ContentRefusedDetail` (GitHub's push
+protection, its file size limit) and records `runstate.PushRefusal` with the
+forge's words. `checkRoundChecks` hands it back first through
+`refusedPushFailure`, as a `checkFailure` the repair loop charges one repair
+round for, and `checkRepairPrompt` opens with `refusedPushRepairOpening`. Before
+the repaired change is pushed, `rebuildPastRefusedPush` rebuilds the branch as
+one commit onto `PushRefusal.Onto` (`gitworktree.Manager.RebuildOnto`), so the
+refused commit is never pushed again. A run of the harness's own is not handed
+back (`handsBackRefusedPush`), and pushes that replace a branch
+(`republishRebase`, `publishOntoPullRequest`) and the one after a person's
+approval stop as before.
 
 ### Where does a run move from checks to review, and back to the developer?
 `repairLoop`. Each round: `holdForDirective`, `holdForDependency`, then
