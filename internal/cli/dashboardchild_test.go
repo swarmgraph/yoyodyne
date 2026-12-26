@@ -590,7 +590,7 @@ func TestADashboardTheSupervisorDidNotStartIsReportedAndLeftRunning(t *testing.T
 	pid := strconv.Itoa(stranger.PID)
 	for _, entry := range raised {
 		what := entry.What()
-		for _, want := range []string{"pid " + pid, "not started by the supervisor, so it is left running; `kill " + pid + "` stops it"} {
+		for _, want := range []string{"pid " + pid, "started outside the supervisor, so it is left running; `kill " + pid + "` stops it"} {
 			if !strings.Contains(what, want) {
 				t.Errorf("what = %q, want %q in it", what, want)
 			}

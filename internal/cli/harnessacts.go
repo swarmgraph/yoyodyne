@@ -67,7 +67,8 @@ func harnessActorFrom(parts components) *orchestrator.HarnessActor {
 }
 
 // harnessObservationOf is what the harness's own acts read of an observation.
-// A copy on an old build is looked for among every condition the observation
+// A copy on a build other than the one on disk, older or newer, is looked for
+// among every condition the observation
 // lists; one that leaves conditions out is not taken to show the newest build
 // running.
 func harnessObservationOf(observation health.Observation) orchestrator.HarnessObservation {
@@ -78,7 +79,7 @@ func harnessObservationOf(observation health.Observation) orchestrator.HarnessOb
 		read.ID = ""
 	}
 	for _, anomaly := range observation.Anomalies {
-		if anomaly.Classification == health.ClassOldBuild {
+		if anomaly.Classification == health.ClassOldBuild || anomaly.Classification == health.ClassOtherBuild {
 			read.NewBuildRunning = false
 		}
 	}
