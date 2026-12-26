@@ -28,7 +28,11 @@ func TestTheRaceCheckSkipsOnlyChangesThatCannotReachGo(t *testing.T) {
 	// The scope the harness's own checks name reaches this suite through make,
 	// as it does when `make race CHANGED_GO_PACKAGES=...` runs this package, and
 	// the suite has to answer for `make race` with nothing named all the same.
-	suite.Env = append(os.Environ(), "MAKEFLAGS=", "MFLAGS=", "MAKELEVEL=0", "CHANGED_GO_PACKAGES=./internal/cli", "RACE_BASE=HEAD")
+	// So do the failing tests the harness names when it runs a failed `make
+	// race` once more (scripts/rerun-failing.sh), which this suite must not
+	// take for its own.
+	suite.Env = append(os.Environ(), "MAKEFLAGS=", "MFLAGS=", "MAKELEVEL=0", "CHANGED_GO_PACKAGES=./internal/cli", "RACE_BASE=HEAD",
+		"YOYODYNE_FAILING_TESTS=TestTheRaceCheckSkipsOnlyChangesThatCannotReachGo\n./internal/cli")
 	report, err := suite.CombinedOutput()
 	if err != nil {
 		t.Fatalf("%s did not pass (%v):\n%s", raceSkipTestPath, err, report)
