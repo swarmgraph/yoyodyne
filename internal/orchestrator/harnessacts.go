@@ -42,7 +42,8 @@ type HarnessObservation struct {
 	ObservedAt  time.Time
 	Unavailable bool
 	Since       time.Time
-	// NewBuildRunning is no copy of the harness found on an old build.
+	// NewBuildRunning is no copy of the harness found on a build other than the
+	// one on disk, older or newer.
 	NewBuildRunning bool
 	// Problem is why no observation could be taken, where none was.
 	Problem string
@@ -372,7 +373,7 @@ func (c HarnessCauses) Cleared(observation HarnessObservation, state runstate.St
 		return c.checkPassed(state, stop, environmentCheck, "the stop's environment check is not recorded as passed since the stop")
 	case runstate.StopRedeploy:
 		if !observation.NewBuildRunning {
-			return CauseReading{Says: "a copy of the harness is still on an old build"}
+			return CauseReading{Says: "a copy of the harness is still on a build other than the one on disk"}
 		}
 		return CauseReading{Cleared: true}
 	}

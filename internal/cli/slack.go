@@ -1049,6 +1049,36 @@ func (d repositoryDeployments) Behind(ctx context.Context, build string) (int, e
 	return d.count(ctx, "rev-list", "--count", build+"..HEAD")
 }
 
+// Apart is how many changes build holds that deployed does not, and how many
+// deployed holds that build does not, which says whether a running copy of a
+// part is on a newer or an older build than the one on disk
+// (readmodel.BuildOrder). Both are refused, as Behind refuses one, unless each
+// is a revision this repository holds.
+func (d repositoryDeployments) Apart(ctx context.Context, build, deployed string) (int, int, error) {
+	for _, revision := range []string{build, deployed} {
+		if err := d.holds(ctx, revision); err != nil {
+			return 0, 0, err
+		}
+	}
+	answer, err := d.output(ctx, "rev-list", "--left-right", "--count", build+"..."+deployed)
+	if err != nil {
+		return 0, 0, err
+	}
+	fields := strings.Fields(answer)
+	if len(fields) != 2 {
+		return 0, 0, fmt.Errorf("git rev-list did not answer with two counts: %s", singleLine(answer))
+	}
+	ahead, err := strconv.Atoi(fields[0])
+	if err != nil {
+		return 0, 0, fmt.Errorf("git rev-list did not answer with two counts: %s", singleLine(answer))
+	}
+	behind, err := strconv.Atoi(fields[1])
+	if err != nil {
+		return 0, 0, fmt.Errorf("git rev-list did not answer with two counts: %s", singleLine(answer))
+	}
+	return ahead, behind, nil
+}
+
 // holds refuses a build that is not a revision, and reports one this
 // repository has never held as slack.ErrUnrelatedBuild.
 func (d repositoryDeployments) holds(ctx context.Context, build string) error {

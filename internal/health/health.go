@@ -237,8 +237,12 @@ const (
 	// An item held because the merge queue handed its run's approved change back
 	// where no run takes it up: the development manager decides what follows.
 	ClassMergeQueueHandback Classification = "approved change the merge queue handed back for a decision"
-	// A running copy of a part on a build other than the one on disk.
+	// A running copy of a part on a build older than the one on disk, or the
+	// scheduler or the supervisor held past the limit for moving onto it.
 	ClassOldBuild Classification = "copy on an old build"
+	// A running copy of a part on a build newer than the one on disk, or on a
+	// build the repository's history could not place before or after it.
+	ClassOtherBuild Classification = "copy on a build other than the one on disk"
 	// A running copy of a part the supervisor does not account for.
 	ClassExtraCopy Classification = "extra copy running"
 	// A part the supervisor has stopped restarting.
@@ -339,10 +343,20 @@ type Copy struct {
 	PID       int       `json:"pid"`
 	Build     string    `json:"build,omitempty"`
 	StartedAt time.Time `json:"started_at"`
-	// Build is "current", "old", or "unknown" where the copy or the supervisor
-	// recorded no build to compare.
+	// BuildIs is where the copy's build stands against the build on disk:
+	// "current", "newer", "older", "other" where the repository's history could
+	// not say which is newer, or "unknown" where the copy or the supervisor
+	// recorded no build to compare (readmodel.BuildPlace).
 	BuildIs    string `json:"build_is"`
 	Supervised bool   `json:"supervised"`
+	// Earlier is a dashboard the supervisor started before the copy it runs
+	// now, and OutsideSupervisor a copy the supervisor's record names neither
+	// as its own nor as an earlier copy it started.
+	Earlier           bool `json:"earlier,omitempty"`
+	OutsideSupervisor bool `json:"outside_supervisor,omitempty"`
+	// Says is the copy in a sentence: its part, process, start in local time,
+	// who started it where that is not the supervisor, and its build.
+	Says string `json:"says"`
 	// SearchPath is the search path the copy runs with, and empty with
 	// SearchPathUnknown where its build recorded none.
 	SearchPath        string    `json:"search_path,omitempty"`

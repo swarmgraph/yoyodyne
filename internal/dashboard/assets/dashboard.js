@@ -304,6 +304,24 @@ var standingWarningAgeSeconds = 5 * 60;
     return Boolean(iso) && iso.indexOf("0001-") !== 0;
   }
 
+  // buildAgainst says where a running copy's build stands against the build on
+  // disk, as the read model placed it (readmodel.BuildPlace), so a copy on a
+  // newer build is never called old. A copy on the build on disk says nothing.
+  function buildAgainst(running, deployed) {
+    if (!running.behind) {
+      return "";
+    }
+    var disk = deployed ? " " + deployed.slice(0, 12) : "";
+    switch (running.build_is) {
+      case "newer":
+        return ", newer than the build on disk" + disk;
+      case "older":
+        return ", older than the build on disk" + disk;
+      default:
+        return ", not the build on disk" + disk + ", and which of the two is newer could not be told";
+    }
+  }
+
   // agoSaid is how long ago something happened, in the page's one way of
   // saying a duration: a hold is read for whether it has sat for hours or for
   // weeks.
@@ -3232,11 +3250,11 @@ var standingWarningAgeSeconds = 5 * 60;
         add("Build on disk", copies.deployed || "not recorded", "card-field-id");
         (copies.copies || []).forEach(function (running) {
           add("Process " + running.pid,
-            (running.build ? "build " + running.build.slice(0, 12) + (running.behind ? ", an old build" : "") : "a build that recorded no revision") +
+            (running.build ? "build " + running.build.slice(0, 12) + buildAgainst(running, copies.deployed) : "a build that recorded no revision") +
             ", started " + (named(running.started_at) ? moment(running.started_at) : "at a time not recorded") +
             (running.supervised ? "; the supervisor's"
               : running.earlier ? "; an earlier copy the supervisor started, which it stops at its next look at builds"
-              : "; not started by the supervisor, so it is left running; `kill " + running.pid + "` stops it"), "card-field-prose");
+              : "; started outside the supervisor, so it is left running; `kill " + running.pid + "` stops it"), "card-field-prose");
         });
         break;
       case "failing-task":
