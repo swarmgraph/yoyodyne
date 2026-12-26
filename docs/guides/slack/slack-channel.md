@@ -17,22 +17,22 @@ covers:
     - internal/slack/interventions.go
     - internal/slack/api.go
     - internal/slack/state.go
-checked_at: b3584d9313b58308dc7cb36de804a408d147e460
+checked_at: 41424b1de5396ad14cfec1a19ef4f17ae858f2a0
 built: built
 parent: slack
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
-    at: 2026-12-25T22:39:18.239796Z
-    reason: The bullet said a workspace that refuses the reaction is said once in the sink's log and the sink keeps posting. The code (internal/slack/sink.go, mark) also tries the mark again on every later pass until the workspace accepts it, and logs again when the refusal changes. That is the same retry the slack document describes for refusals a person must clear.
+    at: 2026-12-26T06:25:30.955308Z
+    reason: The guide said a restart does not repeat what it already said. The code (internal/slack/sink.go header and advance) posts a message and then advances its cursor, so a process stopped between the two repeats one message; the slack document calls this chosen by design. Reworded the sentence, softened two neighbouring once-only claims, and replaced the coined words the document check refused (operator hold, usage window, wedged, cadence).
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-25T22:39:18.239796Z
-    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 59, for document-59.1 under the automatic approval policy
+    at: 2026-12-26T06:25:30.955308Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 93, for document-93.1 under the automatic approval policy
 ---
 # Reading the Slack channel
 
@@ -115,21 +115,21 @@ Into the work item's thread, as they happen:
   is a `warning` too, because a landing nobody verified reads as green to
   anybody who was not told. See
   [where the whole suite runs](../configuration/where-checks-run.md#where-the-whole-suite-runs)
-- the run waiting — an exhausted usage limit, an overloaded provider, an
-  operator hold, an unresolved directive — and the run carrying on afterwards. A
-  run waiting out an exhausted usage limit is said as a `warning`, because it
-  means hours in which nothing will happen for a reason nobody chose; the other
-  three are ordinary facts, since an overload lifts in seconds and a hold or a
-  directive is waiting on the person reading the channel
+- the run waiting — an exhausted usage limit, an overloaded provider, the
+  operator's pause (`yoyo pause`), an unresolved directive — and the run carrying
+  on afterwards. A run waiting out an exhausted usage limit is said as a
+  `warning`, because it means hours in which nothing will happen for a reason
+  nobody chose; the other three are ordinary facts, since an overload lifts in
+  seconds and a pause or a directive is waiting on the person reading the channel
 - a turn served by a model other than the one it asked for, said as a `note`:
   nothing stopped, which is the point of it, and it is said because an agent
   answering on a different model is a change to what the work was produced by. It
   names the model that would not serve, the one serving instead, and — in the
-  cause — which of the two reasons it was: the configured model's capacity window
-  being closed, or a pinned version this provider has not got. It is said once
-  per window rather than again while one stands, where a window is the provider's
-  own reset time or, for a refusal the provider never dated and for every missing
-  version, `execution.usage_limit_unknown_reset_pause`. See
+  cause — which of the two reasons it was: the configured model's capacity being
+  used up until a reset time, or a pinned version this provider has not got. It is
+  said once per period rather than again while one stands, where a period is the
+  provider's own reset time or, for a refusal the provider never dated and for
+  every missing version, `execution.usage_limit_unknown_reset_pause`. See
   [serving a turn from a permitted alternate model](../configuration/recovery.md#serving-a-turn-from-a-permitted-alternate-model)
   and [pinning an agent to a model version](../configuration/agent-models.md#pinning-an-agent-to-a-model-version)
 - the blocker that stopped a run, if one did, said at the severity whoever moves
@@ -138,10 +138,10 @@ Into the work item's thread, as they happen:
   diverged from the remote's, a credential the remote refused, or a primary
   checkout holding uncommitted state. A stoppage the environment caused that a
   role or the harness moves next — a lost race for the target, a replay the
-  harness killed, a tracker or forge that did not answer, a usage window — is a
-  `note`, and stays in the item's thread. One the work caused — findings nobody
-  repaired, a check that kept failing, paths the item never granted, a replay
-  that conflicted — is a `warning`, at the channel level, because it is the
+  harness killed, a tracker or forge that did not answer, a provider usage limit —
+  is a `note`, and stays in the item's thread. One the work caused — findings
+  nobody repaired, a check that kept failing, paths the item never granted, a
+  replay that conflicted — is a `warning`, at the channel level, because it is the
   development manager's real decision
 - the run ending any other way — failed, cancelled, timed out — said in that word
   rather than in one word for all of them. A run the harness could not carry and
@@ -167,8 +167,8 @@ Into the work item's thread, as they happen:
   [claims with nothing working on them](../why-work-is-not-starting.md#claims-with-nothing-working-on-them)
 
 At the top level of the channel, unthreaded, goes what is about the whole line
-rather than any one item: the operator holding and releasing intake, the
-operator holding and lifting all harness activity, and a block of tracker actions
+rather than any one item: intake being held and released by the operator, the
+operator pausing and resuming all harness activity, and a block of tracker actions
 the harness refused whole, said as a `warning` with the role that asked, how many
 actions it asked for, and the refusal itself, because none of them happened and
 the role that asked for them believed they had. That one is a `warning` rather
@@ -197,8 +197,9 @@ A report the harness sends you directly that names no work item, such as the
 question whether a document epic mode keeps waiting should land now, opens a
 thread of its own, headed *A question for the operator* and what it is about.
 It is shown at the top of the channel as well, because it waits on you, and the
-direct message goes with that post, once: a restart says neither again. Once you
-answer it the answer, and who gave it, is said in that thread as a note.
+direct message goes with that post, once: a restart does not normally say either
+again. Once you answer it the answer, and who gave it, is said in that thread as a
+note.
 
 Two things look like they belong in that list and do not, and both are the same
 case: no item, so no thread, so saying them at all would mean saying them at the
@@ -274,7 +275,7 @@ the forge to publish them:
 > intake after runs kept blocking, for 10 hours now, with 4 items ready to pull
 > and one promotion awaiting the forge.
 
-Five states count: the operator holding all harness activity, a held intake
+Five states count: the operator pausing all harness activity, a held intake
 (whoever held it), a watch session that has found nothing it can start, a watch
 session whose last read of the harness's store failed and is being retried, and
 no watch session running at all. A retried read is never said as a session that
@@ -316,10 +317,10 @@ is silence that means waiting on you; how often is `--heartbeat`.
 
 **And one thing is the absence of a state.** All five of those are read from
 something a process wrote down, which works only while that process is alive to
-write it: a watch session that crashes writes no stop, and one that wedges goes on
-recording that it is watching. So the harness watches for nothing having
+write it: a watch session that crashes writes no stop, and one that gets stuck
+goes on recording that it is watching. So the harness watches for nothing having
 happened at all — no run started for ten minutes, work a run could be started
-for, and no hold, full machine, run in flight or provider usage window to account
+for, and no hold, full machine, run in flight or provider usage limit to account
 for it. That is recorded against the product by the two commands that take the
 reading — [`yoyo work --watch`](../work/decisions-and-watching.md#noticing-that-nothing-is-starting) as
 it polls, and [`yoyo reconcile`](../clearing-up-after-interrupted-runs.md) on
@@ -347,7 +348,7 @@ tells a queue nothing will pull from a queue nothing is pulling.
 **The cause is the last poll's own, rather than this message's.** A session that
 starts nothing records what it passed over and why — awaiting a decision,
 awaiting carry-out of one already recorded, parked, carried in a conversation,
-sequenced behind a run, waiting out the provider's usage window — and this reads
+sequenced behind a run, waiting out the provider's usage limit — and this reads
 that account rather than working out a second one from the silence. The first two
 are named apart because they are two different people to go to, and the message
 above is the case that says why: the development manager had decided all
@@ -363,8 +364,8 @@ same is true where something started after the last poll and the line then went
 quiet: the queue has not been read since it moved, so that account is not stated
 as the present cause and the message points at the chooser instead.
 
-**A named cause is not evidence that the chooser is alive.** A session that died
-while idle polled after the last thing that started, so its account survives that
+**A named cause is not evidence that the chooser is alive.** A session that
+died while idle polled after the last thing that started, so its account survives that
 bound and is named — and it is the right answer about the queue, because those
 items really are held. What says whether the process is still there is the
 chooser's last word in the same message: "last recorded idle at
@@ -404,36 +405,36 @@ long; there is no way to set it to nothing, because what that buys is silence th
 means the harness is dead.
 
 **Nothing on this path may ask a model anything.** Every watcher the harness has
-that does — the development manager's sweep, any role turn — pauses with the
-provider's usage window, so a watchdog built on one sleeps through exactly the
+that does — the development manager's sweep, any role turn — pauses when the
+provider's usage limit is reached, so a watchdog built on one sleeps through exactly the
 silence it is there to notice. Both halves are plain Go reading durable files,
-which is what keeps them working through a window; and noticing is all either
+which is what keeps them working through a usage limit; and noticing is all either
 does. Restarting whatever died is the session's own bounded exit and the
 supervisor that starts it, not this.
 
-**The provider's usage window is not a stall, and says so instead.** When a run
+**The provider's usage limit is not a stall, and says so instead.** When a run
 comes back parked on an exhausted usage limit, the watch session records entering
-that window and the time the provider said it lifts, and every surface reads that
-as the accounting it is. The channel gets one note per window rather than the
+that limit and the time the provider said it lifts, and every surface reads that
+as the accounting it is. The channel gets one note per limit rather than the
 alarm above, and nobody is messaged directly:
 
 > Paused on the provider's usage limit until <date> 06:43 PDT. Nothing has been chosen on
 > this product for 30 minutes; nothing has stopped and nothing is waiting on
-> anybody, and the harness asks again when the window lifts.
+> anybody, and the harness asks again when the limit lifts.
 
 **The cause is the first words.** That is the acceptance the operator wrote for
 this rather than a house style, and the page before it failed exactly it: the alarm led
 and the cause was left to archaeology. It holds for every message this state
 produces — the note above, the refusal `yoyo status` prints against work it is
-holding back, and the banner `yoyo status` opens with while the window stands.
+holding back, and the banner `yoyo status` opens with while the limit stands.
 
-That distinction was bought: a session once waited out a window of an hour and
+That distinction was bought: a session once waited out a limit of an hour and
 a half, the alarm fired at half an hour saying nothing accounted for it, and
 somebody was paged for a machine doing exactly what the provider had
-told it to. The window accounts for the quiet only until the time the provider
+told it to. The limit accounts for the quiet only until the time the provider
 named — a session still choosing nothing after that is a stall again, which is
 what keeps this from being a way to switch the watchdog off. It is also why the
-window is not one of the five heartbeat states above: it has this message, and a
+limit is not one of the five heartbeat states above: it has this message, and a
 second one saying the same silence with the cause second would be the thing the
 acceptance rules out.
 
@@ -455,16 +456,16 @@ asks at most once a `--heartbeat` — because the watchdog's own read went with 
 watchdog: a watching session takes it at most once per `--stall-after`, the sweep
 takes it at most once per sweep, and both only where nothing else already accounts
 for the quiet. A held line, a full machine, a run still moving and a standing
-provider usage window each answer without it and cost nothing. A drained queue
+provider usage limit each answer without it and cost nothing. A drained queue
 does not: nothing but the tracker can say the queue is drained, so a perfectly
 healthy idle product pays that one read per reading, and what bounds the cost is
-the threshold and the sweep's cadence rather than anything inside the reading. A
+the threshold and how often the sweep runs rather than anything inside the reading. A
 tracker the sink cannot read — no `bd` on the machine it runs on, say — costs that
 one message: the sink says so in its own log and asks again at the next interval,
 rather than guessing a number in either direction, and the sweep reports the same
 refusal the same way.
 
-What a cadence costs is promptness rather than the stall: a stall is noticed at
+What checking less often costs is promptness rather than the stall: a stall is noticed at
 the first reading after the threshold has passed — the next poll of a watching
 session, or the next sweep where the session is what died — and it closes at the
 first reading after it clears. The moment recorded against it is when the harness
@@ -498,14 +499,14 @@ than sending one message each:
 > anybody: `yoyo config drift` shows what each one was and is, and each is
 > adopted by hand or not at all.
 
-Each improvement is said **once and never again** — marked in the sink's own
-durable state as it is sent, one mark per value whether it was said alone or
-among several, so a restart says nothing about one it already sent and a later
-reading that finds one more says that one alone. A template that improves the
-same setting again later is a second improvement and is said again; nothing is
-ever adopted for you, and the message says outright that the next move is
-nobody's. The comparison costs one reading of your configuration per
-`--heartbeat` rather than one per poll.
+Each improvement is said **once** — marked in the sink's own durable state as it
+is sent, one mark per value whether it was said alone or among several, so a
+restart does not normally say one again (the delivery rule below is the one
+exception) and a later reading that finds one more says that one alone. A
+template that improves the same setting again later is a second improvement and
+is said again; nothing is ever adopted for you, and the message says outright
+that the next move is nobody's. The comparison costs one reading of your
+configuration per `--heartbeat` rather than one per poll.
 
 The queue changing comes from the conversations you hold with the Lead Product
 Manager and the development manager, read from the same durable records `yoyo
@@ -559,15 +560,20 @@ longer does is push every `warning` to the top, which is what a survey of 2,250
 posts found had drowned the forty that actually needed somebody under some 1,700
 that did not.
 
-Each transition is said once. A thread is a narrative rather than an event log
-scrolling sideways, so a restart does not repeat what it already said — how far
-each record has been read is written down as each message goes out and survives
-the process. What can honestly happen twice is said twice: a check that fails
-again, differently, after a repair attempt is its own message, and so is a run
-that waits out a second usage limit. The heartbeat above is the one thing here
-that is not a transition, and it repeats on purpose: what somebody coming back in
-the morning needs is not that the line stopped, which was said at midnight, but
-that it is still stopped now.
+Each transition is said once, with one exception. A thread is a narrative rather
+than an event log scrolling sideways, so a message is posted first and the
+position of the record it came from is written down after it. A process stopped
+between those two steps says that one message again when it comes back, so a
+restart can repeat a message. This is chosen on purpose: a repeat costs a
+repetition, while recording the position first would lose a message and leave
+the channel wrong about the work. Apart from that, how far each record has been
+read survives the process, so a restart does not replay what was already said.
+What can honestly happen twice is said twice: a check that fails again,
+differently, after a repair attempt is its own message, and so is a run that
+waits out a second usage limit. The heartbeat above is the one thing here that is
+not a transition, and it repeats on purpose: what somebody coming back in the
+morning needs is not that the line stopped, which was said at midnight, but that
+it is still stopped now.
 
 One thing to expect is not a thread at all. **Ask exchanges are designed and not
 built.** Every persona has words ready for a turn of one and for one closing,
