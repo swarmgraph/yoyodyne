@@ -304,6 +304,12 @@ const (
 	// as counts, and the other instances' status lines. It reads the record the
 	// operator's surfaces are projected from, and never a surface itself.
 	ReadModelRead Capability = "readmodel.read"
+	// ForgeSettingsRead is having the harness read the repository's settings on
+	// the forge — the target branch's protection, the rulesets that apply to it,
+	// and how the repository lets changes merge — and hand back what it read. It
+	// reads and changes nothing; it is what lets a role learn a setting rather
+	// than ask the operator to confirm one.
+	ForgeSettingsRead Capability = "forge.read"
 	// LaneReportWrite is rewriting the instance's own lane report and nothing
 	// else: the brief, pulled summary of where its lane stands.
 	LaneReportWrite Capability = "lane-report.write"
@@ -422,6 +428,7 @@ var declared = []Capability{
 	WorkItemReparent,
 	WorkItemAgreementNote,
 	ReadModelRead,
+	ForgeSettingsRead,
 	LaneReportWrite,
 	StopCauseRecord,
 	ReportFile,

@@ -165,6 +165,7 @@ var GrantBlocks = map[string]string{
 	"repository.list":              "yoyodyne-repository",
 	"repository.search":            "yoyodyne-repository",
 	"repository.ask":               "yoyodyne-reading-helper",
+	"forge.read":                   "yoyodyne-forge",
 	"research.commission":          "yoyodyne-research",
 	"report.file":                  "yoyodyne-report",
 	"amendment.propose":            "yoyodyne-amendment",

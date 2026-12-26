@@ -187,6 +187,9 @@ type Authority struct {
 	// is the program manager's readmodel.read, and a block from any other role is
 	// refused with nothing read.
 	ReadModel bool
+	// ForgeSettings is whether this role may have the harness read the
+	// repository's settings on the forge (forgesettings.go).
+	ForgeSettings bool
 }
 
 // MayAct reports whether this role may ask for one tracker action.
@@ -305,6 +308,7 @@ func authorityFrom(role domain.AgentRole, owns string, holds []capability.Capabi
 		RepositoryAsk:       has(capability.RepositoryAsk),
 		LogReads:            has(capability.LogRead),
 		ReadModel:           has(capability.ReadModelRead),
+		ForgeSettings:       has(capability.ForgeSettingsRead),
 		MCPCalls:            has(capability.MCPRead) || has(capability.MCPAct),
 		RunInspects:         has(capability.RunInspect),
 		RunVerifies:         has(capability.RunVerify),
@@ -535,6 +539,13 @@ func (s *Session) authorize(parsed parsedReply) error {
 	}
 	if parsed.ConfigWrite != nil && !authority.ConfigurationWrites {
 		return blockRefusal(authority, blockConfigWrite)
+	}
+	if parsed.ForgeSettings != nil && !authority.ForgeSettings {
+		return &AuthorityError{
+			Role:    authority.Role,
+			Refused: "the repository's settings on the forge to be read",
+			Reason:  "this role holds no forge.read grant; reading the forge's settings is the Lead Product Manager's, the architect's and the development manager's",
+		}
 	}
 	if parsed.ReadModel != nil && !authority.ReadModel {
 		return &AuthorityError{
