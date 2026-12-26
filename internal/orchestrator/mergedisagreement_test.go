@@ -441,10 +441,14 @@ func TestTheSweepReadsWhichItemsAreClosedWithOneListing(t *testing.T) {
 		t.Fatalf("listings = %d, items read one at a time = %d; want one listing and none read on its own", tracker.lists, tracker.ShowCalls-shows)
 	}
 
-	// An item the listing names as closed is not read again, and its run is not.
+	// An item the listing names as closed is not read again. Its run, listed
+	// above, is read only for whether another change carried its work
+	// (mergereplacement.go); with none, it stays a lost change and nothing new
+	// is written on it.
 	tracker.Item.Status = "closed"
-	if findings := fixture.sweep(t); len(findings) != 0 {
-		t.Fatalf("findings = %#v, want none for an item the listing names as closed", findings)
+	if findings := fixture.sweep(t); len(findings) != 1 || findings[0].Recorded || findings[0].Replaced || findings[0].OnTarget ||
+		!strings.Contains(findings[0].Detail, "still a lost change") {
+		t.Fatalf("findings = %#v, want the closed item's listed run still a lost change and nothing new recorded", findings)
 	}
 	if tracker.ShowCalls != shows {
 		t.Errorf("items read one at a time = %d, want none", tracker.ShowCalls-shows)
