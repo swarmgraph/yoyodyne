@@ -804,3 +804,48 @@ func TestRedactorStillRemovesARealValueBesideAPathOrPlaceholder(t *testing.T) {
 		}
 	}
 }
+
+// A document shows the form of a token by its well-known prefix and an
+// ellipsis, as the Slack guide does with xoxb-... and xapp-.... That prefix
+// names a kind of token and is never one, so it is left as written, in plain
+// text and inside a JSON string, after any name that says its value is a
+// secret.
+func TestRedactorLeavesATokenPrefixShownWithAnEllipsisAsWritten(t *testing.T) {
+	t.Parallel()
+
+	for _, text := range []string{
+		"export SLACK_BOT_TOKEN=xoxb-...   # this process's environment, and nowhere else",
+		"export SLACK_APP_TOKEN=xapp-...",
+		"SLACK_APP_TOKEN=xapp-…",
+		"api_key: sk-...",
+		"GITHUB_TOKEN=ghp_....",
+		"(token: xoxp-...)",
+	} {
+		for _, line := range []string{text, mustJSONString(t, text)} {
+			if got := NewRedactor().WithSecretShapes().Redact(line); got != line {
+				t.Errorf("Redact() changed a token prefix shown with an ellipsis:\n got %s\nwant %s", got, line)
+			}
+		}
+	}
+}
+
+// Leaving a bare prefix alone lets no real token through: a token with digits
+// before an ellipsis, as an error message cuts one short, a long run of
+// letters before one, and a whole token are still removed.
+func TestRedactorStillRemovesATokenCutShortWithAnEllipsis(t *testing.T) {
+	t.Parallel()
+
+	// The token-shaped values are built from pieces so the source never holds
+	// a whole one, which a forge's secret scanning would refuse.
+	prefix := "xo" + "xb"
+	for _, test := range []struct{ line, secret string }{
+		{line: "SLACK_BOT_TOKEN=" + prefix + "-2468013579-AbCdEf...", secret: "2468013579"},
+		{line: "SLACK_BOT_TOKEN=" + prefix + "AbCdEfGhIjKlMnOpQr...", secret: "AbCdEfGhIjKlMnOpQr"},
+		{line: "SLACK_BOT_TOKEN=" + prefix + "-2468013579-AbCdEfGhIjKlMn", secret: "AbCdEfGhIjKlMn"},
+	} {
+		got := NewRedactor().WithSecretShapes().Redact(test.line)
+		if strings.Contains(got, test.secret) || !strings.Contains(got, redactedMarker) {
+			t.Errorf("Redact(%q) = %q, want the token removed", test.line, got)
+		}
+	}
+}
