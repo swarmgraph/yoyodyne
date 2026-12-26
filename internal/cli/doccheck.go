@@ -38,11 +38,20 @@ func (p *product) documentCheck(repository string, log func(format string, args 
 		return nil, false
 	}
 	configPath := p.resolved.Path
-	return &doccheck.Watch{
+	watch := &doccheck.Watch{
 		Git:     doccoverage.Git{Process: p.runner, Directory: repository},
 		Checker: func() (doccheck.Checker, error) { return documentChecker(configPath) },
 		Log:     log,
-	}, true
+	}
+	// The last landing checked is kept in the record of document checks, so a
+	// restart onto a new build carries on from it. A record that cannot be
+	// opened leaves it in memory, as before.
+	if record, err := doccheck.NewRecord(p.stateRoot, p.resolved.Config.Product.ID); err == nil {
+		watch.Kept = record
+	} else if log != nil {
+		log("%s: keeps the last landing checked in memory only: %v", doccheck.Name, err)
+	}
+	return watch, true
 }
 
 // documentChecker builds the checker from the configuration and documents as
