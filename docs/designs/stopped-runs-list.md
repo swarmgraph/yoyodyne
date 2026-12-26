@@ -8,22 +8,22 @@ covers:
     - internal/runstate/docket.go
     - internal/runstate/runstop.go
     - internal/orchestrator/triage.go
-checked_at: 64414b3e32d6052f3baef973c7751f7f8930be48
+checked_at: b3584d9313b58308dc7cb36de804a408d147e460
 built: partly built
 parent: stopped-runs-design
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
-    at: 2026-12-21T15:15:12.692576Z
-    reason: 'Approved amendment 6cbfba7a from run 209344c5: with pieces 6d and 6e landed, no line is written for these three kinds any more. The revision says so, lists every kind still written to the log, and corrects points 1 and 3 to match piece 6e (the build''s own test for a document run is removed; a decided stop''s closure is written only where the list shows the stop). Held until piece 6e closes.'
+    at: 2026-12-25T22:46:49.095463Z
+    reason: The section said decisions about a stop are written to docket-closed.jsonl. In the code the harness's closure of a stop of a run with a run record is now written on that run's record (DocketStore.Close, closeOnRunRecord) and read back from there; only the kinds that stay in the logs, and older lines, remain in the log.
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-21T15:15:12.692576Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6543, for document-6543.1 under the automatic approval policy
+    at: 2026-12-25T22:46:49.095463Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 61, for document-61.1 under the automatic approval policy
 ---
 # The development manager's list of stopped runs
 
@@ -41,10 +41,10 @@ An entry leaves the list only when one of these is recorded for that same stop: 
 
 ## Retiring the two logs
 
-Today the list is kept in `docket.jsonl`, one line for each entry, and `docket-closed.jsonl`, one line for each decision or wait, joined by key; `docket-window.json` records where her last reading stopped. Ruled on November 18 and 19, 2026 (yoyodyne-ifd.428.99.26): the logs stop holding stops, rather than being kept as a copy rebuilt from run records.
+The docket is kept per product as two logs that are only ever added to: `docket.jsonl`, one line for each entry, and `docket-closed.jsonl`, one line for each decision or wait, joined by key; `docket-window.json` records where her last reading stopped. Ruled on November 18 and 19, 2026 (yoyodyne-ifd.428.99.26): the logs stop holding stops, rather than being kept as a copy rebuilt from run records.
 
 1. Slice 2 works the list out from run records and writes no new line to the stop log for a stop. Every entry that is a stop of a run with a run record is worked out from that record, whatever its kind: a stopped run, a run that failed before it took its item, an escalation, a stuck publication, and a merge whose run record and the target branch disagree. One function lists the entries and builds each one; no caller builds one. Older lines are still read where no run record carries the entry, so nothing is lost or shown twice.
-2. Slice 3 writes each decision and wait about a stop on the run record, bound to the stop it answers, and writes nothing new about a stop to the decision log.
+2. Slice 3 writes each decision and wait about a stop on the run record, bound to the stop it answers, and writes nothing new about a stop to the decision log. Built so far, as read in the code at main 500b84f1: the harness's own closure of an entry about a stop of a run with a run record (`DocketStore.Close`) is recorded on that run's record (`Store.RecordHarnessClosure`) and not in the decision log, and the listing reads it back from the record (`closedOnRunRecord`), as does the one reading of which decision stands for a stop (`StandingStopDecision`). A decision a role records through `DocketStore.Decide` is written through the log's own path in that code; whether it is also written on the record was not read for this revision, and the stopped runs decisions design (section 3, points 4 and 5) is the one that rules on it. Closures written to the log before this, and the closure of every entry that is not a stop of a run with a run record, are still in the log and still read there.
 3. Once no stop is read from either log, a small item stops reading their old stop lines. The files stay, because of the kinds below.
 
 **Four kinds of entry stay in the logs** (the first three ruled December 19, 2026, for slice 2, yoyodyne-ifd.428.99.3, on the question run 23c14eae raised, read at main f34be478 in `internal/triage/triage.go` and `internal/orchestrator/productdecision.go`; the fourth ruled the same evening on amendment 11e7b036 from run 7eb6b4f0, read at main ba7032b8 in `internal/orchestrator/mergequeuestopped.go` and `internal/orchestrator/mergequeuerecovery.go`). None of them is a stop of a run with a run record, so the rules above do not reach them:
@@ -52,7 +52,7 @@ Today the list is kept in `docket.jsonl`, one line for each entry, and `docket-c
 - **An item dispatch declined as not ready,** because a prerequisite it states is not met by the tree. No run was started, so there is no run record.
 - **An attempt that never became a run:** the scheduler chose the item and the start failed before anything wrote a run record.
 - **The Lead Product Manager's decision about a run still in progress,** that its item is superseded, narrowed or to be retired. The run has a record, but the entry is not a stop: it asks the development manager whether to stop the run. It keeps its log line, and where the run stands is read from the run record each time the list is read, as built. It is not written on the run record: the run's own worker saves that record, and another write would make the run's next save fail as out of date, which is the reason nothing about a reading of the list is written there either.
-- **A merge queue run the development manager set aside.** Setting an entry aside writes only the merge queue's own record of the entry; the run's record is left as it stands, still saying the run succeeded with its change approved, and is often the very record that refused what handing the entry back would have written. The run did not stop, so its record carries no stop to work the entry out from. The entry keeps the line the queue's report of the set-aside writes to `docket.jsonl` today, keyed on the run as today, so a decision or wait already recorded on such an entry stays joined to it and nothing settled comes back. It is listed as its own entry, never folded into an earlier stop of the same run, and the code that writes its line moves with the rest of the code that builds entries. Her answer to readmit the entry, or any other decision on it, is recorded in `docket-closed.jsonl` as today.
+- **A merge queue run the development manager set aside.** Setting an entry aside writes only the merge queue's own record of the entry; the run's record is left as it stands, still saying the run succeeded with its change approved, and is often the very record that refused what handing the entry back would have written. The run did not stop, so its record carries no stop to work the entry out from. The entry keeps the line the queue's report of the set-aside writes to `docket.jsonl` today, keyed on the run as today, so a decision or wait already recorded on such an entry stays joined to it and nothing settled comes back. It is listed as its own entry, never folded into an earlier stop of the same run, and the code that writes its line moves with the rest of the code that builds entries. Her answer to readmit the entry, or any other decision on it, is recorded in `docket-closed.jsonl` as today, because the entry is not a stop of its run.
 
 Each of the four goes on being written to `docket.jsonl` as it happens, and its decision or wait to `docket-closed.jsonl`, joined by key as today, through the same one listing function. Slice 3 does not move them. The earlier text said no entry without a run record was expected after slice 2; that was wrong for the first two kinds, and the third and fourth were not counted.
 
