@@ -102,8 +102,11 @@ func (a TrackerAction) agreementProblems() []error {
 // documentRevisions is what the records say of the named document's revisions:
 // how many have landed in the repository, the ones waiting to be published in
 // any role's conversation, and whether the document is known at all. The waiting
-// ones are what the list of overlaps reads (runstate.UnpublishedWrites), with
-// this conversation's own as it stands now rather than as last saved.
+// ones are every revision the list of overlaps could have named
+// (runstate.UnpublishedWrites, which the list narrows with
+// runstate.StillUnpublished), with this conversation's own both as it stands
+// now and as last saved, so a revision the list names is accepted by the
+// identifier it gives, landed since or not.
 func (s *Session) documentRevisions(id string) (landed int, waiting []runstate.PendingWrite, found bool, err error) {
 	lookup, ok := s.options.Documents.(DocumentRevisions)
 	if !ok {
@@ -116,12 +119,11 @@ func (s *Session) documentRevisions(id string) (landed int, waiting []runstate.P
 	if err != nil {
 		return 0, nil, false, fmt.Errorf("the conversations' records could not be read, so no waiting revision could be found: %w", err)
 	}
-	conversations := []runstate.Conversation{{PendingWrites: s.undecidedWrites(), HandedBack: s.state.HandedBack}}
-	for _, conversation := range recorded {
-		if conversation.ConversationID != s.state.ConversationID {
-			conversations = append(conversations, conversation)
-		}
-	}
+	// This conversation's saved record is read beside its writes as they stand
+	// now: the list of overlaps was read from the saved record, and a revision it
+	// names that this conversation has since settled, by publishing it among
+	// others, is still one the list named and so one she may agree with.
+	conversations := append([]runstate.Conversation{{PendingWrites: s.undecidedWrites(), HandedBack: s.state.HandedBack}}, recorded...)
 	for _, write := range runstate.UnpublishedWrites(conversations) {
 		if strings.TrimSpace(write.Artifact) == id {
 			waiting = append(waiting, write)
