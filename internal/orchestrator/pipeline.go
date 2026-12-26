@@ -4951,6 +4951,12 @@ func (a *activeRun) verifyHandback(ctx context.Context) error {
 		return nil
 	}
 	if err := preservedChangeHeld(ctx, a.pipeline.Worktrees, a.state); err != nil {
+		// A checkout whose recorded commit the harness refuses as not its own
+		// may hold every line of the change, so it is not reported as one that
+		// holds none: the run is held on what was refused (holdOnForeignHistory).
+		if errors.Is(err, gitworktree.ErrNotHarnessHistory) {
+			return err
+		}
 		return a.blockOnMissingPreservedChange(err)
 	}
 	return nil
@@ -9704,6 +9710,12 @@ func (a *activeRun) stop(ctx context.Context, cause error) (Outcome, error) {
 			}
 		}
 		return outcome, err
+	}
+	// The harness refusing the history of the commit it recorded itself is held
+	// for the development manager rather than ended as an ordinary failure, and
+	// charges the item nothing (harnesshistory.go).
+	if errors.Is(stepCauseOf(cause), gitworktree.ErrNotHarnessHistory) {
+		return a.holdOnForeignHistory(cause)
 	}
 	return a.fail(cause, failureStatus(ctx, cause))
 }
