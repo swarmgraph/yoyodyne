@@ -1101,7 +1101,7 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			// the N items", the one place that whole is counted.
 			`<a id="yours-link" class="page-link yours-link" href="#yours">Waiting on you: 2</a>`,
 			`<span id="yours-heading-count" class="heading-count">: 2</span>`,
-			`<button class="grouping-open stage-list" type="button" data-grouping="attention">List the 10 items</button>`,
+			`<button class="grouping-open stage-list" type="button" data-grouping="attention">List the 11 items</button>`,
 			"22 runs reached the target branch",
 			// A stopped run is said as what it ended as, never as a wait it is
 			// still in.
@@ -1117,7 +1117,12 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			// the operator's marked as his in words.
 			"Stalled (1): work that should be moving and is not",
 			`<h2 id="waiting-heading">Waiting on a decision</h2>`,
-			"Slowed (3): work running slower or limited, including work held until the AI provider has capacity",
+			"Slowed (4): work running slower or limited, including work held until the AI provider has capacity",
+			// A test that keeps passing only when run again is slowed work, the
+			// development manager's, named with its file, how many times, and the
+			// last time in local time with the zone named.
+			"the test TestTheWatcherSeesTheWrite in internal/watch/watch_test.go failed and then passed only when run again 3 times since 2026-09-15 03:00 PDT, the last at 2026-09-19 02:12 PDT",
+			"the development manager's — each time, the check counted as passed and nothing stopped",
 			`<span class="held-state">waiting on a decision, yours</span>`,
 			"the harness's — nothing needs doing: the run asks the provider again by itself",
 			"the development manager's — the run stopped and its item is back with the development manager",
@@ -1318,7 +1323,7 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 		// words, with its kind and who it is waiting on, the operator's first, and
 		// each a button that opens its card.
 		"attention": {
-			`<h2 id="grouping-heading" class="popup-title">What is waiting, and on whom (10 things)</h2>`,
+			`<h2 id="grouping-heading" class="popup-title">What is waiting, and on whom (11 things)</h2>`,
 			`data-entry="human-gate:signing-key"`,
 			`<button class="item-open grouping-title" type="button" data-entry="directive:directive-4f2c">directive directive-4f2c is unresolved: which branch does this land on?</button>`,
 			`<button class="item-open grouping-title" type="button" data-entry="owed-step:run-2b6f0d3e8a1c4f7b9e5d2a8c6f1b3e70">cleanup of the branch and worktree for yoyodyne-ifd.222 is not finished</button>`,
@@ -1587,8 +1592,8 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 	// one the list carries: the attention render names each key once as an
 	// opener, and the amendment card names the item its proposer was working
 	// on as an opener of its own.
-	if strings.Count(page("attention"), `data-entry="`) != 10 {
-		t.Errorf("the attention render does not open a card on each of the 10 entries")
+	if strings.Count(page("attention"), `data-entry="`) != 11 {
+		t.Errorf("the attention render does not open a card on each of the 11 entries")
 	}
 	// The list carries the needs-a-human line's two heads, the operator's own
 	// first and a role's decision that needs his hand after it, and the entry

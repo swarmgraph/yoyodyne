@@ -80,6 +80,7 @@ const (
 	AttentionTurnTooLarge      = ownership.KindConversationTurnTooLarge
 	AttentionUnpublishedTag    = ownership.KindUnpublishedTag
 	AttentionLowDiskSpace      = ownership.KindLowDiskSpace
+	AttentionRerunPassedTest   = ownership.KindRerunPassedTest
 )
 
 // AttentionKinds is the whole vocabulary, so a test that has to cover every
@@ -154,6 +155,7 @@ func (a Attention) Label() string {
 		AttentionConcern:           "question waiting for your answer",
 		AttentionUnpublishedTag:    "release not published",
 		AttentionLowDiskSpace:      "low disk space",
+		AttentionRerunPassedTest:   "test passing only on its rerun",
 	}[a.Kind]
 }
 
@@ -369,6 +371,10 @@ type Attention struct {
 	// factory's latest figures, on an AttentionLowDiskSpace entry; the disk,
 	// named by the folders it holds, is the ID.
 	LowDiskSpace *LowDiskSpace `json:"low_disk_space,omitempty"`
+	// RerunPassedTest is the test, its file, how many times it failed and then
+	// passed on its rerun, and when it last did, on an AttentionRerunPassedTest
+	// entry; the test's name and file are the ID.
+	RerunPassedTest *RerunPassedTest `json:"rerun_passed_test,omitempty"`
 	// UnrunCheck is the check, how many changes in a row it could not run on,
 	// since when, and its latest reason, on an AttentionUnrunCheck entry; the
 	// check's command is the ID.
@@ -883,6 +889,10 @@ func (a Attention) What() string {
 		if a.UnrunCheck != nil {
 			return a.UnrunCheck.Says()
 		}
+	case AttentionRerunPassedTest:
+		if a.RerunPassedTest != nil {
+			return a.RerunPassedTest.Says()
+		}
 	case AttentionCapacityDegraded:
 		if a.DegradedCapacity != nil {
 			return a.DegradedCapacity.Says()
@@ -1133,6 +1143,8 @@ func (a Attention) Whose() string {
 		return a.Mover.Possessive() + " — " + a.Ownership.Remedy + "; the notice clears by itself once the release is published or the tag is withdrawn"
 	case AttentionUnrunCheck:
 		return a.Mover.Possessive() + " — nothing the check would catch is being caught; give it what it lacks where the harness runs its checks, or change the check, and the first change it runs on clears this"
+	case AttentionRerunPassedTest:
+		return a.Mover.Possessive() + " — each time, the check counted as passed and nothing stopped, so whatever makes the test fail is hidden rather than fixed; have it made to pass on its first run, and seven days without it failing this way clears this"
 	case AttentionMergeQueueOverdue:
 		if a.QueueOverdue != nil && a.QueueOverdue.StoppedPasses > 0 {
 			if a.Mover.IsOperator() {

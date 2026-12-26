@@ -17,6 +17,7 @@ import (
 // adapter or what it runs in, and a change elsewhere does not run it. Where
 // this project's configuration keeps the provider CLIs visible to a check, it
 // is that check alone, over that list; every other check keeps them hidden.
+// It runs every Codex test that starts the installed CLI, and only it does.
 func TestTheCodexResumeCheckRunsOnlyForTheCodexAdapter(t *testing.T) {
 	t.Parallel()
 
@@ -48,6 +49,43 @@ func TestTheCodexResumeCheckRunsOnlyForTheCodexAdapter(t *testing.T) {
 		if _, runs := checks.Touching(patterns, []string{test.changed}); runs != test.runs {
 			t.Errorf("a change to %s runs make codex-resume = %v, want %v", test.changed, runs, test.runs)
 		}
+	}
+
+	// Every Codex test that starts the installed CLI skips unless the variable
+	// is set, so the target has to set it and name each one: a test it leaves
+	// out runs nowhere.
+	makefile, err := os.ReadFile(filepath.Join(repositoryRoot, "Makefile"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, recipe, _ := strings.Cut(string(makefile), "\ncodex-resume: ")
+	recipe, _, _ = strings.Cut(recipe, "\n\n")
+	if !strings.Contains(recipe, "YOYODYNE_CODEX_INSTALLED_CLI=1 $(GO) test") {
+		t.Errorf("make codex-resume does not set YOYODYNE_CODEX_INSTALLED_CLI=1 for its go test, so every test it runs skips:\n%s", recipe)
+	}
+	files, err := filepath.Glob(filepath.Join(repositoryRoot, "internal", "backend", "codex", "*_test.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	named := 0
+	for _, file := range files {
+		content, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, declaration := range strings.Split(string(content), "\nfunc ")[1:] {
+			name, _, _ := strings.Cut(declaration, "(")
+			if !strings.HasPrefix(name, "Test") || !strings.Contains(declaration, "installedCodex"+"(t,") {
+				continue
+			}
+			named++
+			if !strings.Contains(recipe, "|"+name+"|") && !strings.Contains(recipe, "^("+name+"|") && !strings.Contains(recipe, "|"+name+")$$") {
+				t.Errorf("%s starts the installed Codex, and make codex-resume's -run pattern does not name it, so it runs nowhere", name)
+			}
+		}
+	}
+	if named == 0 {
+		t.Error("no Codex test finds the installed CLI through installedCodex, so this check would hold nothing")
 	}
 }
 

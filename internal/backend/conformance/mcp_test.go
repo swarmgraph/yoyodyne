@@ -529,7 +529,7 @@ var codexServerTable = regexp.MustCompile(`(?m)^\[mcp_servers\.(?:"([^"]+)"|([^\
 // list: the config.toml in the home its environment names, and the one in the
 // project directory it is started in. That is what `codex mcp list` resolves
 // for the command (codex/mcp.go); TestTheInstalledCLIStartsNoMCPServerForADeveloper
-// asks the real CLI the same question where one is installed.
+// asks the real CLI the same question in `make codex-resume`.
 func (c *containment) listedFor(command execution.Command) []string {
 	var files []string
 	if home := environmentValue(command.Env, "CODEX_HOME"); home != "" {

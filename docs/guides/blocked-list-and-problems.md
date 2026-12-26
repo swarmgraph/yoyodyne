@@ -42,7 +42,7 @@ sentence about it: its `kind`, from a closed set — `amendment`,
 `human-gate`, `untraced-pass`, `factory-stall`, `tracker-unanswered`, `forge-certificate`,
 `check-could-not-run`, `heavy-check-kept`, `blocked-on-a-human`,
 `document-approval`, `unreadable-run`, `merge-queue-overdue`, `concern`,
-`epic-step-not-taken`, `conversation-turn-too-large`, `unpublished-release-tag`, `low-disk-space` — the `id`
+`epic-step-not-taken`, `conversation-turn-too-large`, `unpublished-release-tag`, `low-disk-space`, `test-passed-on-rerun` — the `id`
 of the record it is about (an amendment's, a
 directive's, a run's, a work item's, a service's name, a recurring task's
 name, the name of a step only a person can take, which switch a hold is: `operator`, `intake`, or
@@ -60,7 +60,9 @@ for a `concern` the conversation and the concern's identifier there, as
 step's event in the record of epic events, with the member as the work item, and
 for a `conversation-turn-too-large` the conversation, and for an
 `unpublished-release-tag` the tag, and for a `low-disk-space` the folders the
-disk holds, such as `the state directory and the repository`), the
+disk holds, such as `the state directory and the repository`, and for a
+`test-passed-on-rerun` the test and its file, such as
+`TestTheWatcherSeesTheWrite (internal/watch/watch_test.go)`), the
 `mover`, who acts next, in the same closed vocabulary the
 page counts by (`operator`, a role such as `architect`,
 `development-manager`, or `program-manager`, `harness`, `forge`, `provider`, `nobody`, or
@@ -77,7 +79,9 @@ field named for the kind — `amendment`,
 `owed_step`, `publication`, `held_work`, `amendment_queue` (with
 `oldest_proposal`, whose decider is the one who acts next on the queue), `operator_action`,
 `product_decision`, `human_gate`, `untraced_pass`, `factory_stall`,
-`tracker_listings`, `unrun_check`, `kept_heavy_check`, `blocked_on_a_human`
+`tracker_listings`, `unrun_check`, `rerun_passed_test` (the test, its file,
+how many times it failed and then passed on its rerun and when it last did,
+and the spell of them still going), `kept_heavy_check`, `blocked_on_a_human`
 (the program manager's entry and the instance that wrote it),
 `document_approval` (the document, the role and agent that wrote it, the
 conversation and turn, what the write does and why, whether it states the
@@ -175,6 +179,21 @@ the `identity` repeats fold onto, the attention `entry` it came from — whose
 record, and the identifiers of its `sources`. The entries with `operator` as
 their `mover` are exactly the `needs_human` entries with the operator as theirs.
 `problems_problem` names every list it could not read whole.
+
+A test that failed and then passed when the check ran it once more is counted
+from the runs' own records under `standing.rerun_passed_tests`: each test by
+its `name` and `file`, how many `times` the kept records hold it doing so,
+when it last did (`last_at`, on `last_run_id`), and the `spell` still going,
+from `spell_since`, in which each time was within seven days of the one
+before and the latest is within seven days of the reading. A test whose
+spell holds three times within seven days is `recurring`: it is a
+`test-passed-on-rerun` entry on `needs_human`, the development manager's, and
+a `degraded` problem, said as slowed, naming the test, its file, how many
+times, and the last time in local time with the zone named. It ends once seven
+days pass without the test doing it again, and a later time starts a new
+spell rather than bringing back the old one. Nothing yet records a fix as
+being for a named test, so a fix landing does not end it sooner. None of this
+touches the hold on new work: the check counted as passed, so no run stopped.
 A run waiting on a login or a network is
 not capacity and is not here; the outage banner says it. Both lists are always
 present, and each says under `runs_problem` or `conversations_problem` when

@@ -345,15 +345,13 @@ func resolvedProfile(t *testing.T, binary, home, directory string, args []string
 // not select, or a file that widens it shows up here rather than in a run. The
 // control asks the same with the random ending taken off the profile's name,
 // which those files can name, and has to see them widen it: without that the
-// check would pass on files the CLI never read. It is gated on the CLI being
-// installed, as the command contract check is, and skips where it is not.
+// check would pass on files the CLI never read. It starts the real CLI, so it
+// runs only in `make codex-resume` (installedCodex), and skips where Codex is
+// not installed.
 func TestTheInstalledCLIResolvesEachProfileAsDeclared(t *testing.T) {
 	t.Parallel()
 
-	binary, err := exec.LookPath("codex")
-	if err != nil {
-		t.Skipf("Codex is not installed, so what it resolves cannot be asked here: %v", err)
-	}
+	binary := installedCodex(t, "Codex is not installed, so what it resolves cannot be asked here")
 	for _, role := range []domain.AgentRole{domain.RoleDeveloper, domain.RoleReviewer} {
 		for _, hostile := range []bool{false, true} {
 			name := string(role) + "/no configuration files"

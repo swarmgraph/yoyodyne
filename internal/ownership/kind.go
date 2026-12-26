@@ -222,6 +222,7 @@ func AttentionKinds() []Kind {
 		KindConversationTurnTooLarge,
 		KindUnpublishedTag,
 		KindLowDiskSpace,
+		KindRerunPassedTest,
 	}
 }
 

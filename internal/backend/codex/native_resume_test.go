@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strconv"
@@ -70,16 +69,15 @@ const developerRunSkip = "skipped inside a developer run: %s, so this test canno
 // The provider is a local scripted Responses server, not a paid model. It asks
 // the real CLI to execute one shell command, then ends the turn. The CLI creates
 // and restores its own session; neither the rollout nor its policy is faked.
-// There is no opt-in flag: an installed CLI whose sandbox cannot run fails this
-// check instead of turning absent confinement evidence into a passing suite.
+// It starts the real CLI, so it runs only in `make codex-resume`
+// (installedCodex), which fails unless this test passed: an installed CLI whose
+// sandbox cannot run fails this check instead of turning absent confinement
+// evidence into a passing suite.
 // The one exception is a developer run, whose own sandbox will not let Codex
 // apply its sandbox or let the test listen on a local port; there the test
 // skips saying so, and `make codex-resume` is where it runs instead.
 func TestNativeResumeReplacesSavedDirectoryGrants(t *testing.T) {
-	binary, err := exec.LookPath("codex")
-	if err != nil {
-		t.Skipf("native resume requires an installed Codex CLI: %v", err)
-	}
+	binary := installedCodex(t, "native resume requires an installed Codex CLI")
 	// The account's home holds a personal instruction file and nothing else, so
 	// every turn runs under the home the harness makes for it, and the first
 	// turn's session is the first thing ever written to the account's home: the

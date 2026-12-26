@@ -113,7 +113,7 @@ var everyRecordReaders = []everyRecordSite{
 	{"internal/readmodel/operatoraction.go", "readOperatorActions"},
 	{"internal/readmodel/standing.go", "readNeedsHuman"},
 	{"internal/readmodel/standing.go", "readRunning"},
-	{"internal/readmodel/unrunchecks.go", "ReadUnrunChecks"},
+	{"internal/readmodel/unrunchecks.go", "ReadCheckRecords"},
 	{"internal/slack/keptreadings.go", "(*HarnessFeed).recordedRuns"},
 	{"internal/watchdog/factory.go", "(*FactoryWatch).Check"},
 	{"internal/watchdog/watchdog.go", "(Checker).Check"},
