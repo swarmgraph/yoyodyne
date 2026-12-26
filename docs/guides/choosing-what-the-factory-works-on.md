@@ -17,22 +17,22 @@ covers:
     - internal/cli/landing.go
     - internal/runstate/landinghold.go
     - internal/readmodel/landingholds.go
-checked_at: 397739b3bfb5aa646df3f6f70ba959f3ec264713
+checked_at: 41424b1de5396ad14cfec1a19ef4f17ae858f2a0
 built: built
 parent: epic-mode
 status: active
-revision: 3
+revision: 4
 changed:
     action: amended
     by: architect
-    at: 2026-12-24T20:19:55.480287Z
-    reason: The fix that keeps epic questions which start nothing and hold nothing up from being sent to the operator directly (dx0i5) landed as 630e6745. Since then, a finding that did not join is shown under Needs your decision and said in its own Slack thread, but never sent to the operator directly, as internal/notify and the Slack guide now say. The subsection said it was sent to him directly. Only that sentence changes. A question about a piece, which something does wait on, is still sent directly, and that sentence stays as it was. Found by the reviewer's report 5d4cf5e2.
+    at: 2026-12-26T06:10:09.920841Z
+    reason: 'Epic mode no longer holds the check of a document against the code it covers: the start decision for that path always answers yes (internal/maystart/maystart.go, documentCheck). The guide said nothing outside the named epics starts. Only that is corrected, with one added paragraph; the rest of the section is unchanged.'
 approved:
     policy: approvals.designs
-    revision: 3
+    revision: 4
     by: harness
-    at: 2026-12-24T20:19:55.480287Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6873, for document-6873.1 under the automatic approval policy
+    at: 2026-12-26T06:10:09.920841Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 89, for document-89.1 under the automatic approval policy
 ---
 # Choosing what the factory works on
 
@@ -148,7 +148,8 @@ announced: [the release is said once, by whom](reporting/slack-messages-that-nee
 ## Working only on the epics you name
 
 Epic mode is for when you want the factory to work on one or more epics and
-nothing else. [Working on one epic](epic-mode/working-on-one-epic.md) is the short guide from naming
+nothing else, with one exception: the check of a document against the code it
+covers, described below. [Working on one epic](epic-mode/working-on-one-epic.md) is the short guide from naming
 one to its delivery; this section and the ones after it are the full rules.
 Naming an epic is your act alone:
 
@@ -173,6 +174,12 @@ for calls that start a provider's session or take a run's lease, and fails on on
 that is on neither the list of ways work starts nor a list of calls that start
 none, with why. It also fails on any other code that uses the review behind
 `yoyo review`, or that runs that command as a process.
+
+One way of starting work asks and is always answered yes: the check of a document
+against the code it covers, made after a landing or on the daily document pass.
+So while epic mode is on, checks of documents that belong to no epic still start
+and spend on a provider. A check only reads and judges. Writing a revision that a
+check calls for is a separate start, and it asks like any other.
 
 `start` refuses an epic whose description is empty, because the check of the whole
 epic compares the finished work with what the description asks. It refuses no other
