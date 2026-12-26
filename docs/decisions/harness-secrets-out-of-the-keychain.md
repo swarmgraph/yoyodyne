@@ -9,25 +9,23 @@ covers:
     - internal/dashboard/token.go
     - internal/slack/supervise.go
     - internal/mcpcredential
-checked_at: c4bbc0146c2005d45626425671311e1214ef8f20
+checked_at: fc2479b8f09ce3c342af69e28f0aa0c2b4eb8061
 built: proposed
 parent: developer-runs
 status: active
-revision: 1
+revision: 2
 changed:
     action: amended
     by: architect
-    at: 2026-12-25T14:23:18.548462Z
-    reason: The reviewer of the item that moves secrets out of the keychain (yoyodyne-awr8t) asked whether a tool server's file-stored credential and its own login folder count as harness secrets. They do; this adds point 4, saying where each is kept and how existing ones move, and adds internal/mcpcredential to what the decision covers.
+    at: 2026-12-25T23:20:09.786946Z
+    reason: Resends the December 25 ruling on the Slack token file (yoyodyne-gqz1u), point 5 and build piece 4, unchanged in substance. The merge queue's reviewer refused document-7092.1 because 'What was asked' named the Slack token test item by its number alone; it is now named by what it is, and so is the item point 5 answers. Read at main fc2479b8.
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-25T14:23:18.548462Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7039, for document-7039.1 under the automatic approval policy
+    at: 2026-12-25T23:20:09.786946Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7122, for document-7122.1 under the automatic approval policy
 ---
-# The harness keeps no secret in the keychain a session can reach, and a live check shows a refusal against something that exists
-
 Part of: overview > developer-runs
 
 ## What was asked
@@ -36,6 +34,8 @@ The live confirmation of the services folder (yoyodyne-ifd.428.126.4.38) filed t
 
 - From inside the run, `security find-generic-password` found both of this product's Slack token entries in the operator's login keychain, `yoyo-slack-bot.yoyodyne` and `yoyo-slack-app.yoyodyne`, and the sandbox did not refuse it. Reading their passwords with `-w` was not tried.
 - Connecting to a socket path in the harness's services folder returned 'No such file or directory'. Nothing was listening there, so the answer says nothing about whether the sandbox refuses the connection. The only refusal seen came from the general refusal of every socket file, on `/var/run/mDNSResponder`.
+
+On December 25, 2026, the developer of the test that no agent process the harness starts holds a Slack token (yoyodyne-ifd.68.32) reported a third place: the Slack sink's tokens can sit in `~/.config/yoyo/<product>/slack.env`, under the home every session the harness starts is given, and nothing shows a session's sandbox stops it reading that file. Point 5 rules on it, answering the item that asks whether a session's sandbox is denied that file (yoyodyne-gqz1u).
 
 This serves the goal that safety invariants hold whatever the configuration says. A secret any session can read can be repeated in a review, a report or a note that a later run is handed, which is the reason [the decision on local services](developer-runs-and-local-services.md) denies every role the services folder.
 
@@ -49,7 +49,16 @@ Read at main b80655a5, on December 24, 2026:
 - The design for tools through the harness, which lets an outside tool server's credential be kept in the keychain or as a file under the product's state folder in `mcp/`.
 - The invariant [no session the harness starts reaches a service the harness runs for itself](invariants/harness-services-are-out-of-every-session-reach.md).
 
-Not tried: reading a password with `-w` from inside a session. This decision does not wait for that answer, for the reason below.
+Read at main 6857d67e, on December 25, 2026, for point 5:
+
+- `internal/slack/supervise.go`: the sink the harness starts reads its tokens only from owner-only files under `services/secrets/` and hands them to the one process it starts. It never reads `slack.env`.
+- `internal/cli/setup.go` and `internal/doctor/slack.go`: both still treat `~/.config/yoyo/<product>/slack.env` as a place this project's tokens are stored. Where the file exists, doctor checks it instead of the services files and reports the tokens as stored.
+- `internal/slack/envfile.go`: reads which token names the file assigns, never their values.
+- The Slack setup guide, `docs/guides/slack/slack-setup.md`, which offers the file as a way to start the sink from the operator's own terminal.
+- `internal/backend/conformance/slacktokens_test.go`: shows no launch is handed a token, and exempts `slack.env` as the one file allowed to hold them.
+- `internal/backend/claudecode/backend.go`: the settings written for a session deny reading the services folder and nothing else.
+
+Not tried: reading a password with `-w` from inside a session, or reading `slack.env` from inside one. This decision does not wait for either answer, for the reason below.
 
 ## The decision
 
@@ -65,13 +74,20 @@ Not tried: reading a password with `-w` from inside a session. This decision doe
    - The credential is the owner-only file `services/secrets/yoyo-mcp.<product>.<server>`. The `keychain` and `file` stores both read and write that one file, and nothing is kept under `projects/<product>/mcp/` any longer.
    - A local server's own folder, its working directory and home, where it keeps the login files it writes for itself, is `services/mcp/<product>/<server>/`, readable by its owner only. The harness starts the server there, outside any session, as it does now.
    - What is already under `projects/<product>/mcp/` is moved at start as point 2 moves keychain entries: written to its new place, read back, and only then removed. `yoyo doctor` names anything still left there.
-   This belongs to build pieces 1 and 2, and so to the item that builds them (yoyodyne-awr8t). Leaving the login folder where it is, because the server rather than the harness writes it, was rejected: the session that could read it is the one the services folder keeps out, and a refresh token in it opens the service as surely as one the harness wrote. A reviewer can check that no code path reads or writes a tool server's credential or folder under `projects/<product>/mcp/` except to move it.
+   This belongs to build pieces 1 and 2, and so to the item that builds them, moving the harness's secrets out of the keychain (yoyodyne-awr8t). Leaving the login folder where it is, because the server rather than the harness writes it, was rejected: the session that could read it is the one the services folder keeps out, and a refresh token in it opens the service as surely as one the harness wrote. A reviewer can check that no code path reads or writes a tool server's credential or folder under `projects/<product>/mcp/` except to move it.
+5. **The Slack environment file under the operator's home stops being a place the harness keeps the tokens.** `~/.config/yoyo/<product>/slack.env` is under the home every session is given, and the settings the adapters write deny only the services folder, so the safe reading is that a session can read it. The tokens move out of it rather than each provider's settings denying one more path.
+   - At each start, outside any session, beside the move in point 2, the harness reads the file if it is there. Where it assigns both token names, the harness writes each value to its owner-only file, `services/secrets/yoyo-slack-bot.<product>` and `services/secrets/yoyo-slack-app.<product>`, reads both back, and only then removes the two token assignments from the file. Where the file holds nothing else but comments, blank lines and `YOYO_SLACK_SECRET_NAMESPACE`, it is removed. Otherwise it is rewritten in place, with its mode kept, holding every other line as it was. The supervisor's log says in plain words what was moved and from where, and never a value.
+   - Where a services file already holds a token that differs from the file's, nothing is moved and nothing is removed, because which one the operator means is not the harness's to guess. `yoyo doctor` names both files and says they disagree, without printing either value, and gives the command that stores the one the operator wants.
+   - A move that fails part-way leaves the file as it was and is tried again at the next start, as in point 2.
+   - Setup and `yoyo doctor` stop treating the file as storage. Doctor checks the services files alone, and names a `slack.env` that still assigns a token as a warning: a token in a file every session can read, to be moved at the next start. Setup stops offering the file.
+   - The setup guide drops the launcher that sources the environment file; the launcher that reads the files in the services folder stays as the way to start the sink from a terminal.
+   This is build piece 4.
 
 ## Why
 
 An entry made by `security add-generic-password` with no list of allowed programs can be read by the `security` program itself, without asking anyone. Any process running as the operator can run that program, and the developer run showed that a session reaches the keychain. So the safe reading is that a session can read these passwords now, and the safe course is to stop keeping them where it can. Trying it first would mean a run reading the operator's real Slack token to prove the point.
 
-The services folder is the one place every session is already denied, by a rule each adapter writes and no configuration removes. Keeping every secret there puts them behind the boundary the harness already maintains, rather than a second one.
+The services folder is the one place every session is already denied, by a rule each adapter writes and no configuration removes. Keeping every secret there puts them behind the boundary the harness already maintains, rather than a second one. The same reasoning decides point 5: the harness's own sink never reads `slack.env`, so moving the tokens out of it costs only the operator's second way of starting the sink by hand, which the launcher reading the files in the services folder already gives them.
 
 ## Alternatives rejected
 
@@ -80,6 +96,8 @@ The services folder is the one place every session is already denied, by a rule 
 - **A separate keychain file with its own password.** Its password would have to be kept somewhere a session cannot read, which is the services folder, so it adds a step and no protection.
 - **Testing `-w` on the real entries first.** It reads the operator's real secret into a session, which is what is being prevented.
 - **Counting 'No such file or directory' as a refusal.** It shows only that nothing was there.
+- **Denying sessions `slack.env` in the settings each adapter writes.** It would be a second denied path in every adapter, for every kind of session, including those given no tools, and its place depends on each operator's home. Every secret added later would ask for another. The invariant names one folder as the boundary so that a change adding a secret has one place to put it, and a second list is how one gets missed.
+- **Leaving `slack.env` as it is because the operator wrote it.** The harness's setup and doctor present it as where this project's tokens are kept, so it is a secret the harness keeps, and the session that could read it is the one the services folder keeps out.
 
 ## Build pieces
 
@@ -88,6 +106,7 @@ Each is bounded and verified on its own. Turning them into work items and their 
 1. **Secrets as files in the services folder.** The Slack sink, the dashboard and outside tool server credentials read their secrets from owner-only files under `services/`, and setup writes new ones there. Tests show each reader finds its secret in the file and that no code path writes a harness secret to the keychain.
 2. **Moving what is already in the keychain.** The move at start in point 2, safe to run again, with the `yoyo doctor` line. Tests use a fake keychain and show the entry is deleted only after the file reads back, and is left in place when writing the file fails.
 3. **The live check against things that exist.** Point 3, added to the harness's own sandbox checks (yoyodyne-ifd.435.32), recorded with the provider and the build.
+4. **Moving the Slack tokens out of `slack.env`.** Point 5: the move at start, safe to run again; setup and doctor reading the services files alone and naming a `slack.env` that still assigns a token; the guide's launcher line. The test that no launch carries a Slack token (`internal/backend/conformance/slacktokens_test.go`) puts the tokens in the services files rather than `slack.env`, and stops exempting any file under the home outside `services/`. Tests show the tokens are removed from the file only after both services files read back, that other lines and the file's mode are kept, that a disagreeing services file stops the move with nothing removed, and that a failed write leaves the file as it was. Expected at about 450 to 550 changed lines, code, tests and the guide together, inside this project's work item range.
 
 ## What a reviewer can check
 
@@ -95,7 +114,8 @@ Each is bounded and verified on its own. Turning them into work items and their 
 - A keychain entry is deleted only after its file has been read back.
 - The live check makes the socket, file and keychain entry it tests, holding no secret, and removes them afterwards.
 - The live check counts a missing path, or any answer from the keychain entry, as a failure.
+- No code path treats `~/.config/yoyo/<product>/slack.env` as storage except the move at start, and a token is removed from it only after both services files read back.
 
 ## Follow-on
 
-Once piece 1 lands, the invariant on harness services is widened to cover every secret the harness keeps, not only those that open its own services, and the designs for tools through the harness and for the dashboard stop offering the keychain.
+Once piece 1 lands, the invariant on harness services is widened to cover every secret the harness keeps, not only those that open its own services, and the designs for tools through the harness and for the dashboard stop offering the keychain. That widening is recorded. Once piece 4 lands, `slack.env` is gone from what the Slack setup guide offers, and this decision's built state is revised from what the code then does.
