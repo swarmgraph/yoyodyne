@@ -34,22 +34,23 @@ covers:
     - internal/orchestrator/docketredispatch.go
     - internal/orchestrator/docketsupersededruns.go
     - internal/orchestrator/forgewait.go
-checked_at: 0f8eb2f39ea5a75281fc44ceeb4cc092ed9df1e9
+    - internal/orchestrator/leasewait.go
+checked_at: 56cdf07802d8c630af06b09e0b3227525e6460a1
 built: partly built
 parent: stopped-runs
 status: active
-revision: 10
+revision: 11
 changed:
     action: amended
     by: architect
-    at: 2026-12-21T22:36:07.574053Z
-    reason: 'Applies approved amendment 89e2e328 from the run for yoyodyne-ifd.428.99.5.1: what failed, in four parts, is recorded on every stop and compared by runstate.SameFailure; only the refusal of a third same act is left to build. The build pieces line and the section 4 definitions of the cause and the step follow in their own section revisions.'
+    at: 2026-12-26T05:12:03.998604Z
+    reason: 'yoyodyne-0i1dw: checked against main 0e6fbb50. Carries the approved change c5901fa3 (the thirty-minute AI provider window is built) and goes further: the fifteen-minute limit on waits while holding the promotion lease is built too, in leasewait.go, which this revision adds to covers. Rewritten shorter than before so the design gets smaller; the earlier write, document-7177.1, was turned back for going over the size limit.'
 approved:
     policy: approvals.designs
-    revision: 10
+    revision: 11
     by: harness
-    at: 2026-12-21T22:36:07.574053Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6551, for document-6551.1 under the automatic approval policy
+    at: 2026-12-26T05:12:03.998604Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7179, for document-7179.1 under the automatic approval policy
 ---
 # Stopped runs
 
@@ -74,33 +75,34 @@ Three designs this one applies are unchanged: [follow-ups](follow-ups.md), which
 
 ## What is built and what is not
 
-Read in the code at main 8c91dce61341, with the four parts of what failed added from the item that records them (yoyodyne-ifd.428.99.5.1).
+Read in the code at main 0e6fbb50.
 
 Built:
 
-- The stop on the run record with its cause from a closed list, and the three classes of cause, in `internal/runstate/stopcause.go` and `internal/runstate/stopclass.go`.
-- What failed, as four parts, on every stop the run store writes, in `internal/runstate/runstop.go`, and one function, `runstate.SameFailure`, that compares two stops on those four parts and nothing else. A stop written before the parts were recorded still loads and is the same failure as no other stop.
-- The hold on new work counts the harness's own failures, a dead process, a cancellation naming no origin, a publishing failure other than the forge's retries running out, and a cause it does not recognise. It leaves out every other cause outside the work.
-- A tracker write whose retries ran out, and catching up with the target branch whose retries ran out for a reason other than a conflict, are outside the work: they charge no repair attempt and the hold does not count them (yoyodyne-ifd.428.99.35). Piece 1 of the build pieces below is therefore built.
-- A stop whose reason the harness does not recognise charges no repair attempt (yoyodyne-ifd.428.99.28).
-- An approved change that conflicts with the target branch when it lands gets up to three attempts to bring it level, apart from its repair attempts (yoyodyne-ifd.429.298).
-- The waits out of dropped connections, with their closed list of phrases and the recovery series, in `internal/recovery`. A forge outage gives the promotion lease back before it waits.
-- The two reruns of a check stopped by its time limit, and the single rerun of a failure confined to untouched tests on the same candidate commit.
+- The stop on the run record, its cause from a closed list, and the three classes of cause (`internal/runstate/stopcause.go`, `stopclass.go`).
+- What failed, as four parts, on every stop (`internal/runstate/runstop.go`), compared by `runstate.SameFailure` on those parts alone. An older stop without them loads and matches no other stop (yoyodyne-ifd.428.99.5.1).
+- The hold on new work counts the harness's own failures, a dead process, a cancellation naming no origin, a publishing failure other than the forge's retries running out, and an unrecognised cause, and no other cause outside the work.
+- A tracker write or a catch up with the target branch whose retries ran out, other than for a conflict, charges no repair attempt and is not counted by the hold (yoyodyne-ifd.428.99.35), so build piece 1 is built.
+- An unrecognised stop reason charges no repair attempt (yoyodyne-ifd.428.99.28).
+- An approved change that conflicts when it lands gets up to three attempts to bring it level, apart from its repair attempts (yoyodyne-ifd.429.298).
+- The waits out of dropped connections, their closed list of phrases and the recovery series, in `internal/recovery`. A forge outage gives the promotion lease back before it waits.
+- The thirty-minute window for retries at the AI provider (`recovery.ProviderWindow`, `runstate.ProviderSeries`, the orchestrator's `recoverProvider`).
+- The fifteen-minute limit on waits taken while holding the promotion lease, counted across one promotion; a wait that would pass it gives the lease back and takes it again afterwards (`internal/orchestrator/leasewait.go`). Build piece 6 is therefore built.
+- The two reruns of a check stopped by its time limit, and the one rerun of a failure confined to untouched tests on the same candidate commit.
 - Raising an item's limit on attempts: five by the development manager, five more by the Lead Product Manager, none past ten.
-- The recovery tool, `run.recover`, for continue, finish the merge, wait on the item's dependencies, a hold, and release.
-- The harness carrying out a recorded repair or rerun itself.
+- The recovery tool, `run.recover`, for continue, finish the merge, wait on dependencies, a hold, and release; and the harness carrying out a recorded repair or rerun.
 
 Not built:
 
-- Nothing yet refuses a third use of the same act on the same failure; `runstate.SameFailure` is what that refusal will use.
-- The development manager's list is still kept in its two logs; it is not yet worked out from run records (slices 2 and 3 below).
-- Repair, rerun, giving the item back and asking the Lead Product Manager through `run.recover` are refused as not yet built; repair and rerun are carried out from a decision on the list instead.
-- The unresolved hold is still a recovery action; it is read as a wait that keeps the stop listed.
-- The harness continuing a run on its own while the development manager is unavailable, within the bounds of forward progress.
-- The provider boundary's window of thirty minutes: the shared window of two hours still applies.
-- The limit of fifteen minutes on waits taken while holding the promotion lease. The fifteen minutes in `internal/runstate/promotion.go` limits only the wait to get the lease.
-- Running failing tests on the base commit after a second failure. The stop cause for tests that also fail on the base exists, but nothing sets it.
+- Refusing a third use of the same act on the same failure; `runstate.SameFailure` is what it will use.
+- The development manager's list worked out from run records; it is still kept in two logs (slices 2 and 3).
+- Repair, rerun, giving the item back and asking the Lead Product Manager through `run.recover`; repair and rerun are carried out from a decision on the list instead.
+- The unresolved hold as a wait that keeps the stop listed; it is still a recovery action.
+- The harness continuing a run on its own while the development manager is unavailable, within forward progress.
+- Running failing tests on the base commit after a second failure; the cause exists, but nothing sets it.
 - The count across runs of tests that failed and then passed, and its dashboard entry.
+
+The list of build pieces below still names pieces 1 and 6 until that section is revised.
 
 ## 1. Rules across every step
 
