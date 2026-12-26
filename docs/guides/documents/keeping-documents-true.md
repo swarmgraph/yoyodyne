@@ -210,9 +210,25 @@ makes it untrue, naming the part, and the parts after it are not asked; any
 other part that cannot tell, or was not asked, makes it cannot tell. Each part
 counts as one check against the limits below, and a document whose parts the
 round's remaining checks cannot all cover is not begun. A document with one
-section over 64 KiB, one that needs more than four parts, or a change to its
-code since its last check over 32 KiB, is recorded as cannot tell and nothing
-is sent.
+section over 64 KiB, or one that needs more than four parts, is recorded as
+cannot tell and nothing is sent.
+
+A change to a document's code since its last check over 64 KiB is checked in
+parts the same way: it is cut between files into at most four parts of at most
+64 KiB each, and each part is one session, handed the document, or each part of
+it where the document is checked section by section, and told which part of
+the change it holds. The answers combine as a large document's parts do: one
+untrue makes the document untrue and the sessions after it are not started; any
+cannot tell makes it cannot tell; only every session finding it still true
+makes it still true. One file whose own change is over 64 KiB is shown whole as
+it stands at the round's commit, where that fits in 64 KiB; otherwise it is
+named as changed but too large to show, and the session holding it can answer
+at most cannot tell, whatever it says. No document makes more than 8 sessions,
+counting the document's parts times the change's parts. A document that would
+need more, or a change that needs more than four parts, is recorded as cannot
+tell with that reason, and nothing is sent. `yoyo document check` is not cut
+this way: it sends a change of at most 32 KiB in one session, and records a
+larger one as cannot tell with nothing sent.
 
 One round makes at most 48 checks against the code; the documents past that
 stay behind and come first in the next round. A round makes no check once less

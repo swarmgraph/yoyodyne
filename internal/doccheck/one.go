@@ -91,12 +91,12 @@ func (c Checker) CheckOne(ctx context.Context, id string) (Check, error) {
 	if tooLarge != "" {
 		return cannotTell(tooLarge)
 	}
-	change, err := evidence(ctx, c.Git, head, standing, MaxChangeBytes)
+	change, err := evidence(ctx, c.Git, head, standing, MaxPersonChangeBytes)
 	if err != nil {
 		return Check{}, fmt.Errorf("read the code %s covers: %w", id, err)
 	}
-	if len(change) > MaxChangeBytes {
-		return cannotTell(fmt.Sprintf("the code it covers, or the change to it since its last check, is %d KiB, more than the %d KiB a quick check is sent, so nothing was sent", len(change)>>10, MaxChangeBytes>>10))
+	if len(change) > MaxPersonChangeBytes {
+		return cannotTell(fmt.Sprintf("the code it covers, or the change to it since its last check, is %d KiB, more than the %d KiB a quick check is sent, so nothing was sent", len(change)>>10, MaxPersonChangeBytes>>10))
 	}
 	// A person's check is one document, so it may take one call for each of
 	// its parts and no more.
