@@ -234,17 +234,19 @@ func TestTheScheduledPassStopsWhenTheBudgetDoesNotCoverTheNextDocument(t *testin
 		t.Fatalf("Run() with the budget spent = %+v, %v", result, err)
 	}
 
-	// $1.50 left covers one document at the least a document costs, a dollar;
-	// once the first cost $0.01 the $1.49 left still covers the second.
-	little := upkeepPass(t, repo, ask, documents, Budget{LimitUSD: 10, SpentUSD: 8.5})
+	// A check is held to no floor of a dollar, only to something being left
+	// that covers the document's last check: $0.015 left covers the first,
+	// and once it cost $0.01 the $0.005 left still covers the second, never
+	// checked before.
+	little := upkeepPass(t, repo, ask, documents, Budget{LimitUSD: 10, SpentUSD: 9.985})
 	result, err = little.Run(context.Background())
 	if err != nil || len(result.Settled) != 2 {
-		t.Fatalf("Run() with $1.50 left = %+v, %v", result, err)
+		t.Fatalf("Run() with $0.015 left = %+v, %v", result, err)
 	}
-	tight := upkeepPass(t, repo, &asker{reply: `{"answer": "still true", "why": "fine"}`}, documents, Budget{LimitUSD: 10, SpentUSD: 8.995})
+	tight := upkeepPass(t, repo, &asker{reply: `{"answer": "still true", "why": "fine"}`}, documents, Budget{LimitUSD: 10, SpentUSD: 9.995})
 	result, err = tight.Run(context.Background())
 	if err != nil || len(result.Settled) != 1 || result.Waiting != 1 {
-		t.Fatalf("Run() with $1.005 left = %+v, %v; want one settled and one waiting", result, err)
+		t.Fatalf("Run() with $0.005 left = %+v, %v; want one settled and one waiting", result, err)
 	}
 }
 

@@ -52,6 +52,10 @@ type DesignDocumentSources struct {
 	// UpkeepRoom reads how many places for waiting documents the architect's
 	// document upkeep conversation has free. Nil reads none.
 	UpkeepRoom func() (int, error)
+	// Rounds reads the lines the rounds of checks added to the record of
+	// document checks (doccheck.RoundRecord), for the line on checks missed.
+	// Nil reads none, and the reading has no such line.
+	Rounds func() ([]doccheck.RoundRecord, error)
 	// Tree asks for the document tree the Design Documents page draws: every
 	// document in it with its level and its size at the reading's commit.
 	// `yoyo status` leaves it off, since it shows none of it.
@@ -110,6 +114,11 @@ type DesignDocuments struct {
 	// read.
 	UpkeepFull    bool   `json:"upkeep_full,omitempty"`
 	UpkeepProblem string `json:"upkeep_problem,omitempty"`
+	// MissedChecks is what the rounds of checks missed (doccheck.MissedChecks),
+	// nil where the rounds were not asked for or could not be read, which
+	// MissedChecksProblem then says.
+	MissedChecks        *doccheck.MissedChecks `json:"missed_checks,omitempty"`
+	MissedChecksProblem string                 `json:"missed_checks_problem,omitempty"`
 	// Tree is every document in the document tree, for the page's tree, and
 	// Overview the id at its top, empty where none is recorded. Both are empty
 	// where the tree was not asked for.
@@ -338,6 +347,18 @@ func ReadDesignDocuments(ctx context.Context, sources DesignDocumentSources) (De
 			reading.UpkeepFull = free <= 0
 		}
 	}
+	if sources.Rounds != nil {
+		if rounds, err := sources.Rounds(); err != nil {
+			reading.MissedChecksProblem = "the rounds of document checks could not be read: " + err.Error()
+		} else {
+			nextWeek := time.Time{}
+			if reading.Budget != nil {
+				nextWeek = reading.Budget.NextWeek
+			}
+			missed := doccheck.MissedChecksOf(standings, rounds, reading.ObservedAt, nextWeek)
+			reading.MissedChecks = &missed
+		}
+	}
 	if oldest, found := doccoverage.Oldest(standings); found {
 		for _, document := range reading.Documents {
 			if document.ID == oldest.Document.ID {
@@ -399,16 +420,28 @@ func (d DesignDocuments) BudgetLine() string {
 	return d.Budget.Line()
 }
 
+// MissedChecksLine is the line on checks missed for `yoyo status`
+// (doccheck.MissedChecks.Line), empty where the rounds were not asked for.
+func (d DesignDocuments) MissedChecksLine() string {
+	switch {
+	case d.MissedChecksProblem != "":
+		return d.MissedChecksProblem
+	case d.MissedChecks == nil:
+		return ""
+	}
+	return d.MissedChecks.Line()
+}
+
 // UpkeepLine says, for `yoyo status`, that the architect's document upkeep
 // conversation has every place for a waiting document taken, so the
-// scheduled pass stops for the day and the documents due stay listed. It is
-// empty otherwise.
+// scheduled pass writes no revision but still checks, and the documents due
+// stay listed. It is empty otherwise.
 func (d DesignDocuments) UpkeepLine() string {
 	switch {
 	case d.UpkeepProblem != "":
 		return d.UpkeepProblem
 	case d.UpkeepFull:
-		return fmt.Sprintf("The architect's document upkeep conversation has all %d places for waiting documents taken, so the scheduled document pass writes no revision and stops for the day until one of them lands or is settled; %d document(s) due stay listed.", runstate.MaxPendingWrites, d.Due)
+		return fmt.Sprintf("The architect's document upkeep conversation has all %d places for waiting documents taken, so the scheduled document pass writes no revision until one of them lands or is settled; it still checks the documents that need review, and %d document(s) due stay listed.", runstate.MaxPendingWrites, d.Due)
 	}
 	return ""
 }

@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/doccheck"
 	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
 	"github.com/mason-bryant/yoyodyne/internal/maystart"
 )
@@ -234,5 +235,42 @@ func TestDocumentDueTellsAHeldDocumentCoveringNoCodeWhatReleasesIt(t *testing.T)
 	}
 	if got := stdout.String(); strings.Contains(got, "an epic covering its code") || !strings.Contains(got, "it covers no code") {
 		t.Fatalf("the JSON listing offers extending an epic to a document that covers no code:\n%s", got)
+	}
+}
+
+// yoyo document due closes with the line on checks missed, worked out from the
+// rounds of checks in the record, and the JSON listing carries the same.
+func TestDocumentDueSaysWhatTheRoundsOfChecksLeftOver(t *testing.T) {
+	t.Parallel()
+
+	configPath := writeConfig(t, withOwnProduct(validConfig, "missed-checks"))
+	project := filepath.Dir(configPath)
+	gitIn(t, project, "init", "-q", "-b", "main")
+	writeArtifact(t, project, "docs/designs/notes.md", artifactDocument("notes", "design", "How notes work", nil)+"\nProse.\n")
+	gitIn(t, project, "add", "-A")
+	gitIn(t, project, "commit", "-q", "-m", "design")
+
+	loaded, err := loadDocumentMap(configPath)
+	if err != nil {
+		t.Fatalf("loadDocumentMap() error = %v", err)
+	}
+	loaded.rounds = func() ([]doccheck.RoundRecord, error) {
+		return []doccheck.RoundRecord{{Commit: "abc", At: time.Now().Add(-time.Hour), Behind: 5, Checked: 3,
+			LeftOver: []doccheck.LeftOver{{Reason: doccheck.LeftRoundLimit, Documents: 2}}}}, nil
+	}
+	var stdout, stderr bytes.Buffer
+	if code := listDocumentsDue(context.Background(), loaded, maystart.Scope{}, "", false, &stdout, &stderr); code != 0 {
+		t.Fatalf("listDocumentsDue() = %d, stderr = %q", code, stderr.String())
+	}
+	want := "in the last 24 hours, 3 checks were made in 1 round, and 2 documents were left for a later round because a round reached its limit"
+	if said := stdout.String(); !strings.Contains(said, "document checks: ") || !strings.Contains(said, want) {
+		t.Fatalf("due does not say %q:\n%s", want, said)
+	}
+	stdout.Reset()
+	if code := listDocumentsDue(context.Background(), loaded, maystart.Scope{}, "", true, &stdout, &stderr); code != 0 {
+		t.Fatalf("listDocumentsDue(json) = %d, stderr = %q", code, stderr.String())
+	}
+	if got := stdout.String(); !strings.Contains(got, `"missed_checks_line"`) || !strings.Contains(got, `"rounds":1`) {
+		t.Fatalf("the JSON listing carries no line on checks missed:\n%s", got)
 	}
 }

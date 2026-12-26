@@ -115,24 +115,24 @@ func (c Checker) check(ctx context.Context, permit func(calls int) (budget.Permi
 		return Check{}, 0, false, err
 	}
 	check := Check{ID: id, DocumentID: document.ID, Path: document.Path, Commit: head}
-	cannotTell := func(reason string) (Check, int, bool, error) {
-		check.Answer, check.Reason, check.At = doccoverage.AnswerCannotTell, reason, c.now()
+	cannotTell := func(reason string, tooLarge bool) (Check, int, bool, error) {
+		check.Answer, check.Reason, check.At, check.tooLarge = doccoverage.AnswerCannotTell, reason, c.now(), tooLarge
 		return check, 0, false, nil
 	}
 	text, err := c.Git.Show(ctx, head, document.Path)
 	if err != nil {
-		return cannotTell(fmt.Sprintf("the document could not be read as %s holds it, so nothing was sent: %s", short(head), oneLine(err.Error())))
+		return cannotTell(fmt.Sprintf("the document could not be read as %s holds it, so nothing was sent: %s", short(head), oneLine(err.Error())), false)
 	}
 	parts, tooLarge := splitDocument(string(text), MaxDocumentBytes)
 	if tooLarge != "" {
-		return cannotTell(tooLarge)
+		return cannotTell(tooLarge, true)
 	}
 	change, err := c.Git.DiffBetween(ctx, from, head, document.Covers)
 	if err != nil {
 		return Check{}, 0, false, fmt.Errorf("read the change to the code %s covers from %s to %s: %w", document.ID, short(from), short(head), err)
 	}
 	if len(change) > MaxChangeBytes {
-		return cannotTell(fmt.Sprintf("the change to the code it covers since its last check is %d KiB, more than the %d KiB a quick check is sent, so nothing was sent", len(change)>>10, MaxChangeBytes>>10))
+		return cannotTell(fmt.Sprintf("the change to the code it covers since its last check is %d KiB, more than the %d KiB a quick check is sent, so nothing was sent", len(change)>>10, MaxChangeBytes>>10), true)
 	}
 	message := func(part documentPart) string { return prompt(document, from, head, part, change) }
 	got := askDocument(ctx, c.Asker, id, systemPrompt, parts, message, permit, "the check could not be made: ")

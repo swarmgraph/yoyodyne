@@ -585,6 +585,9 @@ func reportRunStatus(ctx context.Context, args []string, stdout, stderr io.Write
 		if line := documentsDue.UpkeepLine(); line != "" {
 			fmt.Fprintln(stdout, line)
 		}
+		if line := documentsDue.MissedChecksLine(); line != "" {
+			fmt.Fprintln(stdout, line)
+		}
 		fmt.Fprintln(stdout)
 	}
 	printWatch(stdout, watched)
@@ -642,6 +645,8 @@ func statusDocumentsDue(ctx context.Context, configPath string) (*readmodel.Desi
 		DocumentHomes: loaded.homes,
 		Budget:        loaded.budget,
 		UpkeepRoom:    loaded.upkeepRoom,
+		// The line on checks missed reads the rounds of checks.
+		Rounds: loaded.rounds,
 		// While epic mode is on the line says how many documents due are held
 		// until it ends, by the open epics `yoyo document due` reads.
 		Scope: documentDueScope(loaded.configPath),

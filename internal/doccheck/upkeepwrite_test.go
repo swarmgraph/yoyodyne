@@ -3,6 +3,7 @@ package doccheck
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -110,8 +111,8 @@ func TestADocumentAlreadyFoundUntrueGoesStraightToAWritingTurn(t *testing.T) {
 }
 
 // With every place for a waiting document in the upkeep conversation taken,
-// the pass stops for the day, writes nothing, and the documents stay due.
-func TestThePassStopsForTheDayWhenTheUpkeepConversationIsFull(t *testing.T) {
+// the pass writes nothing, and a document already found untrue stays due.
+func TestThePassWritesNothingWhenTheUpkeepConversationIsFull(t *testing.T) {
 	t.Parallel()
 
 	repo, _, head, documents := untrueQueue(t)
@@ -326,5 +327,118 @@ func TestAContradictedDocumentGoesStraightToAWritingTurnWithBothPassages(t *test
 	again, err := pass.Run(context.Background())
 	if err != nil || len(write.asked) != 1 || again.Waiting != 0 {
 		t.Fatalf("second pass = %+v, %v; wrote %d; want the waiting revision left alone", again, err, len(write.asked))
+	}
+}
+
+// manyBehind is a repository with count documents, each behind the code it
+// covers, named d00, d01 and so on.
+func manyBehind(t *testing.T, count int) (repository, string, []doccoverage.Document) {
+	t.Helper()
+	repo := newRepository(t)
+	first, second := map[string]string{}, map[string]string{}
+	for index := 0; index < count; index++ {
+		name := fmt.Sprintf("d%02d", index)
+		first["internal/"+name+"/code.go"] = "one\n"
+		first["docs/designs/"+name+".md"] = "# " + name + "\n"
+		second["internal/"+name+"/code.go"] = "two\n"
+	}
+	base := repo.commit(first)
+	head := repo.commit(second)
+	documents := make([]doccoverage.Document, 0, count)
+	for index := 0; index < count; index++ {
+		name := fmt.Sprintf("d%02d", index)
+		documents = append(documents, doccoverage.Document{ID: name, Title: name, Path: "docs/designs/" + name + ".md", Covers: []string{"internal/" + name}, CheckedAt: base})
+	}
+	return repo, head, documents
+}
+
+// With no place left in the upkeep conversation the pass still checks the
+// documents that need review and records their answers. A document it finds
+// untrue stays at needs update for the next pass, and one already found
+// untrue waits without a turn.
+func TestThePassGoesOnCheckingWhenItsWritingPlacesAreFull(t *testing.T) {
+	t.Parallel()
+
+	repo, head, documents := manyBehind(t, 3)
+	ask := &asker{reply: `{"answer": "untrue", "why": "It says one; the code says two."}`}
+	pass := upkeepPass(t, repo, ask, documents, Budget{Unlimited: true})
+	write := &writer{free: 0, answer: wroteRevision()}
+	pass.Writer = write
+	// d00 is already found untrue at head, with nothing changed since, so it
+	// would go straight to a writing turn.
+	if err := pass.Record.Append(Check{ID: "document-check-1", DocumentID: "d00", Path: "docs/designs/d00.md", Commit: head, At: at.Add(-time.Hour), Answer: doccoverage.AnswerUntrue, Reason: "order changed"}); err != nil {
+		t.Fatal(err)
+	}
+
+	result, err := pass.Run(context.Background())
+	if err != nil {
+		t.Fatalf("Run() error = %v", err)
+	}
+	if !result.Full || len(write.asked) != 0 || len(result.Written) != 0 {
+		t.Fatalf("result = %+v, wrote %d; want no writing turn with every place taken", result, len(write.asked))
+	}
+	if len(ask.asked) != 2 || len(result.Settled) != 2 || result.Waiting != 3 {
+		t.Fatalf("asked %d, result %+v; want d01 and d02 checked and all three left due", len(ask.asked), result)
+	}
+	latest, err := pass.Record.Latest()
+	if err != nil {
+		t.Fatal(err)
+	}
+	standings, err := doccoverage.Stand(context.Background(), repo.reader(), documents, head, latest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, standing := range standings {
+		if standing.State != doccoverage.StateNeedsUpdate || latest[standing.Document.ID].Commit != head {
+			t.Fatalf("%s stands %+v, latest %+v; want it at needs update, checked at head", standing.Document.ID, standing, latest[standing.Document.ID])
+		}
+	}
+}
+
+// The pass makes at most MaxChecksPerPass calls for checks, whatever the
+// budget leaves, and leaves the rest due; the checks take nothing from its
+// writing turns.
+func TestThePassHoldsItsChecksToTheirOwnBound(t *testing.T) {
+	t.Parallel()
+
+	repo, _, documents := manyBehind(t, MaxChecksPerPass+5)
+	ask := &asker{reply: `{"answer": "still true", "why": "fine"}`}
+	pass := upkeepPass(t, repo, ask, documents, Budget{Unlimited: true})
+	result, err := pass.Run(context.Background())
+	if err != nil {
+		t.Fatalf("Run() error = %v", err)
+	}
+	if len(ask.asked) != MaxChecksPerPass || len(result.Settled) != MaxChecksPerPass || result.Waiting != 5 || !result.ChecksBounded || result.TurnsBounded {
+		t.Fatalf("asked %d, settled %d, waiting %d, bounded %v/%v; want %d checks and 5 left", len(ask.asked), len(result.Settled), result.Waiting, result.ChecksBounded, result.TurnsBounded, MaxChecksPerPass)
+	}
+}
+
+// The pass takes at most MaxDocumentsPerPass writing turns, and a check made
+// in the same pass does not count against them.
+func TestThePassHoldsItsWritingTurnsToTheirOwnBound(t *testing.T) {
+	t.Parallel()
+
+	count := MaxDocumentsPerPass + 5
+	repo, head, documents := manyBehind(t, count+1)
+	ask := &asker{reply: `{"answer": "still true", "why": "fine"}`}
+	pass := upkeepPass(t, repo, ask, documents, Budget{Unlimited: true})
+	write := &writer{free: count + 1, answer: wroteRevision()}
+	pass.Writer = write
+	// Every document but the last is already found untrue at head, so it goes
+	// straight to a writing turn; the last needs a check.
+	for _, document := range documents[:count] {
+		if err := pass.Record.Append(Check{ID: "document-check-" + document.ID, DocumentID: document.ID, Path: document.Path, Commit: head, At: at.Add(-time.Hour), Answer: doccoverage.AnswerUntrue, Reason: "changed"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	result, err := pass.Run(context.Background())
+	if err != nil {
+		t.Fatalf("Run() error = %v", err)
+	}
+	if len(write.asked) != MaxDocumentsPerPass || result.Waiting != 5 || !result.TurnsBounded || result.ChecksBounded {
+		t.Fatalf("wrote %d, waiting %d, bounded %v/%v; want %d turns and 5 left", len(write.asked), result.Waiting, result.TurnsBounded, result.ChecksBounded, MaxDocumentsPerPass)
+	}
+	if len(ask.asked) != 1 || len(result.Settled) != 1 {
+		t.Fatalf("asked %d, settled %d; want the last document checked after the writing turns ran out", len(ask.asked), len(result.Settled))
 	}
 }

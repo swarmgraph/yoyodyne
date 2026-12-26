@@ -41,7 +41,9 @@ const (
 // questions about contradictions for the documents that landing changed,
 // within MaxContradictionsPerLanding calls each. Then it checks the documents
 // behind the code at head (behindAt) in order, within MaxChecksPerRound calls,
-// and returns every line it recorded.
+// and returns every line it recorded. A round that finishes adds one more line
+// saying what it checked and left over (roundline.go); one that fails or is
+// ended by ctx adds none, and the next round takes its documents.
 func (c Checker) CheckRound(ctx context.Context, head string, landings []string) ([]Check, error) {
 	documents, _, err := c.Documents()
 	if err != nil {
@@ -77,15 +79,24 @@ func (c Checker) CheckRound(ctx context.Context, head string, landings []string)
 		return recorded, err
 	}
 	calls := 0
+	round := RoundRecord{Commit: head}
+	left := map[LeftReason]int{}
 	for _, each := range behind {
-		if calls >= MaxChecksPerRound {
-			break
-		}
 		if !may(each.Document) {
 			continue
 		}
+		round.Behind++
+		if calls >= MaxChecksPerRound {
+			left[LeftRoundLimit]++
+			continue
+		}
 		if week != nil && week.Reserved() {
-			break
+			if week.Spent() {
+				left[LeftBudget]++
+			} else {
+				left[LeftReserve]++
+			}
+			continue
 		}
 		permit := func(more int) (budget.Permission, bool) {
 			decision := budget.Decide(budget.Spent{Turns: calls + more}, budget.Limits{Turns: MaxChecksPerRound})
@@ -98,6 +109,7 @@ func (c Checker) CheckRound(ctx context.Context, head string, landings []string)
 		if noRoom {
 			// A document checked in parts is not begun where the round cannot
 			// finish it; one after it that needs fewer calls may still fit.
+			left[LeftRoundLimit]++
 			continue
 		}
 		if made > 0 {
@@ -110,6 +122,23 @@ func (c Checker) CheckRound(ctx context.Context, head string, landings []string)
 			return recorded, err
 		}
 		recorded = append(recorded, check)
+		if check.tooLarge {
+			left[LeftTooLarge]++
+		} else {
+			round.Checked++
+		}
+	}
+	if ctx.Err() != nil {
+		return recorded, ctx.Err()
+	}
+	for _, reason := range LeftReasons() {
+		if left[reason] > 0 {
+			round.LeftOver = append(round.LeftOver, LeftOver{Reason: reason, Documents: left[reason]})
+		}
+	}
+	round.At = c.now()
+	if err := c.Record.AppendRound(round); err != nil {
+		return recorded, fmt.Errorf("record the round of checks at %s: %w", short(head), err)
 	}
 	return recorded, nil
 }

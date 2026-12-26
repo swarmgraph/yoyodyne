@@ -135,6 +135,14 @@ func (b Budget) Covers(last float64) bool {
 	return b.Unlimited || b.Left() >= math.Max(last, MinimumDocumentCost)
 }
 
+// CoversCheck says what is left covers one more check against the code of a
+// document whose last check cost last. A check runs on the lightest model and
+// costs far less than a writing turn, so it is held to no floor of its own:
+// only to something being left, and to that last cost.
+func (b Budget) CoversCheck(last float64) bool {
+	return b.Unlimited || b.Left() > 0 && b.Left() >= last
+}
+
 // Add counts a call just made against the week, so a pass that made several
 // does not wait for the spend log to be read again to see them.
 func (b *Budget) Add(costUSD float64, known bool) {
