@@ -324,6 +324,19 @@ network to each profile's name. Against the same files it checks that a name
 without the random ending is widened, so the check cannot pass on files the CLI
 never read. It skips where Codex is not installed.
 
+Every Codex test that starts the installed CLI — this one, the test that the CLI
+takes each option where the adapter passes it
+(`TestTheInstalledCLIKeepsTheCommandContract`), the test that a developer's
+turn starts no MCP server (`TestTheInstalledCLIStartsNoMCPServerForADeveloper`),
+and the native-resume regression below — runs only in `make codex-resume`.
+Each skips unless `YOYODYNE_CODEX_INSTALLED_CLI=1`, which only that target sets,
+so `make test` never starts a real Codex, wherever it runs and whatever is on
+the search path. Even a turn that asks no model opens a session that tries to
+reach OpenAI's servers, which a test suite must not do: it can spend money, and
+it fails or skips wherever the network is closed. `TestMakeTestStartsNoRealCodexCLI`
+puts a Codex that records being started on the search path and checks that none
+of them starts it.
+
 A path containing a double quote is quoted correctly in the profile, but the
 CLI's own macOS sandbox has failed to compile such a path into its Seatbelt
 profile (`sandbox-exec: unbound variable`). The adapter does not rename such a
@@ -353,11 +366,11 @@ retain the CLI's tool result in the failure. It uses no provider credentials or
 paid model calls:
 
 ```sh
-go test ./internal/backend/codex -run TestNativeResumeReplacesSavedDirectoryGrants -count=1
+YOYODYNE_CODEX_INSTALLED_CLI=1 go test ./internal/backend/codex -run TestNativeResumeReplacesSavedDirectoryGrants -count=1
 ```
 
-The regression runs by default when Codex is installed; an absent CLI skips
-it. Refusal to start the local server or execute the native sandbox fails the
+With that variable set, the regression runs when Codex is installed; an absent
+CLI skips it. Refusal to start the local server or execute the native sandbox fails the
 check. A host must permit loopback listening and native sandbox execution.
 An outer sandbox that refuses `sandbox-exec` with
 `sandbox_apply: Operation not permitted` cannot exercise the native policy.
@@ -370,10 +383,11 @@ listening port. The skip says which in plain words. Anywhere else — a person's
 terminal, continuous integration, the harness's own checks, a reviewer — the
 same refusal fails the test as it always did.
 
-The harness's checks hide the provider CLIs, so `make test` there skips the
-regression for want of Codex. `make codex-resume` is the check that runs it
-with the real Codex present, outside any developer run's sandbox, and records
-whether it passed. A skip never reads as a pass: where the test skips — Codex
+`make test` skips the regression without the variable, and the harness's
+checks hide the provider CLIs besides. `make codex-resume` is the check that
+runs it, with the other three tests above, with the real Codex present, outside
+any developer run's sandbox, and records whether it passed. A failure of any of
+the four fails the check; only the regression has to have passed. A skip never reads as a pass: where the test skips — Codex
 not installed, or a developer run — the target says the check
 [could not run](runs.md#a-check-that-could-not-run), giving the test's own reason, so
 it spends no repair attempt and the change goes on. Only a test that ran and

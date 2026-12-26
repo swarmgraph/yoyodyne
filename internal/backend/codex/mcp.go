@@ -40,7 +40,7 @@ import (
 //
 // Established against codex-cli 0.166.0-alpha.5.1 without a provider call;
 // TestTheInstalledCLIStartsNoMCPServerForADeveloper asks the installed CLI the
-// same thing on every run where Codex is installed.
+// same thing in `make codex-resume`, where Codex is installed.
 
 // mcpListTimeout bounds the listing. It reads configuration and nothing else,
 // and answers in well under a second.

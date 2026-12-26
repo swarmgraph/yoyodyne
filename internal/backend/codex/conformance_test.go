@@ -213,16 +213,13 @@ func TestTheCommandContractCheckRefusesAnOptionOnALevelThatDoesNotListIt(t *test
 
 // The same check against the Codex installed on the machine running it, where
 // there is one, because the recorded help is one version's and the installed
-// CLI is the one a run will actually meet. Asking for help makes no provider
-// call and needs no account, so it is gated on the CLI being installed rather
-// than on opting in, and skips where it is not.
+// CLI is the one a run will actually meet. It starts the real CLI, so it runs
+// only in `make codex-resume` (installedCodex), and skips where Codex is not
+// installed.
 func TestTheInstalledCLIKeepsTheCommandContract(t *testing.T) {
 	t.Parallel()
 
-	binary, err := exec.LookPath("codex")
-	if err != nil {
-		t.Skipf("Codex is not installed, so what it accepts cannot be asked here; the recorded help is checked instead: %v", err)
-	}
+	binary := installedCodex(t, "Codex is not installed, so what it accepts cannot be asked here; the recorded help is checked instead")
 	contract := make(commandContract)
 	for level, words := range map[string][]string{"exec": {"exec"}, "exec resume": {"exec", "resume"}} {
 		// Standard output alone, because the CLI may warn on standard error about

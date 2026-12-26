@@ -208,7 +208,8 @@ func (r *listingRunner) Run(ctx context.Context, command execution.Command, obse
 // reaching a provider. The control asks the same with the adapter's MCP setting
 // taken off, and has to see both servers start: without that the check would
 // pass on servers the CLI never read. The worktree's server has a dot in its
-// name, which a dotted `--config` path cannot reach. It skips where Codex is
+// name, which a dotted `--config` path cannot reach. It starts the real CLI, so
+// it runs only in `make codex-resume` (installedCodex); it skips where Codex is
 // not installed, and where the control starts no server at all.
 //
 // The test reads what started only once the CLI has exited, and the CLI exits
@@ -225,10 +226,7 @@ func (r *listingRunner) Run(ctx context.Context, command execution.Command, obse
 func TestTheInstalledCLIStartsNoMCPServerForADeveloper(t *testing.T) {
 	t.Parallel()
 
-	binary, err := exec.LookPath("codex")
-	if err != nil {
-		t.Skipf("Codex is not installed, so what it would start cannot be asked here: %v", err)
-	}
+	binary := installedCodex(t, "Codex is not installed, so what it would start cannot be asked here")
 	for _, session := range []string{"", "session-one"} {
 		t.Run("session "+session, func(t *testing.T) {
 			t.Parallel()

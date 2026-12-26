@@ -560,11 +560,18 @@ adoption: getting-started
 validate-machine-home:
 	scripts/validate-machine-home.sh
 
-# The Codex native-resume test, run where it can run and required to have run.
-# It launches the real Codex, so the harness's checks -- which hide the
-# provider CLIs from every other check -- run it only as the path check
+# The Codex native-resume test, run where it can run and required to have run,
+# with the other tests that start the installed Codex CLI. Each of them skips
+# unless YOYODYNE_CODEX_INSTALLED_CLI=1, which only this target sets, so
+# `make test` never starts a real Codex; installedCLITests in
+# internal/backend/codex/installedcli_test.go lists them, and the -run pattern
+# below names the same four. The harness's checks -- which hide the provider
+# CLIs from every other check -- run this only as the path check
 # .yoyodyne/config.yaml names with `needs_provider_clis: true`, for a change
-# touching a path scripts/codex-resume.paths lists. The test skips where Codex
+# touching a path scripts/codex-resume.paths lists. A failure of any of the
+# four fails it; only the native-resume test has to have passed, because the
+# other three skip on their own where the CLI cannot show what they ask. The
+# native-resume test skips where Codex
 # is not installed, and inside a developer run, whose sandbox will not let Codex
 # apply its own. A skip checked nothing, so it never reads as a pass: this
 # target exits non-zero with the line that tells the harness the check could
@@ -572,7 +579,7 @@ validate-machine-home:
 # a test that ran and failed is a failure. docs/guides/configuration/runs.md says
 # where the test runs.
 codex-resume: cachecheck
-	@result=$$($(GO) test -count=1 -v -run '^TestNativeResumeReplacesSavedDirectoryGrants$$' ./internal/backend/codex 2>&1); \
+	@result=$$(YOYODYNE_CODEX_INSTALLED_CLI=1 $(GO) test -count=1 -v -run '^(TestNativeResumeReplacesSavedDirectoryGrants|TestTheInstalledCLIKeepsTheCommandContract|TestTheInstalledCLIResolvesEachProfileAsDeclared|TestTheInstalledCLIStartsNoMCPServerForADeveloper)$$' ./internal/backend/codex 2>&1); \
 	tested=$$?; \
 	printf '%s\n' "$$result"; \
 	if [ $$tested -ne 0 ]; then exit $$tested; fi; \

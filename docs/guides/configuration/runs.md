@@ -578,7 +578,8 @@ over, because the checks stage has no declaration to skip it on, and the record 
 A path check runs with the provider CLIs hidden from its search path, like
 every other check, unless it sets `needs_provider_clis: true`. That is for a
 check whose whole point is how the harness drives a real provider CLI, such as
-`make codex-resume`, the Codex native-resume test
+`make codex-resume`, the Codex native-resume test and the other Codex tests
+that start the real CLI
 ([where it runs](check-environment.md#the-environment-a-check-runs-in)); it lifts the hiding for that check
 alone, and gives no agent anything.
 
