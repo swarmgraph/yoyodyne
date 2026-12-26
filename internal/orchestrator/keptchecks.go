@@ -300,9 +300,9 @@ func renderKeptChecksNotes(runID, opening string, kept, again []string, why, bef
 		var cut, couldNot, unstarted []string
 		for _, command := range again {
 			switch {
-			case oneline.Fold(command, 512) == stopped.CutShort:
+			case oneline.Fold(command, stoppedCheckCommandBytes) == stopped.CutShort:
 				cut = append(cut, command)
-			case slices.Contains(stopped.CouldNotRun, oneline.Fold(command, 512)):
+			case slices.Contains(stopped.CouldNotRun, oneline.Fold(command, stoppedCheckCommandBytes)):
 				couldNot = append(couldNot, command)
 			default:
 				unstarted = append(unstarted, command)

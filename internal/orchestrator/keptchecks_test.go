@@ -12,6 +12,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/backend"
 	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/oneline"
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator/orchestratortest"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
@@ -19,6 +20,12 @@ import (
 // keptChecksFixture is three checks that each count their runs in a file
 // outside the worktree. The second says when it is running and then runs until
 // the restart stops it, unless it has been released.
+//
+// The second check's command is always longer than the stop's record keeps of
+// a command (stoppedCheckCommandBytes), whatever the temporary folder its
+// paths are in, so every run of these tests compares the configured check with
+// the record the same way. Its length once depended on that folder: a long one
+// pushed it past the limit and a short one did not.
 type keptChecksFixture struct {
 	dir      string
 	commands []string
@@ -30,9 +37,15 @@ func newKeptChecksFixture(t *testing.T) keptChecksFixture {
 	at := func(name string) string { return "'" + filepath.Join(dir, name) + "'" }
 	return keptChecksFixture{dir: dir, commands: []string{
 		"printf x >> " + at("first"),
-		"printf x >> " + at("second") + " && touch " + at("running") + " && { [ -f " + at("release") + " ] || sleep 60; }",
+		"printf x >> " + at("second") + " && touch " + at("running") + " && { [ -f " + at("release") + " ] || sleep 60; } # " + strings.Repeat("x", stoppedCheckCommandBytes),
 		"printf x >> " + at("third"),
 	}}
+}
+
+// stopped is a configured check as the record of a stop at the run's checks
+// names it.
+func (f keptChecksFixture) stopped(index int) string {
+	return oneline.Fold(f.commands[index], stoppedCheckCommandBytes)
 }
 
 func (f keptChecksFixture) runs(t *testing.T, name string) int {
@@ -103,7 +116,7 @@ func TestARunPickedUpAfterARestartAtItsChecksRunsOnlyTheChecksThatHadNotPassed(t
 	if stopped.KeptChecks == nil || len(stopped.KeptChecks.Checks) != 1 || stopped.KeptChecks.Checks[0].Command != fixture.commands[0] {
 		t.Fatalf("kept checks at the stop = %#v, want only the first check, which had passed", stopped.KeptChecks)
 	}
-	if got := stopped.RedeployStop.Checks; got == nil || got.CutShort != fixture.commands[1] || got.WaitedFor != "" {
+	if got := stopped.RedeployStop.Checks; got == nil || got.CutShort != fixture.stopped(1) || got.WaitedFor != "" {
 		t.Fatalf("the stop's checks = %#v, want the second check recorded as cut short", got)
 	}
 
@@ -139,7 +152,7 @@ func TestARunPickedUpAfterARestartAtItsChecksRunsOnlyTheChecksThatHadNotPassed(t
 	}
 	for _, want := range []string{
 		"Kept their results, because they had already passed on this same change before the restart: " + fixture.commands[0] + ".",
-		fixture.commands[1] + " was still running when the run was stopped, so it runs again from its start",
+		fixture.stopped(1) + " was still running when the run was stopped, so it runs again from its start",
 		"Running again from its start, because it was still running when the run was stopped: " + fixture.commands[1] + ".",
 		"Not started before the restart, so running now for the first time on this change: " + fixture.commands[2] + ".",
 		"kept from before the restart onto a new build, not run again",
