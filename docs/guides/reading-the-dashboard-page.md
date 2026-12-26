@@ -26,22 +26,22 @@ covers:
     - internal/dashboard/fixtureserver
     - internal/dashboard/testdata/render.js
     - internal/readmodel/decisions.go
-checked_at: d71bcbd4395fa9214a5753fc5345a49739afc1c7
+checked_at: 175fc56fe42f69cd84cb709e0cc170ec8a6bac5d
 built: built
 parent: dashboard
 status: active
-revision: 3
+revision: 4
 changed:
     action: amended
     by: architect
-    at: 2026-12-16T14:46:25.068957Z
-    reason: 'Merging the designs into one per subject (yoyodyne-lssw.3): the dashboard page design pass was merged into the single dashboard design, so this section''s link now points at that design''s ''The sections, in order'', which lists the same thirteen sections in the same order. ''whose move'' is reworded twice as ''who has to act on it'', and ''usage window'' twice as the provider''s usage limit, which the terms list does not define. Nothing else in the section changes.'
+    at: 2026-12-26T04:36:38.351474Z
+    reason: The guide said the dashboard binds 127.0.0.1 and nothing else. The code (internal/dashboard/server.go LoopbackBind, internal/cli/dashboard.go) accepts any configured loopback bind address and refuses a non-loopback one, naming the default. Only that sentence changes.
 approved:
     policy: approvals.designs
-    revision: 3
+    revision: 4
     by: harness
-    at: 2026-12-16T14:46:25.068957Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6291, for document-6291.1 under the automatic approval policy
+    at: 2026-12-26T04:36:38.351474Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 63, for document-63.1 under the automatic approval policy
 ---
 # Reading the dashboard page: what each section shows
 
@@ -854,8 +854,10 @@ plane, and work is still directed from the conversation and the commands above.
 
 **What it will not do** is the part worth reading before leaving it running:
 
-- **It answers only on this machine.** It binds `127.0.0.1` and nothing else,
-  so nothing off the machine can reach it, and being on the machine is not
+- **It answers only on this machine.** It listens only on a loopback address,
+  `127.0.0.1` unless the configuration names another; a bind address that is
+  not loopback is refused, naming the default to use instead. Nothing off the
+  machine can reach it, and being on the machine is not
   enough on its own: every request for the read model has to carry the token.
   What is served without one is the page shell, the backlog page's shell at
   `/backlog`, and their own scripts and stylesheet, the chart library
