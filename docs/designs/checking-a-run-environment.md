@@ -10,26 +10,28 @@ covers:
     - internal/orchestrator/environmenttests.go
     - internal/config/environments.go
     - internal/runstate/environment.go
-checked_at: 8e6d9b569e743256fc37bff4fe0670df180317c5
-built: partly built
+    - internal/checks/developerrestrictions.go
+    - internal/checks/environment.go
+checked_at: 84865505f09c1cabee30b4e368d012acbbc7c3c9
+built: built
 parent: developer-runs
 status: active
-revision: 5
+revision: 6
 changed:
     action: amended
     by: architect
-    at: 2026-12-06T20:09:22.304176Z
-    reason: 'Approves the developer''s proposal from yoyodyne-nmcq: section 6 spoke only of the submitted head, which a run with no change does not have. It now says such a run''s environment tests run and are recorded on the commit it started from, as the code on main at 63e5cbd does, and the code list gains internal/runstate/environment.go, where that is decided.'
+    at: 2026-12-26T07:38:20.158874Z
+    reason: 'yoyodyne-wk3ma.3: brings the design up to date with the code at main 02fe4272. All five build pieces are built, so it is marked built. The code that applies the developer''s restrictions (internal/checks/developerrestrictions.go and internal/checks/environment.go) is added to what it covers. Section 6 now says the reviewer waits for the environment tests and is also shown each check from before the developer''s turn with its last 12 lines, as yoyodyne-23gz built on December 24. No rule changes.'
 approved:
     policy: approvals.designs
-    revision: 5
+    revision: 6
     by: harness
-    at: 2026-12-08T02:17:35.410808Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5531, for document-5531.1 under the automatic approval policy
+    at: 2026-12-26T07:38:20.158874Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7218, for document-7218.1 under the automatic approval policy
 ---
 # Checking a run's environment before implementation starts
 
-Part of: developer-runs
+Part of: overview > developer-runs
 
 Serves the goal that Yoyodyne supports development in any language: verification is whatever commands the project declares, and no language, build system or test framework is built into the harness. It answers the item asking that the harness check, before implementation starts, that the environment a work item's criteria need is available to the run (yoyodyne-ifd.429.314).
 
@@ -162,12 +164,16 @@ A resumed or continued run runs the checks again before its next developer turn,
 
 ### 6. Each available environment's test is recorded against the commit it tested
 
-After the developer submits, and before review, the harness runs each passing environment's `test` on the commit under review, in the place section 3 gives it. Each result is recorded with the commit it ran on.
+After the developer submits, and before review, the harness runs each passing environment's `test` on the commit under review, in the place section 3 gives it. Each result is recorded with the commit it ran on. The reviewer does not start until those tests have finished.
 
 The commit under review is the one the harness made of the developer's change. Where the developer changed no file, so the harness made no commit, it is the commit the run started from, which the worktree still stands at. A run that changes nothing, such as an item whose work is only a passing check, therefore still has each environment's result recorded on the commit its reviewer judges. Only a run that records neither commit has none.
 
 - A failure goes back to the developer as a failed check, with the test's output, and spends one repair round, as any failed check does. For a `harness` environment this is the only way the developer learns the result.
-- The reviewer is given each environment's result on the commit under review, with where it ran, and the list of environments still to be checked. The reviewer judges the change on that evidence.
+- The reviewer is given, in this order:
+  - each environment's test result on the commit under review, with that commit, the command that ran, where it ran, and the end of its output;
+  - the list of environments still to be checked;
+  - each environment's check from before the developer's turn, with the last 12 lines it printed. A check that tries the environment more than once, such as a browser check opening two pages, shows there how each try ended. This comes last, so that where the reviewer's evidence is over its size limit, it is the part cut first.
+  The reviewer judges the change on that evidence.
 - A result on a commit other than the one that lands is never shown as evidence for the landed one, as [integration requires revision bound evidence](../decisions/invariants/integration-requires-revision-bound-evidence.md) already holds.
 
 Each run of `check` or `test` is given an empty folder of its own under the run's scratch space, as [developer run scratch outside Git](../decisions/developer-run-scratch-outside-git.md) places it, through `YOYODYNE_TEST_SCRATCH`. The folder is removed afterwards, so a test that changes state works on data that is thrown away.
