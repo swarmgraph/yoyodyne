@@ -230,9 +230,10 @@ func TestALandingLeftInFlightIsContinuedByALaterPass(t *testing.T) {
 	}
 }
 
-// While epic mode is on, the weekly landing moves only the headers of
-// documents inside an open epic, as the pass settles only those.
-func TestInEpicModeTheWeeklyLandingMovesOnlyHeadersInsideAnOpenEpic(t *testing.T) {
+// While epic mode is on, the weekly landing moves the header of every document
+// checked, inside an open epic or outside them: a moved header records a check
+// and changes nothing a document says.
+func TestInEpicModeTheWeeklyLandingMovesTheHeadersOfDocumentsOutsideTheEpicsToo(t *testing.T) {
 	t.Parallel()
 
 	repo, documents, _, second, record := headerFixture(t)
@@ -247,8 +248,8 @@ func TestInEpicModeTheWeeklyLandingMovesOnlyHeadersInsideAnOpenEpic(t *testing.T
 	if _, err := pass.Run(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if len(land.asked) != 1 || len(land.asked[0].Moves) != 1 || land.asked[0].Moves[0].DocumentID != "queue" {
-		t.Fatalf("landings = %+v, want only the queue's header moved", land.asked)
+	if len(land.asked) != 1 || len(land.asked[0].Moves) != 2 || land.asked[0].Moves[0].DocumentID != "queue" || land.asked[0].Moves[1].DocumentID != "slots" {
+		t.Fatalf("landings = %+v, want the queue's header, inside the epic, and the slots', outside it, moved", land.asked)
 	}
 }
 

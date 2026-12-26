@@ -137,9 +137,9 @@ writes a revision, and is described with the scheduled pass below):
   an epic, since no epic can touch code it does not have: it is released when
   you run `yoyo document update <name>`, or when its owner, writing it from
   their own conversation, names an open epic or a work item in one among what
-  it answers. A held document stays on the list and the scheduled pass does not
-  settle it until then; the list closes by counting how many can be worked now
-  and how many are held.
+  it answers. A held document stays on the list, and the scheduled pass still
+  checks it but does not revise it until then; the list closes by counting how
+  many can be worked now and how many are held.
 
 Each takes `--json`. For a project run by hand, with no supervisor making the
 checks, `yoyo document check <id>` makes the quick check of that one document
@@ -199,14 +199,11 @@ supervisor that restarts, as it does when it moves onto a new build, carries
 on from the last landing written down and checks the landings since, up to
 the same five, before it takes new ones. A supervisor starting with nothing
 written down starts from where the target branch stands, and checks nothing
-that landed before. While epic mode is on,
-a document is checked only where it is inside an open epic, by the same test a
-document written then is held to: it answers an open epic or a member of one,
-by the work item its latest revision's reason names first, or it covers code
-such a member touches. Which change landed does not matter. Where the open
-epics cannot be read, no document is checked. A document a landing
-was not checked against is simply behind the code, and listed as needs review;
-when epic mode ends, the checks it skipped are not made up all at once.
+that landed before. Every document covering a path the landing changed is
+checked whether or not epic mode is on, inside the open epics or outside them,
+and so is the question about contradictions below. Only where the record of
+the named epics cannot be read is no document checked. A document a landing
+was not checked against is simply behind the code, and listed as needs review.
 
 Each answer is added to the record of document checks, one line per check in
 `document-checks/` under the product's state folder; nothing in the repository
@@ -332,11 +329,17 @@ the architect's places or holds her ordinary conversation. When all eight are
 taken, the pass writes nothing more, stops for the day, and leaves the
 documents due listed; `yoyo status` says so under the documents due line.
 
-One pass checks or writes at most 20 documents. While epic mode is on it
-settles and writes only the documents due inside an open epic, judged as the
-quick check judges them; the rest stay on the list, and the supervisor's log
-says how many it left. Each turn it starts is told what keeps its document
-inside. If epic mode still refuses the revision that turn writes, the document
+One pass checks or writes at most 20 documents. It runs once a day whether or
+not epic mode is on, and checks every document due, inside the open epics or
+outside them. While epic mode is on it starts a writing turn only for a
+document inside an open epic, by the same test a document written then is held
+to: it answers an open epic or a member of one, by the work item its latest
+revision's reason names first, or it covers code such a member touches. A
+document outside that a check finds untrue stays at needs update with what the
+check found, and the supervisor's log says how many it left without a turn; it
+is rewritten once epic mode ends, once an epic covering its code is named or
+extended, or when you run `yoyo document update` for it. Each turn the pass
+starts is told what keeps its document inside. If epic mode still refuses the revision that turn writes, the document
 stays at needs update with the refusal recorded as what was found, gets no other
 turn until the code it covers changes, and the architect is sent one report at
 warning naming the document, the epic or member it was chosen for and the
@@ -414,8 +417,9 @@ comment saying why, before it is decided or retired
 nothing to move is recorded as such, so the landing is made at most once a
 week. A landing waiting for a free document landing records nothing and is
 tried again at the next day's pass, and a run left unfinished by a restart is
-continued, or ended, at the next pass. While epic mode is on it moves only the
-headers of documents inside an open epic, as the pass settles only those. It is
+continued, or ended, at the next pass. It moves the headers of documents
+inside the open epics and outside them alike, because a moved header records a
+check and changes nothing a document says. It is
 not made where the project keeps its documents in a companion intent
 repository, or where the project does not integrate automatically.
 

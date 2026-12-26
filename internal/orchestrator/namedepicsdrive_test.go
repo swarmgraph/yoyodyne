@@ -58,6 +58,7 @@ var drivenBy = map[maystart.Path][]drive{
 	maystart.WholeEpicCheck:   {driveWholeEpicCheck},
 	maystart.CommentJudgment:  {driveCommentJudgment},
 	maystart.DocumentCheck:    {driveDocumentCheck},
+	maystart.DocumentWriting:  {driveDocumentWriting},
 }
 
 // Every path on the closed list that asks is driven with an item outside the
@@ -104,6 +105,13 @@ func TestEveryPathOnTheClosedListStartsNothingOutsideTheNamedEpics(t *testing.T)
 					// any item outside the epics is.
 					if started == 0 {
 						t.Error("the configured query was not read with epic mode on")
+					}
+				case entry.Path == maystart.DocumentCheck:
+					// Every document is checked while epic mode is on, inside the
+					// open epics or outside them; only rewriting one outside is
+					// refused (docs/designs/documents-in-epic-mode.md).
+					if started == 0 {
+						t.Error("the document was not checked with epic mode on")
 					}
 				case started != 0:
 					t.Errorf("%d started outside the named epics", started)

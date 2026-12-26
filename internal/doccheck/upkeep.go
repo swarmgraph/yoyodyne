@@ -80,13 +80,14 @@ type UpkeepPass struct {
 	// Budget reads the week's budget for document upkeep; the pass spends
 	// nothing without it.
 	Budget func() (Budget, error)
-	// MayStart is asked of each document due before it is settled, as the
-	// quick check asks it: while epic mode is on, only a document inside an
-	// open epic is settled, and every other stays on the list. Nil asks
-	// nothing.
+	// MayStart is asked before the pass checks any document, and of each
+	// document before a writing turn is started on it. Every document due is
+	// checked, whether or not epic mode is on; while it is on, only a document
+	// inside an open epic is rewritten, and every other stays on the list with
+	// what its check found. Nil asks nothing.
 	MayStart func(maystart.Start) maystart.Decision
-	// Scope reads the open epics each document is judged against, as the quick
-	// check's does.
+	// Scope reads the open epics each writing turn is judged against, as a
+	// writing role's documents are judged.
 	Scope func(context.Context) (maystart.Scope, error)
 	Now   func() time.Time
 	// Headers lands the week's header moves (headers.go). Nil makes no
@@ -128,9 +129,12 @@ type PassResult struct {
 	// an earlier pass, with nothing it covers changed since. They stay on the
 	// list for the architect.
 	Left int
-	// Outside is how many documents due the pass left on the list because the
-	// decision on what may start refused them: while epic mode is on, those
-	// inside no open epic, which are listed and not settled.
+	// Outside is how many documents due the pass started no writing turn for
+	// because the decision on what may start refused it: while epic mode is
+	// on, those inside no open epic that were found untrue, by this pass or
+	// before it. Each stays on the list with what its check found. Where the
+	// decision refuses every check, which it does only where the record of
+	// named epics cannot be read, every document due is counted here.
 	Outside int
 	// Written are the writing turns the upkeep conversation took, and Full
 	// says the pass stopped because that conversation had no place left for a
@@ -265,23 +269,22 @@ func (p UpkeepPass) Run(ctx context.Context) (PassResult, error) {
 	if err != nil {
 		return result, err
 	}
-	// Which documents are inside the open epics is decided here, before any
-	// turn is started, by the test a write's refusal uses, so no check and no
-	// writing turn is spent on a document outside: it stays on the list as due.
+	// Every document due is checked, inside the open epics or outside them.
+	// Which may be rewritten is decided here, before any turn is started, by
+	// the test a write's refusal uses, so no writing turn is spent on a
+	// document outside: it stays on the list with what its check found.
+	mayCheckDocument := mayCheck(p.MayStart)
 	inside := insideOf(ctx, p.MayStart, p.Scope)
-	may := func(document doccoverage.Document) bool {
-		ok, _ := inside(document)
-		return ok
-	}
 	var due []doccoverage.Standing
-	why := map[string]maystart.Inside{}
+	why, writes := map[string]maystart.Inside{}, map[string]bool{}
 	for _, standing := range DueInOrder(standings) {
-		if ok, placed := inside(standing.Document); ok {
-			due = append(due, standing)
-			why[standing.Document.ID] = placed
-		} else {
+		if !mayCheckDocument(standing.Document) {
 			result.Outside++
+			continue
 		}
+		due = append(due, standing)
+		ok, placed := inside(standing.Document)
+		why[standing.Document.ID], writes[standing.Document.ID] = placed, ok
 	}
 	if p.Budget == nil {
 		result.Waiting = len(due)
@@ -294,11 +297,12 @@ func (p UpkeepPass) Run(ctx context.Context) (PassResult, error) {
 		// The weekly step works from what the record says before this pass
 		// adds to it, and spends nothing of the budget: its run is a document
 		// landing, not a provider call made for document upkeep.
-		// While epic mode is on, only the headers of documents inside an open
-		// epic are moved, as only those are settled.
+		// The header of every document checked is moved, inside the open
+		// epics or outside them: it records a check and changes nothing a
+		// document says.
 		var inScope []doccoverage.Document
 		for _, document := range documents {
-			if may(document) {
+			if mayCheckDocument(document) {
 				inScope = append(inScope, document)
 			}
 		}
@@ -336,6 +340,20 @@ func (p UpkeepPass) Run(ctx context.Context) (PassResult, error) {
 			continue
 		}
 		straight := turns.straight(standing, latest)
+		if !writes[id] && straight {
+			// The decision refuses a writing turn on this document, which is
+			// all a document already found untrue with nothing changed since
+			// would get, and all a contradiction would. A contradicted one whose
+			// code changed since its last check, or that was never checked, is
+			// still checked against its code, below.
+			checkable := contradicted && !untrueUnchanged(standing, latest) && standing.Document.DescribesCode() &&
+				(standing.Behind() || standing.CheckedAt == "")
+			if !checkable {
+				result.Outside++
+				continue
+			}
+			straight, contradicted = false, false
+		}
 		if !straight && settledAlready(standing, latest) {
 			result.Left++
 			continue
@@ -380,6 +398,10 @@ func (p UpkeepPass) Run(ctx context.Context) (PassResult, error) {
 			}
 			result.Settled = append(result.Settled, recorded)
 			if recorded.Answer != doccoverage.AnswerUntrue || p.Writer == nil {
+				continue
+			}
+			if !writes[id] {
+				result.Outside++
 				continue
 			}
 			finding, untrue = recorded.Reason, recorded.Part
@@ -1067,7 +1089,7 @@ func (w *PassWatch) Look(ctx context.Context, now time.Time) {
 			w.log("left %s at needs update for the architect: %s", unrevised.DocumentID, unrevised.Reason)
 		}
 		if result.Outside > 0 {
-			w.log("left %d document(s) due on the list because they are inside none of the epics the operator named", result.Outside)
+			w.log("left %d document(s) due without a writing turn, because the decision on what may start refused one: while epic mode is on, a document inside none of the epics the operator named is checked and not rewritten", result.Outside)
 		}
 		if result.Headers.Started {
 			w.log("the weekly header landing brings %d document header(s) up to date", len(result.Headers.Moves))

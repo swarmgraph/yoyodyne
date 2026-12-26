@@ -377,8 +377,8 @@ func listDocumentsDue(ctx context.Context, loaded documentMap, scope maystart.Sc
 	type dueDocument struct {
 		doccoverage.Standing
 		// OutsideEpics says epic mode is on and the document is inside none of
-		// the open epics, so it is held until epic mode ends and the scheduled
-		// pass does not settle it; HeldSays is that label and how it is
+		// the open epics, so it is held until epic mode ends: the scheduled
+		// pass checks it and does not revise it; HeldSays is that label and how it is
 		// released, in the words the Design Documents page uses.
 		// HeldReason says why, in plain words.
 		OutsideEpics bool   `json:"outside_epics,omitempty"`
@@ -437,8 +437,8 @@ func listDocumentsDue(ctx context.Context, loaded documentMap, scope maystart.Sc
 		if outside == 1 {
 			verb, pronoun = "is", "it"
 		}
-		fmt.Fprintf(stdout, "epic mode is on: %d can be worked now and %s %s %s, because no open epic covers %s; the scheduled pass does not settle %s, and %s; `yoyo document check <id>` still checks one\n",
-			len(listed)-outside, countOf(outside, "document"), verb, doccoverage.HeldLabel, pronoun, pronoun, doccoverage.HeldReleaseCounted(outside-outsideNoCode, outsideNoCode))
+		fmt.Fprintf(stdout, "epic mode is on: %d can be worked now and %s %s %s, because no open epic covers %s; the scheduled pass checks %s and does not revise %s, and %s; `yoyo document check <id>` still checks one\n",
+			len(listed)-outside, countOf(outside, "document"), verb, doccoverage.HeldLabel, pronoun, pronoun, pronoun, doccoverage.HeldReleaseCounted(outside-outsideNoCode, outsideNoCode))
 	}
 	if scopeProblem != "" {
 		fmt.Fprintf(stdout, "which documents are inside the open epics could not be read: %s\n", scopeProblem)

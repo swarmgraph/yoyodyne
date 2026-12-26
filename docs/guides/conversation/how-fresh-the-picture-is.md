@@ -217,7 +217,13 @@ request for a missing closing report, continue the session that turn started.
 While the recurring turn runs, the conversation's own session is set aside on
 the record (`session_aside_for_pass`). It is put back when the turn ends, so
 the next turn you open resumes the session it always has. If the process dies
-mid-turn, the next process to open the conversation puts it back. The picture
+mid-turn, the next process to open the conversation puts it back. The briefing
+it starts from is read from the repository and the tracker for that turn, even
+where a re-read an earlier turn took is waiting: that re-read can be within the
+landing threshold and still hours old in the tracker, since the threshold counts
+commits and not tracker writes, so a work-item listing handed over from it would
+say "relevant goals: none recorded" for goals recorded since. The new read
+replaces the waiting one. The picture
 the recurring turn carried went to its own session, so it is not recorded as
 the one the conversation's session last received, and a refresh it carried is
 still given to your next turn — as changes, or in a fresh session where the

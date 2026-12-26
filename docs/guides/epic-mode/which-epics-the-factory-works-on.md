@@ -246,10 +246,14 @@ named epics that cannot be read stops the reading, saying why. An item a message
 admits is in no epic, so it starts nothing until you add it with `yoyo epic add`
 or turn epic mode off, and it is listed with the other work outside the open
 epics. What the reading costs is intake's own and is charged to no epic. The quick check of the documents a landing
-touched, and the scheduled document pass, start only for a document inside an
-open epic, one that answers an open epic or a member of one or covers code such
-a member touches; every other document stays listed as behind the code
+touched, and the scheduled document pass's checking, run for every document,
+inside the open epics or outside them, as they do with epic mode off
 ([the quick check after each landing](../documents/keeping-documents-true.md#the-quick-check-after-each-landing)).
+The scheduled pass starts a writing turn only for a document inside an open
+epic, one that answers an open epic or a member of one or covers code such a
+member touches; a document outside that a check finds untrue stays at needs
+update until epic mode ends, an epic covering its code is named or extended,
+or you run `yoyo document update` for it.
 `yoyo document check` is your own command and always runs. A refused pass changes nothing else: its schedule,
 events, requests, labels and reports wait as they were, it is not recorded as
 missed, and the pass after it in the order starts. An automatic hold is placed
