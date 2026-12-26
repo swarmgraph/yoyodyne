@@ -102,23 +102,24 @@ func UnrunChecksOf(states []runstate.State, threshold int, configured []string) 
 	return unrun
 }
 
-// ReadUnrunChecks reads the runs' records and derives the checks that could
-// not run on several changes in a row. A reading with no runs wired says
-// nothing; records that cannot be read say so rather than reporting every check
-// as running.
-func ReadUnrunChecks(sources Sources) ([]UnrunCheck, string) {
+// ReadCheckRecords reads the runs' records once for what their checks left on
+// them: the checks that could not run on several changes in a row, and every
+// test that failed and then passed on its rerun (rerunpassedtests.go). A
+// reading with no runs wired says nothing; records that cannot be read say so
+// rather than reporting every check as running and no test as unreliable.
+func ReadCheckRecords(sources Sources) ([]UnrunCheck, []RerunPassedTest, string) {
 	if sources.Runs == nil {
-		return nil, ""
+		return nil, nil, ""
 	}
 	states, err := sources.Runs.Recorded()
 	if err != nil && len(states) == 0 {
-		return nil, fmt.Sprintf("the runs' check stages could not be read for checks that could not run: %v", err)
+		return nil, nil, fmt.Sprintf("the runs' check records could not be read for checks that could not run or tests that passed only on their rerun: %v", err)
 	}
 	var problem string
 	if err != nil {
-		problem = fmt.Sprintf("the runs' check stages could only be read in part for checks that could not run: %v", err)
+		problem = fmt.Sprintf("the runs' check records could only be read in part for checks that could not run or tests that passed only on their rerun: %v", err)
 	}
-	return UnrunChecksOf(states, sources.CouldNotRunBeforeStatus, sources.GateChecks), problem
+	return UnrunChecksOf(states, sources.CouldNotRunBeforeStatus, sources.GateChecks), RerunPassedTestsOf(states, sources.now()), problem
 }
 
 // unrunCheckAttention is a check that keeps being unable to run, as the
