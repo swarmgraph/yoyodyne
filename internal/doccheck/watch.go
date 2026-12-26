@@ -21,10 +21,20 @@ const (
 	MaxLandingsAtOnce = 5
 )
 
+// Landings keeps, outside the process, the last landing the watch finished
+// with. The record of document checks keeps it (landing.go).
+type Landings interface {
+	// LastLanding is the landing last kept, and false where none is.
+	LastLanding() (string, bool, error)
+	KeepLanding(commit string, at time.Time) error
+}
+
 // Watch is the supervisor's resident that checks documents after each
-// landing. It remembers only, in memory, the head it last saw: a harness that
-// was down while changes landed checks none of them, and the documents they
-// touched are simply behind and listed as needs review.
+// landing. It keeps the last landing it finished with in Kept, so a
+// supervisor that restarts, as it does when it moves onto a new build a
+// minute after a landing, carries on from there and checks every landing
+// since, at most MaxLandingsAtOnce of them, before it takes new ones. Where
+// nothing has been kept yet, it starts from where the target branch stands.
 type Watch struct {
 	Git   doccoverage.Git
 	Every time.Duration
@@ -32,10 +42,14 @@ type Watch struct {
 	// and the documents as they are then. An error is said and nothing is
 	// checked.
 	Checker func() (Checker, error)
-	Log     func(format string, args ...any)
+	// Kept keeps the last landing finished with. Nil keeps it in memory only,
+	// so a restart starts from where the target branch stands.
+	Kept Landings
+	Log  func(format string, args ...any)
 
 	mu       sync.Mutex
 	seen     string
+	started  bool
 	looked   time.Time
 	checking bool
 }
@@ -61,7 +75,14 @@ func (w *Watch) Look(ctx context.Context, now time.Time) {
 		w.log("could not read where the target branch stands: %v", err)
 		return
 	}
+	if !w.started {
+		w.started = true
+		w.seen = w.lastKept()
+	}
 	if w.seen == "" || w.seen == head {
+		if w.seen == "" {
+			w.keep(head)
+		}
 		w.seen = head
 		return
 	}
@@ -69,17 +90,20 @@ func (w *Watch) Look(ctx context.Context, now time.Time) {
 	w.seen = head
 	if err != nil {
 		w.log("could not read what landed: %v", err)
+		w.keep(head)
 		return
 	}
 	if len(landings) > MaxLandingsAtOnce {
 		landings = landings[len(landings)-MaxLandingsAtOnce:]
 	}
 	if len(landings) == 0 {
+		w.keep(head)
 		return
 	}
 	checker, err := w.Checker()
 	if err != nil {
 		w.log("checks nothing after this landing: %v", err)
+		w.keep(head)
 		return
 	}
 	w.checking = true
@@ -94,15 +118,48 @@ func (w *Watch) Look(ctx context.Context, now time.Time) {
 				return
 			}
 			checks, err := checker.CheckLanding(ctx, landing)
+			// A check ended by the supervisor stopping is not finished with, so
+			// the next start checks this landing again.
+			if ctx.Err() != nil {
+				return
+			}
 			if err != nil {
 				w.log("stopped checking the documents after %s: %v", short(landing), err)
-				continue
-			}
-			if len(checks) > 0 {
+			} else if len(checks) > 0 {
 				w.log("checked %d document(s) after %s", len(checks), short(landing))
 			}
+			w.keep(landing)
 		}
 	}()
+}
+
+// lastKept is the landing kept by an earlier start, empty where none is or it
+// cannot be read, which starts from where the target branch stands.
+func (w *Watch) lastKept() string {
+	if w.Kept == nil {
+		return ""
+	}
+	commit, found, err := w.Kept.LastLanding()
+	if err != nil {
+		w.log("could not read the last landing checked, so starts from where the target branch stands: %v", err)
+		return ""
+	}
+	if !found {
+		return ""
+	}
+	return commit
+}
+
+// keep records commit as the last landing finished with. A failure is said:
+// the next start then carries on from an earlier landing, or from where the
+// target branch stands.
+func (w *Watch) keep(commit string) {
+	if w.Kept == nil {
+		return
+	}
+	if err := w.Kept.KeepLanding(commit, time.Now()); err != nil {
+		w.log("could not keep %s as the last landing checked: %v", short(commit), err)
+	}
 }
 
 func (w *Watch) log(format string, args ...any) {
