@@ -52,10 +52,16 @@ type MergeDisagreementFinding struct {
 	Docketed bool `json:"docketed,omitempty"`
 	// Settled reports this sweep closed the entry an earlier one listed, because
 	// the run's change is now on the target branch.
-	Settled bool   `json:"settled,omitempty"`
-	Detail  string `json:"detail,omitempty"`
-	Kept    string `json:"kept,omitempty"`
-	Failure string `json:"failure,omitempty"`
+	Settled bool `json:"settled,omitempty"`
+	// Replaced reports this sweep recorded the run as replaced: its item is
+	// closed and the target branch carries a later run's change that did its
+	// work, which ReplacedBy names (mergereplacement.go). The run is no longer
+	// counted as merged, and its entry is closed.
+	Replaced   bool   `json:"replaced,omitempty"`
+	ReplacedBy string `json:"replaced_by,omitempty"`
+	Detail     string `json:"detail,omitempty"`
+	Kept       string `json:"kept,omitempty"`
+	Failure    string `json:"failure,omitempty"`
 }
 
 // disagreementCandidate reports a run the sweep reads the target branch for: a
@@ -75,7 +81,10 @@ func disagreementCandidate(state runstate.State) bool {
 // FindMergeDisagreements reads the target branch for every run recorded as
 // merged whose work item is still open, and for each one whose commit is not
 // there writes the disagreement on the run and lists it on the development
-// manager's docket. A run already carrying a disagreement is not written again,
+// manager's docket. For a run whose disagreement stands and whose item is now
+// closed it reads whether a later run's change carried the item's work, and
+// records the run as replaced where the branch carries that change
+// (findReplacement); a run with no such change stays listed. A run already carrying a disagreement is not written again,
 // and its entry is recorded once by key and dated by the disagreement, so a
 // second sweep adds nothing and leaves any decision recorded on the entry
 // standing. A listed run whose change has since reached the branch has its entry
@@ -101,7 +110,7 @@ func (r Reconciler) FindMergeDisagreements(ctx context.Context) ([]MergeDisagree
 	}
 	var candidates []runstate.State
 	for _, state := range recorded {
-		if disagreementCandidate(state) {
+		if disagreementCandidate(state) || replacementCandidate(state) {
 			candidates = append(candidates, state)
 		}
 	}
@@ -124,6 +133,15 @@ func (r Reconciler) FindMergeDisagreements(ctx context.Context) ([]MergeDisagree
 			continue
 		}
 		if closed[state.WorkItemID] {
+			// A closed item's run is read again only where an earlier read found
+			// its change missing: whether another change carried its work is what
+			// is left to find out (mergereplacement.go).
+			if replacementCandidate(state) {
+				findings = append(findings, r.findReplacement(ctx, reader, state, recorded))
+			}
+			continue
+		}
+		if !disagreementCandidate(state) {
 			continue
 		}
 		findings = append(findings, r.findMergeDisagreement(ctx, reader, state))

@@ -679,11 +679,14 @@ func (s *Store) whatIsLeft(runID string, refused error) unreadableRun {
 		left.ListedStops = slices.ContainsFunc(stops.Stops, func(stop listedMark) bool { return stop.Listed })
 	}
 	// So is a merge disagreement, which keeps the run's publication on the list
-	// for as long as the record carries it (publicationMayBeListed).
+	// for as long as the record carries it and names no replacement
+	// (publicationMayBeListed).
 	var disagreement struct {
 		MergeDisagreement json.RawMessage `json:"merge_disagreement"`
+		MergeReplacement  json.RawMessage `json:"merge_replacement"`
 	}
-	if json.Unmarshal(encoded, &disagreement) == nil && len(disagreement.MergeDisagreement) > 0 && string(disagreement.MergeDisagreement) != "null" {
+	present := func(raw json.RawMessage) bool { return len(raw) > 0 && string(raw) != "null" }
+	if json.Unmarshal(encoded, &disagreement) == nil && present(disagreement.MergeDisagreement) && !present(disagreement.MergeReplacement) {
 		left.Publication = true
 	}
 	left.WorkItemID = read.WorkItemID
