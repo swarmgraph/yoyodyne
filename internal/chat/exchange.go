@@ -328,14 +328,19 @@ func (e *OperatorAskStepError) Unwrap() error { return e.Cause }
 // a hold of his that still stands, and no question may ask him to restart part
 // of the product. The question is the step, because it is what he is asked.
 // refuseUnauthorizedAsk has already held the ask to his closed list; this needs
-// the repository and his holds, which only the session reads.
+// the repository and his holds, which only the session reads. A
+// "repository-setting" question that only asks him to confirm a setting the
+// harness read is refused with the reading, and one that stands is put to him
+// with what the harness read of the repository's settings beside it.
 func (s *Session) refuseOperatorAskStep(ask *exchange.Ask) error {
 	if ask == nil || !ask.AsksOperator() || ask.Closing() {
 		return nil
 	}
-	if err := ownership.CheckOperatorStep(ask.OperatorReason, ask.Question, nil, s.stepWorld()); err != nil {
+	world := s.stepWorld()
+	if err := ownership.CheckOperatorStep(ask.OperatorReason, ask.Question, nil, world); err != nil {
 		return &OperatorAskStepError{Cause: err}
 	}
+	ask.Question = ownership.WithRepositoryReading(ask.OperatorReason, ask.Question, world)
 	return nil
 }
 

@@ -24,6 +24,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/logread"
 	"github.com/mason-bryant/yoyodyne/internal/protectedpath"
+	"github.com/mason-bryant/yoyodyne/internal/publish"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 	"github.com/mason-bryant/yoyodyne/internal/report"
 	"github.com/mason-bryant/yoyodyne/internal/repositoryask"
@@ -1220,6 +1221,12 @@ func (p preparedChat) open(ctx context.Context, hold *runstate.ConversationHold,
 		// every observation, and the observations kept under the product's state.
 		// It is wired for every role because which role may ask is the bundle's.
 		HealthObserver: conversationHealthObserver(parts),
+		// How a role reads the repository's settings on the forge, and what a
+		// request naming the operator for a repository setting is checked
+		// against and recorded with. It is the forge account the harness
+		// publishes with, asked only to read. Wired for every role; which role
+		// may ask is the bundle's, and every role's request is checked.
+		ForgeSettings: conversationForgeSettings(parts),
 		// How the development manager carries a recovery decision out on one run:
 		// under the run's lease, against what she expected of it and the
 		// observation she decided from. Wired for every role, as the reads are;
@@ -2347,4 +2354,20 @@ func conversationEpicAnswers(parts components) chat.EpicAnswers {
 		return nil
 	}
 	return store
+}
+
+// conversationForgeSettings is the forge a conversation reads the repository's
+// settings from: the configured remote, through the forge CLI the harness
+// publishes with. Nil where no repository is wired, so nothing is read.
+func conversationForgeSettings(parts components) chat.ForgeSettingsReader {
+	if parts.repository == "" {
+		return nil
+	}
+	return publish.GitHub{
+		Runner:       parts.runner,
+		Dir:          parts.repository,
+		Remote:       parts.config.Execution.Remote,
+		PushRemote:   parts.config.Execution.PushRemote,
+		RedactValues: parts.redactValues,
+	}
 }

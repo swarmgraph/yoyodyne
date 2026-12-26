@@ -97,6 +97,11 @@ func bundles() []Bundle {
 				// does not say it is consistent with their intent is refused at the act,
 				// because a change of fundamental intent stays the operator's.
 				capability.AmendmentDecide,
+				// Reading the repository's settings on the forge, so a setting the
+				// harness can read is never put to the operator to confirm. The
+				// three management roles that name the operator for a repository
+				// setting hold it.
+				capability.ForgeSettingsRead,
 				// Asking the harness to make an MCP call to a tool on the agent's
 				// own configured list, of either class
 				// (docs/designs/mcp-tools-through-the-harness.md, section 1).
@@ -138,6 +143,7 @@ func bundles() []Bundle {
 				// And observes the factory's health, for the same reason.
 				capability.HealthObserve,
 				capability.HealthFollow,
+				capability.ForgeSettingsRead,
 				// Deciding a change other roles proposed to a design, a specification,
 				// or a decision record. Which proposals are hers follows from the
 				// document's kind, and the act refuses any other.
@@ -184,6 +190,7 @@ func bundles() []Bundle {
 				// same observation taken or followed on request.
 				capability.HealthObserve,
 				capability.HealthFollow,
+				capability.ForgeSettingsRead,
 				// The trial of starting developers on the cheaper model is hers to
 				// decide on, and a defect traced to a landed run's change is what
 				// stops it; recording one is hers too.

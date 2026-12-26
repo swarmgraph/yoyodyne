@@ -20,7 +20,9 @@ import (
 // request naming a hold he placed himself can outlive the hold. So the step is
 // checked against the world when the request is recorded, and again while it
 // waits: the paths a "protected-file" step names must exist and be beyond every
-// grant, and an "own-hold" request must name a hold that still stands. Under
+// grant, a "repository-setting" step must ask for a change rather than for a
+// setting the harness can read (repositorysetting.go), and an "own-hold"
+// request must name a hold that still stands. Under
 // every reason, a step asking him to restart part of the product is refused:
 // Slack, the dashboard, the scheduler and maintenance are started, stopped,
 // restarted and moved onto a new build by the product itself (operating rule
@@ -43,12 +45,20 @@ type StepWorld struct {
 	// now, his epic mode among them. An error is read as standing, because a hold
 	// nobody can read must never be treated as lifted, and OwnHoldUnread says it.
 	OwnHold func() (bool, error)
+	// RepositorySettings reads the repository's settings on the forge — the
+	// target branch's protection, the rulesets that apply to it, and its merge
+	// settings — as words for a person, for a "repository-setting" step. A
+	// caller that checks a step and then records it hands both the same world,
+	// and reads the forge once (checkRepositorySettingStep,
+	// WithRepositoryReading).
+	RepositorySettings func() (string, error)
 }
 
 // CheckOperatorStep refuses a request naming the operator for a reason whose
 // step cannot be carried out, or is not his: a "protected-file" step naming no
-// file, a file that does not exist, or a file a developer run may change, and
-// an "own-hold" request when no hold he placed stands. The step is the request's
+// file, a file that does not exist, or a file a developer run may change, a
+// "repository-setting" request that only asks him to confirm a setting the
+// harness read, and an "own-hold" request when no hold he placed stands. The step is the request's
 // words, and remedy is the person-only remedy it carries, where it carries one.
 func CheckOperatorStep(reason OperatorReason, step string, remedy *PersonOnlyRemedy, world StepWorld) error {
 	if err := checkNoProductRestart(step, remedy); err != nil {
@@ -57,6 +67,8 @@ func CheckOperatorStep(reason OperatorReason, step string, remedy *PersonOnlyRem
 	switch reason {
 	case OperatorProtectedFile:
 		return checkProtectedFileStep(step, remedy, world)
+	case OperatorRepositorySetting:
+		return checkRepositorySettingStep(step, remedy, world)
 	case OperatorOwnHold:
 		if world.OwnHold == nil {
 			return nil
