@@ -11,26 +11,26 @@ covers:
     - internal/slack/failingtasks.go
     - internal/slack/claims.go
     - internal/slack/launch.go
-checked_at: 5691dcde075d30744696e561b3ee8eade9f39682
+checked_at: 8c7ed3f1f9dd3a1ab941f203bf9d5f1eff8b9a8d
 built: built
 parent: slack
 status: active
-revision: 1
+revision: 2
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-07T18:00:00Z
-    reason: moved from docs/reporting.md into the guides folder and split in two by reader so each part is under 60 KB, with work item identifiers, dates and UTC times taken out of the running text
+    at: 2026-12-26T05:29:50.619695Z
+    reason: The guide said the top of the channel carries what is important or needs you and nothing else. The Slack part and the sink's code say that anything about the whole product is posted at the top because it has no thread, and that a thread's message reaches the top only when it is broadcast. The sentence now says both.
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-08T16:34:47.120489Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5688, for document-5688.1 under the automatic approval policy
+    at: 2026-12-26T05:29:50.619695Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 79, for document-79.1 under the automatic approval policy
 ---
 # Reporting into Slack
 
-Part of: slack
+Part of: overview > slack
 
 For an operator who wants the account of the work in a Slack channel while
 they are away from the terminal: how to start the Slack sink, what each
@@ -49,9 +49,10 @@ wrong requirement for work that runs while you are not. `yoyo slack` is the same
 a Slack workspace: one thread per work item, one message per milestone, and every
 report an agent filed beside the item it was filed on. The backlog moving is a
 milestone too — work admitted with the goal it serves, decomposed, attributed, or
-reordered — so the queue changing is as visible as the runs it feeds. What the
-top of the channel carries out of all that is what is important or needs you, and
-nothing else; the rest is in the threads and in the durable records, and
+reordered — so the queue changing is as visible as the runs it feeds. The top of
+the channel carries what is about the whole product, which has no item and so no
+thread, and from the threads only what is important or needs you; the rest is in
+the threads and in the durable records, and
 [`docs/guides/slack/slack-channel.md`](../slack/slack-channel.md#what-it-posts) says which is which. Each
 role speaks under its own name and in its own voice, and what no persona did — a
 promotion, a merge, your own holds — arrives from the harness itself. It is a process you
@@ -65,8 +66,8 @@ slack:
 ```
 
 ```sh
-export SLACK_BOT_TOKEN=xoxb-...   # this process's environment, and nowhere else
-export SLACK_APP_TOKEN=xapp-...
+export SLACK_BOT_TOKEN=[REDACTED]   # this process's environment, and nowhere else
+export SLACK_APP_TOKEN=[REDACTED]
 ./bin/yoyo slack                  # or --once to make a single pass and exit
 ```
 
