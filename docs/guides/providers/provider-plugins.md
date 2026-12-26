@@ -4,22 +4,22 @@ kind: guide
 title: 'Provider plugins: running a provider and declaring a variant of one'
 covers:
     - internal/backend
-checked_at: cb643b7468cdcbaae60a499aa27726559b9fbd41
+checked_at: 56cdf07802d8c630af06b09e0b3227525e6460a1
 built: built
 parent: provider-adapters
 status: active
-revision: 1
+revision: 2
 changed:
     action: amended
     by: architect
-    at: 2026-12-19T01:05:27.115124Z
-    reason: 'Brings the opening paragraph into line with provider-adapters and the code (internal/backend/readcheckout.go): Claude Code gives management roles no tools except the architect''s conversation reading its clean checkout, and any session reading a directory gets the reviewer''s reading tools. Four phrases the word check refused, which were already in the document, are reworded in plain words; nothing else changes.'
+    at: 2026-12-26T05:08:50.391558Z
+    reason: The guide said an override that is missing fails with a setup remedy. The code treats a configured binary that is not found as the same missing-program wait as any other missing program, and fails with a setup remedy only for one that is there but cannot be run. Only that sentence changes.
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-19T01:05:27.115124Z
-    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 32, for document-32.1 under the automatic approval policy
+    at: 2026-12-26T05:08:50.391558Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 74, for document-74.1 under the automatic approval policy
 ---
 # Provider plugins
 
@@ -166,11 +166,13 @@ provider that can serve a turn, including an agent's fallback provider.
    program its installer moved to `~/.local/bin`; this is what finds it there.
    What is found gets the same version check as any other installation.
 
-An override that is missing or not executable fails with a setup remedy; yoyo
-does not silently select a different installation of the same provider, and a
-configured binary is never looked for in the usual install folders. An agent
-whose failover names another provider is served there instead, and the record
-says why ([an executable that cannot run](../configuration/recovery.md#serving-a-turn-from-a-permitted-alternate-model)). The adapter retains the
+An override that names a program that is not there is a wait, as described
+below, and one that is there but cannot be run (not executable, or a directory)
+fails with a setup remedy; yoyo does not silently select a different
+installation of the same provider, and a configured binary is never looked for
+in the usual install folders. An agent whose failover names another provider is
+served there instead, and the record says why ([an executable that cannot
+run](../configuration/recovery.md#serving-a-turn-from-a-permitted-alternate-model)). The adapter retains the
 absolute path it resolved for availability, authentication, launch and resume,
 and checks that the file is still there before each use: a program that moved
 or was removed is looked for again rather than launched from where it was.

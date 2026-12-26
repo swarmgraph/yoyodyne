@@ -13,26 +13,26 @@ covers:
     - internal/slack/presence.go
     - internal/slack/socketmode.go
     - internal/slack/supervise.go
-checked_at: 0987fe097e4e00b81a124bd1d59113f4aeec6768
+checked_at: 8c7ed3f1f9dd3a1ab941f203bf9d5f1eff8b9a8d
 built: built
 parent: slack
 status: active
-revision: 1
+revision: 2
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-07T02:00:00Z
-    reason: Moved from docs/slack/setup.md into the guides folder and split by reader into three guides, each under 60 KB, for the documents pass; the text is moved, with links repointed, item identifiers, dates and UTC times taken out of the running text, and an opening paragraph saying who each guide is for.
+    at: 2026-12-26T05:26:07.913711Z
+    reason: The guide said a stranger's later messages in a thread are 'read after that'; the code (internal/slack/stranger.go refuse) only records them in the sink's log and neither answers nor acts on them, as the slack part says. Only that sentence changes, plus one phrase reworded to plain words so the word check passes.
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-08T17:43:31.540368Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5699, for document-5699.1 under the automatic approval policy
+    at: 2026-12-26T05:26:07.913711Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 78, for document-78.1 under the automatic approval policy
 ---
 # Reporting into Slack: setting it up
 
-Part of: slack
+Part of: overview > slack
 
 This guide is for the person setting up Slack reporting for a project: creating
 the app, storing its two tokens, starting the process that posts, and checking
@@ -537,12 +537,12 @@ the command that ends it.
 | A reply is answered `Heard as a question rather than an instruction` | You ended it with a question mark, so nothing was recorded and it went to the Lead Product Manager; the answer follows in the same thread. If you meant it as an instruction, say it as one. |
 | A reply is answered `that reads as either a question or an instruction` | It opened like a question and ended with no mark, or asked something and went on. Nothing was recorded and nothing was asked. End it with a question mark to ask the Lead Product Manager, or say it as an instruction to record it. |
 | A reply is answered `that reads as a question, and` … | It was a question and nobody could answer it from here — this sink was started without the Lead Product Manager's conversation. Nothing was recorded. `yoyo chat` is where to ask it. |
-| A reply gets no answer at all | It was not in a thread this sink opened, or it was not a reply — a message at the top of the channel addresses no work item. Reply inside the item's thread. It is also what a second message gets from somebody this project does not know: they are told once per thread, and read after that. In a direct message it is a thread the sink never asked in, or an ask old enough to have been forgotten; `yoyo directive record` at the terminal records the direction either way. |
+| A reply gets no answer at all | It was not in a thread this sink opened, or it was not a reply — a message at the top of the channel addresses no work item. Reply inside the item's thread. It is also what a second message gets from somebody this project does not know: they are told once per thread, and what they write after that is not acted on or answered, only noted in the sink's log. In a direct message it is a thread the sink never asked in, or an ask old enough to have been forgotten; `yoyo directive record` at the terminal records the direction either way. |
 | A message to the app is answered `Where things stand is what I can tell you` | You are recognized and do not hold `direct-work`, which is what talking to the Lead Product Manager takes. Asking where things stand still works. Step 4 is where the grant is written. |
 | A message to the app is answered `The Lead Product Manager is in the middle of another turn` … `queued` | Another turn held the conversation at that moment — this app answering something else, a `yoyo chat` answering at a terminal, or the harness delivering something. Nothing needs doing: the message is passed on once that turn ends, the thread says so, and the answer follows. A `yoyo chat` waiting at its prompt holds nothing, so closing one changes nothing. |
 | A message to the app is answered `Your queued message could not be passed to the Lead Product Manager` | The conversation refused it three times for a reason other than being busy, and the reason follows the colon. It is off the queue and was never said; say it again once the reason has passed, or carry on at `yoyo chat`. |
 | A message to the app is answered `your message could not be queued` | The sink could not write its queue in its state directory, and the reason follows the colon. Nothing was said; say it again once that turn ends. |
-| A message to the app is answered `I waited 10m0s for the Lead Product Manager` | The turn did not finish inside the channel's bound. A turn waiting out a provider usage window releases the conversation during each wait, so other messages can reach the Lead Product Manager; `yoyo status` names the wait and its cause. While a provider is actively answering, the turn holds the conversation. `yoyo chat` queues behind that active turn, says so, and continues from where it lands. `yoyo agent list` says whether the Lead Product Manager is mid-turn without waiting on it. |
+| A message to the app is answered `I waited 10m0s for the Lead Product Manager` | The turn did not finish inside the channel's bound. A turn waiting for a provider's usage limit to reset releases the conversation during each wait, so other messages can reach the Lead Product Manager; `yoyo status` names the wait and its cause. While a provider is actively answering, the turn holds the conversation. `yoyo chat` queues behind that active turn, says so, and continues from where it lands. `yoyo agent list` says whether the Lead Product Manager is mid-turn without waiting on it. |
 | A message to the app is answered `The Lead Product Manager could not answer:` | The provider's own reason follows the colon. An exhausted usage limit says so there, and also reaches this channel as a warning through the ordinary reporting. |
 | A message to the app is answered `That decision could not be carried out, and the Lead Product Manager was not asked:` | You approved or declined a proposal from here and the harness could not carry it out whole — the tracker refused the item, or the proposal was already decided or no longer held. The harness's own reason follows the colon, and it says whether any part landed; what did land is posted just above it. No turn was spent. |
 | A message to the app is answered `That is a command` | You typed one of the `/` commands at the app. They are your own authority rather than the Lead Product Manager's, and `yoyo chat` or `yoyo` at the terminal is where they are carried out. Nothing was said and no turn was spent. |

@@ -6,34 +6,35 @@ supports:
     - v1-goals
 covers:
     - internal/runstate/eventsoftype.go
-checked_at: cdef9b028f21a6adaf866dd5a3fbf0e6c202e744
+    - internal/runstate/savedeventreadings.go
+checked_at: 41424b1de5396ad14cfec1a19ef4f17ae858f2a0
 built: built
 parent: dashboard
 status: active
-revision: 1
+revision: 2
 changed:
     action: amended
     by: architect
-    at: 2026-12-14T04:30:34.279118Z
-    reason: 'Carries out the developer''s approved proposal (amendment 9cb3751c) from the run building the limits (yoyodyne-gl9ap): rule 1 now says readings are dropped at the next request, not on a timer, and why that is accepted. It marks the ruling built, held until that item closes so the mark is true when it lands.'
+    at: 2026-12-26T06:04:22.08118Z
+    reason: 'Document tree piece 3 (yoyodyne-tsn6c), under the document tree epic: the record said nothing is written to disk, but the yoyo status speed change (yoyodyne-wy1zt) keeps each reading on disk in savedeventreadings.go; and it named the reading of every role reply, which the change reading epic commands from filed reports (yoyodyne-jqye) removed. Adds rule 6 for the copies on disk with their limits, says what changed and why, adds the new file to covers, and drops the open question that no longer has a subject. Checked against main at 960ac65b.'
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-14T04:30:34.279118Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5981, for document-5981.1 under the automatic approval policy
+    at: 2026-12-26T06:04:22.08118Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7189, for document-7189.1 under the automatic approval policy
 ---
 # Saved readings of conversation logs are limited by age and size in every process
 
 Part of: overview > dashboard
 
-Decided on December 13, 2026 by the architect, from the reviewer's warning on the fix for the dashboard's status reading that never returned on a 280 MB conversation log (yoyodyne-qjolo). Read from main at commit d622d799 and from that fix's change at commit 8aa42ad9.
+Decided on December 13, 2026 by the architect, from the reviewer's warning on the fix for the dashboard's status reading that never returned on a 280 MB conversation log (yoyodyne-qjolo). Read from main at commit d622d799 and from that fix's change at commit 8aa42ad9. Brought up to date on December 25, 2026 against main at commit 960ac65b, where two things it described had changed; see [What changed since](#what-changed-since).
 
 ## What was found
 
 The fix makes `ConversationStore.EventsOfType` in `internal/runstate/eventsoftype.go` save what each reading of a conversation's log found, keyed by the log's path and the event types asked for, and read only what was added to the log since. The saved readings are shared by the whole process and held for its whole life, with no limit on how many are held or how large they are.
 
-That cost is not limited to the dashboard. Every process that builds the full status picture (`readmodel.ReadStanding`) asks for these readings. The dashboard builds it every ten seconds. The scheduler builds it at least every five minutes while epics are named ([the scheduler's reuse of one status picture](reading-epic-events-between-changes.md)). One of the readings keeps every reply a role has written in all of its conversations (`repliesOf` in `internal/readmodel/epicaskedofoperator.go`), so what is saved grows with the product's history and not with the work in flight.
+That cost is not limited to the dashboard. Every process that builds the full status picture (`readmodel.ReadStanding`) asks for these readings. The dashboard builds it every ten seconds. The scheduler builds it at least every five minutes while epics are named ([the scheduler's reuse of one status picture](reading-epic-events-between-changes.md)). When this was decided, one of the readings kept every reply a role had written in all of its conversations, so what was saved grew with the product's history and not with the work in flight.
 
 ## Decision
 
@@ -42,29 +43,36 @@ The fix lands as it is: a dashboard that spins a whole core and shows a picture 
 1. A saved reading that nothing has asked for in 30 minutes is dropped. The slowest regular reader, what the spend accomplished, asks every fifteen minutes, so 30 minutes keeps every reading still in use. Readings are dropped when the process asks for one, not on a timer: each time the process asks for any reading, it first drops every saved reading not asked for within the limit. In a process that asks for nothing, an old reading stays in memory until the next request. That is accepted because the size limit in rule 2 holds the whole time, and because the dashboard asks every ten seconds and the scheduler at least every five minutes. A timer was not chosen because it would add a running task to every process to free memory the size limit already caps.
 2. All the saved readings in one process together hold at most 64 MiB, counted as the length of the log lines each one kept, as they stood in the log. When saving a reading would go over that, the readings asked for longest ago are dropped until it fits.
 3. A reading larger than 64 MiB on its own is answered but not saved.
-4. A dropped reading is read again from the start of its log the next time it is asked for. The answer is the same as if it had been saved; only the time taken differs.
+4. A dropped reading is read again the next time it is asked for: from the copy kept on disk where one still matches the log, as rule 6 says, and otherwise from the start of its log. The answer is the same as if it had been saved; only the time taken differs.
 5. When a process drops readings to keep under the size limit, it writes one line to its own log saying how much is saved and how many readings were dropped, at most once an hour, so a limit that is too small for the product is visible.
+6. A reading is also kept on disk, in the product's `kept-readings/conversations` folder beside its other kept summaries, so a new process reads only what was added to the log since some process last kept it. A copy is used only where the log still begins with the bytes it was read from; a copy that is missing, unreadable, from another version, or no longer matching is ignored and replaced, which costs a longer read and never a different answer. A copy is written again only once at least 1 MiB more of the log has been read, and a copy over 64 MiB is not kept, so the next process reads that log from its start. These limits are in `internal/runstate/savedeventreadings.go`.
 
-All five rules are part of the follow-up, including the three its work item does not list (rules 3 to 5), and a review of it checks against all five.
+All six rules are built, and a review of a change to this code checks against all six. Rules 1 to 5 were the follow-up's (yoyodyne-gl9ap); rule 6 came with the change that made `yoyo status --json` meet its ten seconds (yoyodyne-wy1zt).
 
-The limits are held in code, as [limits held in code](limits-held-in-code.md) records, and are changed by a revision of this record, not by configuration. Nothing here is written to disk: a restarted process starts with nothing saved and reads each log once from its start, as before the fix.
+The limits are held in code, as [limits held in code](limits-held-in-code.md) records, and are changed by a revision of this record, not by configuration. The memory limits in rules 1 to 3 hold for each process; the copies on disk are limited one by one, by rule 6, and not in total.
+
+## What changed since
+
+Two things this record first said stopped being true on main, and the rules above now say what holds.
+
+- **Nothing was written to disk.** It first said a restarted process starts with nothing saved and reads each log once from its start. `yoyo status` is a new process on every call, and reading every conversation log whole on each call cost six of the twenty-six seconds one call spent on this repository's own factory. So the change behind rule 6 keeps each reading on disk too. A restarted process still starts with nothing in memory; it takes the reading up from disk where the copy still matches.
+- **The reading of every role reply is gone.** Status once found the epic commands roles asked the operator to run by reading every reply a role had written. Since the change that reads those commands from filed reports (yoyodyne-jqye), status finds them in the reports, and the conversation logs are read only for the document and question events in `internal/readmodel/epicconversations.go`. The question this record left open about that reading has no subject now.
 
 ## Rejected
 
 - **Saving nothing.** The dashboard would read every conversation log whole every ten seconds again, which is the fault the fix repaired.
 - **Saving only in the dashboard process.** The scheduler builds the same picture and gains the same saving. A second way of reading the same logs, chosen by which process is running, would give two code paths for one answer.
-- **Limiting the number of saved readings rather than their size.** One reading of a role's replies can be far larger than hundreds of others together, so a count limits nothing that matters.
+- **Limiting the number of saved readings rather than their size.** One reading can be far larger than hundreds of others together, so a count limits nothing that matters.
+- **Keeping only memory and accepting the slow first read in every new process.** It is what this record first said. It made every `yoyo status` call read the whole of every conversation log, which is why rule 6 was added.
 
 ## How it is checked
 
 Tests with a clock and a size limit the test can set:
 
-- a reading not asked for past the age limit is read again from the start of its log at the next request;
+- a reading not asked for past the age limit is read again at the next request;
 - saving readings past the size limit drops the one asked for longest ago first, and the total stays within the limit;
 - a single reading over the limit is answered correctly and is not saved;
 - after any drop, the answer equals the answer from reading the log whole;
-- a drop for size writes its line to the process's log at most once an hour.
-
-## Not decided here
-
-Whether the reading of a role's replies should save only the epic commands it looks for, rather than whole replies, is not decided here. Under the limits above, it costs speed, not memory.
+- a drop for size writes its line to the process's log at most once an hour;
+- a new process given a matching copy on disk reads only what was added to the log since, and gives the same answer as reading the log whole;
+- a copy that no longer matches the log's beginning, or is from another version, is ignored, and the answer equals reading the log whole.

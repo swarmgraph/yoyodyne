@@ -42,21 +42,21 @@ covers:
     - internal/orchestrator/docketsupersededruns.go
     - internal/orchestrator/followups.go
     - internal/orchestrator/forgewait.go
-checked_at: 5896456cc2d125d5963038c8bc5f075b32ba7f26
+checked_at: 56cdf07802d8c630af06b09e0b3227525e6460a1
 parent: overview
 status: active
-revision: 11
+revision: 12
 changed:
     action: amended
     by: architect
-    at: 2026-12-23T15:21:04.652254Z
-    reason: 'yoyodyne-a6qaz: finishes the split, resending document-6772.1, which failed make doccheck because it dropped internal/triage from covers while the child stopped-work-decisions covers internal/triage/*.go, and a child must cover only what its parent covers. This keeps the folder entry; the child''s more specific pattern still takes those files. Otherwise as 6772.1: rules 21 to 30 become one pointer line, the text the child holds is removed, it links down to the child, the title is shortened, and internal/orchestrator/rerun.go widens to rerun*.go under amendment dd319fbb so rerunretirementretry.go and the coming re-run file are covered.'
+    at: 2026-12-26T04:56:58.642891Z
+    reason: 'Document tree piece 1 (yoyodyne-0i1dw), the pair causes-and-refusals and stopped-runs. Checked at main 0e6fbb50: the guide matches the code, and the part is the stale side. Its rule 6 said every step''s wait ends after two hours, but the AI provider''s ends thirty minutes after the first wait, since the provider retry fix (yoyodyne-ifd.428.99.8.1) landed at a030126c6. This carries the approved change amendment-5955d54b. No other rule changes.'
 approved:
     policy: approvals.designs
-    revision: 11
+    revision: 12
     by: harness
-    at: 2026-12-23T15:21:04.652254Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6774, for document-6774.1 under the automatic approval policy
+    at: 2026-12-26T04:56:58.642891Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7173, for document-7173.1 under the automatic approval policy
 ---
 # Stopped runs: why a run stopped, waiting out dropped connections, and the parts that decide on and recover stopped work
 
@@ -82,7 +82,7 @@ It does six things:
 3. A change handed to the merge queue that has neither landed nor come back has not stopped, and records no reason. The reviewer's session running out of time has a reason of its own, apart from the developer's, because the reviewer's time is outside the work.
 4. Only a closed list of transport failures is waited out instead of failing the run: a connection reset or closed, a network or name lookup that is not there, a connection refused or timed out before anything read the request, and a gateway refusing in words. Anything else keeps the behaviour it already had.
 5. A refused credential is never waited out, whatever the connection said after it. Asking again earns the same refusal until somebody loads the key or logs in.
-6. The pauses between attempts run 1, 1, 2, 3, 5, 8 seconds and so on, and never exceed thirty minutes. One step's whole wait ends after two hours. None of this is configurable: how long a connection takes to come back is the same for every project.
+6. The pauses between attempts run 1, 1, 2, 3, 5, 8 seconds and so on, and never exceed thirty minutes. One step's whole wait ends after two hours, except at the AI provider: every ask there is a whole paid invocation, so a dropped connection to it is asked again for at most thirty minutes, counted on the clock from the first wait, and the last wait is cut short to end at that limit (`recovery.ProviderWindow`). None of this is configurable: how long a connection takes to come back is the same for every project.
 7. Rules 7 to 17 moved to [the recovery tool part](recovery-tool.md) on December 21, 2026, as its rules 1 to 11, with their wording unchanged. Their numbers stay here so later rules keep theirs.
 18. Rules 18 to 20 moved to [the follow-ups part](follow-up-records.md) on December 22, 2026, as its rules 1 to 3, with their wording unchanged. Their numbers stay here so later rules keep theirs.
 21. Rules 21 to 30 moved to [the part on stopped work and decisions](stopped-work-decisions.md) on December 23, 2026, as its rules 1 to 10, with their wording unchanged.
