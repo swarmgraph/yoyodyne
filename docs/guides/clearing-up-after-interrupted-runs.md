@@ -364,8 +364,19 @@ to that item, and a publication with no item is noted on the run alone. And a
 later run of the same document, onto the same target branch, that landed a
 revision written no earlier is a replacement whatever the item says, or where
 there is no item: the copy on the target is the newer one, so the request is
-closed naming that landing, with its branch kept. `yoyo reconcile --json`
-carries each one under `convergence.closed_items`.
+closed naming that landing, with its branch kept. A weekly header landing, the
+harness's own run that brings document headers up to date, has no work item at
+all, so nothing is read from or noted in the tracker for it. Once one has ended
+without landing, whether or not the development manager has decided its stop,
+nothing can land it, because a header landing is never run again within its
+week. So the first sweep after it ended closes its request with a comment
+naming the week, saying why it ended and that every header stays as it was,
+deletes its branch, removes its checkout where no recovery decision still needs
+it, and records the close on the run; the sweep's output says so in a line like
+`pull request #5711 of <run-id> closed: the weekly header landing for the week
+of December 21, 2026 ended without landing (...)`. One still going, or one that
+succeeded and is landed or waiting for its merge, is left alone. `yoyo
+reconcile --json` carries each one under `convergence.closed_items`.
 
 The same sweep retires the leftover checkouts, which is what makes the worktree
 registrations a machine carries live runs, outstanding recovery, and a bounded tail rather than
