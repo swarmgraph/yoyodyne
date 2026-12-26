@@ -11,22 +11,22 @@ covers:
     - scripts/cut-release-test.sh
     - scripts/release-body.sh
     - Makefile
-checked_at: 981b735c0b8d1580b935e9f09a24159b985985ba
+checked_at: 175fc56fe42f69cd84cb709e0cc170ec8a6bac5d
 built: proposed
 parent: releases
 status: active
-revision: 4
+revision: 5
 changed:
     action: amended
     by: architect
-    at: 2026-12-19T04:49:00.714261Z
-    reason: Carries the November 24 ruling that revision 3 left out, which the release scripts piece (436.17) and the cut and mark pieces need. Both tags go on the commit the notes on main name. An alpha page reads its version's notes file from main, refusing where none names the tagged commit. Only the newest alpha can be marked as tried. A cut run by hand tags the notes' commit too. The two new commands move to yoyo alpha because yoyo release already lifts the intake hold and takes no further words. Checked against main 981b735c.
+    at: 2026-12-26T04:37:03.066311Z
+    reason: 'Document tree piece 1 (yoyodyne-0i1dw): the design contradicted the releases part by treating a release page that reads its notes from the default branch as unbuilt; scripts/release-body.sh at main 0e6fbb50 already does it, as part rule 9 says. Section 3, the opening and build piece 1 now say what is built and what an alpha adds. Checked against main 0e6fbb50; the rest still holds (no alpha tag or prerelease mark in the scripts or workflow, and a hand cut still requires the tip of main).'
 approved:
     policy: approvals.designs
-    revision: 4
+    revision: 5
     by: harness
-    at: 2026-12-19T04:49:00.714261Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6392, for document-6392.1 under the automatic approval policy
+    at: 2026-12-26T04:37:03.066311Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7165, for document-7165.1 under the automatic approval policy
 ---
 # Releases go out first as alphas
 
@@ -34,11 +34,11 @@ Part of: overview > releases
 
 Today every release tag is a final version, `vX.Y.Z`, and the next release's notes are drafted once and then go stale: `docs/releases/v0.6.0.md` was drafted on September 23 and never refreshed while hundreds of items closed after it. The operator asked on November 9 for a clear list of changes to try by hand before a release goes from alpha to its final tag. This design says how releases are numbered, which commit each tag names, where an alpha's page reads its notes, how the notes stay current without a role spending a turn on it, where the review list lives and who writes it, how the operator marks it done, and how the release cut reads that mark.
 
-None of it is built yet. The scripts at main 981b735c accept only final tags, and the releases part's rule that a release tag is `vMAJOR.MINOR.PATCH` and nothing else still holds until the first build piece lands. That piece changes the rule, so the releases part is revised in the same change as the scripts.
+Almost none of it is built yet. The scripts at main 0e6fbb50 accept only final tags, and the releases part's rule that a release tag is `vMAJOR.MINOR.PATCH` and nothing else still holds until the first build piece lands. That piece changes the rule, so the releases part is revised in the same change as the scripts. One thing this design relies on is already built, and was built before it: a release page whose tagged commit's tree has no notes reads them from the default branch where they name that commit (`scripts/release-body.sh`, and rule 9 of [the releases part](../parts/releases.md)). Section 3 says what an alpha's page adds to that.
 
 It serves the goal of a traceable chain from the brief to verification: the final tag of a release names a commit somebody tried by hand, and the notes say which changes were tried. It is held to the standing goals of plain language and near autonomy: everything here runs without a person except the one step the operator keeps for himself on purpose.
 
-It rests on the release scripts as they stand at main 981b735c: `scripts/release-notes.sh`, `scripts/cut-release.sh`, `scripts/release-body.sh`, and the `release` target in the `Makefile`, and on the releases guide, `docs/releases/README.md`. The part of the harness that runs the cut and records the tag was not read for this design; the build pieces name where its changes go.
+It rests on the release scripts as they stand at main 0e6fbb50: `scripts/release-notes.sh`, `scripts/cut-release.sh`, `scripts/release-body.sh`, and the `release` target in the `Makefile`, and on the releases guide, `docs/releases/README.md`. The part of the harness that runs the cut and records the tag was not read for this design; the build pieces name where its changes go.
 
 ## 1. Version numbers and alpha numbering
 
@@ -61,9 +61,10 @@ Rejected: a notes file for each alpha. Every alpha would then need its own file 
 
 ## 3. Each alpha's page
 
-- An alpha's page on the forge reads its version's notes file as the target branch holds it when the alpha is cut, not as the tagged commit holds it, because the tagged commit is older than its own notes.
-- The cut uses that file only where its readiness section names the commit being tagged. Where no notes file on the target branch names that commit, the cut refuses before it makes any tag, and says which commit the notes name instead.
-- The release workflow publishes an alpha's page marked as a prerelease, so the forge does not offer it as the latest release.
+- Already built, for final tags: where the tagged commit's tree has no notes, or has notes naming another commit, the page reads `docs/releases/<tag>.md` from the default branch and uses it only where it names the tagged commit; with notes in neither place, the page carries the install text alone. That is `scripts/release-body.sh` today, and rule 9 of the releases part.
+- What an alpha adds: the page finds its notes by dropping the `-alpha.N` suffix (section 1), so every alpha of a version reads the one notes file from the default branch in the same way.
+- What the cut adds: it uses that file only where its readiness section names the commit being tagged. Where no notes file on the target branch names that commit, the cut refuses before it makes any tag, and says which commit the notes name instead. So an alpha never reaches the page step without notes that name it.
+- The release workflow publishes an alpha's page marked as a prerelease, so the forge does not offer it as the latest release. Today it marks no page as a prerelease.
 - A later alpha lands new notes, naming its own commit, before it is cut. The pages of earlier alphas are never rewritten: each says what was true of its own commit.
 - The final tag's page reads the same notes file as the alpha the operator marked (section 5), and is not marked as a prerelease.
 
@@ -132,7 +133,7 @@ The releases guide, `docs/releases/README.md`, changes to say:
 
 ## Build pieces
 
-1. The three release scripts accept an alpha tag in exactly the shape of section 1, skip alpha tags when finding the previous release, and find a tag's notes file by dropping its alpha suffix. The cut reads the notes from the target branch, uses them only where they name the commit being tagged and refuses before tagging where none does, and the release workflow publishes an alpha page as a prerelease and the final page as not one. Tests cover an alpha tag, a refused version from `git describe`, a range that skips alphas, and a refused cut where no notes name the commit. The same change revises the releases part's rule on how a release tag is spelled.
+1. The three release scripts accept an alpha tag in exactly the shape of section 1, skip alpha tags when finding the previous release, and find a tag's notes file by dropping its alpha suffix, so the page's existing reading of notes from the default branch serves alphas too. The cut reads the notes from the target branch, uses them only where they name the commit being tagged and refuses before tagging where none does, and the release workflow publishes an alpha page as a prerelease and the final page as not one. Tests cover an alpha tag, a refused version from `git describe`, a range that skips alphas, an alpha page finding its version's notes on the default branch, and a refused cut where no notes name the commit. The same change revises the releases part's rule on how a release tag is spelled.
 2. The drafting script renders one line per item when asked, and renders the review list from the three fixed notes of section 5, marking entries with no line on how to try them. A test holds the three note openings against what the harness's writers produce, as the test for the admission lines does today.
 3. After each confirmed landing, the harness redraws the next release's notes into its state directory with no provider call. `yoyo alpha notes` prints them and the dashboard shows them, with the time drawn and the commit covered.
 4. The operator's mark: `yoyo alpha tried` and the dashboard button of section 6, recorded as his act, refused for any alpha but the newest and while an entry lacks its line, and listed with the alpha and its entries on what waits on him.
