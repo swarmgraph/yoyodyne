@@ -101,6 +101,52 @@ func TestAReadingThatFoundAFactoryStuckIsReadAgainAfterOneMinuteAndNotBefore(t *
 	}
 }
 
+// A factory that stays stopped, and one kept in the earlier home, which never
+// leaves it, are read again after a minute only on the reading that first
+// finds the stop, as the watch reads them, and every five minutes after that.
+// Reading every factory each minute for as long as one stays stopped is what
+// kept a healthy factory's tracker listings slow.
+func TestAFactoryThatStaysStoppedIsReadAgainAfterAMinuteOnceAndThenEveryFiveMinutes(t *testing.T) {
+	var stopped atomic.Bool
+	server, clock, statuses, _ := countedServer(t, func() (director.Report, error) {
+		report := healthyFactories()
+		report.Factories = append(report.Factories, director.Factory{ID: "old", State: director.EarlierHome})
+		if stopped.Load() {
+			report.Factories[1].State = director.Stopped
+		}
+		return report, nil
+	})
+	get(server, "/api/view?page=/", bearer)
+	clock.step(director.ReadAgainAfter)
+	get(server, "/api/view?page=/", bearer)
+	if statuses.Load() != 1 {
+		t.Fatalf("read %d times a minute after a reading where every factory was healthy or kept in the earlier home, want it held for five minutes", statuses.Load())
+	}
+	stopped.Store(true)
+	clock.step(director.ReadEvery - director.ReadAgainAfter)
+	get(server, "/api/view?page=/", bearer)
+	if statuses.Load() != 2 {
+		t.Fatalf("read %d times five minutes after the first reading, want a second, which first finds the stop", statuses.Load())
+	}
+	clock.step(director.ReadAgainAfter)
+	get(server, "/api/view?page=/", bearer)
+	if statuses.Load() != 3 {
+		t.Fatalf("read %d times a minute after the reading that first found the stop, want it read again", statuses.Load())
+	}
+	for range 4 {
+		clock.step(director.ReadAgainAfter)
+		get(server, "/api/view?page=/", bearer)
+	}
+	if statuses.Load() != 3 {
+		t.Errorf("read %d times in the four minutes after a second reading found the same stop, want it held for five minutes", statuses.Load())
+	}
+	clock.step(director.ReadAgainAfter)
+	get(server, "/api/view?page=/", bearer)
+	if statuses.Load() != 4 {
+		t.Errorf("read %d times five minutes after the second reading of the stop, want it read again", statuses.Load())
+	}
+}
+
 func TestAFailedReadingIsHeldWithWhenItEndedAndReadAgainAfterOneMinuteAndNotBefore(t *testing.T) {
 	var fail atomic.Bool
 	fail.Store(true)

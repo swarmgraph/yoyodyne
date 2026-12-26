@@ -714,31 +714,73 @@ func TestTheListingSaysADocumentWaitingInTheMergeQueueIsThere(t *testing.T) {
 	}
 }
 
-// Secret masking runs over a role's reply before the harness reads it, so a
-// value in a document it took for a credential arrives as the marker. The role
-// is told which lines carry it rather than the document being published with
-// nobody told; a document with no marker in it is answered as before.
-func TestARoleIsToldWhichLinesOfItsDocumentMaskingChanged(t *testing.T) {
+// Secret masking runs over a role's reply before the harness reads it
+// (execution.Redactor.WithSecretShapes). A document showing example token
+// placeholders comes through the masking as written, is recorded, and is
+// rendered into the file that is published with them intact.
+func TestADocumentWithExamplePlaceholdersIsPublishedAsWritten(t *testing.T) {
 	t.Parallel()
 
-	session, _ := standingSession(t, nil)
-	clean := writeAgain(t, session, landedWrite("rules", "# Rules\n\ncredential: keychain"))
-	if strings.Contains(clean, "secret masking") {
-		t.Fatalf("a document with no marker in it was said to be masked:\n%s", clean)
+	written := "# Rules\n\n```sh\nexport SLACK_BOT_TOKEN=xoxb-...   # this process's environment\nexport SLACK_APP_TOKEN=xapp-…\ncredential: keychain\nAuthorization: Bearer <token>\n```"
+	body := execution.NewRedactor().WithSecretShapes().Redact(written)
+	if body != written {
+		t.Fatalf("masking changed the document on its way through a reply:\n%s\nwant:\n%s", body, written)
 	}
-
-	told := writeAgain(t, session, landedWrite("rules-masked", "# Rules\n\nsetting: kept\ntoken: [REDACTED]"))
-	recorded := latestRecord(session)
-	for _, want := range []string{
-		"Document " + recorded.pending.ID + " carries [REDACTED] where secret masking removed a value",
-		"- body line 4: token: [REDACTED]\n",
-		"revise the document",
-	} {
-		if !strings.Contains(told, want) {
-			t.Errorf("the role was not told %q:\n%s", want, told)
+	session, _ := standingSession(t, nil)
+	writeAgain(t, session, landedWrite("rules", body))
+	if recorded := latestRecord(session).pending.Write.Body; recorded != written {
+		t.Fatalf("recorded body = %q, want it exactly as written", recorded)
+	}
+	published := landedText(t, "rules", body)
+	for _, want := range []string{"export SLACK_BOT_TOKEN=xoxb-...   #", "export SLACK_APP_TOKEN=xapp-…\n"} {
+		if !strings.Contains(published, want) {
+			t.Errorf("the published file does not carry %q:\n%s", want, published)
 		}
 	}
-	if strings.Contains(told, "body line 3") {
-		t.Errorf("a line with no marker was named:\n%s", told)
+	if strings.Contains(published, execution.RedactedMarker) {
+		t.Errorf("the published file carries the marker:\n%s", published)
+	}
+}
+
+// A document carrying a value that looks like a real credential arrives with
+// the marker where masking removed it. It is refused, naming each line that
+// carries the marker and why, rather than recorded and published rewritten; the
+// value itself never reaches the refusal.
+func TestADocumentWithARealLookingSecretIsRefusedWithTheReason(t *testing.T) {
+	t.Parallel()
+
+	// Built from pieces so the source never holds a whole token shape, which
+	// a forge's secret scanning would refuse; the code under test sees one.
+	written := "# Rules\n\nsetting: kept\nexport SLACK_BOT_TOKEN=" + "xo" + "xb-" + "2468013579-AbCdEfGhIjKlMn"
+	body := execution.NewRedactor().WithSecretShapes().Redact(written)
+	if !strings.Contains(body, execution.RedactedMarker) || strings.Contains(body, "AbCdEfGhIjKlMn") {
+		t.Fatalf("masking did not remove the token: %q", body)
+	}
+	session, _ := standingSession(t, nil)
+	err := session.refuseWrites(context.Background(), []artifact.Write{landedWrite("rules-masked", body)})
+	if err == nil {
+		t.Fatal("a document carrying a masked value was not refused")
+	}
+	for _, want := range []string{
+		"document rules-masked is not recorded",
+		"secret masking removed a value it took for a credential",
+		"body line 4: export SLACK_BOT_TOKEN=[REDACTED]",
+		"A real credential never belongs in a document",
+	} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("the refusal does not say %q:\n%v", want, err)
+		}
+	}
+	if strings.Contains(err.Error(), "body line 3") || strings.Contains(err.Error(), "AbCdEfGhIjKlMn") {
+		t.Errorf("the refusal names a clean line or the value:\n%v", err)
+	}
+	if len(session.writes) != 0 {
+		t.Errorf("a refused document was recorded: %d writes", len(session.writes))
+	}
+
+	masked := landedWrite("rules-reason", "# Rules")
+	masked.Reason = "yoyodyne-ifd.433.17 - token: [REDACTED]"
+	if err := session.refuseWrites(context.Background(), []artifact.Write{masked}); err == nil || !strings.Contains(err.Error(), "in the reason") {
+		t.Errorf("a reason carrying the marker was not refused naming the reason: %v", err)
 	}
 }

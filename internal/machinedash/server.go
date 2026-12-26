@@ -97,8 +97,9 @@ type Server struct {
 // that arrives while it runs. Nothing is held before the first reading ends.
 type shared[T any] struct {
 	// again is how long after a reading ended it falls due, judged from what
-	// it found.
-	again   func(T, error) time.Duration
+	// it found and from what the reading held before it found (nil where there
+	// was none, or it failed).
+	again   func(before *T, value T, err error) time.Duration
 	lock    sync.Mutex
 	current *reading[T]
 	held    *reading[T]
@@ -109,19 +110,28 @@ type reading[T any] struct {
 	value T
 	err   error
 	ended time.Time
+	// due is when the reading falls due, set as it ends.
+	due time.Time
 }
 
 // statusAgain is when a held status reading falls due: ReadAgainAfter where
-// the reading failed or found any factory out of Working or Idle, so a stop
-// shows about a minute after it is first seen, as the watch tells it, and
-// ReadEvery otherwise. Both are the director's own, so the one dashboard
-// reads a factory no more often than the watch does.
-func statusAgain(report director.Report, err error) time.Duration {
+// the reading failed, or where it first finds a factory out of Working or Idle
+// (director.FirstSeenOut), so a stop shows about a minute after it is first
+// seen, as the watch tells it; ReadEvery otherwise, a factory that stays
+// stopped included. Both times and the rule are the director's own, so the one
+// dashboard reads a factory no more often than the watch does.
+func statusAgain(before *director.Report, report director.Report, err error) time.Duration {
 	if err != nil {
 		return director.ReadAgainAfter
 	}
+	seen := map[string]director.State{}
+	if before != nil {
+		for _, factory := range before.Factories {
+			seen[factory.ID] = factory.State
+		}
+	}
 	for _, factory := range report.Factories {
-		if factory.State != director.Working && factory.State != director.Idle {
+		if director.FirstSeenOut(seen[factory.ID], factory.State) {
 			return director.ReadAgainAfter
 		}
 	}
@@ -130,7 +140,9 @@ func statusAgain(report director.Report, err error) time.Duration {
 
 // treesAgain is when held trees fall due: ReadEvery after they ended,
 // whatever they found, because each reading runs every factory's tree command.
-func treesAgain(director.DocumentsReport, error) time.Duration { return director.ReadEvery }
+func treesAgain(*director.DocumentsReport, director.DocumentsReport, error) time.Duration {
+	return director.ReadEvery
+}
 
 // join answers the held reading, and when it ended, while it is not due. Otherwise it joins the
 // reading under way, or starts one under base, and waits for it or for ctx to
@@ -139,7 +151,7 @@ func treesAgain(director.DocumentsReport, error) time.Duration { return director
 // reading another page shares, and what it finds is held all the same.
 func (s *shared[T]) join(ctx, base context.Context, now func() time.Time, read func(context.Context) (T, error)) (T, time.Time, error) {
 	s.lock.Lock()
-	if held := s.held; held != nil && s.current == nil && now().Before(held.ended.Add(s.again(held.value, held.err))) {
+	if held := s.held; held != nil && s.current == nil && now().Before(held.due) {
 		s.lock.Unlock()
 		return held.value, held.ended, held.err
 	}
@@ -151,7 +163,12 @@ func (s *shared[T]) join(ctx, base context.Context, now func() time.Time, read f
 			value, err := read(base)
 			ended := now()
 			s.lock.Lock()
+			var before *T
+			if s.held != nil && s.held.err == nil {
+				before = &s.held.value
+			}
 			current.value, current.err, current.ended = value, err, ended
+			current.due = ended.Add(s.again(before, value, err))
 			s.current, s.held = nil, current
 			s.lock.Unlock()
 			close(current.done)

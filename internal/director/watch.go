@@ -159,11 +159,21 @@ func (w *Watch) schedule(before Alerts, factories []Factory) {
 	}
 	for _, factory := range factories {
 		after := orDefault(w.Every, ReadEvery)
-		if previous := before.Factories[factory.ID].Seen; alerting(factory.State) && !alerting(previous) && previous != EarlierHome {
+		if FirstSeenOut(before.Factories[factory.ID].Seen, factory.State) {
 			after = orDefault(w.Again, ReadAgainAfter)
 		}
 		w.due[factory.ID] = factory.ReadAt.Add(after)
 	}
+}
+
+// FirstSeenOut reports a reading that finds a factory in a state worth telling
+// where the reading before found it in none ("" where there was none), which
+// is the one reading after which a factory is read again in ReadAgainAfter
+// rather than ReadEvery. A factory that stays stopped, and one leaving the
+// earlier home, are read every ReadEvery. The watch and the one dashboard both
+// judge by it, so the dashboard reads a factory no more often than the watch.
+func FirstSeenOut(previous, state State) bool {
+	return alerting(state) && !alerting(previous) && previous != EarlierHome
 }
 
 // Next is how long the watch's loop waits before its next reading: until the
