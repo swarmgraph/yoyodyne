@@ -8,22 +8,22 @@ supports:
 covers:
     - internal/doccoverage
     - internal/doccheck
-checked_at: 0e6fbb50d619429317ab8df8f740a4975af2d80f
+checked_at: 481793413f4751bc640082accdef8184b31a94b2
 built: partly built
 parent: documents
 status: active
-revision: 25
+revision: 26
 changed:
     action: amended
     by: architect
-    at: 2026-12-26T04:12:41.011232Z
-    reason: 'yoyodyne-wk3ma.1 and yoyodyne-wk3ma.3: section 7 moved, corrected, into the child design documents-in-epic-mode, which landed on main; the old text still said a quick check runs only for documents inside the open epics, which contradicts the operator''s December 25 ruling. It becomes a pointer with the line linking down to that child, freeing about 16 KB so section 5 can be revised next. No rule of this design changes.'
+    at: 2026-12-26T08:35:42.763604Z
+    reason: 'yoyodyne-4lm8y and yoyodyne-wk3ma.3: the ruling on document checks that keep up replaces the rule in ''Its own limits'' that the daily run stops for the day when its waiting places are full. Once piece 3 lands, the run keeps checking with separate bounds of 40 checks and 20 writing turns, and a check needs only its own last cost in budget. This revision points that bullet and the budget sentence at the ruling; nothing else in the section changes. Answers the reviewer''s report on yoyodyne-4lm8y.'
 approved:
     policy: approvals.designs
-    revision: 25
+    revision: 26
     by: harness
-    at: 2026-12-26T04:12:41.011232Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7161, for document-7161.1 under the automatic approval policy
+    at: 2026-12-26T08:35:42.763604Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7230, for document-7230.1 under the automatic approval policy
 ---
 # Design document upkeep
 
@@ -167,7 +167,7 @@ Status shows how many documents are in each of the first two states and the olde
 - **A document over 64 KiB is revised one section at a time (yoyodyne-iv8p).** The turn is handed the part the check found untrue, cut at its headings exactly as the check cut it (section 4), and the headings in that part it may name: those whose whole section, subsections included, lies inside the part, and which the document has only once. It writes a revision naming one of those headings, which replaces that section and leaves the rest of the document as it is. For a document found to contradict another, the part handed is the one holding the passage quoted from this document. A document has one waiting revision at a time, so a turn revises one section; once that revision lands the document is checked again, and another untrue part is found and revised then. A large document found untrue by a check that did not say which part is checked again section by section first, so that it does.
 - **A large document that cannot be revised this way gets no turn.** That is one with a section alone over 64 KiB, one where the part found untrue has no heading whose whole section lies inside it, and one whose part as recorded is no longer a part of the document. It is recorded as untrue with that reason, nothing is spent, it stays at needs update for the architect, and it is not tried again until the code it covers changes. The run's log names each one.
 - **The ordinary route.** It writes through the same document block the architect's conversation uses, so a revision gets the word and link checks, confirmation under the designs approval setting, and a reviewed landing, recorded under the architect with the upkeep conversation named. Or it records that the document is still true after all, which clears it from the list.
-- **Its own limits.** The upkeep conversation has its own count of waiting documents, with the same limit as any conversation, and its own count of returned runs, so it never takes the places of the architect's ordinary conversation and never stops her ordinary writing. When its waiting places are full, the documents still due stay on the list and the run stops for the day, saying so on status. A document it wrote that epic mode keeps waiting is shown and handled as section 7 says for any writer.
+- **Its own limits.** The upkeep conversation has its own count of waiting documents, with the same limit as any conversation, and its own count of returned runs, so it never takes the places of the architect's ordinary conversation and never stops her ordinary writing. When its waiting places are full, the run stops starting writing turns but goes on checking the documents that need review and records their answers; a document then found untrue stays due as needs update for the next run. The run makes at most 40 checks and at most 20 writing turns, each counted apart. Those rules are set in [the ruling on document checks that keep up](document-checks-that-keep-up.md#6-the-daily-pass-keeps-checking-when-its-writing-places-are-full), which this point follows. A document it wrote that epic mode keeps waiting is shown and handled as section 7 says for any writer.
 - **One document per turn.** A second document written in the same turn is refused and stays due.
 - **Not asked again.** A document whose latest recorded answer is untrue, and whose covered paths have not changed since, is taken straight to a turn with no further quick check.
 
@@ -177,7 +177,7 @@ The run is the architect's: what it writes is recorded under the architect, and 
 
 **The command that writes one document.** `yoyo document update` (section 8) is one turn of the same upkeep conversation on the one document named, through the same route and the same budget, and revises a large document one section at a time the same way. It is built with the revision writing, in the second half of piece 4 (yoyodyne-ihd7.5.1), not in the epic mode piece (yoyodyne-ihd7.7), which lands without it; nothing waits for it. Until it is built, the command is not offered.
 
-**The budget.** The setting `documents.upkeep_weekly_budget` names the most the harness spends on document upkeep in one week, in dollars. Left unset, it is a tenth of the previous week's known provider spend, as the weekly figures record it; in a project's first week it is unlimited until one week has been recorded. The week is the one the weekly figures already use. Both quick checks and scheduled runs count, by provider reported cost, and so does the command that writes one document. The run checks the budget before each document and stops when what is left would not cover the larger of that document's last upkeep cost or one dollar. Status shows the budget, what has been spent, and when spent, that documents due wait until the next week begins, with its start in local time.
+**The budget.** The setting `documents.upkeep_weekly_budget` names the most the harness spends on document upkeep in one week, in dollars. Left unset, it is a tenth of the previous week's known provider spend, as the weekly figures record it; in a project's first week it is unlimited until one week has been recorded. The week is the one the weekly figures already use. Both quick checks and scheduled runs count, by provider reported cost, and so does the command that writes one document. The run checks the budget before each writing turn and stops starting them when what is left would not cover the larger of that document's last upkeep cost or one dollar. A check made by the run needs only that what is left covers what that document's last check cost, as the same ruling says. Status shows the budget, what has been spent, and when spent, that documents due wait until the next week begins, with its start in local time.
 
 **The weekly header landing.** Once a week, the first scheduled run of the week makes one landing that brings document headers up to date: it moves `checked_at` in every document whose record says still true at a later commit, writes a `built` value into a header that has none where an upkeep turn found the value, and rewrites a "Part of" line that no longer matches the chain of parents. It is one document landing for the whole week.
 
