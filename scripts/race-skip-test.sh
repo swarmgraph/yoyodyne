@@ -48,8 +48,11 @@ export GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.com
 # The harness runs this suite inside `make test` and `make race` with
 # CHANGED_GO_PACKAGES on their command lines, and make hands a variable named
 # there to everything its recipe starts. The cases here are about `make race`
-# with nothing named, so nothing is inherited.
-unset RACE_BASE RACE_PACKAGES CHANGED_GO_PACKAGES
+# with nothing named, so nothing is inherited. YOYODYNE_FAILING_TESTS is what
+# the harness sets when it runs a failed `make race` once more for its failing
+# tests (scripts/rerun-failing.sh); inherited, it turns every target here into
+# that rerun, which the fabricated repositories have no script for.
+unset RACE_BASE RACE_PACKAGES CHANGED_GO_PACKAGES YOYODYNE_FAILING_TESTS
 
 failures=0
 cases=0
