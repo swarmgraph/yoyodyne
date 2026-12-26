@@ -126,7 +126,9 @@ up again with one pending stops before it checks anything. The wait limit
 passing, a required check ending cancelled, skipped or in another state that is
 neither a pass nor a failure, a forge that stays unreadable, and the setting
 being switched off each end the wait with the full checks on this machine,
-spending no repair round. A push the forge refuses blocks the item for the
+spending no repair round. A push the forge refuses for something the change
+contains, such as a secret, goes back to the developer as a repair round with
+the forge's words; any other refused push blocks the item for the
 development manager with the forge's words. An unreadable dependency read can park it for a tracker retry;
 a spending hold parks it at the next provider boundary. Provider authentication
 or availability failures are probed without spending the repair, relaunch, or

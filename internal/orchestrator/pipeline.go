@@ -178,6 +178,10 @@ type WorktreeManager interface {
 	// project's own remote, which is there.
 	PushRemoteConfigured(ctx context.Context) (bool, error)
 	PublishBranch(ctx context.Context, worktree gitworktree.Worktree, message string) (gitworktree.Publication, error)
+	// RebuildOnto replaces the commits above onto with one harness commit of
+	// the same files, so a change the forge refused for what it carried is
+	// pushed again without the refused commit (pushrefusal.go).
+	RebuildOnto(ctx context.Context, worktree gitworktree.Worktree, onto, message string) (string, error)
 	// RepublishBranch puts a replayed run branch back on the remote, replacing
 	// exactly the commit the harness published there and nothing else.
 	RepublishBranch(ctx context.Context, worktree gitworktree.Worktree, previousCommit string) (gitworktree.Publication, error)
@@ -4614,6 +4618,11 @@ func (a *activeRun) repairLoop(ctx context.Context) error {
 		if err := a.payOwedPublish(ctx); err != nil {
 			return err
 		}
+		// The owed push was refused for what the change carries: the next round
+		// hands the refusal to the developer before anything else.
+		if a.state.PushRefusalOwed() {
+			continue
+		}
 		// A resolution the harness finds confined to the conflicting files
 		// rejoins the merge queue with no review here: the queue's review of its
 		// candidate is its review (confinedresolution.go).
@@ -4846,6 +4855,7 @@ func (a *activeRun) recordCheckFailure(failing checkFailure) {
 		FailingTests: result.FailingTests,
 		TouchedTests: judgeFailingTests(failing),
 		ReviewBefore: before,
+		RefusedPush:  failing.refusedPush,
 	}
 	if failing.environment != nil {
 		said := environmentTestFailureSays(*failing.environment) + "\n\n"
@@ -5392,9 +5402,14 @@ func (a *activeRun) payOwedPublish(ctx context.Context) error {
 	if !a.state.PublishOwed {
 		return nil
 	}
-	if err := a.publishAttempt(ctx); err != nil {
+	if err := a.publishAttempt(ctx); err != nil && !handedToDeveloper(err) {
 		a.recordIdentityStop(err)
 		return stoppedBy(runstate.StopPublish, fmt.Errorf("publish the change once its checks passed: %w", err))
+	}
+	// A push refused for what the change carries is still owed, and the next
+	// round's checks hand the refusal back (repairLoop, pushrefusal.go).
+	if a.state.PushRefusalOwed() {
+		return nil
 	}
 	// The push and its pull request are already on the record: publishAttempt
 	// saved them. What is cleared here is saved with the run's next write, the
@@ -5888,6 +5903,11 @@ func (a *activeRun) develop(ctx context.Context, prompt, sessionID string) error
 				return nil
 			}
 			publishErr := a.publishAttempt(ctx)
+			// A push refused for what the change carries is handed back by the
+			// round's checks (pushrefusal.go).
+			if handedToDeveloper(publishErr) {
+				publishErr = nil
+			}
 			a.recordIdentityStop(publishErr)
 			published := stoppedBy(runstate.StopPublish, publishErr)
 			a.observeDevelopEnded(ctx, published)
@@ -8782,9 +8802,15 @@ type checkFailure struct {
 	// what failed is one of those rather than a configured check
 	// (environmenttests.go).
 	environment *runstate.EnvironmentCheck
+	// refusedPush says what failed is the forge refusing the change's push for
+	// what it carries rather than a check (pushrefusal.go).
+	refusedPush bool
 }
 
 func (e checkFailure) Error() string {
+	if e.refusedPush {
+		return "the forge refused the change's push for what it carries"
+	}
 	if e.environment != nil {
 		return "verification failed: " + e.environment.DescribeTest()
 	}
@@ -12422,6 +12448,16 @@ func checkRepairPrompt(invariants, scratchDirectory string, checks []string, lim
 		return prompt.String()
 	}
 	prompt.WriteString("# Failing check: repair required\n\n")
+	if failure.RefusedPush {
+		prompt.WriteString(refusedPushRepairOpening(attempt, limit))
+		prompt.WriteString("What the forge said:\n\n```\n" + failure.Output + "\n```\n\n")
+		if before := failure.ReviewBefore; before != nil {
+			writeReviewBefore(&prompt, *before, "## The review this refusal came after\n\n",
+				"Then the forge refused the change that answered them, so no reviewer has yet seen whether it resolves them. Remove what the forge names without undoing what these findings ask for.")
+		}
+		prompt.WriteString("Run the relevant local checks and finish with a concise summary of what you changed. The harness pushes the repaired change again and re-runs every configured check; review and integration stay out of reach until the forge accepts it and they all pass.")
+		return prompt.String()
+	}
 	if failure.ForgeHeadCommit != "" {
 		fmt.Fprintf(&prompt, "The forge checks failed on your change and the harness withdrew its queued merge. This is repair attempt %d of %d. Continue the preserved change in your worktree and fix the reported failure.\n\nForge check: %s\nChecked commit: %s\n\n", attempt, limit, failure.Command, failure.ForgeHeadCommit)
 	} else if environmentTestFailed(failure) {

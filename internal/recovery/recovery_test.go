@@ -173,6 +173,39 @@ func TestAnAuthenticationRefusalIsNeverRecoverable(t *testing.T) {
 	}
 }
 
+// GitHub's push protection and its file size limit refuse a push for what the
+// change carries, and only those are read as that: a credential, a network, a
+// protected branch, a ruleset about the branch, and a moved branch are all
+// refusals no change to the files answers.
+func TestOnlyARefusalForWhatTheChangeCarriesIsReadAsOne(t *testing.T) {
+	t.Parallel()
+
+	for _, refused := range []string{
+		"remote: error: GH013: Repository rule violations found for refs/heads/run.\nremote:\nremote: - GITHUB PUSH PROTECTION\nremote:   Resolve the following violations before pushing again\nremote:\nremote:   - Push cannot contain secrets\nremote:\nremote:     —— OpenAI API Key ——\nremote:      locations:\nremote:        - commit: 8728dbe67\nremote:          path: internal/scrub/scrub_test.go:12\n ! [remote rejected] run -> run (push declined due to repository rule violations)",
+		"remote: error: GH009: Secrets detected! This push failed.\n ! [remote rejected] run -> run (pre-receive hook declined)",
+		"remote: error: GH001: Large files detected. You may want to try Git Large File Storage.\nremote: error: File big.bin is 120.00 MB; this exceeds GitHub's file size limit of 100.00 MB",
+	} {
+		if !ContentRefusedDetail(refused) {
+			t.Errorf("ContentRefusedDetail(%q) = false, want the refusal read as one for the change's content", refused)
+		}
+		if RecoverableDetail(refused) {
+			t.Errorf("RecoverableDetail(%q) = true, want a refusal for the content never waited out", refused)
+		}
+	}
+	for _, other := range []string{
+		"git@github.com: Permission denied (publickey).\nfatal: Could not read from remote repository.",
+		"remote: Permission to x/y.git denied to somebody. push cannot contain secrets",
+		"Connection reset by peer",
+		"remote: error: GH006: Protected branch update failed for refs/heads/main.",
+		"remote: error: GH013: Repository rule violations found for refs/heads/run.\nremote: - Commits must have verified signatures.\n ! [remote rejected] run -> run (push declined due to repository rule violations)",
+		" ! [rejected]        run -> run (fetch first)",
+	} {
+		if ContentRefusedDetail(other) {
+			t.Errorf("ContentRefusedDetail(%q) = true, want only a refusal for the change's content read as one", other)
+		}
+	}
+}
+
 func TestRecoverableReadsWrappedErrorsAndTransportErrnos(t *testing.T) {
 	t.Parallel()
 

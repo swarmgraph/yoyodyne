@@ -732,10 +732,15 @@ failing tests, their own lines and the end of each failing check's log, read
 the same way as above, and not only a link to the forge's page. The other stages of the flow
 arrive in later builds.
 
-A push the forge refuses, or a draft pull request it will not open, blocks the
-item for the development manager with the forge's own words, because merging
-the change would need the same forge. The branch and worktree are kept, and no
-repair round is spent.
+A push the forge refuses for something the change contains, such as a secret
+GitHub's push protection found or a file over GitHub's size limit, goes back to
+the developer as a failing check with the forge's own words and spends a repair
+round. The repaired change is pushed as one new commit, made onto the last
+commit the forge accepted from the run, so the commit it refused is never sent
+again. Any other refused push, or a draft pull request the forge will not open,
+blocks the item for the development manager with the forge's own words, because
+merging the change would need the same forge. The branch and worktree are kept,
+and no repair round is spent.
 
 With `execution.merge_queue` on as well, and the project publishing, the merge
 queue checks each change's candidate the same way rather than running its full

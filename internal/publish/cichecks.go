@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/execution"
+	"github.com/mason-bryant/yoyodyne/internal/recovery"
 )
 
 // What checks on CI asks of the forge adapter (section 1 of
@@ -158,7 +159,14 @@ func (g GitHub) PushBranch(ctx context.Context, request PushRequest) error {
 		return fmt.Errorf("push %s to %s: %w", request.Branch, remote, err)
 	}
 	if pushed.Status != execution.ProcessSucceeded {
-		return fmt.Errorf("push %s to %s %s", request.Branch, remote, execution.DescribeEnding(pushed, nil, g.redact(firstLine(strings.TrimSpace(pushed.Stderr)))))
+		// A refusal for what the change carries is handed to its developer, and
+		// GitHub says which secret or file and where on the lines after the
+		// first, so that refusal keeps all of them.
+		said := strings.TrimSpace(pushed.Stderr)
+		if !recovery.ContentRefusedDetail(said) {
+			said = firstLine(said)
+		}
+		return fmt.Errorf("push %s to %s %s", request.Branch, remote, execution.DescribeEnding(pushed, nil, g.redact(said)))
 	}
 	listed, err := g.runGit(ctx, "-C", g.Dir, "ls-remote", "--heads", remote, ref)
 	if err != nil {

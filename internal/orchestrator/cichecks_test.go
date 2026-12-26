@@ -33,6 +33,8 @@ type fakeCIForge struct {
 	reads   int
 	readErr error
 	pushErr error
+	// refuseOnce, where set, is what the next push fails with, once.
+	refuseOnce error
 	// failOn is a commit the forge reports failing whatever result says, so a
 	// repaired commit can pass where the one before it failed.
 	failOn string
@@ -60,6 +62,10 @@ func (f *fakeCIForge) PushBranch(_ context.Context, request publish.PushRequest)
 	defer f.mu.Unlock()
 	if f.pushErr != nil {
 		return f.pushErr
+	}
+	if refused := f.refuseOnce; refused != nil {
+		f.refuseOnce = nil
+		return refused
 	}
 	f.pushes = append(f.pushes, request)
 	return nil
@@ -645,6 +651,49 @@ func TestChecksOnCIARefusedPushHoldsTheRunForTheDevelopmentManager(t *testing.T)
 	state, _ := f.store.Load(outcome.RunID)
 	if state.RepairAttempts != 0 {
 		t.Fatalf("repair attempts = %d, want none", state.RepairAttempts)
+	}
+}
+
+// A push the forge refuses for a secret in the change goes back to the
+// developer as a repair round with the forge's words, and the repaired change
+// is pushed as one commit onto the base rather than on top of the refused one.
+func TestChecksOnCIAPushRefusedForASecretGoesBackToTheDeveloper(t *testing.T) {
+	t.Parallel()
+	f := newCIFixture(t)
+	f.forge.refuseOnce = errors.New("push run to origin failed with exit code 1: remote: error: GH013: Repository rule violations found\nremote:   - Push cannot contain secrets\nremote:       path: feature.txt:1")
+
+	outcome, _ := f.pipeline(t, true).Run(context.Background(), f.tracker.Item.ID)
+	if !outcome.Paused {
+		t.Fatalf("outcome = %#v, want the repaired change pushed and the run waiting on the forge's checks", outcome)
+	}
+	if f.tracker.Blocked {
+		t.Fatalf("item blocked: %q, want the refusal handed to the developer instead", f.tracker.BlockReason)
+	}
+	var prompts []string
+	for _, provider := range f.providers {
+		for _, request := range provider.RequestsForRole(domain.RoleDeveloper) {
+			prompts = append(prompts, request.Prompt)
+		}
+	}
+	if len(prompts) != 2 || !strings.Contains(prompts[1], "Push cannot contain secrets") || !strings.Contains(prompts[1], "The forge refused to accept the push") {
+		t.Fatalf("developer prompts = %d, want a repair round carrying the forge's refusal", len(prompts))
+	}
+	state, _ := f.store.Load(outcome.RunID)
+	if state.RepairAttempts != 1 {
+		t.Fatalf("repair attempts = %d, want one", state.RepairAttempts)
+	}
+	refusal := state.PushRefusal
+	if refusal == nil || !strings.Contains(refusal.Says, "Push cannot contain secrets") || refusal.Rebuilt == "" || refusal.Rebuilt != state.HarnessCommit {
+		t.Fatalf("push refusal = %#v, harness commit = %s; want the refusal recorded and the repair rebuilt", refusal, state.HarnessCommit)
+	}
+	if parent := strings.TrimSpace(gitOutput(t, f.repository, "rev-parse", refusal.Rebuilt+"^")); parent != refusal.Onto {
+		t.Errorf("rebuilt commit's parent = %s, want %s", parent, refusal.Onto)
+	}
+	f.forge.mu.Lock()
+	pushes := append([]publish.PushRequest(nil), f.forge.pushes...)
+	f.forge.mu.Unlock()
+	if len(pushes) != 1 || pushes[0].Commit != refusal.Rebuilt {
+		t.Fatalf("pushes = %#v, want only the rebuilt commit %s pushed", pushes, refusal.Rebuilt)
 	}
 }
 
