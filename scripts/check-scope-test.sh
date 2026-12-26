@@ -79,7 +79,11 @@ export MAKEFLAGS= MFLAGS= MAKELEVEL=0
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.com
 export GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.com
-unset RACE_BASE RACE_PACKAGES CHANGED_GO_PACKAGES
+# As in scripts/race-skip-test.sh: the cases name their own scope, and
+# YOYODYNE_FAILING_TESTS, which the harness sets when it runs a failed check
+# once more for its failing tests, would turn every target here into that
+# rerun instead.
+unset RACE_BASE RACE_PACKAGES CHANGED_GO_PACKAGES YOYODYNE_FAILING_TESTS
 
 failures=0
 cases=0
