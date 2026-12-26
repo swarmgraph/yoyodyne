@@ -5,26 +5,26 @@ title: What agents report, and what they propose changing
 covers:
     - internal/report
     - internal/amendment
-checked_at: 77c8a518bd216ce7df3a9bb0b5bc4dca7406d4f2
+checked_at: 5a3c66e529c52db26ae3b9ef236a7e78641a9d65
 built: built
 parent: reports-and-asks
 status: active
-revision: 1
+revision: 2
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-06T22:00:00Z
-    reason: moved from docs/reporting.md into the guides folder and split by reader so each part is under 60 KB, with work item identifiers, dates and UTC times taken out of the running text
+    at: 2026-12-26T10:20:07.296742Z
+    reason: The guide said a digest is filed at warning where it carries an objection or a blocker of the instance's own. The code (internal/report/digest.go) accepts only note or warning, refuses a digest with an objection at note, and has no blocker case; reports-and-asks says the same. The sentence now says what the code does.
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-08T17:02:22.877714Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5692, for document-5692.1 under the automatic approval policy
+    at: 2026-12-26T10:20:07.296742Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 112, for document-112.1 under the automatic approval policy
 ---
 # What agents report, and what they propose changing
 
-Part of: reports-and-asks
+Part of: overview > reports-and-asks
 
 For an operator, or a role, asking what the agents noticed while their work
 succeeded and what became of it: the report pile, whom each report is for,
@@ -579,10 +579,10 @@ without knowing it is a digest:
 
 `yoyo reports --json` carries the shape itself under `digest`.
 
-A digest is filed at `note`, or at `warning` where it carries an objection or a
-blocker of the instance's own. It is never `critical`, because something
-already costing somebody is a report of its own. A pass with nothing to say
-files no digest, and a digest with nothing in it is refused. So is a reply
+A digest is filed at `note`, or at `warning` where it carries an objection; one
+that carries an objection is refused at `note`. It is never `critical`, because
+something already costing somebody is a report of its own. A pass with nothing
+to say files no digest, and a digest with nothing in it is refused. So is a reply
 carrying two, a second digest in a pass that already filed one, a digest from a
 turn no pass woke, and a digest that does not hold to the shape. Each list holds
 at most 20 entries. A refused digest is not filed; anything else in the same
