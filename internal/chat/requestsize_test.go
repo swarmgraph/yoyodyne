@@ -48,11 +48,15 @@ func (b *sizedConversationBackend) Run(ctx context.Context, request backendapi.R
 	return result, err
 }
 
+// sizeTestAnswerBytes is the filler in each earlier answer sizeTestHistory
+// records.
+const sizeTestAnswerBytes = 40 << 10
+
 func sizeTestHistory(t *testing.T, options Options, provider *speakingBackend) *Session {
 	t.Helper()
 	session := openTestSession(t, options)
 	for turn := 0; turn < 10; turn++ {
-		provider.results = append(provider.results, backendapi.RunResult{SessionID: "old", FinalText: fmt.Sprintf("old-answer-%d ", turn) + strings.Repeat("x", 40<<10)})
+		provider.results = append(provider.results, backendapi.RunResult{SessionID: "old", FinalText: fmt.Sprintf("old-answer-%d ", turn) + strings.Repeat("x", sizeTestAnswerBytes)})
 		if _, err := session.Send(context.Background(), fmt.Sprintf("old-question-%d", turn)); err != nil {
 			t.Fatal(err)
 		}
@@ -71,17 +75,36 @@ func TestProviderRequestSizeShortensAnOversizedCompactionAndKeepsDurableRecords(
 			options := testOptions(t, provider)
 			options.Role, options.Agent = domain.RoleDevelopmentManager, string(domain.RoleDevelopmentManager)
 			options.Provider, options.Model = domain.BackendCodex, "gpt-6.1-sol"
-			// The briefing fills the request so only the newest of the 40 KiB
-			// earlier answers fits beside it, with a few KiB left for the
-			// development manager's own instructions to grow.
-			options.Briefing.Text = "Current product instructions.\n" + strings.Repeat("b", 724<<10)
 			root := t.TempDir()
 			memories, err := runstate.NewMemoryStore(root, options.ProductID)
 			if err != nil {
 				t.Fatal(err)
 			}
 			options.Memories = memories
+			waiting := "Current docket and evidence: " + strings.Repeat("e", 90<<10)
+			// The briefing fills the request so only the newest of the earlier
+			// answers fits beside it. It is sized from the instructions this role
+			// is actually built with, read from a session opened on the same
+			// options, so the instructions growing shrinks the briefing rather
+			// than failing the test. Half an answer is left over: it holds the
+			// request's own framing with room for that to change, and is too
+			// little for the next older answer to fit as well.
+			probeOptions := options
+			probeOptions.Store = newTestStore(t, t.TempDir())
+			probe := openTestSession(t, probeOptions)
+			instructions := WithRemit(probe.systemPrompt(), probe.state.Role, probe.options.Remit)
+			_, limit := provider.RequestSize(backendapi.RunRequest{})
+			answer := len(fmt.Sprintf("old-answer-%d ", 9)) + sizeTestAnswerBytes
+			briefing := limit - limit/20 - len(instructions) - len(waiting) - answer - answer/2
+			const briefingHeader = "Current product instructions.\n"
+			if briefing < len(briefingHeader)+answer {
+				t.Fatalf("the role's instructions (%d bytes) leave no room for a briefing in a %d-byte request", len(instructions), limit)
+			}
+			options.Briefing.Text = briefingHeader + strings.Repeat("b", briefing-len(briefingHeader))
 			session := sizeTestHistory(t, options, provider.speakingBackend)
+			if provider.requests[0].SystemPrompt != instructions {
+				t.Fatal("the briefing was sized from instructions other than the ones sent")
+			}
 			outcomes, err := session.performMemoryWrites(context.Background(), []MemoryWrite{{Action: "remember", Memory: "checks", Summary: "Independent review comes first", Text: "Keep independent review before integration."}})
 			if err != nil || len(outcomes) != 1 || !outcomes[0].Recorded {
 				t.Fatalf("memory seed: %+v, %v", outcomes, err)
@@ -118,7 +141,6 @@ func TestProviderRequestSizeShortensAnOversizedCompactionAndKeepsDurableRecords(
 			// before shortening, and neither the docket nor new evidence may be cut.
 			session.options.SessionBudgetBytes = 1
 			continuePass(session, "development-manager-sweep")
-			waiting := "Current docket and evidence: " + strings.Repeat("e", 90<<10)
 			before := len(provider.requests)
 			if test.retrySave {
 				provider.results = append(provider.results, backendapi.RunResult{IsError: true, FinalText: recordedCodexSizeRefusal})
