@@ -11,26 +11,26 @@ covers:
     - internal/slack/failingtasks.go
     - internal/slack/claims.go
     - internal/slack/launch.go
-checked_at: 5691dcde075d30744696e561b3ee8eade9f39682
+checked_at: 84bd3f56482fa5a4947344d74b1e3a52b9e2149b
 built: built
 parent: slack
 status: active
-revision: 1
+revision: 2
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-07T18:00:00Z
-    reason: moved from docs/reporting.md into the guides folder and split in two by reader so each part is under 60 KB, with work item identifiers, dates and UTC times taken out of the running text
+    at: 2026-12-26T08:02:47.163565Z
+    reason: 'The guide said the top of the channel carries only what is important or needs you. The slack part says anything about the whole product goes to the top of the channel rather than into a thread. The sentence now says both: whole-product messages go to the top, and so does an item''s message that is important or needs you. Nothing else in the section changes.'
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-08T16:34:47.120489Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5688, for document-5688.1 under the automatic approval policy
+    at: 2026-12-26T08:02:47.163565Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 109, for document-109.1 under the automatic approval policy
 ---
 # Reporting into Slack
 
-Part of: slack
+Part of: overview > slack
 
 For an operator who wants the account of the work in a Slack channel while
 they are away from the terminal: how to start the Slack sink, what each
@@ -50,9 +50,10 @@ a Slack workspace: one thread per work item, one message per milestone, and ever
 report an agent filed beside the item it was filed on. The backlog moving is a
 milestone too — work admitted with the goal it serves, decomposed, attributed, or
 reordered — so the queue changing is as visible as the runs it feeds. What the
-top of the channel carries out of all that is what is important or needs you, and
-nothing else; the rest is in the threads and in the durable records, and
-[`docs/guides/slack/slack-channel.md`](../slack/slack-channel.md#what-it-posts) says which is which. Each
+top of the channel carries out of all that is anything about the whole product,
+which has no item to be threaded under, and whatever an item's thread says that
+is important or needs you; the rest is in the threads and in the durable records,
+and [`docs/guides/slack/slack-channel.md`](../slack/slack-channel.md#what-it-posts) says which is which. Each
 role speaks under its own name and in its own voice, and what no persona did — a
 promotion, a merge, your own holds — arrives from the harness itself. It is a process you
 start and leave running, and it needs your project to have opted in:
