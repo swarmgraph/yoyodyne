@@ -127,6 +127,9 @@ type documentMap struct {
 	// conversation.
 	budget     func() (doccheck.Budget, error)
 	upkeepRoom func() (int, error)
+	// rounds reads the rounds of checks in the record of document checks,
+	// nil where there is no record to read.
+	rounds func() ([]doccheck.RoundRecord, error)
 	// configPath is the configuration the map was read from, which a command
 	// that builds more than the map reads again.
 	configPath string
@@ -187,6 +190,14 @@ func loadDocumentMap(configPath string) (documentMap, error) {
 	if err != nil {
 		return documentMap{}, err
 	}
+	var rounds func() ([]doccheck.RoundRecord, error)
+	if stateErr == nil {
+		record, err := doccheck.NewRecord(stateRoot, product.ID)
+		if err != nil {
+			return documentMap{}, err
+		}
+		rounds = record.Rounds
+	}
 	git := doccoverage.Git{Process: execution.OSProcessRunner{}, Directory: repository}
 	if stateErr == nil {
 		// What Git said about the documents' covered code is kept for the next
@@ -201,6 +212,7 @@ func loadDocumentMap(configPath string) (documentMap, error) {
 		checks:      checks,
 		budget:      statusUpkeepBudget(resolved),
 		upkeepRoom:  upkeepRoomFor(resolved),
+		rounds:      rounds,
 		configPath:  resolved.Path,
 		repository:  repository,
 		artifacts:   artifacts,
@@ -398,17 +410,34 @@ func listDocumentsDue(ctx context.Context, loaded documentMap, scope maystart.Sc
 		}
 		listed = append(listed, entry)
 	}
+	now := time.Now()
+	// The line on checks missed, worked out as `yoyo status` works it out.
+	var missed *doccheck.MissedChecks
+	missedLine := ""
+	if loaded.rounds != nil {
+		if rounds, err := loaded.rounds(); err != nil {
+			missedLine = "the rounds of document checks could not be read: " + err.Error()
+		} else {
+			nextWeek := time.Time{}
+			if week != nil {
+				nextWeek = week.NextWeek
+			}
+			found := doccheck.MissedChecksOf(standings, rounds, now, nextWeek)
+			missed, missedLine = &found, found.Line()
+		}
+	}
 	if jsonOutput {
 		return writeJSON(stdout, stderr, struct {
-			Commit       string           `json:"commit"`
-			Documents    []dueDocument    `json:"documents"`
-			Budget       *doccheck.Budget `json:"budget,omitempty"`
-			BudgetLine   string           `json:"budget_line"`
-			EpicMode     bool             `json:"epic_mode,omitempty"`
-			EpicsProblem string           `json:"epics_problem,omitempty"`
-		}{Commit: head, Documents: listed, Budget: week, BudgetLine: budgetLine, EpicMode: scope.On, EpicsProblem: scopeProblem})
+			Commit           string                 `json:"commit"`
+			Documents        []dueDocument          `json:"documents"`
+			Budget           *doccheck.Budget       `json:"budget,omitempty"`
+			BudgetLine       string                 `json:"budget_line"`
+			MissedChecks     *doccheck.MissedChecks `json:"missed_checks,omitempty"`
+			MissedChecksLine string                 `json:"missed_checks_line,omitempty"`
+			EpicMode         bool                   `json:"epic_mode,omitempty"`
+			EpicsProblem     string                 `json:"epics_problem,omitempty"`
+		}{Commit: head, Documents: listed, Budget: week, BudgetLine: budgetLine, MissedChecks: missed, MissedChecksLine: missedLine, EpicMode: scope.On, EpicsProblem: scopeProblem})
 	}
-	now := time.Now()
 	outside, outsideNoCode := 0, 0
 	for _, entry := range listed {
 		late := ""
@@ -444,6 +473,9 @@ func listDocumentsDue(ctx context.Context, loaded documentMap, scope maystart.Sc
 		fmt.Fprintf(stdout, "which documents are inside the open epics could not be read: %s\n", scopeProblem)
 	}
 	fmt.Fprintln(stdout, budgetLine)
+	if missedLine != "" {
+		fmt.Fprintln(stdout, missedLine)
+	}
 	return 0
 }
 

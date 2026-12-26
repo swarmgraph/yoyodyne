@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/doccheck"
 	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 )
@@ -79,6 +80,9 @@ func TestReadDesignDocumentsListsTheDueFirstWithTheirLinks(t *testing.T) {
 		Held: func() ([]HeldDocument, error) {
 			return []HeldDocument{{DocumentID: "kept", WriteID: "document-1.1", Line: "Kept (kept), written by the architect"}}, nil
 		},
+		Rounds: func() ([]doccheck.RoundRecord, error) {
+			return []doccheck.RoundRecord{{Commit: head, At: day.Add(71 * time.Hour), Behind: 3, Checked: 2, LeftOver: []doccheck.LeftOver{{Reason: doccheck.LeftRoundLimit, Documents: 1}}}}, nil
+		},
 		Now: func() time.Time { return day.Add(72 * time.Hour) },
 	})
 	if err != nil {
@@ -111,12 +115,19 @@ func TestReadDesignDocumentsListsTheDueFirstWithTheirLinks(t *testing.T) {
 	if len(reading.Held) != 1 || reading.Held[0].DocumentID != "kept" || reading.HeldProblem != "" {
 		t.Fatalf("held = %#v, problem %q", reading.Held, reading.HeldProblem)
 	}
+	// The line on checks missed counts the queue, behind the code since the
+	// change landed, and the round of the last 24 hours.
+	if missed := reading.MissedChecks; missed == nil || missed.Behind != 1 || !missed.OldestSince.Equal(day.Add(24*time.Hour)) || missed.Rounds != 1 || missed.Checks != 2 {
+		t.Fatalf("missed checks = %#v", reading.MissedChecks)
+	}
 	unreadable, err := ReadDesignDocuments(context.Background(), DesignDocumentSources{
 		Documents: func() ([]doccoverage.Document, error) { return documents, nil },
 		Git:       doccoverage.Git{Process: execution.OSProcessRunner{}, Directory: repository},
 		Held:      func() ([]HeldDocument, error) { return nil, errors.New("the record would not read") },
+		Rounds:    func() ([]doccheck.RoundRecord, error) { return nil, errors.New("the rounds would not read") },
 	})
-	if err != nil || len(unreadable.Documents) != 2 || unreadable.HeldProblem != "the record would not read" || unreadable.Held == nil {
+	if err != nil || len(unreadable.Documents) != 2 || unreadable.HeldProblem != "the record would not read" || unreadable.Held == nil ||
+		unreadable.MissedChecks != nil || !strings.Contains(unreadable.MissedChecksLine(), "the rounds would not read") {
 		t.Fatalf("with the held documents unreadable: %#v, %v", unreadable, err)
 	}
 	if reading.Documents[1].CompareURL != "" {

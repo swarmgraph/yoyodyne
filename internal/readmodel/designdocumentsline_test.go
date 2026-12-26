@@ -112,12 +112,12 @@ func TestTheBudgetLineSaysDocumentsDueWaitOnceItIsSpent(t *testing.T) {
 }
 
 // Status says when the architect's document upkeep conversation has no place
-// left for a waiting document, which stops the scheduled pass for the day,
-// and says nothing otherwise.
-func TestTheUpkeepLineSaysThePassStoppedWhenTheConversationIsFull(t *testing.T) {
+// left for a waiting document, which stops the scheduled pass's writing but
+// not its checks, and says nothing otherwise.
+func TestTheUpkeepLineSaysThePassWritesNothingWhenTheConversationIsFull(t *testing.T) {
 	t.Parallel()
 	line := (DesignDocuments{Due: 3, UpkeepFull: true}).UpkeepLine()
-	for _, says := range []string{"all 8 places for waiting documents taken", "stops for the day", "3 document(s) due stay listed"} {
+	for _, says := range []string{"all 8 places for waiting documents taken", "writes no revision", "still checks the documents that need review", "3 document(s) due stay listed"} {
 		if !strings.Contains(line, says) {
 			t.Errorf("line %q does not say %q", line, says)
 		}
@@ -127,5 +127,22 @@ func TestTheUpkeepLineSaysThePassStoppedWhenTheConversationIsFull(t *testing.T) 
 	}
 	if line := (DesignDocuments{UpkeepProblem: "the record could not be read"}).UpkeepLine(); line != "the record could not be read" {
 		t.Errorf("line = %q", line)
+	}
+}
+
+// Status shows the line on checks missed where the rounds were read, what
+// could not be read where they were not, and nothing where they were not
+// asked for.
+func TestTheMissedChecksLineIsShownWhereTheRoundsWereRead(t *testing.T) {
+	t.Parallel()
+	missed := doccheck.MissedChecks{Behind: 2, Rounds: 1, Checks: 5}
+	if line := (DesignDocuments{MissedChecks: &missed}).MissedChecksLine(); line != missed.Line() || !strings.Contains(line, "2 documents are behind the code") {
+		t.Errorf("line = %q", line)
+	}
+	if line := (DesignDocuments{MissedChecksProblem: "the rounds could not be read"}).MissedChecksLine(); line != "the rounds could not be read" {
+		t.Errorf("line = %q", line)
+	}
+	if line := (DesignDocuments{}).MissedChecksLine(); line != "" {
+		t.Errorf("line = %q, want nothing where the rounds were not asked for", line)
 	}
 }

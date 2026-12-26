@@ -27,8 +27,13 @@ package doccheck
 // again until its revision lands, which changes the document's file after the
 // commit the turn read (doccoverage.Stand), or until the code it covers
 // changes. The check's own time is no guide: it is stamped when the turn ends,
-// after the revision it wrote was recorded. The pass stops for the day
-// when the upkeep conversation has no place left for a waiting document.
+// after the revision it wrote was recorded. When the upkeep conversation has
+// no place left for a waiting document, the pass starts no more writing turns
+// but goes on checking the documents that need review and records their
+// answers; a document it then finds untrue stays at needs update for the next
+// pass (docs/designs/document-checks-that-keep-up.md, point 6). The pass
+// makes at most MaxChecksPerPass calls for checks and at most
+// MaxDocumentsPerPass writing turns, each bound counted on its own.
 //
 // A document larger than one turn is handed whole is revised one section at a
 // time (revisePart): the turn is handed the part the check found untrue and
@@ -57,8 +62,12 @@ import (
 const (
 	// PassEvery is how often the scheduled pass runs.
 	PassEvery = 24 * time.Hour
-	// MaxDocumentsPerPass bounds how many documents one pass settles, whatever
-	// the budget leaves.
+	// MaxChecksPerPass bounds the calls one pass makes for checks against the
+	// code, on the lightest model, whatever the budget leaves. A document
+	// checked section by section makes one call for each part.
+	MaxChecksPerPass = 40
+	// MaxDocumentsPerPass bounds the writing turns one pass takes, on the
+	// standard model, whatever the budget leaves. Checks do not count here.
 	MaxDocumentsPerPass = 20
 	// MaxPassEvidenceBytes bounds the change one document's session is handed,
 	// which is the change to its covered code since it was last checked.
@@ -137,10 +146,15 @@ type PassResult struct {
 	// named epics cannot be read, every document due is counted here.
 	Outside int
 	// Written are the writing turns the upkeep conversation took, and Full
-	// says the pass stopped because that conversation had no place left for a
-	// waiting document; Waiting then counts the documents it left due.
+	// says that conversation had no place left for a waiting document, so the
+	// pass started no more writing turns and went on checking; Waiting counts
+	// the documents it left due for want of a place among the rest.
 	Written []Check
 	Full    bool
+	// ChecksBounded says the pass reached MaxChecksPerPass and TurnsBounded
+	// MaxDocumentsPerPass; the documents each left are counted in Waiting.
+	ChecksBounded bool
+	TurnsBounded  bool
 	// Refused are the writing turns whose revision epic mode refused, each
 	// reported to the architect.
 	Refused []RefusedWrite
@@ -310,7 +324,7 @@ func (p UpkeepPass) Run(ctx context.Context) (PassResult, error) {
 			return result, fmt.Errorf("the weekly header landing: %w", err)
 		}
 	}
-	lastCost := lastCosts(checks)
+	lastCost, lastCheckCost := lastCosts(checks), lastCheckCosts(checks)
 	untrueParts := latestParts(checks)
 	turns := writingTurns{writes: p.Writer != nil, writing: latestWriting(checks), lastWritten: lastWritten(checks)}
 	free, waitingHere := 0, map[string]bool{}
@@ -319,17 +333,33 @@ func (p UpkeepPass) Run(ctx context.Context) (PassResult, error) {
 			return result, fmt.Errorf("read the places for waiting documents in the architect's document upkeep conversation: %w", err)
 		}
 	}
-	asked := 0
-	// permit is the permission for the pass's next call, granted where the
-	// pass's own bound and the budget both leave room for this document. calls
-	// is how many this document has already made: a document checked section
-	// by section makes one for each part, each counted against the pass's
-	// bound, and the budget is judged once, before its first.
-	permit := func(documentID string, calls int) (budget.Permission, bool) {
-		decision := budget.Decide(budget.Spent{Turns: asked + calls}, budget.Limits{Turns: MaxDocumentsPerPass})
-		return decision.Permission, decision.Permission.Granted() && (calls > 0 || result.Budget.Covers(lastCost[documentID]))
+	checksAsked, turnsTaken := 0, 0
+	// permitCheck is the permission for the pass's next call checking a
+	// document, granted where the pass's bound on checks and the budget both
+	// leave room for it. calls is how many this document has already made: a
+	// document checked section by section makes one for each part, each
+	// counted against the bound, and the budget is judged once, before its
+	// first, against what the document's last check cost.
+	permitCheck := func(documentID string, calls int) (budget.Permission, bool) {
+		decision := budget.Decide(budget.Spent{Turns: checksAsked + calls}, budget.Limits{Turns: MaxChecksPerPass})
+		if !decision.Permission.Granted() {
+			result.ChecksBounded = true
+			return decision.Permission, false
+		}
+		return decision.Permission, calls > 0 || result.Budget.CoversCheck(lastCheckCost[documentID])
 	}
-	for index, standing := range due {
+	// permitTurn is the permission for a writing turn, granted where the
+	// pass's bound on writing turns and the budget, with its floor for each
+	// document (Budget.Covers), both leave room for it.
+	permitTurn := func(documentID string) (budget.Permission, bool) {
+		decision := budget.Decide(budget.Spent{Turns: turnsTaken}, budget.Limits{Turns: MaxDocumentsPerPass})
+		if !decision.Permission.Granted() {
+			result.TurnsBounded = true
+			return decision.Permission, false
+		}
+		return decision.Permission, result.Budget.Covers(lastCost[documentID])
+	}
+	for _, standing := range due {
 		if ctx.Err() != nil {
 			return result, ctx.Err()
 		}
@@ -366,32 +396,35 @@ func (p UpkeepPass) Run(ctx context.Context) (PassResult, error) {
 			straight = false
 		}
 		if straight && free <= 0 {
-			result.Full, result.Waiting = true, waitingFrom(due[index:], latest, turns)
-			return result, nil
+			// No place for its revision: the document waits for the next pass,
+			// and the pass goes on checking the rest.
+			result.Full = true
+			result.Waiting++
+			continue
 		}
-		allowed, ok := permit(id, 0)
-		if !ok {
-			result.Waiting = waitingFrom(due[index:], latest, turns)
-			return result, nil
-		}
+		var allowed budget.Permission
 		finding, untrue := standing.Finding, untrueParts[id]
 		if contradicted {
 			finding, untrue = contradictionFinding(standing), nil
 		}
 		if !straight {
-			recorded, calls, noRoom, err := p.settle(ctx, func(calls int) (budget.Permission, bool) { return permit(id, calls) }, head, standing)
+			if _, ok := permitCheck(id, 0); !ok {
+				result.Waiting++
+				continue
+			}
+			recorded, calls, noRoom, err := p.settle(ctx, func(calls int) (budget.Permission, bool) { return permitCheck(id, calls) }, head, standing)
 			if err != nil {
 				return result, err
 			}
 			if noRoom {
-				result.Waiting = waitingFrom(due[index:], latest, turns)
-				return result, nil
+				result.Waiting++
+				continue
 			}
 			if calls == 0 {
 				result.Left++
 				continue
 			}
-			asked += calls
+			checksAsked += calls
 			result.Budget.Add(recorded.CostUSD, recorded.CostKnown)
 			if err := p.Record.Append(recorded); err != nil {
 				return result, err
@@ -406,13 +439,17 @@ func (p UpkeepPass) Run(ctx context.Context) (PassResult, error) {
 			}
 			finding, untrue = recorded.Reason, recorded.Part
 			if free <= 0 {
-				result.Full, result.Waiting = true, waitingFrom(due[index:], latest, turns)
-				return result, nil
+				// Found untrue with no place left for its revision: it stays at
+				// needs update for the next pass.
+				result.Full = true
+				result.Waiting++
+				continue
 			}
-			if allowed, ok = permit(id, 0); !ok {
-				result.Waiting = waitingFrom(due[index:], latest, turns)
-				return result, nil
-			}
+		}
+		allowed, ok := permitTurn(id)
+		if !ok {
+			result.Waiting++
+			continue
 		}
 		written, refusal, wrote, err := p.write(ctx, allowed, head, standing, finding, untrue, why[id], true)
 		if err != nil {
@@ -432,7 +469,7 @@ func (p UpkeepPass) Run(ctx context.Context) (PassResult, error) {
 			result.Left++
 			continue
 		}
-		asked++
+		turnsTaken++
 		result.Budget.Add(written.CostUSD, written.CostKnown)
 		if err := p.Record.Append(written); err != nil {
 			return result, err
@@ -853,18 +890,6 @@ func DueInOrder(standings []doccoverage.Standing) []doccoverage.Standing {
 	return due
 }
 
-// waitingFrom counts the documents left in due the pass would have settled or
-// written had the budget, or the upkeep conversation's places, covered them.
-func waitingFrom(due []doccoverage.Standing, latest map[string]doccoverage.CheckResult, turns writingTurns) int {
-	waiting := 0
-	for _, standing := range due {
-		if turns.contradicted(standing) || standing.Document.DescribesCode() && (turns.straight(standing, latest) || !settledAlready(standing, latest)) {
-			waiting++
-		}
-	}
-	return waiting
-}
-
 // writingTurns is what the record says of the writing turns already taken,
 // which decides whether a document goes straight to one.
 type writingTurns struct {
@@ -962,6 +987,20 @@ func latestWriting(checks []Check) map[string]bool {
 		writing[check.DocumentID] = check.Writing
 	}
 	return writing
+}
+
+// lastCheckCosts is what each document's latest check against the code cost,
+// by document id, leaving out writing turns, which run on a dearer model: a
+// check by the pass needs only that what is left covers this (point 6 of
+// docs/designs/document-checks-that-keep-up.md).
+func lastCheckCosts(checks []Check) map[string]float64 {
+	costs := map[string]float64{}
+	for _, check := range checks {
+		if check.Spent && check.CostKnown && check.Contradiction == nil && !check.Writing {
+			costs[check.DocumentID] = check.CostUSD
+		}
+	}
+	return costs
 }
 
 // lastCosts is what each document's latest upkeep call cost, by document id.
@@ -1081,9 +1120,15 @@ func (w *PassWatch) Look(ctx context.Context, now time.Time) {
 		}
 		switch {
 		case result.Full:
-			w.log("settled %d document(s) and wrote %d revision(s), then stopped for the day: the architect's document upkeep conversation has no place left for a waiting document; %s", len(result.Settled), len(result.Written), result.Budget.Line())
+			w.log("settled %d document(s) and wrote %d revision(s); the architect's document upkeep conversation has no place left for a waiting document, so the pass started no more writing turns and went on checking; %d document(s) stay due for the next pass; %s", len(result.Settled), len(result.Written), result.Waiting, result.Budget.Line())
 		case len(result.Settled) > 0 || len(result.Written) > 0 || result.Waiting > 0:
-			w.log("settled %d document(s) and wrote %d revision(s); %d wait for the budget; %s", len(result.Settled), len(result.Written), result.Waiting, result.Budget.Line())
+			w.log("settled %d document(s) and wrote %d revision(s); %d stay due for the next pass; %s", len(result.Settled), len(result.Written), result.Waiting, result.Budget.Line())
+		}
+		if result.ChecksBounded {
+			w.log("made the %d checks one pass may make; the documents still to check wait for the next pass", MaxChecksPerPass)
+		}
+		if result.TurnsBounded {
+			w.log("took the %d writing turns one pass may take; the documents still to revise wait for the next pass", MaxDocumentsPerPass)
 		}
 		for _, unrevised := range result.Unrevised {
 			w.log("left %s at needs update for the architect: %s", unrevised.DocumentID, unrevised.Reason)
