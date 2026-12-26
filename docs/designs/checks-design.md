@@ -17,22 +17,22 @@ covers:
     - internal/orchestrator/ciconflict.go
     - internal/orchestrator/heavychecks.go
     - internal/orchestrator/heavychecksqueued.go
-checked_at: 2a63080afd4d595cd429f4b0182ff89775393a0f
+checked_at: edc208c6f554f326747ae411ed5a5c1c6982e305
 built: partly built
 parent: checks
 status: active
-revision: 1
+revision: 2
 changed:
     action: amended
     by: architect
-    at: 2026-12-19T03:28:09.899763Z
-    reason: 'The total across heavy checks (yoyodyne-ifd.429.227) landed on main at 8f4c6ac7. Read at 4898111a: execution.heavy_checks_total defaults to the sum of the counts, is refused below one, above the sum, or with no heavy check named, gives a place only while the total has room, and keeps a place in the total for a landing check. This section moved it from not built to built and says this repository''s two, two and three may now be set. Section 3''s sentence ''It is not built'' and build piece 3 follow in the next revisions.'
+    at: 2026-12-26T09:11:46.234235Z
+    reason: The reviewer reported that the line saying every refused push holds the run goes stale once the push-refusal work (yoyodyne-ifd.429.122) lands. This revision describes the change as written at 01bdf36f (internal/orchestrator/pushrefusal.go and cichecks.go) and changes nothing else in the subsection.
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-19T03:28:09.899763Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6370, for document-6370.1 under the automatic approval policy
+    at: 2026-12-26T09:11:46.234235Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7232, for document-7232.1 under the automatic approval policy
 ---
 # Checks: what runs where, when a check waits, and when one may be narrowed or kept
 
@@ -105,7 +105,7 @@ A failed check whose log still cannot be read goes back to the developer all the
 
 These are outside the work, and none spends a repair round: a required check not finished within `wait_limit`; one ended cancelled, skipped, or in any other state that judges nothing; one never started for the commit; and a forge that cannot be read. In each, before the review that precedes integration, the run falls back to the full declared checks here on the same commit, recorded with the reason, and the fallback's heavy checks take places like any local check. At the merge queue stage, a required check that was cancelled, skipped or never started is first asked to run again once, and the full local checks run only if it still has not passed.
 
-After a fallback, the forge is read again for the same commit once the checks here pass, and once more before an approved change is promoted. A result found then is recorded on the run, and a failure from the forge counts even though the checks here passed. A refused push holds the run for the development manager with the forge's refusal, because integration would need the same forge.
+After a fallback, the forge is read again for the same commit once the checks here pass, and once more before an approved change is promoted. A result found then is recorded on the run, and a failure from the forge counts even though the checks here passed. A push the forge refuses for something the change itself contains, such as a secret its push protection found or a file over its size limit, is recorded on the run with the forge's own words and goes back to the developer as a failing check, spending one repair round. The repaired change is pushed as one new commit made onto the last commit the forge accepted from the run, or onto the run's starting commit where it accepted none, because the forge reads every commit a push carries and would refuse the old one again. A run the harness wrote itself, such as a document's publication, has no developer to repair it and stops as before. Any other refused push holds the run for the development manager with the forge's refusal, and spends no repair round, because integration would need the same forge.
 
 When the same required check has never started on three runs in a row, the harness is to file one warning report for the development manager naming it, until it starts on a run again. A name that matches no job, or a job that does not run on pull requests, otherwise sends every run to the local checks with only a recorded reason on each. This warning is not built.
 
