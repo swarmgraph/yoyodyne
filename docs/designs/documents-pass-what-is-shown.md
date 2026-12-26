@@ -11,22 +11,22 @@ covers:
     - internal/readmodel
     - internal/dashboard
     - internal/cli/document.go
-checked_at: 84a8baf3c95b20cf8d6b1500f0b916a4bf6fb88f
+checked_at: 5a3c66e529c52db26ae3b9ef236a7e78641a9d65
 built: built
 parent: documents-pass
 status: active
-revision: 4
+revision: 5
 changed:
     action: amended
     by: architect
-    at: 2026-12-26T08:56:31.325345Z
-    reason: The section said piece 10 was only partly built and that yoyo document due does not show the held label. At main 84a8baf3 it does, status and each turn count held documents, and the Markdown library is on main, so the design is built.
+    at: 2026-12-26T10:24:27.85416Z
+    reason: Decision 15 never said what ends a contradiction. The work on settling a contradiction by an answer (yoyodyne-6q9mw) adds two endings besides a landed revision; this names all three, held until that work lands.
 approved:
     policy: approvals.designs
-    revision: 4
+    revision: 5
     by: harness
-    at: 2026-12-26T08:56:31.325345Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7242, for document-7242.1 under the automatic approval policy
+    at: 2026-12-26T10:24:27.85416Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7254, for document-7254.1 under the automatic approval policy
 ---
 # Documents pass, what is shown: contradictions counted, documents held until epic mode ends, and the tree page
 
@@ -47,6 +47,14 @@ Decisions 15 and 16 are unchanged from the documents pass at main e2734190. Deci
 After a document lands, the quick check that already runs then asks one more question on the lightest model: does this document contradict any of its ancestors, and does any direct child contradict it? It is handed the document, its chain of ancestors and its direct children. This costs a few cents for a design and about 15 to 20 cents for the overview, whose children are the 17 parts and the brief.
 
 A contradiction marks the lower of the two documents as needs update on its existing upkeep record, with both passages and the commit they were read at. It is not a new kind of waiting record: it is a finding on the record that already says where a document stands. Nothing refuses a change or a landing for a contradiction, so code can move first and the documents follow.
+
+A contradiction ends in one of three ways, and each is recorded on the upkeep record with its reason:
+
+- a revision of either document lands;
+- the upkeep run reads the code and answers that the marked document is still true, because the two passages do not really disagree; the mark is cleared, and the answer and its reason are kept;
+- the upkeep run answers that the other document of the two is the wrong one; that document is marked needs update, with the reason, and the first leaves the list.
+
+An upkeep answer that writes no revision and settles neither way leaves the document on the list for the next pass. Without the second and third endings, a document read against the code and found right would stay listed until somebody revised it, and the list could not reach zero.
 
 The count is shown:
 
