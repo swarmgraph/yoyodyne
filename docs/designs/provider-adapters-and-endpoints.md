@@ -11,22 +11,22 @@ covers:
     - internal/config/endpoints.go
     - internal/spend
     - internal/cost
-checked_at: bda0f4efca67c5143bcdb9687aab94b0040299e8
+checked_at: f59f2314954c2814eeeebdeb9b45acfd5da151d5
 built: partly built
 parent: provider-adapters
 status: active
-revision: 12
+revision: 13
 changed:
     action: amended
     by: architect
-    at: 2026-12-25T08:04:28.885127Z
-    reason: The development manager reported (report-7c6aa4e8) that the Codex run home location this design named, accounts/<account>/codex-home/, sits inside every non-default account's own provider home, because internal/config/accounts.go (AccountConfigDirectory, read at main 20d6ba39) puts that home at <state folder>/accounts/<alias>. This revision names a location outside every account's home, codex-homes/<alias>/, and updates the build piece, the table row and the reviewer checks to match. Nothing else changes.
+    at: 2026-12-26T06:59:50.947313Z
+    reason: 'Document tree catch-up (yoyodyne-wk3ma.3): the piece giving a Codex run a home of its own (yoyodyne-al3l) landed after this design was last checked. On main at 7297f3ec every Codex invocation runs under codex-homes/<alias>/ with a settings file the harness writes, so the two rows saying this was not built, build piece 1 and one reviewer check were out of date. This revision records them as built, says how a read-only role is given its settings, drops the note that machine-home still names the old location (it no longer does), and adds the evidence. Nothing else changes.'
 approved:
     policy: approvals.designs
-    revision: 12
+    revision: 13
     by: harness
-    at: 2026-12-25T08:04:28.885127Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6978, for document-6978.1 under the automatic approval policy
+    at: 2026-12-26T06:59:50.947313Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7205, for document-7205.1 under the automatic approval policy
 ---
 # Provider adapters and execution endpoints
 
@@ -91,16 +91,16 @@ Both providers serve all six roles.
 
 For Codex this means the following.
 
-- The home the harness prepares for each account's runs is `codex-homes/<alias>/` in the harness's state folder, beside the `accounts/` folder and never inside it. `<alias>` is the account's alias, and the default account uses its alias, `default`, which no other account can carry. This home is never inside `~/.codex` and never inside any account's own provider home.
-- That home holds a settings file the adapter writes itself, from the harness's own configuration of the endpoint: the model, the sandbox and its settings, and how to reach the provider.
-- From the account it links only what Codex needs to sign in and its own record of past sessions. Codex keeps that record where it always does.
+- The home the harness prepares for each account's runs is `codex-homes/<alias>/` in the harness's state folder, beside the `accounts/` folder and never inside it. `<alias>` is the account's alias, and the default account uses its alias, `default`, which no other account can carry. This home is never inside `~/.codex` and never inside any account's own provider home. Every Codex invocation runs under it, for every role, fresh or resumed.
+- That home holds a settings file the adapter writes itself, from the harness's own configuration of the endpoint: how to reach the provider. The model, the sandbox and the approval settings are given on each run's command line. A read-only role also tells Codex to ignore every settings file, so for it the way to reach the provider is given on the command line too.
+- From the account it links only what Codex needs to sign in and its own record of past sessions. Codex keeps that record where it always does, so a session started before the run home moved still resumes, signed in to the same account.
 - Nothing in the account's own settings file reaches the run.
 
-Why `codex-homes/<alias>/`. Every account but the default one already has a provider home of its own at `accounts/<alias>/` in the state folder: that is where it signs in, and `internal/config/accounts.go` (`AccountConfigDirectory`) fixes it there for the harness, `yoyo doctor` and the account script alike. A run's home must sit outside every account's own home, so that what the harness writes and what the provider or a person writes there for the account never mix.
+Why `codex-homes/<alias>/`. Every account but the default one already has a provider home of its own at `accounts/<alias>/` in the state folder: that is where it signs in, and `internal/config/accounts.go` (`AccountConfigDirectory`) fixes it there for the harness, `yoyo doctor` and the account script alike. A run's home must sit outside every account's own home, so that what the harness writes and what the provider or a person writes there for the account never mix. The adapter checks this before it makes anything: it refuses to start a run whose home would hold the account's own home or sit inside it.
 
-Two alternatives were rejected. The location this design named before, `accounts/<account>/codex-home/`, is inside the account's own home for every account but the default one, which is exactly what this rule forbids. Keeping the run's home inside the account's home under a hidden name, as the code does today with `.yoyodyne-codex-home`, has the same fault. The constraint that decided it: an account's own home belongs to the provider and the person, so the harness's run home is a sibling of it, never a child.
+Two alternatives were rejected. The location this design named before, `accounts/<account>/codex-home/`, is inside the account's own home for every account but the default one, which is exactly what this rule forbids. Keeping the run's home inside the account's home under a hidden name, as the code did until the run home piece landed with `.yoyodyne-codex-home`, has the same fault. The constraint that decided it: an account's own home belongs to the provider and the person, so the harness's run home is a sibling of it, never a child.
 
-The settings file is written rather than copied. The alternative rejected is what the code does today: copying the account's settings file into the run with a list of keys taken out. That list has to grow with every Codex release, and one missed key changes what a run may do. A declared MCP server, an approval or sandbox setting, or a profile would each do that, and the goals require safety to hold whatever the configuration says. The constraint that decided it: a list of what to allow fails closed, and a list of what to remove fails open.
+The settings file is written rather than copied. The alternative rejected is what the code did before: copying the account's settings file into the run with a list of keys taken out. That list has to grow with every Codex release, and one missed key changes what a run may do. A declared MCP server, an approval or sandbox setting, or a profile would each do that, and the goals require safety to hold whatever the configuration says. The constraint that decided it: a list of what to allow fails closed, and a list of what to remove fails open.
 
 The cost of that choice: a person who reaches Codex through a provider declared in their own settings file has to declare that endpoint in the harness's configuration instead.
 
@@ -138,7 +138,7 @@ Evidence that a review was independent is expressed as endpoint and invocation i
 
 ## Where this stands
 
-As the review of designs against code found it on main at 848d86190, on November 21, 2026. The two rows on the architect's tools come from the architect read access grant piece (yoyodyne-eslc): on December 3, 2026 its approved change was waiting in the merge queue for main, and this revision was sent only once that piece closed. The row on the Codex run's home was rechecked against `internal/config/accounts.go` on main at 20d6ba39, on December 24, 2026.
+As the review of designs against code found it on main at 848d86190, on November 21, 2026. The two rows on the architect's tools come from the architect read access grant piece (yoyodyne-eslc): on December 3, 2026 its approved change was waiting in the merge queue for main, and this revision was sent only once that piece closed. The two rows on the Codex run's home and settings were checked against `internal/backend/codex/context.go` and `internal/backend/codex/backend.go` on main at 7297f3ec, on December 25, 2026, after the piece that gives a Codex run a home of its own (yoyodyne-al3l) landed.
 
 | Rule | Built | Where |
 |---|---|---|
@@ -148,35 +148,33 @@ As the review of designs against code found it on main at 848d86190, on November
 | Codex gives the architect no tools | Yes, by the same piece; its code was not read for this revision | `internal/backend/codex` |
 | One usage record per invocation | Yes | `internal/spend/spend.go` |
 | Only `internal/cost` decodes cost events | No. The Claude Code adapter reads the total cost and each model's cost from the stream, applies its own rule for a final event that arrives twice, and reads the cost of sub-agents. | `internal/backend/claudecode/parser.go`, `internal/backend/claudecode/subagents.go` |
-| Nothing from the account's own settings reaches a Codex run | No. The account's home is used as it is when it holds no instruction file or key; otherwise `config.toml` is copied with only the instruction keys removed. | `internal/backend/codex/context.go` |
-| The Codex run's home is `codex-homes/<alias>/` in the state folder, outside every account's own home | No. The home the harness makes is `.yoyodyne-codex-home`, inside the account's own home. | `internal/backend/codex/context.go` |
+| Nothing from the account's own settings reaches a Codex run | Yes, by the run home piece (yoyodyne-al3l). The run home's settings file is written by the harness (`runSettings`), and only the account's login file and its record of past sessions are linked from the account (`accountLinks`). | `internal/backend/codex/context.go` (`prepareRunHome`); `internal/backend/codex/runhome_test.go` |
+| The Codex run's home is `codex-homes/<alias>/` in the state folder, outside every account's own home | Yes, by the same piece. Every invocation, read-only ones included, runs under it, and a home that would hold or sit inside the account's own home is refused before anything is made. | `internal/backend/codex/context.go` (`prepareRunHome`); `internal/backend/codex/backend.go` |
 
 ## Build pieces
 
-1. **The Codex run's home and settings.** The adapter makes each account's run home at `codex-homes/<alias>/` in the harness's state folder, with `default` as the alias of the default account, and writes the settings file there itself, from the harness's endpoint configuration. From the account it links only what Codex needs to sign in and its own record of past sessions.
+1. **The Codex run's home and settings.** Built by yoyodyne-al3l. The adapter makes each account's run home at `codex-homes/<alias>/` in the harness's state folder, with `default` as the alias of the default account, and writes the settings file there itself, from the harness's endpoint configuration. From the account it links only what Codex needs to sign in and its own record of past sessions.
 
-   The piece first checks whether an MCP server declared in the account's settings file reaches a run today. If it does, that breaks the invariant that no agent session holds an MCP server, and it is fixed first.
-
-   Tests show that each of the following, set in the account's file, does not reach the run: an MCP server, a sandbox or approval setting, and a profile. They also show that nothing is written under `~/.codex` or inside any account's own home, the default account's and one configured at `accounts/<alias>/` alike. Where the harness's endpoint configuration cannot yet say how to reach a provider a person's file declares, this piece adds that setting rather than reading the person's file.
-2. **Cost reading leaves the Claude Code adapter.** This is the same piece as the first build piece in [provider usage and cost](provider-usage-and-cost.md), and is admitted once, not twice.
+   Its tests show that an MCP server, a sandbox or approval setting, and a profile set in the account's file do not reach a run, for the developer, the reviewer and a management role, fresh and resumed. They also show that nothing is written under `~/.codex` or inside any account's own home, the default account's and one configured at `accounts/<alias>/` alike, and that a session started under the earlier home still resumes without signing in again.
+2. **Cost reading leaves the Claude Code adapter.** This is the same piece as the first build piece in [provider usage and cost](provider-usage-and-cost.md), and is admitted once, not twice. Not built.
 
 ## What a reviewer can check
 
 - The adapter contract links the usage and cost design and states no counting or pricing rule of its own.
 - Once build piece 2 lands, no adapter decodes a cost event; only `internal/cost` does.
 - Each adapter, fed a priced ending followed by malformed output, returns the result with the cost kept beside the error.
-- No adapter reads configuration from the repository or from the account's own provider home. Once build piece 1 lands, this holds for Codex, as its tests show.
+- No adapter reads configuration from the repository or from the account's own provider home. For Codex, the tests in `internal/backend/codex/runhome_test.go` show it.
 - The Claude Code reviewer's tools only read and are limited to the run's worktree, and its shell runs only git commands that read.
 - The Claude Code architect holds the same reading tools, limited to the clean checkout of main; the Codex architect holds none; every other management role holds none on either provider.
 - No file the harness writes for a Codex run is under `~/.codex` or inside any account's own home; each sits under `codex-homes/<alias>/` in the state folder.
 
 ## Evidence
 
+- **Read on main at 7297f3ec, on December 25, 2026:** `internal/backend/codex/context.go` (`prepareRunHome`, `runSettings`, `accountLinks`), the part of `internal/backend/codex/backend.go` that picks the home an invocation runs under, and the list of tests in `internal/backend/codex/runhome_test.go`, with the first of them read whole. The two rows on the Codex run's home and settings, and build piece 1, rest on them. The other changes to the code this design covers since its last check, Codex evidence the harness records itself (yoyodyne-ifd.435.30) and finding the test that reached OpenAI (yoyodyne-ifd.435.31), change no rule stated here.
 - **Read on main at 20d6ba39, on December 24, 2026:** `internal/config/accounts.go` (`DefaultAccountAlias`, `AccountConfigDirectory`), which puts every account but the default one at `accounts/<alias>/` in the state folder and the default one at the machine's own provider home. The Codex run home location rests on it.
-- **Read on main at 597d03516883, on December 3, 2026:** this design, and the decision that the architect reads a clean checkout of main, including its point 6 on Codex. The architect's rows in the table rest on that decision and on the architect read access grant piece (yoyodyne-eslc), whose approved change was waiting in the merge queue for main when this revision was written; it was sent only once that piece closed. The code of that piece was not read.
-- **Read on main at 55b3261d24d2, on November 22, 2026:** this design, and the review's second reading for execution, providers and cost (`docs/history/diagnoses/yoyodyne-ifd-437-84-6b.md`). That reading was taken against main at 848d86190 on November 21 and outranks the first reading where the two differ. The other rows of the table and the build pieces rest on it.
-- **Not read for this revision:** the adapter code and `internal/cost`. Each build piece reads them first.
+- **Read on main at 597d03516883, on December 3, 2026:** this design, and the decision that the architect reads a clean checkout of main, including its point 6 on Codex. The architect's rows in the table rest on that decision and on the architect read access grant piece (yoyodyne-eslc), whose approved change was waiting in the merge queue for main when that revision was written; it was sent only once that piece closed. The code of that piece was not read.
+- **Read on main at 55b3261d24d2, on November 22, 2026:** this design, and the review's second reading for execution, providers and cost (`docs/history/diagnoses/yoyodyne-ifd-437-84-6b.md`). That reading was taken against main at 848d86190 on November 21 and outranks the first reading where the two differ. The other rows of the table rest on it.
+- **Not read for this revision:** the Claude Code adapter and `internal/cost`. Build piece 2 reads them first.
 - **Earlier sources:**
   - The rules on cost and on returning the best result with any error come from guarantee 5 and migration item 9 of [one owner for each guarantee](one-owner-for-each-guarantee.md), read whole at dba8cf1f on October 26.
-  - The two changes the operator approved on October 18 are written here as decided. The Codex home location ruled on October 17 is replaced by this revision, for the reason under Role eligibility.
-- **Still to do elsewhere:** [machine-home](machine-home.md) still names `accounts/<account>/codex-home/`, and its next revision names `codex-homes/<alias>/` beside `accounts/` instead.
+  - The two changes the operator approved on October 18 are written here as decided. The Codex home location ruled on October 17 is replaced by this design, for the reason under Role eligibility.
