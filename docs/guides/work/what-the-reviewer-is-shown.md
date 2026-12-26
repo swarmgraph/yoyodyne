@@ -5,22 +5,22 @@ title: What the reviewer is shown, and how its verdict is read
 covers:
     - internal/review
     - internal/shadow
-checked_at: 500b84f18bb3d5b98c16cc95115ea820b97c0638
+checked_at: 84865505f09c1cabee30b4e368d012acbbc7c3c9
 built: built
 parent: independent-review
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
-    at: 2026-12-25T22:33:59.714149Z
-    reason: 'Brings the guide into line with independent-review and the review code: the reviewer is started with no tools of its own that change anything and only reads. It can open an omitted file only if its backend supplies read-only tools, as the review''s own text says; the guide had said it can read the worktree on both providers.'
+    at: 2026-12-26T07:42:00.171026Z
+    reason: 'Checked against the one landing since the guide was last checked (770a90da, December 25 at 14:39 PST, the agent tools key, yoyodyne-ifd.434.7): a reviewer is now told how to file a report only where it holds the reporting tool. The branch review section said what the reviewer noticed is always collected; it now says when it is not, and links to where the setting is described. Nothing else in the guide changed.'
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-25T22:33:59.714149Z
-    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 57, for document-57.1 under the automatic approval policy
+    at: 2026-12-26T07:42:00.171026Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7219, for document-7219.1 under the automatic approval policy
 ---
 # What the reviewer is shown, and how its verdict is read
 
@@ -360,7 +360,12 @@ reviewing a range you did not name.
 The verdict is recorded with the same session and model evidence a per-item
 review leaves behind, in the `branch-reviews` directory beside the runs and the
 conversations, and what the reviewer noticed beside its verdict is collected
-with every other report. It is a provider invocation like any other the harness
+with every other report. A reviewer, in a branch review or a per-item one, is
+told how to file a report only where it holds the reporting tool, which it does
+unless the project took that tool away from the reviewer agent ([narrowing one
+agent's tools](../configuration/configuration-roles.md#narrowing-one-agents-tools));
+one without it is told to reply with its verdict alone, and nothing it noticed
+beyond the verdict is collected. It is a provider invocation like any other the harness
 makes, so it records the event stream every other one records: it can be
 followed while it runs with
 [`yoyo status --follow`](../following-a-run.md#following-a-run-a-conversation-or-a-branch-review), and what
