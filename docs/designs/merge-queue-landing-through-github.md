@@ -14,22 +14,22 @@ covers:
     - internal/readmodel/mergequeueforgechecks.go
     - internal/publish/queuecapability.go
     - internal/queuemode
-checked_at: 2a63080afd4d595cd429f4b0182ff89775393a0f
+checked_at: 7945cd9feeaa5ce2d9293c12413a572551c7c55d
 built: partly built
 parent: merge-queue
 status: active
-revision: 4
+revision: 5
 changed:
     action: amended
     by: architect
-    at: 2026-12-19T03:33:54.610012Z
-    reason: 'Approved amendment-aa70773f from the developer on yoyodyne-ifd.429.233: at main 2a63080a candidate pull requests are not opened as drafts, so the section''s claim that the draft rules were built was untrue. It now says they are not built and names the item that builds them.'
+    at: 2026-12-27T05:06:12.920941Z
+    reason: Document tree piece 4, landing, ordering and releases (yoyodyne-3wiii). The section said the draft pull request rules were not built; they landed on December 18 with the moved-main watch and the doctor check for the up to date requirement. Since the last check, the push for GitHub's checks also waits out GitHub, the hold keeps a failed protection read, and a forge failure keeps the failing tests' lines. Build piece 6 and the trial's piece are still not built. Checked against main 7945cd9f.
 approved:
     policy: approvals.designs
-    revision: 4
+    revision: 5
     by: harness
-    at: 2026-12-19T03:33:54.610012Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6371, for document-6371.1 under the automatic approval policy
+    at: 2026-12-27T05:06:12.920941Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7291, for document-7291.1 under the automatic approval policy
 ---
 # Purpose
 
@@ -224,10 +224,22 @@ A reviewer can check:
 
 # What is built
 
-The direct merge after reading `main`, the reading of GitHub's required checks for the exact candidate, the one rerun of a check that never started, and the refusal of queue mode where GitHub's own merge queue is required are in the code this design covers at main 54173112.
+Checked against main 7945cd9f on December 26, 2026.
 
-The draft pull request rules are not built. At main 2a63080a both places that open a merge-queue candidate's pull request, `internal/orchestrator/mergequeuepromotion.go` and `internal/orchestrator/mergequeuequick.go`, open an ordinary pull request that is ready for review; only the separate push for GitHub's checks before review opens a draft. Opening every candidate's pull request as a draft and marking it ready only as the harness merges it is built by the draft pull request item (yoyodyne-ifd.429.233).
+Built:
 
-The trial's build piece is not built: at main 2a63080a `.github/workflows/ci.yml` still installs `bd` only in the `getting-started` job, not in the `test` job.
+- The direct merge after reading `main` at the candidate's recorded base, under the promotion lease, and GitHub's refusal for a branch not up to date handled as a moved main.
+- Watching for a moved main (yoyodyne-ifd.429.243): every candidate pushed to GitHub and not yet landed whose base is no longer the tip of `main` goes back to draft and is rebuilt, with no repair charged. yoyo doctor reports a missing requirement that branches be up to date before merging, in `internal/doctor/uptodate.go`, whether the switch is on or off.
+- The draft pull request rules (yoyodyne-ifd.429.233), in `internal/orchestrator/mergequeuedrafts.go`. Both places that open a candidate's pull request, `internal/orchestrator/mergequeuepromotion.go` and `internal/orchestrator/mergequeuequick.go`, open it as a draft. The harness marks it ready only in the step that merges it, returns it to draft before pushing a new commit to it, and files a critical report when somebody merges a candidate the harness had not marked ready.
+- Reading GitHub's required checks for the exact candidate commit, with the one request to run again a check that never started, and confirming the merge commit after landing.
+- The refusal of queue mode where the target requires GitHub's own merge queue or its protection cannot be read. Since December 23 the hold also keeps the failed read itself, so a hold that stands on a read that did not come back is told apart from one that stands on what GitHub answered (yoyodyne-2c4zr, in `internal/queuemode/queuemode.go`).
+- Waiting out GitHub while pushing a candidate for GitHub's checks before review (yoyodyne-716p, December 24). Reading the candidate branch, returning its pull request to draft, the push and opening the pull request are waited out on the same intervals as marking ready and merging. The entry is neither handed back nor charged a repair, the wait is kept on the candidate's own record, and a long wait files the same one warning for the development manager. This carries the rule in the first section, that a GitHub outage is waited out, to the push before review.
+- When GitHub's checks fail a candidate, the hand-back keeps the failing tests' own lines from the job's log followed by the end of the log, with secrets removed, in `internal/orchestrator/mergequeueforgefailure.go`.
+- Each CI job's first step recognising a pull request that changes only documents, with no path filter (build piece 5 of the section on GitHub's required checks). The `test` and `race` jobs' time limits sit above the longest one package's tests may run, and a test fails if either falls below it (yoyodyne-ifd.429.281).
+
+Not built:
+
+- Build piece 6 of the section on GitHub's required checks. At main 7945cd9f the `test` job in `.github/workflows/ci.yml` still ends as passed on a change of only documents; it does not run `make doccheck`.
+- The trial's build piece. At main 7945cd9f `.github/workflows/ci.yml` still installs `bd` only in the `getting-started` job, not in the `test` job.
 
 The rest of this design's text was copied from the queue's earlier design, integration through a merge queue, at main 54173112, read whole; that design's evidence notes were not carried here or into [the merge queue design](merge-queue-design.md).
