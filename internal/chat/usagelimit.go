@@ -394,13 +394,26 @@ func (s *Session) meteredFailover(savingMemory bool) modelfailover.Invoker {
 // there must not read as her having been asked.
 var ErrProviderCapacity = errors.New("the provider declined this turn for want of capacity")
 
+// CapacityRefusal is the sentinel as a turn carries it: errors.Is reads it as
+// ErrProviderCapacity, and its message is that sentinel's, while Limit is the
+// limit the provider named, so a caller that is not a person can say which
+// limit and when it lifts.
+type CapacityRefusal struct {
+	Limit backend.UsageLimit
+}
+
+func (e *CapacityRefusal) Error() string { return ErrProviderCapacity.Error() }
+
+func (e *CapacityRefusal) Is(target error) bool { return target == ErrProviderCapacity }
+
 // providerDeclined is that sentinel for a turn the provider refused, and nothing
 // for every other ending.
 func providerDeclined(result backend.RunResult, err error) error {
-	if refusedForUsageLimit(result, err) == nil {
+	limit := refusedForUsageLimit(result, err)
+	if limit == nil {
 		return nil
 	}
-	return ErrProviderCapacity
+	return &CapacityRefusal{Limit: *limit}
 }
 
 // refusedForUsageLimit reports a turn the provider declined for want of
