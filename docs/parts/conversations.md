@@ -7,21 +7,21 @@ supports:
 covers:
     - internal/chat
     - internal/contextbundle
-checked_at: 500b84f18bb3d5b98c16cc95115ea820b97c0638
+checked_at: cab2d8c3bfaac7f6c2a0907ca9bc9eaba6e50637
 parent: overview
 status: active
-revision: 6
+revision: 7
 changed:
     action: amended
     by: architect
-    at: 2026-12-25T22:19:59.715614Z
-    reason: The design for refusing one wrong tracker action on its own (yoyodyne-ifd.430.126) landed on main at 500b84f1 and names this part as its parent; this adds the line linking down to it. Nothing else in the section changes.
+    at: 2026-12-27T21:45:58.243774Z
+    reason: 'Adding missing links from parents to their children (yoyodyne-kdknb): four documents name this part as their parent but were not in its list, namely the designs on a block sent as a tool call, refreshing a resumed session, and items a pass lists apart, and the decision that a rebuilt conversation starts small. This adds one line for each. To keep the part under its size limit, four existing link lines are cut to the documents'' short names. Nothing else in the section changes.'
 approved:
     policy: approvals.designs
-    revision: 6
+    revision: 7
     by: harness
-    at: 2026-12-25T22:19:59.715614Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7110, for document-7110.1 under the automatic approval policy
+    at: 2026-12-27T21:45:58.243774Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7368, for document-7368.1 under the automatic approval policy
 ---
 # Conversations: how a management role is spoken to, turn by turn, and what each turn is briefed with
 
@@ -74,14 +74,18 @@ Rules 1 to 5 are stated as the chats folder's own map states them; the conversat
 - The reading helper, MCP calls, run inspection and factory health observations, each carried out when a role asks for one.
 - The document check, which holds every written document to the coined words and link rules.
 - The documents filed under this part, which say in more detail how parts of it were decided, built and used:
-  - [The architect loop: a windowed pass over what landed, reconciling decisions against documents first](../designs/architect-loop.md)
-  - [MCP tools through the harness: a role asks, the harness checks, calls and records, and no agent holds a server](../designs/mcp-tools-through-the-harness.md)
-  - [The program manager: one role type, one lane per instance, requests batched to the Lead Product Manager](../designs/program-manager.md)
+  - [The architect's recurring pass over what landed](../designs/architect-loop.md)
+  - [MCP tools called through the harness](../designs/mcp-tools-through-the-harness.md)
+  - [The program manager and its lanes](../designs/program-manager.md)
   - [Tools: one interface for what the harness does on a role's behalf](../designs/tool-interface.md)
-  - [Scheduled message intake: messages from a configured query become work only through the same admission as any other](../designs/scheduled-message-intake.md)
+  - [Scheduled message intake](../designs/scheduled-message-intake.md)
   - [One tracker action the harness cannot accept is refused on its own, and the rest of the list is carried out](../designs/one-wrong-tracker-action.md)
+  - [A block sent as a tool call is kept until the role writes it or drops it](../designs/block-sent-as-a-tool-call.md)
+  - [Refreshing a resumed session](../designs/refreshing-a-resumed-session.md)
+  - [Items a pass lists apart](../designs/waiting-apart-in-a-pass.md)
   - [The architect's conversation reads one clean checkout of main, with the reviewer's access and no more](../decisions/architect-reads-a-clean-checkout.md)
   - [A role sees a one-line summary of every memory and loads the full text of the ones it asks for](../decisions/loading-memories-on-request.md)
+  - [A rebuilt conversation starts from a small briefing](../decisions/rebuilt-conversations-start-small.md)
   - [The conversation](../guides/conversation/the-conversation.md)
   - [How fresh the conversation's picture is, and how to refresh it](../guides/conversation/how-fresh-the-picture-is.md)
   - [The conversation from Slack and on a terminal](../guides/conversation/slack-and-the-terminal.md)
