@@ -7,18 +7,18 @@ supports:
 built: built
 parent: checks
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-22T04:46:29.374072Z
-    reason: 'Sent again after the document check refused the first version (run run-aa7708f5a9f939cae986fab728be4df0): it and the checks part both listed the four checks-on-the-forge files, and a file may be covered by only one part description. This version lists no code. The checks part''s next revision drops those four files and links here, and the revision of this part after that lists them. Serves the item where each factory says how to tell a landed change is live (yoyodyne-l174n), whose live check runner the checks part has no room to describe until this split is done.'
+    at: 2026-12-27T22:37:24.841235Z
+    reason: Adds the missing link from the checks-on-the-forge part to the decision keeping-when-the-forge-answered, which names this part as its parent (yoyodyne-kdknb). Checked at commit 23301193. One line is added at the end of the section, and every other line is unchanged.
 approved:
     policy: approvals.designs
-    revision: 0
+    revision: 1
     by: harness
-    at: 2026-12-22T04:46:29.374072Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6603, for document-6603.1 under the automatic approval policy
+    at: 2026-12-27T22:37:24.841235Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7395, for document-7395.1 under the automatic approval policy
 ---
 # Checks on the forge: a developer run waits for the forge's required checks instead of running them here
 
@@ -46,6 +46,7 @@ The runner every list of checks goes through, and the run of checks on the head 
 - The forge adapter (`internal/publish`), through which the wait pushes the run's branch, keeps its draft pull request, reads the required checks and the workflow digest, and asks whether the request conflicts.
 - The run record (`internal/runstate`), which holds the wait, how it ended, and any later answer from the forge.
 - The merge queue, whose allowance for conflicts a conflict during the wait draws on, and before whose promotion the forge is read once more.
+- [Keeping when the forge answered a run's wait](../decisions/keeping-when-the-forge-answered.md): the decision that the end of a wait keeps when the forge's answer was first read, and that a pull which could not read the merge queue is written to the watch log.
 
 ## Where its code is
 
