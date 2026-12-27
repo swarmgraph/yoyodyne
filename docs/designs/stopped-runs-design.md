@@ -35,22 +35,22 @@ covers:
     - internal/orchestrator/docketsupersededruns.go
     - internal/orchestrator/forgewait.go
     - internal/orchestrator/leasewait.go
-checked_at: 84a8baf3c95b20cf8d6b1500f0b916a4bf6fb88f
+checked_at: 96aafb35bb2cc29060c672dae834b35162c6f1cb
 built: partly built
 parent: stopped-runs
 status: active
-revision: 12
+revision: 13
 changed:
     action: amended
     by: architect
-    at: 2026-12-26T09:07:54.549791Z
-    reason: 'yoyodyne-0i1dw: answers the development manager''s return of document-7207.1. One revision corrects both ''What is built and what is not'' and ''Build pieces not yet built'' against the code at main 84a8baf3, so no piece is called both built and unbuilt: the third same act refusal, slices 2 and 3, repair, rerun and the hold through run.recover, the harness''s own acts, the base commit run and the flaky test count are built; giving the item back and asking the Lead Product Manager through run.recover, stopping reading old log lines, ending a flaky test''s entry when its fix lands, and the CI rerun are not. Corrects section 5''s sentence that the list is kept in docket.jsonl. Drops three test lists for pieces now built, whose tests are in the code, to keep the file under 61,440 bytes.'
+    at: 2026-12-27T22:43:40.47984Z
+    reason: Adds the missing links down to the three designs that name this one as their parent, under the link clean-up (yoyodyne-kdknb). The rest of the section is unchanged.
 approved:
     policy: approvals.designs
-    revision: 12
+    revision: 13
     by: harness
-    at: 2026-12-26T09:07:54.549791Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7241, for document-7241.1 under the automatic approval policy
+    at: 2026-12-27T22:43:40.47984Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7397, for document-7397.1 under the automatic approval policy
 ---
 # Stopped runs
 
@@ -72,6 +72,12 @@ The documents pass listed five designs for this merge and left the list for the 
 The health half of fresh factory health and preserved-run recovery stays in that design: the health observation, run inspection, how a worker is identified, accountable pass completion, and the prompt rules. That design is revised to point here for everything about the recovery tool.
 
 Three designs this one applies are unchanged: [follow-ups](follow-ups.md), which keeps every wait; [forward progress](forward-progress.md), which says what the harness may do on its own while the development manager is unavailable; and [fewer lifecycle states](fewer-lifecycle-states.md), under which the unresolved hold becomes a wait that keeps the stop listed.
+
+Three designs sit under this one and hold detail split out of it:
+
+- [What is waited out](waiting-out-failures.md): which failures the harness waits out instead of stopping, what counts as an answer, and the rerun of a check that fails only in tests the change does not touch.
+- [The development manager's list of stopped runs](stopped-runs-list.md): how the list is worked out from run records, with one entry for each stop.
+- [Decisions on a stopped run](stopped-runs-decisions.md): how a decision is bound to the stop it answers and written on the run record, and how repairs are counted in attempts.
 
 ## What is built and what is not
 

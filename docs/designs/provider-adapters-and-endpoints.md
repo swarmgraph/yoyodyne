@@ -11,22 +11,22 @@ covers:
     - internal/config/endpoints.go
     - internal/spend
     - internal/cost
-checked_at: f59f2314954c2814eeeebdeb9b45acfd5da151d5
+checked_at: d3fa02f79368788a07a45d4c1571c8f5487668c6
 built: partly built
 parent: provider-adapters
 status: active
-revision: 13
+revision: 14
 changed:
     action: amended
     by: architect
-    at: 2026-12-26T06:59:50.947313Z
-    reason: 'Document tree catch-up (yoyodyne-wk3ma.3): the piece giving a Codex run a home of its own (yoyodyne-al3l) landed after this design was last checked. On main at 7297f3ec every Codex invocation runs under codex-homes/<alias>/ with a settings file the harness writes, so the two rows saying this was not built, build piece 1 and one reviewer check were out of date. This revision records them as built, says how a read-only role is given its settings, drops the note that machine-home still names the old location (it no longer does), and adds the evidence. Nothing else changes.'
+    at: 2026-12-27T22:40:53.867945Z
+    reason: Clean-up of missing links from parents to their children (yoyodyne-kdknb), serving the document tree epic (yoyodyne-k6p43). On main at d3fa02f7 this design does not link to its one child, the live sandbox checks design, which names it as parent. This adds one sentence after the adapter's list of what it supplies, where the sandbox mapping is named, linking down to it. Every other line of the section is unchanged, and no rule changes.
 approved:
     policy: approvals.designs
-    revision: 13
+    revision: 14
     by: harness
-    at: 2026-12-26T06:59:50.947313Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7205, for document-7205.1 under the automatic approval policy
+    at: 2026-12-27T22:40:53.867945Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7396, for document-7396.1 under the automatic approval policy
 ---
 # Provider adapters and execution endpoints
 
@@ -52,6 +52,8 @@ An adapter supplies:
 - usage and cost reporting;
 - a mapping of sandbox and permissions;
 - a classification of every refusal into the governed taxonomy: usage limit with reset, server overload, the recoverable classes, and the terminal refusals for signing in and for permission.
+
+Whether the sandbox an adapter maps still holds against the provider program actually installed is checked by the harness itself, on its maintenance pass, as [the live sandbox checks](live-sandbox-checks.md) design says.
 
 What usage and cost reporting means, the same way for every provider and every path that calls one, is [provider usage and cost](provider-usage-and-cost.md).
 
