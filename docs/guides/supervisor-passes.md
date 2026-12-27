@@ -12,22 +12,22 @@ covers:
     - internal/gitworktree/mergecheck.go
     - internal/orchestrator/trackershare.go
     - internal/runstate/trackermerge.go
-checked_at: 233b1ceb7fc535bf1353322719be0b92d31989d9
+checked_at: dff7c7da414d7f8742273fd114b79ae0aea7054c
 built: built
 parent: supervisor
 status: active
-revision: 4
+revision: 5
 changed:
     action: amended
     by: architect
-    at: 2026-12-25T23:23:37.026644Z
-    reason: Splitting the maintenance pass guide (yoyodyne-3o1gn), third step. At main 2b710afc this section still holds, word for word, the release tag text the release guide now holds, because the earlier trim landed in another form without it. This revision replaces that text with a pointer to the release guide and keeps the paragraphs after it, which are about the maintenance pass rather than releases, under a subheading of their own, unchanged except that 'cadence' becomes 'scheduled time'. Nothing links to this heading, so moving the text breaks no link. The supervisor part's line linking down to the release guide follows in the next revision of that part.
+    at: 2026-12-27T04:44:19.16736Z
+    reason: 'Document tree piece 1 (yoyodyne-0i1dw): the release-cuts correction the Lead Product Manager listed. At main dff7c7da this section said the release step writes only notes and that the pass writes no tracker status of its own, but internal/releasecut/owed.go lines 91-112 close a release item held open only for its tag once origin holds it, as the supervisor part and the release-cuts guide both say. The release step''s entry and the paragraph on status now say so in the part''s words, and three uses of an unregistered word for how often the pass runs are put in plain words. Every other line of the section is unchanged.'
 approved:
     policy: approvals.designs
-    revision: 4
+    revision: 5
     by: harness
-    at: 2026-12-25T23:23:37.026644Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7094, for document-7094.1 under the automatic approval policy
+    at: 2026-12-27T04:44:19.16736Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7284, for document-7284.1 under the automatic approval policy
 ---
 # The supervisor's maintenance pass, and its checks
 
@@ -39,8 +39,8 @@ This guide is for someone reading what the supervisor's maintenance pass and its
 
 The maintenance part of the services section is the supervisor's own periodic
 pass rather than a process it starts. It is what the operator's hand-rolled
-maintenance job did every ten minutes, taken by the resident instead, on the
-cadence the configuration sets:
+maintenance job did every ten minutes, taken by the resident instead, as often
+as the configuration sets:
 
 ```yaml
 services:
@@ -403,19 +403,24 @@ Each pass takes nineteen steps, in this order, and each is recorded:
   own look at the sink already takes every few seconds.
 - **release** — a release the Lead Product Manager decided, cut and its tag
   pushed by the harness where `approvals.releases` is `automatic`, and said
-  to be a person's where it is `human`, the default.
+  to be a person's where it is `human`, the default. Under either setting the
+  step also closes a release item that the run landing its notes left open
+  only for its tag, once origin holds that tag.
   [Cutting a decided release](#cutting-a-decided-release) is the whole of it.
   Its checks take the better part of an hour, so the cut runs beside the passes
   rather than inside one: a pass starts it, the passes taken meanwhile say it
   is under way, and the pass that finds it finished records what it came to.
   While one is under way the supervisor takes up no deployed build.
 
-The pass writes no tracker status of its own. `yoyo reconcile` writes
+The pass changes a work item's status in one case only. `yoyo reconcile` writes
 settlements, each one recorded with a note on its item. The release step reads
-the tracker to find a decided release and writes only notes, appended to that
-release's own item. Nothing here runs `bd update --status`, so there is none
-for anybody to miss, which is what an operator's script
-beside the old job once did to four items in a day. And the scheduler is never
+the tracker to find a decided release and appends notes to that release's own
+item. It also closes a release item that the run landing its notes left open
+only for its tag, once origin holds that tag, and the close records the tag and
+the commit it names (`internal/releasecut/owed.go`). It changes the status of
+no other item, and nothing here runs `bd update --status`, which is what an
+operator's script beside the old job once did to four items in a day. And the
+scheduler is never
 stopped by it: a watch session takes a deployed build up itself, between the
 runs it hosts, under [`execution.redeploy_drain_limit`](restarting-into-a-deployed-build.md),
 exactly as it does with no supervisor at all. The old job's bounce-when-idle
@@ -440,10 +445,10 @@ skipped or failed in capitals and saying why:
 ```
 
 `yoyo sweeps --task maintenance` reads them alone. A pass with a failed step
-carries the failures as its problem and on its cadence's claim, so a pass that
-runs and achieves nothing is findable rather than quiet. The cadence is kept
-under the same claim a recurring task's is, so two supervisors cannot take one
-pass twice, and a recurring task may not be named `maintenance`, `build-cache`,
+carries the failures as its problem and on the claim that keeps its schedule,
+so a pass that runs and achieves nothing is findable rather than quiet. Its
+schedule is kept under the same claim a recurring task's is, so two supervisors
+cannot take one pass twice, and a recurring task may not be named `maintenance`, `build-cache`,
 or `build-cache-warning`. A product whose maintenance part is off gets none of
 this but the build cache trim, which the supervisor then takes by itself every
 hour: `yoyo reconcile` is yours to schedule, and the supervisor stays on the build it was started from until it
