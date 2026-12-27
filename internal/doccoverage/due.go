@@ -56,6 +56,30 @@ type Standing struct {
 	// document tree, was found to contradict after one of them landed, and
 	// what put it at needs update (contradicted). Empty for most documents.
 	Contradictions []Contradiction `json:"contradictions,omitempty"`
+	// From is the commit the change a check of the document is handed starts
+	// from, and Whole says a check is handed the covered files whole instead,
+	// as the daily pass and a person's check read it (Evidence). It is the
+	// document's starting point, except that a document found untrue, or one
+	// whose check could not tell and recorded no From, is handed the change
+	// from the commit before the one it was checked at, so the change the
+	// check judged is included.
+	From  string `json:"from,omitempty"`
+	Whole bool   `json:"whole,omitempty"`
+}
+
+// Evidence is where the change a check of the document is handed starts: From
+// where it is set, otherwise the last check, and the covered files whole
+// (whole) where the document was never checked.
+func (s Standing) Evidence() (from string, whole bool) {
+	switch {
+	case s.Whole:
+		return "", true
+	case s.From != "":
+		return s.From, false
+	case s.CheckedAt == "":
+		return "", true
+	}
+	return s.CheckedAt, false
 }
 
 // LateDays is how many whole days the document has been behind the code at
@@ -89,6 +113,12 @@ func (s Standing) Behind() bool { return len(s.Changes) > 0 }
 // needs review. A document never checked takes what the review found of it,
 // where the review read it and it has not been revised since, and is
 // otherwise needs review, because nothing says it was ever true of the code.
+//
+// A check that sent nothing never moves the last check forward: the document
+// is needs review, behind the code from where that check would have started.
+// And a check that did not see everything since the starting point such a
+// check left clears nothing (docs/designs/checking-documents-too-large-to-check.md,
+// points 1, 2 and 6; standOne).
 func Stand(ctx context.Context, git Git, documents []Document, head string, checks map[string]CheckResult) ([]Standing, error) {
 	git = git.remembering()
 	saved := git.takeUpSaved(ctx, head)
@@ -172,6 +202,7 @@ func builtNotStated(standing Standing, listed bool, document Document) Standing 
 // standOne is where one document stands, and false where it is not listed.
 func standOne(ctx context.Context, git Git, document Document, head string, checks map[string]CheckResult, seeds map[string]seed) (Standing, bool, error) {
 	check, checked := checks[document.ID]
+	check = check.Resolve(document.CheckedAt)
 	// A result holding only contradictions records no check against the code.
 	checked = checked && check.Answer != ""
 	if checked && check.At.Before(document.Revised) {
@@ -206,12 +237,59 @@ func standOne(ctx context.Context, git Git, document Document, head string, chec
 		checked = !later
 	}
 	standing := Standing{Document: document, CheckedAt: document.CheckedAt}
+	sawEverything := true
+	if checked && !check.SentNothing && check.Answer != AnswerUntrue {
+		saw, err := check.SawEverything(ctx, git, document.Revised)
+		if err != nil {
+			return Standing{}, false, fmt.Errorf("read whether the last check of %s saw everything since its starting point: %w", document.ID, err)
+		}
+		sawEverything = saw
+	}
 	switch {
+	case checked && check.SentNothing:
+		// A check that sent nothing never moves the starting point forward:
+		// the document is behind the code from where that check would have
+		// started (docs/designs/checking-documents-too-large-to-check.md,
+		// point 1). A line from before checks recorded it starts from the
+		// latest earlier check that sent something, else the header's
+		// checked_at, else the covered files whole (point 6, Resolve).
+		start, whole := check.From, check.Whole
+		standing.State, standing.CheckedAt, standing.DueSince = StateNeedsReview, start, check.At
+		standing.From, standing.Whole = start, whole
+		standing.Finding = fmt.Sprintf("%s sent nothing: %s", check.by(), check.Reason)
+		if whole {
+			return standing, true, nil
+		}
+	case checked && !sawEverything:
+		// The check saw only a change later than the starting point a check
+		// that sent nothing left, so whatever it answered, the change from
+		// that starting point is still not checked (point 2).
+		standing.State, standing.CheckedAt, standing.DueSince = StateNeedsReview, check.Owed, check.OwedAt
+		standing.From, standing.Whole = check.Owed, check.OwedWhole
+		from := "an unrecorded commit"
+		if check.From != "" {
+			from = short(check.From)
+		}
+		owed := "the covered files whole have"
+		if !check.OwedWhole {
+			owed = "the change from its starting point at " + short(check.Owed) + " has"
+		}
+		standing.Finding = fmt.Sprintf("%s was checked against a later change only, from %s, and %s not been checked yet", check.by(), from, owed)
+		if check.OwedWhole {
+			return standing, true, nil
+		}
 	case checked && check.Answer == AnswerUntrue:
 		standing.State, standing.CheckedAt, standing.DueSince = StateNeedsUpdate, check.Commit, check.At
+		standing.From = check.Commit + "^1"
 		standing.Finding = fmt.Sprintf("%s found it untrue: %s", check.by(), check.Reason)
 	case checked && check.Answer == AnswerCannotTell:
 		standing.State, standing.CheckedAt, standing.DueSince = StateNeedsReview, check.Commit, check.At
+		// The change the check could not judge is handed again: from where it
+		// started, or, for a line that does not say, from the commit before.
+		standing.From, standing.Whole = check.From, check.Whole
+		if standing.From == "" && !standing.Whole {
+			standing.From = check.Commit + "^1"
+		}
 		standing.Finding = fmt.Sprintf("%s could not tell: %s", check.by(), check.Reason)
 	case checked:
 		standing.CheckedAt = check.Commit

@@ -322,6 +322,17 @@ func HeaderMoves(ctx context.Context, git doccoverage.Git, documents, all []docc
 			if err != nil {
 				return nil, fmt.Errorf("read where %s was last checked: %w", document.ID, err)
 			}
+			if onBranch {
+				// A still true answer that saw only a change later than the
+				// starting point a check that sent nothing left clears nothing
+				// (docs/designs/checking-documents-too-large-to-check.md,
+				// point 2), so it moves nothing either.
+				saw, err := check.Resolve(document.CheckedAt).SawEverything(ctx, git, document.Revised)
+				if err != nil {
+					return nil, fmt.Errorf("read whether the last check of %s saw everything since its starting point: %w", document.ID, err)
+				}
+				onBranch = saw
+			}
 			if onBranch && document.CheckedAt != "" && check.Commit != document.CheckedAt {
 				later, err := git.OnBranch(ctx, document.CheckedAt, check.Commit)
 				if err != nil {

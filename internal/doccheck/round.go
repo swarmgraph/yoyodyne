@@ -122,7 +122,7 @@ func (c Checker) CheckRound(ctx context.Context, head string, landings []string)
 			return recorded, err
 		}
 		recorded = append(recorded, check)
-		if check.tooLarge {
+		if check.TooLarge {
 			left[LeftTooLarge]++
 		} else {
 			round.Checked++
@@ -181,8 +181,18 @@ func (c Checker) behindAt(ctx context.Context, head string, landings []string, d
 			continue
 		}
 		if standing.Behind() {
-			if check, found := latest[document.ID]; found && check.Answer == doccoverage.AnswerUntrue && check.Commit == standing.CheckedAt {
+			check, found := latest[document.ID]
+			if found && check.Answer == doccoverage.AnswerUntrue && check.Commit == standing.CheckedAt {
 				continue
+			}
+			if found && check.SentNothing && check.TooLarge {
+				// Too large when last tried, and behind from where that try would
+				// have started: tried again only once the code it covers changes
+				// after it, so a round does not record the same answer again.
+				since, err := c.Git.ChangesSince(ctx, check.Commit, head, document.Covers)
+				if err != nil || len(since) == 0 {
+					continue
+				}
 			}
 			behind = append(behind, behindDocument{Document: document, From: standing.CheckedAt, Since: standing.BehindSince})
 			continue
