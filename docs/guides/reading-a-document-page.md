@@ -20,7 +20,7 @@ changed:
 
 Part of: overview > dashboard
 
-This guide is for an owner reading one document on the dashboard, at `/documents/<id>`. It answers what the page shows above the text, how it links to the document's parent, how the formatted and raw views differ and which links lead where, how passages are selected and marked Agreed, and what the panels beside a selected passage show: what an edit would affect, what became of its edits, its delivery, and how it is checked. Starting the dashboard and its token are in [running the dashboard](running-the-dashboard.md), and the Design Documents page that links here is in [the dashboard's backlog, delivery and Design Documents pages](dashboard-backlog-delivery-and-document-pages.md#the-design-documents-page).
+This guide is for an owner reading one document on the dashboard, at `/documents/<id>`. It answers what the page shows above the text, how it links to the document's parent, how the formatted and raw views differ and which links lead where, how passages are selected and marked Agreed, what the panels beside a selected passage show: what an edit would affect, what became of its edits, its delivery, and how it is checked; and what the list of what waits on you shows and where each entry leads. Starting the dashboard and its token are in [running the dashboard](running-the-dashboard.md), and the Design Documents page that links here is in [the dashboard's backlog, delivery and Design Documents pages](dashboard-backlog-delivery-and-document-pages.md#the-design-documents-page).
 
 ## The page for one document
 
@@ -74,7 +74,9 @@ passage under a goals document's Goals, a part's Rules that must hold or a
 design's Decision, among others, is marked Agreed. Coming back returns you to
 the passage last read. Two buttons above the text open Changes, what changed
 since you last looked, and Conflicts, with passages not checked apart; each
-entry opens its passage in place. These, the thread, the editor and the graph
+entry opens its passage in place. A third, What waits on you, opens [the list
+of what waits on you](#what-waits-on-you), which is read from your records.
+Changes, Conflicts, the thread, the editor and the graph
 are drawn from invented examples headed *Example, not from your records*, and
 what you do in them stays in this browser ([the
 design](../designs/document-tree-as-the-specification.md#7-the-document-page)).
@@ -114,3 +116,51 @@ All four are drawn from invented examples headed *Example, not from your
 records*. An answer, a request for news, and a request for a check are kept in
 this browser only, and each panel says so where you take it; following an epic
 back sends nothing either.
+
+## What waits on you
+
+The button **What waits on you**, above the text beside Changes and
+Conflicts, says how many things wait on you, `nothing`, or `could not be
+read`, and opens the list beside the text on a wide window and in place of it
+below 900 pixels wide. It closes by its Close button or by Escape, which puts
+you back on the passage you had selected, quoted at the top of the list, or
+on the button where none was. Unlike the areas above, it is drawn from your
+records and never carries the heading *Example, not from your records*.
+
+It lists only what waits on you and on nobody else: the same entries as the
+main page's Waiting on you, read from `/api/standing`, so a decision a role
+makes, a role's decision that only needs your hand to type it, and anything
+waiting on a role are never on it. Each entry says what sort of thing it is,
+what it is in one line, and **Why it is yours**, in words: a change to what
+the goals admit, which only you decide, or a step only a person can take.
+
+- **A decision**, a document waiting for your approval, a proposed change, or
+  a question a role asked you, carries **Approve**, **Decline** and **Ask
+  about it first**, the same acts as [deciding from the
+  page](reading-the-dashboard-page.md#deciding-from-the-page) on the main
+  page, and a question carries only the last. Decline asks for your reason
+  first, and says where a decline is refused without one; Ask sends your
+  question to the conversation of the role that raised it and decides
+  nothing. Each is your own act, needs your own token, and is refused with
+  the reason for the token the dashboard printed; what came of it is said
+  at the top of the list, and a decision you decided leaves the list. Where
+  the decisions could not be read, the entry says it is decided from the main
+  page instead.
+- **A step only a person can take** has no button, because nothing on the
+  page takes it. It says **What ends it** and **What that needs**, such as
+  the command that records it.
+
+Then each entry says where it comes from:
+
+- a document waiting for your approval that replaces one section links to
+  the first passage of that section, on that document's page here; on this
+  document's own page the list closes and the passage is selected in place;
+- anything else comes from no passage and says so: a proposed change to a
+  whole document links to the document, and an entry about no document in
+  the tree says that too, or that it names no work item;
+- an entry that names a work item offers **Its work item**, which opens the
+  item's title, status, priority and description under the entry, read from
+  `/api/items/<id>` as the main page's card on an item is.
+
+The list is read when the page opens, each time it is opened, and after each
+act taken from it.
