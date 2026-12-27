@@ -15,22 +15,22 @@ covers:
     - internal/runstate/conversation.go
     - internal/runstate/documentreturns.go
     - internal/runstate/store.go
-checked_at: 84865505f09c1cabee30b4e368d012acbbc7c3c9
+checked_at: a3d18522a7f50f9e3e8e1c5697e854411802f47e
 built: built
 parent: writing-and-publishing-documents
 status: active
-revision: 11
+revision: 12
 changed:
     action: amended
     by: architect
-    at: 2026-12-26T08:00:02.828994Z
-    reason: 'Rule 5 said the waiting places are counted per role. The code at main 84865505 counts them per conversation: waitingCount in internal/chat/sendinghold.go counts one conversation''s own writes, and the document upkeep command reads the places of the architect''s separate upkeep conversation from that conversation''s own record (upkeepRoom in internal/cli/docupkeep.go). Rule 5 now says per conversation and names that code; the rest of the section is copied as it stood. Part of document tree piece 2 (yoyodyne-l6y23).'
+    at: 2026-12-27T22:27:05.176843Z
+    reason: Adds the missing line linking down to the one design filed under this one, held-document-decisions-made-during-a-turn, for the work on adding the missing parent-to-child links (yoyodyne-kdknb). Read at main a3d18522. The section's two existing paragraphs are unchanged.
 approved:
     policy: approvals.designs
-    revision: 11
+    revision: 12
     by: harness
-    at: 2026-12-26T08:00:02.828994Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7226, for document-7226.1 under the automatic approval policy
+    at: 2026-12-27T22:27:05.176843Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7391, for document-7391.1 under the automatic approval policy
 ---
 # A route of its own for landing confirmed documents
 
@@ -41,6 +41,10 @@ Part of: overview > writing-and-publishing-documents
 Mason directed on October 11, as a P0 defect, that the architect's output stop being stuck behind code work. Until this design, a confirmed document landed through a run reserved from the developer pool and ran every project check, including the full test suite and the race check, about 25 to 30 minutes under load for a change to one Markdown file, and only two documents could wait at once. That stalled the architect through full developer capacity, check timeouts, and stale publishing pull requests. This design gives document landings a route of their own. It serves the autonomy goal, and it keeps the goals that every change is reviewed by a role that did not write it before it is integrated, and that the chain from brief to verification stays traceable.
 
 The ruling was made on October 11 and recorded on yoyodyne-eek; this document is its home in the governed designs.
+
+Documents under this design:
+
+- [A decision on a held document made while its writer is in the middle of a turn](held-document-decisions-made-during-a-turn.md): how the development manager's release or decline of a held revision, under rule 7, is kept and carried out once the writer's conversation finishes its turn.
 
 ## The rules
 
