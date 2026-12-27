@@ -58,6 +58,11 @@ type savedEventReading struct {
 	// Events is the line of each event found, in the log's order.
 	Events  []json.RawMessage `json:"events,omitempty"`
 	Skipped []SkippedLine     `json:"skipped,omitempty"`
+	// OpenAsked and OpenReply are the turn a reading of turns had not yet seen
+	// end (turnsasked.go): whether it held a message the reading keeps, and
+	// the latest reply in it.
+	OpenAsked bool            `json:"open_asked,omitempty"`
+	OpenReply json.RawMessage `json:"open_reply,omitempty"`
 }
 
 // savedReadingPath is where the reading of the log at path for the types named
@@ -70,10 +75,12 @@ func savedReadingPath(directory, path, key string) string {
 
 // takeUpSaved starts an empty reading from what is kept on disk for it, where
 // that was read from the file as it begins now. It reports whether it did.
-func (r *keptEventReading) takeUpSaved(saved string, file *os.File, streamID string, types []execution.EventType) bool {
+// identity is the event types the reading asked for, sorted, or the name of a
+// reading of turns.
+func (r *keptEventReading) takeUpSaved(saved string, file *os.File, streamID string, identity []string) bool {
 	var kept savedEventReading
 	if readBoundedJSON(saved, &kept) != nil || kept.Version != savedEventReadingVersion || kept.StreamID != streamID ||
-		strings.Join(kept.Types, "\x00") != strings.Join(sortedTypeNames(types), "\x00") || kept.Bytes <= 0 ||
+		strings.Join(kept.Types, "\x00") != strings.Join(identity, "\x00") || kept.Bytes <= 0 ||
 		!(streamProgress{Bytes: kept.Bytes, Head: kept.Head, Tail: kept.Tail}).holds(file) {
 		return false
 	}
@@ -87,15 +94,23 @@ func (r *keptEventReading) takeUpSaved(saved string, file *os.File, streamID str
 		events = append(events, event)
 		lineBytes += int64(len(line))
 	}
+	open := openTurn{Asked: kept.OpenAsked}
+	if len(kept.OpenReply) > 0 {
+		reply, err := execution.DecodeEvent(kept.OpenReply)
+		if err != nil || reply.RunID != streamID {
+			return false
+		}
+		open.Reply, open.ReplyBytes = &reply, int64(len(kept.OpenReply))
+	}
 	r.at = logCursor{offset: kept.Bytes, line: kept.Line, position: kept.Position}
-	r.events, r.skipped, r.lineBytes, r.saved = events, kept.Skipped, lineBytes, kept.Bytes
+	r.events, r.skipped, r.lineBytes, r.saved, r.open = events, kept.Skipped, lineBytes, kept.Bytes, open
 	return true
 }
 
 // save keeps the reading on disk where it has read far enough past what was
 // kept before to be worth the write. Failing to keep it costs the next process
 // a longer read, not this one its answer.
-func (r *keptEventReading) save(saved string, file *os.File, streamID string, types []execution.EventType) {
+func (r *keptEventReading) save(saved string, file *os.File, streamID string, identity []string) {
 	if r.at.offset < streamProgressFrom || (r.saved > 0 && r.at.offset-r.saved < savedEventReadingRewrite) {
 		return
 	}
@@ -104,9 +119,16 @@ func (r *keptEventReading) save(saved string, file *os.File, streamID string, ty
 		return
 	}
 	kept := savedEventReading{
-		Version: savedEventReadingVersion, StreamID: streamID, Types: sortedTypeNames(types),
+		Version: savedEventReadingVersion, StreamID: streamID, Types: identity,
 		Bytes: r.at.offset, Line: r.at.line, Position: r.at.position, Head: head, Tail: tail,
-		Skipped: r.skipped,
+		Skipped: r.skipped, OpenAsked: r.open.Asked,
+	}
+	if r.open.Reply != nil {
+		line, err := json.Marshal(*r.open.Reply)
+		if err != nil {
+			return
+		}
+		kept.OpenReply = line
 	}
 	for _, event := range r.events {
 		line, err := json.Marshal(event)

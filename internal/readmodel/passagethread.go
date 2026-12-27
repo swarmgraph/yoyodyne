@@ -157,16 +157,34 @@ type PassageThreadMessage struct {
 }
 
 // PassageConversations is the Lead Product Manager's conversations and their
-// logs. It is satisfied by *runstate.ConversationStore.
+// logs. It is satisfied by *runstate.ConversationStore, whose TurnsAsked keeps
+// its reading of each log and reads only what was appended since, so a thread
+// asked for again, as the page does every 15 seconds while a reply is
+// pending, does not read her whole log again.
 type PassageConversations interface {
 	Recorded() ([]runstate.Conversation, error)
-	LoadEvents(conversationID string) ([]execution.Event, error)
+	TurnsAsked(conversationID, reading string, asks func(execution.Event) bool) ([]execution.Event, []runstate.SkippedLine, error)
+}
+
+// passageThreadReading names the kept reading of each log that holds the page's
+// messages (fromThePage). It changes whenever fromThePage does, so no kept
+// reading answers for what an earlier build counted as a page message.
+const passageThreadReading = "passage thread 1"
+
+// fromThePage reports a message sent from a document's page, about any
+// document and passage: its first line ends with one of the openings
+// PassageMessage writes. Which document and passage it is about is read by
+// passageMessageIn, so one kept reading serves every thread.
+func fromThePage(event execution.Event) bool {
+	first, _, _ := strings.Cut(eventMessage(event), "\n")
+	return strings.HasSuffix(first, passageQuestionOpening) || strings.HasSuffix(first, passageEditOpening)
 }
 
 // ReadPassageThread reads the thread beside one passage out of every
-// conversation the Lead Product Manager holds. A log that cannot be read is
-// said under Unread rather than taken for a thread with nothing in it; an
-// error is the conversations not being readable at all.
+// conversation the Lead Product Manager holds. A log that cannot be read, or
+// a line in it that would not decode, is said under Unread rather than taken
+// for a thread with nothing in it; an error is the conversations not being
+// readable at all.
 func ReadPassageThread(conversations PassageConversations, document, address string) (PassageThread, error) {
 	thread := PassageThread{Document: document, Passage: address, Messages: []PassageThreadMessage{}}
 	recorded, err := conversations.Recorded()
@@ -177,13 +195,16 @@ func ReadPassageThread(conversations PassageConversations, document, address str
 		if conversation.Role != domain.RoleProductManager || conversation.ConversationID == "" {
 			continue
 		}
-		events, err := conversations.LoadEvents(conversation.ConversationID)
+		events, skipped, err := conversations.TurnsAsked(conversation.ConversationID, passageThreadReading, fromThePage)
 		if errors.Is(err, fs.ErrNotExist) {
 			continue
 		}
 		if err != nil {
 			thread.Unread = append(thread.Unread, fmt.Sprintf("the log of conversation %s could not be read: %v", conversation.ConversationID, err))
 			continue
+		}
+		for _, line := range skipped {
+			thread.Unread = append(thread.Unread, fmt.Sprintf("line %d of the log of conversation %s could not be read: %s", line.Line, conversation.ConversationID, line.Problem))
 		}
 		messages, waiting := threadIn(events, document, address)
 		thread.Messages = append(thread.Messages, messages...)
@@ -193,8 +214,9 @@ func ReadPassageThread(conversations PassageConversations, document, address str
 	return thread, nil
 }
 
-// threadIn is the thread's messages in one conversation's log, and whether
-// one of the owner's is still waiting for its turn to end. A turn's reply is
+// threadIn is the thread's messages in one conversation's log, read whole or
+// as TurnsAsked keeps it, which gives the same answer, and whether one of the
+// owner's is still waiting for its turn to end. A turn's reply is
 // the last thing the role said before the turn completed, as the exchange
 // evidence reads it, and a turn that failed said nothing that counts.
 func threadIn(events []execution.Event, document, address string) ([]PassageThreadMessage, bool) {

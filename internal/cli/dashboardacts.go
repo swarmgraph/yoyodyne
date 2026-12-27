@@ -342,8 +342,9 @@ func (a *dashboardActor) AskAboutPassage(ctx context.Context, ask readmodel.Pass
 }
 
 // dashboardThreads reads the thread beside a passage out of this product's
-// conversations, read afresh for each request so a reply that landed since is
-// in it.
+// conversations on each request, so a reply that landed since is in it. Each
+// log is read through the saved reading the conversation store keeps of it, so
+// a request reads only what was added since (readmodel.ReadPassageThread).
 type dashboardThreads struct{ configPath string }
 
 var _ dashboard.Threads = dashboardThreads{}
