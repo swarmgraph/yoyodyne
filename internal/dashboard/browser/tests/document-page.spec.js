@@ -213,8 +213,21 @@ for (const size of sizes) {
     });
 
     test("each document says its stage and its check against the code in words", async ({ page }) => {
+      // Each of the five stages, as the read model says it, and every stage
+      // but merged says the revision is not what the main branch says.
+      const notOnMain = " It is not what the main branch says: the text below is what the target branch holds.";
+      for (const [id, words] of [
+        ["brief", "Stage: draft. A revision the Lead Product Manager wrote on Dec 7, 06:40 PST is a draft: its author is holding it back from sending." + notOnMain + " The target branch holds revision 1."],
+        ["dashboard", "Stage: waiting for approval. A revision the architect wrote on Dec 7, 06:52 PST waits for approval." + notOnMain],
+        ["sample-goals", "Stage: approved and not landed. Revision 4 is approved and has not landed yet." + notOnMain + " The target branch holds revision 3."],
+        ["overview", "Stage: in the merge queue. Revision 2 is approved, passed its checks and review, and waits in the merge queue." + notOnMain],
+      ]) {
+        await openDocument(page, id);
+        await expect(page.locator("#document-stage")).toHaveText(words);
+      }
       await openDocument(page, "documents-pass");
-      await expect(page.locator("#document-stage")).toHaveText("Stage: merged. Revision 16 is the text the target branch holds at commit 8f2c4e1a9b7d.");
+      await expect(page.locator("#document-stage")).toHaveText(
+        "Stage: merged. The text below is what the target branch holds at commit 8f2c4e1a9b7d, and no revision of it waits to land. The target branch holds revision 16.");
       await expect(page.locator("#document-check")).toHaveText(
         "Checked against the code: needs update, because the last check found the tree page described as unbuilt. Its passages: never verified, because no test, check or review has been named against any passage yet.");
       await openDocument(page, "sample-goals");
@@ -222,14 +235,24 @@ for (const size of sizes) {
       await expect(page.locator("#document-unsettled")).toHaveText("Nothing is unsettled in this document.");
     });
 
-    test("search finds titles in the tree and passages in this document, named in words", async ({ page }) => {
+    test("search finds titles and text across every document in the tree, and passages in this document, named in words", async ({ page }) => {
       await openDocument(page, "documents-pass");
       if (size.width < 900) {
         await page.locator("#tree-box > summary").click();
       }
       await page.locator("#search-words").fill("queue");
-      await expect(page.locator("#search-results")).toContainText("1 document in the tree with these words in the title");
+      await expect(page.locator("#search-results")).toContainText("2 documents in the tree with these words in the title or text");
       await expect(page.locator("#search-results").getByRole("link", { name: "The merge queue (part)" })).toBeVisible();
+      await expect(page.locator("#search-results").getByRole("link", { name: "Sample goals (goals)" })).toBeVisible();
+
+      // A word only another document's text holds finds that document, with
+      // the passage quoted, and nothing in this one.
+      await page.locator("#search-words").fill("borrow");
+      await expect(page.locator("#search-results")).toContainText("1 document in the tree with these words in the title or text");
+      await expect(page.locator("#search-results")).toContainText("0 passages in this document with them in the text");
+      await expect(page.locator("#search-results").getByRole("link", { name: "Sample goals (goals)" })).toBeVisible();
+      await expect(page.locator("#search-results .search-quote")).toContainText("A neighbour can borrow a tool for a week");
+
       await page.locator("#search-words").fill("second step");
       await expect(page.locator("#search-results")).toContainText("1 passage in this document with them in the text");
       const found = page.locator("#search-results .search-passage");

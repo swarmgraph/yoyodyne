@@ -234,6 +234,38 @@ func TestServesThePageForOneDocumentWithoutTheTokenAndItsTextToTheTokenAlone(t *
 	}
 }
 
+// Search covers every document in the tree, worked out on the server at the
+// commit the documents reading names, and only with the token: a word only
+// another document's text holds finds that document, with its passage quoted.
+func TestSearchesEveryDocumentsTextToTheTokenAlone(t *testing.T) {
+	t.Parallel()
+	reading := documentsFixture()
+	w := serve(t, stubReader{standing: standingWith("title"), documents: reading, texts: map[string]string{
+		reading.Commit + ":docs/overview.md":            "---\nid: overview\nkind: overview\n---\n# Yoyodyne\n\nNothing here.\n",
+		reading.Commit + ":docs/designs/merge-queue.md": "---\nid: merge-queue\nkind: design\n---\n# The merge queue\n\nOne promotion holds the lease.\n",
+	}})
+	if response, body := w.get("/api/document-search?words=lease", nil); response.StatusCode != http.StatusUnauthorized || strings.Contains(body, "promotion") {
+		t.Fatalf("search without the token: %d %s", response.StatusCode, body)
+	}
+	response, body := w.get("/api/document-search?words=LEASE", bearer(w.server.Token()))
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("search with the token: %d %s", response.StatusCode, body)
+	}
+	for _, expected := range []string{`"commit":"` + reading.Commit + `"`, `"searched":2`,
+		`"found":[{"id":"merge-queue","title":"The merge queue","kind":"design","address":"/documents/merge-queue","in_title":false,"matches":1,"passages":["One promotion holds the lease."]}]`} {
+		if !strings.Contains(body, expected) {
+			t.Fatalf("the search lacks %s: %s", expected, body)
+		}
+	}
+	if response, _ := w.get("/api/document-search?words="+strings.Repeat("a", readmodel.MaxSearchWordsBytes+1), bearer(w.server.Token())); response.StatusCode != http.StatusBadRequest {
+		t.Fatalf("overlong words: %d", response.StatusCode)
+	}
+	broken := serve(t, stubReader{failure: errors.New("the target branch could not be read")})
+	if response, _ := broken.get("/api/document-search?words=lease", bearer(broken.server.Token())); response.StatusCode != http.StatusServiceUnavailable {
+		t.Fatalf("search of an unreadable repository: %d", response.StatusCode)
+	}
+}
+
 func TestThePageForOneDocumentLoadsNothingFromAnywhereElse(t *testing.T) {
 	t.Parallel()
 	w := serve(t, stubReader{standing: standingWith("title")})
@@ -249,13 +281,14 @@ func TestThePageForOneDocumentLoadsNothingFromAnywhereElse(t *testing.T) {
 			t.Fatalf("document.js carries %q", forbidden)
 		}
 	}
-	// It reads the one document and the tree it sits in, from this origin,
-	// and nothing else: no act address, since the areas drawn from the example
+	// It reads the one document, the tree it sits in, and the search of every
+	// document's text, from this origin, and nothing else: no act address, since the areas drawn from the example
 	// file send nothing (docs/designs/document-tree-as-the-specification.md,
 	// section 8).
 	for _, fetched := range regexp.MustCompile(`fetch\(([^,]*),`).FindAllStringSubmatch(script, -1) {
-		if read := strings.TrimSpace(fetched[1]); read != `root + "api/documents/" + encodeURIComponent(id)` && read != `root + "api/documents"` {
-			t.Fatalf("document.js fetches %s, not this origin's reading of one document or of the tree", fetched[1])
+		if read := strings.TrimSpace(fetched[1]); read != `root + "api/documents/" + encodeURIComponent(id)` && read != `root + "api/documents"` &&
+			read != `root + "api/document-search?words=" + encodeURIComponent(words)` {
+			t.Fatalf("document.js fetches %s, not this origin's reading of one document, of the tree, or of the search", fetched[1])
 		}
 	}
 	if strings.Contains(script, "api/acts") || strings.Contains(script, "sendBeacon") {
