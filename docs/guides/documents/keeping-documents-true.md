@@ -146,7 +146,8 @@ Each takes `--json`. For a project run by hand, with no supervisor making the
 checks, `yoyo document check <id>` makes the quick check of that one document
 against the target branch as it stands now and does nothing else: it hands the
 lightest model the document and the change to the code it covers since its
-last check, or that code whole where it was never checked, records the answer
+starting point ([below](#where-a-documents-change-starts)), or that code whole
+where it was never checked, records the answer
 in the record of document checks as a person's check, and spends against the
 week's budget, refusing once that is spent. Epic mode never refuses it, because
 it is your own command rather than something the harness starts.
@@ -226,9 +227,14 @@ named as changed but too large to show, and the session holding it can answer
 at most cannot tell, whatever it says. No document makes more than 8 sessions,
 counting the document's parts times the change's parts. A document that would
 need more, or a change that needs more than four parts, is recorded as cannot
-tell with that reason, and nothing is sent. `yoyo document check` is not cut
-this way: it sends a change of at most 32 KiB in one session, and records a
-larger one as cannot tell with nothing sent.
+tell with that reason, and nothing is sent. Such a check is marked as too
+large to send, and leaves the document where it was
+([below](#where-a-documents-change-starts)); a round tries it again once the
+code it covers changes after that check. `yoyo document check` is not cut
+this way: it sends a change of at most 32 KiB in one session. For a larger one
+it sends nothing and records nothing, and says that a round of checks, made
+when the target branch moves and at least once an hour, checks the document in
+parts, and roughly when, in your local time.
 
 One round makes at most 48 checks against the code; the documents past that
 stay behind and come first in the next round. A round makes no check once less
@@ -282,6 +288,40 @@ revision says nothing about it. What each check cost is in the cost log under
 the phase `document-upkeep`, named by the check, and counts in every total of
 that log.
 
+#### Where a document's change starts
+
+Every check against the code records where the change it was handed starts:
+the commit, under `from`, or that it was handed the covered files whole, under
+`whole`. That commit is the document's starting point, and the next check is
+handed the change from there.
+
+A check that sent nothing, because the document or the change to its code was
+too large, is marked `too_large` and records the `from` it would have been
+handed. It never moves the starting point forward, whether a round, the daily
+pass or `yoyo document check` made it: the document stays at needs review with
+that check's reason, behind the code from that `from`, so the next check that
+sends something is handed the large change too, not only what landed after
+it.
+
+A still true answer clears a document only where its check saw everything
+since the starting point: its `from` is that starting point or an earlier
+commit on the target branch, or it was handed the covered files whole. Any
+other leaves the document at needs review, saying it was checked against a
+later change only and naming the starting point whose change is not checked
+yet, and the weekly header landing moves nothing on it. In normal working this
+does not happen, because every check starts from the starting point; it keeps
+a wrong starting point from clearing a document.
+
+Lines written before checks recorded `from` are read, not rewritten. A cannot
+tell that spent nothing and was no writing turn is read as a check that sent
+nothing. Its starting point is the commit of the latest earlier check of the
+same document that sent something, or, where there is none, the header's
+`checked_at`, or, where the header has none, the covered files whole. Every
+later check that sent something is held to that starting point until one has
+seen everything since it, and an old line that does not say where its change
+started is not taken as having seen it, so a run of old still true answers
+after such a line clears nothing.
+
 ### Contradictions between a document and the documents above and below it
 
 When a landing changes a document that has a parent or children in the
@@ -333,8 +373,12 @@ go oldest last change first, so the many documents that lack the value never
 take the week's budget from documents whose code changed. Each is one session on the cheaper
 model of the architect's provider (`execution.model_kinds`), never the
 strongest, handed the document whole and the change to the code it covers
-since its last check (the landing a check found it untrue or could not tell
-after included), or that code whole where it was never checked, with no tools.
+from its starting point ([above](#where-a-documents-change-starts)), or that
+code whole where it was never checked, with no tools. Where a check found it
+untrue, the change starts one commit before the commit it was found untrue at,
+so the change that made it untrue is included; where a check that sent
+something could not tell, it is handed again the change that check was
+handed.
 It answers like the quick check: **still true** clears the document from the
 list, **untrue** leaves it at needs update with what is wrong, and **cannot
 tell** leaves it at needs review. The answer is added to the record of
@@ -342,7 +386,7 @@ document checks, marked as the scheduled pass's, and its cost to the cost log
 under `document-upkeep`. A document over 64 KiB is settled section by section,
 as the quick check does it, each part one of the pass's sessions; `yoyo
 document check` does the same. A document that covers no code, one whose
-change since its last check is over 64 KiB, one too large to cut into four
+change since its starting point is over 64 KiB, one too large to cut into four
 parts of 64 KiB, and one already settled by the pass with nothing it covers
 changed since, are left for the architect and not asked again.
 

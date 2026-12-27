@@ -92,10 +92,26 @@ type Check struct {
 	// else. A writing turn on a document too large to be handed whole is
 	// handed that part (upkeep.go).
 	Part *CheckedPart `json:"part,omitempty"`
-	// tooLarge says the check sent nothing because the document, or the
-	// change to its code, is too large to send, which a round counts as left
-	// over (round.go). It is not written to the record.
-	tooLarge bool
+	// From is the commit the change the check was handed starts from, or
+	// would have started from where it sent nothing, and Whole says it was
+	// handed the covered files whole instead
+	// (docs/designs/checking-documents-too-large-to-check.md, point 1). A line
+	// written before checks recorded them carries neither, which Latest reads
+	// as point 6 says.
+	From  string `json:"from,omitempty"`
+	Whole bool   `json:"whole,omitempty"`
+	// TooLarge says the check sent nothing because the document, or the change
+	// to its code, is too large to send, which a round counts as left over
+	// (round.go). A check that sent nothing never moves the document's
+	// starting point (sentNothing).
+	TooLarge bool `json:"too_large,omitempty"`
+}
+
+// sentNothing says a check against the code sent nothing: one marked too
+// large, or, as a line written before that mark was, a cannot tell that spent
+// nothing and is not a writing turn.
+func (c Check) sentNothing() bool {
+	return c.Contradiction == nil && (c.TooLarge || !c.Spent && !c.Writing && c.Answer == doccoverage.AnswerCannotTell)
 }
 
 // CheckedPart names one part of a document checked section by section: its
@@ -251,10 +267,28 @@ func (r *Record) Latest() (map[string]doccoverage.CheckResult, error) {
 // latest word on whether they contradict each other, and each contradiction
 // still standing is put on the result of the lower of the two, which may then
 // hold no answer at all.
+//
+// A check that sent nothing leaves the document's starting point where it
+// was (docs/designs/checking-documents-too-large-to-check.md, point 1): its
+// result carries the From it recorded, or, for a line written before checks
+// recorded one, the commit of the latest earlier check of the document that
+// sent something, or nothing where there is none, which Stand reads as the
+// header's checked_at (point 6). Every later check that sent something
+// carries that starting point as Owed, until one was handed the covered files
+// whole or started at that starting point, so Stand clears the document only on
+// a check that saw everything since (point 2). Nothing already written is
+// rewritten.
 func Latest(checks []Check) map[string]doccoverage.CheckResult {
 	latest := make(map[string]doccoverage.CheckResult, len(checks))
 	type pair struct{ lower, upper string }
 	standing := map[pair]doccoverage.Contradiction{}
+	type owed struct {
+		from  string
+		whole bool
+		at    time.Time
+	}
+	lastSent := map[string]string{}
+	owing := map[string]owed{}
 	for _, check := range checks {
 		if question := check.Contradiction; question != nil {
 			for _, other := range question.Asked {
@@ -266,7 +300,39 @@ func Latest(checks []Check) map[string]doccoverage.CheckResult {
 			}
 			continue
 		}
-		latest[check.DocumentID] = doccoverage.CheckResult{Commit: check.Commit, At: check.At, Answer: check.Answer, Reason: check.Reason, Scheduled: check.Scheduled, ByPerson: check.ByPerson, Written: check.Written, Built: check.Built}
+		result := doccoverage.CheckResult{Commit: check.Commit, At: check.At, Answer: check.Answer, Reason: check.Reason, Scheduled: check.Scheduled, ByPerson: check.ByPerson, Written: check.Written, Built: check.Built,
+			From: check.From, Whole: check.Whole, TooLarge: check.TooLarge}
+		id := check.DocumentID
+		if check.sentNothing() {
+			result.SentNothing = true
+			if result.From == "" && !result.Whole {
+				result.From = lastSent[id]
+			}
+			if _, already := owing[id]; !already {
+				owing[id] = owed{from: result.From, whole: result.Whole, at: check.At}
+			}
+		} else {
+			if held, found := owing[id]; found {
+				result.Owed, result.OwedWhole, result.OwedAt = held.from, held.whole, held.at
+				// The starting point stays owed by every later check until one
+				// is known to have seen everything since it: handed the files
+				// whole, or started at that very commit. A check that started at
+				// an earlier commit is judged by Stand (SawEverything); none of
+				// the routes starts there, and if one did, the check after it
+				// would be judged against the starting point again, which costs
+				// one more check and never clears a document wrongly. A
+				// starting point left to the header (an old line with no earlier
+				// check that sent something) is not known here, so the first
+				// check that records where it started, which every route now
+				// takes from that header, settles it, judged by Stand.
+				fromHeader := held.from == "" && !held.whole
+				if check.Whole || (fromHeader && check.From != "") || (!held.whole && held.from != "" && check.From == held.from) {
+					delete(owing, id)
+				}
+			}
+			lastSent[id] = check.Commit
+		}
+		latest[id] = result
 	}
 	for _, found := range standing {
 		result := latest[found.Lower]

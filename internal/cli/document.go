@@ -532,6 +532,18 @@ func documentCheckOne(ctx context.Context, loaded documentMap, args []string, js
 		return 1
 	}
 	check, err := checker.CheckOne(ctx, strings.TrimSpace(args[0]))
+	if errors.Is(err, doccheck.ErrWaitsForRound) {
+		// Nothing was sent or recorded, which is not a failure: the document
+		// waits for a round of checks, and the message says roughly when.
+		if jsonOutput {
+			return writeJSON(stdout, stderr, struct {
+				Recorded bool   `json:"recorded"`
+				Message  string `json:"message"`
+			}{false, err.Error()})
+		}
+		fmt.Fprintln(stdout, err)
+		return 0
+	}
 	if err != nil {
 		fmt.Fprintln(stderr, err)
 		return 1

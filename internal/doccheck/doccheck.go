@@ -123,9 +123,9 @@ func (c Checker) check(ctx context.Context, permit func(calls int) (budget.Permi
 	if err != nil {
 		return Check{}, 0, false, err
 	}
-	check := Check{ID: id, DocumentID: document.ID, Path: document.Path, Commit: head}
+	check := Check{ID: id, DocumentID: document.ID, Path: document.Path, Commit: head, From: from}
 	cannotTell := func(reason string, tooLarge bool) (Check, int, bool, error) {
-		check.Answer, check.Reason, check.At, check.tooLarge = doccoverage.AnswerCannotTell, reason, c.now(), tooLarge
+		check.Answer, check.Reason, check.At, check.TooLarge = doccoverage.AnswerCannotTell, reason, c.now(), tooLarge
 		return check, 0, false, nil
 	}
 	text, err := c.Git.Show(ctx, head, document.Path)

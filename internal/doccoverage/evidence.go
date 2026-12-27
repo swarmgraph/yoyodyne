@@ -54,6 +54,72 @@ type CheckResult struct {
 	// says; a result may hold them and no answer at all, where the document
 	// was never checked against the code.
 	Contradictions []Contradiction `json:"contradictions,omitempty"`
+	// From is the commit the change the check was handed starts from, or would
+	// have started from where it sent nothing, and Whole says it was handed the
+	// covered files whole instead (docs/designs/checking-documents-too-large-to-check.md,
+	// point 1). Both are empty for a line written before checks recorded them.
+	// For such a line that sent nothing, From is read from the latest earlier
+	// check of the document that sent something, and where there is none both
+	// stay empty, which means the header's checked_at, or the covered files
+	// whole where the header has none (point 6, Resolve).
+	From  string `json:"from,omitempty"`
+	Whole bool   `json:"whole,omitempty"`
+	// SentNothing says the check sent nothing, so it never moves the
+	// document's starting point: Stand takes From as the last check instead of
+	// Commit. TooLarge says it sent nothing because something was too large.
+	SentNothing bool `json:"sent_nothing,omitempty"`
+	TooLarge    bool `json:"too_large,omitempty"`
+	// OwedAt is when a check that sent nothing was made, where this check is
+	// the first since it that sent something, and Owed and OwedWhole the
+	// starting point it left the document at, read as From and Whole are. Such
+	// a check clears the document only where it saw everything since that
+	// starting point (SawEverything). OwedAt is the zero time for every other
+	// check.
+	Owed      string    `json:"owed,omitempty"`
+	OwedWhole bool      `json:"owed_whole,omitempty"`
+	OwedAt    time.Time `json:"owed_at,omitzero"`
+}
+
+// owes says the check is the first that sent something after one that sent
+// nothing, so what it saw has to be held against where that one left the
+// document.
+func (c CheckResult) owes() bool { return !c.OwedAt.IsZero() }
+
+// Resolve fills in, from header, the document's checked_at, a starting point
+// the record leaves to the header: that of a line that sent nothing and was
+// written before checks recorded where their change started, with no earlier
+// check that sent something, and the same one owed by the check after it. An
+// empty header is the covered files whole.
+func (c CheckResult) Resolve(header string) CheckResult {
+	if c.SentNothing && c.From == "" && !c.Whole {
+		c.From, c.Whole = header, header == ""
+	}
+	if c.owes() && c.Owed == "" && !c.OwedWhole {
+		c.Owed, c.OwedWhole = header, header == ""
+	}
+	return c
+}
+
+// SawEverything says the check saw everything since the document's starting
+// point, so a still true answer from it may clear the document (point 2 of
+// docs/designs/checking-documents-too-large-to-check.md): it owes nothing, it
+// was handed the covered files whole, or its change started at that starting
+// point or an earlier commit on the target branch. A line written before
+// checks recorded where their change started, owing a starting point, is not
+// taken as having seen it. Nothing is owed from a check that sent nothing
+// made before revised, the document's latest revision, which was written from
+// the code. c is a result already Resolved against the document's header.
+func (c CheckResult) SawEverything(ctx context.Context, git Git, revised time.Time) (bool, error) {
+	if !c.owes() || c.Whole || (!revised.IsZero() && c.OwedAt.Before(revised)) {
+		return true, nil
+	}
+	if c.OwedWhole || c.From == "" {
+		return false, nil
+	}
+	if c.From == c.Owed {
+		return true, nil
+	}
+	return git.OnBranch(ctx, c.From, c.Owed)
 }
 
 // by says who made the check and against what, as a finding names it.
