@@ -6,22 +6,22 @@ supports:
     - design-document-upkeep
 covers:
     - internal/artifact
-checked_at: de397dd019a19419b64e6f3273971e0fddbca7ee
+checked_at: 0cd2f8462e792c491cabb60914e0b183d9fdb6f8
 built: built
 parent: overview
 status: active
-revision: 14
+revision: 15
 changed:
     action: amended
     by: architect
-    at: 2026-12-27T18:00:49.386128Z
-    reason: 'Carries the approved change amendment-0413e3c4 and answers reviewer report 0ca87fb4: rule 6 lists every limit on a document''s header, and the passages piece of the owner document page (yoyodyne-71ltq) adds limits on the passages field. Read from artifact.go and passages.go at the run''s commit e5700c65.'
+    at: 2026-12-27T22:29:36.277987Z
+    reason: 'Carries the approved change amendment-112f7e8d1adaf547fe09df7c6f46c2d1: rule 6 lists every limit a write is held to, and the passage identity work (yoyodyne-3zlwu) adds limits on a write''s passages field in passageClaimProblems. Limits taken from the developer''s proposal; passagematch.go is not on main at 8398533d, so sending is held until that work closes.'
 approved:
     policy: approvals.designs
-    revision: 14
+    revision: 15
     by: harness
-    at: 2026-12-27T18:00:49.386128Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7354, for document-7354.1 under the automatic approval policy
+    at: 2026-12-27T22:29:36.277987Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7362, for document-7362.1 under the automatic approval policy
 ---
 # Documents: how the harness keeps, checks, approves and publishes them
 
@@ -48,7 +48,7 @@ The tree check, which holds every document to its place under the overview, read
 3. Every read and write stays inside the repository. Configured folders are resolved inside it, symbolic links are not followed out of it, and writes go through the confined repository writer.
 4. A part description has six sections in a fixed order and at most 16 KiB below its header. It is checked when created, when revised and when loaded; one that breaks the shape is left out of the set. A developer correcting one may change every section but this one, and the reviewer, not this code, holds that line.
 5. Broken relationships are reported, never refused. The brief, decision records and part descriptions need not trace to the brief.
-6. Limits: a file at most 512 KiB; a written body at most 128 KiB; one document per reply; a reason at most 1 KiB; a title at most 200 bytes; at most 20 documents upstream; at most 50 covered paths of 512 bytes; at most 500 entries in the header's `passages` field, each with an id of the form p12.3, an address of 1 to 512 bytes and first words of at most 512 bytes (`passageEntryProblems` in `passages.go`); at most 10 work items answered; at most 8 waiting documents and 4 held per role. A document whose run has passed its checks and the independent review and waits only in a merge queue takes no waiting place. A document that waits only because epic mode will not publish it takes a place from every new document except one that answers an item of an open epic. A conversation's record keeps at most 16 waiting documents, whatever each waits on, and a document the merge queue hands back counts again. This part holds the numbers 8 and 4; the counting is done with the conversation's record, in `internal/runstate`, where a new document is added.
+6. Limits: a file at most 512 KiB; a written body at most 128 KiB; one document per reply; a reason at most 1 KiB; a title at most 200 bytes; at most 20 documents upstream; at most 50 covered paths of 512 bytes; at most 500 entries in the header's `passages` field, each with an id of the form p12.3, an address of 1 to 512 bytes and first words of at most 512 bytes (`passageEntryProblems` in `passages.go`); at most 500 passages named in a write's `passages` field, each address at most 512 bytes (`passageClaimProblems` in `passagematch.go`); at most 10 work items answered; at most 8 waiting documents and 4 held per role. A document whose run has passed its checks and the independent review and waits only in a merge queue takes no waiting place. A document that waits only because epic mode will not publish it takes a place from every new document except one that answers an item of an open epic. A conversation's record keeps at most 16 waiting documents, whatever each waits on, and a document the merge queue hands back counts again. This part holds the numbers 8 and 4; the counting is done with the conversation's record, in `internal/runstate`, where a new document is added.
 
 ## What it connects to
 
