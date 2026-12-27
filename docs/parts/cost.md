@@ -9,21 +9,21 @@ covers:
     - internal/readmodel/spend.go
     - internal/readmodel/ownerinterventions.go
     - internal/intervention
-checked_at: 27573490429f3b649631105da39cb4239b89a66b
+checked_at: cab2d8c3bfaac7f6c2a0907ca9bc9eaba6e50637
 parent: overview
 status: active
-revision: 3
+revision: 4
 changed:
     action: amended
     by: architect
-    at: 2026-12-09T02:43:54.279596Z
-    reason: 'yoyodyne-fq4h: the cost-reduction design is being placed under this part by a revision waiting for the development manager. A parent must link to what sits under it, so this adds the link down now, and that placement can land without failing the tree check. Every other line of the section and the covered code are unchanged from main a1d0687f.'
+    at: 2026-12-27T21:51:28.92263Z
+    reason: 'yoyodyne-kdknb: the decision on timing the owner''s attention names this part as its parent, but the part''s list of documents under it did not link to it. This adds that one line; nothing else changes.'
 approved:
     policy: approvals.designs
-    revision: 3
+    revision: 4
     by: harness
-    at: 2026-12-12T10:25:59.756575Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5869, for document-5869.1 under the automatic approval policy
+    at: 2026-12-27T21:51:28.92263Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7372, for document-7372.1 under the automatic approval policy
 ---
 # Cost: how spend is recorded, kept apart by kind, and counted by the week
 
@@ -69,6 +69,7 @@ The documents under this part:
 - [Provider usage and cost](../designs/provider-usage-and-cost.md): what each call records, the four kinds of cost, and how totals keep them apart.
 - [Reading the providers' published prices](../designs/reading-published-prices.md): how the price list is filled without any developer run reaching the network.
 - [Reducing what the factory costs to run](../designs/reducing-what-the-factory-costs.md): what the harness reuses or skips so that work costs less, and how the saving is measured.
+- [Timing the owner's attention](../decisions/timing-the-owners-attention.md): how the time the owner spends on asks, messages and hand steps is estimated from what the harness records.
 - [What the work cost](../guides/reporting/what-the-work-cost.md): the guide to reading the cost figures on status and the dashboard.
 
 ## Where its code is
