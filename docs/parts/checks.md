@@ -7,21 +7,98 @@ supports:
 covers:
     - internal/checks
     - internal/maincheck
-checked_at: 1acbd3a0c34543062604f35193dd89f4197c7311
+    - internal/config/cichecks*.go
+    - internal/publish/cichecks*.go
+    - internal/orchestrator/cichecks*.go
+    - internal/orchestrator/ciconflict*.go
+checked_at: 8452f1c5486b65689dd57c6ebf7df923eefda90f
 parent: overview
+passages:
+    - id: p9.1
+      at: rules-that-must-hold/1
+      words: Every check runs through the shell in the
+      changed: 9
+    - id: p9.2
+      at: rules-that-must-hold/2
+      words: The provider programs are hidden from every check's
+      changed: 9
+    - id: p9.3
+      at: rules-that-must-hold/3
+      words: 'Each check gets the smallest of three limits:'
+      changed: 9
+    - id: p9.4
+      at: rules-that-must-hold/4
+      words: A check that the list's limit has nothing
+      changed: 9
+    - id: p9.5
+      at: rules-that-must-hold/5
+      words: A run asked to stop between two checks
+      changed: 9
+    - id: p9.6
+      at: rules-that-must-hold/6
+      words: The list stops at the first check that
+      changed: 9
+    - id: p9.7
+      at: rules-that-must-hold/7
+      words: Checks the project marks as heavy wait for
+      changed: 9
+    - id: p9.8
+      at: rules-that-must-hold/8
+      words: Known secret values are masked in every command
+      changed: 9
+    - id: p9.9
+      at: rules-that-must-hold/9
+      words: Reading failing test names describes a failure and
+      changed: 9
+    - id: p9.10
+      at: rules-that-must-hold/10
+      words: The run of main's checks on this machine
+      changed: 9
+    - id: p9.11
+      at: rules-that-must-hold/11
+      words: The run on this machine reads the head
+      changed: 9
+    - id: p9.12
+      at: rules-that-must-hold/12
+      words: A check that fails in the run on
+      changed: 9
+    - id: p9.13
+      at: rules-that-must-hold/13
+      words: In the run on this machine, each failing
+      changed: 9
+    - id: p9.14
+      at: rules-that-must-hold/14
+      words: A run on this machine that could not
+      changed: 9
+    - id: p9.15
+      at: rules-that-must-hold/15
+      words: The schedule for the run on this machine
+      changed: 9
+    - id: p9.16
+      at: rules-that-must-hold/16
+      words: A run on this machine that is under
+      changed: 9
+    - id: p9.17
+      at: rules-that-must-hold/17
+      words: Rules 10 to 16 cover only the checks
+      changed: 9
+    - id: p9.18
+      at: rules-that-must-hold/18
+      words: The rules for a developer run's checks with
+      changed: 9
 status: active
-revision: 8
+revision: 9
 changed:
     action: amended
     by: architect
-    at: 2026-12-27T22:02:30.094471Z
-    reason: Finishes the December 21 split. Rules 17 to 23 moved to the child part checks on the forge, which said this part's next revision would drop them. This revision drops those rules, the four checks-on-CI files from covers, and the lines about the wait from the other sections, and links down to the child. A revision that only added the link was refused for being 61 bytes over the part size limit. Every other line is unchanged. Part of adding the missing links from parent documents to their children (yoyodyne-kdknb).
+    at: 2026-12-27T23:00:36.091045Z
+    reason: The child part checks on the forge had its revision listing its four files refused, because a part under a part may list only code inside its parent's list. This adds four file patterns to this part's list, one for each of those files, and one paragraph saying why. The child will list the exact files, which outrank a pattern, so each file still belongs to one part. Checked at main ea9c7629. Part of adding the missing links from parent documents to their children (yoyodyne-kdknb).
 approved:
     policy: approvals.designs
-    revision: 8
+    revision: 9
     by: harness
-    at: 2026-12-27T22:02:30.094471Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7381, for document-7381.1 under the automatic approval policy
+    at: 2026-12-27T23:00:36.091045Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7406, for document-7406.1 under the automatic approval policy
 ---
 # Checks: how the project's declared checks are run, and the run on the main branch
 
@@ -77,6 +154,8 @@ The rules for a developer run's checks with `execution.ci_checks` turned on were
 ## Where its code is
 
 The runner, and how the changed Go packages are worked out, are in `internal/checks`. The main branch run and the keeping of its failing test output are in `internal/maincheck`; the forge reading is `forge.go` there. The four files for checks on CI are described in [checks on the forge](checks-on-the-forge.md). Every file has a test file beside it, apart from the file holding the checks folder's time limits.
+
+This part's code list also names those four files by patterns, such as `internal/orchestrator/cichecks*.go`, for one reason only: a part under a part may list only code its parent's list holds. The child part lists each file exactly, and an exact file is more specific than a pattern, so each of the four belongs to the child part and to no other part description.
 
 The checks folder also holds code this description does not yet cover: the restrictions a developer session's checks run under and the macOS sandbox profile; checking a run's environment; installing; how a check's own limit is scaled for load; the record of heavy check places and its measurements; how failing test names are read; the paths a change touches; the one rerun given to a failure confined to tests the change did not touch; the convention a check uses to say it could not run; how the provider programs are hidden; how a check is started at a lower priority; and running a live check (`livecheck.go`). A developer changing any of those reads the code first, and adds what it does here in the same change.
 

@@ -13,22 +13,22 @@ covers:
     - internal/epiccheck
     - internal/epicwake
     - internal/epiccost
-checked_at: 98dfe17ea0e7631e6b1be4b66947ec157d54b2ab
+checked_at: 8452f1c5486b65689dd57c6ebf7df923eefda90f
 built: partly built
 parent: epic-mode
 status: active
-revision: 9
+revision: 10
 changed:
     action: amended
     by: architect
-    at: 2026-12-26T02:56:53.313768Z
-    reason: 'Replaces document-7157.1, which the reviewer refused because the design then contradicted itself: section 6''s new rule for keeping each failing test''s output is not built, but the built list and the build pieces did not say so. This revision marks the section 6 paragraph not built and says what the check keeps now, adds it as item 4 under Not built, and adds build piece G of about 200 to 300 changed lines. Nothing else changes.'
+    at: 2026-12-27T23:12:21.663059Z
+    reason: The build piece a member's design names is built (epic_build_piece in internal/chat, the judgment in internal/epicjoin/buildpiece.go, the record in internal/epicprogress/buildpiece.go). The design said nothing in internal/epicjoin or internal/epicprogress took it yet. This moves it from not built to built, drops build piece A, and changes nothing else.
 approved:
     policy: approvals.designs
-    revision: 9
+    revision: 10
     by: harness
-    at: 2026-12-26T02:56:53.313768Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7159, for document-7159.1 under the automatic approval policy
+    at: 2026-12-27T23:12:21.663059Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 136, for document-136.1 under the automatic approval policy
 ---
 # Epic mode
 
@@ -44,16 +44,15 @@ The pieces keep their numbers: 1 to 6 for naming, the one decision and status, 7
 
 ## What is built and what is not
 
-Checked against main at cdef496c on December 15, 2026; the operator's step as a report was read again at 5239b95b on December 20, 2026; the reading of configured queries was ruled on December 21, 2026 and checked on December 22, 2026 against the change that builds it (yoyodyne-ifd.435.110), at 49ddbadd.
+Checked against main at cdef496c on December 15, 2026; the operator's step as a report was read again at 5239b95b on December 20, 2026; the reading of configured queries was ruled on December 21, 2026 and checked on December 22, 2026 against the change that builds it (yoyodyne-ifd.435.110), at 49ddbadd; the build piece a member's design names was read again at 8452f1c5 on December 27, 2026.
 
-Built: pieces 1 to 14; taking an item out and keeping one out; the five rules for when a member is done, including members carried in a role's conversation, members whose only work is a check, and the tie to the item that delivered a member's work; the check of the whole epic running the configured checks and an environment's test on the commit it reads; the wake for a landed design that names build pieces; the report that moves an epic's step to the operator (step 3 under section 9, when each role runs); reading a query the operator configured while epic mode is on (rule 10 under section 2), with an intake question waiting on the Lead Product Manager starting her pass.
+Built: pieces 1 to 14; taking an item out and keeping one out; the five rules for when a member is done, including members carried in a role's conversation, members whose only work is a check, and the tie to the item that delivered a member's work; the check of the whole epic running the configured checks and an environment's test on the commit it reads; the wake for a landed design that names build pieces; the report that moves an epic's step to the operator (step 3 under section 9, when each role runs); reading a query the operator configured while epic mode is on (rule 10 under section 2), with an intake question waiting on the Lead Product Manager starting her pass; a build piece a member's design names joining without the operator (the fifth act under piece 9).
 
 Not built:
 
-1. **A build piece a member's design names joining without the operator** (the fifth act under piece 9). Nothing in `internal/epicjoin` or `internal/epicprogress` takes it yet.
-2. **Documents landed with no run, kept in each conversation's record** (under when a member is done). Status still reads every conversation's event log to find such a landing.
-3. **Managing work as epics**: the standing epic, the Lead Product Manager's proposals and choices, the order across epics, and the passes it allows. There is no second record yet.
-4. **A failing test's output kept by the check of the whole epic** (section 6). The checks it runs itself are given no folder for their output, and a result it takes from a landed change carries only the failing tests' names.
+1. **Documents landed with no run, kept in each conversation's record** (under when a member is done). Status still reads every conversation's event log to find such a landing.
+2. **Managing work as epics**: the standing epic, the Lead Product Manager's proposals and choices, the order across epics, and the passes it allows. There is no second record yet.
+3. **A failing test's output kept by the check of the whole epic** (section 6). The checks it runs itself are given no folder for their output, and a result it takes from a landed change carries only the failing tests' names.
 
 Each is a build piece at the end of this design.
 
@@ -217,7 +216,7 @@ A member closed with none of these is named as closed without a landed change, w
 
 A new piece joins an open epic without the operator only when all of these hold:
 
-1. It was made by one of five acts: the development manager splitting or replacing a member; a correction from the check of the whole epic; a correction asked for in review of a member's change; the Lead Product Manager admitting a finding naming the epic; the Lead Product Manager admitting a build piece a member's landed design names (not built).
+1. It was made by one of five acts: the development manager splitting or replacing a member; a correction from the check of the whole epic; a correction asked for in review of a member's change; the Lead Product Manager admitting a finding naming the epic; the Lead Product Manager admitting a build piece a member's landed design names.
 2. Its record names what it came from.
 3. A reviewer session that wrote none of it, and made none of what it came from, was given the copied description, the removed items with his words, the piece's title, description and acceptance criteria, and the text of what it came from, and answered that the piece asks only for what those already ask, and nothing he took out.
 4. Fewer than twelve pieces have joined that naming. Twelve is held in code and nothing raises it; a removed piece still counts; his adds never count.
@@ -250,7 +249,7 @@ The Lead Product Manager's create action, admitting a report or a role's finding
 
 ### A build piece a member's design names
 
-Not built. The create action gains an optional field naming the open epic, the member, the document and the build piece as the document writes it. It is refused with epic mode off, a closed epic, a member not in the epic or taken out, a document not on the target branch, beside the finding or check field, and for a build piece already admitted, read from the progress entry where the new one is written before its judgment is reserved. The session, which is neither hers nor the document's writer's, is given what a finding's is, with the document at the commit recorded. Inside only where the item asks for what the build piece asks and no more, and that is already asked by the description or the member's text, because a role writes the design and it never widens the epic. Joining and the operator's question are as for a finding, so that question too is said in the item's thread and never sent to him directly. It may wait on another piece of the same design that joined first; she admits a design's pieces in its order.
+Built. The create action carries an optional field, `epic_build_piece`, naming the open epic, the member, the document and the build piece as the document writes it (`internal/chat/epicbuildpiece.go`). It is refused with epic mode off, a closed epic, a member not in the epic or taken out, a document not on the target branch, beside the finding or check field, and for a build piece already admitted, read from the progress entry where the new one is written before its judgment is reserved. The progress entry records the piece with the commit of the target branch its document was read at (`internal/epicprogress/buildpiece.go`). The session, which is neither hers nor the document's writer's, is given what a finding's is, with the document at that commit (`internal/epicjoin/buildpiece.go`). Inside only where the item asks for what the build piece asks and no more, and that is already asked by the description or the member's text, because a role writes the design and it never widens the epic. Joining and the operator's question are as for a finding, so that question too is said in the item's thread and never sent to him directly. It may wait on another piece of the same design that joined first; she admits a design's pieces in its order.
 
 ## 6. The check of the whole epic: piece 10
 
@@ -325,9 +324,7 @@ Not built. Ruled on the operator's direction of November 24, 2026: two or three 
 
 ## Build pieces not yet built
 
-Each is about 300 to 600 changed lines with its tests, and keeps behaviour with no epic named unchanged, unless it says otherwise. The letters are kept from before: piece B, the operator's step as a report, and piece F, reading a query the operator configured while epic mode is on, are built and have left this list.
-
-A. **A build piece a member's design names.** The create action's field and its refusals, the judgment's inputs with the document at the recorded commit, the join, the operator's question and status, as section 5 says. Written as a split of yoyodyne-n5hn.
+Each is about 300 to 600 changed lines with its tests, and keeps behaviour with no epic named unchanged, unless it says otherwise. The letters are kept from before: piece A, a build piece a member's design names, piece B, the operator's step as a report, and piece F, reading a query the operator configured while epic mode is on, are built and have left this list.
 
 C. **Documents landed with no run, in the conversation's record** (about 250 to 400 lines). Each conversation's record (`internal/runstate/conversation.go`) keeps the latest 64 documents it recorded as landed with no run: the write, document, branch, commit, time, whether the write created it, and up to ten items it answers. The session adds the entry in the same save that marks the write decided, so there is no second writer; a record from before fills its list once from its own log and sets a mark. Epic status reads the list and no event log.
 

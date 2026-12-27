@@ -10,21 +10,22 @@ covers:
     - internal/readmodel/amendments.go
     - internal/runstate/amendment.go
     - internal/chat/amendmentdecision.go
-checked_at: 1a9d27e191ff313837bf7585a41792fa29901183
+checked_at: ea9c7629ad3f0ce6950589e7bc9cb5778e578593
+built: partly built
 parent: ownership
 status: active
-revision: 26
+revision: 27
 changed:
     action: amended
     by: architect
-    at: 2026-12-23T23:34:35.752605Z
-    reason: The release tag notice (yoyodyne-52ytt) adds a new kind of waiting thing, a pushed release tag whose release was never published, with an owner rule in the ownership code. This table is the list of kinds, so it gains the matching row, in the words the unpublished release tags design uses in its section 4. Held until that code lands on main.
+    at: 2026-12-27T22:59:04.737392Z
+    reason: 'Brings the design into line with ownership and the code: the operator''s decision does not replace a role''s. A proposal is decided once (internal/runstate/amendment.go refuses a second decision), so he may type a decision only on a proposal nobody has decided yet; a decided one stands.'
 approved:
     policy: approvals.designs
-    revision: 26
+    revision: 27
     by: harness
-    at: 2026-12-23T23:34:35.752605Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6837, for document-6837.1 under the automatic approval policy
+    at: 2026-12-27T22:59:04.737392Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 127, for document-127.1 under the automatic approval policy
 ---
 # Who owns what, and when it reaches the operator
 
@@ -167,9 +168,14 @@ role decides it:
 - **What stays the operator's.** A change to the brief or the goals recorded
   as `intent: fundamental`, or recorded without saying which it is, is his to
   decide, reason `fundamental-intent`; the Lead Product Manager drafts it and
-  argues it, and the amendment action refuses it to every role. He may also
-  decide any proposal himself, from the command line or the dashboard, and his
-  decision replaces the role's.
+  argues it, and the amendment action refuses it to every role. Nothing else is
+  his to decide, and the record says which a change is, never prose. The
+  command line and the dashboard still let him type a decision on a proposal
+  nobody has decided yet, which is how a role's decision that needs his hand is
+  carried out, but that is the role's decision typed for it, not his own. A
+  proposal is decided once: a decision already recorded stands, his included,
+  and a later decision on the same proposal is refused, so his never replaces a
+  role's.
 - **What is refused.** A role deciding a proposal against a document another
   role owns is refused, naming the owner.
 
