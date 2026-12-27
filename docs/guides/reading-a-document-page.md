@@ -84,7 +84,22 @@ is decided by the harness, not the page: `/api/documents/<id>` lists the
 text's passages in reading order, each by its address (the heading above it
 and its place under that heading) and whether it is agreed, and the page marks
 Agreed from that list. Coming back returns you to
-the passage last read. Two buttons above the text open Changes, what changed
+the passage last read.
+
+Once a document's owner has revised its text, each agreed passage has an
+identity, such as `p12.3`, which the harness keeps in the header and which the
+passage keeps when it is reworded under its own heading. A passage the owner
+marked agreed, though no agreed heading covers it, is marked Agreed too. Copy
+link then names the passage by its identity, as `/documents/<id>#p12.3`, and
+that link opens the passage wherever it stands now; a passage with no identity
+yet is named by its address, and the page says beside the link that it may
+point elsewhere once the text is reworded. A link by address still opens. A
+passage whose words changed in the revision shown says "Reworded in revision"
+and that revision's number beside it. A link naming an identity no passage
+carries any more opens the document at its top and says that passage was
+removed; the page cannot yet say which revision removed it, and says so.
+
+Two buttons above the text open Changes, what changed
 since you last looked, and Conflicts, with passages not checked apart; each
 entry opens its passage in place. A third, What waits on you, opens [the list
 of what waits on you](#what-waits-on-you), which is read from your records.
@@ -99,12 +114,16 @@ section](#asking-about-a-passage-and-editing-it) says.
 
 **Ask about this** opens the thread beside the passage, with the message box
 in view and the cursor in it. The thread is read from the Lead Product
-Manager's conversation, at `/api/passage-thread?document=<id>&passage=<address>`
+Manager's conversation, at `/api/passage-thread?document=<id>&passage=<address>`,
+with `&identity=<identity>` for a passage that has one,
 with the token, newest message last, so reopening the page shows it where it
 was. *What the Lead Product Manager will receive* shows the document's title,
 its revision, the passage, and your draft edit of it if you have one open.
 **Send** posts your question to `/api/acts/ask` with the document, the
-revision, the passage's address and the headings above it; she gets it in her
+revision, the passage's address, its identity where it has one, and the
+headings above it. A message carrying the identity stays in the passage's
+thread wherever the passage moves; one sent before the passage had an
+identity is found by its address, and says it may now point elsewhere. She gets it in her
 conversation, as from `yoyo chat`, and it decides nothing. Until her turn
 ends the thread says her answer is still to come, and reads itself again
 every 15 seconds while open. A refusal, such as from the shared token, is

@@ -140,7 +140,7 @@ func TestOperatorApprovalPreparesACandidateForAnyRevisionWithoutWritingPrimary(t
 			if err != nil {
 				t.Fatal(err)
 			}
-			candidate, err := store.PrepareApproval(domain.RoleProductManager, Write{Action: WriteRevise, ID: id, Body: "# Goals\n\n- A wider boundary.", Reason: "the operator widened the boundary", Intent: IntentFundamental}, "approved by the operator in conversation chat-1, turn 2", moment().Add(time.Hour))
+			candidate, err := store.PrepareApproval(domain.RoleProductManager, Write{Action: WriteRevise, ID: id, Body: "# Goals\n\n- A wider boundary.", Reason: "the operator widened the boundary", Intent: IntentFundamental, Passages: []PassageClaim{{At: "goals/1", New: true}}}, "approved by the operator in conversation chat-1, turn 2", moment().Add(time.Hour))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -238,7 +238,7 @@ func TestARevisionMarkedFundamentalWaitsForTheOperatorUnderAnAutomaticSetting(t 
 			}
 			automatic := Policy{Brief: domain.ApprovalAutomatic, Goals: domain.ApprovalAutomatic, Designs: domain.ApprovalAutomatic, SpecificationsHome: productHome}
 			for _, intent := range []Intent{IntentFundamental, ""} {
-				widened := Write{Action: WriteRevise, ID: id, Body: "# Goals\n\n- A wider boundary.", Reason: "yoyodyne-ifd.500 - the boundary widens", Intent: intent}
+				widened := Write{Action: WriteRevise, ID: id, Body: "# Goals\n\n- A wider boundary.", Reason: "yoyodyne-ifd.500 - the boundary widens", Intent: intent, Passages: []PassageClaim{{At: "goals/1", New: true}}}
 				if _, confirmed, err := store.PrepareConfirmation(domain.RoleProductManager, widened, automatic, "confirmed under policy", moment().Add(time.Hour)); err != nil || confirmed {
 					t.Fatalf("intent %q confirmed without the operator under an automatic setting: %v, %v", intent, confirmed, err)
 				}
