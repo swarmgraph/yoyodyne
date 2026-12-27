@@ -15,6 +15,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/artifact"
 	"github.com/mason-bryant/yoyodyne/internal/budget"
 	"github.com/mason-bryant/yoyodyne/internal/buildinfo"
+	"github.com/mason-bryant/yoyodyne/internal/chat"
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/doccheck"
 	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
@@ -261,7 +262,7 @@ func (c upkeepConversation) Write(ctx context.Context, permit budget.Permission,
 		CostKnown:      true,
 	}
 	if sendErr != nil {
-		return written, errors.Join(sendErr, endErr)
+		return written, errors.Join(sendErr, upkeepLimitClosed(sendErr), endErr)
 	}
 	for _, write := range session.WrittenAfter(before) {
 		if strings.TrimSpace(write.Write.ID) == request.Document.ID {
@@ -283,6 +284,17 @@ func (c upkeepConversation) Write(ctx context.Context, permit budget.Permission,
 		written.EpicRefusal = reply.EpicRefusals[len(reply.EpicRefusals)-1]
 	}
 	return written, endErr
+}
+
+// upkeepLimitClosed is the refusal the pass stops at (doccheck.UsageLimitClosed)
+// where the provider declined the turn because a usage limit is closed, and nil
+// for every other failure.
+func upkeepLimitClosed(err error) error {
+	var refused *chat.CapacityRefusal
+	if !errors.As(err, &refused) {
+		return nil
+	}
+	return &doccheck.UsageLimitClosed{Kind: refused.Limit.Kind, ResetsAt: refused.Limit.ResetsAt}
 }
 
 // upkeepStillTrue opens the line a writing turn answers with where it finds

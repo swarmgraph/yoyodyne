@@ -1,10 +1,14 @@
 package cli
 
 import (
+	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/backend"
+	"github.com/mason-bryant/yoyodyne/internal/chat"
 	"github.com/mason-bryant/yoyodyne/internal/doccheck"
 	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
@@ -230,5 +234,25 @@ func TestAnUpkeepTurnIsToldToSayWhetherItsDocumentIsBuilt(t *testing.T) {
 	}
 	if built := readUpkeepBuilt("Still true: it orders by age.\n"); built != "" {
 		t.Fatalf("readUpkeepBuilt() = %q with no built line", built)
+	}
+}
+
+// A writing turn the provider declined for a closed usage limit carries the
+// refusal the scheduled pass stops at, with the limit and when it lifts; any
+// other failure carries none.
+func TestAnUpkeepTurnDeclinedForAUsageLimitCarriesTheRefusal(t *testing.T) {
+	t.Parallel()
+
+	resets := time.Date(2026, 12, 27, 6, 0, 0, 0, time.UTC)
+	declined := errors.Join(fmt.Errorf("Architect backend failed: weekly limit"), &chat.CapacityRefusal{Limit: backend.UsageLimit{Kind: "seven_day", ResetsAt: resets}})
+	if !errors.Is(declined, chat.ErrProviderCapacity) {
+		t.Fatal("a capacity refusal is not read as chat.ErrProviderCapacity")
+	}
+	var closed *doccheck.UsageLimitClosed
+	if !errors.As(upkeepLimitClosed(declined), &closed) || closed.Kind != "seven_day" || !closed.ResetsAt.Equal(resets) {
+		t.Fatalf("upkeepLimitClosed() = %+v; want the seven_day limit lifting at %s", closed, resets)
+	}
+	if got := upkeepLimitClosed(errors.New("Architect backend failed: exit status 1")); got != nil {
+		t.Fatalf("upkeepLimitClosed() of an ordinary failure = %v; want nil", got)
 	}
 }

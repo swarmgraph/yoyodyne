@@ -180,6 +180,11 @@ type asked struct {
 	Built string
 	// Part is the part found untrue, for a document asked section by section.
 	Part *CheckedPart
+	// Failed says a call failed rather than answered, which the answer of
+	// cannot tell then records; Limit says it was refused because a usage
+	// limit is closed, and no further part was asked.
+	Failed bool
+	Limit  *UsageLimitClosed
 }
 
 // askDocument puts the document's parts to the model one at a time, with the
@@ -216,6 +221,11 @@ func askDocument(ctx context.Context, asker Asker, id, system string, parts []do
 		var answer doccoverage.Answer
 		var reason string
 		if err != nil {
+			result.Failed = true
+			if result.Limit = closedLimit(err); result.Limit != nil {
+				result.Answer, result.Reason = doccoverage.AnswerCannotTell, failed+oneLine(err.Error())
+				return result
+			}
 			answer, reason = doccoverage.AnswerCannotTell, failed+oneLine(err.Error())
 		} else if answer, reason, err = readReply(reply.Text); err != nil {
 			answer, reason = doccoverage.AnswerCannotTell, err.Error()

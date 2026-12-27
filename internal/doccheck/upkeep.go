@@ -33,7 +33,10 @@ package doccheck
 // answers; a document it then finds untrue stays at needs update for the next
 // pass (docs/designs/document-checks-that-keep-up.md, point 6). The pass
 // makes at most MaxChecksPerPass calls for checks and at most
-// MaxDocumentsPerPass writing turns, each bound counted on its own.
+// MaxDocumentsPerPass writing turns, each bound counted on its own. A call
+// that fails is counted as failed, never as a document settled or a revision
+// written, and a call refused for a closed usage limit stops the pass until the
+// limit lifts (usagelimit.go).
 //
 // A document larger than one turn is handed whole is revised one section at a
 // time (revisePart): the turn is handed the part the check found untrue and
@@ -108,6 +111,17 @@ type UpkeepPass struct {
 	// refusal is a fault in that choosing (design-document-upkeep.md, section
 	// 7). Nil files nothing.
 	ReportRefused func(RefusedWrite) error
+	// Taken is what an earlier pass the same day took before a closed usage
+	// limit stopped it, which this pass, run once the limit lifts, counts
+	// against MaxChecksPerPass and MaxDocumentsPerPass. Zero for the day's
+	// first pass.
+	Taken PassTaken
+}
+
+// PassTaken is how many calls for checks and how many writing turns a day's
+// passes have taken.
+type PassTaken struct {
+	Checks, Turns int
 }
 
 // RefusedWrite is one revision the scheduled pass asked for that epic mode
@@ -164,6 +178,30 @@ type PassResult struct {
 	Unrevised []Check
 	// Headers is what the pass's weekly step did.
 	Headers HeaderResult
+	// Failed are the checks and writing turns whose call failed rather than
+	// answered, each recorded with why and none counted in Settled or
+	// Written. The document of each stays due.
+	Failed []Check
+	// LimitClosed is the refusal that stopped the pass, where the provider
+	// refused a call because a usage limit is closed: the pass took no further
+	// call, recorded nothing for the one refused, and counted the documents
+	// still to take in Waiting.
+	LimitClosed *UsageLimitClosed
+	// Taken is what the day's passes have taken, this one included, which a
+	// pass run again once the limit lifts starts from (UpkeepPass.Taken).
+	Taken PassTaken
+}
+
+// Revisions is how many of the writing turns wrote a revision, which waits
+// to land.
+func (r PassResult) Revisions() int {
+	revisions := 0
+	for _, written := range r.Written {
+		if written.Written != "" {
+			revisions++
+		}
+	}
+	return revisions
 }
 
 // Writer writes one revision in the architect's conversation kept for
@@ -348,7 +386,17 @@ func (p UpkeepPass) Run(ctx context.Context) (PassResult, error) {
 			return result, fmt.Errorf("read the places for waiting documents in the architect's document upkeep conversation: %w", err)
 		}
 	}
-	checksAsked, turnsTaken := 0, 0
+	checksAsked, turnsTaken := p.Taken.Checks, p.Taken.Turns
+	// stopAt ends the pass at a call refused for a closed usage limit: what it
+	// cost is counted, the documents from index on stay due, and nothing is
+	// recorded, so each document stands as it did before the pass.
+	stopAt := func(index int, refused Check) (PassResult, error) {
+		result.Budget.Add(refused.CostUSD, refused.CostKnown)
+		result.LimitClosed = refused.limit
+		result.Waiting += len(due) - index
+		result.Taken = PassTaken{Checks: checksAsked, Turns: turnsTaken}
+		return result, nil
+	}
 	// permitCheck is the permission for the pass's next call checking a
 	// document, granted where the pass's bound on checks and the budget both
 	// leave room for it. calls is how many this document has already made: a
@@ -374,7 +422,7 @@ func (p UpkeepPass) Run(ctx context.Context) (PassResult, error) {
 		}
 		return decision.Permission, result.Budget.Covers(lastCost[documentID])
 	}
-	for _, standing := range due {
+	for index, standing := range due {
 		if ctx.Err() != nil {
 			return result, ctx.Err()
 		}
@@ -440,10 +488,19 @@ func (p UpkeepPass) Run(ctx context.Context) (PassResult, error) {
 				result.Left++
 				continue
 			}
+			if recorded.limit != nil {
+				return stopAt(index, recorded)
+			}
 			checksAsked += calls
 			result.Budget.Add(recorded.CostUSD, recorded.CostKnown)
 			if err := p.Record.Append(recorded); err != nil {
 				return result, err
+			}
+			if recorded.failed {
+				// Recorded as cannot tell with why, which is no answer about
+				// the document: it is counted as failed, not settled.
+				result.Failed = append(result.Failed, recorded)
+				continue
 			}
 			result.Settled = append(result.Settled, recorded)
 			if recorded.Answer != doccoverage.AnswerUntrue || p.Writer == nil {
@@ -485,10 +542,19 @@ func (p UpkeepPass) Run(ctx context.Context) (PassResult, error) {
 			result.Left++
 			continue
 		}
+		if written.limit != nil {
+			return stopAt(index, written)
+		}
 		turnsTaken++
 		result.Budget.Add(written.CostUSD, written.CostKnown)
 		if err := p.Record.Append(written); err != nil {
 			return result, err
+		}
+		if written.failed {
+			// The turn failed: recorded with why, the document stays due, and
+			// it counts as failed rather than as a revision written.
+			result.Failed = append(result.Failed, written)
+			continue
 		}
 		if settled != nil {
 			if err := p.Record.Append(*settled); err != nil {
@@ -509,6 +575,7 @@ func (p UpkeepPass) Run(ctx context.Context) (PassResult, error) {
 			}
 		}
 	}
+	result.Taken = PassTaken{Checks: checksAsked, Turns: turnsTaken}
 	return result, nil
 }
 
@@ -593,6 +660,11 @@ func (p UpkeepPass) UpdateOne(ctx context.Context, name string) (Check, error) {
 			return Check{}, err
 		}
 		return Check{}, errors.New(check.Reason)
+	}
+	if check.limit != nil {
+		// Refused for a closed usage limit: nothing is recorded, so the
+		// document stands as it did, and the person is told when to ask again.
+		return Check{}, check.limit
 	}
 	if err := p.Record.Append(check); err != nil {
 		return Check{}, err
@@ -745,6 +817,9 @@ func settleContradictions(id string, document doccoverage.Document, head string,
 	return check, left
 }
 
+// writingFailed opens the reason of a writing turn that failed.
+const writingFailed = "the document upkeep conversation could not write a revision, so it stays due: "
+
 // WritingCheck is the check one writing turn is recorded as. scheduled says
 // the scheduled pass took it rather than yoyo document update, which leaves
 // when the pass last ran as it was.
@@ -760,8 +835,8 @@ func WritingCheck(id string, document doccoverage.Document, head string, at time
 		// A turn that failed, or that a restart stopped, is not a writing
 		// turn's answer: the document stays due and the next pass takes it
 		// again.
-		check.Writing = false
-		check.Reason = "the document upkeep conversation could not write a revision, so it stays due: " + oneLine(err.Error())
+		check.Writing, check.failed, check.limit = false, true, closedLimit(err)
+		check.Reason = writingFailed + oneLine(err.Error())
 	case written.WriteID != "":
 		check.Reason = fmt.Sprintf("revision %s was written in the architect's document upkeep conversation %s and waits to land", written.WriteID, written.ConversationID)
 	case written.OtherWrong:
@@ -815,7 +890,7 @@ func (p UpkeepPass) settle(ctx context.Context, permit func(calls int) (budget.P
 	check = Check{
 		ID: id, DocumentID: document.ID, Path: document.Path, Commit: head, At: p.now(), Scheduled: true,
 		Spent: true, Model: got.Model, CostUSD: got.CostUSD, CostKnown: got.CostKnown,
-		Answer: got.Answer, Reason: got.Reason, Part: got.Part, From: from, Whole: whole,
+		Answer: got.Answer, Reason: got.Reason, Part: got.Part, From: from, Whole: whole, failed: got.Failed, limit: got.Limit,
 	}
 	if document.BuiltMissing() && got.Answer == doccoverage.AnswerStillTrue {
 		// A document whose header does not say whether it is built, found true
@@ -1199,6 +1274,15 @@ const PassName = "document upkeep pass"
 // recorded, so a restart does not run it again within the day once it has
 // settled anything; a pass that settled nothing spent nothing, so running it
 // again costs nothing either.
+//
+// A pass stopped by a closed usage limit (PassResult.LimitClosed) is run again
+// once the limit lifts, at the time the provider named or LimitRetryEvery
+// later where it named none, with what the day's passes had taken counted
+// against the pass's bounds, so the calls the limit kept it from taking are
+// still the day's. A pass run again more than a day after the day's first
+// starts a new day instead. What it carries is held in this process only: a
+// restart while the limit is closed runs the pass as the record says, which
+// meets the limit with one refused call and waits again.
 type PassWatch struct {
 	Every time.Duration
 	// Pass builds the pass for one run, so it reads the configuration and the
@@ -1212,6 +1296,10 @@ type PassWatch struct {
 	last    time.Time
 	read    bool
 	running bool
+	// retryAt is when a pass stopped by a closed usage limit is run again,
+	// zero where none was, and taken what the day's passes had taken by then.
+	retryAt time.Time
+	taken   PassTaken
 }
 
 func (w *PassWatch) Name() string { return PassName }
@@ -1235,15 +1323,27 @@ func (w *PassWatch) Look(ctx context.Context, now time.Time) {
 			}
 		}
 	}
-	if w.running || (!w.last.IsZero() && now.Sub(w.last) < every) {
+	if w.running {
 		return
 	}
-	w.last = now
+	if !w.retryAt.IsZero() {
+		if now.Before(w.retryAt) {
+			return
+		}
+	} else if !w.last.IsZero() && now.Sub(w.last) < every {
+		return
+	}
+	w.retryAt = time.Time{}
+	if w.last.IsZero() || now.Sub(w.last) >= every {
+		// A new day: its bounds start from nothing.
+		w.last, w.taken = now, PassTaken{}
+	}
 	pass, err := w.Pass()
 	if err != nil {
 		w.log("settles nothing today: %v", err)
 		return
 	}
+	pass.Taken = w.taken
 	w.running = true
 	go func() {
 		defer func() {
@@ -1255,11 +1355,23 @@ func (w *PassWatch) Look(ctx context.Context, now time.Time) {
 		if err != nil {
 			w.log("stopped: %v", err)
 		}
+		if result.LimitClosed != nil {
+			retryAt := result.LimitClosed.RetryAt(now)
+			w.mu.Lock()
+			w.retryAt, w.taken = retryAt, result.Taken
+			w.mu.Unlock()
+			w.log("stopped taking turns, because %s; %d document(s) stay due, and the pass starts again at %s with the %d check(s) and %d writing turn(s) the day has left",
+				strings.TrimPrefix(result.LimitClosed.Error(), "the provider refused the call because "), result.Waiting, retryAt.Local().Format("Mon Jan 2 15:04 MST"),
+				max(MaxChecksPerPass-result.Taken.Checks, 0), max(MaxDocumentsPerPass-result.Taken.Turns, 0))
+		}
 		switch {
 		case result.Full:
-			w.log("settled %d document(s) and wrote %d revision(s); the architect's document upkeep conversation has no place left for a waiting document, so the pass started no more writing turns and went on checking; %d document(s) stay due for the next pass; %s", len(result.Settled), len(result.Written), result.Waiting, result.Budget.Line())
-		case len(result.Settled) > 0 || len(result.Written) > 0 || result.Waiting > 0:
-			w.log("settled %d document(s) and wrote %d revision(s); %d stay due for the next pass; %s", len(result.Settled), len(result.Written), result.Waiting, result.Budget.Line())
+			w.log("settled %d document(s) and wrote %d revision(s)%s; the architect's document upkeep conversation has no place left for a waiting document, so the pass started no more writing turns and went on checking; %d document(s) stay due for the next pass; %s", len(result.Settled), result.Revisions(), failedWords(result.Failed), result.Waiting, result.Budget.Line())
+		case len(result.Settled) > 0 || len(result.Written) > 0 || len(result.Failed) > 0 || result.Waiting > 0:
+			w.log("settled %d document(s) and wrote %d revision(s)%s; %d stay due for the next pass; %s", len(result.Settled), result.Revisions(), failedWords(result.Failed), result.Waiting, result.Budget.Line())
+		}
+		for _, failed := range result.Failed {
+			w.log("%s stays due: %s", failed.DocumentID, failed.Reason)
 		}
 		if result.ChecksBounded {
 			w.log("made the %d checks one pass may make; the documents still to check wait for the next pass", MaxChecksPerPass)
@@ -1280,6 +1392,30 @@ func (w *PassWatch) Look(ctx context.Context, now time.Time) {
 			w.log("the weekly header landing of run %s %s", settled.RunID, settled.Outcome)
 		}
 	}()
+}
+
+// failedWords is what the pass's line says of the calls that failed, empty
+// where none did.
+func failedWords(failed []Check) string {
+	checks, turns := 0, 0
+	for _, check := range failed {
+		if strings.HasPrefix(check.Reason, writingFailed) {
+			turns++
+		} else {
+			checks++
+		}
+	}
+	var said []string
+	if checks > 0 {
+		said = append(said, countOf(checks, "check", "checks")+" could not be made")
+	}
+	if turns > 0 {
+		said = append(said, countOf(turns, "writing turn", "writing turns")+" wrote nothing because the turn failed")
+	}
+	if len(said) == 0 {
+		return ""
+	}
+	return "; " + strings.Join(said, " and ")
 }
 
 func (w *PassWatch) log(format string, args ...any) {
