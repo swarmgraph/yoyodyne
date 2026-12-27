@@ -28,22 +28,22 @@ covers:
     - internal/runstate/configreaders.go
     - internal/runstate/tolerantread.go
     - internal/runstate/refusedrecord.go
-checked_at: 68546638fb602baaad054e54f852aec81fd6ffa6
+checked_at: 7dac102dda8c5629249c64320926f1e85f5d78d4
 built: built
 parent: dashboard
 status: active
-revision: 3
+revision: 4
 changed:
     action: amended
     by: architect
-    at: 2026-12-27T22:55:34.731955Z
-    reason: 'Link clean-up (yoyodyne-kdknb): this guide did not link to its child guide on the backlog, delivery and Design Documents pages, which took these sections word for word on December 27. This replaces the backlog page section, now repeated in the child, with a link down to it. The heading stays, so the links in the guide''s opening paragraph still work. The delivery page and Design Documents page sections are replaced the same way in the next revisions, and the page assets and document readers this guide covers move to the child after that.'
+    at: 2026-12-27T23:14:27.81617Z
+    reason: 'Link clean-up (yoyodyne-kdknb): the child guide on the backlog, delivery and Design Documents pages took this section word for word on December 27, so the parent now points to it instead of repeating it. The heading stays so links to it still work. The Design Documents page section gets the same change next.'
 approved:
     policy: approvals.designs
-    revision: 3
+    revision: 4
     by: harness
-    at: 2026-12-27T22:55:34.731955Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7401, for document-7401.1 under the automatic approval policy
+    at: 2026-12-27T23:14:27.81617Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7402, for document-7402.1 under the automatic approval policy
 ---
 # Running the dashboard: starting it, its token, and what it serves
 
@@ -364,50 +364,7 @@ The backlog page, the delivery page and the Design Documents page each have thei
 
 ### The delivery page
 
-The link "How the work ships" in the main page's header, beside the link to the
-backlog page, opens the delivery page, at `/delivery`, which charts
-`/api/delivery` so you can see how often changes merge and how safely. The
-backlog page links to it, and it links back to both. It uses the main page's
-token, so a tab already signed in opens it signed in. It reads the measures when
-it opens and every minute after, and changes nothing.
-
-One control chooses the time scale: daily, the last thirty days, or weekly, the
-last thirteen weeks from Monday. The page names the zone the periods are counted
-in, for example `America/Los_Angeles (PDT)`, and says so when your browser is in
-a different one, since the dashboard counts in its machine's zone rather than
-the browser's.
-
-Each measure has a panel of its own, a chart with a table of the same figures
-under it, newest first: changes merged; lead time, from filing to merge, as the
-median and the 90th percentile; lead time by stage, as each stage's median;
-the change failure rate; recovery time; the rework rate, with the share of
-merges whose item records no kind beside it; hand steps per merged change, which
-is at least the recorded count; the first-pass rate; tokens per merged
-change, one series per model; and check times: for each heavy check, how many
-times it ran and passed, the median time of the runs that passed, the median
-wait for a free place to run it, and how many runs were told to run the whole
-module and why, read from every run's event log whether its change merged or
-not ([how long the heavy checks took](configuration/where-checks-run.md#how-long-the-heavy-checks-took-week-by-week)).
-Durations are in hours on the charts and in words in the tables, except the
-check times, which are in minutes and to the second, and shares are
-percentages. Each panel names the records its measure was read from.
-
-A figure the reading does not carry is never drawn as zero. Where a measure's
-records could not be read for a day or week, its table says `not recorded`,
-its chart leaves a gap in the line there, and a note under the chart gives the
-reason and the days or weeks it held for; a source the dashboard could not read
-at all is also named at the top of the page. A day or week in which nothing
-merged says `nothing merged` in the tables of the measures taken over merges,
-and is a gap too, because a rate over no changes is not zero. A figure that
-really is zero, such as no failed changes among two merged, is drawn as zero.
-
-The page draws with the same chart library as the backlog page, the one copy
-the build carries in `internal/dashboard/assets/chart.umd.js`, loaded only where
-it matches its record, so the page loads nothing from anywhere else. A build
-whose library is missing or does not match shows every measure as its table,
-open, and says the chart library is not in this build. Each series is told
-apart by its point shape and line pattern as well as its colour, and the charts
-take the page's light or dark colours.
+The delivery page, at `/delivery`, charts how often and how safely changes merge, read from `/api/delivery`. What it shows, its time scales, and how it marks a figure it could not read are in [the delivery page](dashboard-backlog-delivery-and-document-pages.md#the-delivery-page), in the guide to the dashboard's backlog, delivery and Design Documents pages.
 
 ### The Design Documents page
 
