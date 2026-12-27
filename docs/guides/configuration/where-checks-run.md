@@ -7,22 +7,22 @@ covers:
     - internal/maincheck
     - internal/orchestrator
     - internal/config
-checked_at: a43514b4cf51bc4739cda05a710cef5f8e877c7c
+checked_at: 8452f1c5486b65689dd57c6ebf7df923eefda90f
 built: built
 parent: runs
 status: active
-revision: 1
+revision: 2
 changed:
     action: amended
     by: architect
-    at: 2026-12-16T09:02:32.870393Z
-    reason: 'yoyodyne-lssw.3: the checks guide''s section on checks on CI pointed readers at docs/designs/checks-on-ci.md, which is about to be retired now that its rules sit in section 1 of the merged checks design. The pointer becomes a link to that section; nothing else in the section changes and no rule changes.'
+    at: 2026-12-27T23:05:20.495673Z
+    reason: The section said the merge queue always runs every configured check over the candidate told the whole module. The runs guide and the queue code say that a project declaring merge_queue_checks has the queue run only that list, plus the project's narrowed race check told only the packages the change touches where the change owes it. The two places that overstated this now say so; nothing else changes.
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-16T09:02:32.870393Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6259, for document-6259.1 under the automatic approval policy
+    at: 2026-12-27T23:05:20.495673Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 132, for document-132.1 under the automatic approval policy
 ---
 # Where the whole suite runs: the merge candidate, heavy checks, main's checks, and CI
 
@@ -102,16 +102,22 @@ cannot tell which checks read it.
 With [integration through a merge queue](merge-queue-integration.md#integrating-through-a-merge-queue)
 switched on (`execution.merge_queue: true`), the run leaves that whole pass to
 the queue where its change goes to the harness's own queue. The queue builds
-the merge candidate from the target as it then stands, runs every configured
-check over it told the whole module, and lands exactly that candidate, so a
-pass here would repeat it over a candidate that is not the one that lands. So
+the merge candidate from the target as it then stands, runs the checks over it
+told the whole module, and lands exactly that candidate. Those checks are every
+configured check, or, where the project declares
+[`merge_queue_checks`](runs.md#the-checks-the-merge-queue-runs), exactly that
+list, with the project's narrowed race check added where the change owes one;
+that check is told only the packages the change touches, so no change lands
+without a race check on its own code. A pass here would repeat the queue's over
+a candidate that is not the one that lands. So
 a run with the switch on marks its narrowed evidence as leaving the whole pass
 to the queue (`checks_passed.whole_left_to_queue` on the run's record), and
 that evidence admits the change to the harness's own queue and promotes
 nothing. Nothing about it can stop the queue:
 
 - **The queue runs every check the run left to it.** It checks the candidate
-  with the configured checks and, where they no longer name one of the checks
+  with the configured checks, or the declared `merge_queue_checks` list where the
+  project declares one, and, where those no longer name one of the checks
   the run narrowed, because they changed after the change was admitted, with
   that check too, told the whole module like the rest. The candidate lands
   only once every one of them ran on that exact candidate and passed, rather
