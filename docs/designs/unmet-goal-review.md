@@ -14,22 +14,22 @@ covers:
     - internal/chat/raised.go
     - internal/backlog/raised.go
     - internal/readmodel/raiseditems.go
-checked_at: 981b735c0b8d1580b935e9f09a24159b985985ba
+checked_at: 7dac102dda8c5629249c64320926f1e85f5d78d4
 built: partly built
 parent: backlog-order-and-scheduler
 status: active
-revision: 4
+revision: 5
 changed:
     action: amended
     by: architect
-    at: 2026-12-19T04:51:40.614894Z
-    reason: Adds internal/backlog/raised.go and internal/readmodel/raiseditems.go to the code this design covers, checked at main 981b735c, where both name this design in their opening comments; the section says what was read for it. No ruling changes.
+    at: 2026-12-27T23:21:44.22666Z
+    reason: The daily run and the idle-stretch start were stated without saying that, while epic mode is on, the review of unmet goals never starts (epic mode design, rule 8), which agrees with the overview's statement that roles are woken by what happens in an epic rather than by the clock. Adds that condition; nothing else changes.
 approved:
     policy: approvals.designs
-    revision: 4
+    revision: 5
     by: harness
-    at: 2026-12-19T04:51:40.614894Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6393, for document-6393.1 under the automatic approval policy
+    at: 2026-12-27T23:21:44.22666Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 141, for document-141.1 under the automatic approval policy
 ---
 # Reviewing unmet goals
 
@@ -63,7 +63,9 @@ One review goes through every unmet goal in turn. For each it says how far the g
 
 **When developers have nothing to start.** The harness counts a stretch of idleness from the first moment at which at least one developer slot is free and the scheduler has nothing it may start for it. It ends when a developer run starts. When a stretch reaches 30 minutes and at least one goal is unmet, the harness starts the review once for that stretch. A stretch that goes on does not start it again. A new stretch starts it again only where something the review reads has changed since the last review, as section 5 says. The 30 minutes is one of the numeric limits the development manager decides under [portable agent configuration](portable-agent-configuration.md).
 
-**Every day.** The review also runs once a day, starting at 09:00 in the operator's local time, whether or not anyone is idle. This is the run that catches drift in the order of admitted work on a project that is never idle.
+**Every day.** While epic mode is off, the review also runs once a day, starting at 09:00 in the operator's local time, whether or not anyone is idle. This is the run that catches drift in the order of admitted work on a project that is never idle.
+
+**While epic mode is on,** neither start happens. The one decision on what may start, in [the epic mode design](epic-mode-design.md), never lets the review of unmet goals start then, because roles are woken by what happens in the named epics and not by the clock or by idleness. The review resumes on its ordinary starts when epic mode ends.
 
 A goal counts as unmet for starting the review unless the Lead Product Manager's last review recorded it as met and nothing it rests on has changed since.
 
