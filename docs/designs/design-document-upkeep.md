@@ -8,22 +8,22 @@ supports:
 covers:
     - internal/doccoverage
     - internal/doccheck
-checked_at: 5a3c66e529c52db26ae3b9ef236a7e78641a9d65
+checked_at: 72f22efd51b0aacd9216e1fc167c87ca00eb0522
 built: partly built
 parent: documents
 status: active
-revision: 27
+revision: 28
 changed:
     action: amended
     by: architect
-    at: 2026-12-26T10:22:39.377148Z
-    reason: 'yoyodyne-crni9, reviewer report 1acaa32a: once the change-splitting work lands, a check sends a change of up to 64 KiB in one call and splits a larger one at file boundaries into at most four parts, with at most 8 calls for one document, as section 4 of the ruling on document checks that keep up says. The section said a change over 32 KiB is not sent. Held until that work closes so the design stays true of main meanwhile.'
+    at: 2026-12-27T03:05:22.143737Z
+    reason: Adds the line pointing down to the design that sits under this one, checking documents too large to check (yoyodyne-pcf8k), which landed on main by 72f22efd. No rule in this section changes.
 approved:
     policy: approvals.designs
-    revision: 27
+    revision: 28
     by: harness
-    at: 2026-12-26T10:22:39.377148Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7250, for document-7250.1 under the automatic approval policy
+    at: 2026-12-27T03:05:22.143737Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7266, for document-7266.1 under the automatic approval policy
 ---
 # Design document upkeep
 
@@ -137,7 +137,7 @@ When a change lands on the target branch, the harness asks the lightest configur
 
 - A document over 64 KiB is checked section by section (yoyodyne-ejvv): cut at its headings, outside code blocks and the frontmatter, into as few parts of whole sections as fit, each at most 64 KiB, and at most four. Each part is one call, handed that part, the same change, and a line saying which part of how many it holds. One untrue part makes the document untrue, naming the part, and later parts are not asked; otherwise any part that cannot tell or was not asked makes it cannot tell, and only every part still true makes it still true. Each part counts as one check against the limits on checks and the budget, and a document is not begun unless what remains covers all its parts.
 - A change to the covered paths over 64 KiB is checked in parts (yoyodyne-crni9): split at file boundaries into parts of at most 64 KiB, at most four. Each part is one call, handed with the document, or with the document's part where the document is checked section by section, and told which part of the change it holds. The answers combine as a large document's parts do. No document makes more than 8 calls, counting document parts times change parts. One file whose own change is over 64 KiB is shown whole as it stands at the commit checked, where that is at most 64 KiB; otherwise it is named as changed but too large to show, and that call's answer is recorded as at most cannot tell. The whole rule is in [the ruling on document checks that keep up, section 4](document-checks-that-keep-up.md#4-a-change-too-large-to-send-in-one-call).
-- A document with one section over 64 KiB, a document that would need more than four parts, or a document that would need more than 8 calls, is not sent. It is recorded as cannot tell, with that reason, and nothing is spent.
+- A document with one section over 64 KiB, a document that would need more than four parts, or a document that would need more than 8 calls, is not sent. It is recorded as cannot tell, with that reason, and nothing is spent. How a document recorded this way is checked later, against the whole change it was not checked against, is ruled in [checking documents too large to check](checking-documents-too-large-to-check.md), a design below this one.
 - A person's check (section 8) and the scheduled run (section 5) are handed what the document's last check has not seen: the change to the covered paths since the last check, starting from the commit before it when the document is untrue or not behind, or the covered files whole when it was never checked. A person's check holds this to 32 KiB and the scheduled run to 64 KiB. Past its limit nothing is sent and the check is recorded as cannot tell.
 - A change that only touches documents, or that is itself the document's own revision, is not checked against that document.
 - A **still true** answer is recorded against that commit, and nothing more is spent on the document.
