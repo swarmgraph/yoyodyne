@@ -9,21 +9,21 @@ covers:
     - internal/health
     - internal/runinspect
     - internal/runrecover
-checked_at: 7945cd9feeaa5ce2d9293c12413a572551c7c55d
+checked_at: f1194d069478930b0619e7ae005f6f89306834a3
 parent: status-and-factory-health
 status: active
-revision: 25
+revision: 26
 changed:
     action: amended
     by: architect
-    at: 2026-12-27T04:58:36.71181Z
-    reason: Document tree catch-up, runs, recovery and what is kept piece (yoyodyne-tsn6c), checked against main at 7945cd9f. Since this design was last checked at 23453cbe the health observation gained what starts the product at login (yoyodyne-ifd.434.56, yoyodyne-ifd.434.59.2), where each copy's build stands against the build on disk (yoyodyne-ifd.434.31), a scheduler's move within its time, the day's build moves (yoyodyne-ifd.428.168, yoyodyne-ifd.428.244) and the landing kept unbuilt (yoyodyne-u5k51); this section named none of them. It also said the release action frees what a finished run holds, while recover.go has always refused it, as the recovery tool part's rule 11 and forward progress say. The section now says both as the code does. Nothing else changes.
+    at: 2026-12-27T06:24:12.987434Z
+    reason: 'Reviewer report c417cdce, on the runs, recovery and what is kept piece (yoyodyne-tsn6c): slice 3 said run.recover carries out release, while the section on the five capabilities says release is refused on every run, which is what internal/runrecover/recover.go does (checked at main 54e1f852). Slice 3 now says release is refused and why. It also said repair and rerun are refused as not yet built; they are now built by the stopped-runs work, and only giving the item back and asking the Lead Product Manager are still refused that way (recover_test.go TestWhatIsNotBuiltOrNotAllowedIsRefused). Nothing else in the section changes. The last sentence of ''What binds a request'' is corrected in a later revision, because a document has one waiting revision at a time.'
 approved:
     policy: approvals.designs
-    revision: 25
+    revision: 26
     by: harness
-    at: 2026-12-27T04:58:36.71181Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7288, for document-7288.1 under the automatic approval policy
+    at: 2026-12-27T06:24:12.987434Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7310, for document-7310.1 under the automatic approval policy
 ---
 # Purpose and scope
 
@@ -275,7 +275,7 @@ Each slice can be checked on its own. Decomposing them into items is the develop
 
 1. `health.observe` and `health.follow`, including services, search paths, maintenance delivery and configuration files, with the scheduled pass message carrying a fresh observation and the grants for both. Shared health delivery (yoyodyne-e7c). Depends on nothing new.
 2. Worker identity recorded at worker start, including the program start record, the one rule every reader applies to it, and the release of an earlier program's leases when a program starts; `run.inspect` and `run.verify`, with their grants. Shared health delivery (yoyodyne-e7c). Depends on nothing new.
-3. `run.recover`: the request shape with the whole closed list of actions, binding to the observation, expected state and stop, the checks at the moment of acting, the recovery budget check, request identity and repeats, the three results, and the wait that keeps the stop listed on unknown, with its grant. It carries out continue, finish the merge, wait and release what a finished run holds. It refuses repair, rerun, give the item back and ask the Lead Product Manager as not yet built until build piece 4 of [stopped runs](stopped-runs-design.md), the remaining recovery actions, builds them on top of it. Its tests include a release asked for on a finished run that holds no developer slot, claim or file reservation, which is refused as not allowed for its saved status and phase with nothing changed. Lifecycle recovery (yoyodyne-06m). Depends on slice 2.
+3. `run.recover`: the request shape with the whole closed list of actions, binding to the observation, expected state and stop, the checks at the moment of acting, the recovery budget check, request identity and repeats, the three results, and the wait that keeps the stop listed on unknown, with its grant. It carries out continue, finish the merge and wait. It refuses release on every run, as the section on the five capabilities says: a run still in flight is answered by a wait or a continuation, and a run that has ended holds no developer slot and no file reservations, so there is nothing of either to release (`recover.go`). It first refused repair, rerun, giving the item back and asking the Lead Product Manager as not yet built, for build piece 4 of [stopped runs](stopped-runs-design.md), the remaining recovery actions, to build on top of it. Repair and rerun are now built that way, each answering a stop on the development manager's list and recorded as her decision on it; giving the item back and asking the Lead Product Manager are still refused as not yet built. Its tests include a release asked for on a run that has ended, refused as not allowed with nothing written to the run, and `run.verify` answering reservation released as met for that run. Lifecycle recovery (yoyodyne-06m). Depends on slice 2.
 4. Disposition validation: verified resolution needs a later met result, unknown is never complete, and a start, an applied result or a merge alone is refused as resolution. Manager coverage validation (yoyodyne-5eu). Depends on slices 2 and 3.
 5. The shared rule, the five architect rules and the development manager's rules 1, 3, 4 and 5, written into `internal/chat/role.go`, the two live persona files and their shipped templates, with the delivered prompts checked as the adoption section says. A new item. The developer names the template files before starting. Depends on nothing.
 6. The development manager's rule 2, written into the same two files for her, and checked in the same way. A new item. Depends on slices 2 and 3.
