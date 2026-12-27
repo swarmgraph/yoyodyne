@@ -7,21 +7,21 @@ supports:
 covers:
     - internal/review
     - internal/separation
-checked_at: 3efef81a1f99c0acabd7447a770e7719990d1c0a
+checked_at: 55ca4b12c4b3dd11842b0d627c2541a4633e0534
 parent: overview
 status: active
-revision: 5
+revision: 6
 changed:
     action: amended
     by: architect
-    at: 2026-12-26T01:37:37.916558Z
-    reason: 'yoyodyne-kh1qe: rule 1 said the reviewer is started with no tools; the code gives it tools that only read (Read, Glob, Grep and a Git shell held to reading commands on Claude Code, a read-only sandbox on Codex), as the provider adapters part''s rule 19 and this part''s own rule 6 already assume. Only rule 1 changes.'
+    at: 2026-12-27T21:53:56.884098Z
+    reason: 'yoyodyne-kdknb: the decision on what a reviewer is handed names this part as its parent, but the part did not link down to it. This adds that one line, and nothing else changes.'
 approved:
     policy: approvals.designs
-    revision: 5
+    revision: 6
     by: harness
-    at: 2026-12-26T01:37:37.916558Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7102, for document-7102.1 under the automatic approval policy
+    at: 2026-12-27T21:53:56.884098Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7374, for document-7374.1 under the automatic approval policy
 ---
 # Independent review
 
@@ -67,6 +67,7 @@ The documents filed under this part:
 
 - [The limits on how large a change the reviewer is shown](../decisions/review-size-limits.md): the decision that a project sets those limits inside fixed bounds, and that a change over them goes back to its developer once.
 - [Human merge approval keeps checks, independent review and repair rounds](../decisions/human-merge-keeps-review.md): the decision that a person approving a merge replaces none of the checks, the review or the repair rounds.
+- [What a reviewer is handed](../decisions/review-evidence-what-reviewers-use.md): the decision to stop sending each review the list of every file in the repository, and to measure each part of a review's first message before cutting more.
 - [What the reviewer is shown, and how its verdict is read](../guides/work/what-the-reviewer-is-shown.md): the guide for a reader who wants to know what a review is handed and how its verdict is acted on.
 
 ## Where its code is
