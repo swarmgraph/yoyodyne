@@ -89,6 +89,9 @@ type conversationGround struct {
 	// conversations lists the recorded conversations, for the documents held for
 	// the development manager. It is wired beside the docket and for the same role.
 	conversations func() ([]runstate.Conversation, error)
+	// keptDecisions reads the decisions kept on held documents while their
+	// writers were mid-turn, which take those documents off her list.
+	keptDecisions func() ([]runstate.KeptDocumentDecision, error)
 	gitBinary     string
 	clock         execution.Clock
 	timeout       time.Duration
@@ -110,6 +113,7 @@ func newConversationGround(parts components, role domain.AgentRole) conversation
 		docket:               conversationDocket(parts, role),
 		docketWindow:         conversationDocketWindow(parts, role),
 		conversations:        conversationHeldDocuments(parts, role),
+		keptDecisions:        conversationKeptDecisions(parts, role),
 		gitBinary:            "git",
 		clock:                execution.RealClock{},
 		timeout:              chatTrackerTimeout,
@@ -743,6 +747,16 @@ func conversationHeldDocuments(parts components, role domain.AgentRole) func() (
 	return store.Recorded
 }
 
+// conversationKeptDecisions wires the reading of every decision kept on a held
+// document while its writer was mid-turn, for the same role.
+func conversationKeptDecisions(parts components, role domain.AgentRole) func() ([]runstate.KeptDocumentDecision, error) {
+	store := heldDocumentStore(parts, role)
+	if store == nil {
+		return nil
+	}
+	return store.AllKeptDecisions
+}
+
 // conversationReturnedDocuments wires the record of her decision about one.
 func conversationReturnedDocuments(parts components, role domain.AgentRole) chat.ReturnedDocuments {
 	store := heldDocumentStore(parts, role)
@@ -1041,7 +1055,9 @@ func (g conversationGround) Gather(ctx context.Context) (chat.Briefing, error) {
 		recorded, err := g.conversations()
 		if err != nil {
 			briefing.Problems = append(briefing.Problems, fmt.Sprintf("the documents held for your decision could not be read: %v", err))
-		} else if held := readmodel.RenderHeldDocuments(readmodel.HeldDocuments(recorded)); held != "" {
+		} else if kept, err := g.readKeptDecisions(); err != nil {
+			briefing.Problems = append(briefing.Problems, fmt.Sprintf("the decisions already made on documents held for your decision could not be read, so the held documents are not shown: %v", err))
+		} else if held := readmodel.RenderHeldDocuments(readmodel.HeldDocuments(recorded, kept)); held != "" {
 			briefing.Text += "\n" + held
 		}
 	}
@@ -1383,4 +1399,13 @@ func (c conversationFeedbackRepairer) Decide(ctx context.Context, request chat.F
 		return chat.FeedbackRepairDecided{}, err
 	}
 	return chat.FeedbackRepairDecided{RunID: decided.RunID}, nil
+}
+
+// readKeptDecisions is every decision kept on a held document while its writer
+// was mid-turn, or none where nothing is wired to read them.
+func (g conversationGround) readKeptDecisions() ([]runstate.KeptDocumentDecision, error) {
+	if g.keptDecisions == nil {
+		return nil, nil
+	}
+	return g.keptDecisions()
 }

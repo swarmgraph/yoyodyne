@@ -32,7 +32,7 @@ func TestAHeldDocumentReturnedThreeTimesListsEveryRunInOrder(t *testing.T) {
 		{Run: "run-second", Findings: "a coined word", At: returnedAt.Add(-2 * time.Hour)},
 		{Run: "run-third", Findings: "never says who decides", At: returnedAt.Add(-time.Hour)},
 	}
-	rendered := RenderHeldDocuments(HeldDocuments(heldWith("never says who decides", runs...)))
+	rendered := RenderHeldDocuments(HeldDocuments(heldWith("never says who decides", runs...), nil))
 	last := -1
 	for _, run := range runs {
 		at := strings.Index(rendered, "run "+run.Run+", returned")
@@ -55,7 +55,7 @@ func TestAHeldDocumentReturnedThreeTimesListsEveryRunInOrder(t *testing.T) {
 func TestAHeldDocumentWithOneReturnedRunKeptSaysTheEarlierOnesAreNotShown(t *testing.T) {
 	t.Parallel()
 
-	rendered := RenderHeldDocuments(HeldDocuments(heldWith("", runstate.ReturnedRun{Run: "run-released", Findings: "still no owner", At: returnedAt})))
+	rendered := RenderHeldDocuments(HeldDocuments(heldWith("", runstate.ReturnedRun{Run: "run-released", Findings: "still no owner", At: returnedAt}), nil))
 	for _, want := range []string{"run run-released, returned", "still no owner", "The 2 returned run(s) before these were recorded before each run's findings were kept"} {
 		if !strings.Contains(rendered, want) {
 			t.Errorf("her list does not say %q:\n%s", want, rendered)
@@ -77,7 +77,7 @@ func TestAHeldDocumentSavedByAnOlderBuildListsTheLastFindings(t *testing.T) {
 	if err := json.Unmarshal([]byte(saved), &conversation); err != nil {
 		t.Fatal(err)
 	}
-	held := HeldDocuments([]runstate.Conversation{conversation})
+	held := HeldDocuments([]runstate.Conversation{conversation}, nil)
 	if len(held) != 1 || len(held[0].Runs) != 0 || held[0].Findings != "the design never says who decides a stop" || held[0].LastRun != "run-returned" {
 		t.Fatalf("held = %+v, want the one revision with its last findings and no runs", held)
 	}

@@ -450,7 +450,7 @@ func TestHeldDocumentsAreDeliveredOnTheDevelopmentManagersPass(t *testing.T) {
 	held := readmodel.HeldDocuments([]runstate.Conversation{{ConversationID: "chat-writer", Role: domain.RoleArchitect, PendingWrites: []runstate.PendingWrite{{
 		ID: "document-4.1", Artifact: "held-design", Body: "# Held", Reason: "revised",
 		ReturnsHold: &runstate.DocumentReturnsHold{Why: "it was written against the same copy", HeldAt: time.Now()},
-	}}}})
+	}}}}, nil)
 	window := sweepDocket{docketer: failingDocketer{}, standing: func() readmodel.Standing {
 		return readmodel.Standing{DocumentsHeld: held}
 	}}.StartPass(nil).Window()
