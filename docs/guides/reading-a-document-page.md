@@ -21,7 +21,7 @@ changed:
 Part of: overview > dashboard
 
 This guide is for an owner reading one document on the dashboard, at `/documents/<id>`. It answers what the page shows above the text, how it links to the document's parent, how the formatted and raw views differ and which links lead where, how passages are selected and marked Agreed, how you ask the Lead Product
-Manager about a passage and submit an edit to it, what the panels beside a selected passage show: what an edit would affect, what became of its edits, its delivery, and how it is checked; and what the list of what waits on you shows and where each entry leads. Starting the dashboard and its token are in [running the dashboard](running-the-dashboard.md), and the Design Documents page that links here is in [the dashboard's backlog, delivery and Design Documents pages](dashboard-backlog-delivery-and-document-pages.md#the-design-documents-page).
+Manager about a passage or about words you highlight in it, and submit an edit to it, what the panels beside a selected passage show: what an edit would affect, what became of its edits, its delivery, and how it is checked; and what the list of what waits on you shows and where each entry leads. Starting the dashboard and its token are in [running the dashboard](running-the-dashboard.md), and the Design Documents page that links here is in [the dashboard's backlog, delivery and Design Documents pages](dashboard-backlog-delivery-and-document-pages.md#the-design-documents-page).
 
 ## The page for one document
 
@@ -128,6 +128,24 @@ conversation, as from `yoyo chat`, and it decides nothing. Until her turn
 ends the thread says her answer is still to come, and reads itself again
 every 15 seconds while open. A refusal, such as from the shared token, is
 said under the box and nothing is sent.
+
+You can also ask about words you highlight in the formatted text. With words
+highlighted, a small **Ask about this** button appears in the text straight
+after the passage the highlight starts in; Tab reaches it from that passage,
+and a tap or a click works on it too. A right click on the highlighted words
+offers the same choice in place of the browser's own menu, by moving the
+cursor to that button; the page cannot draw a menu at the pointer, because
+its security policy lets the script set no style. A right click with nothing
+highlighted, or on a link, opens the browser's own menu as usual. Choosing it
+selects the passage the highlight starts in and opens its thread with the
+highlighted words quoted above the message box and the cursor in it. A
+highlight that runs over several passages is quoted whole and sent about the
+passage it starts in. **Send** carries the exact words with your question,
+beside the document, revision and passage, and the thread shows them with
+your question and her answer beside that passage. Asking about the whole
+passage afterwards sends no highlight. Up to about 8,000 letters of
+highlighted words can be sent; the page says so when there are more. The raw
+view has no passages, so highlighting there offers nothing.
 
 **Suggest an edit** turns the passage into an editor where it stands; the
 passages above and below stay on the page, and **Ask about this edit** opens

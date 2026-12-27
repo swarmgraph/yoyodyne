@@ -219,6 +219,40 @@ func TestAThreadReadThroughTheStoreInStepsIsTheThreadOfTheWholeLog(t *testing.T)
 	}
 }
 
+// A question about highlighted words carries them exactly, line breaks and
+// quotation marks included, and the thread reads them back unchanged; a
+// highlight that runs past its passage is still the passage it starts in.
+func TestHighlightedWordsReadBackExactlyIntoTheThread(t *testing.T) {
+	words := "closes with a caret.\n\nThe summary says \"how many\" need work"
+	question := PassageMessage(PassageAsk{Document: "documents-pass", Title: "One pass", Revision: "16", Address: "17-the-tree-page/1",
+		Heading: "17. The tree page", Text: "Every branch opens and closes with a caret.", Question: "Why both?", Highlight: words})
+	want := "The words they highlighted, from this passage on, which the question is about: " +
+		`"closes with a caret.\n\nThe summary says \"how many\" need work"` + "\n"
+	if !strings.Contains(question, want) || !strings.HasSuffix(question, "Their question: Why both?") {
+		t.Fatalf("the question does not quote the highlighted words on one line before the question:\n%s", question)
+	}
+	if strings.Contains(PassageMessage(PassageAsk{Document: "documents-pass", Address: "top/1", Question: "Plain?"}), "highlighted") {
+		t.Fatal("a question with nothing highlighted says nothing of a highlight")
+	}
+	at := time.Date(2026, 12, 27, 21, 0, 0, 0, time.UTC)
+	conversations := threadConversations{
+		recorded: []runstate.Conversation{{ConversationID: "chat-1", Role: domain.RoleProductManager}},
+		logs: map[string][]execution.Event{"chat-1": {
+			threadEvent(t, at, execution.EventOperatorMessage, question),
+			threadEvent(t, at.Add(time.Minute), execution.EventAgentMessage, "Both are said."),
+			threadEvent(t, at.Add(2*time.Minute), execution.EventRunCompleted, ""),
+		}},
+	}
+	thread, err := ReadPassageThread(conversations, "documents-pass", "17-the-tree-page/1", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(thread.Messages) != 2 || thread.Messages[0].Highlight != words || thread.Messages[0].Text != "Why both?" ||
+		thread.Messages[1].Text != "Both are said." {
+		t.Fatalf("the thread reads back %+v", thread.Messages)
+	}
+}
+
 func TestOnlyAPassageAddressOfItsShapeIsValid(t *testing.T) {
 	for address, want := range map[string]bool{
 		"17-the-tree-page/1": true, "top/3": true, "ünïcode_heading/12": true,

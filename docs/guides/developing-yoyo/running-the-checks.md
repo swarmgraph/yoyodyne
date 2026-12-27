@@ -657,7 +657,10 @@ found:
   unsettled and each problem with who fixes it; the stage and the check against
   the code in words; search; a copied link and the return to the passage last
   read; the thread, the graph with its list form, and editing in place, each
-  opened and closed by keyboard; Changes and Conflicts, opened and closed by
+  opened and closed by keyboard; asking about highlighted words, by the
+  button Tab reaches and by a right click, with the browser's own menu kept
+  where nothing is highlighted or on a link, and a highlight over several
+  passages sent whole about the passage it starts in; Changes and Conflicts, opened and closed by
   keyboard, their kinds in words, and each entry opening its passage in place,
   selected and in view; the impact, outcome, delivery and verification panels,
   each opened and closed by keyboard beside the passage it quotes, every

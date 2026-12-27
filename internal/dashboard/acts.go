@@ -251,6 +251,10 @@ type passageAct struct {
 	Text     string `json:"text"`
 	// Draft is an edit not yet submitted, sent beside a question.
 	Draft string `json:"draft,omitempty"`
+	// Highlight is the words highlighted on the page that a question is
+	// about, exactly as the browser gave them; the passage is the one the
+	// highlight starts in.
+	Highlight string `json:"highlight,omitempty"`
 	// Edit is the passage as the person would have it, Change the change in
 	// words, and Meaning what they mean by it.
 	Edit    string `json:"edit,omitempty"`
@@ -389,7 +393,7 @@ func (s *Server) servePassageAsk(writer http.ResponseWriter, request *http.Reque
 	ask := readmodel.PassageAsk{
 		Document: passage.Document, Title: passage.Title, Revision: passage.Revision,
 		Address: passage.Address, Identity: passage.Identity, Heading: passage.Heading, Text: passage.Text,
-		Question: act.Question, Draft: passage.Draft,
+		Question: act.Question, Draft: passage.Draft, Highlight: passage.Highlight,
 		Edit: passage.Edit, Change: passage.Change, Meaning: passage.Meaning,
 	}
 	done, err := s.actor.AskAboutPassage(request.Context(), ask)
@@ -399,6 +403,10 @@ func (s *Server) servePassageAsk(writer http.ResponseWriter, request *http.Reque
 	}
 	writeJSON(writer, request, http.StatusOK, actAnswer{Done: done, Person: person.Name, Decision: passage.Document + "#" + passage.Address})
 }
+
+// maxHighlight is the most highlighted text an ask carries, leaving room in
+// the act's 16 KiB for the passage and the question beside it.
+const maxHighlight = 8 << 10
 
 // passageProblem says what makes an ask about a passage unusable before
 // anything is sent.
@@ -423,6 +431,10 @@ func (a actRequest) passageProblem(path string) string {
 		return "an ask about a passage carries the question, or the edit"
 	case strings.TrimSpace(passage.Edit) != "" && strings.TrimSpace(passage.Draft) != "":
 		return "a submitted edit is the edit itself, so it carries no draft beside it"
+	case strings.TrimSpace(passage.Edit) != "" && strings.TrimSpace(passage.Highlight) != "":
+		return "highlighted words are sent with a question, not with a submitted edit"
+	case len(passage.Highlight) > maxHighlight:
+		return fmt.Sprintf("the highlighted words are %d bytes, more than the %d an ask carries; highlight fewer words", len(passage.Highlight), maxHighlight)
 	}
 	return ""
 }
