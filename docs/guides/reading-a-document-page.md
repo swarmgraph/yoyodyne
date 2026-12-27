@@ -71,7 +71,11 @@ text of every document in the tree, made by the dashboard at
 passage: Tab reaches each, and a click or Enter selects one and shows its
 actions, Ask about this, Suggest an edit, What it connects to, and Copy link. A
 passage under a goals document's Goals, a part's Rules that must hold or a
-design's Decision, among others, is marked Agreed. Coming back returns you to
+design's Decision, among others, is marked Agreed. Which passages are agreed
+is decided by the harness, not the page: `/api/documents/<id>` lists the
+text's passages in reading order, each by its address (the heading above it
+and its place under that heading) and whether it is agreed, and the page marks
+Agreed from that list. Coming back returns you to
 the passage last read. Two buttons above the text open Changes, what changed
 since you last looked, and Conflicts, with passages not checked apart; each
 entry opens its passage in place. A third, What waits on you, opens [the list

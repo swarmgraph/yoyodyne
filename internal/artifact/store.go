@@ -704,6 +704,7 @@ func render(recorded Artifact, body string) (string, error) {
 		CheckedAt: short.CheckedAt,
 		Built:     short.Built,
 		Parent:    short.Parent,
+		Passages:  short.Passages,
 		Status:    short.Status,
 	}
 	if summary := short.Base; summary != nil {
@@ -893,7 +894,9 @@ type frontmatter struct {
 	CheckedAt string   `yaml:"checked_at,omitempty"`
 	Built     Built    `yaml:"built,omitempty"`
 	Parent    string   `yaml:"parent,omitempty"`
-	Status    Status   `yaml:"status"`
+	// Passages is kept as read and written back unchanged (passages.go).
+	Passages []PassageEntry `yaml:"passages,omitempty"`
+	Status   Status         `yaml:"status"`
 	// The short form.
 	Revision *int      `yaml:"revision,omitempty"`
 	Changed  *Revision `yaml:"changed,omitempty"`
@@ -928,6 +931,7 @@ func parse(content string) (Artifact, error) {
 		CheckedAt: strings.TrimSpace(decoded.CheckedAt),
 		Built:     Built(strings.TrimSpace(string(decoded.Built))),
 		Parent:    strings.TrimSpace(decoded.Parent),
+		Passages:  decoded.Passages,
 		Status:    decoded.Status,
 		Revisions: decoded.Revisions,
 		Approvals: decoded.Approvals,

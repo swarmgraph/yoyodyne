@@ -1,0 +1,188 @@
+package artifact
+
+import (
+	"fmt"
+	"regexp"
+	"strconv"
+	"strings"
+)
+
+// This file is the one rule for a document's passages and which of them are
+// agreed (docs/designs/passage-identity.md, section 1). A passage is a
+// paragraph or a list entry at the top of a document's text, as the dashboard's
+// page for one document draws them; its address is the anchor of the nearest
+// heading above it and its place under that heading, counting from 1, and text
+// above every heading is under "top". The page draws the text with the
+// markdown-it library (internal/dashboard/assets/markdown-it.min.js), so the
+// block rules in markdown.go follow that library's, rule for rule, as far as
+// they decide where a top-level paragraph, list entry or heading begins and
+// ends. The page marks Agreed from this list and holds no rule of its own, and
+// a browser test fails where the two disagree on a fixture document.
+
+// PassageEntry is one agreed passage's identity as a document's header records
+// it under `passages` (passage-identity, section 2). This build keeps an entry
+// exactly as it reads it and writes it back unchanged; writing and matching
+// identities is a later piece.
+type PassageEntry struct {
+	ID      string `yaml:"id" json:"id"`
+	At      string `yaml:"at" json:"at"`
+	Words   string `yaml:"words" json:"words"`
+	Changed int    `yaml:"changed" json:"changed"`
+	Marked  bool   `yaml:"marked,omitempty" json:"marked,omitempty"`
+}
+
+var passageID = regexp.MustCompile(`^p[0-9]{1,9}\.[0-9]{1,9}$`)
+
+// passageEntryProblems reports what makes the header's passages field
+// unusable: too many entries, an identity not of the form p12.3, or an address
+// or first words that are empty or too long. Every string the header carries is
+// bounded this way, so a run record holding a document stays a known size.
+func passageEntryProblems(entries []PassageEntry) []error {
+	var problems []error
+	if len(entries) > MaxPassageEntries {
+		problems = append(problems, fmt.Errorf("passages has %d entries, limit is %d", len(entries), MaxPassageEntries))
+	}
+	for index, entry := range entries {
+		switch {
+		case !passageID.MatchString(entry.ID):
+			problems = append(problems, fmt.Errorf("passages[%d] id %q must be p, a revision number, a dot and a number, such as p12.3", index, entry.ID))
+		case entry.At == "" || len(entry.At) > MaxPassageAddressBytes:
+			problems = append(problems, fmt.Errorf("passages[%d] at is %d bytes; it must name an address of at most %d", index, len(entry.At), MaxPassageAddressBytes))
+		case len(entry.Words) > MaxPassageWordsBytes:
+			problems = append(problems, fmt.Errorf("passages[%d] words is %d bytes, limit is %d", index, len(entry.Words), MaxPassageWordsBytes))
+		case entry.Changed < 0:
+			problems = append(problems, fmt.Errorf("passages[%d] changed is %d; a revision number is never negative", index, entry.Changed))
+		}
+	}
+	return problems
+}
+
+// Passage is one paragraph or list entry of a document's text: its address,
+// and whether it is agreed and why. AgreedBy is "heading" where an agreed
+// heading covers it, and empty where it is not agreed.
+type Passage struct {
+	Address  string `json:"address"`
+	Agreed   bool   `json:"agreed"`
+	AgreedBy string `json:"agreed_by,omitempty"`
+}
+
+// agreedHeadings are the headings whose passages are agreed, by the kind of
+// document they are in, in lower case with any section number left out: a
+// goal under a goals document's Goals, a non-goal under Non-goals, a rule
+// under Rules or a part's Rules that must hold, a decision under a design's or
+// decision record's Decision or The ruling, and an invariant's Must hold.
+var agreedHeadings = map[Kind][]string{
+	KindGoals: {"goals"}, KindNonGoals: {"non-goals"}, KindRules: {"rules"}, KindPart: {"rules that must hold"},
+	KindDesign: {"decision", "the ruling"}, KindDecision: {"decision", "the ruling"}, KindInvariant: {"must hold"},
+}
+
+var sectionNumber = regexp.MustCompile(`^\s*\d+(\.\d+)*\.?\s+`)
+
+// AgreedHeading says whether a heading's words make the passages under it
+// agreed in a document of kind.
+func AgreedHeading(kind Kind, heading string) bool {
+	words := strings.ToLower(strings.TrimSpace(sectionNumber.ReplaceAllString(heading, "")))
+	for _, agreed := range agreedHeadings[kind] {
+		if words == agreed {
+			return true
+		}
+	}
+	return false
+}
+
+// Passages splits a document's text, everything below its header, into its
+// passages in reading order. A passage is agreed where any heading it sits
+// under, at any level above it, is an agreed heading for kind. A list entry
+// with no words still takes its place under its heading but is not a passage,
+// as on the page.
+func Passages(kind Kind, text string) []Passage {
+	state := newBlockState(text)
+	state.tokenize(0, state.lineMax)
+	type heading struct {
+		level        int
+		text, anchor string
+	}
+	var (
+		found  = []Passage{}
+		above  []heading
+		used   = map[string]int{}
+		counts = map[string]int{}
+	)
+	take := func(words string) {
+		key := "top"
+		if len(above) > 0 {
+			key = above[len(above)-1].anchor
+		}
+		counts[key]++
+		if strings.TrimSpace(words) == "" {
+			return
+		}
+		passage := Passage{Address: key + "/" + strconv.Itoa(counts[key])}
+		for _, each := range above {
+			if AgreedHeading(kind, each.text) {
+				passage.Agreed, passage.AgreedBy = true, "heading"
+				break
+			}
+		}
+		found = append(found, passage)
+	}
+	tokens := state.tokens
+	for index := 0; index < len(tokens); index++ {
+		token := tokens[index]
+		switch {
+		case token.kind == "heading":
+			// Every heading takes an anchor, wherever it is, so a heading inside a
+			// list or a quotation numbers the ones after it as on the page.
+			words := inlineText(token.content, state.references)
+			anchor := headingAnchor(words, used)
+			if token.level != 0 {
+				continue
+			}
+			for len(above) > 0 && above[len(above)-1].level >= token.heading {
+				above = above[:len(above)-1]
+			}
+			above = append(above, heading{level: token.heading, text: strings.TrimSpace(words), anchor: anchor})
+		case token.kind == "paragraph" && token.level == 0:
+			take(inlineText(token.content, state.references))
+		case token.kind == "item" && token.nesting == 1 && token.level == 1:
+			var words strings.Builder
+			for index++; index < len(tokens) && !(tokens[index].kind == "item" && tokens[index].nesting == -1 && tokens[index].level == 1); index++ {
+				inner := tokens[index]
+				switch inner.kind {
+				case "heading":
+					headingAnchor(inlineText(inner.content, state.references), used)
+					words.WriteString(inlineText(inner.content, state.references))
+				case "paragraph", "cell":
+					words.WriteString(inlineText(inner.content, state.references))
+				case "code":
+					words.WriteString(inner.content)
+				}
+			}
+			take(words.String())
+		}
+	}
+	return found
+}
+
+// headingAnchor is the anchor the page gives a heading: its words in lower
+// case, with letters, digits, underscores and hyphens kept, every space made a
+// hyphen and everything else left out, numbered where an earlier heading took
+// the same anchor. used holds the anchors taken so far, as the page's does.
+func headingAnchor(words string, used map[string]int) string {
+	var slug strings.Builder
+	for _, r := range strings.ToLower(strings.TrimFunc(words, scriptSpace)) {
+		switch {
+		case isLetterOrNumber(r), r == '_', r == '-':
+			slug.WriteRune(r)
+		case scriptSpace(r):
+			slug.WriteByte('-')
+		}
+	}
+	anchor := slug.String()
+	if n, taken := used[anchor]; taken {
+		used[anchor] = n + 1
+		return anchor + "-" + strconv.Itoa(n+1)
+	}
+	used[anchor] = 0
+	return anchor
+}

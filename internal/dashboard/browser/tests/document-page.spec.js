@@ -2,9 +2,12 @@
 // (docs/designs/document-tree-as-the-specification.md, sections 7 and 8), at
 // the two window sizes the design names, 1366 by 850 and 390 by 844, on the
 // documents sample: internal/dashboard/testdata/fixtures/documents-tree.json
-// and the documents under fixtures/documents. Each test runs once per size, in
-// the desktop project, which sets the size itself; the phone project would
-// only repeat them.
+// and the documents under fixtures/documents. Each test but the last runs once
+// per size, in the desktop project, which sets the size itself; the phone
+// project would only repeat them. The last test, which holds the page's
+// passages to the reading's for every fixture document, runs once, in the
+// desktop project at its own window size, because the passages do not depend
+// on the size.
 //
 // It holds the page to every criterion of section 7 for the areas the first
 // two pieces build, the impact, outcome, delivery and verification panels
@@ -34,11 +37,14 @@ const panels = [
   { action: "How it is checked", area: "verification", heading: "How this passage is checked" },
 ];
 
-// openDocument opens one document's page and waits for its formatted text.
-async function openDocument(page, id, sample) {
-  await openSample(page, sample || "documents", "/documents/" + id);
+// openDocument opens one document's page, on the documents sample unless
+// another is named, and waits for its formatted text. It answers the sample,
+// with its address and token.
+async function openDocument(page, id, name) {
+  const sample = await openSample(page, name || "documents", "/documents/" + id);
   await expect(page.locator("#page")).toHaveAttribute("data-state", "ready");
   await expect(page.locator("#page")).toHaveAttribute("data-formatted", "available");
+  return sample;
 }
 
 // contrast is the contrast ratio of an element's text against the first
@@ -874,3 +880,36 @@ for (const size of sizes) {
     });
   });
 }
+
+// The page and the harness agree on every passage: for each fixture document
+// these tests open, the passages the page draws, by address and in order, and
+// which of them it marks Agreed, are the ones the document reading names, which
+// the harness works out by its one rule (internal/artifact/passages.go;
+// docs/designs/passage-identity.md, section 1). One fixture holds a fenced code
+// block, a table and a nested list, where a Markdown library and a simple
+// splitter part ways, and the test checks it still does. Where the two
+// disagree the test fails rather than either side winning quietly.
+test("the page's passages are the reading's passages, by address and in order, for every fixture document", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "the passages do not depend on the window's size");
+  for (const id of ["overview", "brief", "sample-goals", "dashboard", "documents-pass"]) {
+    const sample = await openDocument(page, id);
+    const drawn = await page.locator("#document-formatted .passage").evaluateAll((all) =>
+      all.map((p) => ({ address: p.getAttribute("data-address"), agreed: p.classList.contains("passage-agreed") })));
+    const response = await page.request.get(new URL("/api/documents/" + id, sample.url).toString(), {
+      headers: { Authorization: "Bearer " + sample.token },
+    });
+    expect(response.ok(), id + ": the document reading answers").toBe(true);
+    const reading = await response.json();
+    const named = reading.passages.map((p) => ({ address: p.address, agreed: p.agreed }));
+    expect(named.length, id + ": the reading names passages").toBeGreaterThan(0);
+    expect(drawn, id + ": the page's passages against the reading's").toEqual(named);
+    if (id === "documents-pass") {
+      await expect(page.locator("#document-formatted > pre"), "a fenced code block").toHaveCount(1);
+      await expect(page.locator("#document-formatted > table"), "a table").toHaveCount(1);
+      await expect(page.locator("#document-formatted li.passage > ul > li"), "a nested list").not.toHaveCount(0);
+    }
+    if (id === "sample-goals") {
+      expect(named.filter((p) => p.agreed).length, "the goals are agreed").toBe(2);
+    }
+  }
+});

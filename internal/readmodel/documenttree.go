@@ -234,6 +234,11 @@ type DocumentPage struct {
 	// below it.
 	Header string `json:"header"`
 	Text   string `json:"text"`
+	// Passages are Text's paragraphs and list entries in reading order, each
+	// with its address and whether it is agreed, worked out by the one rule
+	// for passages (artifact.Passages). The page marks Agreed from them and
+	// holds no list of agreed headings of its own.
+	Passages []artifact.Passage `json:"passages"`
 	// Parent is the document this one sits under, as the page shows it near
 	// the top in both views.
 	Parent DocumentParent `json:"parent"`
@@ -324,5 +329,6 @@ func ReadDocumentPage(ctx context.Context, reading DesignDocuments, id string, r
 		page.Header, page.Text = "", string(content)
 	}
 	page.Text = strings.TrimLeft(page.Text, "\n")
+	page.Passages = artifact.Passages(artifact.Kind(line.Kind), page.Text)
 	return page, nil
 }

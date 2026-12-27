@@ -644,11 +644,13 @@ found:
   document read as the product's specification, against section 7 and the two
   rules of section 8 of
   [the owner document page design](../../designs/document-tree-as-the-specification.md).
-  Every test runs twice, at 1366 by 850 and at 390 by 844 pixels, the sizes
-  the design names; the desktop project runs both, and the phone project skips
-  the file, since it would only repeat them. It opens the sample's design and
-  `sample-goals`, a goals document kept under `testdata/fixtures/documents` for
-  its agreed Goals section. It checks the text's size, line height, measure and
+  Every test but one runs twice, at 1366 by 850 and at 390 by 844 pixels, the
+  sizes the design names; the desktop project runs both, and the phone project
+  skips them, since it would only repeat them. The one other test runs once, in
+  the desktop project at its own window size, because what it checks does not
+  depend on the size. The tests open the sample's design and `sample-goals`, a
+  goals document kept under `testdata/fixtures/documents` for its agreed Goals
+  section, and the one run once opens all five documents kept there. It checks the text's size, line height, measure and
   contrast and its three heading sizes; the Agreed mark; that only the selected
   passage shows actions and no passage is named by its address, with Tab and
   Enter selecting; the folding tree with the read model's counts of what is
@@ -661,7 +663,11 @@ found:
   each opened and closed by keyboard beside the passage it quotes, every
   outcome and state in its own words, and nothing but passing evidence called
   verified; that every area drawn from the example file
-  carries its heading; and that an action there sends no request.
+  carries its heading; that an action there sends no request; and, in the test
+  run once, that for every one of those five documents the page's passages, by
+  address, order and Agreed mark, are the ones `/api/documents/<id>` names,
+  including those around the code block, table and nested list in
+  `documents-pass`.
 
 `lists.js` says how each test finds a list (the part of the page it sits in,
 its heading, and its rows) and how many entries the long sample gives it, so a
