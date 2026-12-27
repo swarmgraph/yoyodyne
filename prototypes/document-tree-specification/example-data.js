@@ -388,6 +388,13 @@ window.EXAMPLE_DATA = {
     }
   ],
 
+  // Passages nothing has checked, listed apart from the conflicts because not
+  // knowing is not the same as disagreeing.
+  notChecked: [
+    { passage: "goals#plain-notices", why: "No test, check or review is named against it, so whether the notices read plainly is unknown." },
+    { passage: "part-notices#wording", why: "Its last check did not run: the wording check was not answering on Dec 24, 2026, at 09:30 PST." }
+  ],
+
   // From a passage to the work that delivers it, and the checks that verify it.
   delivery: {
     "goals#ready-notice": {
