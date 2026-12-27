@@ -6,21 +6,21 @@ supports:
     - design-document-upkeep
 covers:
     - internal/health
-checked_at: a0aa0d331fcb8fe80dbe4593fd96c13ce6c481ef
+checked_at: 55ca4b12c4b3dd11842b0d627c2541a4633e0534
 parent: overview
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
-    at: 2026-12-09T01:19:24.57152Z
-    reason: The status and factory health part description did not link to any of the four documents that name it as their parent. This adds a list of them, with a line on what each covers, to the end of its 'What it connects to' section, following the configuration part. The section's existing entries and the rest of the part are unchanged. This continues placing documents in the document tree (yoyodyne-fq4h).
+    at: 2026-12-27T21:56:30.086189Z
+    reason: The low disk space design names the status and factory health part as its parent, but the part did not link to it. This adds one line for it to the part's list of documents under it, after the design on clearing leftovers of finished work; every other line is unchanged. This continues adding the missing links from parent documents to their children (yoyodyne-kdknb).
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-12T06:24:19.647245Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5836, for document-5836.1 under the automatic approval policy
+    at: 2026-12-27T21:56:30.086189Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7376, for document-7376.1 under the automatic approval policy
 ---
 # Status and factory health
 
@@ -66,6 +66,7 @@ The documents filed under this part:
 - [Forward progress](../designs/forward-progress.md): every admitted item either moves or stops with someone responsible for it, developer slots fill when there is work and room for it, recovery ends, and the harness makes bounded repairs when management cannot.
 - [Fresh factory health and recovering kept runs](../designs/fresh-factory-health-and-preserved-run-recovery.md): why an observation is always taken fresh from the records, and how a run whose work was kept is picked up again.
 - [Clearing leftovers of finished work](../designs/clearing-leftovers-of-finished-work.md): kept changes on closed items, maintenance tasks that keep failing, and what the dashboard counts as work standing still.
+- [Low disk space](../designs/low-disk-space.md): how the harness reads free space, warns, holds new work below a lower level, and clears its own temporary leftovers.
 - [How work items and wording are shown to you](../guides/reporting/names-and-wording.md): the guide to how the status lines and reports name work items and choose their words.
 - [Reading where things stand](../guides/reading-where-things-stand.md): the guide to the summary `yoyo status` and the dashboard open with, and to the Running, Working, and Not startable lines under it.
 - [What waits on you, and who owns it](../guides/what-waits-on-you.md): the guide to the fourth line, Needs a human: what waits on the operator, on whom everything else waits, what each decision put to the operator says, who owns each kind of entry, and what is printed above and under the four lines.
