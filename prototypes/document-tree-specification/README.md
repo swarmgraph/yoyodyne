@@ -45,8 +45,8 @@ go test -trimpath ./prototypes/document-tree-specification
 
 | Flow | Where it starts | What to do |
 | --- | --- | --- |
-| 1. The reader | `#/read/goals` | Read; search from the box at the top; each passage shows its stable link; leave and come back to `#/read/goals` to be returned to the passage you were reading. |
-| 2. The document tree | `#/tree` | Move from the overview to part descriptions, designs and decisions. The Overdue fines design has no parent; the Search part's parent does not link to it. |
+| 1. The reader | `#/read/goals` | Read; search from the box at the top; an agreed passage has a rule in its margin and the word Agreed; select a passage by clicking it, or with Tab and Enter, to show its actions, among them its link; leave and come back to `#/read/goals` to be returned to the passage you were reading. Passages are named by their first words, never by their address. |
+| 2. The document tree | `#/tree` | Move from the overview to part descriptions, designs and decisions; each branch folds and says how much is unsettled under it. The Overdue fines design has no parent; the Search part's parent does not link to it; each problem says who fixes it. |
 | 3. Where a document stands | `#/status` | Every stage, in words: draft, waiting for approval, approved but not landed (the Holding queue design), in the merge queue, merged. |
 | 4. Editing a passage | `#/edit/goals/hold-a-book` | Type, or try an example; see the wording change, its meaning and its impact; submit it as a simulated proposal. |
 | 5. What became of an edit | `#/edits` | Accepted, refused with a reason, overtaken, merged, and your own, each with a trail back to the passage at its revision. |
