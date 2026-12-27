@@ -273,3 +273,32 @@ func TestTheFolderIsKeptOutOfTheProduct(t *testing.T) {
 		}
 	}
 }
+
+// Every work item in the example data is named by what it is, with its
+// identifier after it in brackets, as the plain-language goal asks. An
+// identifier may stand alone only as the value of an "id" field, which the
+// page always shows after the item's name.
+func TestEveryWorkItemIsNamedBeforeItsIdentifier(t *testing.T) {
+	t.Parallel()
+
+	identifier := regexp.MustCompile(`lan-[0-9]+`)
+	files := webFiles(t)
+	seen := 0
+	for _, name := range []string{"example-data.js", "prototype.js"} {
+		content := files[name]
+		for _, location := range identifier.FindAllStringIndex(content, -1) {
+			seen++
+			start, end := location[0], location[1]
+			named := start > 0 && content[start-1] == '(' && end < len(content) && content[end] == ')' &&
+				start > 1 && content[start-2] == ' '
+			field := strings.HasSuffix(content[:start], `id: "`)
+			if !named && !field {
+				line := strings.Count(content[:start], "\n") + 1
+				t.Errorf("%s:%d names the work item %s by its identifier alone; name it first, with the identifier after in brackets", name, line, content[start:end])
+			}
+		}
+	}
+	if seen == 0 {
+		t.Fatal("no work item identifier was found, so this check held nothing")
+	}
+}

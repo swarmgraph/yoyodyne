@@ -382,7 +382,7 @@ window.EXAMPLE_DATA = {
       ],
       unknowns: [
         "Whether a reminder on day four is still wanted with a seven day wait is unknown: nobody has said.",
-        "Whether the change for lan-47 has landed is unknown: its run has not reported yet."
+        "Whether the change for Send a reminder on the fourth day (lan-47) has landed is unknown: its run has not reported yet."
       ],
       next: "The architect is revising the Notice timing design."
     }
