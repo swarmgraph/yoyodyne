@@ -10,7 +10,9 @@
 // two pieces build, the impact, outcome, delivery and verification panels
 // among them, and to the two rules of section 8: every area drawn from the
 // example file carries the heading "Example, not from your records", and an
-// action taken in one sends nothing.
+// action taken in one sends nothing. The list of what waits on the owner is
+// drawn from real records, on the documents-waiting and documents-unreadable
+// samples, and is held to never carrying that heading.
 "use strict";
 
 const { test, expect } = require("@playwright/test");
@@ -33,8 +35,8 @@ const panels = [
 ];
 
 // openDocument opens one document's page and waits for its formatted text.
-async function openDocument(page, id) {
-  await openSample(page, "documents", "/documents/" + id);
+async function openDocument(page, id, sample) {
+  await openSample(page, sample || "documents", "/documents/" + id);
   await expect(page.locator("#page")).toHaveAttribute("data-state", "ready");
   await expect(page.locator("#page")).toHaveAttribute("data-formatted", "available");
 }
@@ -571,6 +573,191 @@ for (const size of sizes) {
       await expect(passage).toBeFocused();
       await expect(passage).toBeInViewport();
       await expect(page.locator("#passage-note")).toContainText("the passage whose revision 4 justified the epic; nothing was sent or recorded.");
+    });
+
+    test("what waits on you lists only the owner's, each with its reason in words, and where it comes from", async ({ page }) => {
+      const sent = [];
+      page.on("request", (request) => sent.push(request.url()));
+      await openDocument(page, "documents-pass", "documents-waiting");
+      const open = page.getByRole("button", { name: "What waits on you: 5" });
+      await expect(open).toBeVisible();
+      await open.click();
+      const area = page.locator("#waiting");
+      await expect(area).toHaveAttribute("data-state", "ready");
+      await expect(page.locator("#side-heading")).toHaveText("What waits on you");
+      await expect(page.locator("#waiting-says")).toHaveText("5 things waiting on you, and on nobody else.");
+      const entries = area.locator(".view-entry");
+      await expect(entries).toHaveCount(5);
+      for (let i = 0; i < 5; i += 1) {
+        await expect(entries.nth(i).locator(".view-when")).toContainText("Waits on you: ");
+        await expect(entries.nth(i)).toContainText(/Why it is yours: \S/);
+      }
+      // A role's entry on the line is not on it.
+      await expect(page.locator("#reader")).not.toContainText("how long a tool may be kept");
+
+      // Decisions carry approve, decline and ask; a step only a person can
+      // take carries none, and says why it is yours, what ends it and what
+      // that needs.
+      await expect(area.locator(".view-entry[data-kind=decision]")).toHaveCount(3);
+      for (const decision of await area.locator(".view-entry[data-kind=decision]").all()) {
+        for (const act of ["Approve", "Decline", "Ask about it first"]) {
+          await expect(decision.getByRole("button", { name: act, exact: true })).toBeVisible();
+        }
+      }
+      const step = area.locator(".view-entry", { hasText: "signing-key" });
+      await expect(step).toHaveAttribute("data-kind", "step");
+      await expect(step).toContainText("Why it is yours: a step the work item reserves for a person.");
+      await expect(step).toContainText("What ends it: take the step and record it.");
+      await expect(step).toContainText("What that needs: yoyo gate record.");
+      await expect(step).toContainText("nothing on this page takes it, so it has no button.");
+      await expect(step.getByRole("button", { name: /^(Approve|Decline|Ask about it first)$/ })).toHaveCount(0);
+
+      // Where each comes from: a passage where its record names one, and
+      // otherwise said in words, with its work item where it names one.
+      await expect(area.locator(".waiting-from[data-from=passage]")).toHaveCount(2);
+      await expect(area.locator(".waiting-from[data-from=none]")).toHaveCount(3);
+      for (const none of await area.locator(".waiting-from[data-from=none]").all()) {
+        await expect(none).toContainText("It comes from no passage");
+      }
+      await expect(area.locator(".view-entry", { hasText: "proposed" }).first().locator(".waiting-from a")).toHaveText("Open Product brief");
+      await expect(area.locator(".view-entry", { hasText: "directive" }).first()).toContainText("It names no work item either.");
+      const goals = area.getByRole("link", { name: "Open the passage it comes from, at the start of “Goals” in Sample goals" });
+      const href = new URL(await goals.evaluate((a) => a.href));
+      expect(href.pathname + href.hash).toBe("/documents/sample-goals#goals/1");
+
+      // A work item opens under its entry, read from the tracker.
+      const item = step.getByRole("button", { name: "Its work item, yoyodyne-ifd.436.1" });
+      await expect(item).toHaveAttribute("aria-expanded", "false");
+      await item.click();
+      await expect(item).toHaveAttribute("aria-expanded", "true");
+      await expect(step.locator(".waiting-item")).toHaveAttribute("data-state", "ready");
+      await expect(step.locator(".waiting-item .view-title")).toContainText("(yoyodyne-ifd.436.1)");
+      await expect(step.locator(".waiting-item")).toContainText("Status: ");
+
+      // No passage is named by its address, and it never carries the example heading.
+      expect(await page.locator("#reader").innerText()).not.toMatch(/[a-z0-9-]+\/\d+\b/);
+      await expect(area.locator(".example-heading")).toHaveCount(0);
+      await expect(area).not.toContainText(exampleHeading);
+      await expect(page.locator("#side .example-heading:visible")).toHaveCount(0);
+      expect(await contrast(area.locator(".view-title").first()), "entry text contrast").toBeGreaterThanOrEqual(7);
+      expect(await contrast(area.locator(".view-line").first()), "secondary text contrast").toBeGreaterThanOrEqual(4.5);
+      if (size.width < 900) {
+        await expect(page.locator("#document")).toBeHidden();
+      }
+
+      // A passage of this document opens in place, selected and focused.
+      await area.getByRole("link", { name: /at the start of “17\. The tree page”/ }).click();
+      await expect(page.locator("#side")).toBeHidden();
+      const passage = page.locator("p.passage", { hasText: "Every branch opens and closes" });
+      await expect(passage).toHaveAttribute("data-selected", "true");
+      await expect(passage).toBeFocused();
+      await expect(passage).toBeInViewport();
+
+      // Nothing was asked of anywhere but the dashboard, and no act was sent.
+      const origin = new URL(page.url()).origin;
+      expect(sent.filter((url) => new URL(url).origin !== origin)).toEqual([]);
+      expect(sent.filter((url) => new URL(url).pathname.indexOf("/api/acts/") >= 0)).toEqual([]);
+
+      // A passage of another document opens on that document's page.
+      await page.getByRole("button", { name: "What waits on you: 5" }).click();
+      await goals.click();
+      await expect(page).toHaveURL(/\/documents\/sample-goals#goals\/1$/);
+      await expect(page.locator("#page")).toHaveAttribute("data-state", "ready");
+      await expect(page.locator("li.passage[data-selected=true]")).toContainText("A neighbour can borrow a tool for a week");
+    });
+
+    test("a decision on the list is approved, declined or asked about through the decide act, and a refusal is said", async ({ page }) => {
+      await openDocument(page, "documents-pass", "documents-waiting");
+      await page.getByRole("button", { name: "What waits on you: 5" }).click();
+      const area = page.locator("#waiting");
+      await expect(area).toHaveAttribute("data-state", "ready");
+
+      // Without a person's own token the dashboard refuses the act, and the
+      // list says so and keeps the decision.
+      const sample = area.locator(".view-entry", { hasText: "document-14.1" });
+      await sample.getByRole("button", { name: "Approve", exact: true }).click();
+      await expect(page.locator("#waiting-outcome")).toContainText("Refused, so nothing was done: ");
+      await expect(area.locator(".view-entry")).toHaveCount(5);
+
+      // With the act accepted, each posts what the main page posts.
+      const posted = [];
+      await page.route("**/api/acts/**", async (route) => {
+        const body = JSON.parse(route.request().postData());
+        posted.push({ path: new URL(route.request().url()).pathname, body, bearer: route.request().headers()["authorization"] || "" });
+        const decided = new URL(route.request().url()).pathname.endsWith("/decide");
+        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ decided, person: "mason", done: decided ? "it is recorded" : "the question is sent" }) });
+      });
+      await sample.getByRole("button", { name: "Approve", exact: true }).click();
+      await expect(page.locator("#waiting-outcome")).toHaveText("Done as mason: it is recorded");
+      expect(posted[0].path).toBe("/api/acts/decide");
+      expect(posted[0].body).toEqual({ kind: "document", agent: "product-manager", id: "document-14.1", verdict: "approve", conversation_id: "chat-5d1e0c7a2b9f4e6d8c3a1b0f9e8d7c6b", digest: "sha256:4c5d6e7f" });
+      expect(posted[0].bearer).toMatch(/^Bearer \S+/);
+      // The decision leaves the list once it is decided here.
+      await expect(area.locator(".view-entry")).toHaveCount(4);
+      await expect(area).not.toContainText("document-14.1");
+
+      const change = area.locator(".view-entry", { hasText: "proposed" }).first();
+      await change.getByRole("button", { name: "Decline", exact: true }).click();
+      await expect(change.getByLabel(/Why you decline it \(needed/)).toBeFocused();
+      await change.getByLabel(/Why you decline it/).fill("The brief already says who may borrow.");
+      await change.getByRole("button", { name: "Decline it" }).click();
+      await expect(page.locator("#waiting-outcome")).toHaveText("Done as mason: it is recorded");
+      expect(posted[1].body).toEqual({ kind: "amendment", agent: "", id: "amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d", verdict: "decline", reason: "The brief already says who may borrow." });
+
+      const goals = area.locator(".view-entry", { hasText: "document-12.1" });
+      await goals.getByRole("button", { name: "Ask about it first" }).click();
+      await goals.getByLabel(/Your question/).fill("Why a day ahead?");
+      await goals.getByRole("button", { name: "Send the question" }).click();
+      await expect(page.locator("#waiting-outcome")).toHaveText("Asked as mason: the question is sent");
+      expect(posted[2]).toEqual({ path: "/api/acts/ask", body: { kind: "document", agent: "product-manager", id: "document-12.1", question: "Why a day ahead?" }, bearer: posted[0].bearer });
+      // Asking decides nothing, so the decision stays.
+      await expect(area.locator(".view-entry", { hasText: "document-12.1" })).toHaveCount(1);
+    });
+
+    test("what waits on you opens and closes by keyboard, and says in words when nothing waits or it could not be read", async ({ page }) => {
+      await openDocument(page, "documents-pass", "documents-waiting");
+      const open = page.getByRole("button", { name: "What waits on you: 5" });
+      await open.focus();
+      await page.keyboard.press("Enter");
+      await expect(page.locator("#side-close")).toBeFocused();
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Escape");
+      await expect(page.locator("#side")).toBeHidden();
+      await expect(open).toBeFocused();
+
+      // Opened with a passage selected, the list quotes it at its top, and
+      // closing goes back to it.
+      const passage = page.locator("p.passage", { hasText: "Every branch opens and closes" });
+      await passage.click();
+      await open.click();
+      await expect(page.locator("#side-quote")).toContainText("Every branch opens and closes with a caret.");
+      await expect(page.locator("#side-quote")).toBeInViewport();
+      if (size.width < 900) {
+        await expect(page.locator("#document")).toBeHidden();
+      }
+      await page.keyboard.press("Escape");
+      await expect(passage).toBeFocused();
+      await expect(passage).toHaveAttribute("data-selected", "true");
+
+      await openDocument(page, "documents-pass", "documents");
+      await page.getByRole("button", { name: "What waits on you: nothing" }).click();
+      await expect(page.locator("#waiting")).toHaveAttribute("data-state", "empty");
+      await expect(page.locator("#waiting-says")).toHaveText("Nothing waits on you.");
+      await expect(page.locator("#waiting")).not.toContainText(exampleHeading);
+
+      await openDocument(page, "documents-pass", "documents-unreadable");
+      await page.getByRole("button", { name: "What waits on you: could not be read" }).click();
+      await expect(page.locator("#waiting")).toHaveAttribute("data-state", "error");
+      await expect(page.locator("#waiting-says")).toContainText("What waits on you could not be read: the operator's pause could not be read");
+      await expect(page.locator("#waiting")).not.toContainText(exampleHeading);
+
+      // With only the decisions unreadable, the list is read and a decision
+      // on it says it is decided from the main page.
+      await openDocument(page, "documents-pass", "documents-decisions-unreadable");
+      await page.locator("#open-waiting").click();
+      await expect(page.locator("#waiting")).toHaveAttribute("data-state", "ready");
+      await expect(page.locator("#waiting-says")).toContainText("Your decisions were not fully read: the proposed changes could not be read");
+      await expect(page.locator("#waiting")).toContainText("It is a decision, but the decisions could not be read, so it is decided from the main page.");
     });
 
     test("every area drawn from the example file carries its heading", async ({ page }) => {

@@ -77,6 +77,15 @@ var scenarios = map[string]scenario{
 	// documents is the quiet dashboard with a document tree on its Design
 	// Documents page, and the documents its lines link to under documents/.
 	"documents": {standing: "standing-quiet", throughput: "throughput-quiet", spend: "spend-quiet", documents: "documents-tree"},
+	// documents-waiting is the documents scenario with things waiting on the
+	// operator, for the list on one document's page: two documents each
+	// replacing a section, a proposed change to a whole document, a step only
+	// a person can take, a directive, and a role's proposed change the list
+	// leaves out. documents-unreadable is the same with the line unreadable,
+	// and documents-decisions-unreadable with only the decisions unreadable.
+	"documents-waiting":              {standing: "standing-documents-waiting", throughput: "throughput-quiet", spend: "spend-quiet", documents: "documents-tree"},
+	"documents-unreadable":           {standing: "standing-unreadable", throughput: "throughput-quiet", spend: "spend-quiet", documents: "documents-tree"},
+	"documents-decisions-unreadable": {standing: "standing-decisions-unreadable", throughput: "throughput-quiet", spend: "spend-quiet", documents: "documents-tree"},
 	// epics is the quiet dashboard in epic mode with three open epics as
 	// cards: one with work running, one with everything done and a long
 	// history, and one waiting on the operator; goal is the quiet dashboard

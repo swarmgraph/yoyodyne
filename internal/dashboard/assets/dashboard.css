@@ -2201,6 +2201,39 @@ span.tree-caret {
   margin: 0.5rem 0 1rem;
 }
 
+/* The list of what waits on the owner, drawn from real records: a solid
+   rule round it, so it is never taken for an example. */
+.waiting-area {
+  border: 2px solid var(--rule);
+  border-radius: var(--radius);
+  padding: 0.6rem 0.8rem;
+  margin: 0.5rem 0 1rem;
+}
+
+.waiting-decide button,
+.waiting-form button {
+  margin: 0.25rem 0.5rem 0.25rem 0;
+}
+
+.waiting-form label {
+  display: block;
+  margin: 0.4rem 0 0.2rem;
+}
+
+.waiting-form textarea {
+  width: 100%;
+}
+
+.waiting-item {
+  border-left: 3px solid var(--rule-strong);
+  padding-left: 0.6rem;
+  margin: 0.3rem 0;
+}
+
+.waiting-item-text {
+  white-space: pre-line;
+}
+
 .example-heading {
   color: var(--held);
   font-size: 1rem;

@@ -281,18 +281,36 @@ func TestThePageForOneDocumentLoadsNothingFromAnywhereElse(t *testing.T) {
 			t.Fatalf("document.js carries %q", forbidden)
 		}
 	}
-	// It reads the one document, the tree it sits in, and the search of every
-	// document's text, from this origin, and nothing else: no act address, since the areas drawn from the example
+	// It reads the one document, the tree it sits in, the search of every
+	// document's text, the standing that lists what waits on the owner, and a
+	// work item that list names, from this origin, and posts the owner's acts
+	// from that list and from nowhere else: the areas drawn from the example
 	// file send nothing (docs/designs/document-tree-as-the-specification.md,
-	// section 8).
+	// sections 7 and 8).
 	for _, fetched := range regexp.MustCompile(`fetch\(([^,]*),`).FindAllStringSubmatch(script, -1) {
-		if read := strings.TrimSpace(fetched[1]); read != `root + "api/documents/" + encodeURIComponent(id)` && read != `root + "api/documents"` &&
-			read != `root + "api/document-search?words=" + encodeURIComponent(words)` {
-			t.Fatalf("document.js fetches %s, not this origin's reading of one document, of the tree, or of the search", fetched[1])
+		switch strings.TrimSpace(fetched[1]) {
+		case `root + "api/documents/" + encodeURIComponent(id)`, `root + "api/documents"`,
+			`root + "api/document-search?words=" + encodeURIComponent(words)`, `root + "api/standing"`,
+			`root + "api/items/" + encodeURIComponent(item)`, `root + "api/acts/" + act`:
+		default:
+			t.Fatalf("document.js fetches %s, not this origin's reading of one document, the tree, the search, the standing or a work item, or an act", fetched[1])
 		}
 	}
-	if strings.Contains(script, "api/acts") || strings.Contains(script, "sendBeacon") {
-		t.Fatal("document.js reaches for an act address; nothing on the page for one document acts yet")
+	if strings.Contains(script, "sendBeacon") {
+		t.Fatal("document.js sends a beacon; nothing on the page for one document does")
+	}
+	// The act addresses appear only in the list of what waits on the owner,
+	// the section that begins at its own heading and ends at the next one.
+	const waitingStart, nextArea = "// ---- what waits on the owner, from real records", "// ---- the impact, outcome, delivery and verification panels"
+	start, end := strings.Index(script, waitingStart), strings.Index(script, nextArea)
+	if start < 0 || end < start {
+		t.Fatal("document.js has no section for the list of what waits on the owner before the panels drawn from the example file")
+	}
+	if outside := script[:start] + script[end:]; strings.Contains(outside, "api/acts") || strings.Contains(outside, "sendAct(") {
+		t.Fatal("document.js reaches for an act address outside the list of what waits on the owner")
+	}
+	if !strings.Contains(script[start:end], `sendAct("decide"`) || !strings.Contains(script[start:end], `sendAct("ask"`) {
+		t.Fatal("the list of what waits on the owner does not carry the decide act's approve, decline and ask")
 	}
 	// The tree's counts are the read model's; the page shows them and counts
 	// nothing (docs/designs/documents-pass-what-is-shown.md).
