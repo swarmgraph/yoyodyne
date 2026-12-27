@@ -7,22 +7,22 @@ supports:
 covers:
     - internal/recovery
     - internal/orchestrator/forgewait.go
-checked_at: 0e48a86efd4aa044ccc1e26a0ac02d794543b0ec
+checked_at: 8452f1c5486b65689dd57c6ebf7df923eefda90f
 built: partly built
 parent: stopped-runs-design
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
-    at: 2026-12-25T22:11:15.298994Z
-    reason: 'Records the ruling yoyodyne-2n6m9 asks for: which endings of a forge or remote Git command are waited out, now that the shared description of how a command ended (yoyodyne-4ia) tells them apart, and the build piece that carries it. Killed, timed out, cancelled and unreadable endings are waited out as a dropped connection is, recognised by a typed value rather than by words; a command that could not start is not, and is held for the development manager.'
+    at: 2026-12-27T23:01:45.924871Z
+    reason: The section stated the typed reading of how a command ended as if built; the code reads text only, so it now says what is ruled, what is built today, and what waits for build piece 2.
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-25T22:11:15.298994Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7107, for document-7107.1 under the automatic approval policy
+    at: 2026-12-27T23:01:45.924871Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 129, for document-129.1 under the automatic approval policy
 ---
 # What is waited out, and the rerun of untouched tests
 
@@ -71,6 +71,8 @@ The pauses run 1, 1, 2, 3, 5, 8 seconds and so on, never more than thirty minute
 
 Ruled December 25, 2026 (yoyodyne-2n6m9), for the endings that the shared description of how a command ended tells apart (yoyodyne-4ia). It applies to the forge and remote boundary only: every `gh` command, and every Git command that speaks to the remote, such as a push, a fetch or a read of a remote branch. The tracker, local Git, the checks and the AI provider keep their own rules above.
 
+This is the rule the harness is to follow once build piece 2 is built. It is not built yet: today `internal/recovery` decides from the words a failure printed, by its closed lists of phrases, and nothing reads how the command ended by type. What today's code does with each ending is said below the table.
+
 | How the command ended | Waited out? | What happens |
 | --- | --- | --- |
 | Killed by a signal | Yes | As a connection that dropped partway: the recovery series inside the boundary's window of two hours, and at the merge step the wait in place with the lease given back. |
@@ -80,11 +82,13 @@ Ruled December 25, 2026 (yoyodyne-2n6m9), for the endings that the shared descri
 | Could not start | No | The run stops outside the work with its change kept and nothing charged, and is held for the development manager, naming the command and the error (yoyodyne-4ia, point 2). |
 | Exited with a code | As before | What it printed decides, by the closed lists of `internal/recovery`. |
 
-Why. In the first four nothing judged the work: no exit code means the forge's answer, if there was one, never reached the harness. Their usual causes are the machine sleeping, a connection that hung until the command's own limit ended it, and the harness's own processes being ended for a restart, and the operator's rule is that none of those ends a run. These four endings were already waited out before yoyodyne-4ia, because their record read `failed with exit code -1:` and that phrase is on the recoverable list for the tracker's sake; this ruling makes it deliberate rather than a side effect of wording. A command that could not start is about the machine, such as a missing `gh` binary or a sandbox that refused to start it, and waiting two hours does not change either; the development manager's decision on a stopped run, a re-run, is what moves it.
+What is built today. A killed, timed-out or unreadable command is waited out only because its record reads `failed with exit code -1:`, a phrase on the recoverable list for the tracker's sake, and a cancelled one because the record reads `failed with status cancelled`. A command that could not start has no ending of its own in the code: whether it is waited out depends on its words, so the "No" in the table is not yet true of it. Nothing else in the code waits out a forge or remote command beyond the closed list of transport failures: a connection reset or closed, a network or name lookup that is not there, a connection refused or timed out before anything read the request, and a gateway refusing in words.
+
+Why. In the first four nothing judged the work: no exit code means the forge's answer, if there was one, never reached the harness. Their usual causes are the machine sleeping, a connection that hung until the command's own limit ended it, and the harness's own processes being ended for a restart, and the operator's rule is that none of those ends a run. These four endings are waited out today by the accident of wording above; this ruling makes it deliberate. A command that could not start is about the machine, such as a missing `gh` binary or a sandbox that refused to start it, and waiting two hours does not change either; the development manager's decision on a stopped run, a re-run, is what moves it.
 
 These endings are recoverable but not unreachable. The request may have reached the forge before the command ended, so the rule above for a request that may have taken effect applies, and none of them takes the path for a forge that could not be reached at all, which asks a step again with nothing read first. Every step at this boundary already reads before it writes or is pinned to a commit: opening a pull request first finds the branch's existing one, closing one first reads its state, a push is a compare and swap, and a merge names the head commit. A new forge write added to these waits must be one of those two kinds.
 
-How they are recognised: by a typed value, never by the words. The shared description returns, on the error a forge or remote caller records, a value saying how the command ended that `internal/recovery` reads with `errors.As`. `recovery.Recoverable` answers yes for killed, timed out, unreadable and cancelled, and no for could not start, before it reads any text. The words are for people and may change without changing what is retried. Only the forge and remote callers carry this value on what they return: a check's or a provider's ending is never wrapped this way, so a check stopped by its time limit stays under the checks' own rule. The phrases `failed with status cancelled` and `exit code -1:` stay on the list until the tracker's client records its failures through the shared description too, because the tracker's killed commands are waited out on them today.
+How they are to be recognised, once built: by a typed value, never by the words. The shared description returns, on the error a forge or remote caller records, a value saying how the command ended that `internal/recovery` reads with `errors.As`. `recovery.Recoverable` answers yes for killed, timed out, unreadable and cancelled, and no for could not start, before it reads any text. The words are for people and may change without changing what is retried. Only the forge and remote callers carry this value on what they return: a check's or a provider's ending is never wrapped this way, so a check stopped by its time limit stays under the checks' own rule. The phrases `failed with status cancelled` and `exit code -1:` stay on the list until the tracker's client records its failures through the shared description too, because the tracker's killed commands are waited out on them today.
 
 ### What a retry may never do
 
