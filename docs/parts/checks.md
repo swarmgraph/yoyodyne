@@ -7,25 +7,21 @@ supports:
 covers:
     - internal/checks
     - internal/maincheck
-    - internal/config/cichecks.go
-    - internal/publish/cichecks.go
-    - internal/orchestrator/cichecks.go
-    - internal/orchestrator/ciconflict.go
-checked_at: f6274c70214dbcaf0d79aa803a75a43676b02a09
+checked_at: 1acbd3a0c34543062604f35193dd89f4197c7311
 parent: overview
 status: active
-revision: 7
+revision: 8
 changed:
     action: amended
     by: architect
-    at: 2026-12-19T08:40:19.170823Z
-    reason: Rule 1 said the Go build cache is pointed inside the repository being checked; the code at main f6274c70 (internal/checks/runner.go lines 251 to 261) points every check at the one shared cache under the state folder and names the check's run in its environment. Reported by the reviewer in report-189042b889a7259cfe4eff4389c4f789. Only rule 1's third sentence changes, and it is shorter, so the part stays under its size limit. Answers the shared build cache item (yoyodyne-ifd.435.92).
+    at: 2026-12-27T22:02:30.094471Z
+    reason: Finishes the December 21 split. Rules 17 to 23 moved to the child part checks on the forge, which said this part's next revision would drop them. This revision drops those rules, the four checks-on-CI files from covers, and the lines about the wait from the other sections, and links down to the child. A revision that only added the link was refused for being 61 bytes over the part size limit. Every other line is unchanged. Part of adding the missing links from parent documents to their children (yoyodyne-kdknb).
 approved:
     policy: approvals.designs
-    revision: 7
+    revision: 8
     by: harness
-    at: 2026-12-19T08:40:19.170823Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6426, for document-6426.1 under the automatic approval policy
+    at: 2026-12-27T22:02:30.094471Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7381, for document-7381.1 under the automatic approval policy
 ---
 # Checks: how the project's declared checks are run, and the run on the main branch
 
@@ -42,7 +38,7 @@ It does six things:
 - Reads what a failing check printed, for the names of its failing tests, where the project declares how its checks name them.
 - Runs the checks the project lists for the main branch on the head of that branch, on a schedule, and reports what it finds.
 - Where the project names `main_forge_checks`, reads the forge's result for those checks on the head of the branch every ten minutes instead of running them here, and keeps it in the same record, marked as from the forge ([the checks design](../designs/checks-design.md)). The branch's standing is worked out for each source separately, and `yoyo status` shows a line for each source in use.
-- Where the project turns on `execution.ci_checks`, runs only a short local check before review, pushes the commit, and waits for the forge's required checks on it instead of running the full checks here ([the checks design](../designs/checks-design.md)).
+- Where the project turns on `execution.ci_checks`, runs the short local check a developer run gives before review. The wait for the forge's required checks that follows is described in [checks on the forge](checks-on-the-forge.md).
 
 ## Rules that must hold
 
@@ -65,15 +61,7 @@ It does six things:
 
 Rules 10 to 16 cover only the checks listed under `main_checks`, which run on this machine. The forge reading of the checks under `main_forge_checks` follows [the checks design](../designs/checks-design.md) and differs on purpose: its 10-minute schedule is held in code, a failure the forge reports is never run a second time, and it never holds back a move onto a new build. Both write to one record, each source's results kept apart.
 
-Rules 17 to 23 cover a developer run's checks with `execution.ci_checks` turned on.
-
-17. The run takes this flow only when the switch is on, a forge is wired, and the run is a developer's change before review. It runs the short local check, pushes the exact commit, opens or updates its draft pull request, records the wait on the run, and gives its developer slot back. A later process reads the forge for that commit from the record and carries on; it never pushes a different commit or starts the wait again.
-18. Review starts only once every required check has passed on exactly the pushed commit. A result for an earlier commit is never carried forward. A passing result is recorded with a digest of the forge's workflow files at that commit, so a change to them withdraws it.
-19. Where the wait ends any other way, because a required check was cancelled or skipped, never started within the wait limit (60 minutes unless configured), the forge cannot be read, or the switch was turned off, the run runs the full declared checks here over the same commit and goes on from their result. None of that spends a repair round.
-20. A required check that failed on the forge is a failed check, not an outage. It goes back to the developer with the failing checks, the failing tests and the end of each check's output (the last 200 lines, at most 16 KiB), secrets and terminal control characters removed, and spends one repair round. A failed check whose log cannot be read still goes back, saying why, and is never a reason to run the full checks here.
-21. After the full checks ran here instead, the forge is read again for the same commit once they pass and once more before an approved change is promoted. An answer found then is recorded on the run, and a failure from the forge counts even though the checks here passed.
-22. Every look at a waiting run first asks the forge whether the pull request conflicts with its target, because GitHub starts no checks on one it cannot merge. A conflict ends the wait before anything the checks say: the run brings the target in and replays its change. A clean replay is checked by the short local check, pushed, and waited on at its new head. One that does not replay goes to the same run's developer as its next conflict attempt, from the same allowance used when the merge queue hands a conflict back. Neither spends a repair round or a review round, and neither the full checks nor a review runs on the conflicting head.
-23. The setting chooses where checks run and grants nothing. It is refused when read if it names checks the project does not declare, and refused once turned on if the project's forge adapter lacks a capability the flow needs. The adapter's list of capabilities is written by hand and each one is tested against a fake forge command beside the adapter, so a capability cannot be claimed in the configuration and missing in the adapter.
+The rules for a developer run's checks with `execution.ci_checks` turned on were rules 17 to 23 here until December 21, 2026. They are now in [checks on the forge](checks-on-the-forge.md), with their wording unchanged.
 
 ## What it connects to
 
@@ -83,25 +71,23 @@ Rules 17 to 23 cover a developer run's checks with `execution.ci_checks` turned 
 - The report pile, which receives the main branch run's warnings and critical reports.
 - The supervisor, which runs the main branch run as one of the things it keeps going, and asks it whether a run is under way before moving onto a new build.
 - Git, through which the main branch run reads, fetches and checks out the head of the branch, and from which the forge reading takes the head commit's time.
-- The forge adapter (`internal/publish`), through which the forge reading asks for the named checks on one commit, reads a failing check's output, and asks once for a rerun of a check that judged nothing; and through which the wait pushes the run's branch, keeps its draft pull request, reads the required checks and workflow digest, and asks whether the request conflicts.
-- The run record (`internal/runstate`), which holds the wait, how it ended, and any later answer from the forge.
-- The other documents filed under this part: [the checks design](../designs/checks-design.md), which states every decision about checks that still applies, [one owner for each guarantee](../designs/one-owner-for-each-guarantee.md), and the guides [running the checks](../guides/developing-yoyo/running-the-checks.md), [what the checks hold](../guides/developing-yoyo/what-the-checks-hold.md), [not an authority check](../guides/developing-yoyo/not-authority-checks.md) and [the authority inventory](../guides/developing-yoyo/authority-inventory.md).
+- The forge adapter (`internal/publish`), through which the forge reading asks for the named checks on one commit, reads a failing check's output, and asks once for a rerun of a check that judged nothing.
+- The other documents filed under this part: [the checks design](../designs/checks-design.md), which states every decision about checks that still applies, [one owner for each guarantee](../designs/one-owner-for-each-guarantee.md), [checks on the forge](checks-on-the-forge.md), the part on a developer run waiting for the forge's required checks, and the guides [running the checks](../guides/developing-yoyo/running-the-checks.md), [what the checks hold](../guides/developing-yoyo/what-the-checks-hold.md), [not an authority check](../guides/developing-yoyo/not-authority-checks.md) and [the authority inventory](../guides/developing-yoyo/authority-inventory.md).
 
 ## Where its code is
 
-The runner, and how the changed Go packages are worked out, are in `internal/checks`. The main branch run and the keeping of its failing test output are in `internal/maincheck`; the forge reading is `forge.go` there. The checks-on-CI setting and its refusals are `internal/config/cichecks.go`; what the flow asks of GitHub is `internal/publish/cichecks.go`; the wait is `internal/orchestrator/cichecks.go`, and a conflict during it is `internal/orchestrator/ciconflict.go`. Rules 17 to 23 were written from those four files' comments and function lists at main e2734190, not from their function bodies. Every file has a test file beside it, apart from the file holding the checks folder's time limits.
+The runner, and how the changed Go packages are worked out, are in `internal/checks`. The main branch run and the keeping of its failing test output are in `internal/maincheck`; the forge reading is `forge.go` there. The four files for checks on CI are described in [checks on the forge](checks-on-the-forge.md). Every file has a test file beside it, apart from the file holding the checks folder's time limits.
 
 The checks folder also holds code this description does not yet cover: the restrictions a developer session's checks run under and the macOS sandbox profile; checking a run's environment; installing; how a check's own limit is scaled for load; the record of heavy check places and its measurements; how failing test names are read; the paths a change touches; the one rerun given to a failure confined to tests the change did not touch; the convention a check uses to say it could not run; how the provider programs are hidden; how a check is started at a lower priority; and running a live check (`livecheck.go`). A developer changing any of those reads the code first, and adds what it does here in the same change.
 
 ## How to test it
 
-Run the project's Go tests for the checks and main branch check folders, and for the four checks-on-CI files. A change to how limits are worked out needs a test where the list's limit, the check's own limit and the caller's deadline each turn out to be the smallest. A change to the main branch run needs a test of a restart between two runs. A change to the wait needs a test where a second process picks the wait up from the record.
+Run the project's Go tests for the checks and main branch check folders. A change to how limits are worked out needs a test where the list's limit, the check's own limit and the caller's deadline each turn out to be the smallest. A change to the main branch run needs a test of a restart between two runs.
 
 ## Known traps
 
 - **Two sources write one record.** The run here and the forge reading each run off the supervisor's goroutine and both save to the record of checks on main, so the save is made one at a time inside the check of main. Read the standing with the source you mean: `runstate.ReadMainCheckStanding` takes it, and a forge pass never covers a failure here or the other way round. The record keeps its bound of runs for each source, so frequent forge readings never push this machine's last passing run out. It is ordered by when each run started, and a forge result starts when its earliest check did, so the standing never lets a run that could not run stand as the latest over a result for its own commit. To tell a repeat of the same trouble from a new one, read the latest stored run (`runstate.LatestMainCheckRun`), not the standing.
 - **The forge reading's waiting is not written down.** Its wait limit is counted from the head commit's own commit time, and only which checks were asked to rerun is held in memory. A commit is settled once it has a forge result that passed or failed, or a could not run recorded after the wait limit; one recorded earlier, for a forge that could not be read, is tried again at the next look.
-- **The checks-on-CI wait is written down, unlike the forge reading of main.** Anything that decides the wait reads the run record, never memory, or a restart would push again or wait twice.
 - **Elapsed time alone does not say which limit stopped a check.** Keep the fields that record the limit given, whose limit it was, and whether the list or the caller stopped the check. They are how a slow suite is diagnosed before it starts failing work that was passing.
 - **Waiting for a heavy check place must stay outside the time a check is given.** The wait happens before any limit is worked out. Moving it after would count the machine's queue against the change.
 - **Working out the changed packages is built in for Go.** It reads the tree and the import lines instead of running the Go command, because a full package listing would cost more than narrowing saves on a small change. It adds the packages that import a changed one, directly or through others, reading every Go file whatever its build constraints. Test files count only for their own package.

@@ -7,22 +7,22 @@ supports:
 covers:
     - internal/followup
     - internal/orchestrator/followups.go
-checked_at: 71b7117672e904667b94bb83747f99545fb66025
+checked_at: a3d18522a7f50f9e3e8e1c5697e854411802f47e
 built: partly built
 parent: stopped-runs
 status: active
-revision: 13
+revision: 14
 changed:
     action: amended
     by: architect
-    at: 2026-12-15T17:34:14.685448Z
-    reason: Merging the stopped run designs (yoyodyne-lssw.3) retires the stopped run recovery design. Its last remaining link on main is in this section, so that design is now named in plain text as merged into the stopped runs design, which is linked instead. Nothing else in the section changes; checked against main 71b71176.
+    at: 2026-12-27T22:24:32.954126Z
+    reason: 'yoyodyne-kdknb: the design on work finished in a role''s own conversation names this design as its parent, and this design did not link to it. This adds one line to the section; every other line is unchanged. Checked against main a3d18522.'
 approved:
     policy: approvals.designs
-    revision: 13
+    revision: 14
     by: harness
-    at: 2026-12-15T17:34:14.685448Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6128, for document-6128.1 under the automatic approval policy
+    at: 2026-12-27T22:24:32.954126Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7389, for document-7389.1 under the automatic approval policy
 ---
 # Follow-ups: every wait has an owner, a check the harness runs, and two deadlines
 
@@ -213,6 +213,7 @@ Deadlines for these are counted from that start, not from when each wait began, 
 - **[Fewer lifecycle states](fewer-lifecycle-states.md)** orders how the brake, the hold for an environment cause, the endpoint pause, the unresolved hold, the readiness check's hold and the waits that release a developer slot fold into this store. This revision is the change it asked of this design.
 - **The hold on new work being decided again on every development manager pass** (yoyodyne-ifd.432.25.8) is replaced by the brake's follow-up, which is on her list on every pass until it ends. That folding is build piece 1 of fewer lifecycle states.
 - **Working alongside other contributors**: the store is kept on each harness's machine. A follow-up is seen only on the machine that recorded it, even where it is about a shared item. Carrying follow-ups between machines is left for that design to settle.
+- **[Work a role finishes in its own conversation](finished-conversation-work.md)** is filed under this design: it says how such work reaches the Lead Product Manager to close, as a follow-up.
 
 ## What is enforced in code, and what is not an invariant
 

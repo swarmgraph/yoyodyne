@@ -12,22 +12,22 @@ covers:
     - internal/cli/partask.go
     - internal/cli/partask_test.go
     - internal/cli/directorchanges.go
-checked_at: 44e51e938008f1d10c96cd8f72191b995244cb8e
+checked_at: a3d18522a7f50f9e3e8e1c5697e854411802f47e
 built: built
 parent: overview
 status: active
-revision: 5
+revision: 6
 changed:
     action: amended
     by: architect
-    at: 2026-12-23T17:32:28.276934Z
-    reason: 'Approved amendment d4dd673b, and the development manager''s reading of the AI director piece (yoyodyne-j754q): rule 8 said nothing in this part asks an AI provider anything, which stops being true once the AI director''s turns exist, whether the watch starts them on events or yoyo director chat starts them for a message. Rule 8 now says what must still hold: no watch reading or reading command asks a provider anything or waits on a turn, so a lapsed login is still reported. It is true of main now too, so it is not held. Rule 2 has one sentence shortened, with the same meaning, to stay within the part''s size limit. Rules 1 and 3 to 7 and 9 to 11 are unchanged.'
+    at: 2026-12-27T22:11:23.259245Z
+    reason: The part on the director's changes across products and the guide to setting up the director both name this part as their parent, but its list linked to neither (checked at a3d18522). The first attempt was refused for size, so this one also makes the section's existing lines shorter, keeping their meaning, to make room for the two links. Rules and the list of code it covers are unchanged.
 approved:
     policy: approvals.designs
-    revision: 5
+    revision: 6
     by: harness
-    at: 2026-12-23T17:32:28.276934Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6797, for document-6797.1 under the automatic approval policy
+    at: 2026-12-27T22:11:23.259245Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7388, for document-7388.1 under the automatic approval policy
 ---
 Part of: overview
 
@@ -64,11 +64,13 @@ The director's own files sit in `director/` at the top of the machine home: `con
 
 ## What it connects to
 
-- The machine home and `yoyo project list --json`, which say which projects are on the machine and where each is bound.
-- Each factory's `yoyo status --json` and its read model, and its `yoyo document tree`, which every fact the director shows comes from; the ownership package's types decide who has to act on each entry.
-- Each factory's macOS launch agent, which names its binary and configuration.
-- The harness's process runner, which ends a factory command's whole process group when its time runs out, and the confined writer that writes `alerts.json`.
-- [The guide to reading every factory on this machine](../guides/reading-every-factory.md), which describes the director commands.
+- The machine home and `yoyo project list --json`: the projects on the machine and where each is bound.
+- Each factory's `yoyo status --json`, read model and `yoyo document tree`, the source of every fact shown; the ownership package says who acts on each entry.
+- Each factory's launch agent, naming its binary and configuration.
+- The process runner, which ends a timed-out factory command's process group, and the confined writer of `alerts.json`.
+- [Reading every factory](../guides/reading-every-factory.md): the director commands.
+- [Changes across products and the AI director](director-changes-and-ai.md).
+- [Setting up the director](../guides/setting-up-the-director.md).
 
 ## Where its code is
 
