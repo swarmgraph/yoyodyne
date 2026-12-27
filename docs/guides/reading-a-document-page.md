@@ -1,0 +1,112 @@
+---
+id: reading-a-document-page
+kind: guide
+title: "Reading a document's page: one document, its passages, and the panels beside them"
+covers:
+    - internal/dashboard/assets/document.js
+    - internal/dashboard/assets/document.html
+checked_at: 831c41119a5123369f2dbcf4ea2f8445877e239d
+built: built
+parent: dashboard
+status: active
+revision: 1
+changed:
+    action: created
+    by: architect
+    at: 2026-12-27T11:45:00Z
+    reason: "moved out of the guide on running the dashboard, which had a few hundred bytes left under its size limit; the paragraphs about one document's own page, from 'A document's name opens the dashboard's own page for that one document' through the paragraph on passages and the Example heading, are moved as they were, and the description of the impact, outcome, delivery and verification panels (yoyodyne-5hiji.2.2) and this opening paragraph are added."
+---
+# Reading a document's page: one document, its passages, and the panels beside them
+
+Part of: overview > dashboard
+
+This guide is for an owner reading one document on the dashboard, at `/documents/<id>`. It answers what the page shows above the text, how it links to the document's parent, how the formatted and raw views differ and which links lead where, how passages are selected and marked Agreed, and what the panels beside a selected passage show: what an edit would affect, what became of its edits, its delivery, and how it is checked. Starting the dashboard, its token, and the Design Documents page that links here are in [running the dashboard](running-the-dashboard.md).
+
+## The page for one document
+
+A document's name opens the dashboard's own page for that one document, at
+`/documents/<id>`, in a tab of its own; a click with Cmd, Ctrl or the middle
+button does the same, as your browser handles it. That page shows the document
+as the target branch holds it at the commit the Design Documents page was read
+at: its stage, where it stands against the code, what is unsettled in it, each
+problem with its place in the tree and who fixes it, then its text; the commit
+and the header are under *Technical details*. It reads the file from Git, never
+from your checkout, through `/api/documents/<id>`, and the tree from
+`/api/documents`, each needing the token; a new tab already has it. An id that
+names no document in the tree is answered as any path the dashboard does not
+serve.
+
+Under the document's heading, above the text in either view, a line names the
+document's parent: "Part of:" and the parent's title, linked to the parent's
+own page here, in the same tab, so you can climb the tree one document at a
+time to the overview. The overview says instead that it is the top of the
+document tree and has no parent. A document that records no parent says it is
+not placed in the tree yet, and one whose recorded parent is no document in the
+tree at that commit names the id it records and says there is no page to link
+to, rather than showing a link that leads nowhere.
+
+The text has two views, and a switch above it, **Formatted** and **Raw**,
+changes between them. Formatted, which the page opens on, shows the Markdown
+as headings, lists, tables, code and links; Raw shows the text exactly as
+written. The view you choose is kept in the page's address as `?view=raw`, so
+a reload or a copied link opens the same view, and an address with no view
+opens Formatted. In the formatted view, HTML written in a document, a script
+included, is shown as text and never run. A relative link to another document
+in the tree leads to that document's page here, keeping any `#heading` it
+names, and is an ordinary link, so a click with Cmd or Ctrl held, or a middle
+click, opens it in a tab of its own. A link to an `http` or `https` address
+opens in a new tab. A link to any other file in the repository, a link to a
+Markdown file that is not a document in the tree, and a `javascript:` link are
+shown as their words with no link, because the dashboard serves nothing else.
+Which paths are documents in the tree comes from `/api/documents/<id>`, whose
+answer lists every one by its path beside the text.
+
+Beside the text, or folded above it on a narrow window, is the tree, each
+branch saying how much is unsettled under it, with a search over its titles and
+this document's text. In the formatted view each paragraph and list entry is a
+passage: Tab reaches each, and a click or Enter selects one and shows its
+actions, Ask about this, Suggest an edit, What it connects to, and Copy link. A
+passage under a goals document's Goals, a part's Rules that must hold or a
+design's Decision, among others, is marked Agreed. Coming back returns you to
+the passage last read. Two buttons above the text open Changes, what changed
+since you last looked, and Conflicts, with passages not checked apart; each
+entry opens its passage in place. These, the thread, the editor and the graph
+are drawn from invented examples headed *Example, not from your records*, and
+what you do in them stays in this browser ([the
+design](../designs/document-tree-as-the-specification.md#7-the-document-page)).
+
+## The panels beside a selected passage
+
+Between What it connects to and Copy link, a selected passage's actions offer
+four more panels, each opened beside the text on a wide window and in place of
+it below 900 pixels wide, with the passage quoted at the top, and each closed
+by its Close button or by Escape, which puts you back on the passage:
+
+- **What an edit would affect**: the agreed passages, the work already admitted
+  and the running service a change to it would touch; the questions only you
+  answer before work starts, each saying which of the reasons in [section 3 of
+  the design](../designs/document-tree-as-the-specification.md#3-ruling-two-which-impacts-need-an-explicit-answer-from-the-owner)
+  makes it yours and what answering unblocks, with **Answer: go ahead** and
+  **Talk it through first**; who decides the rest; and what would follow once
+  it is built.
+- **What became of its edits**: each edit made to the passage with its one
+  outcome in words: satisfied, with evidence; covered by existing work; new
+  work; superseded; declined, with a reason; or wording only. An edit with no
+  outcome yet says it is open and who moves it next, with **Ask for news of
+  this edit**.
+- **Its delivery**: the epics, open work, landed changes and checks that carry
+  the passage out. Each epic names the revision of the passage that justified
+  it, and **Back to the passage and revision that justified it** returns you to
+  the passage.
+- **How it is checked**: the passage's state, which is never verified while any
+  part of it is not checked, and each piece of evidence with its state in
+  words, when it was checked and how long ago, and whether it checked a branch
+  or the running service. A skipped check, missing evidence, a possible
+  conflict a model suspected, and a description checked against the code each
+  say what they are and are never called verified. A skipped check offers
+  **Ask for this check to run again**.
+
+All four are drawn from invented examples headed *Example, not from your
+records*. An answer, a request for news, and a request for a check are kept in
+this browser only, and each panel says so where you take it; following an epic
+back sends nothing either.
