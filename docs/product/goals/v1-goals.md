@@ -6,18 +6,18 @@ supports:
     - brief
 parent: brief
 status: active
-revision: 11
+revision: 12
 changed:
     action: amended
     by: product-manager
-    at: 2026-12-27T03:20:34.251998Z
-    reason: 'Operator''s decision of Dec 26, 2026, relayed by his assistant, adopting the Lead Product Manager''s evaluation-c375f466281a6eb009795f60940fe586 of using the document tree as the product specification, in his words: "Yes, I agree. Make it a product goal." Adds one goal, [specification-tree], served by the epic Owners work from the document tree as the product specification (yoyodyne-k6p43), and one sentence in the opening saying why it was added. No other goal is reworded. This adds a goal, so it waits for the operator''s approval of this exact revision.'
-    intent: fundamental
+    at: 2026-12-27T03:35:19.85231Z
+    reason: 'yoyodyne-k6p43: intent: consistent. Corrects the count in the opening from ''Five are new'' to ''Six are new'', because the paragraph lists six goals added since the design and the list holds fourteen. No goal is added, removed or reworded, so the goals admit and refuse exactly the work they did before.'
+    intent: consistent
 approved:
-    revision: 11
-    by: operator
-    at: 2026-12-27T03:20:34.251998Z
-    reason: approved by the operator in conversation chat-3f86b1322e755e44234aa314dc09199b, turn 3079, for the document the product-manager wrote there (document-3079.1)
+    revision: 12
+    by: product-manager
+    at: 2026-12-27T03:35:19.85231Z
+    reason: yoyodyne-k6p43 - approved by the Lead Product Manager, who recorded this amendment as consistent with intent; a change consistent with the goals is hers to approve under the operator's ruling of 2026-09-26, so he was not asked
 ---
 # V1 goals
 
@@ -39,7 +39,7 @@ What v1 deliberately does not do is stated separately in
 Eight of these goals were agreed as part of the v1 design and stated in
 [the v1 harness design](../../designs/v1-harness-design.md) until they were moved here;
 their wording is unchanged from that document, and what has changed is that each
-now names its link upstream. Five are new. The goal on independent review was
+now names its link upstream. Six are new. The goal on independent review was
 added when the brief was written and the backlog was checked against it, because
 the brief requires that nothing lands unreviewed by someone other than its
 author, and no v1 goal reached that. The goal on cost was added at the same
