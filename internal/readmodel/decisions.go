@@ -127,6 +127,12 @@ type OperatorDecision struct {
 	// Subject is what it is about: the document a change is proposed to, the
 	// document written, or the work proposed.
 	Subject string `json:"subject"`
+	// Document is the identifier of the document a proposed change or a
+	// waiting document is about, and Section, on a waiting document that
+	// replaces one section, that section's heading. The document page links an
+	// entry to its passage by them; a question to answer names neither.
+	Document string `json:"document,omitempty"`
+	Section  string `json:"section,omitempty"`
 	// Detail is the thing itself: the change proposed, the document's body, or
 	// the work's description. Why is the reason given for it.
 	Detail string `json:"detail"`
@@ -247,7 +253,8 @@ func documentDecision(document DocumentApproval) OperatorDecision {
 		Kind: DecisionDocument, ID: document.WriteID, Label: DecisionDocument.Label(),
 		Role: document.Owner, Agent: document.Agent, Owner: document.Owner, ConversationID: document.ConversationID,
 		Digest:  document.Digest,
-		Subject: subject, Detail: document.Body, Why: document.Reason,
+		Subject: subject, Document: document.Document, Section: document.Section,
+		Detail: document.Body, Why: document.Reason,
 		AskRole: document.Owner, AskAgent: document.Agent,
 		Says: document.Says(),
 	}
@@ -305,6 +312,7 @@ func amendmentDecision(proposal amendment.Proposal) OperatorDecision {
 		Role:               proposal.Role,
 		Owner:              proposal.Owner,
 		Subject:            proposal.Artifact,
+		Document:           proposal.Artifact,
 		Detail:             proposal.Change,
 		Why:                proposal.Why,
 		WorkItemID:         proposal.WorkItemID,

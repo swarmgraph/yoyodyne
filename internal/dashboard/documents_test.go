@@ -281,14 +281,16 @@ func TestThePageForOneDocumentLoadsNothingFromAnywhereElse(t *testing.T) {
 			t.Fatalf("document.js carries %q", forbidden)
 		}
 	}
-	// It reads the one document, the tree it sits in, and the search of every
-	// document's text, from this origin, and nothing else: no act address, since the areas drawn from the example
-	// file send nothing (docs/designs/document-tree-as-the-specification.md,
-	// section 8).
+	// It reads the one document, the tree it sits in, the search of every
+	// document's text, and the standing that lists what waits on the owner,
+	// from this origin, and nothing else: no act address, since the areas drawn
+	// from the example file send nothing and the list of what waits decides
+	// nothing (docs/designs/document-tree-as-the-specification.md, sections 7
+	// and 8).
 	for _, fetched := range regexp.MustCompile(`fetch\(([^,]*),`).FindAllStringSubmatch(script, -1) {
 		if read := strings.TrimSpace(fetched[1]); read != `root + "api/documents/" + encodeURIComponent(id)` && read != `root + "api/documents"` &&
-			read != `root + "api/document-search?words=" + encodeURIComponent(words)` {
-			t.Fatalf("document.js fetches %s, not this origin's reading of one document, of the tree, or of the search", fetched[1])
+			read != `root + "api/document-search?words=" + encodeURIComponent(words)` && read != `root + "api/standing"` {
+			t.Fatalf("document.js fetches %s, not this origin's reading of one document, of the tree, of the search, or of the standing", fetched[1])
 		}
 	}
 	if strings.Contains(script, "api/acts") || strings.Contains(script, "sendBeacon") {

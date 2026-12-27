@@ -56,6 +56,7 @@
         <p class="document-views" role="group" aria-label="What changed and what conflicts">
           <button type="button" id="open-changes">Changes since you last looked</button>
           <button type="button" id="open-conflicts">Conflicts</button>
+          <button type="button" id="open-waiting">What waits on you</button>
         </p>
         <p id="document-returned" class="reading-returned" hidden><span id="document-returned-words"></span> <button type="button" id="document-top">Back to the top</button></p>
         <details class="reading-details">
@@ -81,6 +82,11 @@
           <button type="button" id="side-close">Close, and go back to the passage</button>
         </div>
         <blockquote id="side-quote" class="side-quote"></blockquote>
+        <section id="waiting" class="waiting-area" data-state="loading" hidden>
+          <p id="waiting-says" class="note" role="status"></p>
+          <ol id="waiting-entries" class="view-entries"></ol>
+          <p class="note">Nothing is decided here. Each entry is decided from the <a id="waiting-main" href="../">dashboard's main page</a>, under Waiting on you.</p>
+        </section>
         <section id="thread" class="example-area" data-example="thread" hidden>
           <h3 class="example-heading">Example, not from your records</h3>
           <ol id="thread-messages" class="thread-messages"></ol>

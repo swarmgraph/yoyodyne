@@ -35,6 +35,14 @@
 // which is its heading and its place under it and is used only in links. The
 // passage last read is kept in this browser and returned to.
 //
+// One area is made from real records: the list of what waits on the owner,
+// opened from the button above the text. It is the standing's
+// operator_decisions, which is what the dashboard's decide act serves and
+// nothing else, so nothing that waits on a role is in it; each entry says in
+// words why it is the owner's and links to the passage it comes from, or says
+// it comes from none. It carries no example heading, and nothing is decided
+// from it.
+//
 // Nine areas are not made from real records yet: the thread beside a
 // passage, editing in place, what a passage connects to, the impact,
 // outcome, delivery and verification panels beside a selected passage, and
@@ -139,10 +147,46 @@
     });
   }
 
+  // readWaiting reads what waits on the owner from the standing, which the
+  // dashboard's decide act is checked against too (readmodel.OperatorDecision).
+  // A standing that cannot be read costs this list and nothing else, and says
+  // why.
+  var waiting = { state: "loading" };
+  var waitingToken = "";
+  function readWaiting(current) {
+    waitingToken = current;
+    return fetch(root + "api/standing", {
+      headers: { Accept: "application/json", Authorization: "Bearer " + current },
+      cache: "no-store"
+    }).then(function (response) {
+      return response.json().then(function (body) {
+        if (!response.ok) {
+          return { state: "error", problem: (body && body.error) || (response.status + " " + response.statusText) };
+        }
+        var decisions = body.operator_decisions || [];
+        if (decisions.length === 0 && body.operator_decisions_problem) {
+          return { state: "error", problem: body.operator_decisions_problem };
+        }
+        return { state: decisions.length === 0 ? "empty" : "ready", decisions: decisions, problem: body.operator_decisions_problem || "" };
+      }, function () {
+        return { state: "error", problem: response.status + " " + response.statusText + ", and the answer was not JSON" };
+      });
+    }).catch(function (error) {
+      return { state: "error", problem: error.message };
+    }).then(function (answer) {
+      waiting = answer;
+      drawWaitingButton();
+      if (!side.hidden && !document.getElementById("waiting").hidden) {
+        drawWaiting();
+      }
+    });
+  }
+
   function read(current) {
     switchToken.removeAttribute("hidden");
     show("loading");
     var trees = readTree(current);
+    readWaiting(current);
     fetch(root + "api/documents/" + encodeURIComponent(id), {
       headers: { Accept: "application/json", Authorization: "Bearer " + current },
       cache: "no-store"
@@ -403,9 +447,12 @@
       named.element.scrollIntoView({ block: "center" });
       return true;
     }
+    // A passage address naming no passage, such as the first passage of a
+    // section that opens with a heading, scrolls to its heading instead.
+    var underHeading = wantedAnchor.split("/")[0];
     var headings = formattedView.querySelectorAll("[data-anchor]");
     for (var i = 0; i < headings.length; i += 1) {
-      if (headings[i].getAttribute("data-anchor") === wantedAnchor) {
+      if (headings[i].getAttribute("data-anchor") === wantedAnchor || headings[i].getAttribute("data-anchor") === underHeading) {
         headings[i].scrollIntoView();
         return true;
       }
@@ -1073,6 +1120,7 @@
     graph: "What this passage connects to",
     changes: "Changes since you last looked",
     conflicts: "Conflicts, and passages not checked",
+    waiting: "What waits on you",
     impact: "What an edit to this passage would affect",
     outcome: "What became of the edits to this passage",
     delivery: "The delivery of this passage",
@@ -1083,6 +1131,7 @@
     graph: function () { centre = "start"; drawGraph(); },
     changes: function () { drawChanges(); },
     conflicts: function () { drawConflicts(); },
+    waiting: function () { drawWaiting(); readWaiting(waitingToken); },
     impact: function () { drawImpact(); },
     outcome: function () { drawOutcomes(); },
     delivery: function () { drawDelivery(); },
@@ -1321,6 +1370,133 @@
       list.appendChild(item);
     });
     into.appendChild(list);
+  }
+
+  // ---- what waits on the owner, from real records --------------------------
+
+  var openWaiting = document.getElementById("open-waiting");
+  openWaiting.addEventListener("click", function () { openPanel("waiting", openWaiting); });
+
+  // drawWaitingButton says on the button how many things wait, or that they
+  // could not be read, so the count is in words before the list is opened.
+  function drawWaitingButton() {
+    var says = { loading: "being read", error: "could not be read", empty: "nothing" };
+    openWaiting.textContent = "What waits on you: " + (waiting.state === "ready" ? String(waiting.decisions.length) : says[waiting.state]);
+  }
+
+  // headingAnchor is the anchor the formatted view gives a heading's words
+  // (anchor), so a link can name a section of another document's page.
+  function headingAnchor(words) {
+    return words.replace(/^#+\s*/, "").trim().toLowerCase()
+      .replace(/[^\p{L}\p{N}\s_-]/gu, "").replace(/\s/g, "-");
+  }
+
+  // treeLine is the Design Documents reading's tree entry for one document,
+  // or null where the tree holds none by that id.
+  function treeLine(wantedID) {
+    for (var i = 0; i < lines.length; i += 1) {
+      if (lines[i].id === wantedID) {
+        return lines[i];
+      }
+    }
+    return null;
+  }
+
+  // goToPassage follows a link to a passage of this same document: the panel
+  // closes and the passage opens where it stands, selected and focused.
+  function goToPassage(address) {
+    side.hidden = true;
+    reader.setAttribute("data-panel", "closed");
+    if (formattedView.hidden) {
+      setView("formatted", true);
+    }
+    window.history.replaceState(null, "", window.location.pathname + window.location.search + "#" + encodeURI(address));
+    toHeading();
+    if (selected && selected.address === address) {
+      selected.element.focus({ preventScroll: true });
+      passageNote.textContent = "Opened " + selected.name + ", which something waiting on you comes from.";
+    } else {
+      passageNote.textContent = "This document has no passage at the start of that section, so the page has gone to its heading.";
+    }
+  }
+
+  // whereFrom is the line saying which passage an entry comes from, with a
+  // link to it, or saying in words that it comes from none.
+  function whereFrom(decision) {
+    var line = document.createElement("p");
+    line.className = "view-line waiting-from";
+    if (decision.kind === "concern" || !decision.document) {
+      line.textContent = "It comes from no passage: it is a question asked in a conversation, about no document's text.";
+      line.setAttribute("data-from", "none");
+      return line;
+    }
+    var at = treeLine(decision.document);
+    if (!at) {
+      line.textContent = "It comes from no passage on this dashboard: it is about " + decision.document +
+        ", which is not a document in the tree as the Design Documents page read it, so there is no page to link to.";
+      line.setAttribute("data-from", "none");
+      return line;
+    }
+    var title = at.title || at.id;
+    var address = "";
+    if (decision.section) {
+      address = headingAnchor(decision.section) + "/1";
+      line.appendChild(document.createTextNode("It comes from the section “" + decision.section.replace(/^#+\s*/, "") +
+        "” of " + title + ", which it replaces. "));
+      line.setAttribute("data-from", "passage");
+    } else {
+      line.appendChild(document.createTextNode("It is about " + title + " as a whole and names no one passage in it, so it comes from no passage; the link opens the document. "));
+      line.setAttribute("data-from", "document");
+    }
+    var a = document.createElement("a");
+    a.setAttribute("href", pageAddress.under(root, at.address) + (address ? "#" + encodeURI(address) : ""));
+    a.textContent = address ? "Open the passage it comes from, at the start of “" + decision.section.replace(/^#+\s*/, "") + "” in " + title : "Open " + title;
+    if (at.id === id && address) {
+      a.addEventListener("click", function (event) {
+        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+          return;
+        }
+        event.preventDefault();
+        goToPassage(address);
+      });
+    }
+    line.appendChild(a);
+    return line;
+  }
+
+  // drawWaiting lists only what waits on the owner, each with what it is,
+  // why it is the owner's, and the passage it comes from, in one of the four
+  // states every list on the dashboard has, each said in words.
+  function drawWaiting() {
+    var area = document.getElementById("waiting");
+    var into = document.getElementById("waiting-entries");
+    clear(into);
+    area.setAttribute("data-state", waiting.state);
+    if (waiting.state === "loading") {
+      text("waiting-says", "Reading what waits on you…");
+      return;
+    }
+    if (waiting.state === "error") {
+      text("waiting-says", "What waits on you could not be read: " + waiting.problem + ". Closing this list and opening it again asks again; the main page's Waiting on you says the same.");
+      return;
+    }
+    if (waiting.state === "empty") {
+      text("waiting-says", "Nothing waits on you.");
+      return;
+    }
+    text("waiting-says", plural(waiting.decisions.length, "thing") + " waiting on you, and on nobody else." +
+      (waiting.problem ? " Not everything waiting on you could be read: " + waiting.problem + "." : ""));
+    waiting.decisions.forEach(function (decision) {
+      var item = document.createElement("li");
+      item.className = "view-entry";
+      item.appendChild(paragraph("view-when", "Waits on you: " + (decision.label || decision.kind)));
+      item.appendChild(paragraph("view-title", decision.says || decision.subject || decision.id));
+      var account = decision.account || {};
+      item.appendChild(paragraph("view-line", "Why it is yours: " +
+        (account.why_yours || "the record does not say why it is yours, only that the attention line names you as the one to move it.")));
+      item.appendChild(whereFrom(decision));
+      into.appendChild(item);
+    });
   }
 
   // ---- the impact, outcome, delivery and verification panels ---------------

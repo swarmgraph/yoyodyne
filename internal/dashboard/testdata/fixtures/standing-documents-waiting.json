@@ -1,0 +1,241 @@
+{
+  "observed_at": "2026-09-19T14:05:09Z",
+  "capacity_blocked": {
+    "runs": [],
+    "conversations": []
+  },
+  "running": [],
+  "working": [],
+  "not_startable": [],
+  "admitted": 0,
+  "awaiting_decision": 0,
+  "awaiting_carry_out": 0,
+  "needs_human": [
+    {
+      "kind": "amendment",
+      "id": "amendment-3f9a1c2e8b7d4f6a9c1e2b3d4f5a6b7c",
+      "mover": "architect",
+      "ownership": {
+        "owner": "architect",
+        "remedy": "decide the proposed change from its conversation",
+        "capability": "amendment action"
+      },
+      "work_item_id": "yoyodyne-ifd.210",
+      "amendment": {
+        "schema_version": 1,
+        "id": "amendment-3f9a1c2e8b7d4f6a9c1e2b3d4f5a6b7c",
+        "role": "developer",
+        "agent": "developer",
+        "run_id": "run-5c1e9b2d7a4f3e8c6b0d1f2a3c4e5b6d",
+        "work_item_id": "yoyodyne-ifd.210",
+        "product_id": "yoyodyne",
+        "repository_id": "yoyodyne",
+        "artifact": "sample-goals",
+        "kind": "design",
+        "owner": "architect",
+        "change": "The goals should say how long a tool may be kept.",
+        "why": "The invariant exists and the design does not cite it.",
+        "raised_at": "2026-09-19T11:20:00Z"
+      },
+      "what": "a change to sample-goals is proposed and undecided (amendment-3f9a1c2e8b7d4f6a9c1e2b3d4f5a6b7c)",
+      "whose": "the architect's \u2014 decided from its conversation with the amendment action, and the operator is told afterwards; nothing reaches the document until it is decided",
+      "label": "proposed document change"
+    }
+  ],
+  "reports": {
+    "collected": 0,
+    "unhandled": 0
+  },
+  "startable": 0,
+  "admitted_items": [],
+  "startable_items": [],
+  "operator_decisions": [
+    {
+      "kind": "document",
+      "id": "document-12.1",
+      "label": "document to approve",
+      "role": "product-manager",
+      "agent": "product-manager",
+      "owner": "product-manager",
+      "conversation_id": "chat-5d1e0c7a2b9f4e6d8c3a1b0f9e8d7c6b",
+      "digest": "sha256:0f1e2d3c",
+      "subject": "Sample goals",
+      "document": "sample-goals",
+      "section": "Goals",
+      "detail": "the revised goals",
+      "why": "a neighbour should be told a day before a tool is due",
+      "ask_role": "product-manager",
+      "ask_agent": "product-manager",
+      "says": "document document-12.1, a revision of sample-goals (\"Sample goals\") written by the Lead Product Manager, waits for your approval",
+      "account": {
+        "changes": "the Goals section of Sample goals is replaced",
+        "why": "the writer's reason",
+        "if_approved": "it is recorded as yours",
+        "if_declined": "it stays as it is",
+        "why_yours": "it changes what the goals admit: a reminder a day ahead is work the goals refused before, and only you decide what the goals admit"
+      }
+    },
+    {
+      "kind": "document",
+      "id": "document-14.1",
+      "label": "document to approve",
+      "role": "architect",
+      "agent": "architect",
+      "owner": "architect",
+      "conversation_id": "chat-8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c3d",
+      "digest": "sha256:4c5d6e7f",
+      "subject": "One pass over the whole document set",
+      "document": "documents-pass",
+      "section": "17. The tree page",
+      "detail": "the revised section",
+      "why": "the caret is the only way to open a branch",
+      "ask_role": "architect",
+      "ask_agent": "architect",
+      "says": "document document-14.1, a revision of documents-pass (\"One pass over the whole document set\") written by the architect, waits for your approval",
+      "account": {
+        "changes": "the section 17. The tree page is replaced",
+        "why": "the writer's reason",
+        "if_approved": "it is recorded as yours",
+        "if_declined": "it stays as it is",
+        "why_yours": "its approval setting asks for a person, and you are the only person who holds the grant to approve it"
+      }
+    },
+    {
+      "kind": "amendment",
+      "id": "amendment-3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b",
+      "label": "proposed document change",
+      "role": "developer",
+      "owner": "product-manager",
+      "subject": "brief",
+      "document": "brief",
+      "detail": "The brief should say who may borrow a tool.",
+      "why": "Nothing says whether a visitor may borrow.",
+      "raised_at": "2026-12-26T18:20:00Z",
+      "ask_role": "developer",
+      "ask_agent": "developer",
+      "decline_needs_reason": true,
+      "says": "the developer proposes a change to brief, decided under the Lead Product Manager's authority",
+      "account": {
+        "changes": "a change to brief: The brief should say who may borrow a tool.",
+        "why": "the writer's reason",
+        "if_approved": "it is recorded as yours",
+        "if_declined": "it stays as it is",
+        "why_yours": "it changes brief, which states what the product is for, and does not say it leaves what the goals admit and refuse unchanged, so only you decide it"
+      }
+    },
+    {
+      "kind": "amendment",
+      "id": "amendment-9f8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c",
+      "label": "proposed document change",
+      "role": "architect",
+      "owner": "product-manager",
+      "subject": "lending-rules",
+      "document": "lending-rules",
+      "detail": "Lending rules should name a late fee.",
+      "why": "Late returns have no consequence.",
+      "raised_at": "2026-12-26T19:05:00Z",
+      "ask_role": "architect",
+      "ask_agent": "architect",
+      "decline_needs_reason": true,
+      "says": "the architect proposes a change to lending-rules, decided under the Lead Product Manager's authority",
+      "account": {
+        "changes": "a change to lending-rules: Lending rules should name a late fee.",
+        "why": "the writer's reason",
+        "if_approved": "it is recorded as yours",
+        "if_declined": "it stays as it is",
+        "why_yours": "it would add a rule to what the product is for, which only you decide"
+      }
+    },
+    {
+      "kind": "concern",
+      "id": "c21.1",
+      "label": "question to answer",
+      "role": "product-manager",
+      "agent": "product-manager",
+      "conversation_id": "chat-5d1e0c7a2b9f4e6d8c3a1b0f9e8d7c6b",
+      "subject": "Lending to people outside the street",
+      "detail": "No goal says how far the lending reaches.\n\nIt asks: Should neighbours on other streets borrow?",
+      "why": "work it cannot place: it serves no goal it can find",
+      "ask_role": "product-manager",
+      "ask_agent": "product-manager",
+      "says": "concern c21.1, \"Lending to people outside the street\", raised by the Lead Product Manager, waits for your answer",
+      "account": {
+        "changes": "whether the Lead Product Manager goes on to propose lending beyond the street",
+        "why": "the writer's reason",
+        "if_approved": "it is recorded as yours",
+        "if_declined": "it stays as it is",
+        "why_yours": "whether the goals admit it is a change to what they admit, which only you decide"
+      },
+      "answer": "yoyo chat --message \"c21.1: <your answer>\""
+    }
+  ],
+  "problems": [
+    {
+      "cost": {
+        "money": "not recorded",
+        "runs": 0,
+        "stood_seconds": 9909,
+        "waiting": 0
+      },
+      "count": 1,
+      "entry": {
+        "amendment": {
+          "agent": "developer",
+          "artifact": "sample-goals",
+          "change": "The goals should say how long a tool may be kept.",
+          "id": "amendment-3f9a1c2e8b7d4f6a9c1e2b3d4f5a6b7c",
+          "kind": "design",
+          "owner": "architect",
+          "product_id": "yoyodyne",
+          "raised_at": "2026-09-19T11:20:00Z",
+          "repository_id": "yoyodyne",
+          "role": "developer",
+          "run_id": "run-5c1e9b2d7a4f3e8c6b0d1f2a3c4e5b6d",
+          "schema_version": 1,
+          "why": "The invariant exists and the design does not cite it.",
+          "work_item_id": "yoyodyne-ifd.210"
+        },
+        "id": "amendment-3f9a1c2e8b7d4f6a9c1e2b3d4f5a6b7c",
+        "kind": "amendment",
+        "label": "proposed document change",
+        "mover": "architect",
+        "ownership": {
+          "capability": "amendment action",
+          "owner": "architect",
+          "remedy": "decide the proposed change from its conversation"
+        },
+        "what": "a change to sample-goals is proposed and undecided (amendment-3f9a1c2e8b7d4f6a9c1e2b3d4f5a6b7c)",
+        "whose": "the architect's — decided from its conversation with the amendment action, and the operator is told afterwards; nothing reaches the document until it is decided",
+        "work_item_id": "yoyodyne-ifd.210"
+      },
+      "identity": "blocked:amendment:amendment-3f9a1c2e8b7d4f6a9c1e2b3d4f5a6b7c:yoyodyne-ifd.210",
+      "kind": "blocked",
+      "since": "2026-09-19T11:20:00Z",
+      "sources": [
+        "amendment-3f9a1c2e8b7d4f6a9c1e2b3d4f5a6b7c",
+        "yoyodyne-ifd.210"
+      ]
+    }
+  ],
+  "blocked_groups": [
+    {
+      "key": "yours",
+      "name": "Waiting on you",
+      "count": 0,
+      "counted": true,
+      "entries": []
+    },
+    {
+      "key": "architect",
+      "name": "Waiting on the architect",
+      "count": 1,
+      "counted": true,
+      "entries": [
+        {
+          "identity": "blocked:amendment:amendment-3f9a1c2e8b7d4f6a9c1e2b3d4f5a6b7c:yoyodyne-ifd.210"
+        }
+      ]
+    }
+  ],
+  "report_groups": []
+}

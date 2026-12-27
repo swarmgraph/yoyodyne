@@ -10,7 +10,9 @@
 // two pieces build, the impact, outcome, delivery and verification panels
 // among them, and to the two rules of section 8: every area drawn from the
 // example file carries the heading "Example, not from your records", and an
-// action taken in one sends nothing.
+// action taken in one sends nothing. The list of what waits on the owner is
+// drawn from real records, on the documents-waiting and documents-unreadable
+// samples, and is held to never carrying that heading.
 "use strict";
 
 const { test, expect } = require("@playwright/test");
@@ -33,8 +35,8 @@ const panels = [
 ];
 
 // openDocument opens one document's page and waits for its formatted text.
-async function openDocument(page, id) {
-  await openSample(page, "documents", "/documents/" + id);
+async function openDocument(page, id, sample) {
+  await openSample(page, sample || "documents", "/documents/" + id);
   await expect(page.locator("#page")).toHaveAttribute("data-state", "ready");
   await expect(page.locator("#page")).toHaveAttribute("data-formatted", "available");
 }
@@ -571,6 +573,107 @@ for (const size of sizes) {
       await expect(passage).toBeFocused();
       await expect(passage).toBeInViewport();
       await expect(page.locator("#passage-note")).toContainText("the passage whose revision 4 justified the epic; nothing was sent or recorded.");
+    });
+
+    test("what waits on you lists only the owner's, each with its reason in words and the passage it comes from", async ({ page }) => {
+      const sent = [];
+      page.on("request", (request) => sent.push(request.url()));
+      await openDocument(page, "documents-pass", "documents-waiting");
+      const open = page.getByRole("button", { name: "What waits on you: 5" });
+      await expect(open).toBeVisible();
+      await open.click();
+      const area = page.locator("#waiting");
+      await expect(area).toHaveAttribute("data-state", "ready");
+      await expect(page.locator("#side-heading")).toHaveText("What waits on you");
+      await expect(page.locator("#waiting-says")).toHaveText("5 things waiting on you, and on nobody else.");
+      const entries = area.locator(".view-entry");
+      await expect(entries).toHaveCount(5);
+      for (let i = 0; i < 5; i += 1) {
+        await expect(entries.nth(i).locator(".view-when")).toContainText("Waits on you: ");
+        await expect(entries.nth(i)).toContainText(/Why it is yours: \S/);
+      }
+      await expect(entries.nth(0)).toContainText("Why it is yours: it changes what the goals admit");
+      // A role's entry on the attention line is not on it.
+      await expect(page.locator("#reader")).not.toContainText("how long a tool may be kept");
+      // Where each comes from: a passage, a whole document, or no passage.
+      await expect(area.locator(".waiting-from[data-from=passage]")).toHaveCount(2);
+      await expect(area.locator(".waiting-from[data-from=document]")).toHaveCount(1);
+      await expect(area.locator(".waiting-from[data-from=none]")).toHaveCount(2);
+      for (const none of await area.locator(".waiting-from[data-from=none]").all()) {
+        await expect(none).toContainText("It comes from no passage");
+        await expect(none.locator("a")).toHaveCount(0);
+      }
+      await expect(area.locator(".waiting-from[data-from=document] a")).toHaveText("Open Product brief");
+      const goals = area.getByRole("link", { name: "Open the passage it comes from, at the start of “Goals” in Sample goals" });
+      expect(new URL(await goals.evaluate((a) => a.href)).pathname + new URL(await goals.evaluate((a) => a.href)).hash).toBe("/documents/sample-goals#goals/1");
+      // No passage is named by its address, and it never carries the example heading.
+      expect(await page.locator("#reader").innerText()).not.toMatch(/[a-z0-9-]+\/\d+\b/);
+      await expect(area.locator(".example-heading")).toHaveCount(0);
+      await expect(area).not.toContainText(exampleHeading);
+      await expect(page.locator("#side .example-heading:visible")).toHaveCount(0);
+      expect(await contrast(area.locator(".view-title").first()), "entry text contrast").toBeGreaterThanOrEqual(7);
+      expect(await contrast(area.locator(".view-line").first()), "secondary text contrast").toBeGreaterThanOrEqual(4.5);
+      if (size.width < 900) {
+        await expect(page.locator("#document")).toBeHidden();
+      }
+
+      // A passage of this document opens in place, selected and focused.
+      await area.getByRole("link", { name: /at the start of “17\. The tree page”/ }).click();
+      await expect(page.locator("#side")).toBeHidden();
+      const passage = page.locator("p.passage", { hasText: "Every branch opens and closes" });
+      await expect(passage).toHaveAttribute("data-selected", "true");
+      await expect(passage).toBeFocused();
+      await expect(passage).toBeInViewport();
+
+      // Nothing was asked of anywhere but the dashboard, and no act was sent.
+      const origin = new URL(page.url()).origin;
+      expect(sent.filter((url) => new URL(url).origin !== origin)).toEqual([]);
+      expect(sent.filter((url) => new URL(url).pathname.indexOf("/api/acts/") >= 0)).toEqual([]);
+
+      // A passage of another document opens on that document's page.
+      await page.getByRole("button", { name: "What waits on you: 5" }).click();
+      await goals.click();
+      await expect(page).toHaveURL(/\/documents\/sample-goals#goals\/1$/);
+      await expect(page.locator("#page")).toHaveAttribute("data-state", "ready");
+      await expect(page.locator("li.passage[data-selected=true]")).toContainText("A neighbour can borrow a tool for a week");
+    });
+
+    test("what waits on you opens and closes by keyboard, and says in words when nothing waits or it could not be read", async ({ page }) => {
+      await openDocument(page, "documents-pass", "documents-waiting");
+      const open = page.getByRole("button", { name: "What waits on you: 5" });
+      await open.focus();
+      await page.keyboard.press("Enter");
+      await expect(page.locator("#side-close")).toBeFocused();
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Escape");
+      await expect(page.locator("#side")).toBeHidden();
+      await expect(open).toBeFocused();
+
+      // Opened with a passage selected, the list quotes it at its top, and
+      // closing goes back to it.
+      const passage = page.locator("p.passage", { hasText: "Every branch opens and closes" });
+      await passage.click();
+      await open.click();
+      await expect(page.locator("#side-quote")).toContainText("Every branch opens and closes with a caret.");
+      await expect(page.locator("#side-quote")).toBeInViewport();
+      if (size.width < 900) {
+        await expect(page.locator("#document")).toBeHidden();
+      }
+      await page.keyboard.press("Escape");
+      await expect(passage).toBeFocused();
+      await expect(passage).toHaveAttribute("data-selected", "true");
+
+      await openDocument(page, "documents-pass", "documents");
+      await page.getByRole("button", { name: "What waits on you: nothing" }).click();
+      await expect(page.locator("#waiting")).toHaveAttribute("data-state", "empty");
+      await expect(page.locator("#waiting-says")).toHaveText("Nothing waits on you.");
+      await expect(page.locator("#waiting")).not.toContainText(exampleHeading);
+
+      await openDocument(page, "documents-pass", "documents-unreadable");
+      await page.getByRole("button", { name: "What waits on you: could not be read" }).click();
+      await expect(page.locator("#waiting")).toHaveAttribute("data-state", "error");
+      await expect(page.locator("#waiting-says")).toContainText("What waits on you could not be read: the proposed changes could not be read");
+      await expect(page.locator("#waiting")).not.toContainText(exampleHeading);
     });
 
     test("every area drawn from the example file carries its heading", async ({ page }) => {

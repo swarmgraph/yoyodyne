@@ -2201,6 +2201,15 @@ span.tree-caret {
   margin: 0.5rem 0 1rem;
 }
 
+/* The list of what waits on the owner, drawn from real records: a solid
+   rule round it, so it is never taken for an example. */
+.waiting-area {
+  border: 2px solid var(--rule);
+  border-radius: var(--radius);
+  padding: 0.6rem 0.8rem;
+  margin: 0.5rem 0 1rem;
+}
+
 .example-heading {
   color: var(--held);
   font-size: 1rem;
