@@ -2084,6 +2084,11 @@ span.tree-caret {
   margin: 0.5rem 0;
 }
 
+.search-quote {
+  margin: 0.1rem 0 0.4rem 0.9rem;
+  font-size: 0.9rem;
+}
+
 .reading {
   font-size: 1.125rem;
   line-height: 1.6;

@@ -48,14 +48,18 @@ type TreeDocument struct {
 	// HeldBelow is how many documents held until epic mode ends sit at this
 	// one and below it in the tree, as the page draws it (treeheld.go).
 	HeldBelow int `json:"held_below"`
-	// Problems are what is wrong with where this document sits in the tree,
-	// each in words with who fixes it (treeProblems); empty for most.
+	// Problems are what is wrong with where this document sits in the tree, as
+	// the tree check finds it, each in words with who fixes it (treeProblems);
+	// empty for most.
 	Problems []TreeProblem `json:"problems,omitempty"`
 	// UnsettledBelow is how much is unsettled at this document and below it in
 	// the tree, as the page for one document shows on each branch
 	// (countUnsettledBelow): a document due a review or an update counts one,
 	// and so does each of its problems.
 	UnsettledBelow int `json:"unsettled_below"`
+	// Stage is where the document stands on its way to the target branch, in
+	// words (stageTree).
+	Stage DocumentStage `json:"stage"`
 }
 
 // TreeProblem is one thing wrong with where a document sits in the tree, as
@@ -88,8 +92,11 @@ func inTree(document doccoverage.Document) bool {
 // readTree is every document in the tree, in the order given, with the
 // overview's id. Each size is read at head: from the reading copy in
 // copyFolder where there is one, and otherwise from Git. One that cannot be
-// read costs that line's size and nothing else.
-func readTree(ctx context.Context, git doccoverage.Git, documents []doccoverage.Document, head, copyFolder string) ([]TreeDocument, string) {
+// read costs that line's size and nothing else. The tree's problems on each
+// line are the tree check's (internal/doctree), run over the same texts, and
+// texts is each readable document's text below its header, by id, which search
+// looks through (SearchDocuments).
+func readTree(ctx context.Context, git doccoverage.Git, documents []doccoverage.Document, head, copyFolder string) ([]TreeDocument, string, map[string]string) {
 	parents := map[string]string{}
 	overview := ""
 	for _, document := range documents {
@@ -102,9 +109,8 @@ func readTree(ctx context.Context, git doccoverage.Git, documents []doccoverage.
 		}
 	}
 	tree := []TreeDocument{}
-	// links is each document's link targets, by id, for the rule that a parent
-	// links to each child; a document whose text could not be read has none.
-	links := map[string]map[string]bool{}
+	sources := []doctree.Source{}
+	texts := map[string]string{}
 	for _, document := range documents {
 		if !inTree(document) {
 			continue
@@ -116,64 +122,75 @@ func readTree(ctx context.Context, git doccoverage.Git, documents []doccoverage.
 			Level: level, Limit: doctree.Limit(level), Bytes: -1,
 			Address: DocumentAddress(document.ID),
 		}
+		source := doctree.Source{ID: document.ID, Kind: document.Kind, Path: document.Path,
+			Parent: document.Parent, Built: document.Built, Covers: document.Covers, Unread: true}
 		content, err := documentAt(ctx, git, head, copyFolder, document.Path)
 		if err == nil {
 			var body string
 			if body, err = artifact.DocumentBody(content); err == nil {
 				line.Bytes = len(strings.TrimSpace(body))
-				links[document.ID] = map[string]bool{}
-				for _, target := range doclink.LinkTargets(git.Directory, document.Path, body) {
-					links[document.ID][target] = true
-				}
+				source.Body, source.Unread = body, false
+				texts[document.ID] = body
 			}
 		}
 		if err != nil {
 			line.SizeProblem = err.Error()
 		}
 		tree = append(tree, line)
+		sources = append(sources, source)
 	}
-	treeProblems(tree, overview, links)
-	return tree, overview
+	report := doctree.Check(doctree.FromSources(git.Directory, sources), nil, doctree.History{})
+	treeProblems(tree, report)
+	return tree, overview, texts
 }
 
-// treeProblems says, on each line, the two problems with the tree the
-// document page shows (docs/designs/document-tree-as-the-specification.md,
-// section 7): a document with no parent in the tree, which the Lead Product
-// Manager places or retires, and a parent whose text has no link to a child
-// naming it, the tree check's rule that a parent links to each child
-// (doctree.RuleChildLink), which the parent's owner adds. It is said on both
-// documents. links is each document's link targets by id, read from the same
-// files the sizes are; a parent whose text could not be read is not said to
-// miss a link.
-func treeProblems(tree []TreeDocument, overview string, links map[string]map[string]bool) {
-	index := map[string]int{}
+// treeProblems says on each line, in words with who fixes each, the problems
+// the document page shows with where a document sits in the tree
+// (docs/designs/document-tree-as-the-specification.md, section 7), as the tree
+// check found them in report: a document with no parent, which the Lead
+// Product Manager places or retires; a parent the tree does not hold
+// (doctree.RuleParent), the same; and a parent that does not link to a child
+// naming it (doctree.RuleChildLink), said on both documents, which the
+// parent's owner fixes. The check's other rules are not about a document's
+// place and are not shown here.
+func treeProblems(tree []TreeDocument, report doctree.Report) {
+	byID, byPath := map[string]int{}, map[string]int{}
 	for i, line := range tree {
-		index[line.ID] = i
+		byID[line.ID] = i
+		byPath[line.Path] = i
 	}
 	placer := "The Lead Product Manager places it under a parent, or retires it."
-	for i, line := range tree {
-		if line.Parent == "" {
-			if line.ID != overview && line.Kind != string(artifact.KindOverview) {
-				tree[i].Problems = append(tree[i].Problems, TreeProblem{Says: "It records no parent, so it is not placed in the document tree.", FixedBy: placer})
-			}
-			continue
+	for _, id := range report.Unplaced {
+		if at, found := byID[id]; found {
+			tree[at].Problems = append(tree[at].Problems, TreeProblem{Says: "It records no parent, so it is not placed in the document tree.", FixedBy: placer})
 		}
-		at, found := index[line.Parent]
+	}
+	for _, finding := range report.Findings {
+		at, found := byPath[finding.Path]
 		if !found {
-			tree[i].Problems = append(tree[i].Problems, TreeProblem{Says: fmt.Sprintf("It records %s as its parent, and no document in the tree has that id.", line.Parent), FixedBy: placer})
 			continue
 		}
-		targets, read := links[line.Parent]
-		if !read || line.Parent == line.ID || targets[line.Path] {
-			continue
+		switch finding.Rule {
+		case doctree.RuleParent:
+			says := fmt.Sprintf("It records %s as its parent, and no document in the tree has that id.", tree[at].Parent)
+			if _, held := byID[tree[at].Parent]; held || tree[at].Parent == "" {
+				// The overview naming a parent: the check's own words say why.
+				says = "Where it sits breaks the tree's rule of one existing parent: " + finding.Detail + "."
+			}
+			tree[at].Problems = append(tree[at].Problems, TreeProblem{Says: says, FixedBy: placer})
+		case doctree.RuleChildLink:
+			child, found := byID[finding.Child]
+			if !found {
+				continue
+			}
+			parent := titleOf(tree[at])
+			tree[child].Problems = append(tree[child].Problems, TreeProblem{
+				Says:    fmt.Sprintf("Its parent, %s, does not link to it, so a reader of the parent cannot find it.", parent),
+				FixedBy: fmt.Sprintf("The owner of %s adds the link.", parent)})
+			tree[at].Problems = append(tree[at].Problems, TreeProblem{
+				Says:    fmt.Sprintf("It does not link to its child %s.", titleOf(tree[child])),
+				FixedBy: "This document's owner adds the link."})
 		}
-		parent := titleOf(tree[at])
-		tree[i].Problems = append(tree[i].Problems, TreeProblem{
-			Says:    fmt.Sprintf("Its parent, %s, does not link to it, so a reader of the parent cannot find it.", parent),
-			FixedBy: fmt.Sprintf("The owner of %s adds the link.", parent)})
-		tree[at].Problems = append(tree[at].Problems, TreeProblem{
-			Says:    fmt.Sprintf("It does not link to its child %s.", titleOf(line)),
-			FixedBy: "This document's owner adds the link."})
 	}
 }
 
@@ -221,8 +238,9 @@ type DocumentPage struct {
 	// the top in both views.
 	Parent DocumentParent `json:"parent"`
 	// Problems are what is wrong with where the document sits in the tree, as
-	// its tree line says them.
+	// its tree line says them, and Stage is its line's stage.
 	Problems []TreeProblem `json:"problems"`
+	Stage    DocumentStage `json:"stage"`
 	// Documents is every document in the tree at the same commit, by its
 	// repository path, so the page's script turns a relative link to one of
 	// them into a link to its page by looking it up here, and counts nothing
@@ -294,7 +312,7 @@ func ReadDocumentPage(ctx context.Context, reading DesignDocuments, id string, r
 	if err != nil {
 		return DocumentPage{}, fmt.Errorf("read %s at %s: %w", line.Path, shortCommit(reading.Commit), err)
 	}
-	page := DocumentPage{ID: line.ID, Title: line.Title, Kind: line.Kind, Path: line.Path, Commit: reading.Commit, Parent: parentOf(reading, line), Problems: line.Problems, Documents: []DocumentPath{}}
+	page := DocumentPage{ID: line.ID, Title: line.Title, Kind: line.Kind, Path: line.Path, Commit: reading.Commit, Parent: parentOf(reading, line), Problems: line.Problems, Stage: line.Stage, Documents: []DocumentPath{}}
 	if page.Problems == nil {
 		page.Problems = []TreeProblem{}
 	}
