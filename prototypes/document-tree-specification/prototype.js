@@ -1118,6 +1118,13 @@
           h("p", null, h("strong", null, "Next: "), c.next)));
       });
     });
+    view.appendChild(h("h2", null, "Passages not checked"));
+    view.appendChild(h("p", { class: "meta" }, "Listed on their own: nothing says these passages hold or fail, so they are neither conflicts nor verified."));
+    DATA.notChecked.forEach((n) => {
+      view.appendChild(h("div", { class: "card" },
+        h("p", null, badge("unknown", "Not checked", "?"), " ", passageLink(n.passage)),
+        h("p", { class: "ui" }, n.why)));
+    });
     return null;
   }
 

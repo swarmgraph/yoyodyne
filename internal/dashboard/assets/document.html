@@ -53,6 +53,10 @@
         <p id="document-check" class="reading-note"></p>
         <p id="document-unsettled" class="reading-note"></p>
         <ul id="document-problems" class="reading-problems"></ul>
+        <p class="document-views" role="group" aria-label="What changed and what conflicts">
+          <button type="button" id="open-changes">Changes since you last looked</button>
+          <button type="button" id="open-conflicts">Conflicts</button>
+        </p>
         <p id="document-returned" class="reading-returned" hidden><span id="document-returned-words"></span> <button type="button" id="document-top">Back to the top</button></p>
         <details class="reading-details">
           <summary>Technical details: where the text was read, and its header</summary>
@@ -100,6 +104,23 @@
           <h4>The same links, as a list</h4>
           <ul id="graph-list" class="graph-list"></ul>
           <button type="button" id="graph-start" hidden>Back to the passage it started from</button>
+        </section>
+        <section id="changes" class="example-area" data-example="changes" hidden>
+          <h3 class="example-heading">Example, not from your records</h3>
+          <p id="changes-since" class="note"></p>
+          <ol id="changes-new" class="view-entries"></ol>
+          <p><button type="button" id="changes-seen"></button></p>
+          <p id="changes-kept" class="note" role="status"></p>
+          <details id="changes-earlier-box">
+            <summary id="changes-earlier-summary"></summary>
+            <ol id="changes-earlier" class="view-entries"></ol>
+          </details>
+        </section>
+        <section id="conflicts" class="example-area" data-example="conflicts" hidden>
+          <h3 class="example-heading">Example, not from your records</h3>
+          <p class="note">Opening a passage from here changes nothing: nothing in this example is sent or recorded, and the passage you open is kept in this browser as the one you last read.</p>
+          <div id="conflicts-groups"></div>
+          <p id="conflicts-kept" class="note" role="status"></p>
         </section>
       </aside>
     </div>

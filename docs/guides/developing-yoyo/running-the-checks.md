@@ -655,7 +655,9 @@ found:
   unsettled and each problem with who fixes it; the stage and the check against
   the code in words; search; a copied link and the return to the passage last
   read; the thread, the graph with its list form, and editing in place, each
-  opened and closed by keyboard; that every area drawn from the example file
+  opened and closed by keyboard; Changes and Conflicts, opened and closed by
+  keyboard, their kinds in words, and each entry opening its passage in place,
+  selected and in view; that every area drawn from the example file
   carries its heading; and that an action there sends no request.
 
 `lists.js` says how each test finds a list (the part of the page it sits in,

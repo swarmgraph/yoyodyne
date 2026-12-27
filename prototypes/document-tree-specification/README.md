@@ -55,7 +55,7 @@ go test -trimpath ./prototypes/document-tree-specification
 | 8. Chat beside a passage | "Ask about this" on any passage | The thread sits beside the passage, shows what the Lead Product Manager receives, gets a scripted reply, and is there again on reopening. |
 | 9. The dependency graph | "What it connects to" on any passage | Labelled links across branches, a keyboard-usable list of the same links (Tab, or the up and down arrow keys), and a link back to the passage you started from. |
 | 10. Changes since you last looked | `#/changes` | Each change highlighted word by word, with what it set in motion; changed passages are also marked in the reader. |
-| 11. Conflicts | `#/conflicts` | The software breaking a document, two documents disagreeing, and work based on outdated intent, each with evidence and what is unknown. |
+| 11. Conflicts | `#/conflicts` | The software breaking a document, two documents disagreeing, and work based on outdated intent, each with evidence and what is unknown; passages not checked are listed on their own. |
 | 12. Delivery | "Its delivery" on a passage, such as `#/delivery/goals/ready-notice` | Epic, work, what landed and how it was verified, then back to the exact passage and revision. |
 | 13. Plain words | every screen | Times in your local time with the zone named; work items named before their identifiers. |
 
