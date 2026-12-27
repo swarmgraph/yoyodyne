@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- The page may load only its own files and may connect nowhere: no fetch,
+     no request, no socket, no form sent anywhere. The browser enforces this. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file:; img-src 'self' file: data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Example data: owner experience prototype</title>
+<link rel="stylesheet" href="prototype.css">
+</head>
+<body>
+<div id="example-mark" class="example-mark" role="note">
+  <strong>EXAMPLE DATA.</strong>
+  This is a prototype. Every document, person and work item on this page is invented, and nothing you do here is sent anywhere.
+</div>
+<header class="top">
+  <a class="product" href="#/">Lantern documents <span class="tag">example</span></a>
+  <nav aria-label="Main">
+    <a href="#/read/goals" data-nav="read">Read</a>
+    <a href="#/tree" data-nav="tree">Tree</a>
+    <a href="#/status" data-nav="status">Where things stand</a>
+    <a href="#/waiting" data-nav="waiting">Waiting on you <span id="waiting-count"></span></a>
+    <a href="#/changes" data-nav="changes">Changes</a>
+    <a href="#/conflicts" data-nav="conflicts">Conflicts</a>
+    <a href="#/edits" data-nav="edits">Edits</a>
+    <a href="#/" data-nav="flows">All flows</a>
+  </nav>
+  <form id="search-form" class="search" role="search">
+    <label for="search-box">Search</label>
+    <input id="search-box" type="search" placeholder="Search the documents">
+  </form>
+</header>
+<main id="view" tabindex="-1"></main>
+<script src="example-data.js"></script>
+<script src="prototype.js"></script>
+</body>
+</html>
