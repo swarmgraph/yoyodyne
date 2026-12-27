@@ -6,18 +6,18 @@ supports:
     - brief
 parent: brief
 status: active
-revision: 10
+revision: 11
 changed:
     action: amended
     by: product-manager
-    at: 2026-12-24T20:27:35.01947Z
-    reason: 'yoyodyne-ifd.344: intent: consistent. Carries two approved changes that were already true on main but that no revision named: amendment-98711276c27fb79e61134b44e5249439 (each goal has a stable identifier, present since revision 9) and amendment-2b6f7131c3aa7c9112240a6f02fd4085 (the qualities a goal must have, stated in Writing a goal filed beside these goals). Adds one opening paragraph saying both; no goal is added, removed or reworded, so the goals admit and refuse exactly the work they did before.'
-    intent: consistent
+    at: 2026-12-27T03:20:34.251998Z
+    reason: 'Operator''s decision of Dec 26, 2026, relayed by his assistant, adopting the Lead Product Manager''s evaluation-c375f466281a6eb009795f60940fe586 of using the document tree as the product specification, in his words: "Yes, I agree. Make it a product goal." Adds one goal, [specification-tree], served by the epic Owners work from the document tree as the product specification (yoyodyne-k6p43), and one sentence in the opening saying why it was added. No other goal is reworded. This adds a goal, so it waits for the operator''s approval of this exact revision.'
+    intent: fundamental
 approved:
-    revision: 10
-    by: product-manager
-    at: 2026-12-24T20:27:35.01947Z
-    reason: yoyodyne-ifd.344 - approved by the Lead Product Manager, who recorded this amendment as consistent with intent; a change consistent with the goals is hers to approve under the operator's ruling of 2026-09-26, so he was not asked
+    revision: 11
+    by: operator
+    at: 2026-12-27T03:20:34.251998Z
+    reason: approved by the operator in conversation chat-3f86b1322e755e44234aa314dc09199b, turn 3079, for the document the product-manager wrote there (document-3079.1)
 ---
 # V1 goals
 
@@ -49,7 +49,10 @@ reading be a stated outcome rather than a habit. The goal on adoption was added
 because tracked work on the install path traced to no goal that named a
 newcomer. The goal on teams was added when the operator decided to invite
 collaborators to a shared repository, in the same decision that amended the
-non-goals to stop contradicting it.
+non-goals to stop contradicting it. The goal on the document tree as the
+product's specification was added on December 26, 2026, when the operator
+adopted that direction: an owner reads, discusses, changes and follows what the
+product is committed to doing in the documents themselves.
 
 Four entries that were not outcomes have left this list. Beads as the durable
 workflow store, repository Markdown as the human-readable source of truth, and
@@ -69,6 +72,8 @@ out in [Writing a goal](writing-goals.md), filed beside these goals.
 ## Goals
 
 - [traceable-chain] Maintain a traceable chain from the product brief through goals, designs, work, code changes, and verification.
+  *Supports: every change traces to intent somebody approved.*
+- [specification-tree] The approved document tree is the product's specification, and an owner can work from it on the document page: they read what has been agreed and see, passage by passage, where the product agrees, disagrees or has not been checked; they discuss a passage with the product manager beside it, and propose edits there through the usual approval; they see each passage's dependencies, and the epics and work implementing a change to it, and follow them back; a requested change shows the commitments it affects and its consequences before it is built, and the documents change alongside the authorized work; every substantive edit is tracked to a stated outcome, linked both ways through its work and independent verification; and a difference between the documents and the product is reported to the owner as missed work, a stale description, an unapproved side effect or a conflict between documents, with its evidence and what is still unknown.
   *Supports: every change traces to intent somebody approved.*
 - [no-silent-redefinition] Let configurable agent roles collaborate without allowing downstream agents to silently redefine upstream intent.
   *Supports: intent is only redefined by whoever owns it.*
