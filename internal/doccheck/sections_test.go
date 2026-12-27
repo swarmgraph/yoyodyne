@@ -227,9 +227,18 @@ func TestALargeDocumentNotCheckedWholeStaysDueWithTheReason(t *testing.T) {
 		t.Fatalf("due = %+v; want both documents", due)
 	}
 	for _, standing := range due {
-		if standing.State != doccoverage.StateNeedsReview || !strings.Contains(standing.Finding, "could not tell") || standing.CheckedAt != landing {
+		// The check that sent nothing leaves the large document's starting
+		// point where it was, so it stays behind the code from its header.
+		finding, from := "could not tell", landing
+		if standing.Document.ID == "big" {
+			finding, from = "sent nothing", standing.Document.CheckedAt
+		}
+		if standing.State != doccoverage.StateNeedsReview || !strings.Contains(standing.Finding, finding) || standing.CheckedAt != from {
 			t.Fatalf("%s stands %+v", standing.Document.ID, standing)
 		}
+	}
+	if big := byID["big"]; !big.TooLarge || big.From != base {
+		t.Fatalf("big check records no mark or starting point: %+v", big)
 	}
 }
 

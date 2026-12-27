@@ -172,7 +172,7 @@ func TestADocumentAQuickCheckCouldNotTellAboutIsAskedAgain(t *testing.T) {
 	documents := []doccoverage.Document{{ID: "queue", Title: "The queue", Path: "docs/designs/queue.md", Covers: []string{"internal/queue"}}}
 	ask := &asker{reply: `{"answer": "still true", "why": "fine"}`}
 	pass := upkeepPass(t, repo, ask, documents, Budget{Unlimited: true})
-	if err := pass.Record.Append(Check{ID: "document-check-1", DocumentID: "queue", Path: "docs/designs/queue.md", Commit: landing, At: at.Add(-time.Hour), Answer: doccoverage.AnswerCannotTell, Reason: "unclear"}); err != nil {
+	if err := pass.Record.Append(Check{ID: "document-check-1", DocumentID: "queue", Path: "docs/designs/queue.md", Commit: landing, At: at.Add(-time.Hour), Answer: doccoverage.AnswerCannotTell, Reason: "unclear", Spent: true}); err != nil {
 		t.Fatal(err)
 	}
 	result, err := pass.Run(context.Background())

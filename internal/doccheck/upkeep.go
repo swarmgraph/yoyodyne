@@ -629,7 +629,7 @@ func (p UpkeepPass) write(ctx context.Context, permit budget.Permission, head st
 	if err != nil {
 		return Check{}, nil, "", false, nil
 	}
-	change, err := evidence(ctx, p.Git, head, standing, MaxPassEvidenceBytes)
+	change, from, whole, err := evidence(ctx, p.Git, head, standing, MaxPassEvidenceBytes)
 	if err != nil || len(change) > MaxPassEvidenceBytes {
 		return Check{}, nil, "", false, nil
 	}
@@ -643,7 +643,7 @@ func (p UpkeepPass) write(ctx context.Context, permit budget.Permission, head st
 		if part, why = revisePart(string(text), untrue, standing.Contradictions); part == nil {
 			return Check{
 				ID: id, DocumentID: document.ID, Path: document.Path, Commit: head, At: p.now(), Scheduled: scheduled, Writing: true,
-				Answer: doccoverage.AnswerUntrue, Part: untrue,
+				Answer: doccoverage.AnswerUntrue, Part: untrue, From: from, Whole: whole,
 				Reason: bound(fmt.Sprintf("it was found untrue, but the document upkeep conversation cannot revise it, so it is left for the architect: it is %d KiB, more than the %d KiB a writing turn is handed whole, and %s. What was found: %s",
 					len(text)>>10, MaxDocumentBytes>>10, why, oneLine(finding)), maxReasonBytes),
 			}, nil, "", true, nil
@@ -656,6 +656,7 @@ func (p UpkeepPass) write(ctx context.Context, permit budget.Permission, head st
 		written.OtherWrong, written.Agree = false, false
 	}
 	check = WritingCheck(id, document, head, p.now(), scheduled, written, err)
+	check.From, check.Whole = from, whole
 	if err == nil && written.WriteID == "" && !written.StillTrue && !written.OtherWrong {
 		refusal = written.EpicRefusal
 	}
@@ -798,7 +799,7 @@ func (p UpkeepPass) settle(ctx context.Context, permit func(calls int) (budget.P
 	if tooLarge != "" {
 		return Check{}, 0, false, nil
 	}
-	change, err := evidence(ctx, p.Git, head, standing, MaxPassEvidenceBytes)
+	change, from, whole, err := evidence(ctx, p.Git, head, standing, MaxPassEvidenceBytes)
 	if err != nil || len(change) > MaxPassEvidenceBytes {
 		return Check{}, 0, false, nil
 	}
@@ -814,7 +815,7 @@ func (p UpkeepPass) settle(ctx context.Context, permit func(calls int) (budget.P
 	check = Check{
 		ID: id, DocumentID: document.ID, Path: document.Path, Commit: head, At: p.now(), Scheduled: true,
 		Spent: true, Model: got.Model, CostUSD: got.CostUSD, CostKnown: got.CostKnown,
-		Answer: got.Answer, Reason: got.Reason, Part: got.Part,
+		Answer: got.Answer, Reason: got.Reason, Part: got.Part, From: from, Whole: whole,
 	}
 	if document.BuiltMissing() && got.Answer == doccoverage.AnswerStillTrue {
 		// A document whose header does not say whether it is built, found true
@@ -826,20 +827,21 @@ func (p UpkeepPass) settle(ctx context.Context, permit func(calls int) (budget.P
 	return check, got.Calls, false, nil
 }
 
-// evidence is the change to the document's covered code it is handed: since
-// its last check, and including the landing a check found it untrue or could
-// not tell after, or the covered files whole where it was never checked,
-// stopping once past limit.
-func evidence(ctx context.Context, git doccoverage.Git, head string, standing doccoverage.Standing, limit int) (string, error) {
+// evidence is the change to the document's covered code it is handed, from
+// where the list of documents due says it starts (doccoverage.Standing.Evidence):
+// the document's starting point, or, for a document found untrue, the commit
+// before the one it was found untrue at, so the change that made it untrue is
+// included; or the covered files whole (whole) where it was never checked,
+// stopping once past limit. from and whole are what the check records.
+func evidence(ctx context.Context, git doccoverage.Git, head string, standing doccoverage.Standing, limit int) (change, from string, whole bool, err error) {
 	covers := standing.Document.Covers
-	if standing.CheckedAt == "" {
-		return coveredFiles(ctx, git, head, covers, limit)
+	from, whole = standing.Evidence()
+	if whole {
+		change, err = coveredFiles(ctx, git, head, covers, limit)
+		return change, "", true, err
 	}
-	from := standing.CheckedAt
-	if standing.State == doccoverage.StateNeedsUpdate || !standing.Behind() {
-		from += "^1"
-	}
-	return git.DiffBetween(ctx, from, head, covers)
+	change, err = git.DiffBetween(ctx, from, head, covers)
+	return change, from, false, err
 }
 
 // coveredFiles is every file the document covers as head holds it, stopping
@@ -1176,10 +1178,10 @@ func passPrompt(standing doccoverage.Standing, head string, part documentPart, c
 	}
 	out.WriteString(part.note())
 	out.WriteString(part.Text)
-	if standing.CheckedAt == "" {
+	if from, whole := standing.Evidence(); whole {
 		fmt.Fprintf(&out, "\n\n# The code it covers, as commit %s holds it\n\n", head)
 	} else {
-		fmt.Fprintf(&out, "\n\n# The change to the code it covers, from its last check at %s to commit %s\n\n", short(standing.CheckedAt), head)
+		fmt.Fprintf(&out, "\n\n# The change to the code it covers, from %s to commit %s\n\n", short(from), head)
 	}
 	if strings.TrimSpace(change) == "" {
 		out.WriteString("(nothing)\n")
