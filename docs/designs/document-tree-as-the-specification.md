@@ -7,18 +7,18 @@ supports:
 built: proposed
 parent: dashboard
 status: active
-revision: 3
+revision: 4
 changed:
     action: amended
     by: architect
-    at: 2026-12-27T15:16:36.773958Z
-    reason: 'The developer of the owner document page piece 2c (yoyodyne-5hiji.2.3) reported that this section said the owner''s list holds steps only a person can take while naming as its source the decide act, which serves only documents, proposed changes and questions. The list''s source is now the read model''s list of what is waiting and on whom, which already holds those steps, narrowed to the owner; decisions carry the decide act, and steps only a person can take carry their reason, what ends them and what that needs, with no button. Rejected: making the decide act take such steps, since nothing on the page takes them; narrowing the sentence, which would hide steps waiting on the owner.'
+    at: 2026-12-27T16:13:42.627533Z
+    reason: 'Owed on the owner page child designs item (yoyodyne-fx0ry): section 9 now names each of the six child designs for pieces 5 to 10, links the three on main (passage identity, edit outcomes, impact before work), and names by path the three still in the merge queue (delivery, verification, contradictions), which become links once they land. Each piece''s estimate now matches its child design''s parts: piece 5 rises to 550, 6 to 850, 7 to 950, 8 to 900 and 9 to 1,500 changed lines, because each needs a reader shipped before its writer. Piece 10 stays at 400. Rejected: linking the three unlanded designs now, which the link check would refuse; leaving the old estimates, which understated the epic by about 2,650 lines.'
 approved:
     policy: approvals.designs
-    revision: 3
+    revision: 4
     by: harness
-    at: 2026-12-27T15:16:36.773958Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7336, for document-7336.1 under the automatic approval policy
+    at: 2026-12-27T16:13:42.627533Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7350, for document-7350.1 under the automatic approval policy
 ---
 Part of: overview > dashboard
 
@@ -191,7 +191,7 @@ No piece waits on the document trees epic's upkeep or on any later backend piece
 
 ## 9. Build pieces, in order
 
-Each piece is sized to the project's range, is usable by the owner when it lands, and is checked by its own tests, including the browser tests for the page at both screen sizes in section 7 and the two rules in section 8. The development manager splits pieces 1 to 4 from this section. Pieces 5 to 10 each get a child design under this one before they are admitted, as agreed on the design item.
+Each piece is sized to the project's range, is usable by the owner when it lands, and is checked by its own tests, including the browser tests for the page at both screen sizes in section 7 and the two rules in section 8. The development manager splits pieces 1 to 4 from this section. Pieces 5 to 10 each have a child design under this one, written on December 27, 2026, which rules its piece in full and splits it where the version that reads a new field has to ship before any write carries it. The development manager splits them from their child designs, not from the summaries here.
 
 **The whole interface first, in two pieces.** It is more than one piece can hold, so it is two, and both come before any piece that makes an area real.
 
@@ -202,12 +202,14 @@ Each piece is sized to the project's range, is usable by the owner when it lands
 
 3. **Asking and editing made real.** The passage thread through the ask act, extended to carry a document, revision and passage address and to read replies back from the Lead Product Manager's conversation; submitting a draft as the owner's message to her; keeping a draft whose document moved. Its browser tests: the message box is wholly in view and focused when a thread opens, and the passages around an edited one stay on the page while editing. The prototype's chat and editing flows are brought into line. About 600 changed lines.
 4. **The graph, Changes and Conflicts made real.** The graph and its list form from the tree, supports lines, links in the text, what each document covers, and recorded contradictions; Changes from the documents' history since the owner last looked; Conflicts from recorded contradictions. Its browser test: no graph label meets a node or another label, after moving to any neighbour. The prototype's graph is brought into line. About 550 changed lines.
-5. **Passage identity.** The `passages` header written at publication, matching through rewording, and refusing an uncertain match back to the owning role (section 2); threads and links move onto the identity. About 450 changed lines.
-6. **Outcomes made real.** The outcome in the revision log (section 4), the list of open edits with who moves each next, and the outcome panel on real records. About 450 changed lines.
-7. **Impact before work made real.** The Lead Product Manager and the architect's account of a change's impact, recorded against the passages before work is admitted; the closed list of impacts that need the owner's answer (section 3); the impact panel on real records. About 550 changed lines.
-8. **Delivery made real, in both directions.** Links from a passage to its epics, work items, landed changes, and back; work based on an older revision flagged; the delivery panel on real records. About 450 changed lines.
-9. **Verification and differences made real.** Evidence named against passages (section 5), the four states with age and what was checked, the five kinds of difference reported to the owner (section 6), and the verification panel on real records. About 600 changed lines.
-10. **Contradictions across branches.** The contradiction check widened from ancestors and children to every document a document names as supporting it or links to, so a design is compared with the goals it supports. About 400 changed lines.
+5. **Passage identity**, ruled in [passage identity](passage-identity.md): which passages are agreed, how each keeps its identity through rewording, and refusing an uncertain match back to the owning role (section 2). Two parts: 5a, one rule for passages and a header that keeps them, about 250 changed lines; then 5b, identities written, matched and used, about 300 changed lines, admitted only once every running service has a build containing 5a. About 550 changed lines in all.
+6. **Outcomes made real**, ruled in [what became of each edit](edit-outcomes.md): the outcome in the revision log (section 4), the list of open edits with who moves each next, and the outcome panel on real records. Two parts: 6a, recording outcomes, about 450 changed lines, after 5b; then 6b, the outcome panel on real records, about 400 changed lines, after 6a and piece 3. About 850 changed lines in all.
+7. **Impact before work made real**, ruled in [impact before work](impact-before-work.md): what a change to an agreed passage affects, worked out by the harness; the owning role's judgment of the closed list in section 3, recorded against the passages before work is admitted; at most one question to the owner in a revision; the impact panel on real records. Two parts: 7a, the field kept and the affected list real, about 450 changed lines, after piece 4 and 5a; then 7b, accounts written, checked and asked, about 500 changed lines, after 7a, 5b and 6a, admitted only once every running service has a build containing 7a. About 950 changed lines in all.
+8. **Delivery made real, in both directions**, ruled in the delivery design, `docs/designs/delivery-made-real.md`: a passage line in the work item's notes written at admission or later, the outcome entries on the document's side, epics and goals linked by working them out from what is recorded, admission refused while a question to the owner waits on a change to the passage, work based on an older revision flagged, and the delivery panel on real records. Two parts: 8a, links written and checked, about 450 changed lines, after 5b, 6a and 7b; then 8b, the delivery panel on real records, about 450 changed lines, after 8a and 6b. About 900 changed lines in all.
+9. **Verification and differences made real**, ruled in the verification design, `docs/designs/verification-made-real.md`: evidence named against passages in the document's header (section 5), the four states worked out on every read, a result older than the wording not counting, the five kinds of difference each found from an existing record (section 6), and the verification panel and Conflicts on real records, after which the example file is removed. Three parts: 9a, evidence kept and states real, about 500 changed lines, after 5a and 8b; 9b, evidence named, judged and observed, about 550 changed lines, after 9a and admitted only once every running service has a build containing it; then 9c, differences reported and Conflicts real, about 450 changed lines, after 9b and piece 4. About 1,500 changed lines in all.
+10. **Contradictions across branches**, ruled in the contradictions design, `docs/designs/contradictions-across-branches.md`: a landed document is also compared with the documents it names as supporting it and those it links to, after its tree and within the question's existing size limit, never with the documents that point at it; for a pair outside the tree, the document naming the other as supporting it is marked, else a ranking of kinds decides and on a tie the landed document is marked. One part, about 400 changed lines, waiting only on piece 4 for the page lines it adds.
+
+The estimates for pieces 5 to 9 were raised when their child designs were written, because each needs a reader shipped before its writer, or a panel apart from the records it shows. Together the ten pieces now come to about 7,450 changed lines rather than about 4,800. Every part named here is inside the project's range and is checked by its own tests.
 
 ## 10. Reconciliation with the clickable prototype
 
