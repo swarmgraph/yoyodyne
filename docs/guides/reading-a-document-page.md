@@ -39,6 +39,13 @@ from your checkout, through `/api/documents/<id>`, and the tree from
 names no document in the tree is answered as any path the dashboard does not
 serve.
 
+For a few seconds after the dashboard starts, its first reading of the
+documents may still be under way. The page then says so in ordinary words,
+as it says it is loading rather than as an error, asks again by itself every
+few seconds, and shows the document as soon as that reading is done, with no
+need to reload. A reading that has really failed is said as an error, with
+its reason, and reloading the page asks again.
+
 Under the document's heading, above the text in either view, a line names the
 document's parent: "Part of:" and the parent's title, linked to the parent's
 own page here, in the same tab, so you can climb the tree one document at a

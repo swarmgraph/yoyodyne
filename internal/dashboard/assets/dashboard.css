@@ -200,7 +200,16 @@ main[data-state="ready"] .state-ready {
   font-size: 0.95rem;
 }
 
+/* A note is ordinary text. Only a note that says something is wrong takes the
+   problem colour: a sign-in refusal, which is an alert, a note marked as a
+   problem, and what waits on you while it could not be read. */
 .note {
+  color: var(--ink);
+}
+
+.note[role="alert"],
+.note-problem,
+.waiting-area[data-state="error"] > #waiting-says {
   color: var(--attention);
   font-weight: 600;
 }

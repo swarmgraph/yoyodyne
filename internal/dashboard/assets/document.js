@@ -202,6 +202,32 @@
     (again || document.getElementById("side-close")).focus({ preventScroll: true });
   }
 
+  // A refusal marked first_reading_under_way is not a failure: the dashboard
+  // has just started and its first reading of the documents has not ended
+  // yet (server.go, refuseReading). The page says so as it is loading and asks
+  // again by itself every few seconds, as the refusal's Retry-After says, so
+  // the document is shown as soon as that reading ends, with no reload.
+  var firstReadingRetry = 3000;
+  var retrying = null;
+
+  function underWay(body) {
+    return !!(body && body.first_reading_under_way === true);
+  }
+
+  function askAgainSoon(current, retryAfter) {
+    var seconds = parseInt(retryAfter, 10);
+    var wait = seconds > 0 && seconds <= 60 ? seconds * 1000 : firstReadingRetry;
+    text("loading-note", "The dashboard has just started, and its first reading of the documents is still being taken. " +
+      "This page asks again by itself every " + pageWords.duration(wait / 1000) +
+      " and shows the document as soon as that reading is done, with no need to reload.");
+    show("loading");
+    window.clearTimeout(retrying);
+    retrying = window.setTimeout(function () {
+      retrying = null;
+      read(current);
+    }, wait);
+  }
+
   function read(current) {
     switchToken.removeAttribute("hidden");
     show("loading");
@@ -223,6 +249,10 @@
               "No document in the tree is recorded under " + id + " in the dashboard's latest reading. The Design Documents page lists every one there is.");
             return null;
           }
+          if (underWay(body)) {
+            askAgainSoon(current, response.headers.get("Retry-After"));
+            return null;
+          }
           if (!response.ok) {
             throw new Error((body && body.error) || (response.status + " " + response.statusText));
           }
@@ -233,6 +263,7 @@
       })
       .then(function (body) {
         if (body) {
+          text("loading-note", "");
           return trees.then(function (documents) {
             draw(body, documents);
           });

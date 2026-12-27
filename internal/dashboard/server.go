@@ -852,7 +852,7 @@ func (s *Server) serveDocument(writer http.ResponseWriter, request *http.Request
 	}
 	latest, err := s.documents.latest(request.Context())
 	if err != nil {
-		refuse(writer, request, http.StatusServiceUnavailable, err.Error())
+		refuseReading(writer, request, err)
 		return
 	}
 	reading, _ := latest.(readmodel.DesignDocuments)
@@ -880,7 +880,7 @@ func (s *Server) serveDocumentSearch(writer http.ResponseWriter, request *http.R
 	}
 	latest, err := s.documents.latest(request.Context())
 	if err != nil {
-		refuse(writer, request, http.StatusServiceUnavailable, err.Error())
+		refuseReading(writer, request, err)
 		return
 	}
 	reading, _ := latest.(readmodel.DesignDocuments)
@@ -936,7 +936,7 @@ func (s *Server) serveSnapshot(writer http.ResponseWriter, request *http.Request
 		encoded, err = withAge(encoded, age)
 	}
 	if err != nil {
-		refuse(writer, request, http.StatusServiceUnavailable, err.Error())
+		refuseReading(writer, request, err)
 		return
 	}
 	writer.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -1045,6 +1045,27 @@ func (s *Server) assetFiles() fs.FS {
 		return s.files
 	}
 	return assets
+}
+
+// firstReadingRetrySeconds is how long a page waits before it asks again for a
+// reading whose first build is still under way, sent as Retry-After.
+const firstReadingRetrySeconds = 3
+
+// refuseReading is the refusal of a polled reading that cannot be served. A
+// first build still under way is not a failure, so its refusal carries
+// "first_reading_under_way": true beside the reason and a Retry-After, which is
+// what lets a page say the reading is in progress and ask again by itself; any
+// other refusal is the failure it is.
+func refuseReading(writer http.ResponseWriter, request *http.Request, err error) {
+	var underWay firstReadingUnderWay
+	if !errors.As(err, &underWay) {
+		refuse(writer, request, http.StatusServiceUnavailable, err.Error())
+		return
+	}
+	writer.Header().Set("Content-Type", "application/json; charset=utf-8")
+	writer.Header().Set("Retry-After", strconv.Itoa(firstReadingRetrySeconds))
+	writer.WriteHeader(http.StatusServiceUnavailable)
+	_ = json.NewEncoder(writer).Encode(map[string]any{"error": err.Error(), "first_reading_under_way": true})
 }
 
 // refuse is every refusal: JSON for a caller that asked for it or is at an API

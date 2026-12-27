@@ -280,11 +280,20 @@ func (s *snapshot) notYet() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.buildingSince.IsZero() {
-		return errors.New("the dashboard has not yet started its first reading; the page asks again")
+		return firstReadingUnderWay("the dashboard has not yet started its first reading; the page asks again")
 	}
 	under := s.now().Sub(s.buildingSince).Round(time.Second)
-	return fmt.Errorf("the dashboard's first reading since it started has been under way for %s and is not finished yet; the page asks again", under)
+	return firstReadingUnderWay(fmt.Sprintf("the dashboard's first reading since it started has been under way for %s and is not finished yet; the page asks again", under))
 }
+
+// firstReadingUnderWay is the refusal of a reading whose first build has not
+// ended yet. It is not a failure: nothing has gone wrong and the answer is
+// simply not there yet, so the refusal says so in a field of its own
+// (refuseReading), and a page shows it as a reading in progress and asks again
+// by itself rather than as an error. errors.As finds it.
+type firstReadingUnderWay string
+
+func (reason firstReadingUnderWay) Error() string { return string(reason) }
 
 // loop builds, waits an interval from the end of the build, and builds again,
 // until nobody has asked for idle or its context ends. Waiting from the end
