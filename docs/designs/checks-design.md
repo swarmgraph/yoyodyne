@@ -17,22 +17,22 @@ covers:
     - internal/orchestrator/ciconflict.go
     - internal/orchestrator/heavychecks.go
     - internal/orchestrator/heavychecksqueued.go
-checked_at: edc208c6f554f326747ae411ed5a5c1c6982e305
+checked_at: 0414557085ea361418cd3a6ffec03f687e47e55e
 built: partly built
 parent: checks
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
-    at: 2026-12-26T09:11:46.234235Z
-    reason: The reviewer reported that the line saying every refused push holds the run goes stale once the push-refusal work (yoyodyne-ifd.429.122) lands. This revision describes the change as written at 01bdf36f (internal/orchestrator/pushrefusal.go and cichecks.go) and changes nothing else in the subsection.
+    at: 2026-12-27T22:49:47.872671Z
+    reason: 'yoyodyne-kdknb: the design on whole-source tests during development names checks-design as its parent, and checks-design did not link to it. This keeps the section''s text and adds one line linking down to it.'
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-26T09:11:46.234235Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7232, for document-7232.1 under the automatic approval policy
+    at: 2026-12-27T22:49:47.872671Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7398, for document-7398.1 under the automatic approval policy
 ---
 # Checks: what runs where, when a check waits, and when one may be narrowed or kept
 
@@ -51,6 +51,10 @@ Three related documents are not merged:
 - [One owner for each guarantee](one-owner-for-each-guarantee.md) owns the checks as its guarantee 9: one plan decides whether each check runs whole, narrowed or not at all, and one runner in `internal/checks` launches what the plan names. Every decision this design describes is made there, by that component, and no execution path decides one for itself. That design covers every guarantee, not only checks, so it stays whole.
 - The merge queue's design, under [the merge queue part](../parts/merge-queue.md), owns what the queue runs on a candidate and when GitHub's required checks stand as the candidate's full check. This design states only what the queue's checks mean for the rules here.
 - [The document landing route](document-landing-route.md) runs only the declared document checks for a change confined to documents. Nothing here changes that.
+
+One design sits under this one:
+
+- [Tests that read the whole checkout run in every change's checks before review](whole-source-tests-during-development.md): how this repository runs its list of tests that read the whole checkout for every change before review, applying section 4's rules on narrowing before the one narrowing policy is built.
 
 ## 1. Where checks run: the switch for checks on CI
 
