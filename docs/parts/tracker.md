@@ -6,21 +6,21 @@ supports:
     - design-document-upkeep
 covers:
     - internal/beads
-checked_at: 0d99ca86fcf05dabb2052cd7a1ddc21d16510ca2
+checked_at: cab2d8c3bfaac7f6c2a0907ca9bc9eaba6e50637
 parent: overview
 status: active
-revision: 4
+revision: 5
 changed:
     action: amended
     by: architect
-    at: 2026-12-09T01:34:08.035712Z
-    reason: 'Placing documents in the document tree (yoyodyne-fq4h): the tracker part description linked to none of the five documents that name it as their parent, read at main 411730a1e702. This adds a list of them after the six existing entries, which are unchanged; nothing else in the part changes, and its list of code is restated unchanged.'
+    at: 2026-12-27T21:48:09.175925Z
+    reason: 'Adding missing links from parents to their children (yoyodyne-kdknb): the tracker part did not link to the design bd-inside-the-turn, which names it as parent, read at main cab2d8c3. Adds that one line to the list of documents under the part; every other line in the section is unchanged.'
 approved:
     policy: approvals.designs
-    revision: 4
+    revision: 5
     by: harness
-    at: 2026-12-12T06:17:46.111205Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5833, for document-5833.1 under the automatic approval policy
+    at: 2026-12-27T21:48:09.175925Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7370, for document-7370.1 under the automatic approval policy
 ---
 # The tracker and how the harness reads and writes it
 
@@ -67,6 +67,7 @@ These designs, decisions and guides sit under this description:
 - [Each tracker note the harness writes opens with a line giving its length](../decisions/tracker-note-length-marker.md): how a note that was cut short is told apart from a whole one.
 - [At least one label per work item, from a configured list](../designs/one-label-per-item.md): which labels an item must carry, and where the list of them is kept.
 - [Keeping the tracker store small](../designs/tracker-store-size.md): which writes change, when the store is rebuilt from its export, and the limit the harness keeps.
+- [Every bd write on this machine waits its turn](../designs/bd-inside-the-turn.md): how bd's Git hooks, the tracker server, and a bd started outside the harness are kept from writing out of turn.
 - [The tracker version CI pins, and the times the tracker records](../guides/developing-yoyo/the-tracker-ci-pins.md): which version of the tracker the project's checks use, and how the times it records are read.
 
 ## Where its code is
