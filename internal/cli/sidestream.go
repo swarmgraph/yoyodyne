@@ -381,7 +381,7 @@ func sideThreadFlagProblems(command, sideThread, message string, fresh bool) err
 // with `--new` is about to replace the recorded conversation, which is not a
 // thread anything can be held beside.
 func (r conversationRequest) mayGoAside(p preparedChat) bool {
-	if r.message == "" || r.fresh || chat.IsCommand(r.message) || chat.IsDecision(r.message) {
+	if r.message == "" || r.fresh || r.mainThread || chat.IsCommand(r.message) || chat.IsDecision(r.message) {
 		return false
 	}
 	return p.parts.config.AgentHoldsSideThreads(p.name)

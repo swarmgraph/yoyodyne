@@ -15,7 +15,9 @@
 // example file carries the heading "Example, not from your records", and an
 // action taken in one sends nothing. The list of what waits on the owner is
 // drawn from real records, on the documents-waiting and documents-unreadable
-// samples, and is held to never carrying that heading.
+// samples, and is held to never carrying that heading; so are the thread
+// beside a passage and the editor in place (piece 3), whose reading of her
+// conversation and whose posts to the ask act each test answers itself.
 "use strict";
 
 const { test, expect } = require("@playwright/test");
@@ -110,6 +112,39 @@ async function unlabelledExamples(page) {
     }
     return found;
   }, exampleHeading);
+}
+
+// routeThread answers the page's readings of the thread beside a passage
+// with the thread given, read afresh on each request, so a test can say what
+// her conversation holds without a conversation behind the dashboard.
+async function routeThread(page, thread) {
+  await page.route("**/api/passage-thread?*", async (route) => {
+    const asked = new URL(route.request().url());
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+      document: asked.searchParams.get("document"), passage: asked.searchParams.get("passage"),
+      messages: thread.messages, waiting: thread.waiting,
+    }) });
+  });
+}
+
+// neighbours is the passages directly above and below one passage, in
+// reading order.
+async function neighbours(page, passage) {
+  const address = await passage.getAttribute("data-address");
+  const all = await page.locator("#document-formatted .passage").evaluateAll((found) => found.map((p) => p.getAttribute("data-address")));
+  const at = all.indexOf(address);
+  expect(at, "the passage is one of the page's").toBeGreaterThan(0);
+  expect(at, "a passage follows it").toBeLessThan(all.length - 1);
+  return [all[at - 1], all[at + 1]].map((each) => page.locator(`#document-formatted .passage[data-address="${each}"]`));
+}
+
+// stayOnThePage fails where a passage around the one being edited has left
+// the page: taken out of it, or hidden.
+async function stayOnThePage(around) {
+  for (const passage of around) {
+    await expect(passage).toHaveCount(1);
+    await expect(passage).toBeVisible();
+  }
 }
 
 for (const size of sizes) {
@@ -300,8 +335,16 @@ for (const size of sizes) {
       await expect(page.locator("#document-returned")).toBeHidden();
     });
 
-    test("the thread opens with its box in view and focused, and closes by keyboard back to the passage", async ({ page }) => {
+    test("the thread opens with its box wholly in view and focused, newest message last, and closes by keyboard back to the passage", async ({ page }) => {
       await openDocument(page, "documents-pass");
+      // A long thread, read from her conversation, scrolls inside its panel.
+      const messages = [];
+      for (let at = 0; at < 24; at += 1) {
+        messages.push(at % 2 === 0
+          ? { from: "you", kind: "question", revision: "16", at: "2026-12-27T1" + (at % 10) + ":00:00Z", text: "Question " + at + " about the caret?" }
+          : { from: "lead-product-manager", kind: "reply", at: "2026-12-27T1" + (at % 10) + ":01:00Z", text: "Answer " + at + ": the tree uses a caret." });
+      }
+      await routeThread(page, { messages, waiting: false });
       const passage = page.locator("p.passage", { hasText: "Every branch opens and closes" });
       await passage.focus();
       await page.keyboard.press("Enter");
@@ -309,9 +352,13 @@ for (const size of sizes) {
       await expect(page.locator(".passage-actions button").first()).toBeFocused();
       await page.keyboard.press("Enter");
       const box = page.locator("#thread-box");
+      await expect(page.locator("#thread")).toHaveAttribute("data-state", "ready");
       await expect(box).toBeFocused();
       await expect(box).toBeInViewport({ ratio: 1 });
-      await expect(page.locator("#thread .example-heading")).toHaveText(exampleHeading);
+      await expect(page.locator("#thread-messages li")).toHaveCount(24);
+      await expect(page.locator("#thread-messages li").last()).toContainText("Answer 23: the tree uses a caret.");
+      await expect(page.locator("#thread-messages li").last()).toContainText("The Lead Product Manager replied");
+      await expect(page.locator("#thread-says")).toHaveText("24 messages about this passage, from the Lead Product Manager's conversation, newest last.");
       await expect(page.locator("#side-quote")).toContainText("Every branch opens and closes with a caret.");
       if (size.width < 900) {
         // Below 900 pixels the panel takes the text's place.
@@ -327,6 +374,55 @@ for (const size of sizes) {
       await expect(page.locator("#side")).toBeHidden();
       await expect(passage).toBeFocused();
       await expect(passage).toBeInViewport();
+    });
+
+    test("a question is sent to the Lead Product Manager through the ask act, and the thread says what came of it", async ({ page }) => {
+      await openDocument(page, "documents-pass");
+      const thread = { messages: [], waiting: false };
+      await routeThread(page, thread);
+      const posted = [];
+      let refuse = true;
+      await page.route("**/api/acts/**", async (route) => {
+        posted.push({ path: new URL(route.request().url()).pathname, body: JSON.parse(route.request().postData()), bearer: route.request().headers()["authorization"] || "" });
+        if (refuse) {
+          await route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: "this action needs your own dashboard token" }) });
+          return;
+        }
+        thread.messages = [{ from: "you", kind: "question", revision: "16", at: "2026-12-27T18:00:00Z", text: "Why a caret?" }];
+        thread.waiting = true;
+        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ person: "mason", done: "sent your question to the Lead Product Manager's conversation; it decides nothing" }) });
+      });
+      await page.locator("p.passage", { hasText: "Every branch opens and closes" }).click();
+      await page.locator(".passage-actions").getByRole("button", { name: "Ask about this" }).click();
+      await expect(page.locator("#thread")).toHaveAttribute("data-state", "empty");
+      await expect(page.locator("#thread-says")).toContainText("Nothing has been said about this passage yet.");
+
+      await page.locator("#thread-box").fill("Why a caret?");
+      await page.getByRole("button", { name: "Send", exact: true }).click();
+      await expect(page.locator("#thread-kept")).toHaveText("Refused, so nothing was sent: this action needs your own dashboard token");
+      await expect(page.locator("#thread-box")).toHaveValue("Why a caret?");
+
+      refuse = false;
+      await page.getByRole("button", { name: "Send", exact: true }).click();
+      await expect(page.locator("#thread-kept")).toHaveText("Sent as mason: sent your question to the Lead Product Manager's conversation; it decides nothing.");
+      await expect(page.locator("#thread-box")).toHaveValue("");
+      await expect(page.locator("#thread-box")).toBeFocused();
+      await expect(page.locator("#thread-messages li")).toHaveCount(1);
+      await expect(page.locator("#thread-messages li").first()).toContainText("You asked");
+      await expect(page.locator("#thread-messages li").first()).toContainText("about revision 16");
+      await expect(page.locator("#thread-says")).toContainText("Her answer to your last message is still to come");
+      expect(posted[1]).toEqual({
+        path: "/api/acts/ask",
+        body: { passage: { document: "documents-pass", title: "One pass over the whole document set", revision: "16", address: "17-the-tree-page/1",
+          heading: "One pass over the whole document set > 17. The tree page", text: "The Design Documents page shows the tree. Every branch opens and closes with a caret." },
+          question: "Why a caret?" },
+        bearer: posted[0].bearer,
+      });
+      expect(posted[1].bearer).toMatch(/^Bearer \S+/);
+      // The thread is read again while her reply is to come, and shows it.
+      thread.messages.push({ from: "lead-product-manager", kind: "reply", at: "2026-12-27T18:02:00Z", text: "A caret is what the tree uses." });
+      thread.waiting = false;
+      await expect(page.locator("#thread-messages li").last()).toContainText("A caret is what the tree uses.", { timeout: 20000 });
     });
 
     test("the graph has a list form with the same links, a way to each neighbour, and a way back", async ({ page }) => {
@@ -353,27 +449,126 @@ for (const size of sizes) {
       await expect(page.locator("p.passage", { hasText: "Every branch opens and closes" })).toBeFocused();
     });
 
-    test("editing happens in place, with the change in words, what it means and who decides, and the text around it stays", async ({ page }) => {
+    test("editing happens in place, with the change in words, what it means and who decides, and the passages around it stay on the page", async ({ page }) => {
       await openDocument(page, "documents-pass");
+      await routeThread(page, { messages: [], waiting: false });
       const passage = page.locator("p.passage", { hasText: "Every branch opens and closes" });
       await passage.click();
+      const around = await neighbours(page, passage);
       await page.locator(".passage-actions").getByRole("button", { name: "Suggest an edit" }).click();
       const editor = page.locator(".passage-editor");
-      await expect(editor.locator(".example-heading")).toHaveText(exampleHeading);
       await expect(passage).toBeHidden();
+      await stayOnThePage(around);
       await expect(page.locator("h2", { hasText: "17. The tree page" })).toBeVisible();
       await expect(page.locator("h3", { hasText: "What a line shows" })).toBeVisible();
       const box = editor.locator("textarea").first();
       await expect(box).toBeFocused();
       await box.fill("The Design Documents page shows the tree. Every branch opens and closes with a button.");
+      await stayOnThePage(around);
       await expect(editor.locator(".editor-change")).toHaveText("The change, in words: it takes out “caret.” and puts “button.” in its place.");
       await expect(editor).toContainText("What you mean by it");
       await expect(editor).toContainText("Who decides it");
       await expect(editor).toContainText("A rewording that changes no meaning is the Lead Product Manager's to make");
+      await expect(editor).toContainText("Nothing here writes the document");
+
+      // The thread can be opened while editing, and shows the draft she would
+      // receive; on a wide window the text and the editor stay beside it.
+      await editor.getByRole("button", { name: "Ask about this edit" }).click();
+      await expect(page.locator("#thread-box")).toBeFocused();
+      await expect(page.locator("#thread-receives")).toContainText("Your draft edit: The Design Documents page shows the tree. Every branch opens and closes with a button.");
+      if (size.width >= 900) {
+        await stayOnThePage(around);
+        await expect(editor).toBeVisible();
+      }
+      await page.keyboard.press("Escape");
+      await expect(box).toBeFocused();
+      await stayOnThePage(around);
+
       await page.keyboard.press("Escape");
       await expect(editor).toHaveCount(0);
       await expect(passage).toBeVisible();
       await expect(passage).toBeFocused();
+      // The draft was kept in this browser, and is back on the next edit.
+      await page.locator(".passage-actions").getByRole("button", { name: "Suggest an edit" }).click();
+      await expect(page.locator(".passage-editor textarea").first()).toHaveValue("The Design Documents page shows the tree. Every branch opens and closes with a button.");
+      await expect(page.locator(".passage-editor .note")).toHaveText("Your draft, kept in this browser, is back where you left it.");
+    });
+
+    test("submitting an edit sends it to the Lead Product Manager as your own message, with the change and what it means", async ({ page }) => {
+      await openDocument(page, "documents-pass");
+      await routeThread(page, { messages: [], waiting: false });
+      const posted = [];
+      await page.route("**/api/acts/**", async (route) => {
+        posted.push({ path: new URL(route.request().url()).pathname, body: JSON.parse(route.request().postData()) });
+        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ person: "mason", done: "sent your edit to the Lead Product Manager's conversation as your own message" }) });
+      });
+      const sent = [];
+      page.on("request", (request) => sent.push(new URL(request.url()).pathname + " " + request.method()));
+      const passage = page.locator("p.passage", { hasText: "Every branch opens and closes" });
+      await passage.click();
+      await page.locator(".passage-actions").getByRole("button", { name: "Suggest an edit" }).click();
+      const editor = page.locator(".passage-editor");
+      await editor.getByRole("button", { name: "Submit the edit" }).click();
+      await expect(editor.locator(".note")).toHaveText("Nothing is changed yet, so there is nothing to submit.");
+      await editor.locator("textarea").first().fill("The Design Documents page shows the tree.\nEvery branch opens with a button.");
+      await editor.getByLabel("What you mean by it").fill("Buttons are what people look for.");
+      await editor.getByRole("button", { name: "Submit the edit" }).click();
+      await expect(page.locator("#thread")).toBeVisible();
+      await expect(page.locator("#thread-kept")).toHaveText("Sent as mason: sent your edit to the Lead Product Manager's conversation as your own message.");
+      await expect(page.locator(".passage-editor")).toHaveCount(0);
+      expect(posted).toEqual([{
+        path: "/api/acts/ask",
+        body: { passage: { document: "documents-pass", title: "One pass over the whole document set", revision: "16", address: "17-the-tree-page/1",
+          heading: "One pass over the whole document set > 17. The tree page", text: "The Design Documents page shows the tree. Every branch opens and closes with a caret.",
+          edit: "The Design Documents page shows the tree. Every branch opens with a button.",
+          change: "it takes out “and closes with a caret.” and puts “with a button.” in its place.",
+          meaning: "Buttons are what people look for." } },
+      }]);
+      // Nothing on the page wrote anything but the ask.
+      expect(sent.filter((line) => !line.endsWith(" GET") && line !== "/api/acts/ask POST")).toEqual([]);
+      // A submitted edit leaves no draft behind.
+      await page.keyboard.press("Escape");
+      await page.locator(".passage-actions").getByRole("button", { name: "Suggest an edit" }).click();
+      await expect(page.locator(".passage-editor textarea").first()).toHaveValue("The Design Documents page shows the tree. Every branch opens and closes with a caret.");
+    });
+
+    test("a draft whose document has a newer revision is kept, and can be compared, reconciled or cancelled", async ({ page }) => {
+      await openDocument(page, "documents-pass");
+      const key = "yoyo-document-draft:17-the-tree-page/1:documents-pass";
+      await page.evaluate((key) => window.localStorage.setItem(key, JSON.stringify({
+        text: "Every branch opens with a button.", meaning: "Buttons are easier.", revision: "15",
+        before: "Every branch opens and closes with a caret.",
+      })), key);
+      await page.reload();
+      await expect(page.locator("#page")).toHaveAttribute("data-state", "ready");
+      const drafts = page.locator("#document-drafts");
+      await expect(drafts).toBeVisible();
+      await expect(drafts).toContainText("was written against revision 15; this document now holds revision 16.");
+      await drafts.getByRole("button", { name: "Open it to compare, reconcile or cancel it" }).click();
+      const editor = page.locator(".passage-editor");
+      await expect(editor).toContainText("written against revision 15. The document now holds revision 16, and this passage reads differently.");
+      await expect(editor.getByRole("button", { name: "Compare it with the new text" })).toBeFocused();
+      await expect(editor.getByRole("button", { name: "Submit the edit" })).toBeHidden();
+      await editor.getByRole("button", { name: "Compare it with the new text" }).click();
+      await expect(editor).toContainText("When you wrote your draft, it read: Every branch opens and closes with a caret.");
+      await expect(editor).toContainText("It reads now: The Design Documents page shows the tree. Every branch opens and closes with a caret.");
+      await expect(editor).toContainText("Your draft: Every branch opens with a button.");
+      await editor.getByRole("button", { name: "Reconcile it with the new text" }).click();
+      await expect(editor.locator("textarea").first()).toHaveValue("Every branch opens with a button.");
+      await expect(editor.getByLabel("What you mean by it")).toHaveValue("Buttons are easier.");
+      await expect(editor.getByRole("button", { name: "Submit the edit" })).toBeVisible();
+      const reconciled = JSON.parse(await page.evaluate((key) => window.localStorage.getItem(key), key));
+      expect(reconciled.revision).toBe("16");
+      expect(reconciled.before).toBe("The Design Documents page shows the tree. Every branch opens and closes with a caret.");
+
+      // Cancelled, the draft is gone from this browser.
+      await page.evaluate((key) => window.localStorage.setItem(key, JSON.stringify({ text: "x", revision: "15", before: "y" })), key);
+      await page.reload();
+      await expect(page.locator("#page")).toHaveAttribute("data-state", "ready");
+      await page.locator("#document-drafts").getByRole("button", { name: "Open it to compare, reconcile or cancel it" }).click();
+      await page.locator(".passage-editor").getByRole("button", { name: "Cancel the draft" }).click();
+      await expect(page.locator(".passage-editor")).toHaveCount(0);
+      expect(await page.evaluate((key) => window.localStorage.getItem(key), key)).toBeNull();
     });
 
     test("Changes lists what changed since you last looked, with what each set in motion, and opens its passage in place", async ({ page }) => {
@@ -770,7 +965,7 @@ for (const size of sizes) {
       await openDocument(page, "documents-pass");
       expect(await unlabelledExamples(page)).toEqual([]);
       await page.locator("p.passage", { hasText: "Every branch opens and closes" }).click();
-      for (const action of ["Ask about this", "What it connects to"].concat(panels.map((panel) => panel.action))) {
+      for (const action of ["What it connects to"].concat(panels.map((panel) => panel.action))) {
         await page.locator(".passage-actions").getByRole("button", { name: action }).click();
         expect(await unlabelledExamples(page), action).toEqual([]);
         await page.getByRole("button", { name: "Close, and go back to the passage" }).click();
@@ -785,11 +980,29 @@ for (const size of sizes) {
         }
         await page.getByRole("button", { name: "Close, and go back to the passage" }).click();
       }
-      await page.locator(".passage-actions").getByRole("button", { name: "Suggest an edit" }).click();
-      expect(await unlabelledExamples(page)).toEqual([]);
       // The check itself fails on an example shown without its heading.
-      await page.locator(".passage-editor .example-heading").evaluate((heading) => heading.remove());
+      await page.locator(".passage-actions").getByRole("button", { name: "What an edit would affect" }).click();
+      await page.locator("#impact .example-heading").evaluate((heading) => heading.remove());
       expect((await unlabelledExamples(page)).length).toBeGreaterThan(0);
+    });
+
+    test("the thread and the editor are drawn from real records and never carry the example heading", async ({ page }) => {
+      await openDocument(page, "documents-pass");
+      await routeThread(page, { messages: [{ from: "lead-product-manager", kind: "reply", at: "2026-12-27T18:02:00Z", text: "A caret is what the tree uses." }], waiting: false });
+      await page.locator("p.passage", { hasText: "Every branch opens and closes" }).click();
+      await page.locator(".passage-actions").getByRole("button", { name: "Ask about this" }).click();
+      await expect(page.locator("#thread")).toHaveAttribute("data-state", "ready");
+      await expect(page.locator("#thread")).not.toContainText(exampleHeading);
+      await expect(page.locator("#thread [data-example], #thread .example-heading")).toHaveCount(0);
+      await expect(page.locator("#thread")).not.toHaveAttribute("data-example");
+      await page.getByRole("button", { name: "Close, and go back to the passage" }).click();
+      await page.locator(".passage-actions").getByRole("button", { name: "Suggest an edit" }).click();
+      const editor = page.locator(".passage-editor");
+      await expect(editor).toBeVisible();
+      await expect(editor).not.toContainText(exampleHeading);
+      await expect(editor.locator(".example-heading")).toHaveCount(0);
+      await expect(editor).not.toHaveAttribute("data-example");
+      expect(await unlabelledExamples(page)).toEqual([]);
     });
 
     test("an action on example data is kept in the browser, says so, and sends no request", async ({ page }) => {
@@ -803,18 +1016,6 @@ for (const size of sizes) {
       sent.length = 0;
 
       await page.locator("p.passage", { hasText: "Every branch opens and closes" }).click();
-      await page.locator(".passage-actions").getByRole("button", { name: "Ask about this" }).click();
-      await page.locator("#thread-box").fill("Is the caret the only way to open a branch?");
-      await page.getByRole("button", { name: "Send", exact: true }).click();
-      await expect(page.locator("#thread-kept")).toHaveText("Kept in this browser only: this area is an example, so nothing was sent and nothing was recorded.");
-      await expect(page.locator("#thread-messages")).toContainText("Is the caret the only way to open a branch?");
-      await page.getByRole("button", { name: "Close, and go back to the passage" }).click();
-
-      await page.locator(".passage-actions").getByRole("button", { name: "Suggest an edit" }).click();
-      await page.locator(".passage-editor textarea").first().fill("Every branch opens with a click.");
-      await page.getByRole("button", { name: "Submit the edit" }).click();
-      await expect(page.locator(".passage-editor .note")).toHaveText("Kept in this browser only: this area is an example, so nothing was sent and nothing was recorded.");
-      await page.getByRole("button", { name: "Cancel the edit" }).click();
 
       // The four panels beside a passage: an answer, asking for news, and
       // asking for a check to run again are each kept here and say so, and
@@ -856,16 +1057,10 @@ for (const size of sizes) {
         (new URL(url).origin !== origin || new URL(url).pathname.indexOf("/assets/") !== 0)),
         "requests to anything but the page's own files").toEqual([]);
 
-      // The thread is kept in this browser: reopening the passage's thread
-      // shows it again.
+      // The answer given in the impact panel is kept in this browser.
       await page.reload();
       await expect(page.locator("#page")).toHaveAttribute("data-state", "ready");
       await page.locator("p.passage", { hasText: "Every branch opens and closes" }).click();
-      await page.locator(".passage-actions").getByRole("button", { name: "Ask about this" }).click();
-      await expect(page.locator("#thread-messages")).toContainText("Is the caret the only way to open a branch?");
-      await page.getByRole("button", { name: "Close, and go back to the passage" }).click();
-
-      // So is the answer given in the impact panel.
       await page.locator(".passage-actions").getByRole("button", { name: "What an edit would affect" }).click();
       await expect(page.locator("#impact-questions .view-entry").first()).toContainText("Your answer, kept in this browser: go ahead.");
       await page.getByRole("button", { name: "Close, and go back to the passage" }).click();

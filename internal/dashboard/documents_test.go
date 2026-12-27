@@ -282,16 +282,17 @@ func TestThePageForOneDocumentLoadsNothingFromAnywhereElse(t *testing.T) {
 		}
 	}
 	// It reads the one document, the tree it sits in, the search of every
-	// document's text, the standing that lists what waits on the owner, and a
-	// work item that list names, from this origin, and posts the owner's acts
-	// from that list and from nowhere else: the areas drawn from the example
-	// file send nothing (docs/designs/document-tree-as-the-specification.md,
-	// sections 7 and 8).
+	// document's text, the standing that lists what waits on the owner, a work
+	// item that list names, and the thread beside a passage, from this origin,
+	// and posts the owner's acts from that list, the thread and the editor and
+	// from nowhere else: the areas drawn from the example file send nothing
+	// (docs/designs/document-tree-as-the-specification.md, sections 7 and 8).
 	for _, fetched := range regexp.MustCompile(`fetch\(([^,]*),`).FindAllStringSubmatch(script, -1) {
 		switch strings.TrimSpace(fetched[1]) {
 		case `root + "api/documents/" + encodeURIComponent(id)`, `root + "api/documents"`,
 			`root + "api/document-search?words=" + encodeURIComponent(words)`, `root + "api/standing"`,
-			`root + "api/items/" + encodeURIComponent(item)`, `root + "api/acts/" + act`:
+			`root + "api/items/" + encodeURIComponent(item)`, `root + "api/acts/" + act`, `root + "api/acts/ask"`,
+			`root + "api/passage-thread?document=" + encodeURIComponent(shown.id) + "&passage=" + encodeURIComponent(passage.address)`:
 		default:
 			t.Fatalf("document.js fetches %s, not this origin's reading of one document, the tree, the search, the standing or a work item, or an act", fetched[1])
 		}
@@ -299,18 +300,34 @@ func TestThePageForOneDocumentLoadsNothingFromAnywhereElse(t *testing.T) {
 	if strings.Contains(script, "sendBeacon") {
 		t.Fatal("document.js sends a beacon; nothing on the page for one document does")
 	}
-	// The act addresses appear only in the list of what waits on the owner,
-	// the section that begins at its own heading and ends at the next one.
-	const waitingStart, nextArea = "// ---- what waits on the owner, from real records", "// ---- the impact, outcome, delivery and verification panels"
-	start, end := strings.Index(script, waitingStart), strings.Index(script, nextArea)
-	if start < 0 || end < start {
-		t.Fatal("document.js has no section for the list of what waits on the owner before the panels drawn from the example file")
+	// The act addresses appear only in the three areas made from real
+	// records that take an act: the list of what waits on the owner, the
+	// thread beside a passage, and the editor in place, each the section that
+	// begins at its own heading and ends where the next area begins.
+	section := func(from, to string) string {
+		start, end := strings.Index(script, from), strings.Index(script, to)
+		if start < 0 || end < start {
+			t.Fatalf("document.js has no section from %q to %q", from, to)
+		}
+		return script[start:end]
 	}
-	if outside := script[:start] + script[end:]; strings.Contains(outside, "api/acts") || strings.Contains(outside, "sendAct(") {
-		t.Fatal("document.js reaches for an act address outside the list of what waits on the owner")
+	waiting := section("// ---- what waits on the owner, from real records", "// ---- the impact, outcome, delivery and verification panels")
+	thread := section("// ---- the thread beside a passage, from her conversation", "// The graph, centred on the selected passage.")
+	editor := section("// Editing in place:", "// changeInWords says what an edit takes out")
+	outside := script
+	for _, inside := range []string{waiting, thread, editor} {
+		outside = strings.Replace(outside, inside, "", 1)
 	}
-	if !strings.Contains(script[start:end], `sendAct("decide"`) || !strings.Contains(script[start:end], `sendAct("ask"`) {
+	for _, reach := range []string{"api/acts", "sendAct(", "postAsk("} {
+		if strings.Contains(outside, reach) {
+			t.Fatalf("document.js reaches for an act with %q outside the areas made from real records", reach)
+		}
+	}
+	if !strings.Contains(waiting, `sendAct("decide"`) || !strings.Contains(waiting, `sendAct("ask"`) {
 		t.Fatal("the list of what waits on the owner does not carry the decide act's approve, decline and ask")
+	}
+	if !strings.Contains(thread, `root + "api/acts/ask"`) || !strings.Contains(editor, "postAsk(body)") {
+		t.Fatal("the thread and the editor do not send through the ask act")
 	}
 	// The tree's counts are the read model's; the page shows them and counts
 	// nothing (docs/designs/documents-pass-what-is-shown.md).

@@ -1,10 +1,11 @@
 // The example data the page for one document draws its areas from where they
 // are not yet made from real records
-// (docs/designs/document-tree-as-the-specification.md, section 8): the thread
-// beside a passage, what an edit would affect and who decides it, what a
+// (docs/designs/document-tree-as-the-specification.md, section 8): what a
 // passage connects to, what changed since the owner last looked, the
 // conflicts and the passages nothing has checked, and the impact, outcome,
-// delivery and verification panels beside a selected passage. Every name in
+// delivery and verification panels beside a selected passage. The thread
+// beside a passage and editing in place are made from real records, and
+// have nothing here. Every name in
 // it is invented, for a made-up garden
 // allotment service, and shaped like none of this product's own documents or
 // work items. It is the only place the page's examples come from, it is kept
@@ -19,27 +20,6 @@
 var documentExamples = {
   heading: "Example, not from your records",
   kept: "Kept in this browser only: this area is an example, so nothing was sent and nothing was recorded.",
-
-  // The thread beside a passage: what was said before, oldest first, and the
-  // reply the example gives to anything sent.
-  thread: [
-    { from: "You", at: "2026-11-03T16:20:00Z", text: "Does this still hold for plots shared by two households?" },
-    { from: "The Lead Product Manager", at: "2026-11-03T16:24:00Z", text: "It does: a shared plot counts once against the waiting list. The allotment rules say so under Sharing a plot." }
-  ],
-  reply: "Thank you. In the product this question would reach the Lead Product Manager's conversation, and her answer would appear here.",
-
-  // What an edit would affect, as it is known before it is submitted, and
-  // who decides each kind of change.
-  impact: [
-    "Two agreed passages in the allotment rules depend on this one: Sharing a plot, and Giving up a plot.",
-    "One piece of work already admitted, Send the yearly renewal letter, was planned against the current wording.",
-    "Nothing is known yet about whether the running service already does what the new wording says."
-  ],
-  decides: [
-    "A change to what the goals admit or refuse is yours: you would be asked one question for each decision, with an offer to talk it through first.",
-    "A rewording that changes no meaning is the Lead Product Manager's to make, and she reports it to you afterwards.",
-    "A change of meaning in a document another role owns is that owner's to approve, and is reported to you afterwards."
-  ],
 
   // What the selected passage connects to. "start" stands for the passage the
   // owner selected; every other node is invented. Each link is from one node
@@ -109,7 +89,7 @@ var documentExamples = {
   // affect, the questions that need the owner's answer before work starts,
   // each with which of the four reasons in section 3 of the design makes it
   // his and what answering unblocks, and what follows once it is built. Who
-  // decides the rest is "decides" above.
+  // decides the rest is the design's own rule, which document.js says.
   impactPanel: {
     affects: [
       "Agreed passage: Allotment rules, “A shared plot counts once”, which counts on a plot being offered again only after it has been untended.",

@@ -2210,9 +2210,12 @@ span.tree-caret {
   margin: 0.5rem 0 1rem;
 }
 
-/* The list of what waits on the owner, drawn from real records: a solid
-   rule round it, so it is never taken for an example. */
-.waiting-area {
+/* The list of what waits on the owner, the thread beside a passage and the
+   editor in place, drawn from real records: a solid rule round each, so none
+   is taken for an example. */
+.waiting-area,
+.thread-area,
+.passage-editor {
   border: 2px solid var(--rule);
   border-radius: var(--radius);
   padding: 0.6rem 0.8rem;
@@ -2285,6 +2288,22 @@ span.tree-caret {
 .thread-messages li {
   border-top: 1px solid var(--rule);
   padding: 0.3rem 0;
+}
+
+.thread-said {
+  white-space: pre-line;
+  margin: 0.2rem 0;
+}
+
+/* Drafts kept in this browser whose document has moved on, listed above the
+   text with a way to each. */
+.reading-drafts {
+  margin: 0.5rem 0;
+  padding-left: 1.2rem;
+}
+
+.editor-moved {
+  margin: 0.5rem 0;
 }
 
 .thread-who {
@@ -2406,5 +2425,11 @@ span.tree-caret {
   .reader-side {
     position: static;
     max-height: none;
+  }
+
+  /* On a narrow window the panel is the page, so the thread takes less of it
+     and the message box stays in view under it. */
+  .thread-messages {
+    max-height: 22vh;
   }
 }

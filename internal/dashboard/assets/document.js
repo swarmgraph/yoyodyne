@@ -44,12 +44,19 @@
 // Each entry links to the passage it comes from, or says it comes from none
 // and opens its work item. It carries no example heading.
 //
-// Nine areas are not made from real records yet: the thread beside a
-// passage, editing in place, what a passage connects to, the impact,
-// outcome, delivery and verification panels beside a selected passage, and
-// the Changes and Conflicts views opened from the buttons above the text,
-// each of whose
-// entries opens a passage of this document in place. They are drawn from the
+// The thread beside a passage and editing in place are made from real
+// records too: a question or an edit goes to the Lead Product Manager's
+// conversation through the dashboard's ask act, as the owner's own message,
+// and her replies are read back from that conversation. Nothing on the page
+// writes a document. A draft is kept in this browser with the revision it was
+// written against, and one whose document has moved on is offered for
+// comparing, reconciling or cancelling.
+//
+// Seven areas are not made from real records yet: what a passage connects
+// to, the impact, outcome, delivery and verification panels beside a
+// selected passage, and the Changes and Conflicts views opened from the
+// buttons above the text, each of whose entries opens a passage of this
+// document in place. They are drawn from the
 // example file document-examples.js and from nothing else, each under the
 // heading "Example, not from your records", and what is done in them is kept
 // in this browser only and sends nothing (section 8).
@@ -292,6 +299,7 @@
     drawTree(documents || {});
     passages = formatted ? markPassages(reading) : [];
     setView(wanted(), false);
+    keptDrafts();
     if (!toHeading()) {
       returnToLastRead();
     }
@@ -942,6 +950,7 @@
       var address = key + "/" + counts[key];
       var passage = {
         element: element, address: address, text: words, agreed: agreed[address] === true,
+        heading: headings.map(function (heading) { return heading.text; }).join(" > "),
         name: reading.title + (under ? ", under “" + under.text + "”" : "") + ": “" + firstWords(words) + "”"
       };
       element.classList.add("passage");
@@ -1068,7 +1077,8 @@
   });
 
   // stored and keep are this browser's own record for this document: the
-  // passage last read, and what was done in the areas on example data.
+  // passage last read, the drafts of edits not yet submitted, and what was
+  // done in the areas on example data.
   function stored(name) {
     try {
       return window.localStorage.getItem("yoyo-document-" + name + ":" + id) || "";
@@ -1147,7 +1157,7 @@
     }
   }
 
-  // ---- the areas drawn from the example file --------------------------------
+  // ---- the panels beside the text ------------------------------------------
 
   var examples = window.documentExamples || {};
   var reader = document.getElementById("reader");
@@ -1234,6 +1244,7 @@
     }
     side.hidden = true;
     reader.setAttribute("data-panel", "closed");
+    window.clearTimeout(threadPoll);
     var back = panelFor ? (editing && editing.passage === panelFor ? editing.box : panelFor.element) : opener;
     if (back) {
       back.scrollIntoView({ block: "center" });
@@ -1834,7 +1845,7 @@
   function drawImpact() {
     var impact = examples.impactPanel || {};
     fill("impact-affects", impact.affects);
-    fill("impact-decides", examples.decides);
+    fill("impact-decides", whoDecides);
     fill("impact-follows", impact.follows);
     var into = document.getElementById("impact-questions");
     clear(into);
@@ -2015,37 +2026,157 @@
     }
   });
 
-  // The thread. What is sent in it is kept in this browser, for this passage,
-  // with the example's reply beside it.
-  function threadKept() {
-    try {
-      return JSON.parse(stored("example-thread:" + panelFor.address) || "[]");
-    } catch (error) {
-      return [];
+  // ---- the thread beside a passage, from her conversation ------------------
+  //
+  // What the owner asks about the selected passage goes to the Lead Product
+  // Manager's conversation through the ask act, carrying the document, the
+  // revision read here, the passage's address and the headings above it, and
+  // any draft edit of it; it decides nothing. Her replies are read back from
+  // her conversation (/api/passage-thread), oldest first and newest last, so
+  // reopening the page shows the thread where it was. While a message of his
+  // waits for her turn to end, the thread is read again every fifteen
+  // seconds for as long as it is open.
+
+  var threadPoll = 0;
+
+  // passageOfAct is what an ask about the passage carries of it.
+  function passageOfAct(passage) {
+    return {
+      document: shown.id, title: shown.title, revision: revisionOf(shown),
+      address: passage.address, heading: passage.heading, text: passage.text
+    };
+  }
+
+  // postAsk sends one ask about a passage and answers what came of it, in
+  // words, and whether it was sent.
+  function postAsk(body) {
+    return fetch(root + "api/acts/ask", {
+      method: "POST",
+      headers: { Accept: "application/json", "Content-Type": "application/json", Authorization: "Bearer " + waitingToken },
+      cache: "no-store",
+      body: JSON.stringify(body)
+    }).then(function (response) {
+      return response.json().then(function (answer) {
+        if (!response.ok) {
+          return { sent: false, said: "Refused, so nothing was sent: " + ((answer && answer.error) || (response.status + " " + response.statusText)) };
+        }
+        return { sent: true, said: "Sent as " + answer.person + ": " + answer.done + "." };
+      }, function () {
+        return { sent: false, said: "Refused, so nothing was sent: " + response.status + " " + response.statusText + ", and the answer was not JSON" };
+      });
+    }).catch(function (error) {
+      return { sent: false, said: "The dashboard could not be reached (" + error.message + "), so nothing was sent." };
+    });
+  }
+
+  function threadMessage(message) {
+    var item = document.createElement("li");
+    item.setAttribute("data-from", message.from);
+    var who = message.from === "you" ? "You" : "The Lead Product Manager";
+    var what = { question: "asked", edit: "submitted an edit", reply: "replied" }[message.kind] || "said";
+    item.appendChild(paragraph("thread-who", who + " " + what + ", " + pageWords.moment(message.at) +
+      (message.from === "you" ? (message.revision ? ", about revision " + message.revision : ", about a revision the header did not record") : "")));
+    if (message.kind === "edit") {
+      item.appendChild(paragraph("thread-said", "The passage as you would have it: " + message.text));
+      if (message.change) {
+        item.appendChild(paragraph("thread-said", "The change, in words: " + message.change));
+      }
+      item.appendChild(paragraph("thread-said", "What you mean by it: " + (message.meaning || "not said")));
+      return item;
+    }
+    item.appendChild(paragraph("thread-said", message.text));
+    if (message.draft) {
+      item.appendChild(paragraph("thread-said", "Sent with your draft edit: " + message.draft));
+    }
+    return item;
+  }
+
+  // drawThread reads the thread beside the passage the panel was opened for
+  // and draws it, saying in words while it is read, when it could not be, and
+  // when nothing has been said yet.
+  function drawThread() {
+    window.clearTimeout(threadPoll);
+    var area = document.getElementById("thread");
+    var list = document.getElementById("thread-messages");
+    var says = document.getElementById("thread-says");
+    var passage = panelFor;
+    drawReceives();
+    if (!passage) {
+      return;
+    }
+    if (!area.hasAttribute("data-state") || area.getAttribute("data-for") !== passage.address) {
+      clear(list);
+      area.setAttribute("data-state", "loading");
+      says.textContent = "Reading the thread from the Lead Product Manager's conversation…";
+    }
+    area.setAttribute("data-for", passage.address);
+    fetch(root + "api/passage-thread?document=" + encodeURIComponent(shown.id) + "&passage=" + encodeURIComponent(passage.address), {
+      headers: { Accept: "application/json", Authorization: "Bearer " + waitingToken },
+      cache: "no-store"
+    }).then(function (response) {
+      return response.json().then(function (body) {
+        if (!response.ok) {
+          throw new Error((body && body.error) || (response.status + " " + response.statusText));
+        }
+        return body;
+      }, function () {
+        throw new Error(response.status + " " + response.statusText + ", and the answer was not JSON");
+      });
+    }).then(function (thread) {
+      if (panelFor !== passage || side.hidden || document.getElementById("thread").hidden) {
+        return;
+      }
+      var messages = thread.messages || [];
+      clear(list);
+      messages.forEach(function (message) { list.appendChild(threadMessage(message)); });
+      list.scrollTop = list.scrollHeight;
+      if (document.activeElement === threadBox) {
+        boxInView();
+      }
+      area.setAttribute("data-state", messages.length === 0 ? "empty" : "ready");
+      var said = messages.length === 0
+        ? "Nothing has been said about this passage yet. What you send here goes to the Lead Product Manager's conversation, and her answer appears here."
+        : plural(messages.length, "message") + " about this passage, from the Lead Product Manager's conversation, newest last.";
+      if (thread.waiting) {
+        said += " Her answer to your last message is still to come; this thread is read again every 15 seconds while it is open.";
+        threadPoll = window.setTimeout(drawThread, 15000);
+      }
+      if ((thread.unread || []).length > 0) {
+        said += " Not all of her conversation could be read: " + thread.unread.join("; ") + ".";
+      }
+      says.textContent = said;
+    }).catch(function (error) {
+      if (panelFor !== passage) {
+        return;
+      }
+      area.setAttribute("data-state", "error");
+      says.textContent = "The thread could not be read: " + error.message + ". Closing it and opening it again asks again; `yoyo chat` shows her conversation too.";
+    });
+  }
+
+  // boxInView keeps the message box wholly in the window once the thread
+  // above it has been drawn and grown: on a narrow window by bringing the
+  // panel's top to the top of the window, and on a wide one by scrolling the
+  // panel itself.
+  function boxInView() {
+    function wholly() {
+      var box = threadBox.getBoundingClientRect();
+      return box.top >= 0 && box.bottom <= window.innerHeight;
+    }
+    if (wholly()) {
+      return;
+    }
+    if (window.innerWidth < 900) {
+      side.scrollIntoView({ block: "start" });
+    }
+    if (!wholly()) {
+      threadBox.scrollIntoView({ block: "nearest" });
     }
   }
 
-  function drawThread() {
-    var list = document.getElementById("thread-messages");
-    clear(list);
-    (examples.thread || []).concat(threadKept()).forEach(function (message) {
-      var item = document.createElement("li");
-      var who = document.createElement("p");
-      who.className = "thread-who";
-      who.textContent = message.from + ", " + pageWords.moment(message.at);
-      var said = document.createElement("p");
-      said.textContent = message.text;
-      item.appendChild(who);
-      item.appendChild(said);
-      list.appendChild(item);
-    });
-    list.scrollTop = list.scrollHeight;
-    drawReceives();
-  }
-
-  // drawReceives says what the Lead Product Manager would receive: the
-  // document, its revision, the passage and its address, any draft, and the
-  // message.
+  // drawReceives shows what the Lead Product Manager will receive with the
+  // message: the document's title, its revision, the passage and its place,
+  // and any draft edit of it.
   function drawReceives() {
     if (!panelFor) {
       return;
@@ -2064,18 +2195,25 @@
   document.getElementById("thread-form").addEventListener("submit", function (event) {
     event.preventDefault();
     var words = threadBox.value.trim();
-    if (words === "") {
+    var passage = panelFor;
+    if (words === "" || !passage) {
       return;
     }
-    var kept = threadKept();
-    var now = new Date().toISOString();
-    kept.push({ from: "You", at: now, text: words });
-    kept.push({ from: "The Lead Product Manager, in this example", at: now, text: examples.reply });
-    keep("example-thread:" + panelFor.address, JSON.stringify(kept));
-    threadBox.value = "";
-    drawThread();
-    text("thread-kept", examples.kept);
-    threadBox.focus();
+    var body = { passage: passageOfAct(passage), question: words };
+    if (editing && editing.passage === passage && editing.box.value.trim() !== passage.text) {
+      body.passage.draft = editing.box.value.trim();
+    }
+    text("thread-kept", "Sending…");
+    postAsk(body).then(function (outcome) {
+      text("thread-kept", outcome.said);
+      if (outcome.sent) {
+        threadBox.value = "";
+      }
+      if (panelFor === passage && !side.hidden) {
+        drawThread();
+        threadBox.focus({ preventScroll: true });
+      }
+    });
   });
 
   // The graph, centred on the selected passage. Each link is drawn on a line
@@ -2167,84 +2305,217 @@
 
   // Editing in place: the selected passage becomes an editor where it stands,
   // with the text around it left on the page. Below the editor are the change
-  // in words, what the owner means by it, and, from the example file, what it
-  // would affect and who decides it.
+  // in words, what the owner means by it, what it would affect as far as it
+  // is known, and who decides it. Submitting sends the edit to the Lead
+  // Product Manager's conversation as the owner's own message, through the
+  // ask act; nothing on the page writes a document. The draft is kept in this
+  // browser as it is written, with the revision and the passage's text it was
+  // written against, so one whose document has moved on since is offered for
+  // comparing, reconciling or cancelling rather than lost.
+
+  // whoDecides is who decides an edit, by what it changes (section 3 of the
+  // design), said before it is submitted.
+  var whoDecides = [
+    "A change to what the goals admit or refuse is yours: you are asked one question for each decision, with an offer to talk it through first.",
+    "A rewording that changes no meaning is the Lead Product Manager's to make, and she reports it to you afterwards.",
+    "A change of meaning in a document another role owns is that owner's to approve, and is reported to you afterwards."
+  ];
+
+  function draftOf(address) {
+    try {
+      return JSON.parse(stored("draft:" + address) || "null");
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function keepDraft(passage, words, meaning) {
+    keep("draft:" + passage.address, JSON.stringify({ text: words, meaning: meaning, revision: revisionOf(shown), before: passage.text }));
+  }
+
+  function forgetDraft(address) {
+    try {
+      window.localStorage.removeItem("yoyo-document-draft:" + address + ":" + id);
+    } catch (error) {
+      // Nothing to forget where nothing could be kept.
+    }
+  }
+
+  // movedOn reports a kept draft written against another revision, or
+  // against other words at this passage's place.
+  function movedOn(draft, passage) {
+    return draft.revision !== revisionOf(shown) || draft.before !== passage.text;
+  }
+
+  // revisionWords names a revision in words, or says the header recorded none.
+  function revisionWords(revision) {
+    return revision ? "revision " + revision : "a revision its header did not record";
+  }
+
+  function editorButton(words, then) {
+    var button = document.createElement("button");
+    button.type = "button";
+    button.textContent = words;
+    button.addEventListener("click", then);
+    return button;
+  }
+
   function startEdit() {
     if (editing) {
       editing.box.focus();
       return;
     }
     var passage = selected;
+    var kept = draftOf(passage.address);
     var editor = document.createElement(passage.element.tagName === "LI" ? "li" : "div");
-    editor.className = "passage-editor example-area";
-    editor.setAttribute("data-example", "edit");
-    var heading = document.createElement("h3");
-    heading.className = "example-heading";
-    heading.textContent = examples.heading;
-    editor.appendChild(heading);
+    editor.className = "passage-editor";
     var label = document.createElement("label");
     label.textContent = "Your edit of " + passage.name;
     var box = document.createElement("textarea");
     box.rows = 4;
     box.value = passage.text;
     label.appendChild(box);
-    editor.appendChild(label);
     var change = document.createElement("p");
     change.className = "editor-change";
-    editor.appendChild(change);
     var meaningLabel = document.createElement("label");
     meaningLabel.textContent = "What you mean by it";
     var meaning = document.createElement("textarea");
     meaning.rows = 2;
     meaningLabel.appendChild(meaning);
-    editor.appendChild(meaningLabel);
-    [["What it would affect, as it is known", examples.impact || []], ["Who decides it", examples.decides || []]].forEach(function (pair) {
-      var title = document.createElement("h4");
-      title.textContent = pair[0];
-      editor.appendChild(title);
-      var list = document.createElement("ul");
-      pair[1].forEach(function (words) {
-        var item = document.createElement("li");
-        item.textContent = words;
-        list.appendChild(item);
-      });
-      editor.appendChild(list);
+    var parts = document.createElement("div");
+    parts.className = "editor-parts";
+    parts.appendChild(label);
+    parts.appendChild(change);
+    parts.appendChild(meaningLabel);
+    var affects = document.createElement("h4");
+    affects.textContent = "What it would affect, as it is known";
+    parts.appendChild(affects);
+    parts.appendChild(paragraph("editor-line", "Not worked out yet: the harness does not yet work out what a change to a passage affects, " +
+      "so the Lead Product Manager works it out when she reads your edit and says what she finds in this passage's thread."));
+    var decides = document.createElement("h4");
+    decides.textContent = "Who decides it";
+    parts.appendChild(decides);
+    var list = document.createElement("ul");
+    whoDecides.forEach(function (words) {
+      var item = document.createElement("li");
+      item.textContent = words;
+      list.appendChild(item);
     });
-    var kept = document.createElement("p");
-    kept.className = "note";
-    kept.setAttribute("role", "status");
+    parts.appendChild(list);
+    parts.appendChild(paragraph("editor-line", "Submitting sends the edit to the Lead Product Manager's conversation as your own message, as `yoyo chat` would. " +
+      "Nothing here writes the document: she writes the revision where it is hers, or proposes it to the role that owns it, so the usual approval decides it."));
+    var note = document.createElement("p");
+    note.className = "note";
+    note.setAttribute("role", "status");
     var buttons = document.createElement("div");
     buttons.className = "editor-buttons";
-    [["Submit the edit", function () {
-      keep("example-draft:" + passage.address, JSON.stringify({ text: box.value, meaning: meaning.value }));
-      kept.textContent = examples.kept;
-    }], ["Ask about this edit", function () {
-      openPanel("thread");
-    }], ["Cancel the edit", stopEdit]].forEach(function (pair) {
-      var button = document.createElement("button");
-      button.type = "button";
-      button.textContent = pair[0];
-      button.addEventListener("click", pair[1]);
-      buttons.appendChild(button);
+    var submit = editorButton("Submit the edit", function () {
+      var words = box.value.replace(/\s+/g, " ").trim();
+      if (words === "" || words === passage.text) {
+        note.textContent = "Nothing is changed yet, so there is nothing to submit.";
+        return;
+      }
+      submit.disabled = true;
+      note.textContent = "Sending…";
+      var body = { passage: passageOfAct(passage) };
+      body.passage.edit = words;
+      body.passage.change = changeInWords(passage.text, words);
+      body.passage.meaning = meaning.value.trim();
+      postAsk(body).then(function (outcome) {
+        submit.disabled = false;
+        if (!outcome.sent) {
+          note.textContent = outcome.said + " Your draft is kept in this browser.";
+          return;
+        }
+        forgetDraft(passage.address);
+        stopEdit();
+        openPanel("thread");
+        text("thread-kept", outcome.said);
+      });
     });
-    editor.appendChild(buttons);
-    editor.appendChild(kept);
+    buttons.appendChild(submit);
+    buttons.appendChild(editorButton("Ask about this edit", function () { openPanel("thread"); }));
+    buttons.appendChild(editorButton("Cancel the edit", function () {
+      forgetDraft(passage.address);
+      stopEdit();
+    }));
+    parts.appendChild(buttons);
+    editor.appendChild(parts);
+    editor.appendChild(note);
+
+    function drawChange() {
+      change.textContent = "The change, in words: " + changeInWords(passage.text, box.value);
+    }
+    function saveDraft() {
+      drawChange();
+      keepDraft(passage, box.value, meaning.value);
+      drawReceives();
+    }
+    box.addEventListener("input", saveDraft);
+    meaning.addEventListener("input", saveDraft);
     editor.addEventListener("keydown", function (event) {
       if (event.key === "Escape") {
         event.preventDefault();
         stopEdit();
       }
     });
-    box.addEventListener("input", function () {
-      change.textContent = "The change, in words: " + changeInWords(passage.text, box.value);
-      drawReceives();
-    });
-    change.textContent = "The change, in words: " + changeInWords(passage.text, box.value);
+
+    var focus = box;
+    if (kept && !movedOn(kept, passage)) {
+      box.value = kept.text;
+      meaning.value = kept.meaning || "";
+      note.textContent = "Your draft, kept in this browser, is back where you left it.";
+    } else if (kept) {
+      // The document has moved on since the draft was written: compare it,
+      // reconcile it with the new text, or cancel it.
+      parts.hidden = true;
+      var moved = document.createElement("div");
+      moved.className = "editor-moved";
+      moved.setAttribute("role", "group");
+      moved.setAttribute("aria-label", "Your draft, written against an earlier text");
+      moved.appendChild(paragraph("editor-line", "You have a draft of this passage kept in this browser, written against " +
+        revisionWords(kept.revision) + ". The document now holds " + revisionWords(revisionOf(shown)) +
+        (kept.before === passage.text ? ", and this passage reads the same." : ", and this passage reads differently.")));
+      var compared = document.createElement("div");
+      compared.className = "editor-compare";
+      compared.hidden = true;
+      compared.appendChild(paragraph("editor-line", "When you wrote your draft, it read: " + kept.before));
+      compared.appendChild(paragraph("editor-line", "It reads now: " + passage.text));
+      compared.appendChild(paragraph("editor-line", "Since then: " + changeInWords(kept.before, passage.text)));
+      compared.appendChild(paragraph("editor-line", "Your draft: " + kept.text));
+      compared.appendChild(paragraph("editor-line", "What you meant by it: " + (kept.meaning || "not said")));
+      var choices = document.createElement("div");
+      choices.className = "editor-buttons";
+      var compare = editorButton("Compare it with the new text", function () {
+        compared.hidden = false;
+        compare.setAttribute("aria-expanded", "true");
+      });
+      compare.setAttribute("aria-expanded", "false");
+      choices.appendChild(compare);
+      choices.appendChild(editorButton("Reconcile it with the new text", function () {
+        editor.removeChild(moved);
+        parts.hidden = false;
+        box.value = kept.text;
+        meaning.value = kept.meaning || "";
+        saveDraft();
+        note.textContent = "Your draft is now an edit of the text as it reads now; the change below is against that.";
+        box.focus();
+      }));
+      choices.appendChild(editorButton("Cancel the draft", function () {
+        forgetDraft(passage.address);
+        stopEdit();
+      }));
+      moved.appendChild(choices);
+      moved.appendChild(compared);
+      editor.insertBefore(moved, parts);
+      focus = compare;
+    }
+    drawChange();
     passage.element.hidden = true;
     actions.hidden = true;
     passage.element.parentNode.insertBefore(editor, passage.element.nextSibling);
     editing = { passage: passage, editor: editor, box: box };
-    box.focus();
+    focus.focus();
   }
 
   function stopEdit() {
@@ -2259,6 +2530,52 @@
     }
     editing = null;
     passage.element.focus();
+  }
+
+  // keptDrafts says, as the page opens, which drafts this browser keeps for
+  // this document whose document has moved on since they were written, with a
+  // way to open each where its passage still is, or cancel it where it is not.
+  function keptDrafts() {
+    var prefix = "yoyo-document-draft:";
+    var suffix = ":" + id;
+    var found = [];
+    try {
+      for (var i = 0; i < window.localStorage.length; i += 1) {
+        var key = window.localStorage.key(i);
+        if (key && key.indexOf(prefix) === 0 && key.slice(-suffix.length) === suffix) {
+          found.push(key.slice(prefix.length, key.length - suffix.length));
+        }
+      }
+    } catch (error) {
+      return;
+    }
+    var box = document.getElementById("document-drafts");
+    clear(box);
+    found.forEach(function (address) {
+      var draft = draftOf(address);
+      var passage = passageAt(address);
+      if (!draft || (passage && !movedOn(draft, passage))) {
+        return;
+      }
+      var line = document.createElement("li");
+      line.appendChild(document.createTextNode("Your draft edit of “" + firstWords(draft.before || "") + "”, kept in this browser, was written against " +
+        revisionWords(draft.revision) + "; this document now holds " + revisionWords(revisionOf(shown)) + ". "));
+      if (passage) {
+        line.appendChild(editorButton("Open it to compare, reconcile or cancel it", function () {
+          select(passage);
+          startEdit();
+          keptDrafts();
+        }));
+      } else {
+        line.appendChild(document.createTextNode("No passage is at its place any more. "));
+        line.appendChild(editorButton("Cancel that draft", function () {
+          forgetDraft(address);
+          keptDrafts();
+        }));
+      }
+      box.appendChild(line);
+    });
+    box.hidden = box.children.length === 0;
   }
 
   // changeInWords says what an edit takes out and puts in, by the words

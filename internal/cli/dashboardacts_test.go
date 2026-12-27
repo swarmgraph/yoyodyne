@@ -342,6 +342,37 @@ func TestAskingFirstReachesTheRoleThatRaisedItAndDecidesNothing(t *testing.T) {
 	}
 }
 
+// An edit submitted from a document's page reaches the Lead Product
+// Manager's main conversation as the operator's own message, in the shape the
+// thread beside the passage reads back, and never goes to a side thread.
+func TestAnEditFromTheDocumentPageReachesTheLeadProductManagersMainConversation(t *testing.T) {
+	t.Parallel()
+	configPath := writeConfig(t, validConfig)
+	actor := newDashboardActor(context.Background(), configPath, io.Discard)
+	asked := make(chan string, 1)
+	actor.converse = func(_ context.Context, role domain.AgentRole, request conversationRequest, _ io.Reader, _, _ io.Writer) int {
+		if !request.mainThread || request.mayGoAside(preparedChat{}) {
+			t.Error("a message from the document page may go to a side thread")
+		}
+		asked <- string(role) + "|" + request.agentName + "|" + request.message
+		return 0
+	}
+	ask := readmodel.PassageAsk{Document: "documents-pass", Title: "One pass", Revision: "16", Address: "17-the-tree-page/1",
+		Heading: "17. The tree page", Text: "Every branch opens with a caret.", Edit: "Every branch opens with a button.",
+		Change: "it takes out “caret.” and puts “button.” in its place.", Meaning: "Buttons are easier."}
+	said, err := actor.AskAboutPassage(context.Background(), ask)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ask.Asker = "The operator"
+	if got := waitFor(t, asked); got != "product-manager||"+readmodel.PassageMessage(ask) {
+		t.Fatalf("sent %q", got)
+	}
+	if !strings.Contains(said, "as your own message") || !strings.Contains(said, "nothing was written to the document") {
+		t.Fatalf("AskAboutPassage() said %q", said)
+	}
+}
+
 func waitFor(t *testing.T, asked chan string) string {
 	t.Helper()
 	select {

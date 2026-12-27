@@ -62,6 +62,9 @@ var terminalEventSites = map[string]string{
 	"internal/cli/exchangeevidence.go": "reads them: readTurn counts a conversation's turns as its completed provider " +
 		"calls, so a turn an exchange names is the turn the conversation's own records call by that number, and " +
 		"attributes no money to any phase",
+	"internal/readmodel/passagethread.go": "reads them: threadIn takes the last thing the Lead Product Manager said " +
+		"before a completed turn as her reply to a message from a document's page, and a failed turn as no reply, " +
+		"and attributes no money to any phase",
 }
 
 // TestEveryTerminalEventSiteIsAccountedFor fails when the tree grows a file that
