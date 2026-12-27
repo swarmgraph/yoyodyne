@@ -316,10 +316,11 @@ Lines written before checks recorded `from` are read, not rewritten. A cannot
 tell that spent nothing and was no writing turn is read as a check that sent
 nothing. Its starting point is the commit of the latest earlier check of the
 same document that sent something, or, where there is none, the header's
-`checked_at`, or, where the header has none, the covered files whole. The first
-check after it that sent something is held to that starting point, and an old
-line that does not say where its change started is not taken as having seen
-it.
+`checked_at`, or, where the header has none, the covered files whole. Every
+later check that sent something is held to that starting point until one has
+seen everything since it, and an old line that does not say where its change
+started is not taken as having seen it, so a run of old still true answers
+after such a line clears nothing.
 
 ### Contradictions between a document and the documents above and below it
 

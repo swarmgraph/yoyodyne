@@ -273,9 +273,10 @@ func (r *Record) Latest() (map[string]doccoverage.CheckResult, error) {
 // result carries the From it recorded, or, for a line written before checks
 // recorded one, the commit of the latest earlier check of the document that
 // sent something, or nothing where there is none, which Stand reads as the
-// header's checked_at (point 6). The first check after it that sent something
-// carries that starting point as Owed, so Stand clears the document on it only
-// where it saw everything since (point 2). Nothing already written is
+// header's checked_at (point 6). Every later check that sent something
+// carries that starting point as Owed, until one was handed the covered files
+// whole or started at that starting point, so Stand clears the document only on
+// a check that saw everything since (point 2). Nothing already written is
 // rewritten.
 func Latest(checks []Check) map[string]doccoverage.CheckResult {
 	latest := make(map[string]doccoverage.CheckResult, len(checks))
@@ -313,7 +314,21 @@ func Latest(checks []Check) map[string]doccoverage.CheckResult {
 		} else {
 			if held, found := owing[id]; found {
 				result.Owed, result.OwedWhole, result.OwedAt = held.from, held.whole, held.at
-				delete(owing, id)
+				// The starting point stays owed by every later check until one
+				// is known to have seen everything since it: handed the files
+				// whole, or started at that very commit. A check that started at
+				// an earlier commit is judged by Stand (SawEverything); none of
+				// the routes starts there, and if one did, the check after it
+				// would be judged against the starting point again, which costs
+				// one more check and never clears a document wrongly. A
+				// starting point left to the header (an old line with no earlier
+				// check that sent something) is not known here, so the first
+				// check that records where it started, which every route now
+				// takes from that header, settles it, judged by Stand.
+				fromHeader := held.from == "" && !held.whole
+				if check.Whole || (fromHeader && check.From != "") || (!held.whole && held.from != "" && check.From == held.from) {
+					delete(owing, id)
+				}
 			}
 			lastSent[id] = check.Commit
 		}

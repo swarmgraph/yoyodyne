@@ -173,6 +173,57 @@ func TestAnOldLineWithNoStartingPointTakesItFromTheEarlierCheck(t *testing.T) {
 	}
 }
 
+// A starting point a check that sent nothing left stays owed by every later
+// check until one saw everything since it: two still true answers in a row,
+// each about a change later than the starting point, do not clear the
+// document, whether the lines say where their change started or, as lines
+// written before this change, do not.
+func TestTwoStillTrueChecksOfLaterChangesDoNotClearADocumentRecordedAsTooLarge(t *testing.T) {
+	t.Parallel()
+
+	repo := newRepository(t)
+	header := repo.commit(map[string]string{"docs/designs/queue.md": "# The queue\n", "internal/queue/keep.go": "keep\n"})
+	sent := repo.commit(map[string]string{"internal/queue/keep.go": "kept\n"})
+	large := repo.commit(map[string]string{"internal/queue/keep.go": "kept again\n"})
+	first := repo.commit(map[string]string{"internal/queue/keep.go": "kept once more\n"})
+	second := repo.commit(map[string]string{"internal/queue/keep.go": "kept at last\n"})
+	document := doccoverage.Document{ID: "queue", Kind: "design", Path: "docs/designs/queue.md", Covers: []string{"internal/queue"}, CheckedAt: header, Built: "built"}
+	stand := func(checks ...Check) doccoverage.Standing {
+		t.Helper()
+		standings, err := doccoverage.Stand(context.Background(), repo.reader(), []doccoverage.Document{document}, second, Latest(checks))
+		if err != nil || len(standings) != 1 {
+			t.Fatalf("Stand() = %+v, %v", standings, err)
+		}
+		return standings[0]
+	}
+	earlier := Check{ID: "c1", DocumentID: "queue", Commit: sent, At: at, Answer: doccoverage.AnswerStillTrue, Spent: true}
+
+	// Lines as a build from before this change wrote them.
+	oldNothing := Check{ID: "c2", DocumentID: "queue", Commit: large, At: at.Add(time.Hour), Answer: doccoverage.AnswerCannotTell, Reason: "too large, so nothing was sent"}
+	oldFirst := Check{ID: "c3", DocumentID: "queue", Commit: first, At: at.Add(2 * time.Hour), Answer: doccoverage.AnswerStillTrue, Spent: true}
+	oldSecond := Check{ID: "c4", DocumentID: "queue", Commit: second, At: at.Add(3 * time.Hour), Answer: doccoverage.AnswerStillTrue, Spent: true}
+	if standing := stand(earlier, oldNothing, oldFirst, oldSecond); standing.State != doccoverage.StateNeedsReview || standing.CheckedAt != sent {
+		t.Fatalf("after two old still true answers it stands %+v; want needs review from %s", standing, sent)
+	}
+
+	// Lines that say where their change started, each after the starting point.
+	nothing := Check{ID: "c2", DocumentID: "queue", Commit: large, From: sent, TooLarge: true, At: at.Add(time.Hour), Answer: doccoverage.AnswerCannotTell, Reason: "too large"}
+	laterFirst := Check{ID: "c3", DocumentID: "queue", Commit: first, From: large, At: at.Add(2 * time.Hour), Answer: doccoverage.AnswerStillTrue, Spent: true}
+	laterSecond := Check{ID: "c4", DocumentID: "queue", Commit: second, From: first, At: at.Add(3 * time.Hour), Answer: doccoverage.AnswerStillTrue, Spent: true}
+	if standing := stand(earlier, nothing, laterFirst, laterSecond); standing.State != doccoverage.StateNeedsReview || standing.CheckedAt != sent ||
+		!strings.Contains(standing.Finding, "later change only") {
+		t.Fatalf("after two still true answers about later changes it stands %+v; want needs review from %s", standing, sent)
+	}
+
+	// Once one check starts at the starting point, the checks after it owe
+	// nothing.
+	fromStart := laterFirst
+	fromStart.From = sent
+	if standing := stand(earlier, nothing, fromStart, laterSecond); standing.State != doccoverage.StateCurrent || standing.CheckedAt != second {
+		t.Fatalf("after a check from %s and one after it, it stands %+v; want current at %s", sent, standing, second)
+	}
+}
+
 // standOf is where the one document stands at head, as the record holds its
 // checks.
 func standOf(t *testing.T, c Checker, head string, documents []doccoverage.Document) doccoverage.Standing {
