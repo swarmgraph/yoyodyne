@@ -878,6 +878,93 @@ for (const size of sizes) {
       await expect(page.locator("#changes-since")).toContainText("2 changes since then.");
       await expect(page.locator("#changes-kept")).toHaveText("Kept in this browser only: this area is an example, so nothing was sent and nothing was recorded.");
     });
+
+    test("a first reading still under way is said as loading, asked again by itself, and turns into the document without a reload", async ({ page }) => {
+      // The dashboard's first reading of the documents is answered as the
+      // server answers it while that reading is under way (server.go,
+      // refuseReading), for the first two requests to each documents
+      // address; after that the sample answers as it always does.
+      const refusals = {};
+      await page.route(/\/api\/documents(\/[^?]*)?(\?.*)?$/, async (route) => {
+        const path = new URL(route.request().url()).pathname;
+        refusals[path] = (refusals[path] || 0) + 1;
+        if (refusals[path] > 2) {
+          await route.continue();
+          return;
+        }
+        await route.fulfill({
+          status: 503,
+          headers: { "Retry-After": "1" },
+          contentType: "application/json; charset=utf-8",
+          body: JSON.stringify({ error: "the dashboard's first reading since it started has been under way for 5s and is not finished yet; the page asks again", first_reading_under_way: true }),
+        });
+      });
+      let loads = 0;
+      page.on("load", () => { loads += 1; });
+      await openSample(page, "documents", "/documents/documents-pass");
+      await expect(page.locator("#page")).toHaveAttribute("data-state", "loading");
+      await expect(page.locator("#loading-note")).toHaveText("The dashboard has just started, and its first reading of the documents is still being taken. This page asks again by itself every 1 second and shows the document as soon as that reading is done, with no need to reload.");
+      await expect(page.locator(".state-error")).toBeHidden();
+      await expect(page.locator("#page")).toHaveAttribute("data-state", "ready", { timeout: 15000 });
+      await expect(page.locator("#document-heading")).toContainText("(design)");
+      await expect(page.locator("#tree-note")).toHaveText("");
+      expect(loads, "page loads").toBe(1);
+      expect(refusals["/api/documents/documents-pass"]).toBeGreaterThan(2);
+    });
+
+    test("a reading that really failed is still said as an error, and not asked again", async ({ page }) => {
+      let asked = 0;
+      await page.route(/\/api\/documents\/documents-pass$/, async (route) => {
+        asked += 1;
+        await route.fulfill({
+          status: 503,
+          contentType: "application/json; charset=utf-8",
+          body: JSON.stringify({ error: "the state root could not be resolved" }),
+        });
+      });
+      await openSample(page, "documents", "/documents/documents-pass");
+      await expect(page.locator("#page")).toHaveAttribute("data-state", "error");
+      await expect(page.locator("#problem")).toHaveText("the state root could not be resolved");
+      await page.waitForTimeout(4000);
+      await expect(page.locator("#page")).toHaveAttribute("data-state", "error");
+      expect(asked, "requests for the document").toBe(1);
+    });
+
+    test("the side panels' plain notes are in the ordinary text colour and weight, and a list that could not be read is in the problem colour", async ({ page }) => {
+      const drawn = (locator) => locator.evaluate((element) => {
+        const probe = document.createElement("span");
+        probe.style.color = "var(--attention)";
+        document.body.appendChild(probe);
+        const attention = getComputedStyle(probe).color;
+        probe.remove();
+        const style = getComputedStyle(element);
+        return {
+          problemColour: style.color === attention,
+          ordinaryColour: style.color === getComputedStyle(document.body).color,
+          bold: Number(style.fontWeight) >= 600,
+        };
+      });
+      const plain = { problemColour: false, ordinaryColour: true, bold: false };
+
+      await openDocument(page, "documents-pass", "documents");
+      await page.getByRole("button", { name: "What waits on you: nothing" }).click();
+      await expect(page.locator("#waiting-says")).toHaveText("Nothing waits on you.");
+      expect(await drawn(page.locator("#waiting-says")), "the empty-list line").toEqual(plain);
+      const acts = page.locator("#waiting p.note", { hasText: "Approve, Decline and Ask here are your own acts" });
+      expect(await drawn(acts), "the note under it").toEqual(plain);
+      await page.locator("#side-close").click();
+
+      await page.getByRole("button", { name: "Conflicts", exact: true }).click();
+      const conflicts = page.locator("#conflicts p.note", { hasText: "Opening a passage from here changes nothing" });
+      await expect(conflicts).toBeVisible();
+      expect(await drawn(conflicts), "the note in Conflicts").toEqual(plain);
+      await page.locator("#side-close").click();
+
+      await openDocument(page, "documents-pass", "documents-unreadable");
+      await page.getByRole("button", { name: "What waits on you: could not be read" }).click();
+      await expect(page.locator("#waiting")).toHaveAttribute("data-state", "error");
+      expect(await drawn(page.locator("#waiting-says")), "a list that could not be read").toEqual({ problemColour: true, ordinaryColour: false, bold: true });
+    });
   });
 }
 

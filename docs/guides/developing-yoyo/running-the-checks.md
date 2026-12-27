@@ -663,11 +663,14 @@ found:
   each opened and closed by keyboard beside the passage it quotes, every
   outcome and state in its own words, and nothing but passing evidence called
   verified; that every area drawn from the example file
-  carries its heading; that an action there sends no request; and, in the test
-  run once, that for every one of those five documents the page's passages, by
-  address, order and Agreed mark, are the ones `/api/documents/<id>` names,
-  including those around the code block, table and nested list in
-  `documents-pass`.
+  carries its heading; that an action there sends no request; that a first
+  reading still under way is said as loading and turns into the document
+  without a reload, while a reading that failed is said as an error; that the
+  side panels' plain notes are not drawn in the problem colour; and, in the
+  test run once, that for every one of those five documents the page's
+  passages, by address, order and Agreed mark, are the ones
+  `/api/documents/<id>` names, including those around the code block, table
+  and nested list in `documents-pass`.
 
 `lists.js` says how each test finds a list (the part of the page it sits in,
 its heading, and its rows) and how many entries the long sample gives it, so a

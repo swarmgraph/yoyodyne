@@ -79,7 +79,7 @@ The page's layout is checked in a real browser by the tests under the browser fo
 ## Known traps
 
 - A reading nobody has asked for in five minutes stops being built. The next request is served the last reading with its age and starts the building again.
-- Until the first build of a reading ends, a request waits at most four seconds and is then refused, saying how long the first build has been under way; the page asks again. Only the standing starts building as soon as the dashboard starts.
+- Until the first build of a reading ends, a request waits at most four seconds and is then refused, saying how long the first build has been under way. That refusal carries `first_reading_under_way` and a `Retry-After` of three seconds, so the page says the reading is in progress and asks again by itself; a first build that failed is refused without them. Only the standing starts building as soon as the dashboard starts.
 - A reading is marked stale only when it is older than twice the sum of its interval and its latest build time, so a reading that is slow to build is old without being stale. A build that ran past its deadline counts only up to the deadline, so it never stretches how old a reading may be before it is stale.
 - A build that ignores its cancelled context, as one reading a file from disk does, goes on using a processor until it ends. The deadline makes the page say the reading failed; it does not stop the work.
 - The backlog and a single work item's card are not kept between requests: each request reads afresh, and a work item card costs a tracker command.

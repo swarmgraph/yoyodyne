@@ -244,7 +244,9 @@ beside the last whole reading until the next build on schedule takes one. A
 build counts toward `stale` only up to its deadline. The standing's
 first build starts when the dashboard does. A request that arrives before any
 build has finished waits four seconds at most, and is then refused saying how
-long the first build has been under way, and the page asks again. A reading
+long the first build has been under way, with `"first_reading_under_way": true`
+beside the reason and a `Retry-After` of three seconds, and the page asks
+again; a reading whose builds have all failed is refused without them. A reading
 nobody has asked for in five minutes stops being built until somebody asks
 again, when it is served with its age while the next one is taken. Every poll of every tab once rebuilt the
 standing from the whole tracker listing and every run record: at a load average
