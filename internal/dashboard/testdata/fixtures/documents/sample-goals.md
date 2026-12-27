@@ -3,8 +3,22 @@ id: sample-goals
 kind: goals
 title: Sample goals
 parent: brief
+passages:
+    - id: p1.1
+      at: goals/1
+      words: '[lend-tools] A neighbour can borrow a tool for'
+      changed: 3
+    - id: p2.1
+      at: goals/2
+      words: '[fair-queue] When two neighbours ask for the same'
+      changed: 2
 status: active
 revision: 3
+changed:
+    action: amended
+    by: product-manager
+    at: 2026-12-20T10:00:00Z
+    reason: sample text for the browser tests
 ---
 # Sample goals
 

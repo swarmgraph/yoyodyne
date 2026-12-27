@@ -87,7 +87,7 @@ type recordedThreads struct {
 	asked  []string
 }
 
-func (r *recordedThreads) PassageThread(_ context.Context, document, passage string) (readmodel.PassageThread, error) {
+func (r *recordedThreads) PassageThread(_ context.Context, document, passage, _ string) (readmodel.PassageThread, error) {
 	r.asked = append(r.asked, document+"#"+passage)
 	return r.thread, r.err
 }

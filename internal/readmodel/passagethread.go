@@ -35,6 +35,13 @@ var passageAddressShape = regexp.MustCompile(`^[\p{L}\p{N}_-]{1,160}/[1-9][0-9]{
 // ValidPassageAddress reports an address of a passage's shape.
 func ValidPassageAddress(address string) bool { return passageAddressShape.MatchString(address) }
 
+// passageIdentityShape is a passage's identity as a document's header records
+// it (internal/artifact/passagematch.go), such as p12.3.
+var passageIdentityShape = regexp.MustCompile(`^p[0-9]{1,9}\.[0-9]{1,9}$`)
+
+// ValidPassageIdentity reports an identity of a passage's shape.
+func ValidPassageIdentity(identity string) bool { return passageIdentityShape.MatchString(identity) }
+
 // PassageAsk is one question about a passage, or one edit to it, as the
 // owner sends it from the page.
 type PassageAsk struct {
@@ -46,11 +53,13 @@ type PassageAsk struct {
 	Document string
 	Title    string
 	Revision string
-	// Address is the passage's heading and place, Heading the headings above
-	// it in words, and Text the passage as the page showed it.
-	Address string
-	Heading string
-	Text    string
+	// Address is the passage's heading and place, Identity its identity where
+	// the header records one, Heading the headings above it in words, and
+	// Text the passage as the page showed it.
+	Address  string
+	Identity string
+	Heading  string
+	Text     string
 	// Question is what the owner asks, and Draft an edit he has not
 	// submitted, which the question is sent with.
 	Question string
@@ -77,6 +86,7 @@ const (
 const (
 	fieldDocument = "Document: "
 	fieldPassage  = "Passage: "
+	fieldIdentity = "Its identity: "
 	fieldReads    = "The passage reads: "
 	fieldDraft    = "Their draft edit, not submitted: "
 	fieldEdit     = "Their edit: "
@@ -106,6 +116,9 @@ func PassageMessage(ask PassageAsk) string {
 	fmt.Fprintf(&message, "%s %s\n", asker, opening)
 	fmt.Fprintf(&message, "%s%s (%q), %s\n", fieldDocument, ask.Document, line(ask.Title), revision)
 	fmt.Fprintf(&message, "%s%s, the passage under %q\n", fieldPassage, ask.Address, line(ask.Heading))
+	if identity := line(ask.Identity); identity != "" {
+		fmt.Fprintf(&message, "%s%s, which it keeps when it is reworded\n", fieldIdentity, identity)
+	}
 	fmt.Fprintf(&message, "%s%s\n", fieldReads, line(ask.Text))
 	if ask.IsEdit() {
 		fmt.Fprintf(&message, "%s%s\n", fieldEdit, line(ask.Edit))
@@ -128,6 +141,10 @@ func PassageMessage(ask PassageAsk) string {
 type PassageThread struct {
 	Document string `json:"document"`
 	Passage  string `json:"passage"`
+	// Identity is the passage's identity the thread was read for, where it
+	// has one: a message carrying it is in the thread wherever the passage
+	// stood when it was sent.
+	Identity string `json:"identity,omitempty"`
 	// Messages are oldest first, so the newest is last.
 	Messages []PassageThreadMessage `json:"messages"`
 	// Waiting is a message from the owner whose turn has not ended, so her
@@ -147,6 +164,9 @@ type PassageThreadMessage struct {
 	Kind string `json:"kind"`
 	// Revision is the revision the owner's message was written against.
 	Revision string `json:"revision,omitempty"`
+	// ByAddress is a message sent before the passage had an identity, found
+	// by its address at the revision it names, which may now point elsewhere.
+	ByAddress bool `json:"by_address,omitempty"`
 	// Text is the question, the edit, or the reply.
 	Text string `json:"text"`
 	// Draft is the edit a question was sent with; Change and Meaning are a
@@ -181,12 +201,13 @@ func fromThePage(event execution.Event) bool {
 }
 
 // ReadPassageThread reads the thread beside one passage out of every
-// conversation the Lead Product Manager holds. A log that cannot be read, or
-// a line in it that would not decode, is said under Unread rather than taken
-// for a thread with nothing in it; an error is the conversations not being
-// readable at all.
-func ReadPassageThread(conversations PassageConversations, document, address string) (PassageThread, error) {
-	thread := PassageThread{Document: document, Passage: address, Messages: []PassageThreadMessage{}}
+// conversation the Lead Product Manager holds, by its identity where it has
+// one and by its address otherwise. A log that cannot be read, or a line in
+// it that would not decode, is said under Unread rather than taken for a
+// thread with nothing in it; an error is the conversations not being readable
+// at all.
+func ReadPassageThread(conversations PassageConversations, document, address, identity string) (PassageThread, error) {
+	thread := PassageThread{Document: document, Passage: address, Identity: identity, Messages: []PassageThreadMessage{}}
 	recorded, err := conversations.Recorded()
 	if err != nil {
 		return PassageThread{}, fmt.Errorf("the Lead Product Manager's conversations could not be read: %w", err)
@@ -206,7 +227,7 @@ func ReadPassageThread(conversations PassageConversations, document, address str
 		for _, line := range skipped {
 			thread.Unread = append(thread.Unread, fmt.Sprintf("line %d of the log of conversation %s could not be read: %s", line.Line, conversation.ConversationID, line.Problem))
 		}
-		messages, waiting := threadIn(events, document, address)
+		messages, waiting := threadIn(events, document, address, identity)
 		thread.Messages = append(thread.Messages, messages...)
 		thread.Waiting = thread.Waiting || waiting
 	}
@@ -219,14 +240,14 @@ func ReadPassageThread(conversations PassageConversations, document, address str
 // owner's is still waiting for its turn to end. A turn's reply is
 // the last thing the role said before the turn completed, as the exchange
 // evidence reads it, and a turn that failed said nothing that counts.
-func threadIn(events []execution.Event, document, address string) ([]PassageThreadMessage, bool) {
+func threadIn(events []execution.Event, document, address, identity string) ([]PassageThreadMessage, bool) {
 	var found []PassageThreadMessage
 	asked := false
 	var reply *execution.Event
 	for index, event := range events {
 		switch event.Type {
 		case execution.EventOperatorMessage:
-			if message, ok := passageMessageIn(eventMessage(event), document, address); ok {
+			if message, ok := passageMessageIn(eventMessage(event), document, address, identity); ok {
 				message.At = event.Timestamp
 				found = append(found, message)
 				asked = true
@@ -248,8 +269,11 @@ func threadIn(events []execution.Event, document, address string) ([]PassageThre
 }
 
 // passageMessageIn reads a message from the page about this document and
-// passage back into its parts, and reports whether it is one.
-func passageMessageIn(text, document, address string) (PassageThreadMessage, bool) {
+// passage back into its parts, and reports whether it is one. A message
+// carrying an identity is about the passage with that identity wherever it
+// stood; one carrying none is about the passage at its address, and is marked
+// as found that way where the passage now has an identity.
+func passageMessageIn(text, document, address, identity string) (PassageThreadMessage, bool) {
 	lines := strings.Split(text, "\n")
 	if len(lines) < 4 {
 		return PassageThreadMessage{}, false
@@ -263,10 +287,24 @@ func passageMessageIn(text, document, address string) (PassageThreadMessage, boo
 		return PassageThreadMessage{}, false
 	}
 	at, ok := strings.CutPrefix(lines[2], fieldPassage)
-	if !ok || !strings.HasPrefix(at, address+", ") {
+	if !ok {
 		return PassageThreadMessage{}, false
 	}
+	sentIdentity := ""
+	if named, found := strings.CutPrefix(lines[3], fieldIdentity); found {
+		sentIdentity, _, _ = strings.Cut(named, ",")
+	}
 	message := PassageThreadMessage{From: "you", Kind: "question"}
+	switch atAddress := strings.HasPrefix(at, address+", "); {
+	case sentIdentity != "" && identity != "":
+		if sentIdentity != identity {
+			return PassageThreadMessage{}, false
+		}
+	case !atAddress:
+		return PassageThreadMessage{}, false
+	case identity != "":
+		message.ByAddress = true
+	}
 	if edit {
 		message.Kind = "edit"
 	}

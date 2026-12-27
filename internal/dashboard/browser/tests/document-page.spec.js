@@ -335,6 +335,51 @@ for (const size of sizes) {
       await expect(page.locator("#document-returned")).toBeHidden();
     });
 
+    test("a passage with an identity is linked by it, says when it was reworded, and a link to a removed passage opens at the top", async ({ page }) => {
+      // sample-goals' header records identities (docs/designs/passage-identity.md,
+      // section 5): the first goal was reworded in revision 3, the one read.
+      await openDocument(page, "sample-goals");
+      const first = page.locator("li.passage", { hasText: "A neighbour can borrow a tool" });
+      const second = page.locator("li.passage", { hasText: "the one who asked first" });
+      await expect(first).toHaveAttribute("data-identity", "p1.1");
+      await expect(first.locator(".passage-reworded")).toHaveText("Reworded in revision 3");
+      await expect(second.locator(".passage-reworded")).toHaveCount(0);
+      await first.click();
+      await page.locator(".passage-actions").getByRole("button", { name: "Copy link" }).click();
+      expect(new URL(page.url()).hash).toBe("#p1.1");
+      await expect(page.locator("#passage-note")).toContainText("#p1.1");
+      await expect(page.locator("#passage-note")).not.toContainText("may point elsewhere");
+
+      // A link by identity opens the passage wherever it now stands, and the
+      // thread is asked for by it.
+      let askedIdentity = null;
+      await page.route("**/api/passage-thread?*", async (route) => {
+        const asked = new URL(route.request().url());
+        askedIdentity = asked.searchParams.get("identity");
+        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+          document: "sample-goals", passage: asked.searchParams.get("passage"), identity: askedIdentity,
+          messages: [{ from: "you", kind: "question", revision: "2", at: "2026-12-27T10:00:00Z", text: "Asked before identities", by_address: true }], waiting: false,
+        }) });
+      });
+      await page.goto(new URL(page.url()).origin + "/documents/sample-goals#p2.1");
+      await expect(page.locator("#page")).toHaveAttribute("data-state", "ready");
+      await expect(second).toHaveAttribute("data-selected", "true");
+      await page.locator(".passage-actions").getByRole("button", { name: "Ask about this" }).click();
+      await expect(page.locator("#thread")).toHaveAttribute("data-state", "ready");
+      expect(askedIdentity).toBe("p2.1");
+      await expect(page.locator("#thread-receives")).toContainText("Its identity: p2.1");
+      await expect(page.locator("#thread-messages li").first()).toContainText("may now point elsewhere");
+      await page.keyboard.press("Escape");
+
+      // An identity no passage carries names one that was removed.
+      await page.goto(new URL(page.url()).origin + "/documents/sample-goals#p1.4");
+      await page.reload();
+      await expect(page.locator("#page")).toHaveAttribute("data-state", "ready");
+      await expect(page.locator("#passage-note")).toContainText("The passage this link names, p1.4, was removed from this document");
+      await expect(page.locator("[data-selected=true]")).toHaveCount(0);
+      expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    });
+
     test("the thread opens with its box wholly in view and focused, newest message last, and closes by keyboard back to the passage", async ({ page }) => {
       await openDocument(page, "documents-pass");
       // A long thread, read from her conversation, scrolls inside its panel.

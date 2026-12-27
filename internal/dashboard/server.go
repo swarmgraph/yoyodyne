@@ -894,7 +894,8 @@ func (s *Server) serveDocumentSearch(writer http.ResponseWriter, request *http.R
 }
 
 // passageThreadPath is where the page for one document reads the thread
-// beside a passage, as ?document=<id>&passage=<address>. It sits apart from
+// beside a passage, as ?document=<id>&passage=<address>, with
+// &identity=<identity> where the passage has one. It sits apart from
 // /api/documents/<id> so no document's id can be taken for it.
 const passageThreadPath = "/api/passage-thread"
 
@@ -903,7 +904,7 @@ const passageThreadPath = "/api/passage-thread"
 // her conversation (readmodel.ReadPassageThread). It is asked for when the
 // page opens a thread, and again while a reply is awaited.
 type Threads interface {
-	PassageThread(ctx context.Context, document, passage string) (readmodel.PassageThread, error)
+	PassageThread(ctx context.Context, document, passage, identity string) (readmodel.PassageThread, error)
 }
 
 // SetThreads is what reads the threads beside passages. A server with none
@@ -913,16 +914,22 @@ func (s *Server) SetThreads(threads Threads) { s.threads = threads }
 // servePassageThread is the thread beside one passage, whole or refused.
 func (s *Server) servePassageThread(writer http.ResponseWriter, request *http.Request) {
 	query := request.URL.Query()
-	document, passage := query.Get("document"), query.Get("passage")
+	document, passage, identity := query.Get("document"), query.Get("passage"), query.Get("identity")
 	if !readmodel.ValidDocumentID(document) || !readmodel.ValidPassageAddress(passage) {
 		refuse(writer, request, http.StatusBadRequest, "a thread is read for one document, by its id, and one passage in it, by its address")
+		return
+	}
+	if identity != "" && !readmodel.ValidPassageIdentity(identity) {
+		refuse(writer, request, http.StatusBadRequest, "a passage's identity reads like p12.3")
 		return
 	}
 	if s.threads == nil {
 		refuse(writer, request, http.StatusServiceUnavailable, "this dashboard was started with nothing to read the Lead Product Manager's conversation, so no thread can be read")
 		return
 	}
-	s.serveReading(writer, request, func(ctx context.Context) (any, error) { return s.threads.PassageThread(ctx, document, passage) })
+	s.serveReading(writer, request, func(ctx context.Context) (any, error) {
+		return s.threads.PassageThread(ctx, document, passage, identity)
+	})
 }
 
 // serveReading is one reading of the read model as JSON, whole or refused. What

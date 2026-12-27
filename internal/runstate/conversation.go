@@ -608,6 +608,10 @@ type PendingWrite struct {
 	// Carries are the approved proposed changes the write names as carried;
 	// see artifact.Write.Carries.
 	Carries []string `json:"carries,omitempty"`
+	// Passages is what the role said about the agreed passages of the new
+	// text; see artifact.Write.Passages. It is kept so a write confirmed later
+	// is matched with the role's answer, as it was when it was checked.
+	Passages []artifact.PassageClaim `json:"passages,omitempty"`
 	// Unanswered says the harness recorded this write and has not yet told its
 	// owning role where it stands. Every write is answered by the end of the
 	// role's next turn — confirmed, refused with the reason, or waiting with

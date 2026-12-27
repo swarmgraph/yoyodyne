@@ -272,6 +272,10 @@ type Draft struct {
 	// creation that says nothing is treated as the operator's to approve. See
 	// rewording.go.
 	Intent Intent
+	// Passages is what the creating role says about passages no agreed
+	// heading covers that it marks agreed; every agreed passage of a new
+	// document is new (passagematch.go).
+	Passages []PassageClaim
 }
 
 // Amendment is a bounded change to an artifact that already exists. Every field
@@ -308,6 +312,11 @@ type Amendment struct {
 	// amendment that says nothing is treated as the operator's to approve. See
 	// rewording.go.
 	Intent Intent
+	// Passages is what the role says about the agreed passages of the new
+	// text where the harness cannot match them with certainty
+	// (passagematch.go). It is read only where Body is set: a revision that
+	// keeps the text keeps the header's passages as they were.
+	Passages []PassageClaim
 }
 
 // Create records a new artifact. Only the role that owns the kind may: see
@@ -372,6 +381,14 @@ func (s Store) prepareCreate(role domain.AgentRole, draft Draft, now time.Time) 
 		return Artifact{}, "", err
 	}
 	created.Path = relative
+	// Every agreed passage of a new document is new, and takes its identity
+	// from this first revision (passagematch.go).
+	if created.Passages, err = MatchPassages(created.ID, created.Kind, nil, "", PlacePartOf("\n"+body+"\n", ParentChain(set, created)), draft.Passages, created.RevisionNumber()); err != nil {
+		return Artifact{}, "", err
+	}
+	if err := created.Validate(); err != nil {
+		return Artifact{}, "", err
+	}
 	return created, "\n" + body + "\n", nil
 }
 
@@ -484,6 +501,21 @@ func (s Store) prepareAmend(role domain.AgentRole, id string, amendment Amendmen
 		Reason: strings.TrimSpace(amendment.Reason),
 		Intent: amendment.Intent,
 	})
+	// The harness writes the passages field, and only on a revision that
+	// carries text: the agreed passages of the text being recorded are matched
+	// with the header's entries, which is where a document first gains them
+	// (passagematch.go). The match was made when the write was checked and is
+	// made again here on the text actually recorded, so a section spliced into
+	// a document that moved meanwhile is refused rather than slipped through.
+	if amendment.Body != nil {
+		set, err := s.Load()
+		if err != nil {
+			return Artifact{}, "", err
+		}
+		if amended.Passages, err = MatchPassages(id, amended.Kind, existing.Passages, before, PlacePartOf(body, ParentChain(set, amended)), amendment.Passages, amended.RevisionNumber()); err != nil {
+			return Artifact{}, "", err
+		}
+	}
 	if err := amended.Validate(); err != nil {
 		return Artifact{}, "", err
 	}

@@ -272,7 +272,7 @@ func TestAnApprovedWriteBecomesADocumentWithFrontmatterAndAnApproval(t *testing.
 	// A revision through the same mechanism replaces the document and appends to
 	// the log rather than rewriting it, so the approval above still names the
 	// revision it was given for.
-	revision := Write{Action: WriteRevise, ID: "v2-goals", Body: "# Goals\n\nShip it twice.", Reason: "the operator narrowed it"}
+	revision := Write{Action: WriteRevise, ID: "v2-goals", Body: "# Goals\n\nShip it twice.", Reason: "the operator narrowed it", Passages: []PassageClaim{{At: "goals/1", Continues: "p0.1"}}}
 	amended, err := store.Amend(domain.RoleProductManager, revision.ID, revision.Amendment(), moment())
 	if err != nil {
 		t.Fatalf("Amend() error = %v", err)
@@ -317,6 +317,8 @@ func TestTheWriteContractStatesTheBoundsItIsHeldTo(t *testing.T) {
 		`"design" in ` + config.DefaultDesigns,
 		`"decision" in ` + config.DefaultDecisions,
 		maxWritesPerReplyText + " document",
+		`{"at":"goals/3","continues":"p12.3"}`,
+		`{"at":"goals/4","new":true}`,
 	} {
 		if !strings.Contains(contract, required) {
 			t.Fatalf("the write contract does not state %q: %s", required, contract)

@@ -174,6 +174,12 @@ type Write struct {
 	// approved change off its owner's list. It is refused on a creation, which no
 	// proposal can name.
 	Carries []string `json:"carries,omitempty"`
+	// Passages is what the role says about the agreed passages of the new
+	// text, where the harness cannot match them with certainty to the ones
+	// before (passagematch.go): which earlier passage one continues, that one
+	// is new, or that one no agreed heading covers is agreed. Left out, every
+	// certain match keeps its identity and nothing is marked.
+	Passages []PassageClaim `json:"passages,omitempty"`
 }
 
 // SendingHold is what an owning role puts on sending one finished document:
@@ -298,6 +304,7 @@ func (w Write) Validate() error {
 			carried[trimmed] = true
 		}
 	}
+	problems = append(problems, passageClaimProblems(w.Passages)...)
 	if w.Hold != nil {
 		if err := workItemReference("hold.until_closed", w.Hold.UntilClosed); err != nil {
 			problems = append(problems, err)
@@ -710,6 +717,7 @@ func (w Write) Draft() Draft {
 		Body:      strings.TrimSpace(w.Body),
 		Reason:    strings.TrimSpace(w.Reason),
 		Intent:    w.Intent,
+		Passages:  w.Passages,
 	}
 }
 
@@ -718,7 +726,7 @@ func (w Write) Draft() Draft {
 // mentions neither keeps both rather than replacing them with nothing.
 func (w Write) Amendment() Amendment {
 	body := strings.TrimSpace(w.Body)
-	amendment := Amendment{Body: &body, Section: strings.TrimSpace(w.Section), Reason: strings.TrimSpace(w.Reason), Intent: w.Intent}
+	amendment := Amendment{Body: &body, Section: strings.TrimSpace(w.Section), Reason: strings.TrimSpace(w.Reason), Intent: w.Intent, Passages: w.Passages}
 	if title := strings.TrimSpace(w.Title); title != "" {
 		amendment.Title = &title
 	}
@@ -824,7 +832,14 @@ func (s Store) CheckWrite(role domain.AgentRole, write Write) error {
 		if err := checkBody(write.Kind, write.Body); err != nil {
 			return fmt.Errorf("artifact %q: %w", id, err)
 		}
-		return checkParent(set, Artifact{ID: id, Parent: write.Parent})
+		if err := checkParent(set, Artifact{ID: id, Parent: write.Parent}); err != nil {
+			return err
+		}
+		// The passages are matched here, as when the creation is recorded, so
+		// a claim naming nothing is refused in the same message.
+		created := Artifact{ID: id, Kind: write.Kind, Parent: strings.TrimSpace(write.Parent)}
+		_, err := MatchPassages(id, write.Kind, nil, "", PlacePartOf(write.Body, ParentChain(set, created)), write.Passages, 0)
+		return err
 	}
 	if !exists {
 		return fmt.Errorf("no artifact %q is recorded in %s; a document that does not exist yet is created rather than revised",
@@ -861,11 +876,11 @@ func (s Store) CheckWrite(role domain.AgentRole, write Write) error {
 	// A section the document does not have, or has twice, is another answer
 	// that will not change, so it is refused before anybody is asked.
 	body := write.Body
+	_, current, err := s.loadOne(id)
+	if err != nil {
+		return err
+	}
 	if section := strings.TrimSpace(write.Section); section != "" {
-		_, current, err := s.loadOne(id)
-		if err != nil {
-			return err
-		}
 		spliced, err := ReplaceSection(current, section, write.Body)
 		if err != nil {
 			return fmt.Errorf("artifact %q: %w", id, err)
@@ -878,6 +893,17 @@ func (s Store) CheckWrite(role domain.AgentRole, write Write) error {
 	if strings.TrimSpace(write.Body) != "" {
 		if err := checkBody(found.Kind, body); err != nil {
 			return fmt.Errorf("artifact %q: %w", id, err)
+		}
+		// Whether the agreed passages can be matched is the same answer
+		// whenever it is asked, so an uncertain match is refused back to the
+		// role here, in the same message (passagematch.go). It is matched
+		// again on the text the revision records.
+		placed := found
+		if parent := strings.TrimSpace(write.Parent); parent != "" {
+			placed.Parent = parent
+		}
+		if _, err := MatchPassages(id, found.Kind, found.Passages, current, PlacePartOf(body, ParentChain(set, placed)), write.Passages, found.RevisionNumber()+1); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -1070,6 +1096,8 @@ To write one, end your reply with exactly one block of this shape:
 ` + "```" + `
 
 A revision replaces what an existing document says: ` + "`" + `{"action":"revise","id":"artifact-id","body":"the whole document","reason":"why it is changing"}` + "`" + `.` + intentField + ` It carries the document whole rather than the part that changed, and it takes "title" and "supports" only where those change too. A design, specification or decision that describes code names it in "covers": a list of repository paths, each a file, a folder, or a pattern, such as ` + "`" + `"covers":["internal/publish","cmd/yoyo/main.go","internal/orchestrator/mergequeue*.go"]` + "`" + `. A pattern is a folder followed by a file name holding *, and names the files directly in that folder that match it; one that matches no file is refused. Where two part descriptions both cover a file, the more specific entry decides: a file beats a pattern, a pattern beats a folder, and a deeper folder beats a shallower one. A revision that leaves "covers" out keeps what the document already covers, and "covers":[] removes it. A design, specification, decision, part description or guide says how much of it the code does in "built": "proposed", "partly built" or "built", and no other value; a revision that leaves it out keeps it. "parent" names the id of the one existing document this one sits under; a revision that leaves it out keeps it. Where the project has an overview, a creation naming no parent is refused, the overview itself and an invariant aside, and the refusal names the parent its kind usually takes; a revision of an older document with no parent is not refused. The harness writes the chain of parents under the title as a "Part of" line, so never write that line yourself. The header keeps the latest revision that said something, the latest amendment, the latest approval and the count since it; earlier ones are in the file's Git history. The harness records the commit the document was checked against when it publishes it; never write one. A document longer than you can read whole is revised one section at a time: add "section":"the heading, as the document writes it", and the body is then the new text under that heading, its subsections included, without the heading line itself. The rest of the document is left exactly as it is; a heading the document does not have, or has twice, is refused. "kind" and "directory" are refused on a revision — the kind decides who owns the document, and the file has already been referred to by where it is.
+
+The harness gives each agreed passage, a paragraph or list entry under a heading such as Goals, Rules that must hold or Decision, an identity in the header that it keeps when the passage is reworded, so a link to it still opens it; never write the header's "passages" field yourself. When you revise the text, a passage under the same heading that shares at least half its words with one passage before, and with no other, keeps that passage's identity. Where the harness cannot tell, because passages were both added and taken away under a heading, or one was rewritten past half its words, the document is refused back to you in the same message naming each passage left, earlier and new, by its heading and first words; write it again with "passages", a list naming each new passage by its address, the heading's anchor and its place under it as the refusal gives it: ` + "`" + `{"at":"goals/3","continues":"p12.3"}` + "`" + ` where it continues an earlier passage, named by the identity the refusal gives, or ` + "`" + `{"at":"goals/4","new":true}` + "`" + ` where it is new. An earlier passage nothing continues is removed. A passage no agreed heading covers is marked agreed with ` + "`" + `{"at":"some-heading/2","agreed":true}` + "`" + `, and is then matched through later revisions like any other. A claim naming no passage, an identity the header does not hold, or that contradicts a certain match is refused, naming it.
 
 A document that has stopped applying is retired rather than revised: ` + "`" + `{"action":"retire","id":"artifact-id","reason":"why it stopped applying, and what replaces it"}` + "`" + `, with nothing else. The harness moves its file into the history folder, under the folder of its kind, clears what it covers and its parent, and records your reason; it is never revised again, and its id still answers for whatever names it. A retire is refused while any file outside the history folder links to the document, and the refusal names each one: point them at what replaces it first, in their own revisions.
 

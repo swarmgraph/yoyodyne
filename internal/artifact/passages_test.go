@@ -172,9 +172,9 @@ const passagesHeader = "passages:\n" +
 	"      marked: true\n"
 
 // A header carrying passages is read, kept on the document, and written back
-// exactly as it was on a revision, on a revision of the text that moves every
-// passage, when a long header is folded into the short form, and on a retire.
-// Nothing is matched or written into it.
+// exactly as it was on a revision that carries no text, when a long header is
+// folded into the short form, and on a retire. Only a revision of the text
+// matches and writes it (passagematch_test.go).
 func TestAPassagesFieldIsReadAndWrittenBackUnchanged(t *testing.T) {
 	t.Parallel()
 
@@ -211,12 +211,6 @@ func TestAPassagesFieldIsReadAndWrittenBackUnchanged(t *testing.T) {
 		t.Fatalf("the long header was not folded:\n%s", header)
 	}
 	unchanged("folding the header into its short form")
-
-	body := "# Lending\n\nA new opening paragraph.\n\n## Goals\n\n- A new first goal.\n- A neighbour can borrow a tool for two weeks.\n"
-	if _, err := store.Amend(domain.RoleArchitect, "lending", Amendment{Body: &body, Reason: "reworded"}, moment().Add(time.Hour)); err != nil {
-		t.Fatalf("Amend(body) error = %v", err)
-	}
-	unchanged("a revision of the text")
 
 	retired, err := store.Retire(domain.RoleArchitect, "lending", "replaced", moment().Add(2*time.Hour))
 	if err != nil {

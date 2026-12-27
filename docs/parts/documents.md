@@ -68,7 +68,7 @@ The store and its checks are in the documents folder, `internal/artifact`. The p
 - the store: reading the set, creating, revising and ending a document, and rendering its header in the short form (`store.go`);
 - the built field, what a short header keeps of the revisions and approvals and how it is worked out, the `Part of:` line under the title, and telling a placement from an amendment (`built.go`, `header.go`, `partof.go`, `placement.go`);
 - the size line each editor gets with a document (`size.go`);
-- a document's passages, the paragraphs and list entries the dashboard's page draws, each addressed by its heading and place and said to be agreed or not, read by block rules that follow the page's Markdown library (`passages.go`, `markdown.go`); the header's `passages` field is read and written back unchanged, and nothing writes or matches one yet;
+- a document's passages, the paragraphs and list entries the dashboard's page draws, each addressed by its heading and place and said to be agreed or not, read by block rules that follow the page's Markdown library (`passages.go`, `markdown.go`); and the identity each agreed passage keeps in the header's `passages` field, matched when a revision of the text is recorded and kept as read on a revision carrying no text, a retire and the folding of the header (`passagematch.go`: `MatchPassages`, `WithIdentities`);
 - which of a part description's covered entries decides for a file: a file beats a pattern, a pattern beats a folder, and a deeper folder beats a shallower one (`covers.go`);
 - the checks of what documents name upstream;
 - the shape of a part description;

@@ -506,6 +506,16 @@
       named.element.scrollIntoView({ block: "center" });
       return true;
     }
+    // A link by identity naming no passage here names one that was removed
+    // (docs/designs/passage-identity.md, section 5): the page opens at its
+    // top and says so.
+    if (identityShape.test(wantedAnchor)) {
+      window.scrollTo(0, 0);
+      passageNote.textContent = "The passage this link names, " + wantedAnchor + ", was removed from this document: " +
+        "no passage in " + revisionWords(shown && shown.revision ? String(shown.revision) : "") +
+        " carries it. Which revision removed it could not be found here, so the page opens at the top of the document.";
+      return true;
+    }
     // A passage address naming no passage, such as the first passage of a
     // section that opens with a heading, scrolls to its heading instead.
     var underHeading = wantedAnchor.split("/")[0];
@@ -936,8 +946,10 @@
     var headings = [];
     var counts = {};
     var agreed = {};
+    var recorded = {};
     (reading.passages || []).forEach(function (passage) {
       agreed[passage.address] = passage.agreed === true;
+      recorded[passage.address] = passage;
     });
     function take(element) {
       var under = headings.length > 0 ? headings[headings.length - 1] : null;
@@ -948,8 +960,10 @@
         return;
       }
       var address = key + "/" + counts[key];
+      var known = recorded[address] || {};
       var passage = {
         element: element, address: address, text: words, agreed: agreed[address] === true,
+        id: known.id || "", reworded: known.reworded || 0,
         heading: headings.map(function (heading) { return heading.text; }).join(" > "),
         name: reading.title + (under ? ", under “" + under.text + "”" : "") + ": “" + firstWords(words) + "”"
       };
@@ -962,6 +976,18 @@
         mark.className = "passage-mark";
         mark.textContent = "Agreed";
         element.insertBefore(mark, element.firstChild);
+      }
+      if (passage.id) {
+        element.setAttribute("data-identity", passage.id);
+      }
+      if (passage.reworded) {
+        // A passage whose words changed in the revision read says so beside
+        // it, in words (section 5 of the passage identity design).
+        var reworded = document.createElement("span");
+        reworded.className = "passage-reworded";
+        reworded.textContent = "Reworded in revision " + passage.reworded;
+        element.appendChild(document.createTextNode(" "));
+        element.appendChild(reworded);
       }
       found.push(passage);
     }
@@ -987,9 +1013,15 @@
     return found;
   }
 
+  // identityShape is a passage's identity as the header records it, such as
+  // p12.3, which a link names in place of an address where it has one.
+  var identityShape = /^p[0-9]+\.[0-9]+$/;
+
+  // passageAt is the passage an address or an identity names.
   function passageAt(address) {
+    var byIdentity = identityShape.test(address);
     for (var i = 0; i < passages.length; i += 1) {
-      if (passages[i].address === address) {
+      if (byIdentity ? passages[i].id === address : passages[i].address === address) {
         return passages[i];
       }
     }
@@ -1140,13 +1172,15 @@
     }, 400);
   }, { passive: true });
 
-  // copyLink puts a link to the selected passage, by its address, on the
-  // clipboard where the browser allows, and shows it either way.
+  // copyLink puts a link to the selected passage on the clipboard where the
+  // browser allows, and shows it either way: by its identity where it has
+  // one, which it keeps through rewording, and by its address otherwise.
   function copyLink() {
     var passage = selected;
-    var link = window.location.origin + window.location.pathname + window.location.search + "#" + encodeURI(passage.address);
-    window.history.replaceState(null, "", "#" + encodeURI(passage.address));
-    var caveat = " It names the passage by its heading and its place under it, so it may point elsewhere once the text is reworded.";
+    var named = passage.id || passage.address;
+    var link = window.location.origin + window.location.pathname + window.location.search + "#" + encodeURI(named);
+    window.history.replaceState(null, "", "#" + encodeURI(named));
+    var caveat = passage.id ? "" : " It names the passage by its heading and its place under it, so it may point elsewhere once the text is reworded.";
     var done = function (copied) {
       passageNote.textContent = (copied ? "A link to " + passage.name + " is copied: " : "Copy this link to " + passage.name + ": ") + link + "." + caveat;
     };
@@ -2043,7 +2077,7 @@
   function passageOfAct(passage) {
     return {
       document: shown.id, title: shown.title, revision: revisionOf(shown),
-      address: passage.address, heading: passage.heading, text: passage.text
+      address: passage.address, identity: passage.id || undefined, heading: passage.heading, text: passage.text
     };
   }
 
@@ -2076,6 +2110,9 @@
     var what = { question: "asked", edit: "submitted an edit", reply: "replied" }[message.kind] || "said";
     item.appendChild(paragraph("thread-who", who + " " + what + ", " + pageWords.moment(message.at) +
       (message.from === "you" ? (message.revision ? ", about revision " + message.revision : ", about a revision the header did not record") : "")));
+    if (message.by_address) {
+      item.appendChild(paragraph("thread-said", "Sent before this passage had an identity, so it was found by the passage's heading and place at that revision, which may now point elsewhere."));
+    }
     if (message.kind === "edit") {
       item.appendChild(paragraph("thread-said", "The passage as you would have it: " + message.text));
       if (message.change) {
@@ -2110,7 +2147,8 @@
       says.textContent = "Reading the thread from the Lead Product Manager's conversation…";
     }
     area.setAttribute("data-for", passage.address);
-    fetch(root + "api/passage-thread?document=" + encodeURIComponent(shown.id) + "&passage=" + encodeURIComponent(passage.address), {
+    var byIdentity = passage.id ? "&identity=" + encodeURIComponent(passage.id) : "";
+    fetch(root + "api/passage-thread?document=" + encodeURIComponent(shown.id) + "&passage=" + encodeURIComponent(passage.address) + byIdentity, {
       headers: { Accept: "application/json", Authorization: "Bearer " + waitingToken },
       cache: "no-store"
     }).then(function (response) {
@@ -2182,7 +2220,7 @@
       return;
     }
     var said = ["Document: " + shown.title + " (" + shown.id + ")", "Revision: " + (revisionOf(shown) || "not recorded"),
-      "Passage: " + panelFor.name, "Its address: " + panelFor.address, "Its text: " + panelFor.text];
+      "Passage: " + panelFor.name, "Its address: " + panelFor.address].concat(panelFor.id ? ["Its identity: " + panelFor.id + ", which it keeps when it is reworded"] : [], ["Its text: " + panelFor.text]);
     if (editing && editing.passage === panelFor) {
       said.push("Your draft edit: " + editing.box.value);
     }

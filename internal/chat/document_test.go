@@ -565,7 +565,7 @@ func TestARevisionReplacesTheDocumentAndRecordsAFurtherApproval(t *testing.T) {
 		{SessionID: "s", ResolvedModel: "claude-opus-5",
 			FinalText: documentReply("create", "v2-goals", "goals", "docs/product", "# Goals\\n\\n- Ship the thing.")},
 		{SessionID: "s", ResolvedModel: "claude-opus-5",
-			FinalText: documentReply("revise", "v2-goals", "", "", "# Goals\\n\\n- Ship it twice.")},
+			FinalText: documentReply("revise", "v2-goals", "", "", "# Goals\\n\\n- Ship the thing twice.")},
 	}}
 	options, _ := documentOptions(t, provider)
 	session := openTestSession(t, options)
@@ -874,7 +874,8 @@ func TestASavedWriteComesBackWithEveryFieldItWasWrittenWith(t *testing.T) {
 		Body: "# Kept design\n", Section: "Scope", Reason: "the header names the code it covers",
 		Answers: []string{"yoyodyne-x"}, Hold: &artifact.SendingHold{UntilClosed: "yoyodyne-y", Reason: "after the fix"},
 		EstablishedBy: []string{"yoyodyne-z"}, Scope: &scope,
-		Carries: []string{"amendment-0123456789abcdef0123456789abcdef"},
+		Carries:  []string{"amendment-0123456789abcdef0123456789abcdef"},
+		Passages: []artifact.PassageClaim{{At: "scope/1", Continues: "p2.1"}},
 	}
 	fields := reflect.ValueOf(write)
 	for index := range fields.NumField() {
@@ -1039,7 +1040,7 @@ func TestAWrittenRevisionsRecordKeepsWhatItNamesAndRevises(t *testing.T) {
 		{SessionID: "s", ResolvedModel: "claude-opus-5",
 			FinalText: documentReply("create", "v2-goals", "goals", "docs/product", "# Goals\\n\\n- Ship the thing.")},
 		{SessionID: "s", ResolvedModel: "claude-opus-5",
-			FinalText: documentReply("revise", "v2-goals", "", "", "# Goals\\n\\n- Answers yoyodyne-ifd.78.9 and the plain-language goal.")},
+			FinalText: documentReply("revise", "v2-goals", "", "", "# Goals\\n\\n- Ship the thing.\\n\\nAnswers yoyodyne-ifd.78.9 and the plain-language goal.")},
 	}}
 	options, _ := documentOptions(t, provider)
 	options.Store = newTestStore(t, root)
