@@ -22,6 +22,24 @@
 // document the reading lists, which leads to that document's own page.
 // Anything else is shown as its text.
 //
+// The page is also where an owner reads the document as the product's
+// specification (docs/designs/document-tree-as-the-specification.md, section
+// 7). Beside the text it draws the document tree from the Design Documents
+// reading, /api/documents, with what is unsettled under each branch and the
+// tree's problems with who fixes each, and search over the tree's titles and
+// this document's text. In the formatted view each paragraph and list entry is
+// a passage, reached by Tab in reading order and selected by a click or Enter;
+// only the selected passage shows its actions, a passage in an agreed section
+// is marked Agreed, and a passage is named in words, never by its address,
+// which is its heading and its place under it and is used only in links. The
+// passage last read is kept in this browser and returned to.
+//
+// Three areas are not made from real records yet: the thread beside a
+// passage, editing in place, and what a passage connects to. They are drawn
+// from the example file document-examples.js and from nothing else, each under
+// the heading "Example, not from your records", and what is done in them is
+// kept in this browser only and sends nothing (section 8).
+//
 // The token is the main page's, held under the same local storage key on the
 // same origin, so a tab this page opens in already has it. The same rules
 // hold as there (dashboard.js): the token goes in the Authorization header of
@@ -97,9 +115,29 @@
     show("error");
   }
 
+  // readTree is the Design Documents reading the tree and the document's
+  // standing are drawn from; one that cannot be read costs those and nothing
+  // else, and says why.
+  function readTree(current) {
+    return fetch(root + "api/documents", {
+      headers: { Accept: "application/json", Authorization: "Bearer " + current },
+      cache: "no-store"
+    }).then(function (response) {
+      return response.json().then(function (body) {
+        if (!response.ok) {
+          return { problem: (body && body.error) || (response.status + " " + response.statusText) };
+        }
+        return body;
+      });
+    }).catch(function (error) {
+      return { problem: error.message };
+    });
+  }
+
   function read(current) {
     switchToken.removeAttribute("hidden");
     show("loading");
+    var trees = readTree(current);
     fetch(root + "api/documents/" + encodeURIComponent(id), {
       headers: { Accept: "application/json", Authorization: "Bearer " + current },
       cache: "no-store"
@@ -126,7 +164,9 @@
       })
       .then(function (body) {
         if (body) {
-          draw(body);
+          return trees.then(function (documents) {
+            draw(body, documents);
+          });
         }
       })
       .catch(function (error) {
@@ -136,7 +176,8 @@
       });
   }
 
-  function draw(reading) {
+  function draw(reading, documents) {
+    shown = reading;
     document.title = reading.title + " — yoyo dashboard";
     text("document-title", reading.title);
     text("document-heading", reading.title + " (" + reading.kind + ")");
@@ -147,8 +188,13 @@
     text("document-text", reading.text);
     formatted = format(reading);
     show("ready");
+    drawStanding(reading, documents || {});
+    drawTree(documents || {});
+    passages = formatted ? markPassages(reading) : [];
     setView(wanted(), false);
-    toHeading();
+    if (!toHeading()) {
+      returnToLastRead();
+    }
   }
 
   // drawParent fills the line under the document's heading, above both views:
@@ -339,18 +385,27 @@
 
   // toHeading scrolls to the heading the address names, which the browser
   // cannot do itself because the text is drawn after the page loads.
+  // A passage's link names its address, a heading and a place under it, and
+  // the page selects that passage. It says whether the address named anything.
   function toHeading() {
     var wantedAnchor = decodeURIComponent(window.location.hash.replace(/^#/, ""));
     if (wantedAnchor === "" || formattedView.hidden) {
-      return;
+      return false;
+    }
+    var named = passageAt(wantedAnchor);
+    if (named) {
+      select(named, true);
+      named.element.scrollIntoView({ block: "center" });
+      return true;
     }
     var headings = formattedView.querySelectorAll("[data-anchor]");
     for (var i = 0; i < headings.length; i += 1) {
       if (headings[i].getAttribute("data-anchor") === wantedAnchor) {
         headings[i].scrollIntoView();
-        return;
+        return true;
       }
     }
+    return false;
   }
 
   window.addEventListener("hashchange", toHeading);
@@ -434,6 +489,855 @@
       a.setAttribute("rel", "noopener");
     }
     return a;
+  }
+
+  // ---- where the document stands, and what is unsettled in it -------------
+
+  // shown is the document reading drawn now, and passages its passages in
+  // reading order, each { element, address, name, text, agreed }.
+  var shown = null;
+  var passages = [];
+
+  // revisionOf is the revision the document's header records, or "" where it
+  // records none.
+  function revisionOf(reading) {
+    var found = /^revision:\s*(\d+)\s*$/m.exec(reading.header || "");
+    return found ? found[1] : "";
+  }
+
+  // standingOf is the Design Documents reading's line for one document, or
+  // null for a document no check is kept for, one that covers no code.
+  function standingOf(documents, wantedID) {
+    var list = documents.documents || [];
+    for (var i = 0; i < list.length; i += 1) {
+      if (list[i].id === wantedID) {
+        return list[i];
+      }
+    }
+    return null;
+  }
+
+  // drawStanding writes, above the text, the document's stage, its check
+  // against the code, and one line saying what is unsettled in it, all in
+  // words, and the tree's problems with who fixes each. A document read from
+  // the target branch is merged; the other stages come with the list of what
+  // waits on the owner.
+  function drawStanding(reading, documents) {
+    var revision = revisionOf(reading);
+    text("document-stage", "Stage: merged. " + (revision ? "Revision " + revision + " is" : "This is") +
+      " the text the target branch holds at commit " + String(reading.commit).slice(0, 12) + ".");
+    var standing = standingOf(documents, reading.id);
+    var check;
+    if (documents.problem) {
+      check = "Checked against the code: not known, because the documents reading could not be read (" + documents.problem + ").";
+    } else if (!standing) {
+      check = "Checked against the code: it covers no code, so it is not checked against the code.";
+    } else if (standing.state === "current") {
+      check = "Checked against the code: current against the code as of " + pageWords.moment(documents.observed_at) +
+        (standing.finding ? "; the last check found it " + standing.finding : "") + ".";
+    } else {
+      check = "Checked against the code: " + standing.state + (standing.finding ? ", because " + standing.finding : "") + ".";
+    }
+    text("document-check", check + " Its passages: never verified, because no test, check or review has been named against any passage yet.");
+    var unsettled = [];
+    if (standing && standing.state !== "current") {
+      unsettled.push("it " + (standing.state === "needs update" ? "needs an update" : "needs a review"));
+    }
+    var contradictions = (standing && standing.contradictions) || [];
+    if (contradictions.length > 0) {
+      unsettled.push(plural(contradictions.length, "contradiction") + " with another document");
+    }
+    var problems = reading.problems || [];
+    if (problems.length > 0) {
+      unsettled.push(plural(problems.length, "problem") + " with where it sits in the tree");
+    }
+    text("document-unsettled", unsettled.length === 0
+      ? "Nothing is unsettled in this document."
+      : "Unsettled in this document: " + unsettled.join("; ") + ".");
+    var list = document.getElementById("document-problems");
+    clear(list);
+    problems.forEach(function (problem) {
+      var item = document.createElement("li");
+      item.textContent = "Tree problem: " + problem.says + " Who fixes it: " + problem.fixed_by;
+      list.appendChild(item);
+    });
+  }
+
+  function plural(count, noun) {
+    return count + " " + noun + (count === 1 ? "" : "s");
+  }
+
+  function clear(element) {
+    while (element.firstChild) {
+      element.removeChild(element.firstChild);
+    }
+  }
+
+  // ---- the tree, and search -------------------------------------------------
+
+  var treeList = document.getElementById("tree");
+  var treeBox = document.getElementById("tree-box");
+  var lines = [];
+  var opened = {};
+
+  // A wide window shows the tree beside the text; a narrow one folds it away
+  // above the text until it is asked for.
+  if (window.matchMedia && window.matchMedia("(min-width: 900px)").matches) {
+    treeBox.open = true;
+  }
+
+  // unsettledAt is how much is unsettled at one tree line: a document due a
+  // review or an update counts one, and so does each problem with its place.
+  function unsettledAt(line, documents) {
+    var standing = standingOf(documents, line.id);
+    return (standing && standing.state !== "current" ? 1 : 0) + (line.problems || []).length;
+  }
+
+  function caretSays(caret, line) {
+    caret.setAttribute("aria-expanded", String(!!opened[line.id]));
+    caret.setAttribute("aria-label", (opened[line.id] ? "Close " : "Open ") + (line.title || line.id));
+    caret.textContent = opened[line.id] ? "▾" : "▸";
+  }
+
+  // drawTree draws the tree folding: the overview at the top, each document
+  // under its parent, the branches leading to this document open, and a last
+  // branch for documents not placed yet; each line says how much is
+  // unsettled at it and below, and the problems with its place.
+  function drawTree(documents) {
+    lines = documents.tree || [];
+    clear(treeList);
+    if (documents.problem || lines.length === 0) {
+      text("tree-note", "The document tree could not be drawn: " + (documents.problem || "the documents reading holds no tree") + ".");
+      return;
+    }
+    text("tree-note", "");
+    var byID = {};
+    var children = {};
+    lines.forEach(function (line) {
+      byID[line.id] = line;
+    });
+    var unplaced = [];
+    lines.forEach(function (line) {
+      if (line.parent && byID[line.parent]) {
+        (children[line.parent] = children[line.parent] || []).push(line);
+      } else if (line.id !== documents.overview) {
+        unplaced.push(line);
+      }
+    });
+    opened[documents.overview] = true;
+    for (var at = byID[id]; at && at.parent && byID[at.parent]; at = byID[at.parent]) {
+      opened[at.parent] = true;
+    }
+    var below = {};
+    function count(line) {
+      if (below[line.id] === undefined) {
+        below[line.id] = unsettledAt(line, documents);
+        (children[line.id] || []).forEach(function (child) {
+          below[line.id] += count(child);
+        });
+      }
+      return below[line.id];
+    }
+    lines.forEach(count);
+    function branch(line, into) {
+      var item = document.createElement("li");
+      item.className = "tree-entry";
+      var head = document.createElement("div");
+      head.className = "tree-entry-head";
+      var kids = children[line.id] || [];
+      var nested = null;
+      if (kids.length > 0) {
+        var caret = document.createElement("button");
+        caret.type = "button";
+        caret.className = "tree-caret";
+        caretSays(caret, line);
+        caret.addEventListener("click", function () {
+          opened[line.id] = !opened[line.id];
+          caretSays(caret, line);
+          nested.hidden = !opened[line.id];
+        });
+        head.appendChild(caret);
+      }
+      var name = document.createElement("a");
+      name.className = "tree-name";
+      name.setAttribute("href", pageAddress.under(root, line.address));
+      name.textContent = line.title || line.id;
+      if (line.id === id) {
+        name.setAttribute("aria-current", "page");
+      }
+      head.appendChild(name);
+      var words = document.createElement("span");
+      words.className = "tree-unsettled";
+      words.textContent = (line.id === id ? " (you are reading this); " : " ") +
+        (below[line.id] === 0 ? "nothing unsettled here or below" : below[line.id] + " unsettled here and below");
+      head.appendChild(words);
+      item.appendChild(head);
+      (line.problems || []).forEach(function (problem) {
+        var said = document.createElement("p");
+        said.className = "tree-problem";
+        said.textContent = "Tree problem: " + problem.says + " Who fixes it: " + problem.fixed_by;
+        item.appendChild(said);
+      });
+      if (kids.length > 0) {
+        nested = document.createElement("ul");
+        nested.hidden = !opened[line.id];
+        kids.forEach(function (child) {
+          branch(child, nested);
+        });
+        item.appendChild(nested);
+      }
+      into.appendChild(item);
+    }
+    if (byID[documents.overview]) {
+      branch(byID[documents.overview], treeList);
+    }
+    if (unplaced.length > 0) {
+      var stray = document.createElement("li");
+      stray.className = "tree-entry";
+      var heading = document.createElement("p");
+      heading.className = "tree-entry-head";
+      heading.textContent = "Not placed in the document tree yet";
+      stray.appendChild(heading);
+      var strays = document.createElement("ul");
+      unplaced.forEach(function (line) {
+        branch(line, strays);
+      });
+      stray.appendChild(strays);
+      treeList.appendChild(stray);
+    }
+  }
+
+  var searchWords = document.getElementById("search-words");
+  var searchResults = document.getElementById("search-results");
+
+  document.getElementById("search").addEventListener("submit", function (event) {
+    event.preventDefault();
+  });
+
+  // Search lists the tree's documents whose title has the words, and this
+  // document's passages whose text has them, each named in words; a passage
+  // found is selected where it stands.
+  searchWords.addEventListener("input", function () {
+    clear(searchResults);
+    var wantedWords = searchWords.value.trim().toLowerCase();
+    if (wantedWords === "") {
+      return;
+    }
+    var titles = lines.filter(function (line) {
+      return String(line.title || line.id).toLowerCase().indexOf(wantedWords) >= 0;
+    });
+    var found = passages.filter(function (passage) {
+      return passage.text.toLowerCase().indexOf(wantedWords) >= 0;
+    });
+    var said = document.createElement("p");
+    said.className = "search-count";
+    said.textContent = plural(titles.length, "document") + " in the tree with these words in the title, and " +
+      plural(found.length, "passage") + " in this document with them in the text.";
+    searchResults.appendChild(said);
+    var list = document.createElement("ul");
+    list.className = "search-list";
+    titles.forEach(function (line) {
+      var item = document.createElement("li");
+      var a = document.createElement("a");
+      a.setAttribute("href", pageAddress.under(root, line.address));
+      a.textContent = (line.title || line.id) + " (" + line.kind + ")";
+      item.appendChild(a);
+      list.appendChild(item);
+    });
+    found.forEach(function (passage) {
+      var item = document.createElement("li");
+      var button = document.createElement("button");
+      button.type = "button";
+      button.className = "search-passage";
+      button.textContent = passage.name;
+      button.addEventListener("click", function () {
+        select(passage, true);
+        passage.element.scrollIntoView({ block: "center" });
+        passage.element.focus();
+      });
+      item.appendChild(button);
+      list.appendChild(item);
+    });
+    searchResults.appendChild(list);
+  });
+
+  // ---- passages -------------------------------------------------------------
+
+  // The sections whose paragraphs and list entries are agreed, by the kind of
+  // document they are in (section 2 of the design): a goal under a goals
+  // document's Goals, a non-goal under Non-goals, a rule under Rules or a
+  // part's Rules that must hold, a decision under a design's or decision
+  // record's ruling section, and an invariant's Must hold.
+  var agreedSections = {
+    goals: ["goals"], "non-goals": ["non-goals"], rules: ["rules"], part: ["rules that must hold"],
+    design: ["decision", "the ruling"], decision: ["decision", "the ruling"], invariant: ["must hold"]
+  };
+
+  function agreedHeading(kind, heading) {
+    var words = heading.replace(/^\s*\d+(\.\d+)*\.?\s+/, "").trim().toLowerCase();
+    return (agreedSections[kind] || []).indexOf(words) >= 0;
+  }
+
+  function firstWords(words) {
+    var all = words.split(/\s+/).filter(Boolean);
+    return all.slice(0, 8).join(" ") + (all.length > 8 ? "…" : "");
+  }
+
+  // markPassages makes each paragraph and list entry of the formatted text a
+  // passage: reachable by Tab in reading order, named in words, addressed by
+  // its heading and its place under it, and marked Agreed where its section
+  // is one that binds.
+  function markPassages(reading) {
+    var found = [];
+    var headings = [];
+    var counts = {};
+    function take(element) {
+      var under = headings.length > 0 ? headings[headings.length - 1] : null;
+      var key = under ? under.anchor : "top";
+      counts[key] = (counts[key] || 0) + 1;
+      var words = element.textContent.replace(/\s+/g, " ").trim();
+      if (words === "") {
+        return;
+      }
+      var agreed = headings.some(function (heading) {
+        return agreedHeading(reading.kind, heading.text);
+      });
+      var passage = {
+        element: element, address: key + "/" + counts[key], text: words, agreed: agreed,
+        name: reading.title + (under ? ", under “" + under.text + "”" : "") + ": “" + firstWords(words) + "”"
+      };
+      element.classList.add("passage");
+      element.setAttribute("tabindex", "0");
+      element.setAttribute("data-address", passage.address);
+      if (agreed) {
+        element.classList.add("passage-agreed");
+        var mark = document.createElement("span");
+        mark.className = "passage-mark";
+        mark.textContent = "Agreed";
+        element.insertBefore(mark, element.firstChild);
+      }
+      found.push(passage);
+    }
+    Array.prototype.forEach.call(formattedView.children, function (child) {
+      var level = /^H([1-6])$/.exec(child.tagName);
+      if (level) {
+        while (headings.length > 0 && headings[headings.length - 1].level >= Number(level[1])) {
+          headings.pop();
+        }
+        headings.push({ level: Number(level[1]), text: child.textContent.trim(), anchor: child.getAttribute("data-anchor") });
+        return;
+      }
+      if (child.tagName === "P") {
+        take(child);
+      } else if (child.tagName === "UL" || child.tagName === "OL") {
+        Array.prototype.forEach.call(child.children, function (entry) {
+          if (entry.tagName === "LI") {
+            take(entry);
+          }
+        });
+      }
+    });
+    return found;
+  }
+
+  function passageAt(address) {
+    for (var i = 0; i < passages.length; i += 1) {
+      if (passages[i].address === address) {
+        return passages[i];
+      }
+    }
+    return null;
+  }
+
+  function passageOf(element) {
+    for (var i = 0; i < passages.length; i += 1) {
+      if (passages[i].element === element) {
+        return passages[i];
+      }
+    }
+    return null;
+  }
+
+  var selected = null;
+  var actions = null;
+  var passageNote = document.getElementById("passage-note");
+
+  // select shows the one set of actions beside the passage and nowhere else,
+  // and keeps it in this browser as the passage last read.
+  function select(passage, quietly) {
+    if (selected === passage) {
+      return;
+    }
+    if (editing) {
+      stopEdit();
+    }
+    if (actions) {
+      actions.parentNode.removeChild(actions);
+    }
+    if (selected) {
+      selected.element.removeAttribute("data-selected");
+    }
+    selected = passage;
+    passage.element.setAttribute("data-selected", "true");
+    actions = document.createElement("div");
+    actions.className = "passage-actions";
+    actions.setAttribute("role", "group");
+    actions.setAttribute("aria-label", "What you can do with " + passage.name);
+    [["Ask about this", function () { openPanel("thread"); }],
+      ["Suggest an edit", startEdit],
+      ["What it connects to", function () { openPanel("graph"); }],
+      ["Copy link", copyLink]].forEach(function (pair) {
+      var button = document.createElement("button");
+      button.type = "button";
+      button.textContent = pair[0];
+      button.addEventListener("click", pair[1]);
+      actions.appendChild(button);
+    });
+    if (passage.element.tagName === "LI") {
+      passage.element.appendChild(actions);
+    } else {
+      passage.element.parentNode.insertBefore(actions, passage.element.nextSibling);
+    }
+    keep("last-read", passage.address);
+    if (!quietly) {
+      passageNote.textContent = "";
+    }
+  }
+
+  formattedView.addEventListener("click", function (event) {
+    if (event.target.closest("a, button, textarea, input, select, .passage-actions, .passage-editor")) {
+      return;
+    }
+    var passage = passageOf(event.target.closest(".passage"));
+    if (passage) {
+      select(passage);
+    }
+  });
+
+  formattedView.addEventListener("keydown", function (event) {
+    if (event.key !== "Enter" || !event.target.classList.contains("passage")) {
+      return;
+    }
+    var passage = passageOf(event.target);
+    if (passage) {
+      event.preventDefault();
+      select(passage);
+    }
+  });
+
+  // stored and keep are this browser's own record for this document: the
+  // passage last read, and what was done in the areas on example data.
+  function stored(name) {
+    try {
+      return window.localStorage.getItem("yoyo-document-" + name + ":" + id) || "";
+    } catch (error) {
+      return "";
+    }
+  }
+
+  function keep(name, value) {
+    try {
+      window.localStorage.setItem("yoyo-document-" + name + ":" + id, value);
+    } catch (error) {
+      // Storage refused: nothing is kept past this page load.
+    }
+  }
+
+  var returned = document.getElementById("document-returned");
+
+  // returnToLastRead brings the reader back to the passage they last read
+  // here, and says so with a way back to the top.
+  function returnToLastRead() {
+    var last = passageAt(stored("last-read"));
+    if (!last || formattedView.hidden) {
+      return;
+    }
+    select(last, true);
+    text("document-returned-words", "You were last reading " + last.name + ", so the page has returned you there.");
+    returned.hidden = false;
+    last.element.scrollIntoView({ block: "center" });
+  }
+
+  document.getElementById("document-top").addEventListener("click", function () {
+    returned.hidden = true;
+    window.scrollTo(0, 0);
+  });
+
+  // The place last read follows the reader down the page as well: once
+  // scrolling stops, the selected passage while it is still in the window, and
+  // otherwise the first passage that is.
+  function inWindow(element) {
+    var box = element.getBoundingClientRect();
+    return box.bottom > 0 && box.top < window.innerHeight;
+  }
+
+  var scrolled = 0;
+  window.addEventListener("scroll", function () {
+    window.clearTimeout(scrolled);
+    scrolled = window.setTimeout(function () {
+      if (selected && inWindow(selected.element)) {
+        keep("last-read", selected.address);
+        return;
+      }
+      for (var i = 0; i < passages.length; i += 1) {
+        if (!passages[i].element.hidden && passages[i].element.getBoundingClientRect().bottom > 80) {
+          keep("last-read", passages[i].address);
+          return;
+        }
+      }
+    }, 400);
+  }, { passive: true });
+
+  // copyLink puts a link to the selected passage, by its address, on the
+  // clipboard where the browser allows, and shows it either way.
+  function copyLink() {
+    var passage = selected;
+    var link = window.location.origin + window.location.pathname + window.location.search + "#" + encodeURI(passage.address);
+    window.history.replaceState(null, "", "#" + encodeURI(passage.address));
+    var caveat = " It names the passage by its heading and its place under it, so it may point elsewhere once the text is reworded.";
+    var done = function (copied) {
+      passageNote.textContent = (copied ? "A link to " + passage.name + " is copied: " : "Copy this link to " + passage.name + ": ") + link + "." + caveat;
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(link).then(function () { done(true); }, function () { done(false); });
+    } else {
+      done(false);
+    }
+  }
+
+  // ---- the areas drawn from the example file --------------------------------
+
+  var examples = window.documentExamples || {};
+  var reader = document.getElementById("reader");
+  var side = document.getElementById("side");
+  var threadBox = document.getElementById("thread-box");
+  var panelFor = null;
+  var editing = null;
+
+  // openPanel shows the thread or the graph beside the selected passage on a
+  // wide window, and in place of the text on a narrow one, with the passage
+  // quoted at its top either way.
+  function openPanel(kind) {
+    panelFor = selected;
+    side.hidden = false;
+    reader.setAttribute("data-panel", "open");
+    document.getElementById("thread").hidden = kind !== "thread";
+    document.getElementById("graph").hidden = kind !== "graph";
+    text("side-heading", kind === "thread" ? "Ask the Lead Product Manager about this passage" : "What this passage connects to");
+    text("side-quote", panelFor.text);
+    text("thread-kept", "");
+    if (kind === "thread") {
+      drawThread();
+    } else {
+      centre = "start";
+      drawGraph();
+    }
+    if (window.innerWidth < 900) {
+      side.scrollIntoView({ block: "start" });
+    } else {
+      panelFor.element.scrollIntoView({ block: "nearest" });
+    }
+    if (kind === "thread") {
+      threadBox.focus({ preventScroll: true });
+    } else {
+      document.getElementById("side-close").focus({ preventScroll: true });
+    }
+  }
+
+  // closePanel puts the text back, with the passage the panel was opened from
+  // in view and focused.
+  function closePanel() {
+    if (side.hidden) {
+      return;
+    }
+    side.hidden = true;
+    reader.setAttribute("data-panel", "closed");
+    if (panelFor) {
+      var back = editing && editing.passage === panelFor ? editing.box : panelFor.element;
+      back.scrollIntoView({ block: "center" });
+      back.focus({ preventScroll: true });
+    }
+  }
+
+  document.getElementById("side-close").addEventListener("click", closePanel);
+  side.addEventListener("keydown", function (event) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closePanel();
+    }
+  });
+
+  // The thread. What is sent in it is kept in this browser, for this passage,
+  // with the example's reply beside it.
+  function threadKept() {
+    try {
+      return JSON.parse(stored("example-thread:" + panelFor.address) || "[]");
+    } catch (error) {
+      return [];
+    }
+  }
+
+  function drawThread() {
+    var list = document.getElementById("thread-messages");
+    clear(list);
+    (examples.thread || []).concat(threadKept()).forEach(function (message) {
+      var item = document.createElement("li");
+      var who = document.createElement("p");
+      who.className = "thread-who";
+      who.textContent = message.from + ", " + pageWords.moment(message.at);
+      var said = document.createElement("p");
+      said.textContent = message.text;
+      item.appendChild(who);
+      item.appendChild(said);
+      list.appendChild(item);
+    });
+    list.scrollTop = list.scrollHeight;
+    drawReceives();
+  }
+
+  // drawReceives says what the Lead Product Manager would receive: the
+  // document, its revision, the passage and its address, any draft, and the
+  // message.
+  function drawReceives() {
+    if (!panelFor) {
+      return;
+    }
+    var said = ["Document: " + shown.title + " (" + shown.id + ")", "Revision: " + (revisionOf(shown) || "not recorded"),
+      "Passage: " + panelFor.name, "Its address: " + panelFor.address, "Its text: " + panelFor.text];
+    if (editing && editing.passage === panelFor) {
+      said.push("Your draft edit: " + editing.box.value);
+    }
+    said.push("Your message: " + threadBox.value);
+    text("thread-receives", said.join("\n"));
+  }
+
+  threadBox.addEventListener("input", drawReceives);
+
+  document.getElementById("thread-form").addEventListener("submit", function (event) {
+    event.preventDefault();
+    var words = threadBox.value.trim();
+    if (words === "") {
+      return;
+    }
+    var kept = threadKept();
+    var now = new Date().toISOString();
+    kept.push({ from: "You", at: now, text: words });
+    kept.push({ from: "The Lead Product Manager, in this example", at: now, text: examples.reply });
+    keep("example-thread:" + panelFor.address, JSON.stringify(kept));
+    threadBox.value = "";
+    drawThread();
+    text("thread-kept", examples.kept);
+    threadBox.focus();
+  });
+
+  // The graph, centred on the selected passage. Each link is drawn on a line
+  // of its own with its words between the two nodes, so no words lie over a
+  // node or each other at any width, and the list under it holds the same
+  // links for a keyboard or a screen reader.
+  var centre = "start";
+  var graphFilter = document.getElementById("graph-filter");
+  var graphKinds = {};
+  ((examples.graph || {}).links || []).forEach(function (link) {
+    if (!graphKinds[link.says]) {
+      graphKinds[link.says] = true;
+      var option = document.createElement("option");
+      option.value = link.says;
+      option.textContent = "only “" + link.says + "” links";
+      graphFilter.appendChild(option);
+    }
+  });
+  graphFilter.addEventListener("change", drawGraph);
+
+  function nodeName(key) {
+    if (key === "start") {
+      return panelFor.name;
+    }
+    return ((examples.graph || {}).nodes || {})[key].name;
+  }
+
+  function drawGraph() {
+    var graph = examples.graph || { nodes: {}, links: [] };
+    var shownLinks = graph.links.filter(function (link) {
+      return (link.from === centre || link.to === centre) && (graphFilter.value === "" || link.says === graphFilter.value);
+    });
+    text("graph-centre", "Centred on " + nodeName(centre) + ": " + plural(shownLinks.length, "link") + " shown.");
+    var drawing = document.getElementById("graph-drawing");
+    var list = document.getElementById("graph-list");
+    clear(drawing);
+    clear(list);
+    function node(key, here) {
+      var box = document.createElement(here ? "p" : "button");
+      box.className = "graph-node" + (here ? " graph-here" : "");
+      box.textContent = nodeName(key);
+      if (!here) {
+        box.type = "button";
+        box.setAttribute("tabindex", "-1");
+        box.addEventListener("click", function () { moveTo(key); });
+      }
+      return box;
+    }
+    function label(link) {
+      var words = document.createElement("p");
+      words.className = "graph-label";
+      words.textContent = "↓ " + link.says + (link.suggested ? " (a suggested link)" : "");
+      return words;
+    }
+    shownLinks.filter(function (link) { return link.to === centre; }).forEach(function (link) {
+      drawing.appendChild(node(link.from, false));
+      drawing.appendChild(label(link));
+    });
+    drawing.appendChild(node(centre, true));
+    shownLinks.filter(function (link) { return link.from === centre; }).forEach(function (link) {
+      drawing.appendChild(label(link));
+      drawing.appendChild(node(link.to, false));
+    });
+    shownLinks.forEach(function (link) {
+      var item = document.createElement("li");
+      item.className = "graph-link";
+      item.appendChild(document.createTextNode(nodeName(link.from) + " " + link.says + " " + nodeName(link.to) +
+        (link.suggested ? " (a suggested link)" : "") + ". "));
+      var other = link.from === centre ? link.to : link.from;
+      var move = document.createElement("button");
+      move.type = "button";
+      move.textContent = "Move to " + (other === "start" ? "the passage you selected" : nodeName(other));
+      move.addEventListener("click", function () { moveTo(other); });
+      item.appendChild(move);
+      list.appendChild(item);
+    });
+    document.getElementById("graph-start").hidden = centre === "start";
+  }
+
+  function moveTo(key) {
+    centre = key;
+    drawGraph();
+  }
+
+  document.getElementById("graph-start").addEventListener("click", function () {
+    moveTo("start");
+    document.getElementById("side-close").focus();
+  });
+
+  // Editing in place: the selected passage becomes an editor where it stands,
+  // with the text around it left on the page. Below the editor are the change
+  // in words, what the owner means by it, and, from the example file, what it
+  // would affect and who decides it.
+  function startEdit() {
+    if (editing) {
+      editing.box.focus();
+      return;
+    }
+    var passage = selected;
+    var editor = document.createElement(passage.element.tagName === "LI" ? "li" : "div");
+    editor.className = "passage-editor example-area";
+    editor.setAttribute("data-example", "edit");
+    var heading = document.createElement("h3");
+    heading.className = "example-heading";
+    heading.textContent = examples.heading;
+    editor.appendChild(heading);
+    var label = document.createElement("label");
+    label.textContent = "Your edit of " + passage.name;
+    var box = document.createElement("textarea");
+    box.rows = 4;
+    box.value = passage.text;
+    label.appendChild(box);
+    editor.appendChild(label);
+    var change = document.createElement("p");
+    change.className = "editor-change";
+    editor.appendChild(change);
+    var meaningLabel = document.createElement("label");
+    meaningLabel.textContent = "What you mean by it";
+    var meaning = document.createElement("textarea");
+    meaning.rows = 2;
+    meaningLabel.appendChild(meaning);
+    editor.appendChild(meaningLabel);
+    [["What it would affect, as it is known", examples.impact || []], ["Who decides it", examples.decides || []]].forEach(function (pair) {
+      var title = document.createElement("h4");
+      title.textContent = pair[0];
+      editor.appendChild(title);
+      var list = document.createElement("ul");
+      pair[1].forEach(function (words) {
+        var item = document.createElement("li");
+        item.textContent = words;
+        list.appendChild(item);
+      });
+      editor.appendChild(list);
+    });
+    var kept = document.createElement("p");
+    kept.className = "note";
+    kept.setAttribute("role", "status");
+    var buttons = document.createElement("div");
+    buttons.className = "editor-buttons";
+    [["Submit the edit", function () {
+      keep("example-draft:" + passage.address, JSON.stringify({ text: box.value, meaning: meaning.value }));
+      kept.textContent = examples.kept;
+    }], ["Ask about this edit", function () {
+      openPanel("thread");
+    }], ["Cancel the edit", stopEdit]].forEach(function (pair) {
+      var button = document.createElement("button");
+      button.type = "button";
+      button.textContent = pair[0];
+      button.addEventListener("click", pair[1]);
+      buttons.appendChild(button);
+    });
+    editor.appendChild(buttons);
+    editor.appendChild(kept);
+    editor.addEventListener("keydown", function (event) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        stopEdit();
+      }
+    });
+    box.addEventListener("input", function () {
+      change.textContent = "The change, in words: " + changeInWords(passage.text, box.value);
+      drawReceives();
+    });
+    change.textContent = "The change, in words: " + changeInWords(passage.text, box.value);
+    passage.element.hidden = true;
+    actions.hidden = true;
+    passage.element.parentNode.insertBefore(editor, passage.element.nextSibling);
+    editing = { passage: passage, editor: editor, box: box };
+    box.focus();
+  }
+
+  function stopEdit() {
+    if (!editing) {
+      return;
+    }
+    var passage = editing.passage;
+    editing.editor.parentNode.removeChild(editing.editor);
+    passage.element.hidden = false;
+    if (actions) {
+      actions.hidden = false;
+    }
+    editing = null;
+    passage.element.focus();
+  }
+
+  // changeInWords says what an edit takes out and puts in, by the words
+  // between what the two texts share at their start and at their end.
+  function changeInWords(before, after) {
+    var a = before.split(/\s+/).filter(Boolean);
+    var b = after.split(/\s+/).filter(Boolean);
+    var start = 0;
+    while (start < a.length && start < b.length && a[start] === b[start]) {
+      start += 1;
+    }
+    var end = 0;
+    while (end < a.length - start && end < b.length - start && a[a.length - 1 - end] === b[b.length - 1 - end]) {
+      end += 1;
+    }
+    var removed = a.slice(start, a.length - end).join(" ");
+    var added = b.slice(start, b.length - end).join(" ");
+    if (removed === "" && added === "") {
+      return "nothing is changed yet.";
+    }
+    if (removed === "") {
+      return "it adds “" + added + "”.";
+    }
+    if (added === "") {
+      return "it takes out “" + removed + "”.";
+    }
+    return "it takes out “" + removed + "” and puts “" + added + "” in its place.";
   }
 
   signin.addEventListener("submit", function (event) {

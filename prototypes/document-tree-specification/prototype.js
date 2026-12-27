@@ -126,11 +126,17 @@
     return passage ? { doc, passage, key } : null;
   }
 
-  // A passage is named by its document and its own name, never by its key alone.
+  // A passage is named by its document and its first words, never by its key
+  // or address, which are for links and records.
   function passageName(key) {
     const found = passageByKey(key);
-    if (!found) return "an unknown passage (" + key + ")";
-    return found.doc.title + ", passage " + found.passage.id;
+    if (!found) return "a passage this example does not hold";
+    return found.doc.title + ": \u201c" + firstWords(found.passage.text) + "\u201d";
+  }
+
+  function firstWords(text) {
+    const words = String(text).split(/\s+/).filter(Boolean);
+    return words.slice(0, 8).join(" ") + (words.length > 8 ? "\u2026" : "");
   }
 
   function readLink(key, revision) {
@@ -195,18 +201,20 @@
     return DATA.documents.filter((doc) => doc.parent === id);
   }
 
-  // treeProblems is what an owner is told about a document's place in the tree.
+  // treeProblems is what an owner is told about a document's place in the
+  // tree, each with who fixes it.
   function treeProblems(doc) {
     const problems = [];
+    const placer = "The Lead Product Manager places it under a parent, or retires it.";
     if (!doc.parent && doc.kind !== "Overview") {
-      problems.push("It has no parent: no document above it says it belongs in the tree, so nobody has placed it under the goals it would serve.");
+      problems.push({ says: "It has no parent: no document above it says it belongs in the tree, so nobody has placed it under the goals it would serve.", fixedBy: placer });
     }
     if (doc.parent) {
       const parent = documentById(doc.parent);
       if (!parent) {
-        problems.push("Its parent, " + doc.parent + ", does not exist.");
+        problems.push({ says: "Its parent, " + doc.parent + ", does not exist.", fixedBy: placer });
       } else if (parent.children.indexOf(doc.id) === -1) {
-        problems.push("Its parent, " + parent.title + ", does not link to it, so a reader moving down from " + parent.title + " never finds it.");
+        problems.push({ says: "Its parent, " + parent.title + ", does not link to it, so a reader moving down from " + parent.title + " never finds it.", fixedBy: "The owner of " + parent.title + " adds the link." });
       }
     }
     return problems;
@@ -610,37 +618,48 @@
     page.appendChild(h("p", { class: "meta" }, doc.kind + ", revision " + doc.revision + " ", statusBadge(doc), " ", h("a", { href: "#/status" }, "where it stands")));
     if (doc.statusNote) page.appendChild(h("p", { class: "notice" + (doc.status === "approved" ? " warn" : "") }, doc.statusNote));
     if (restored) {
-      page.appendChild(h("p", { class: "notice good", id: "restored" }, "Back where you left off, at passage " + targetId + ". ",
+      page.appendChild(h("p", { class: "notice good", id: "restored" }, "Back where you left off, at \u201c" + firstWords((doc.passages.find((p) => p.id === targetId) || doc.passages[0]).text) + "\u201d. ",
         h("a", { href: "#/read/" + doc.id + "/" + doc.passages[0].id }, "Start from the top"), "."));
     }
     if (revision && revision < doc.revision) {
       page.appendChild(h("p", { class: "notice warn" }, "You are reading revision " + revision + ". The current revision is " + doc.revision + ". ",
         h("a", { href: "#/read/" + doc.id + (targetId ? "/" + targetId : "") }, "Read the current revision"), "."));
     }
-    treeProblems(doc).forEach((problem) => page.appendChild(h("p", { class: "notice warn problem" }, "⚠ Tree problem: " + problem)));
+    treeProblems(doc).forEach((problem) => page.appendChild(h("p", { class: "notice warn problem" }, "⚠ Tree problem: " + problem.says + " " + problem.fixedBy)));
 
     let focusTarget = null;
     doc.passages.forEach((passage) => {
       const key = doc.id + "#" + passage.id;
       const changed = !revision && changedSinceLastLooked(passage);
       const selected = passage.id === targetId;
+      // A passage is selected by a click, a tap, or Enter, and only the
+      // selected one shows its actions; its address is never shown as a name.
+      const select = (event) => {
+        if (event.type === "keydown" && event.key !== "Enter") return;
+        if (event.target.closest("a, button") || selected) return;
+        window.location.hash = readLink(key) + (revision ? "?rev=" + revision : "");
+      };
+      const label = [
+        passage.binding ? h("strong", null, "Agreed") : "",
+        selected ? (restored ? " · where you left off" : " · selected") : "",
+        changed ? [" · ", h("a", { href: "#/changes" }, "changed since you last looked")] : ""];
       const element = h("section", {
-        class: "passage" + (selected ? " selected" : "") + (changed ? " changed" : ""),
+        class: "passage" + (passage.binding ? " binding" : "") + (selected ? " selected" : "") + (changed ? " changed" : ""),
         id: "passage-" + passage.id,
-        "data-passage": passage.id
+        "data-passage": passage.id,
+        tabindex: "0",
+        "aria-label": passageName(key),
+        onclick: select,
+        onkeydown: select
       },
-      h("div", { class: "passage-label" },
-        h("strong", null, "Passage " + passage.id),
-        passage.binding ? " · binding" : "",
-        selected ? (restored ? " · where you left off" : " · the passage you followed") : "",
-        changed ? [" · ", h("a", { href: "#/changes" }, "changed since you last looked")] : ""),
+      label.some((part) => part) ? h("div", { class: "passage-label" }, label) : null,
       h("p", null, textAt(passage, revision, doc)),
-      h("div", { class: "tools ui" },
-        h("a", { href: readLink(key), title: "This passage's stable link" }, "Link: #" + readLink(key).slice(1)),
-        h("a", { class: "button", href: "#/edit/" + doc.id + "/" + passage.id }, "Suggest an edit"),
+      selected ? h("div", { class: "tools ui" },
         h("a", { class: "button", href: "#/read/" + doc.id + "/" + passage.id + "?chat=" + encodeURIComponent(key) }, "Ask about this"),
+        h("a", { class: "button", href: "#/edit/" + doc.id + "/" + passage.id }, "Suggest an edit"),
         h("a", { class: "button", href: "#/graph/" + doc.id + "/" + passage.id + "?from=" + encodeURIComponent(key) }, "What it connects to"),
-        DATA.delivery[key] ? h("a", { class: "button", href: "#/delivery/" + doc.id + "/" + passage.id }, "Its delivery") : null));
+        DATA.delivery[key] ? h("a", { class: "button", href: "#/delivery/" + doc.id + "/" + passage.id }, "Its delivery") : null,
+        h("a", { href: readLink(key), title: "A link to this passage, by its place in the document; it may point elsewhere once the text is reworded" }, "Copy link")) : null);
       if (selected) focusTarget = element;
       page.appendChild(element);
     });
@@ -702,7 +721,7 @@
     view.appendChild(h("p", { class: "meta" }, results.length + (results.length === 1 ? " result" : " results") + "."));
     view.appendChild(h("ol", null, results.map((r) => h("li", { class: "card" },
       h("a", { href: r.passage ? "#/read/" + r.doc.id + "/" + r.passage.id : "#/read/" + r.doc.id },
-        r.passage ? r.doc.title + ", passage " + r.passage.id : r.doc.title),
+        r.passage ? passageName(r.doc.id + "#" + r.passage.id) : r.doc.title),
       " ", statusBadge(r.doc),
       h("p", null, highlight(r.passage ? r.passage.text : r.doc.kind + " in " + branchOf(r.doc), query))))));
     return null;
@@ -725,16 +744,25 @@
 
   // ---------------------------------------------------------------- tree
 
+  // unsettledUnder counts what is unsettled at a document and below it: each
+  // tree problem, and each document not yet merged.
+  function unsettledUnder(doc) {
+    return treeProblems(doc).length + (doc.status === "merged" ? 0 : 1) +
+      childrenOf(doc.id).reduce((sum, child) => sum + unsettledUnder(child), 0);
+  }
+
   function treeView() {
     view.appendChild(h("h1", null, "The document tree"));
-    view.appendChild(h("p", { class: "lede" }, "Each document has one parent and links to the documents under it. Read from the overview down: part descriptions, then the designs under them, then the decisions under those."));
+    view.appendChild(h("p", { class: "lede" }, "Each document has one parent and links to the documents under it. Read from the overview down: part descriptions, then the designs under them, then the decisions under those. Each branch folds, and says how much is unsettled under it."));
     function branch(doc) {
       const problems = treeProblems(doc);
-      return h("li", null,
-        h("a", { href: "#/read/" + doc.id }, doc.title), " ",
-        h("span", { class: "meta" }, doc.kind), " ", statusBadge(doc),
-        problems.map((p) => h("div", { class: "problem" }, "⚠ " + p)),
-        childrenOf(doc.id).length ? h("ul", null, childrenOf(doc.id).map(branch)) : null);
+      const unsettled = unsettledUnder(doc);
+      const line = [h("a", { href: "#/read/" + doc.id }, doc.title), " ",
+        h("span", { class: "meta" }, doc.kind + "; " + (unsettled ? unsettled + " unsettled here and below" : "nothing unsettled here or below")), " ", statusBadge(doc),
+        problems.map((p) => h("div", { class: "problem" }, "⚠ " + p.says + " " + p.fixedBy))];
+      const children = childrenOf(doc.id);
+      if (!children.length) return h("li", null, line);
+      return h("li", null, h("details", { open: doc.kind === "Overview" }, h("summary", null, line), h("ul", null, children.map(branch))));
     }
     const roots = DATA.documents.filter((doc) => !doc.parent || !documentById(doc.parent));
     view.appendChild(h("ul", { class: "tree card" }, roots.filter((d) => d.kind === "Overview").map(branch)));

@@ -2007,3 +2007,302 @@ span.tree-caret {
   margin-bottom: 0.75rem;
   border-bottom: 1px solid var(--rule);
 }
+
+/* ---- the page for one document, read as the product's specification ----- */
+
+/* docs/designs/document-tree-as-the-specification.md, section 7: the tree
+   beside the text on a wide window and folded above it on a narrow one, the
+   text at a reading size and measure, and a panel beside the selected passage
+   that takes the text's place below 900 pixels wide. */
+.document-page {
+  max-width: 96rem;
+}
+
+.document-page [hidden] {
+  display: none !important;
+}
+
+.reader {
+  display: grid;
+  grid-template-columns: 14rem minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.reader[data-panel="open"] {
+  grid-template-columns: 14rem minmax(0, 1fr) 20rem;
+}
+
+.reader-tree summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.reader-tree-list,
+.reader-tree-list ul,
+.search-list {
+  list-style: none;
+  margin: 0.25rem 0;
+  padding-left: 0;
+}
+
+.reader-tree-list ul {
+  padding-left: 0.9rem;
+}
+
+.tree-entry-head {
+  margin: 0.2rem 0;
+}
+
+.reader-tree-list .tree-caret {
+  flex: none;
+  width: auto;
+  min-height: 0;
+  margin: 0 0.3rem 0 0;
+  padding: 0 0.2rem;
+  line-height: inherit;
+}
+
+.tree-name[aria-current="page"] {
+  font-weight: 700;
+}
+
+.tree-unsettled,
+.search-count {
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+}
+
+.tree-problem,
+.reading-problems li {
+  color: var(--attention);
+  font-size: 0.9rem;
+  margin: 0.1rem 0 0.3rem;
+}
+
+.reader-search {
+  margin: 0.5rem 0;
+}
+
+.reading {
+  font-size: 1.125rem;
+  line-height: 1.6;
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  padding: 1rem 1.25rem 1.5rem;
+}
+
+.reading-note,
+.reading-returned {
+  color: var(--ink-soft);
+  font-size: 1rem;
+  margin: 0.25rem 0;
+  max-width: 66ch;
+}
+
+.reading-problems {
+  padding-left: 1.2rem;
+}
+
+.reading-details {
+  margin: 0.75rem 0;
+  font-size: 1rem;
+}
+
+.reading .document-formatted {
+  max-width: 66ch;
+}
+
+.reading .document-formatted p,
+.reading .document-formatted li {
+  margin: 0 0 0.75em;
+}
+
+.reading .document-formatted h1 {
+  font-size: 1.8em;
+  margin: 0.5em 0;
+}
+
+.reading .document-formatted h2 {
+  font-size: 1.4em;
+  margin: 1.2em 0 0.5em;
+}
+
+.reading .document-formatted h3 {
+  font-size: 1.15em;
+  margin: 1em 0 0.4em;
+}
+
+/* A passage: a rule in its left margin where it is agreed, with the word
+   Agreed, so the mark reads without colour; a tint and an outline where it is
+   selected or has the keyboard. */
+.passage {
+  border-left: 4px solid transparent;
+  padding-left: 0.6rem;
+  margin-left: -0.85rem;
+  border-radius: 2px;
+}
+
+.passage:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.passage[data-selected="true"] {
+  background: var(--accent-paper);
+}
+
+.passage-agreed {
+  border-left-color: var(--ink);
+}
+
+.passage-mark {
+  font-size: 0.8em;
+  font-weight: 600;
+  border: 1px solid var(--ink-soft);
+  border-radius: 4px;
+  padding: 0 0.3em;
+  margin-right: 0.5em;
+}
+
+.passage-actions,
+.editor-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0 0 1rem;
+  font-size: 0.95rem;
+}
+
+.passage-editor textarea,
+.thread-form textarea {
+  width: 100%;
+  font: inherit;
+  box-sizing: border-box;
+}
+
+.passage-editor label {
+  display: block;
+  margin: 0.5rem 0;
+}
+
+/* An area drawn from the example file: a dashed rule round it, and its
+   heading, in words, at its top. */
+.example-area {
+  border: 2px dashed var(--held);
+  border-radius: var(--radius);
+  padding: 0.6rem 0.8rem;
+  margin: 0.5rem 0 1rem;
+}
+
+.example-heading {
+  color: var(--held);
+  font-size: 1rem;
+  margin-bottom: 0.4rem;
+}
+
+.reader-side {
+  position: sticky;
+  top: 1rem;
+  max-height: calc(100vh - 2rem);
+  overflow: auto;
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  padding: 0.75rem;
+}
+
+.side-head {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.side-quote {
+  margin: 0.5rem 0;
+  padding-left: 0.75rem;
+  border-left: 3px solid var(--rule-strong);
+  white-space: pre-line;
+  max-height: 8rem;
+  overflow: auto;
+}
+
+.thread-messages {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 0.5rem;
+  max-height: 30vh;
+  overflow: auto;
+}
+
+.thread-messages li {
+  border-top: 1px solid var(--rule);
+  padding: 0.3rem 0;
+}
+
+.thread-who {
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+}
+
+.thread-receives pre {
+  white-space: pre-wrap;
+  font-size: 0.85rem;
+}
+
+/* The graph: one node or one link's words to a line, so no words meet a node
+   or each other at any width. */
+.graph-drawing {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  margin: 0.5rem 0;
+}
+
+.graph-node {
+  border: 1px solid var(--rule-strong);
+  border-radius: 6px;
+  padding: 0.35rem 0.5rem;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 400;
+  text-align: left;
+}
+
+.graph-here {
+  border: 2px solid var(--accent);
+  font-weight: 600;
+}
+
+.graph-label {
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  padding-left: 1rem;
+}
+
+.graph-list {
+  padding-left: 1.1rem;
+}
+
+@media (max-width: 899px) {
+  .reader,
+  .reader[data-panel="open"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .reader[data-panel="open"] .reading,
+  .reader[data-panel="open"] .reader-tree {
+    display: none;
+  }
+
+  .reading {
+    font-size: 1rem;
+    padding: 0.75rem 0.9rem 1rem;
+  }
+
+  .reader-side {
+    position: static;
+    max-height: none;
+  }
+}

@@ -84,7 +84,7 @@ main {
 main:focus { outline: none; }
 
 h1, h2, h3 { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; line-height: 1.25; }
-h1 { font-size: 1.75rem; margin: 0.5rem 0 1rem; }
+h1 { font-size: 1.875rem; margin: 0.5rem 0 1rem; }
 h2 { font-size: 1.25rem; margin: 2rem 0 0.75rem; }
 h3 { font-size: 1.05rem; margin: 1.25rem 0 0.5rem; }
 
@@ -161,6 +161,9 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 }
 .passage p { margin: 0 0 0.35rem; }
 .passage.selected { border-color: var(--accent); background: var(--accent-soft); }
+.passage.binding { border-left: 4px solid var(--ink); }
+.passage:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.tree summary { list-style-position: outside; }
 .passage.changed p { background: var(--changed); box-decoration-break: clone; }
 .passage .tools { display: flex; flex-wrap: wrap; gap: 0.4rem; font-size: 0.85rem; }
 .passage .tools a, .passage .tools button { font-size: 0.8rem; padding: 0.1rem 0.5rem; }

@@ -464,6 +464,11 @@
     title.appendChild(make("span", "document-path", each.path));
     item.appendChild(title);
     item.appendChild(make("p", "document-size", size(each)));
+    // A problem with where the document sits in the tree, with who fixes it,
+    // in the server's words.
+    (each.problems || []).forEach(function (problem) {
+      item.appendChild(make("p", "tree-problem", "Tree problem: " + problem.says + " Who fixes it: " + problem.fixed_by));
+    });
     var standing = line.standing;
     if (!standing) {
       return item;

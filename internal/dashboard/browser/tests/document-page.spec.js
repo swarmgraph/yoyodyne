@@ -1,0 +1,391 @@
+// The page for one document read as the product's specification
+// (docs/designs/document-tree-as-the-specification.md, sections 7 and 8), at
+// the two window sizes the design names, 1366 by 850 and 390 by 844, on the
+// documents sample: internal/dashboard/testdata/fixtures/documents-tree.json
+// and the documents under fixtures/documents. Each test runs once per size, in
+// the desktop project, which sets the size itself; the phone project would
+// only repeat them.
+//
+// It holds the page to every criterion of section 7 for the areas the first
+// piece builds, and to the two rules of section 8: every area drawn from the
+// example file carries the heading "Example, not from your records", and an
+// action taken in one sends nothing.
+"use strict";
+
+const { test, expect } = require("@playwright/test");
+const { openSample } = require("../samples");
+
+const sizes = [
+  { name: "wide", width: 1366, height: 850, body: 18 },
+  { name: "narrow", width: 390, height: 844, body: 16 },
+];
+
+const exampleHeading = "Example, not from your records";
+
+// openDocument opens one document's page and waits for its formatted text.
+async function openDocument(page, id) {
+  await openSample(page, "documents", "/documents/" + id);
+  await expect(page.locator("#page")).toHaveAttribute("data-state", "ready");
+  await expect(page.locator("#page")).toHaveAttribute("data-formatted", "available");
+}
+
+// contrast is the contrast ratio of an element's text against the first
+// background behind it that is not transparent.
+async function contrast(locator) {
+  return locator.evaluate((element) => {
+    function rgb(value) {
+      const parts = value.match(/[\d.]+/g).map(Number);
+      return { r: parts[0], g: parts[1], b: parts[2], a: parts.length > 3 ? parts[3] : 1 };
+    }
+    function luminance(c) {
+      const channel = (v) => {
+        const s = v / 255;
+        return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+      };
+      return 0.2126 * channel(c.r) + 0.7152 * channel(c.g) + 0.0722 * channel(c.b);
+    }
+    let behind = element;
+    let background = rgb(getComputedStyle(behind).backgroundColor);
+    while (background.a === 0 && behind.parentElement) {
+      behind = behind.parentElement;
+      background = rgb(getComputedStyle(behind).backgroundColor);
+    }
+    const a = luminance(rgb(getComputedStyle(element).color));
+    const b = luminance(background);
+    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  });
+}
+
+// unlabelledExamples is every piece of text on screen that came from the
+// example file and is not inside a visible area headed as an example. Only
+// the file's sentences and names are looked for, not a short word such as
+// who a message is from, which the page may also say of real records.
+async function unlabelledExamples(page) {
+  return page.evaluate((heading) => {
+    const examples = window.documentExamples;
+    const said = [];
+    (function walk(value) {
+      if (typeof value === "string") {
+        if (value.length > 30 && value !== examples.heading) {
+          said.push(value);
+        }
+      } else if (value && typeof value === "object") {
+        Object.keys(value).forEach((key) => walk(value[key]));
+      }
+    })(examples);
+    const found = [];
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const holder = node.parentElement;
+      if (!holder || !holder.checkVisibility()) {
+        continue;
+      }
+      const words = node.textContent;
+      if (!said.some((example) => words.indexOf(example) >= 0 || (words.trim().length > 30 && example.indexOf(words.trim()) >= 0))) {
+        continue;
+      }
+      const area = holder.closest("[data-example]");
+      const title = area && area.querySelector(".example-heading");
+      if (!title || !title.checkVisibility() || title.textContent !== heading) {
+        found.push(words.trim());
+      }
+    }
+    return found;
+  }, exampleHeading);
+}
+
+for (const size of sizes) {
+  test.describe(`the document page at ${size.width} by ${size.height}`, () => {
+    test.use({ viewport: { width: size.width, height: size.height } });
+    test.beforeEach(({}, testInfo) => {
+      test.skip(testInfo.project.name !== "desktop", "each size is set here, so the desktop project runs both");
+    });
+
+    test("the text reads at its size, measure and contrast, with headings in three sizes", async ({ page }) => {
+      await openDocument(page, "documents-pass");
+      const formatted = page.locator("#document-formatted");
+      const body = formatted.locator("p.passage").first();
+      const style = await body.evaluate((element) => {
+        const computed = getComputedStyle(element);
+        return { size: parseFloat(computed.fontSize), line: parseFloat(computed.lineHeight) };
+      });
+      expect(style.size, "body text size").toBeGreaterThanOrEqual(size.body);
+      expect(style.line / style.size, "line height").toBeGreaterThanOrEqual(1.5);
+      expect(style.line / style.size, "line height").toBeLessThanOrEqual(1.7);
+
+      if (size.width >= 1280) {
+        // The measure, in characters of the text's own font.
+        const characters = await formatted.evaluate((element) => {
+          const probe = document.createElement("span");
+          probe.textContent = "0".repeat(100);
+          // The test's own probe, kept on one line; the page sets no style.
+          probe.style.whiteSpace = "nowrap";
+          probe.style.position = "absolute";
+          element.appendChild(probe);
+          const one = probe.getBoundingClientRect().width / 100;
+          probe.remove();
+          return element.getBoundingClientRect().width / one;
+        });
+        expect(characters, "text column in characters").toBeGreaterThanOrEqual(60);
+        expect(characters, "text column in characters").toBeLessThanOrEqual(75);
+      }
+
+      expect(await contrast(body), "body text contrast").toBeGreaterThanOrEqual(7);
+      expect(await contrast(page.locator("#document-check")), "secondary text contrast").toBeGreaterThanOrEqual(4.5);
+      expect(await contrast(page.locator(".tree-unsettled").first()), "secondary text contrast").toBeGreaterThanOrEqual(4.5);
+
+      const headings = await formatted.locator("h1, h2, h3").evaluateAll((all) => all.map((h) => parseFloat(getComputedStyle(h).fontSize)));
+      expect(new Set(headings).size, "visibly different heading sizes").toBeGreaterThanOrEqual(3);
+      expect(Math.max(...headings) / style.size, "largest heading against the body").toBeGreaterThanOrEqual(1.6);
+    });
+
+    test("an agreed passage has a rule in its margin and the word Agreed, and the rest do not", async ({ page }) => {
+      await openDocument(page, "sample-goals");
+      const agreed = page.locator(".passage-agreed");
+      await expect(agreed).toHaveCount(2);
+      await expect(agreed.first()).toContainText("Agreed");
+      await expect(agreed.first()).toContainText("A neighbour can borrow a tool");
+      const rule = await agreed.first().evaluate((element) => {
+        const computed = getComputedStyle(element);
+        return { width: parseFloat(computed.borderLeftWidth), style: computed.borderLeftStyle };
+      });
+      expect(rule.width).toBeGreaterThanOrEqual(3);
+      expect(rule.style).toBe("solid");
+      // A passage outside the Goals section is description, not agreed, even
+      // under a heading that says goals.
+      await expect(page.locator(".passage", { hasText: "The goals came from three conversations" })).not.toHaveClass(/passage-agreed/);
+      await expect(page.locator(".passage", { hasText: "Every goal above is read in plain words" })).not.toHaveClass(/passage-agreed/);
+    });
+
+    test("only the selected passage shows actions, no passage is named by its address, and Tab and Enter select", async ({ page }) => {
+      await openDocument(page, "documents-pass");
+      await expect(page.locator(".passage-actions")).toHaveCount(0);
+      // No address on screen: a heading and a number after a slash.
+      expect(await page.locator("#reader").innerText()).not.toMatch(/[a-z0-9-]+\/\d+\b/);
+
+      // Tab reaches every passage in reading order.
+      const order = await page.locator(".passage").evaluateAll((all) => all.map((p) => p.getAttribute("data-address")));
+      expect(order.length).toBeGreaterThan(5);
+      await page.locator(".passage").first().focus();
+      await page.keyboard.press("Tab");
+      await expect(page.locator(".passage").nth(1)).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(page.locator(".passage-actions")).toHaveCount(1);
+      await expect(page.locator(".passage").nth(1)).toHaveAttribute("data-selected", "true");
+      const actions = page.locator(".passage-actions button");
+      await expect(actions).toHaveText(["Ask about this", "Suggest an edit", "What it connects to", "Copy link"]);
+
+      // Selecting another moves the one set of actions there.
+      await page.locator(".passage", { hasText: "built first" }).click();
+      await expect(page.locator(".passage-actions")).toHaveCount(1);
+      await expect(page.locator("li.passage", { hasText: "built first" }).locator(".passage-actions")).toHaveCount(1);
+      expect(await page.locator("#reader").innerText()).not.toMatch(/[a-z0-9-]+\/\d+\b/);
+    });
+
+    test("the tree folds, counts what is unsettled, and says its problems with who fixes each", async ({ page }) => {
+      await openDocument(page, "documents-pass");
+      if (size.width < 900) {
+        await page.locator("#tree-box > summary").click();
+      }
+      const tree = page.locator("#tree");
+      await expect(tree.getByRole("link", { name: "One pass over the whole document set" })).toHaveAttribute("aria-current", "page");
+      // Dashboard: needs review, one problem of its own, and below it the pass
+      // that needs an update, the detail that needs review, and the guide's
+      // problem.
+      const dashboard = tree.locator(".tree-entry-head", { has: page.getByRole("link", { name: "Dashboard", exact: true }) });
+      await expect(dashboard).toContainText("5 unsettled here and below");
+      await expect(tree).toContainText("Tree problem: It does not link to its child Working on yoyo itself. Who fixes it: This document's owner adds the link.");
+      await expect(tree).toContainText("Tree problem: It records no parent, so it is not placed in the document tree. Who fixes it: The Lead Product Manager places it under a parent, or retires it.");
+      await expect(tree).toContainText("Not placed in the document tree yet");
+      // The branch leading here is open; one off it is closed until asked.
+      const brief = tree.locator(".tree-entry-head", { has: page.getByRole("link", { name: "Product brief", exact: true }) });
+      const caret = brief.locator("button.tree-caret");
+      await expect(caret).toHaveAttribute("aria-expanded", "false");
+      await expect(tree.getByRole("link", { name: "Sample goals" })).toBeHidden();
+      await caret.click();
+      await expect(caret).toHaveAttribute("aria-expanded", "true");
+      await expect(tree.getByRole("link", { name: "Sample goals" })).toBeVisible();
+
+      // The document's own problems are said above its text too.
+      await openDocument(page, "dashboard");
+      await expect(page.locator("#document-problems")).toContainText("It does not link to its child Working on yoyo itself. Who fixes it: This document's owner adds the link.");
+      await expect(page.locator("#document-unsettled")).toHaveText("Unsettled in this document: it needs a review; 1 problem with where it sits in the tree.");
+    });
+
+    test("each document says its stage and its check against the code in words", async ({ page }) => {
+      await openDocument(page, "documents-pass");
+      await expect(page.locator("#document-stage")).toHaveText("Stage: merged. Revision 16 is the text the target branch holds at commit 8f2c4e1a9b7d.");
+      await expect(page.locator("#document-check")).toHaveText(
+        "Checked against the code: needs update, because the last check found the tree page described as unbuilt. Its passages: never verified, because no test, check or review has been named against any passage yet.");
+      await openDocument(page, "sample-goals");
+      await expect(page.locator("#document-check")).toContainText("Checked against the code: it covers no code, so it is not checked against the code.");
+      await expect(page.locator("#document-unsettled")).toHaveText("Nothing is unsettled in this document.");
+    });
+
+    test("search finds titles in the tree and passages in this document, named in words", async ({ page }) => {
+      await openDocument(page, "documents-pass");
+      if (size.width < 900) {
+        await page.locator("#tree-box > summary").click();
+      }
+      await page.locator("#search-words").fill("queue");
+      await expect(page.locator("#search-results")).toContainText("1 document in the tree with these words in the title");
+      await expect(page.locator("#search-results").getByRole("link", { name: "The merge queue (part)" })).toBeVisible();
+      await page.locator("#search-words").fill("second step");
+      await expect(page.locator("#search-results")).toContainText("1 passage in this document with them in the text");
+      const found = page.locator("#search-results .search-passage");
+      await expect(found).toHaveText("One pass over the whole document set, under “What a line shows”: “The second step”");
+      await found.click();
+      await expect(page.locator(".passage", { hasText: "The second step" })).toHaveAttribute("data-selected", "true");
+    });
+
+    test("a copied link names the passage by its place, and the page returns to the passage last read", async ({ page }) => {
+      await openDocument(page, "documents-pass");
+      const passage = page.locator("li.passage", { hasText: "then its size" });
+      await passage.click();
+      await page.locator(".passage-actions").getByRole("button", { name: "Copy link" }).click();
+      await expect(page.locator("#passage-note")).toContainText("may point elsewhere once the text is reworded");
+      await expect(page.locator("#passage-note")).toContainText("One pass over the whole document set, under “What a line shows”: “then its size”");
+      expect(new URL(page.url()).hash).toBe("#what-a-line-shows/3");
+
+      // Coming back with no link returns to it, and says so with a way back
+      // to the top.
+      await page.goto(new URL(page.url()).origin + "/documents/documents-pass");
+      await expect(page.locator("#page")).toHaveAttribute("data-state", "ready");
+      await expect(page.locator("#document-returned")).toBeVisible();
+      await expect(page.locator("#document-returned")).toContainText("You were last reading One pass over the whole document set, under “What a line shows”: “then its size”");
+      await expect(page.locator("li.passage", { hasText: "then its size" })).toBeInViewport();
+      await page.getByRole("button", { name: "Back to the top" }).click();
+      await expect(page.locator("#document-returned")).toBeHidden();
+    });
+
+    test("the thread opens with its box in view and focused, and closes by keyboard back to the passage", async ({ page }) => {
+      await openDocument(page, "documents-pass");
+      const passage = page.locator("p.passage", { hasText: "Every branch opens and closes" });
+      await passage.focus();
+      await page.keyboard.press("Enter");
+      await page.keyboard.press("Tab");
+      await expect(page.locator(".passage-actions button").first()).toBeFocused();
+      await page.keyboard.press("Enter");
+      const box = page.locator("#thread-box");
+      await expect(box).toBeFocused();
+      await expect(box).toBeInViewport({ ratio: 1 });
+      await expect(page.locator("#thread .example-heading")).toHaveText(exampleHeading);
+      await expect(page.locator("#side-quote")).toContainText("Every branch opens and closes with a caret.");
+      if (size.width < 900) {
+        // Below 900 pixels the panel takes the text's place.
+        await expect(page.locator("#document")).toBeHidden();
+        await expect(page.locator("#side-quote")).toBeInViewport();
+      } else {
+        await expect(passage).toBeInViewport();
+      }
+      await expect(page.locator("#thread-receives")).toContainText("Revision: 16");
+      await expect(page.locator("#thread-receives")).toContainText("Its address: 17-the-tree-page/1");
+
+      await page.keyboard.press("Escape");
+      await expect(page.locator("#side")).toBeHidden();
+      await expect(passage).toBeFocused();
+      await expect(passage).toBeInViewport();
+    });
+
+    test("the graph has a list form with the same links, a way to each neighbour, and a way back", async ({ page }) => {
+      await openDocument(page, "documents-pass");
+      await page.locator("p.passage", { hasText: "Every branch opens and closes" }).click();
+      await page.locator(".passage-actions").getByRole("button", { name: "What it connects to" }).click();
+      await expect(page.locator("#graph .example-heading")).toHaveText(exampleHeading);
+      const labels = page.locator("#graph-drawing .graph-label");
+      const links = page.locator("#graph-list .graph-link");
+      await expect(links).toHaveCount(await labels.count());
+      await expect(links).toHaveCount(6);
+      await expect(links.filter({ hasText: "(a suggested link)" })).toHaveCount(1);
+      await expect(page.locator("#graph-drawing")).toContainText("constrains");
+
+      await links.filter({ hasText: "supports" }).getByRole("button").click();
+      await expect(page.locator("#graph-centre")).toContainText("Centred on Allotment goals");
+      await expect(links).toHaveCount(await labels.count());
+      await page.getByRole("button", { name: "Back to the passage it started from" }).click();
+      await expect(page.locator("#graph-centre")).toContainText("Centred on One pass over the whole document set");
+
+      await page.locator("#graph-filter").selectOption("contradicts");
+      await expect(links).toHaveCount(1);
+      await page.getByRole("button", { name: "Close, and go back to the passage" }).click();
+      await expect(page.locator("p.passage", { hasText: "Every branch opens and closes" })).toBeFocused();
+    });
+
+    test("editing happens in place, with the change in words, what it means and who decides, and the text around it stays", async ({ page }) => {
+      await openDocument(page, "documents-pass");
+      const passage = page.locator("p.passage", { hasText: "Every branch opens and closes" });
+      await passage.click();
+      await page.locator(".passage-actions").getByRole("button", { name: "Suggest an edit" }).click();
+      const editor = page.locator(".passage-editor");
+      await expect(editor.locator(".example-heading")).toHaveText(exampleHeading);
+      await expect(passage).toBeHidden();
+      await expect(page.locator("h2", { hasText: "17. The tree page" })).toBeVisible();
+      await expect(page.locator("h3", { hasText: "What a line shows" })).toBeVisible();
+      const box = editor.locator("textarea").first();
+      await expect(box).toBeFocused();
+      await box.fill("The Design Documents page shows the tree. Every branch opens and closes with a button.");
+      await expect(editor.locator(".editor-change")).toHaveText("The change, in words: it takes out “caret.” and puts “button.” in its place.");
+      await expect(editor).toContainText("What you mean by it");
+      await expect(editor).toContainText("Who decides it");
+      await expect(editor).toContainText("A rewording that changes no meaning is the Lead Product Manager's to make");
+      await page.keyboard.press("Escape");
+      await expect(editor).toHaveCount(0);
+      await expect(passage).toBeVisible();
+      await expect(passage).toBeFocused();
+    });
+
+    test("every area drawn from the example file carries its heading", async ({ page }) => {
+      await openDocument(page, "documents-pass");
+      expect(await unlabelledExamples(page)).toEqual([]);
+      await page.locator("p.passage", { hasText: "Every branch opens and closes" }).click();
+      for (const action of ["Ask about this", "What it connects to"]) {
+        await page.locator(".passage-actions").getByRole("button", { name: action }).click();
+        expect(await unlabelledExamples(page), action).toEqual([]);
+        await page.getByRole("button", { name: "Close, and go back to the passage" }).click();
+      }
+      await page.locator(".passage-actions").getByRole("button", { name: "Suggest an edit" }).click();
+      expect(await unlabelledExamples(page)).toEqual([]);
+      // The check itself fails on an example shown without its heading.
+      await page.locator(".passage-editor .example-heading").evaluate((heading) => heading.remove());
+      expect((await unlabelledExamples(page)).length).toBeGreaterThan(0);
+    });
+
+    test("an action on example data is kept in the browser, says so, and sends no request", async ({ page }) => {
+      const sent = [];
+      let origin = "";
+      page.on("request", (request) => sent.push(request.url()));
+      await openDocument(page, "documents-pass");
+      origin = new URL(page.url()).origin;
+      // Nothing the page loaded came from anywhere but the dashboard itself.
+      expect(sent.filter((url) => new URL(url).origin !== origin)).toEqual([]);
+      sent.length = 0;
+
+      await page.locator("p.passage", { hasText: "Every branch opens and closes" }).click();
+      await page.locator(".passage-actions").getByRole("button", { name: "Ask about this" }).click();
+      await page.locator("#thread-box").fill("Is the caret the only way to open a branch?");
+      await page.getByRole("button", { name: "Send", exact: true }).click();
+      await expect(page.locator("#thread-kept")).toHaveText("Kept in this browser only: this area is an example, so nothing was sent and nothing was recorded.");
+      await expect(page.locator("#thread-messages")).toContainText("Is the caret the only way to open a branch?");
+      await page.getByRole("button", { name: "Close, and go back to the passage" }).click();
+
+      await page.locator(".passage-actions").getByRole("button", { name: "Suggest an edit" }).click();
+      await page.locator(".passage-editor textarea").first().fill("Every branch opens with a click.");
+      await page.getByRole("button", { name: "Submit the edit" }).click();
+      await expect(page.locator(".passage-editor .note")).toHaveText("Kept in this browser only: this area is an example, so nothing was sent and nothing was recorded.");
+
+      expect(sent.filter((url) => new URL(url).pathname.indexOf("/api/acts/") >= 0), "requests to the act addresses").toEqual([]);
+      // A browser asking for its own tab icon is not the page asking.
+      expect(sent.filter((url) => new URL(url).pathname !== "/favicon.ico" &&
+        (new URL(url).origin !== origin || new URL(url).pathname.indexOf("/assets/") !== 0)),
+        "requests to anything but the page's own files").toEqual([]);
+
+      // The thread is kept in this browser: reopening the passage's thread
+      // shows it again.
+      await page.reload();
+      await expect(page.locator("#page")).toHaveAttribute("data-state", "ready");
+      await page.locator("p.passage", { hasText: "Every branch opens and closes" }).click();
+      await page.locator(".passage-actions").getByRole("button", { name: "Ask about this" }).click();
+      await expect(page.locator("#thread-messages")).toContainText("Is the caret the only way to open a branch?");
+    });
+  });
+}
