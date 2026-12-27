@@ -177,9 +177,29 @@
       waiting = answer;
       drawWaitingButton();
       if (!side.hidden && !document.getElementById("waiting").hidden) {
-        drawWaiting();
+        redrawWaitingKeepingFocus();
       }
     });
+  }
+
+  // redrawWaitingKeepingFocus draws the list again with what was just read. A
+  // reader who had moved into the list, by Tab or a click, would otherwise
+  // lose their place when the control they were on is replaced, and focus
+  // would leave the panel, so Escape would no longer close it. Focus goes to
+  // the control in the same place in the new list, or to the panel's Close
+  // button where the list no longer has one there.
+  function redrawWaitingKeepingFocus() {
+    var entries = document.getElementById("waiting-entries");
+    var focusable = "button, a[href], input, select, textarea, [tabindex]";
+    var focused = document.activeElement;
+    var place = focused && entries.contains(focused)
+      ? Array.prototype.indexOf.call(entries.querySelectorAll(focusable), focused) : -1;
+    drawWaiting();
+    if (place < 0 || document.body.contains(focused)) {
+      return;
+    }
+    var again = entries.querySelectorAll(focusable)[place];
+    (again || document.getElementById("side-close")).focus({ preventScroll: true });
   }
 
   function read(current) {
