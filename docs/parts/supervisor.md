@@ -14,22 +14,22 @@ covers:
     - internal/redeploy
     - internal/shutdown
     - internal/watchdog
-checked_at: 72f22efd51b0aacd9216e1fc167c87ca00eb0522
+checked_at: 7a738ae7079d9f42492b7826d242c035a8173904
 built: built
 parent: overview
 status: active
-revision: 7
+revision: 8
 changed:
     action: amended
     by: architect
-    at: 2026-12-27T03:14:58.194591Z
-    reason: 'The reviewer reported (report-00b202e0, on yoyodyne-ms8ga) that a contradiction between this part and the release-cuts-and-unpublished-tags guide was cleared by mistake. It is real: this part said the maintenance pass writes no work item status and its release step only adds notes, but at commit 72f22efd internal/releasecut/owed.go closes a release item held open only for its tag once origin holds it, as the guide says. This rewrites that one rule to match the code; every other rule in the section is unchanged.'
+    at: 2026-12-27T21:59:00.158355Z
+    reason: Adds the missing link from the supervisor part to the decision records-shared-across-builds, which names this part as its parent (yoyodyne-kdknb). Checked at commit 7a738ae7. Only one paragraph is added at the end of the section, and every other line is unchanged.
 approved:
     policy: approvals.designs
-    revision: 7
+    revision: 8
     by: harness
-    at: 2026-12-27T03:14:58.194591Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7269, for document-7269.1 under the automatic approval policy
+    at: 2026-12-27T21:59:00.158355Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7378, for document-7378.1 under the automatic approval policy
 ---
 # Supervisor
 
@@ -96,6 +96,8 @@ Beyond starting and stopping, it does five things.
 **The operator's old maintenance job.** A launch job the operator wrote by hand once did this part's work every ten minutes. Two managers of one process fought each other, so `yoyo doctor` reports the job, and the supervisor removes it when the supervisor is installed. Only a job in this user's own launch agents folder is removed. One loaded from anywhere else is reported and left alone.
 
 **The launch agent.** On macOS it runs `yoyo start --foreground` from the binary that installed it, and only that. `yoyo setup` writes it, and the maintenance pass's `launch-agent` step writes it again where it is missing or stale (`launchd.Keep`, under [the launch agent design](../designs/launch-agent-kept-by-the-supervisor.md)), never where launchd lists it as turned off or a person declined it in `yoyo setup`, and runs launchctl only to read that list; each keeping, and a decline, is recorded in `launch-agent.json` in the supervision folder. `yoyo setup --launch-agent` clears a decline and runs `launchctl enable` on an agent turned off, and the removal command it prints also runs `launchctl disable`, so a removed agent stays away. The director's watch has a launch agent of its own, `com.yoyodyne.director`, written by the same code (`launchd.DirectorAgent`), which runs `yoyo director start --foreground` and names no product. It is set to leave the supervisor's processes running when the job itself ends. Without that setting, launchd killed every process the job had started at the end of each pass. The one dashboard has one too, `com.yoyodyne.director.dashboard` (`launchd.DirectorDashboardAgent`), installed beside the watch's by `yoyo director start` and removed by `yoyo director stop`; while it is installed for this machine home, a factory stating no `services.dashboard.serve` serves the one dashboard alone.
+
+**Records several builds share.** While the parts move onto a new build, an older and a newer build read and write the same records. [A record several builds share keeps the fields an older build does not know](../decisions/records-shared-across-builds.md) is the decision on how such a record is kept, and on when a change raises the record's version.
 
 ## Where its code is
 
