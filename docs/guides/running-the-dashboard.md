@@ -28,22 +28,22 @@ covers:
     - internal/runstate/configreaders.go
     - internal/runstate/tolerantread.go
     - internal/runstate/refusedrecord.go
-checked_at: 21558e0c04510e962f2f71cd9f675116edb7f481
+checked_at: 68546638fb602baaad054e54f852aec81fd6ffa6
 built: built
 parent: dashboard
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
-    at: 2026-12-16T15:03:05.249539Z
-    reason: 'Merging the designs into one per subject (yoyodyne-lssw.3): the link to the observability and dashboard design, which is being retired, now points at the ''How it runs'' section of the single dashboard design, and ''The Slack sink'' becomes ''The Slack service''. The sentence on where a stored token is kept is reworded so it no longer looks like a credential to the masking: ''A token from the keychain or file source that services.dashboard.token names is never written there''. That replaces the line the last run published damaged. Nothing else in the section changes.'
+    at: 2026-12-27T22:55:34.731955Z
+    reason: 'Link clean-up (yoyodyne-kdknb): this guide did not link to its child guide on the backlog, delivery and Design Documents pages, which took these sections word for word on December 27. This replaces the backlog page section, now repeated in the child, with a link down to it. The heading stays, so the links in the guide''s opening paragraph still work. The delivery page and Design Documents page sections are replaced the same way in the next revisions, and the page assets and document readers this guide covers move to the child after that.'
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-16T15:03:05.249539Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6293, for document-6293.1 under the automatic approval policy
+    at: 2026-12-27T22:55:34.731955Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7401, for document-7401.1 under the automatic approval policy
 ---
 # Running the dashboard: starting it, its token, and what it serves
 
@@ -360,62 +360,7 @@ empty backlog, and readiness that could not be read is said under
 
 ### The backlog page
 
-The link "The backlog over time" in the main page's header opens the backlog
-page, at `/backlog`, which charts `/api/backlog` so you can see whether work
-arrives faster than it lands. It uses the main page's token, so a tab already
-signed in opens it signed in. It reads the backlog when it opens and every five
-minutes after, and changes nothing.
-
-Three controls choose what is drawn. **Show** is items filed in each window,
-items closed in each window, or items open at the end of each window. **Split
-by** is nothing (one total), priority, who does the work, label, ready or
-waiting, or who filed it. **Time scale** is hourly (the last seven days), daily,
-or weekly, with weeks starting Monday. Every window is in your local time
-zone, the one your browser reports, and the page names it, for example
-`America/Los_Angeles (PDT)`. A part split from an existing item is counted under the
-item it came from, as one series of its own called "split from an item"; the
-check box beside the controls counts parts as new filings instead.
-
-Each item is split by what it is now, not by what it was in the window: its
-priority, labels, who does it, and whether it is ready are the read model's
-current values. An item with several labels is counted under each, so the
-label series add up to more than the items. An item whose admission recorded no
-origin is drawn under "unknown: no origin recorded". An item whose filing or
-closing time the tracker did not record is left out of what that time decides,
-and the page says how many there are.
-
-Under that chart, a second one answers whether more work is closing than a
-week earlier. It draws the work items closed in each day or week as a line,
-with a bar over each point for the change: a day against the same weekday a
-week earlier (Monday against last Monday, not against Sunday), a week against
-the week before. A bar is green and above the zero line for more, red and
-below it for fewer, and its height is the difference. The day or week still
-under way is drawn dashed and faded, and is compared with only as much of its
-comparison as had passed by the same weekday and time of day: today until now
-against the same weekday last week until the same time, and this week from
-Monday until now against last week from Monday until the same weekday and
-time, never against the whole of last week. Its **Time scale** is daily or
-weekly, in the same local time zone with weeks starting Monday, and its
-**Label** keeps only the items carrying one label, from every label a closed
-item carries. Hovering on a point shows the count, the count it was compared
-with, and the difference, and the same figures are in its own table. Every
-closed item is counted, parts split from an item included.
-
-The page draws its charts with Chart.js 4.4.1, which the build carries in
-`internal/dashboard/assets/chart.umd.js` and the dashboard serves itself, so the
-page loads nothing from anywhere else. Nobody checks the library in by hand: it
-is a [pinned outside file](configuration/conversations-and-reach.md#pinned-outside-files), declared by the record
-`internal/dashboard/assets/chart.umd.js.yoyodyne-source.yaml`, and the harness
-fetched `chart.umd.js` and its license, `chart.js-LICENSE.md`, from
-`cdn.jsdelivr.net`, the host this project lists under `outside_files`; changing
-the version is changing that record in a reviewed change. The page loads the
-library only where it matches that record: the checksum the harness wrote
-there, the version it names, and the MIT license beside it. A build whose
-library is missing or does not match shows the figures as a table and says the
-chart library is not in this build. The table, under "The figures as a table",
-is under each chart either way. Each series is told apart by its point shape and
-line pattern as well as its colour, and the chart's text and rules take the
-page's light or dark colours.
+The backlog page, the delivery page and the Design Documents page each have their own section in [the dashboard's backlog, delivery and Design Documents pages](dashboard-backlog-delivery-and-document-pages.md), a guide of its own that says what each page charts or lists and which of the answers above it reads. The backlog page is in [its section on the backlog page](dashboard-backlog-delivery-and-document-pages.md#the-backlog-page).
 
 ### The delivery page
 
