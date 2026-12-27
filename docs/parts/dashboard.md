@@ -4,21 +4,21 @@ kind: part
 title: 'Dashboard: the local web page that shows what the harness is doing and takes the operator''s own decisions'
 covers:
     - internal/dashboard
-checked_at: aa778db3134101231209adb621814ea9c5978d6c
+checked_at: 2330119373fcd7642a080a9a5f9ad5665c984dbc
 parent: overview
 status: active
-revision: 10
+revision: 11
 changed:
     action: amended
     by: architect
-    at: 2026-12-27T15:47:57.285938Z
-    reason: The child part on tokens, readiness and the one dashboard was refused when it tried to list token.go, readiness.go, listen_shared.go and machine.go, because a child may list only code its parent covers, and this part's last revision had dropped those four files. Covering the whole internal/dashboard folder puts them back inside this part, and the child's file entries, being more specific, decide for those four files once it lists them. The section's existing wording is unchanged; one sentence is added saying so.
+    at: 2026-12-27T22:34:17.900607Z
+    reason: 'yoyodyne-kdknb: three documents name this part as their parent but it never linked to them: the document tree as the specification design, and the decisions on saved readings of conversation logs and on what the dashboard keeps of run records. This adds the design to the designs line and one new line for the two decisions. Every other line of the section is unchanged.'
 approved:
     policy: approvals.designs
-    revision: 10
+    revision: 11
     by: harness
-    at: 2026-12-27T15:47:57.285938Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7341, for document-7341.1 under the automatic approval policy
+    at: 2026-12-27T22:34:17.900607Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7393, for document-7393.1 under the automatic approval policy
 ---
 # Dashboard
 
@@ -58,7 +58,8 @@ The rules on readiness, the one dashboard's port and its secret, and the person 
 ## What it connects to
 
 - **The part under this one.** [Dashboard tokens, readiness, and serving the one dashboard](dashboard-tokens-and-the-one-dashboard.md) says where the dashboard's tokens are kept, how the supervisor confirms a new dashboard is ready before stopping the old one, and how it serves the one dashboard.
-- **The designs under this part.** [The dashboard design](../designs/dashboard-design.md) is the design the dashboard is built from: one read model that every surface shows, a local page that shows it and takes only the operator's own decisions, the page's sections and their order, the Blocked list in groups, and how the page's layout is checked in a real browser and who runs those checks. [The work item references design](../designs/work-item-references.md) says how a work item named in a role's text is kept, found, and shown with its title on the page and the other surfaces. [The one dashboard design](../designs/one-dashboard.md) says how one process of the director's serves every factory on the machine at one address and passes each factory's pages and acts to that factory's own dashboard.
+- **The designs under this part.** [The dashboard design](../designs/dashboard-design.md) is the design the dashboard is built from: one read model that every surface shows, a local page that shows it and takes only the operator's own decisions, the page's sections and their order, the Blocked list in groups, and how the page's layout is checked in a real browser and who runs those checks. [The work item references design](../designs/work-item-references.md) says how a work item named in a role's text is kept, found, and shown with its title on the page and the other surfaces. [The one dashboard design](../designs/one-dashboard.md) says how one process of the director's serves every factory on the machine at one address and passes each factory's pages and acts to that factory's own dashboard. [The document tree as the specification design](../designs/document-tree-as-the-specification.md) says how an owner works from the document tree on a document's page: the agreed passages, discussing and editing one, what it depends on and what a change to it affects, and its outcomes and verification.
+- **The decisions under this part.** [Saved readings of conversation logs are limited by age and size](../decisions/kept-log-readings-are-bounded.md) in every process. [What the dashboard keeps of run records and logs](../decisions/kept-run-records-are-bounded-by-work-in-flight.md) is limited by the runs still in progress, not by age or size.
 - **The guides under this part.** [Running the dashboard](../guides/running-the-dashboard.md): starting it, its token, and each JSON answer it serves. [Reading the dashboard page](../guides/reading-the-dashboard-page.md): the main page's sections. [Reading a document's page](../guides/reading-a-document-page.md): one document's page.
 - **The read model.** The server is handed the read model through a small interface with one method per reading, which is what lets tests drive the security rules without a state directory. The dashboard never reads the tracker itself; work items and the backlog come from the read model.
 - **The page design.** The main page's sections and their order, how lists fold and how many rows they show, its labels, and its one way of writing a time and a duration are set by [the dashboard design's section on the main page](../designs/dashboard-design.md#the-main-page). The server files this description covers change only where one of those rules adds or moves an answer the page asks for.
