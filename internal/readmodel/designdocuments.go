@@ -330,6 +330,13 @@ func ReadDesignDocuments(ctx context.Context, sources DesignDocumentSources) (De
 		}
 	}
 	reading.UnplacedHeld = countHeldBelow(reading.Tree, reading.Overview, held)
+	due := map[string]bool{}
+	for _, document := range reading.Documents {
+		if document.State == doccoverage.StateNeedsUpdate || document.State == doccoverage.StateNeedsReview {
+			due[document.ID] = true
+		}
+	}
+	countUnsettledBelow(reading.Tree, reading.Overview, due)
 	if reading.WaitingForEpics > 0 {
 		reading.HeldRelease = doccoverage.HeldReleaseAny
 	}

@@ -511,11 +511,13 @@ A document's name opens the dashboard's own page for that one document, at
 `/documents/<id>`, in a tab of its own; a click with Cmd, Ctrl or the middle
 button does the same, as your browser handles it. That page shows the document
 as the target branch holds it at the commit the Design Documents page was read
-at, and names that commit: its header, then its text. It reads the file from
-Git, never from your checkout, through `/api/documents/<id>`, which needs the
-token like every other reading; a new tab already has the token from the
-browser's storage. An id that names no document in the tree is answered as any
-path the dashboard does not serve.
+at: its stage, where it stands against the code, what is unsettled in it, each
+problem with its place in the tree and who fixes it, then its text; the commit
+and the header are under *Technical details*. It reads the file from Git, never
+from your checkout, through `/api/documents/<id>`, and the tree from
+`/api/documents`, each needing the token; a new tab already has it. An id that
+names no document in the tree is answered as any path the dashboard does not
+serve.
 
 Under the document's heading, above the text in either view, a line names the
 document's parent: "Part of:" and the parent's title, linked to the parent's
@@ -541,6 +543,18 @@ Markdown file that is not a document in the tree, and a `javascript:` link are
 shown as their words with no link, because the dashboard serves nothing else.
 Which paths are documents in the tree comes from `/api/documents/<id>`, whose
 answer lists every one by its path beside the text.
+
+Beside the text, or folded above it on a narrow window, is the tree, each
+branch saying how much is unsettled under it, with a search over its titles and
+this document's text. In the formatted view each paragraph and list entry is a
+passage: Tab reaches each, and a click or Enter selects one and shows its
+actions, Ask about this, Suggest an edit, What it connects to, and Copy link. A
+passage under a goals document's Goals, a part's Rules that must hold or a
+design's Decision, among others, is marked Agreed. Coming back returns you to
+the passage last read. The thread, the editor and the graph are drawn from
+invented examples headed *Example, not from your records*, and what you do in
+them stays in this browser ([the
+design](../designs/document-tree-as-the-specification.md#7-the-document-page)).
 
 The formatting is done in your browser by the Markdown library
 `markdown-it`, version 14.1.0, which the dashboard serves itself, with HTML
