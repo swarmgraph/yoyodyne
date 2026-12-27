@@ -2186,6 +2186,35 @@ span.tree-caret {
   color: var(--ink-soft);
 }
 
+/* The button put by highlighted words, straight after the passage the
+   highlight starts in; a right click puts the focus on it and marks it. Its
+   own words, the page's other buttons and the Agreed and reworded marks are
+   never part of a highlight. */
+.highlight-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 1rem;
+  font-size: 0.95rem;
+  user-select: none;
+}
+
+.highlight-ask[data-opened-by="right-click"] {
+  border-left: 3px solid var(--rule-strong);
+  padding-left: 0.5rem;
+}
+
+.passage-mark,
+.passage-reworded,
+.passage-actions {
+  user-select: none;
+}
+
+.thread-highlight-head {
+  margin: 0.4rem 0 0;
+}
+
 .passage-actions,
 .editor-buttons {
   display: flex;

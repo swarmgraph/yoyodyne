@@ -19,6 +19,7 @@ import (
 	"io/fs"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -64,6 +65,11 @@ type PassageAsk struct {
 	// submitted, which the question is sent with.
 	Question string
 	Draft    string
+	// Highlight is the words the owner highlighted on the page, exactly as
+	// the browser gave them, which a question is sent about. A highlight
+	// running over several passages is quoted whole and addressed to the
+	// passage it starts in, which is the one Address names.
+	Highlight string
 	// Edit, Change and Meaning are a submitted edit: the passage as he would
 	// have it, the change in words, and what he means by it.
 	Edit    string
@@ -77,7 +83,9 @@ func (a PassageAsk) IsEdit() bool { return strings.TrimSpace(a.Edit) != "" }
 // The opening line of each kind of message, which is what marks a message as
 // one from the page. The fields under it are on lines of their own, each
 // value on one line, with the one value that may run over several lines, the
-// question or the meaning, last.
+// question or the meaning, last. The highlighted words are written as a quoted
+// string, so the exact words, line breaks included, stay on one line and are
+// read back unchanged.
 const (
 	passageQuestionOpening = "asks about one passage, from the document page. Answer the question; it decides nothing."
 	passageEditOpening     = "submits an edit to one passage, from the document page, as their own message. Write the revision where the document is yours, or propose it to the role that owns it, so the usual approval decides it."
@@ -89,10 +97,12 @@ const (
 	fieldIdentity = "Its identity: "
 	fieldReads    = "The passage reads: "
 	fieldDraft    = "Their draft edit, not submitted: "
-	fieldEdit     = "Their edit: "
-	fieldChange   = "The change, in words: "
-	fieldQuestion = "Their question: "
-	fieldMeaning  = "What they mean by it: "
+	// fieldHighlight is followed by the words as a Go quoted string.
+	fieldHighlight = "The words they highlighted, from this passage on, which the question is about: "
+	fieldEdit      = "Their edit: "
+	fieldChange    = "The change, in words: "
+	fieldQuestion  = "Their question: "
+	fieldMeaning   = "What they mean by it: "
 )
 
 // PassageMessage is the message an ask is sent to the Lead Product Manager as.
@@ -132,6 +142,9 @@ func PassageMessage(ask PassageAsk) string {
 	}
 	if draft := line(ask.Draft); draft != "" {
 		fmt.Fprintf(&message, "%s%s\n", fieldDraft, draft)
+	}
+	if strings.TrimSpace(ask.Highlight) != "" {
+		fmt.Fprintf(&message, "%s%s\n", fieldHighlight, strconv.Quote(ask.Highlight))
 	}
 	fmt.Fprintf(&message, "%s%s", fieldQuestion, strings.TrimSpace(ask.Question))
 	return message.String()
@@ -174,6 +187,9 @@ type PassageThreadMessage struct {
 	Draft   string `json:"draft,omitempty"`
 	Change  string `json:"change,omitempty"`
 	Meaning string `json:"meaning,omitempty"`
+	// Highlight is the words the owner highlighted that a question was about,
+	// exactly as sent.
+	Highlight string `json:"highlight,omitempty"`
 }
 
 // PassageConversations is the Lead Product Manager's conversations and their
@@ -316,6 +332,10 @@ func passageMessageIn(text, document, address, identity string) (PassageThreadMe
 		switch {
 		case strings.HasPrefix(line, fieldDraft):
 			message.Draft = strings.TrimPrefix(line, fieldDraft)
+		case strings.HasPrefix(line, fieldHighlight):
+			if words, err := strconv.Unquote(strings.TrimPrefix(line, fieldHighlight)); err == nil {
+				message.Highlight = words
+			}
 		case strings.HasPrefix(line, fieldEdit):
 			message.Text = strings.TrimPrefix(line, fieldEdit)
 		case strings.HasPrefix(line, fieldChange):

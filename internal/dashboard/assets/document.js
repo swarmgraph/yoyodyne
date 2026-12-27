@@ -1088,7 +1088,11 @@
   }
 
   formattedView.addEventListener("click", function (event) {
-    if (event.target.closest("a, button, textarea, input, select, .passage-actions, .passage-editor")) {
+    if (event.target.closest("a, button, textarea, input, select, .passage-actions, .passage-editor, .highlight-ask")) {
+      return;
+    }
+    // A click that ends a highlight leaves it to the highlight's own button.
+    if (highlightRange()) {
       return;
     }
     var passage = passageOf(event.target.closest(".passage"));
@@ -1105,6 +1109,201 @@
     if (passage) {
       event.preventDefault();
       select(passage);
+    }
+  });
+
+  // ---- asking about highlighted words --------------------------------------
+  //
+  // Words highlighted in the formatted text can be asked about two ways: a
+  // right click on them, which replaces the browser's own menu only while
+  // something is highlighted and never on a link, and a small Ask about this
+  // button put in the text straight after the passage the highlight starts
+  // in, so Tab reaches it from that passage, for a keyboard or a touch
+  // screen. The page sets no style, so nothing can be placed at the pointer:
+  // a right click puts the focus on that button instead. Choosing it selects
+  // the passage the highlight starts in, which the ask is addressed to, and
+  // opens the thread with the highlighted words, whole however many passages
+  // they run over, quoted above the message box; the thread section sends
+  // them with the question.
+
+  var highlight = null;
+  var highlightAsked = "";
+  var pendingHighlight = "";
+  var pointerHeld = false;
+  var rightClick = null;
+  var highlightSettle = 0;
+  // highlightLimit is the most an ask carries of the highlighted words, in
+  // bytes, as the dashboard holds it (internal/dashboard/acts.go).
+  var highlightLimit = 8192;
+
+  // highlightRange is the browser's highlight where it lies in the formatted
+  // text, outside the editor and the page's own buttons, or null.
+  function highlightRange() {
+    var chosen = window.getSelection();
+    if (!chosen || chosen.rangeCount === 0 || chosen.isCollapsed || formattedView.hidden) {
+      return null;
+    }
+    var range = chosen.getRangeAt(0);
+    var focused = document.activeElement;
+    if (!formattedView.contains(range.commonAncestorContainer) || (focused && /^(TEXTAREA|INPUT)$/.test(focused.tagName))) {
+      return null;
+    }
+    var start = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
+    if (start && start.closest(".passage-editor, .passage-actions, .highlight-ask")) {
+      return null;
+    }
+    return range;
+  }
+
+  // startingPassage is the passage a highlight starts in: the first the
+  // highlight reaches into, or, where it starts in a heading or a code block
+  // and reaches none, the last passage above it.
+  function startingPassage(range) {
+    var above = null;
+    for (var i = 0; i < passages.length; i += 1) {
+      if (range.intersectsNode(passages[i].element)) {
+        return passages[i];
+      }
+      if (passages[i].element.compareDocumentPosition(range.startContainer) & Node.DOCUMENT_POSITION_FOLLOWING) {
+        above = passages[i];
+      }
+    }
+    return above || passages[0] || null;
+  }
+
+  function sameRange(a, b) {
+    return a.compareBoundaryPoints(Range.START_TO_START, b) === 0 && a.compareBoundaryPoints(Range.END_TO_END, b) === 0;
+  }
+
+  function dropHighlightBar() {
+    if (highlight && highlight.bar.parentNode) {
+      highlight.bar.parentNode.removeChild(highlight.bar);
+    }
+    highlight = null;
+  }
+
+  // highlightedWords is the highlighted text as the browser gives it, line
+  // breaks between passages included, without the page's own words in it:
+  // the Agreed and reworded marks and the actions beside a selected passage
+  // are hidden while it is read.
+  function highlightedWords() {
+    var own = Array.prototype.filter.call(formattedView.querySelectorAll(".passage-mark, .passage-reworded, .passage-actions, .highlight-ask"),
+      function (element) { return !element.hidden; });
+    own.forEach(function (element) { element.hidden = true; });
+    var words = window.getSelection().toString().trim();
+    own.forEach(function (element) { element.hidden = false; });
+    return words;
+  }
+
+  // settleHighlight puts the button by the highlight as it now stands, or
+  // takes it away where nothing is highlighted. The words are read before the
+  // button is put in, so its own words are never among them.
+  function settleHighlight() {
+    window.clearTimeout(highlightSettle);
+    var range = highlightRange();
+    if (!range) {
+      dropHighlightBar();
+      return;
+    }
+    if (highlight && sameRange(highlight.range, range)) {
+      return;
+    }
+    dropHighlightBar();
+    var passage = startingPassage(range);
+    var words = highlightedWords();
+    if (!passage || words === "") {
+      return;
+    }
+    var bar = document.createElement("div");
+    bar.className = "highlight-ask";
+    bar.setAttribute("role", "group");
+    bar.setAttribute("aria-label", "Ask about the words you highlighted");
+    var button = document.createElement("button");
+    button.type = "button";
+    button.textContent = "Ask about this";
+    button.setAttribute("aria-describedby", "highlight-ask-says");
+    var says = document.createElement("span");
+    says.id = "highlight-ask-says";
+    says.textContent = "Ask the Lead Product Manager about the words you highlighted.";
+    bar.appendChild(button);
+    bar.appendChild(says);
+    // Pressing the button keeps the highlight, so it is the words asked about.
+    bar.addEventListener("mousedown", function (event) { event.preventDefault(); });
+    button.addEventListener("click", askAboutHighlight);
+    if (passage.element.tagName === "LI") {
+      passage.element.appendChild(bar);
+    } else {
+      passage.element.parentNode.insertBefore(bar, passage.element.nextSibling);
+    }
+    highlight = { range: range.cloneRange(), words: words, passage: passage, bar: bar, button: button };
+  }
+
+  // askAboutHighlight opens the thread beside the passage the highlight
+  // starts in, with the words quoted above the message box.
+  function askAboutHighlight() {
+    var asked = highlight;
+    if (!asked) {
+      return;
+    }
+    if (new TextEncoder().encode(asked.words).length > highlightLimit) {
+      passageNote.textContent = "The words you highlighted are more than one question can carry, about 8,000 letters; highlight fewer and ask again.";
+      return;
+    }
+    dropHighlightBar();
+    window.getSelection().removeAllRanges();
+    select(asked.passage, true);
+    pendingHighlight = asked.words;
+    openPanel("thread");
+  }
+
+  document.addEventListener("selectionchange", function () {
+    window.clearTimeout(highlightSettle);
+    if (!highlightRange()) {
+      dropHighlightBar();
+      return;
+    }
+    if (!pointerHeld) {
+      highlightSettle = window.setTimeout(settleHighlight, 200);
+    }
+  });
+
+  // While a pointer is held the highlight is still being made, so the button
+  // waits for it to be let go rather than moving the text under it.
+  document.addEventListener("pointerdown", function (event) {
+    pointerHeld = true;
+    if (event.button === 2) {
+      settleHighlight();
+      rightClick = { highlight: highlight };
+    }
+  }, true);
+  ["pointerup", "pointercancel"].forEach(function (kind) {
+    document.addEventListener(kind, function () {
+      pointerHeld = false;
+      window.clearTimeout(highlightSettle);
+      highlightSettle = window.setTimeout(settleHighlight, 0);
+    }, true);
+  });
+
+  // A right click offers the ask only where words were highlighted when it
+  // was pressed, and never on a link: otherwise the browser's own menu opens.
+  // The highlight is the one before the press, because a right click may
+  // highlight the word under it by itself.
+  formattedView.addEventListener("contextmenu", function (event) {
+    var pressed = rightClick;
+    rightClick = null;
+    if (event.target.closest("a") || (pressed && !pressed.highlight)) {
+      return;
+    }
+    settleHighlight();
+    var offered = highlight;
+    if (!offered) {
+      return;
+    }
+    event.preventDefault();
+    offered.bar.setAttribute("data-opened-by", "right-click");
+    offered.button.focus({ preventScroll: true });
+    if (!inWindow(offered.bar)) {
+      offered.bar.scrollIntoView({ block: "nearest" });
     }
   });
 
@@ -1233,6 +1432,8 @@
   // panel and given the focus back on closing.
   function openPanel(kind, from) {
     panelFor = selected;
+    highlightAsked = kind === "thread" ? pendingHighlight : "";
+    pendingHighlight = "";
     opener = from || null;
     side.hidden = false;
     reader.setAttribute("data-panel", "open");
@@ -1279,6 +1480,7 @@
     side.hidden = true;
     reader.setAttribute("data-panel", "closed");
     window.clearTimeout(threadPoll);
+    highlightAsked = "";
     var back = panelFor ? (editing && editing.passage === panelFor ? editing.box : panelFor.element) : opener;
     if (back) {
       back.scrollIntoView({ block: "center" });
@@ -2121,6 +2323,9 @@
       item.appendChild(paragraph("thread-said", "What you mean by it: " + (message.meaning || "not said")));
       return item;
     }
+    if (message.highlight) {
+      item.appendChild(paragraph("thread-said thread-highlighted", "About the words you highlighted: “" + message.highlight + "”"));
+    }
     item.appendChild(paragraph("thread-said", message.text));
     if (message.draft) {
       item.appendChild(paragraph("thread-said", "Sent with your draft edit: " + message.draft));
@@ -2221,6 +2426,12 @@
     }
     var said = ["Document: " + shown.title + " (" + shown.id + ")", "Revision: " + (revisionOf(shown) || "not recorded"),
       "Passage: " + panelFor.name, "Its address: " + panelFor.address].concat(panelFor.id ? ["Its identity: " + panelFor.id + ", which it keeps when it is reworded"] : [], ["Its text: " + panelFor.text]);
+    var quoted = document.getElementById("thread-highlight");
+    quoted.hidden = highlightAsked === "";
+    text("thread-highlight-words", highlightAsked === "" ? "" : "“" + highlightAsked + "”");
+    if (highlightAsked !== "") {
+      said.push("The words you highlighted, from this passage on: " + highlightAsked);
+    }
     if (editing && editing.passage === panelFor) {
       said.push("Your draft edit: " + editing.box.value);
     }
@@ -2241,11 +2452,18 @@
     if (editing && editing.passage === passage && editing.box.value.trim() !== passage.text) {
       body.passage.draft = editing.box.value.trim();
     }
+    var highlighted = highlightAsked;
+    if (highlighted !== "") {
+      body.passage.highlight = highlighted;
+    }
     text("thread-kept", "Sending…");
     postAsk(body).then(function (outcome) {
       text("thread-kept", outcome.said);
       if (outcome.sent) {
         threadBox.value = "";
+        if (highlightAsked === highlighted) {
+          highlightAsked = "";
+        }
       }
       if (panelFor === passage && !side.hidden) {
         drawThread();

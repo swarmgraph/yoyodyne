@@ -147,6 +147,104 @@ async function stayOnThePage(around) {
   }
 }
 
+// highlightWords highlights words of the formatted text as a keyboard or a
+// script would, from the first word given to the end of the last, and waits
+// for the button the page puts by the highlight.
+async function highlightWords(page, from, to) {
+  await page.evaluate(([from, to]) => {
+    const view = document.getElementById("document-formatted");
+    const walker = document.createTreeWalker(view, NodeFilter.SHOW_TEXT);
+    let start = null;
+    let end = null;
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!start && node.textContent.indexOf(from) >= 0) {
+        start = { node, offset: node.textContent.indexOf(from) };
+      }
+      if (start && node.textContent.indexOf(to) >= 0) {
+        end = { node, offset: node.textContent.indexOf(to) + to.length };
+        break;
+      }
+    }
+    window.getSelection().setBaseAndExtent(start.node, start.offset, end.node, end.offset);
+  }, [from, to]);
+  await expect(page.locator(".highlight-ask")).toHaveCount(1);
+}
+
+// dragHighlight highlights words with the mouse, pressed on the first
+// letter of the first words given and let go after the last letter of the
+// last, and answers the words the browser highlighted.
+async function dragHighlight(page, from, to) {
+  const points = await page.evaluate(([from, to]) => {
+    const view = document.getElementById("document-formatted");
+    const walker = document.createTreeWalker(view, NodeFilter.SHOW_TEXT);
+    const at = (node, offset) => {
+      const range = document.createRange();
+      range.setStart(node, offset);
+      range.setEnd(node, offset + 1);
+      const box = range.getBoundingClientRect();
+      return { x: box.left + 1, y: box.top + box.height / 2, right: box.right - 1 };
+    };
+    let start = null;
+    let end = null;
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!start && node.textContent.indexOf(from) >= 0) {
+        node.parentElement.scrollIntoView({ block: "start" });
+        start = at(node, node.textContent.indexOf(from));
+      }
+      if (start && node.textContent.indexOf(to) >= 0) {
+        end = at(node, node.textContent.indexOf(to) + to.length - 1);
+        break;
+      }
+    }
+    return { start, end };
+  }, [from, to]);
+  await page.mouse.move(points.start.x, points.start.y);
+  await page.mouse.down();
+  await page.mouse.move(points.end.right, points.end.y, { steps: 8 });
+  await page.mouse.up();
+  await expect(page.locator(".highlight-ask")).toHaveCount(1);
+  // The words are read with the page's own button by them hidden, as the
+  // page read them before it put the button there.
+  return page.evaluate(() => {
+    const bar = document.querySelector(".highlight-ask");
+    bar.hidden = true;
+    const words = window.getSelection().toString().trim();
+    bar.hidden = false;
+    return words;
+  });
+}
+
+// rightClickPrevented right-clicks an element, or the first letter of the
+// words given in the formatted text, and answers whether the page kept the
+// browser's own menu from opening.
+async function rightClickPrevented(page, target) {
+  await page.evaluate(() => {
+    window.contextMenuPrevented = null;
+    window.addEventListener("contextmenu", (event) => { window.contextMenuPrevented = event.defaultPrevented; }, { once: true });
+  });
+  if (typeof target !== "string") {
+    await target.click({ button: "right" });
+  } else {
+    const point = await page.evaluate((words) => {
+      const walker = document.createTreeWalker(document.getElementById("document-formatted"), NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const at = node.textContent.indexOf(words);
+        if (at >= 0) {
+          node.parentElement.scrollIntoView({ block: "center" });
+          const range = document.createRange();
+          range.setStart(node, at);
+          range.setEnd(node, at + 1);
+          const box = range.getBoundingClientRect();
+          return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+        }
+      }
+      return null;
+    }, target);
+    await page.mouse.click(point.x, point.y, { button: "right" });
+  }
+  return page.evaluate(() => window.contextMenuPrevented);
+}
+
 for (const size of sizes) {
   test.describe(`the document page at ${size.width} by ${size.height}`, () => {
     test.use({ viewport: { width: size.width, height: size.height } });
@@ -468,6 +566,105 @@ for (const size of sizes) {
       thread.messages.push({ from: "lead-product-manager", kind: "reply", at: "2026-12-27T18:02:00Z", text: "A caret is what the tree uses." });
       thread.waiting = false;
       await expect(page.locator("#thread-messages li").last()).toContainText("A caret is what the tree uses.", { timeout: 20000 });
+    });
+
+    test("highlighted words offer Ask about this by the passage they start in, reached by Tab, and open the thread with them quoted", async ({ page }) => {
+      await openDocument(page, "documents-pass");
+      await routeThread(page, { messages: [], waiting: false });
+      const passage = page.locator("p.passage", { hasText: "Every branch opens and closes" });
+      await passage.focus();
+      await highlightWords(page, "opens and", "a caret");
+      // The button is straight after the passage the highlight starts in.
+      const bar = page.locator(".highlight-ask");
+      expect(await bar.evaluate((element) => element.previousElementSibling.getAttribute("data-address"))).toBe("17-the-tree-page/1");
+      await expect(bar).toBeVisible();
+      await page.keyboard.press("Tab");
+      await expect(bar.getByRole("button", { name: "Ask about this" })).toBeFocused();
+      await page.keyboard.press("Enter");
+      const box = page.locator("#thread-box");
+      await expect(page.locator("#thread")).toHaveAttribute("data-state", "empty");
+      await expect(box).toBeFocused();
+      await expect(box).toBeInViewport({ ratio: 1 });
+      await expect(page.locator("#thread-highlight")).toBeVisible();
+      await expect(page.locator("#thread-highlight-words")).toHaveText("“opens and closes with a caret”");
+      await expect(page.locator("#thread-highlight-words")).toBeInViewport();
+      // The quote is above the box.
+      const quoted = await page.locator("#thread-highlight-words").boundingBox();
+      const typed = await box.boundingBox();
+      expect(quoted.y + quoted.height).toBeLessThanOrEqual(typed.y);
+      await expect(page.locator("#side-quote")).toContainText("Every branch opens and closes with a caret.");
+      await expect(page.locator("#thread-receives")).toContainText("The words you highlighted, from this passage on: opens and closes with a caret");
+      await expect(bar).toHaveCount(0);
+
+      // Asking about the whole passage afterwards carries no highlight.
+      await page.keyboard.press("Escape");
+      await expect(page.locator("#side")).toBeHidden();
+      await page.locator(".passage-actions").getByRole("button", { name: "Ask about this" }).click();
+      await expect(page.locator("#thread-highlight")).toBeHidden();
+      await expect(page.locator("#thread-receives")).not.toContainText("highlighted");
+    });
+
+    test("a right click on highlighted words offers the ask, and with nothing highlighted or on a link the browser's own menu is kept", async ({ page }) => {
+      await openDocument(page, "documents-pass");
+      await routeThread(page, { messages: [], waiting: false });
+      const passage = page.locator("p.passage", { hasText: "Every branch opens and closes" });
+      expect(await rightClickPrevented(page, passage), "nothing is highlighted, so the browser's menu opens").toBe(false);
+      await expect(page.locator(".highlight-ask")).toHaveCount(0);
+
+      await highlightWords(page, "Every branch", "a caret");
+      const link = page.locator("#document-formatted a", { hasText: "the forge" });
+      expect(await rightClickPrevented(page, link), "a right click on a link keeps the browser's menu").toBe(false);
+
+      await highlightWords(page, "Every branch", "a caret");
+      expect(await rightClickPrevented(page, "opens and closes"), "a right click on the highlight offers the ask").toBe(true);
+      const button = page.locator(".highlight-ask").getByRole("button", { name: "Ask about this" });
+      await expect(page.locator(".highlight-ask")).toHaveAttribute("data-opened-by", "right-click");
+      await expect(button).toBeFocused();
+      await expect(button).toBeInViewport();
+      await page.keyboard.press("Enter");
+      await expect(page.locator("#thread-box")).toBeFocused();
+      await expect(page.locator("#thread-highlight-words")).toHaveText("“Every branch opens and closes with a caret”");
+    });
+
+    test("a highlight over several passages is quoted whole, sent with the question to the passage it starts in, and her answer appears beside it", async ({ page }) => {
+      await openDocument(page, "documents-pass");
+      const thread = { messages: [], waiting: false };
+      await routeThread(page, thread);
+      const posted = [];
+      await page.route("**/api/acts/**", async (route) => {
+        posted.push({ path: new URL(route.request().url()).pathname, body: JSON.parse(route.request().postData()) });
+        thread.messages = [{ from: "you", kind: "question", revision: "16", at: "2026-12-27T21:00:00Z", text: "Why both?", highlight: posted[0].body.passage.highlight }];
+        thread.waiting = true;
+        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ person: "mason", done: "sent your question to the Lead Product Manager's conversation; it decides nothing" }) });
+      });
+      const words = await dragHighlight(page, "caret.", "built first");
+      expect(words).toContain("caret.");
+      expect(words).toContain("What a line shows");
+      expect(words).toContain("built first");
+      expect(await page.locator(".highlight-ask").evaluate((element) => element.previousElementSibling.getAttribute("data-address"))).toBe("17-the-tree-page/1");
+      await page.locator(".highlight-ask").getByRole("button", { name: "Ask about this" }).click();
+      await expect(page.locator("#thread-box")).toBeFocused();
+      await expect(page.locator("#thread-highlight-words")).toHaveText("“" + words + "”");
+      await expect(page.locator("#side-quote")).toContainText("Every branch opens and closes with a caret.");
+
+      await page.locator("#thread-box").fill("Why both?");
+      await page.getByRole("button", { name: "Send", exact: true }).click();
+      await expect(page.locator("#thread-kept")).toHaveText("Sent as mason: sent your question to the Lead Product Manager's conversation; it decides nothing.");
+      expect(posted).toEqual([{
+        path: "/api/acts/ask",
+        body: { passage: { document: "documents-pass", title: "One pass over the whole document set", revision: "16", address: "17-the-tree-page/1",
+          heading: "One pass over the whole document set > 17. The tree page", text: "The Design Documents page shows the tree. Every branch opens and closes with a caret.",
+          highlight: words },
+          question: "Why both?" },
+      }]);
+      // Sent, the quote is gone from above the box, and the thread shows
+      // the question with the words it was about, then her answer.
+      await expect(page.locator("#thread-highlight")).toBeHidden();
+      await expect(page.locator("#thread-messages li").first()).toContainText("About the words you highlighted: “" + words + "”");
+      thread.messages.push({ from: "lead-product-manager", kind: "reply", at: "2026-12-27T21:02:00Z", text: "Both are said on the tree page." });
+      thread.waiting = false;
+      await expect(page.locator("#thread-messages li").last()).toContainText("Both are said on the tree page.", { timeout: 20000 });
+      await expect(page.locator("#thread")).toHaveAttribute("data-for", "17-the-tree-page/1");
     });
 
     test("the graph has a list form with the same links, a way to each neighbour, and a way back", async ({ page }) => {
