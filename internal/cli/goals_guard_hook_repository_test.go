@@ -214,7 +214,10 @@ func guardHookRepository(t *testing.T) (primary, linked, pathDir string) {
 	}
 	git := func(dir string, args ...string) {
 		t.Helper()
-		command := exec.Command(gitPath, append([]string{"-c", "user.name=test", "-c", "user.email=test@example.invalid", "-c", "init.defaultBranch=main"}, args...)...)
+		// Automatic maintenance is off because the commit below would otherwise
+		// start it in the background, and its worktree prune can remove the
+		// folder `worktree add` has just made before Git writes into it.
+		command := exec.Command(gitPath, append([]string{"-c", "user.name=test", "-c", "user.email=test@example.invalid", "-c", "init.defaultBranch=main", "-c", "maintenance.auto=false", "-c", "gc.auto=0"}, args...)...)
 		command.Dir = dir
 		command.Env = []string{"PATH=/usr/bin:/bin", "HOME=" + root, "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null"}
 		if out, err := command.CombinedOutput(); err != nil {
