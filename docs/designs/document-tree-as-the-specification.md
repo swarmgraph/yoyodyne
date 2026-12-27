@@ -7,18 +7,18 @@ supports:
 built: proposed
 parent: dashboard
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
-    at: 2026-12-27T06:26:30.914586Z
-    reason: 'Carries the build order the operator directed on December 26, 2026 at 21:39 PST and agreed with the Lead Product Manager in exchange c3e6a4c9: the whole interface first, in two pieces, on labelled examples except reading, then one area made real per piece. Replaces the section-only revision document-7306.1, which the reviewer refused because section 2 and the pass section still named the old piece numbers. Every piece number in the pass section and sections 2, 8, 9 and 10 now follows the new order. No ruling, page criterion or approval changes.'
+    at: 2026-12-27T15:16:36.773958Z
+    reason: 'The developer of the owner document page piece 2c (yoyodyne-5hiji.2.3) reported that this section said the owner''s list holds steps only a person can take while naming as its source the decide act, which serves only documents, proposed changes and questions. The list''s source is now the read model''s list of what is waiting and on whom, which already holds those steps, narrowed to the owner; decisions carry the decide act, and steps only a person can take carry their reason, what ends them and what that needs, with no button. Rejected: making the decide act take such steps, since nothing on the page takes them; narrowing the sentence, which would hide steps waiting on the owner.'
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-27T06:26:30.914586Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7319, for document-7319.1 under the automatic approval policy
+    at: 2026-12-27T15:16:36.773958Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7336, for document-7336.1 under the automatic approval policy
 ---
 Part of: overview > dashboard
 
@@ -161,7 +161,7 @@ A surprise that matters to the owner reaches him through his configured channel 
 - **See where a document stands.** Each document's stage in words: draft, waiting for approval, approved and not landed, in the merge queue, or merged. An approved revision not yet landed is said not to be what the main branch says.
 - **Ask the Lead Product Manager.** Opening a thread beside a selected passage puts the message box in view with the cursor in it, and keeps the passage on screen beside it on a wide screen, or quoted at the top of the panel on a narrow one. The thread scrolls inside its panel, newest message last, so the start of the panel and the message box are both visible when it opens. The page shows what she will receive: the title, the revision, the passage and any draft. The question goes to her conversation through the dashboard's ask act, carrying the document, revision and passage address, and decides nothing. Her replies are shown in the same thread, read from her conversation, so reopening the page resumes it.
 - **Edit, in place.** Suggest an edit turns the selected passage into an editor where it stands. The text above and below stays on the page, and the thread beside the passage can be opened while editing. Below the editor the owner sees the exact change in words, a field for what the owner means by it, and the impact as it is known, before submitting. Who decides is said before submitting: a change to what the goals admit or refuse is the owner's, asked one question per decision with an offer to discuss each first; a rewording is handled by the Lead Product Manager and reported afterwards; a change of meaning in another role's document is that owner's to approve and is reported afterwards. Submitting sends the draft to the Lead Product Manager's conversation as the owner's own message, as `yoyo chat` would. She writes the revision where the document is hers, or proposes it to the owning role, so the existing proposal and approval path decides it. A draft whose document changed meanwhile is kept, and the owner can compare, reconcile or cancel it.
-- **See what waits on him.** One list of only what waits on the owner, each with its reason in words: a decision on what the goals admit, or a step only a person can take. It is the list the dashboard's decide act already serves, with each entry linked to the passage it comes from.
+- **See what waits on him.** One list of only what waits on the owner, each with its reason in words: a decision on what the goals admit, or a step only a person can take. It is drawn from the read model's list of what is waiting and on whom, the list the dashboard's main page already shows, narrowed to the entries waiting on the owner; the page does not build a list of its own. A decision on that list, a document, a proposed change or a question, carries the decide act's approve, decline and ask beside it. A step only a person can take carries no button, because nothing on the page takes it: it says, from the same entry, which reason on the owner's closed list makes it his, what ends it, and what that needs. Each entry is linked to the passage it comes from where its record names one, and otherwise to its work item, until delivery is made real (piece 8) and links the work item back to its passage.
 - **Explore relationships.** A graph centred on the selected passage, with arrows labelled in words: supports, is part of, constrains, implements, is checked by, contradicts. Each node is named in words, by its document and passage. No label overlaps a node or another label, at either screen size, after moving to any neighbour. The graph may open as its own view, as long as it always offers the way back to the passage it started from. It shows links across branches with why each exists, and lets the owner widen or filter it. A suggested link is labelled as suggested.
 - **Follow delivery.** From a changed passage, its epics, open work, landed changes and verification; from an epic, back to the passage and revision that justified it. Like the graph, it may open as its own view with the way back.
 - **Changes and Conflicts.** Changes lists what changed since the owner last looked, kept in the browser, and what each change set in motion. Conflicts lists, apart, binding passages the product breaks, documents that disagree, and work based on an older revision, each with its evidence and what is unknown. Passages not checked are listed on their own. Every entry opens its passage in place.
