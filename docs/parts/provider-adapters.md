@@ -6,21 +6,111 @@ supports:
     - design-document-upkeep
 covers:
     - internal/backend
-checked_at: 6ffd324b80596c6421270c4e02fbcd69fb15e5d9
+checked_at: 7dac102dda8c5629249c64320926f1e85f5d78d4
+built: partly built
 parent: overview
+passages:
+    - id: p5.1
+      at: rules-that-must-hold/1
+      words: 'Capabilities are declared, never assumed. There are five:'
+      changed: 5
+    - id: p5.2
+      at: rules-that-must-hold/2
+      words: A program that was not found, or could
+      changed: 5
+    - id: p5.3
+      at: rules-that-must-hold/3
+      words: A request names no session mode. The mode
+      changed: 5
+    - id: p5.4
+      at: rules-that-must-hold/4
+      words: A request may hold a role to narrower
+      changed: 5
+    - id: p5.5
+      at: rules-that-must-hold/5
+      words: The provider account is named on each request,
+      changed: 5
+    - id: p5.6
+      at: rules-that-must-hold/6
+      words: Each invocation has two time limits, a total
+      changed: 5
+    - id: p5.7
+      at: rules-that-must-hold/7
+      words: Where the harness names a recorder, the adapter
+      changed: 5
+    - id: p5.8
+      at: rules-that-must-hold/8
+      words: Where the request carries the attempt the harness
+      changed: 5
+    - id: p5.9
+      at: rules-that-must-hold/9
+      words: A developer run's scratch folder is confirmed to
+      changed: 5
+    - id: p5.10
+      at: rules-that-must-hold/10
+      words: Text shown to somebody watching a reply form
+      changed: 5
+    - id: p5.11
+      at: rules-that-must-hold/11
+      words: Six ways an invocation can end are not
+      changed: 5
+    - id: p5.12
+      at: rules-that-must-hold/12
+      words: A transient failure is never reported together with
+      changed: 5
+    - id: p5.13
+      at: rules-that-must-hold/13
+      words: An invocation counts as served cleanly only when
+      changed: 5
+    - id: p5.14
+      at: rules-that-must-hold/14
+      words: Whether the provider reported a cost is recorded
+      changed: 5
+    - id: p5.15
+      at: rules-that-must-hold/15
+      words: Once the provider's process has run, the result
+      changed: 5
+    - id: p5.16
+      at: rules-that-must-hold/16
+      words: A failure is described as the provider's own
+      changed: 5
+    - id: p5.17
+      at: rules-that-must-hold/17
+      words: A move to another model, or a fall
+      changed: 5
+    - id: p5.18
+      at: rules-that-must-hold/18
+      words: An adapter whose provider cannot start helper agents
+      changed: 5
+    - id: p5.19
+      at: rules-that-must-hold/19
+      words: On Claude Code, a request's list of allowed
+      changed: 5
+    - id: p5.20
+      at: rules-that-must-hold/20
+      words: Which adapter runs a provider, and which environment
+      changed: 5
+    - id: p5.21
+      at: rules-that-must-hold/21
+      words: Only the architect's conversation turn may name a
+      changed: 5
+    - id: p5.22
+      at: rules-that-must-hold/22
+      words: What a tool call was handed is never
+      changed: 5
 status: active
-revision: 4
+revision: 5
 changed:
     action: amended
     by: architect
-    at: 2026-12-23T08:49:40.300601Z
-    reason: 'Report from the reviewer of yoyodyne-xwkz.2: rule 22 named only yoyodyne- names as blocks. Kept tool calls piece 2 also reads a call named after a catalog tool, such as artifact.design.mutate, as that tool''s block, per rule 1 of the block-sent-as-a-tool-call design. Rule 22 changes; rules 10 and 21 lose redundant words to keep the part under its size limit, with no change of meaning.'
+    at: 2026-12-27T23:18:43.457946Z
+    reason: 'Rule 11''s first bullet said an exhausted usage limit asks for a wait until the reset the provider names. The recorded reset is only an upper bound: the run probes again every usage_limit_unknown_reset_pause and carries on as soon as the provider serves it. The bullet now says so; nothing else changes.'
 approved:
     policy: approvals.designs
-    revision: 4
+    revision: 5
     by: harness
-    at: 2026-12-23T08:49:40.300601Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6717, for document-6717.1 under the automatic approval policy
+    at: 2026-12-27T23:18:43.457946Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 138, for document-138.1 under the automatic approval policy
 ---
 # Provider adapters: how the harness asks a provider for one invocation, and what it reads back
 
@@ -51,7 +141,7 @@ One function builds the adapter for a provider description, and every caller ask
 9. A developer run's scratch folder is confirmed to be that run's own folder before the run starts, and the run is refused where it is not. A developer with no folder for local services is not started.
 10. Text shown to somebody watching a reply form has already been masked and recorded. A watched invocation and an unwatched one record the same thing.
 11. Six ways an invocation can end are not failures of the work, and each asks for something different:
-    - An exhausted usage limit asks for a wait until the reset the provider names. Where it names none, nobody guesses one.
+    - An exhausted usage limit asks for a wait no longer than the reset the provider names, probing at an interval. With none named, none is guessed.
     - An overloaded provider server asks for a short wait and another attempt. It never names a reset time.
     - A transient failure, such as a connection that closed during the reply, asks for another attempt against a budget the harness keeps.
     - A model the provider has not got asks for a different model. A pinned model version falls back to its family on this answer and on nothing else.
