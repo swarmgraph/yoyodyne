@@ -28,22 +28,22 @@ covers:
     - internal/runstate/configreaders.go
     - internal/runstate/tolerantread.go
     - internal/runstate/refusedrecord.go
-checked_at: 7dac102dda8c5629249c64320926f1e85f5d78d4
+checked_at: 66ecdf5b2c7f32c54701e557ecc3badde316deac
 built: built
 parent: dashboard
 status: active
-revision: 4
+revision: 5
 changed:
     action: amended
     by: architect
-    at: 2026-12-27T23:14:27.81617Z
-    reason: 'Link clean-up (yoyodyne-kdknb): the child guide on the backlog, delivery and Design Documents pages took this section word for word on December 27, so the parent now points to it instead of repeating it. The heading stays so links to it still work. The Design Documents page section gets the same change next.'
+    at: 2026-12-27T23:57:58.996008Z
+    reason: 'yoyodyne-kdknb: the section repeated what its child guide now says in its own section on the Design Documents page; it is replaced by a line linking down to that section, as the backlog and delivery sections were.'
 approved:
     policy: approvals.designs
-    revision: 4
+    revision: 5
     by: harness
-    at: 2026-12-27T23:14:27.81617Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7402, for document-7402.1 under the automatic approval policy
+    at: 2026-12-27T23:57:58.996008Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7409, for document-7409.1 under the automatic approval policy
 ---
 # Running the dashboard: starting it, its token, and what it serves
 
@@ -368,101 +368,7 @@ The delivery page, at `/delivery`, charts how often and how safely changes merge
 
 ### The Design Documents page
 
-The link "Design Documents" in the main page's header, with the number of
-documents due beside it, opens the Design Documents page, at `/documents`,
-which draws `/api/documents`: every document in the document tree, and where
-each design, specification, decision, and scoped invariant whose header names
-the code it covers stands against it, with every design the review of every
-design against the code or a check put on the list. It uses
-the main page's token, reads the documents once a minute, and changes nothing.
-It reads only the documents' headers, their text as the target branch holds
-it, the record of document checks, the target branch's history, and, while epic
-mode is on, the open epics as `yoyo document due` reads them, so it makes no
-provider call and spends nothing.
-
-The page draws the document tree: the overview at the top, each document under
-the parent its header names, and a last branch, "Not placed in the document
-tree yet", for every document that names no parent. Each branch opens and
-closes with a caret; at first the overview and the documents directly under it
-are shown and everything deeper is closed, and a branch you open or close stays
-so as the page reads again. A branch says how many documents sit directly under
-it, how many there and below need work, and, while epic mode is on, how many of
-those are held until epic mode ends.
-
-Each line shows the document's built value first, in square brackets, then its
-state written as words beside its colour: **needs update**, where the last
-check found the document untrue; **needs review**, where the last check could
-not tell, code it covers has changed since it was last checked, or it was never
-checked; **current**; or **covers no code** for a document with no code to be
-checked against. While epic mode is on, a document due that no open epic
-covers, by the same test the scheduled document pass applies, also says **held
-until epic mode ends**, and a line under it says how it is released: you run
-`yoyo document update <name>`, or an epic covering its code is named or
-extended; for a document that covers no code it says instead that its owner
-releases it by writing it from their own conversation with an open epic, or a
-work item in one, among what it answers. Then come the document's name, its
-kind and level, its path, and its size: the bytes of text below its header
-against the limit its level allows, saying so where it is over. Under those, a
-document that covers code shows how many days it has been behind the code, what
-the last check found, how many commits to its code landed since, a link to the
-forge's comparison of those commits where the remote is on GitHub, and an Open
-link. The Open link opens the document in the editor
-`services.dashboard.editor` names, VS Code by default, in the harness's own
-copy of the documents as the target branch holds them, kept under the state
-root and replaced when the branch moves, never your checkout.
-
-A document's name opens the dashboard's own page for that one document, at
-`/documents/<id>`; [reading a document's page](reading-a-document-page.md)
-says what it shows, how its text is formatted, and what you can do there.
-
-The formatting is done in your browser by the Markdown library
-`markdown-it`, version 14.1.0, which the dashboard serves itself, with HTML
-turned off, so the page's security policy
-is the one every page has and nothing is loaded from anywhere else. Like the
-chart library below, it is a [pinned outside
-file](configuration/conversations-and-reach.md#pinned-outside-files),
-declared by the record
-`internal/dashboard/assets/markdown-it.min.js.yoyodyne-source.yaml`, with its
-license pinned beside it by
-`internal/dashboard/assets/markdown-it-LICENSE.yoyodyne-source.yaml`; the
-harness fetches both once those records are on the target branch. The page
-loads the library only where it matches its record. A build without it, or
-with one that does not match, shows Raw, with the Formatted button turned off,
-and says the formatted view is not available.
-
-The summary at the top says how many documents need work, how many of those
-need an update and how many a review, and, while epic mode is on, how many of
-them can be worked now and how many are held until epic mode ends, each with the
-bytes of text the documents in it hold, and how a held one is released. It also says how
-many code files no part description covers, which are due a part description
-and which `yoyo document uncovered` lists. A document found to contradict
-another document in the document tree is at needs update, with each
-contradiction quoted under it, both passages and the commit they were read at,
-and the summary counts how many there are; the number beside the main page's
-link says how many of those due contradict another document
-([keeping documents true of the code](documents/keeping-documents-true.md#contradictions-between-a-document-and-the-documents-above-and-below-it)).
-Above the tree, a choice shows every
-document, only those needing review, only those needing an update, or those
-needing either, and a switch beside it shows only what can be worked now; while
-either is set, every branch holding a match is drawn open, and a branch with no
-match is not drawn.
-
-While epic mode is on, a group above the tree lists the documents kept
-waiting for the epics, each with **kept waiting** written beside it, or **kept
-by your answer** once you have answered to keep it, and who has to act next, as
-`yoyo status` lists them (see
-[which epics the factory works on](epic-mode/which-epics-the-factory-works-on.md#which-epics-the-factory-works-on)). It is read from the harness's own
-record of what epic mode did not start, beside the headers and history, and
-still changes nothing.
-
-`yoyo document behind` and `yoyo document due` list the same states in a
-terminal, `due` with what each last check found and the week's budget,
-`yoyo document check <id>` checks one document by hand, `yoyo status`
-counts them, those held until epic mode ends with where each is named, and
-the code with no part description in one line, and
-[keeping documents true of the code](documents/keeping-documents-true.md#what-a-document-covers) says how a
-document records the code it covers and how the quick check after each landing
-decides its state.
+The Design Documents page, at `/documents`, opened by the link "Design Documents" in the main page's header, has its own section in [the dashboard's backlog, delivery and Design Documents pages](dashboard-backlog-delivery-and-document-pages.md#the-design-documents-page): what it lists, how each document's state is shown, and what it reads. [Reading a document's page](reading-a-document-page.md) says what the page for one document shows and what you can do there.
 
 ### The pages under another address
 
