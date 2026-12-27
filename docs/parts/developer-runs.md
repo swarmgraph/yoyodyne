@@ -7,21 +7,21 @@ supports:
 covers:
     - internal/orchestrator
     - internal/execution
-checked_at: f1194d069478930b0619e7ae005f6f89306834a3
+checked_at: a3d18522a7f50f9e3e8e1c5697e854411802f47e
 parent: overview
 status: active
-revision: 5
+revision: 6
 changed:
     action: amended
     by: architect
-    at: 2026-12-27T06:24:14.813516Z
-    reason: 'Document tree piece 1 (yoyodyne-0i1dw): the execution routing design contradicted this part''s rule 3. Read at main 0df52be1, internal/runstate/store.go takeUpSlot (lines 347-392) and internal/orchestrator/developerrouting.go (lines 218-237) do what the design says: a run taken up again whose slot is held moves to a free slot ahead of fresh work, and a run tied to its slot''s pair of accounts is pinned again to the free slot''s own pair. It is refused only where whatever takes it up supplies no way to read the slots'' pairs. Rule 3 now says so. Every other rule is unchanged word for word.'
+    at: 2026-12-27T22:08:05.049296Z
+    reason: 'yoyodyne-kdknb: the decision on keeping secrets out of the keychain names this part as its parent, and the part''s list of documents filed under it did not link to it. Adds that one line; every other line and the covers list are unchanged.'
 approved:
     policy: approvals.designs
-    revision: 5
+    revision: 6
     by: harness
-    at: 2026-12-27T06:24:14.813516Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7317, for document-7317.1 under the automatic approval policy
+    at: 2026-12-27T22:08:05.049296Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7385, for document-7385.1 under the automatic approval policy
 ---
 # Developer runs
 
@@ -71,6 +71,7 @@ A developer run takes one work item from claim to closure. It claims the item, c
     - [Run scratch folders outside the repository's Git folder](../decisions/developer-run-scratch-outside-git.md).
     - [The shared build cache outside the repository's Git folder](../decisions/shared-build-cache-outside-git.md).
     - [Central code stays shared, and work touching the same files is ordered](../decisions/entanglement-and-merge-affinity.md).
+    - [Secrets out of the keychain](../decisions/harness-secrets-out-of-the-keychain.md): the harness keeps no secret in the keychain a session can reach, and a live check shows a refusal against something that exists.
   - Guides:
     - [How a run carries an approved item](../guides/work/running-an-item.md).
     - [How a run ends](../guides/work/how-a-run-ends.md).
