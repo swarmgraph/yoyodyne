@@ -35,9 +35,11 @@
 // which is its heading and its place under it and is used only in links. The
 // passage last read is kept in this browser and returned to.
 //
-// Five areas are not made from real records yet: the thread beside a
-// passage, editing in place, what a passage connects to, and the Changes and
-// Conflicts views opened from the buttons above the text, each of whose
+// Nine areas are not made from real records yet: the thread beside a
+// passage, editing in place, what a passage connects to, the impact,
+// outcome, delivery and verification panels beside a selected passage, and
+// the Changes and Conflicts views opened from the buttons above the text,
+// each of whose
 // entries opens a passage of this document in place. They are drawn from the
 // example file document-examples.js and from nothing else, each under the
 // heading "Example, not from your records", and what is done in them is kept
@@ -934,6 +936,10 @@
     [["Ask about this", function () { openPanel("thread"); }],
       ["Suggest an edit", startEdit],
       ["What it connects to", function () { openPanel("graph"); }],
+      ["What an edit would affect", function () { openPanel("impact"); }],
+      ["What became of its edits", function () { openPanel("outcome"); }],
+      ["Its delivery", function () { openPanel("delivery"); }],
+      ["How it is checked", function () { openPanel("verification"); }],
       ["Copy link", copyLink]].forEach(function (pair) {
       var button = document.createElement("button");
       button.type = "button";
@@ -1066,7 +1072,21 @@
     thread: "Ask the Lead Product Manager about this passage",
     graph: "What this passage connects to",
     changes: "Changes since you last looked",
-    conflicts: "Conflicts, and passages not checked"
+    conflicts: "Conflicts, and passages not checked",
+    impact: "What an edit to this passage would affect",
+    outcome: "What became of the edits to this passage",
+    delivery: "The delivery of this passage",
+    verification: "How this passage is checked"
+  };
+  var panelDrawers = {
+    thread: function () { drawThread(); },
+    graph: function () { centre = "start"; drawGraph(); },
+    changes: function () { drawChanges(); },
+    conflicts: function () { drawConflicts(); },
+    impact: function () { drawImpact(); },
+    outcome: function () { drawOutcomes(); },
+    delivery: function () { drawDelivery(); },
+    verification: function () { drawVerification(); }
   };
   // opener is the button that opened Changes or Conflicts, which gets the
   // focus back where no passage was selected when it opened.
@@ -1089,22 +1109,16 @@
     text("side-close", panelFor ? "Close, and go back to the passage" : "Close, and go back to the text");
     text("side-quote", panelFor ? panelFor.text : "");
     document.getElementById("side-quote").hidden = !panelFor;
-    text("thread-kept", "");
-    text("changes-kept", "");
-    text("conflicts-kept", "");
+    Object.keys(panelHeadings).forEach(function (area) {
+      var note = document.getElementById(area + "-kept");
+      if (note) {
+        note.textContent = "";
+      }
+    });
     // The panel opens at its top, with the quoted passage in view, however
     // far it was scrolled when it last closed.
     side.scrollTop = 0;
-    if (kind === "thread") {
-      drawThread();
-    } else if (kind === "graph") {
-      centre = "start";
-      drawGraph();
-    } else if (kind === "changes") {
-      drawChanges();
-    } else {
-      drawConflicts();
-    }
+    panelDrawers[kind]();
     if (!panelFor) {
       side.scrollIntoView({ block: "start" });
       document.getElementById("side-close").focus({ preventScroll: true });
@@ -1307,6 +1321,223 @@
       list.appendChild(item);
     });
     into.appendChild(list);
+  }
+
+  // ---- the impact, outcome, delivery and verification panels ---------------
+  //
+  // Opened from the selected passage, drawn from the example file, and each
+  // action in them kept in this browser, for this passage, and said so where
+  // it is taken. Every state is written in words.
+
+  function fill(listID, lines) {
+    var into = document.getElementById(listID);
+    clear(into);
+    (lines || []).forEach(function (line) {
+      var item = document.createElement("li");
+      item.textContent = line;
+      into.appendChild(item);
+    });
+  }
+
+  function stateWord(words) {
+    var word = document.createElement("span");
+    word.className = "state-word";
+    word.textContent = words;
+    return word;
+  }
+
+  function lineWithState(lead, words) {
+    var p = paragraph("view-line", lead);
+    p.appendChild(stateWord(words));
+    return p;
+  }
+
+  function actionButton(words, then) {
+    var button = document.createElement("button");
+    button.type = "button";
+    button.textContent = words;
+    button.addEventListener("click", then);
+    return button;
+  }
+
+  // drawImpact says what a change to the passage would affect, the questions
+  // only the owner answers before work starts with why each is his, who
+  // decides the rest, and what would follow. An answer is kept in this
+  // browser only.
+  function drawImpact() {
+    var impact = examples.impactPanel || {};
+    fill("impact-affects", impact.affects);
+    fill("impact-decides", examples.decides);
+    fill("impact-follows", impact.follows);
+    var into = document.getElementById("impact-questions");
+    clear(into);
+    (impact.questions || []).forEach(function (question, at) {
+      var name = "example-impact-answer:" + panelFor.address + ":" + at;
+      var item = document.createElement("li");
+      item.className = "view-entry";
+      item.appendChild(paragraph("view-when", "Needs your answer, because " + question.reason.charAt(0).toLowerCase() + question.reason.slice(1)));
+      item.appendChild(paragraph("view-title", question.asks));
+      item.appendChild(paragraph("view-line", question.unblocks));
+      var answered = paragraph("view-line", "");
+      function say() {
+        var answer = stored(name);
+        answered.textContent = answer ? "Your answer, kept in this browser: " + answer + "." : "Not answered yet.";
+      }
+      say();
+      item.appendChild(answered);
+      var buttons = document.createElement("p");
+      buttons.className = "editor-buttons";
+      [["Answer: go ahead", "go ahead"], ["Talk it through first", "talk it through first"]].forEach(function (pair) {
+        buttons.appendChild(actionButton(pair[0], function () {
+          keep(name, pair[1]);
+          say();
+          text("impact-kept", examples.kept);
+        }));
+      });
+      item.appendChild(buttons);
+      into.appendChild(item);
+    });
+  }
+
+  // The outcomes an edit can end with (section 4 of the design), in words,
+  // and what each one names.
+  var outcomeWords = {
+    "already-true": ["Satisfied, with evidence", "Evidence: "],
+    "existing-work": ["Covered by existing work", "The work: "],
+    "new-work": ["New work", "The work admitted for it: "],
+    replaced: ["Superseded", "Replaced by "],
+    declined: ["Declined, with a reason", "Why it was declined: "],
+    "wording-only": ["Wording only", "No work: "],
+    open: ["Open, with no outcome yet", "Who moves it next: "]
+  };
+
+  // drawOutcomes lists each edit made to the passage with its one outcome,
+  // and, for an open one, who moves it next. Asking for news of an open edit
+  // is kept in this browser only.
+  function drawOutcomes() {
+    var entries = examples.outcomes || [];
+    var open = entries.filter(function (entry) { return entry.outcome === "open"; }).length;
+    text("outcome-count", plural(entries.length, "edit") + " to this passage: " +
+      (entries.length - open) + " with an outcome, " + open + " still open.");
+    var into = document.getElementById("outcome-entries");
+    clear(into);
+    entries.forEach(function (entry, at) {
+      var words = outcomeWords[entry.outcome] || ["Not known: this outcome has no words on this page", ""];
+      var item = document.createElement("li");
+      item.className = "view-entry";
+      item.appendChild(paragraph("view-when", "Edit made " + pageWords.moment(entry.at)));
+      item.appendChild(paragraph("view-title", entry.edit));
+      item.appendChild(lineWithState("Outcome: ", words[0]));
+      item.appendChild(paragraph("view-line", words[1] + (entry.outcome === "open" ? entry.next : entry.names)));
+      if (entry.outcome === "open") {
+        var name = "example-outcome-asked:" + panelFor.address + ":" + at;
+        var asked = paragraph("view-line", stored(name) ? "You asked for news of it, kept in this browser." : "");
+        item.appendChild(asked);
+        item.appendChild(actionButton("Ask for news of this edit", function () {
+          keep(name, new Date().toISOString());
+          asked.textContent = "You asked for news of it, kept in this browser.";
+          text("outcome-kept", examples.kept);
+        }));
+      }
+      into.appendChild(item);
+    });
+  }
+
+  // drawDelivery lists what carries out a change to the passage: its epics,
+  // open work, landed changes and checks. Each epic leads back to the
+  // passage and the revision that justified it.
+  function drawDelivery() {
+    var delivery = examples.delivery || {};
+    var into = document.getElementById("delivery-groups");
+    clear(into);
+    function group(title, lines) {
+      into.appendChild(listOf(title + ": " + (lines || []).length, lines || []));
+    }
+    var heading = document.createElement("h5");
+    heading.className = "view-subheading";
+    heading.textContent = "Epics: " + (delivery.epics || []).length;
+    into.appendChild(heading);
+    var epics = document.createElement("ol");
+    epics.className = "view-entries";
+    (delivery.epics || []).forEach(function (epic) {
+      var item = document.createElement("li");
+      item.className = "view-entry";
+      item.appendChild(paragraph("view-title", epic.name));
+      item.appendChild(paragraph("view-line", epic.why));
+      var back = actionButton("Back to the passage and revision that justified it", function () {
+        followBack(epic.revision);
+      });
+      back.className = "view-open";
+      item.appendChild(back);
+      epics.appendChild(item);
+    });
+    into.appendChild(epics);
+    group("Open work", delivery.open);
+    group("Landed changes", delivery.landed);
+    group("Verification", delivery.checks);
+  }
+
+  // followBack closes the delivery panel and returns to the passage it was
+  // opened from, saying which revision justified the epic; nothing is sent.
+  function followBack(revision) {
+    var passage = panelFor;
+    side.hidden = true;
+    reader.setAttribute("data-panel", "closed");
+    passageNote.textContent = "Followed back from the example delivery to " + passage.name +
+      ", the passage whose revision " + revision + " justified the epic; nothing was sent or recorded.";
+    passage.element.scrollIntoView({ block: "center" });
+    passage.element.focus({ preventScroll: true });
+  }
+
+  // The states a passage and each piece of evidence for it can be in
+  // (section 5 of the design), in words. Only "verified" says verified: a
+  // skipped check, missing evidence, a suspicion and a description checked
+  // against the code each say what they are.
+  var checkWords = {
+    verified: "Verified",
+    "partly-met": "Partly met",
+    "not-met": "Not met",
+    skipped: "Not checked: the check was skipped",
+    "no-evidence": "Not checked: there is no evidence",
+    uncertain: "Not settled: a possible conflict, uncertain until evidence settles it",
+    description: "A description checked against the code, not a verification"
+  };
+
+  // drawVerification says the passage's state and each piece of evidence
+  // behind it, with its age and whether it checked a branch or the running
+  // service. Asking for a skipped check to run again is kept in this browser
+  // only.
+  function drawVerification() {
+    var verification = examples.verification || {};
+    var state = document.getElementById("verification-state");
+    clear(state);
+    state.appendChild(document.createTextNode("This passage, on the evidence below: "));
+    state.appendChild(stateWord(checkWords[verification.state] || "Not checked"));
+    state.appendChild(document.createTextNode(". It is not verified while any part of it is not checked."));
+    var into = document.getElementById("verification-entries");
+    clear(into);
+    (verification.entries || []).forEach(function (entry, at) {
+      var item = document.createElement("li");
+      item.className = "view-entry";
+      item.appendChild(lineWithState("", checkWords[entry.state] || "Not checked: this state has no words on this page"));
+      item.appendChild(paragraph("view-title", entry.what));
+      item.appendChild(paragraph("view-line", entry.says));
+      item.appendChild(paragraph("view-line", entry.at
+        ? "Checked " + pageWords.moment(entry.at) + ", " + pageWords.duration(Math.max(0, (Date.now() - Date.parse(entry.at)) / 1000)) +
+          " ago, against " + entry.of + "."
+        : "Never checked, so it has no age."));
+      if (entry.rerun) {
+        var name = "example-check-rerun:" + panelFor.address + ":" + at;
+        var asked = paragraph("view-line", stored(name) ? "You asked for it to run again, kept in this browser." : "");
+        item.appendChild(asked);
+        item.appendChild(actionButton("Ask for this check to run again", function () {
+          keep(name, new Date().toISOString());
+          asked.textContent = "You asked for it to run again, kept in this browser.";
+          text("verification-kept", examples.kept);
+        }));
+      }
+      into.appendChild(item);
+    });
   }
 
   document.getElementById("side-close").addEventListener("click", closePanel);

@@ -2336,6 +2336,15 @@ span.tree-caret {
   margin-top: 0.3rem;
 }
 
+/* An outcome or a check's state in the panels beside a passage: its words
+   in a box with an edge, so the state reads without colour. */
+.state-word {
+  font-weight: 600;
+  border: 1px solid var(--ink-soft);
+  border-radius: 4px;
+  padding: 0 0.3em;
+}
+
 @media (max-width: 899px) {
   .reader,
   .reader[data-panel="open"] {

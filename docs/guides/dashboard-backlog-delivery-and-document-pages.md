@@ -20,7 +20,7 @@ approved:
 ---
 Part of: overview > dashboard > running-the-dashboard
 
-This guide is for an operator reading the dashboard's pages beyond its main one: the backlog page, which charts whether work arrives faster than it lands; the delivery page, which charts how often and how safely changes merge; and the Design Documents page, with the dashboard's own page for one document. Starting the dashboard, its token, and the JSON answers these pages draw from are in [running the dashboard](running-the-dashboard.md).
+This guide is for an operator reading the dashboard's pages beyond its main one: the backlog page, which charts whether work arrives faster than it lands; the delivery page, which charts how often and how safely changes merge; and the Design Documents page, which links to the dashboard's own page for one document. Starting the dashboard, its token, and the JSON answers these pages draw from are in [running the dashboard](running-the-dashboard.md).
 
 ## The backlog page
 
@@ -174,61 +174,8 @@ copy of the documents as the target branch holds them, kept under the state
 root and replaced when the branch moves, never your checkout.
 
 A document's name opens the dashboard's own page for that one document, at
-`/documents/<id>`, in a tab of its own; a click with Cmd, Ctrl or the middle
-button does the same, as your browser handles it. That page shows the document
-as the target branch holds it at the commit the Design Documents page was read
-at: its stage, where it stands against the code, what is unsettled in it, each
-problem with its place in the tree as the tree check finds it and who fixes it,
-then its text. The stage is draft, waiting for approval, approved and not
-landed, in the merge queue, or merged, read from the revisions the roles'
-conversations keep waiting, and any but merged says the revision is not what
-the main branch says. The commit
-and the header are under *Technical details*. It reads the file from Git, never
-from your checkout, through `/api/documents/<id>`, and the tree from
-`/api/documents`, each needing the token; a new tab already has it. An id that
-names no document in the tree is answered as any path the dashboard does not
-serve.
-
-Under the document's heading, above the text in either view, a line names the
-document's parent: "Part of:" and the parent's title, linked to the parent's
-own page here, in the same tab, so you can climb the tree one document at a
-time to the overview. The overview says instead that it is the top of the
-document tree and has no parent. A document that records no parent says it is
-not placed in the tree yet, and one whose recorded parent is no document in the
-tree at that commit names the id it records and says there is no page to link
-to, rather than showing a link that leads nowhere.
-
-The text has two views, and a switch above it, **Formatted** and **Raw**,
-changes between them. Formatted, which the page opens on, shows the Markdown
-as headings, lists, tables, code and links; Raw shows the text exactly as
-written. The view you choose is kept in the page's address as `?view=raw`, so
-a reload or a copied link opens the same view, and an address with no view
-opens Formatted. In the formatted view, HTML written in a document, a script
-included, is shown as text and never run. A relative link to another document
-in the tree leads to that document's page here, keeping any `#heading` it
-names, and is an ordinary link, so a click with Cmd or Ctrl held, or a middle
-click, opens it in a tab of its own. A link to an `http` or `https` address
-opens in a new tab. A link to any other file in the repository, a link to a
-Markdown file that is not a document in the tree, and a `javascript:` link are
-shown as their words with no link, because the dashboard serves nothing else.
-Which paths are documents in the tree comes from `/api/documents/<id>`, whose
-answer lists every one by its path beside the text.
-
-Beside the text, or folded above it on a narrow window, is the tree, each
-branch saying how much is unsettled under it, with a search over the title and
-text of every document in the tree, made by the dashboard at
-`/api/document-search` and quoting what it found. In the formatted view each
-paragraph and list entry is a passage: Tab reaches each, and a click or Enter
-selects one and shows its actions, Ask about this, Suggest an edit, What it
-connects to, and Copy link. A passage under a goals document's Goals, a part's
-Rules that must hold or a design's Decision, among others, is marked Agreed.
-Coming back returns you to
-the passage last read. Two buttons above the text open Changes, what changed
-since you last looked, and Conflicts, with passages not checked apart; each
-entry opens its passage in place. These, the thread, the editor and the graph
-are drawn from invented examples headed *Example, not from your records*, and
-what you do in them stays in this browser ([the
-design](../designs/document-tree-as-the-specification.md#7-the-document-page)).
+`/documents/<id>`; [reading a document's page](reading-a-document-page.md)
+says what it shows, how its text is formatted, and what you can do there.
 
 The formatting is done in your browser by the Markdown library
 `markdown-it`, version 14.1.0, which the dashboard serves itself, with HTML
