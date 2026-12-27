@@ -5,10 +5,12 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/artifact"
 	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/maystart"
@@ -136,6 +138,10 @@ func TestReadDesignDocumentsDrawsTheTreeAtTheReadingsCommit(t *testing.T) {
 		page, err := ReadDocumentPage(context.Background(), reading, "order", git.Show)
 		if err != nil || page.Commit != head || page.Header != "id: order\nparent: queue" || page.Text != strings.Repeat("x", 100)+"\n" {
 			t.Fatalf("the page for one document = %#v, %v", page, err)
+		}
+		// It carries the text's passages, by the one rule for passages.
+		if want := artifact.Passages(artifact.Kind(page.Kind), page.Text); len(page.Passages) != 1 || !reflect.DeepEqual(page.Passages, want) || page.Passages[0].Address != "top/1" {
+			t.Fatalf("the page's passages = %#v, want %#v", page.Passages, want)
 		}
 		// It carries every document in the tree by its path, the list the
 		// page resolves the text's links against, and nothing outside the tree.

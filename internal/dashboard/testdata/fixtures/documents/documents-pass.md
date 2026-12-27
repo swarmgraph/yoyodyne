@@ -18,6 +18,8 @@ The Design Documents page shows the tree. Every branch opens and closes with a c
 ### What a line shows
 
 - built first
+  - its id and its kind
+    - each in its own words
 - then its state
 - then its size
 
