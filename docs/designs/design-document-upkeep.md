@@ -8,22 +8,22 @@ supports:
 covers:
     - internal/doccoverage
     - internal/doccheck
-checked_at: 72f22efd51b0aacd9216e1fc167c87ca00eb0522
+checked_at: 7945cd9feeaa5ce2d9293c12413a572551c7c55d
 built: partly built
 parent: documents
 status: active
-revision: 28
+revision: 29
 changed:
     action: amended
     by: architect
-    at: 2026-12-27T03:05:22.143737Z
-    reason: Adds the line pointing down to the design that sits under this one, checking documents too large to check (yoyodyne-pcf8k), which landed on main by 72f22efd. No rule in this section changes.
+    at: 2026-12-27T04:49:25.89306Z
+    reason: Carries the approved change from the too-large-documents work (yoyodyne-pcf8k), and answers the reviewer's report that this section still says a check starts one commit before the last check and that a person's check over 32 KiB records cannot tell. Every check now records where its change starts. A check that sent nothing never moves that point forward. A still true answer clears a document only where its check saw everything since that point. Past 32 KiB, a person's check records nothing and says a later round will check it in parts.
 approved:
     policy: approvals.designs
-    revision: 28
+    revision: 29
     by: harness
-    at: 2026-12-27T03:05:22.143737Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7266, for document-7266.1 under the automatic approval policy
+    at: 2026-12-27T04:49:25.89306Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7279, for document-7279.1 under the automatic approval policy
 ---
 # Design document upkeep
 
@@ -137,14 +137,16 @@ When a change lands on the target branch, the harness asks the lightest configur
 
 - A document over 64 KiB is checked section by section (yoyodyne-ejvv): cut at its headings, outside code blocks and the frontmatter, into as few parts of whole sections as fit, each at most 64 KiB, and at most four. Each part is one call, handed that part, the same change, and a line saying which part of how many it holds. One untrue part makes the document untrue, naming the part, and later parts are not asked; otherwise any part that cannot tell or was not asked makes it cannot tell, and only every part still true makes it still true. Each part counts as one check against the limits on checks and the budget, and a document is not begun unless what remains covers all its parts.
 - A change to the covered paths over 64 KiB is checked in parts (yoyodyne-crni9): split at file boundaries into parts of at most 64 KiB, at most four. Each part is one call, handed with the document, or with the document's part where the document is checked section by section, and told which part of the change it holds. The answers combine as a large document's parts do. No document makes more than 8 calls, counting document parts times change parts. One file whose own change is over 64 KiB is shown whole as it stands at the commit checked, where that is at most 64 KiB; otherwise it is named as changed but too large to show, and that call's answer is recorded as at most cannot tell. The whole rule is in [the ruling on document checks that keep up, section 4](document-checks-that-keep-up.md#4-a-change-too-large-to-send-in-one-call).
-- A document with one section over 64 KiB, a document that would need more than four parts, or a document that would need more than 8 calls, is not sent. It is recorded as cannot tell, with that reason, and nothing is spent. How a document recorded this way is checked later, against the whole change it was not checked against, is ruled in [checking documents too large to check](checking-documents-too-large-to-check.md), a design below this one.
-- A person's check (section 8) and the scheduled run (section 5) are handed what the document's last check has not seen: the change to the covered paths since the last check, starting from the commit before it when the document is untrue or not behind, or the covered files whole when it was never checked. A person's check holds this to 32 KiB and the scheduled run to 64 KiB. Past its limit nothing is sent and the check is recorded as cannot tell.
+- A document with one section over 64 KiB, a document that would need more than four parts, or a document that would need more than 8 calls, is not sent. It is recorded as cannot tell, with that reason, marked as too large to send, and nothing is spent. Such a check never moves the document's starting point forward (next point), so the next check that sends something is handed the large change too, not only what landed after it. How a document recorded this way is checked later is ruled in [checking documents too large to check](checking-documents-too-large-to-check.md), a design below this one.
+- Every check against the code records where the change it was handed starts: the commit, or that it was handed the covered files whole. That commit is the document's starting point, and the next check is handed the change from there. A person's check (section 8) and the scheduled run (section 5) are handed the change to the covered paths from the starting point, or the covered files whole where the document was never checked. Where a check found the document untrue, the change starts one commit before the commit it was found untrue at, so the change that made it untrue is included. A person's check holds this to 32 KiB and the scheduled run to 64 KiB. Past 64 KiB the scheduled run leaves the document for the architect, as section 5 says. Past 32 KiB a person's check sends nothing and records nothing, and says that a round of checks, made when the target branch moves and at least once an hour, checks the document in parts, and roughly when, in the person's local time.
 - A change that only touches documents, or that is itself the document's own revision, is not checked against that document.
-- A **still true** answer is recorded against that commit, and nothing more is spent on the document.
+- A **still true** answer is recorded against that commit, and nothing more is spent on the document. It clears the document only where its check saw everything since the starting point: its change started at that point or at an earlier commit on the target branch, or it was handed the covered files whole. Any other still true answer leaves the document at needs review, naming the starting point whose change is not checked yet.
 - An **untrue** answer puts the document on the list as needs update, with the check's reason.
 - A **cannot tell** answer puts it on the list as needs review, with the reason.
 
 **Why section by section.** Without it, a large design found true could never leave the list. Recording a role's own finding that a document is still true as a check was rejected: it would add a second way to clear a document beside the one record of checks, and would not say what was compared. Four parts caps a large document at four calls; one needing more is the architect's to split.
+
+**Why a starting point.** Before it, a check that sent nothing still moved the document past the change it never saw, and a later still true answer cleared the document against only the newer change. Recording where each check's change starts, and refusing to clear a document on a check that started later, means a large change is never skipped without anyone looking at it. Lines written before checks recorded where they started are read as they are, never rewritten; [checking documents too large to check](checking-documents-too-large-to-check.md) says how their starting point is worked out.
 
 The check runs after the landing, never before it, and nothing waits on it. Its cost is recorded under the kind document upkeep, per document and per landing, and counts against the weekly budget (section 5). When the budget is spent, no quick check is made: covered documents are left behind, and the list says the budget is spent.
 
@@ -153,7 +155,7 @@ The check runs after the landing, never before it, and nothing waits on it. Its 
 **The list of documents due.** There is one list, worked out from the map and the record of document checks, never stored apart. Each document on it is in one of three states, each a word:
 
 - **needs update**: the last check found it untrue, or it is a part description the map says is missing for a named part.
-- **needs review**: the last check could not tell, or it is behind the code with no check since.
+- **needs review**: the last check could not tell, or it is behind the code with no check since, or its last still true answer did not see everything since its starting point.
 - **current**: neither.
 
 Status shows how many documents are in each of the first two states and the oldest of them.

@@ -10,22 +10,22 @@ covers:
     - internal/runstate/maintenancetasks.go
     - internal/readmodel/problems.go
     - internal/readmodel/maintenancetasks.go
-checked_at: b3584d9313b58308dc7cb36de804a408d147e460
+checked_at: 7945cd9feeaa5ce2d9293c12413a572551c7c55d
 built: built
 parent: status-and-factory-health
 status: active
-revision: 3
+revision: 4
 changed:
     action: amended
     by: architect
-    at: 2026-12-25T22:43:47.285511Z
-    reason: The design said the development manager's list entry for a kept change on a closed item offers a decision, which contradicts the status and factory health rule that a kept checkout asks nothing of a role. The code (internal/readmodel/attention.go keptChangeClears and keptChangeIfClosed; internal/orchestrator/closeditems.go) shows the harness clears it on its own and the retire decision is only an optional way to clear it sooner. Also records that a standing decision is read with its expiry, as the code now does.
+    at: 2026-12-27T04:52:38.64407Z
+    reason: Document tree piece 3 (yoyodyne-tsn6c). Since b3584d93, the change that ends a stopped header landing (yoyodyne-rhbdb) taught internal/orchestrator/closeditems.go to close an ended weekly header landing's pull request and delete its branch and checkout at once (endedHeaderLanding). The design said nothing of that case, and its week-long wait and its rejection of deleting a branch read as if they applied. This adds one paragraph saying why that case differs. The only other covered change, a new degraded problem kind in internal/readmodel/problems.go, leaves the design true. Checked against main at dff7c7da.
 approved:
     policy: approvals.designs
-    revision: 3
+    revision: 4
     by: harness
-    at: 2026-12-25T22:43:47.285511Z
-    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 60, for document-60.1 under the automatic approval policy
+    at: 2026-12-27T04:52:38.64407Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7286, for document-7286.1 under the automatic approval policy
 ---
 # Clearing leftovers of finished work
 
@@ -75,6 +75,8 @@ The harness clears after a week without asking anyone for three reasons. A chang
 **Restarts.** The harness records the decision before it acts. A pass stopped partway leaves the pull request open with the decision recorded, and the next pass closes it. Closing a pull request that is already closed does nothing.
 
 **Reopening.** Reopening the item does not reopen the pull request. The record on the item names the kept branch, so whoever takes the item next can start from it.
+
+**A weekly header landing that ended is not a kept change.** The weekly header landing is the harness's own run that brings document headers up to date, and it has no work item. Once one has ended without landing, nothing can land it, because a header landing is never run again within its week ([the scheduled run within a weekly budget](design-document-upkeep.md#5-the-scheduled-run-within-a-weekly-budget)). So the same step closes its pull request at the first maintenance pass after it ended, without waiting a week and whether or not the development manager has decided its stop, with a comment naming the week and saying every header stays as it was. It deletes the run's branch and removes its checkout, and records the close on the run. Nothing is noted in the tracker, because there is no item. Deleting this branch loses nothing, unlike a kept change: the next week's landing works the header moves out again from the start. A header landing still going, one that succeeded, and one whose change was promoted are left alone. This is in `endedHeaderLanding` in the orchestrator's closed items file.
 
 **The entry's guidance.** The text an entry shows names the way it will clear: when the harness will clear it, and that she can clear it sooner with the retire decision. It no longer tells anyone to close the pull request on the forge.
 
