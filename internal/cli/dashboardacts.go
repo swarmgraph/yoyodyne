@@ -349,7 +349,7 @@ type dashboardThreads struct{ configPath string }
 
 var _ dashboard.Threads = dashboardThreads{}
 
-func (d dashboardThreads) PassageThread(_ context.Context, document, passage string) (readmodel.PassageThread, error) {
+func (d dashboardThreads) PassageThread(_ context.Context, document, passage, identity string) (readmodel.PassageThread, error) {
 	resolved, err := loadConfiguration(d.configPath)
 	if err != nil {
 		return readmodel.PassageThread{}, err
@@ -362,7 +362,7 @@ func (d dashboardThreads) PassageThread(_ context.Context, document, passage str
 	if err != nil {
 		return readmodel.PassageThread{}, err
 	}
-	return readmodel.ReadPassageThread(store, document, passage)
+	return readmodel.ReadPassageThread(store, document, passage, identity)
 }
 
 // askWhom is whose conversation a question goes to: the agent that raised the

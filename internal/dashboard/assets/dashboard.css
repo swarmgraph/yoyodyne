@@ -2180,6 +2180,12 @@ span.tree-caret {
   margin-right: 0.5em;
 }
 
+.passage-reworded {
+  font-size: 0.8em;
+  font-style: italic;
+  color: var(--ink-soft);
+}
+
 .passage-actions,
 .editor-buttons {
   display: flex;

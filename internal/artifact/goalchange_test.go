@@ -112,13 +112,20 @@ func TestAConsistentRevisionThatAddsOrRemovesAGoalWaitsForTheOperator(t *testing
 			revise := func(body, section string) Write {
 				return Write{Action: WriteRevise, ID: "the-goals", Body: body, Section: section, Reason: "yoyodyne-ifd.500 - consistent wording", Intent: IntentConsistent}
 			}
+			// The first goal is shortened past what the harness can match for
+			// certain, so the write says which goal it continues; a brief has no
+			// agreed passages to say it of.
+			inSection := revise("- Keep the boundary where it is.\n- Ship on Fridays.\n- [spend-follows-the-work] Spend follows the work.", "Goals")
+			if kind == KindGoals {
+				inSection.Passages = []PassageClaim{{At: "goals/1", Continues: "p0.1"}, {At: "goals/2", New: true}}
+			}
 			for name, test := range map[string]struct {
 				write Write
 				names string
 			}{
 				"a goal added":                {revise(strings.Replace(twoGoals, "## Non-goals", "- Ship on Fridays.\n\n## Non-goals", 1), ""), `adds the goal "Ship on Fridays."`},
 				"a goal removed":              {revise(strings.Replace(twoGoals, "- [spend-follows-the-work] Spend follows the work.\n  *Supports: the operator can see.*\n", "", 1), ""), `removes the goal "[spend-follows-the-work] Spend follows the work."`},
-				"a goal added in its section": {revise("- Keep the boundary where it is.\n- Ship on Fridays.\n- [spend-follows-the-work] Spend follows the work.", "Goals"), `adds the goal "Ship on Fridays."`},
+				"a goal added in its section": {inSection, `adds the goal "Ship on Fridays."`},
 			} {
 				if _, approved, err := store.PrepareConfirmation(domain.RoleProductManager, test.write, policy, "confirmed under policy", moment().Add(time.Hour)); err != nil || approved {
 					t.Fatalf("%s: approved without the operator: %v, %v", name, approved, err)

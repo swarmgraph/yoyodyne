@@ -1328,6 +1328,7 @@ func (p PendingWrite) recorded() runstate.PendingWrite {
 		EstablishedBy: p.Write.EstablishedBy,
 		Scope:         p.Write.Scope,
 		Carries:       p.Write.Carries,
+		Passages:      p.Write.Passages,
 		DocumentKind:  p.DocumentKind,
 		WaitsBehind:   p.WaitsBehind,
 
@@ -1386,6 +1387,7 @@ func restoredWrite(conversationID string, recorded runstate.PendingWrite) Pendin
 			EstablishedBy: recorded.EstablishedBy,
 			Scope:         recorded.Scope,
 			Carries:       recorded.Carries,
+			Passages:      recorded.Passages,
 		},
 	}
 }

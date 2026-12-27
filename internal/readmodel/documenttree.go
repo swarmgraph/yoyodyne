@@ -239,6 +239,10 @@ type DocumentPage struct {
 	// for passages (artifact.Passages). The page marks Agreed from them and
 	// holds no list of agreed headings of its own.
 	Passages []artifact.Passage `json:"passages"`
+	// Revision is the revision the header records, zero where it cannot be
+	// read. A link naming a passage's identity that no passage here carries
+	// names a passage that was removed, and the page says so with it.
+	Revision int `json:"revision"`
 	// Parent is the document this one sits under, as the page shows it near
 	// the top in both views.
 	Parent DocumentParent `json:"parent"`
@@ -330,5 +334,12 @@ func ReadDocumentPage(ctx context.Context, reading DesignDocuments, id string, r
 	}
 	page.Text = strings.TrimLeft(page.Text, "\n")
 	page.Passages = artifact.Passages(artifact.Kind(line.Kind), page.Text)
+	// Where the header records identities, each passage carries its own, so
+	// a link names it by identity and the page can say which were reworded
+	// in the revision read (artifact.WithIdentities).
+	if recorded, err := artifact.ParseDocument(content); err == nil {
+		page.Passages = artifact.WithIdentities(page.Passages, recorded.Passages, recorded.RevisionNumber())
+		page.Revision = recorded.RevisionNumber()
+	}
 	return page, nil
 }

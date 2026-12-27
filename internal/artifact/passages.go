@@ -20,9 +20,10 @@ import (
 // a browser test fails where the two disagree on a fixture document.
 
 // PassageEntry is one agreed passage's identity as a document's header records
-// it under `passages` (passage-identity, section 2). This build keeps an entry
-// exactly as it reads it and writes it back unchanged; writing and matching
-// identities is a later piece.
+// it under `passages` (passage-identity, section 2). The harness alone writes
+// the field, when a revision its owner wrote is recorded (MatchPassages); a
+// revision that carries no text, a retire and the folding of the header keep
+// it exactly as read.
 type PassageEntry struct {
 	ID      string `yaml:"id" json:"id"`
 	At      string `yaml:"at" json:"at"`
@@ -59,11 +60,26 @@ func passageEntryProblems(entries []PassageEntry) []error {
 
 // Passage is one paragraph or list entry of a document's text: its address,
 // and whether it is agreed and why. AgreedBy is "heading" where an agreed
-// heading covers it, and empty where it is not agreed.
+// heading covers it, "marked" where its owner marked it agreed, and empty
+// where it is not agreed. ID and Changed are its identity and the revision
+// that last changed its words, where the header records one for it
+// (WithIdentities), and Reworded is that revision where it is the revision
+// being read and the passage was written in an earlier one.
 type Passage struct {
 	Address  string `json:"address"`
 	Agreed   bool   `json:"agreed"`
 	AgreedBy string `json:"agreed_by,omitempty"`
+	ID       string `json:"id,omitempty"`
+	Changed  int    `json:"changed,omitempty"`
+	Reworded int    `json:"reworded,omitempty"`
+}
+
+// passageText is a passage with its words and the heading it sits under, in
+// words, which the match reads and a refusal names.
+type passageText struct {
+	Passage
+	words   string
+	heading string
 }
 
 // agreedHeadings are the headings whose passages are agreed, by the kind of
@@ -96,6 +112,15 @@ func AgreedHeading(kind Kind, heading string) bool {
 // with no words still takes its place under its heading but is not a passage,
 // as on the page.
 func Passages(kind Kind, text string) []Passage {
+	found := []Passage{}
+	for _, each := range passageTexts(kind, text) {
+		found = append(found, each.Passage)
+	}
+	return found
+}
+
+// passageTexts is Passages with each passage's words and heading.
+func passageTexts(kind Kind, text string) []passageText {
 	state := newBlockState(text)
 	state.tokenize(0, state.lineMax)
 	type heading struct {
@@ -103,21 +128,21 @@ func Passages(kind Kind, text string) []Passage {
 		text, anchor string
 	}
 	var (
-		found  = []Passage{}
+		found  []passageText
 		above  []heading
 		used   = map[string]int{}
 		counts = map[string]int{}
 	)
 	take := func(words string) {
-		key := "top"
+		key, under := "top", ""
 		if len(above) > 0 {
-			key = above[len(above)-1].anchor
+			key, under = above[len(above)-1].anchor, above[len(above)-1].text
 		}
 		counts[key]++
 		if strings.TrimSpace(words) == "" {
 			return
 		}
-		passage := Passage{Address: key + "/" + strconv.Itoa(counts[key])}
+		passage := passageText{Passage: Passage{Address: key + "/" + strconv.Itoa(counts[key])}, words: strings.Join(strings.Fields(words), " "), heading: under}
 		for _, each := range above {
 			if AgreedHeading(kind, each.text) {
 				passage.Agreed, passage.AgreedBy = true, "heading"

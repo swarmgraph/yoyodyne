@@ -245,6 +245,8 @@ type passageAct struct {
 	Title    string `json:"title"`
 	Revision string `json:"revision"`
 	Address  string `json:"address"`
+	// Identity is the passage's identity where the header records one.
+	Identity string `json:"identity,omitempty"`
 	Heading  string `json:"heading"`
 	Text     string `json:"text"`
 	// Draft is an edit not yet submitted, sent beside a question.
@@ -386,7 +388,7 @@ func (s *Server) servePassageAsk(writer http.ResponseWriter, request *http.Reque
 	passage := *act.Passage
 	ask := readmodel.PassageAsk{
 		Document: passage.Document, Title: passage.Title, Revision: passage.Revision,
-		Address: passage.Address, Heading: passage.Heading, Text: passage.Text,
+		Address: passage.Address, Identity: passage.Identity, Heading: passage.Heading, Text: passage.Text,
 		Question: act.Question, Draft: passage.Draft,
 		Edit: passage.Edit, Change: passage.Change, Meaning: passage.Meaning,
 	}
@@ -411,6 +413,8 @@ func (a actRequest) passageProblem(path string) string {
 		return "an ask about a passage names the document it is in by its id"
 	case !readmodel.ValidPassageAddress(passage.Address):
 		return "an ask about a passage names it by its address: the heading above it and its place under that heading"
+	case passage.Identity != "" && !readmodel.ValidPassageIdentity(passage.Identity):
+		return "a passage's identity reads like p12.3"
 	case len(passage.Revision) > 32:
 		return "a revision is a number"
 	case strings.TrimSpace(passage.Edit) != "" && strings.TrimSpace(a.Question) != "":

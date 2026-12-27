@@ -94,7 +94,7 @@ func TestAPassageMessageReadsBackIntoItsThread(t *testing.T) {
 		{ConversationID: "chat-2", Role: domain.RoleArchitect},
 		{ConversationID: "chat-gone", Role: domain.RoleProductManager},
 	}}
-	thread, err := ReadPassageThread(conversations, "documents-pass", "17-the-tree-page/1")
+	thread, err := ReadPassageThread(conversations, "documents-pass", "17-the-tree-page/1", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -118,7 +118,7 @@ func TestAPassageMessageReadsBackIntoItsThread(t *testing.T) {
 	}
 
 	conversations.broken = map[string]error{"chat-1": errors.New("permission denied")}
-	thread, err = ReadPassageThread(conversations, "documents-pass", "17-the-tree-page/1")
+	thread, err = ReadPassageThread(conversations, "documents-pass", "17-the-tree-page/1", "")
 	if err != nil || len(thread.Messages) != 0 || len(thread.Unread) != 1 || !strings.Contains(thread.Unread[0], "chat-1") {
 		t.Fatalf("a log that cannot be read is said, not taken for an empty thread: %+v, %v", thread, err)
 	}
@@ -197,11 +197,11 @@ func TestAThreadReadThroughTheStoreInStepsIsTheThreadOfTheWholeLog(t *testing.T)
 		}
 		whole = append(whole, event)
 		for _, address := range []string{"17-the-tree-page/1", "17-the-tree-page/2"} {
-			read, err := ReadPassageThread(conversations, "documents-pass", address)
+			read, err := ReadPassageThread(conversations, "documents-pass", address, "")
 			if err != nil {
 				t.Fatal(err)
 			}
-			want, err := ReadPassageThread(threadConversations{recorded: recorded, logs: map[string][]execution.Event{id: whole}}, "documents-pass", address)
+			want, err := ReadPassageThread(threadConversations{recorded: recorded, logs: map[string][]execution.Event{id: whole}}, "documents-pass", address, "")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -210,7 +210,7 @@ func TestAThreadReadThroughTheStoreInStepsIsTheThreadOfTheWholeLog(t *testing.T)
 			}
 		}
 	}
-	final, err := ReadPassageThread(conversations, "documents-pass", "17-the-tree-page/1")
+	final, err := ReadPassageThread(conversations, "documents-pass", "17-the-tree-page/1", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -227,5 +227,36 @@ func TestOnlyAPassageAddressOfItsShapeIsValid(t *testing.T) {
 		if got := ValidPassageAddress(address); got != want {
 			t.Errorf("ValidPassageAddress(%q) = %v, want %v", address, got, want)
 		}
+	}
+}
+
+// A message carrying the passage's identity is in its thread wherever the
+// passage stood when it was sent, and one carrying another identity is not;
+// a message sent before the passage had one is found by its address and is
+// marked as found that way, since the address may now point elsewhere.
+func TestAThreadIsReadByThePassagesIdentity(t *testing.T) {
+	moved := PassageMessage(PassageAsk{Document: "lending", Revision: "3", Address: "goals/1", Identity: "p0.1", Heading: "Goals", Question: "Before it moved?"})
+	if !strings.Contains(moved, "Its identity: p0.1,") {
+		t.Fatalf("the message does not carry the identity:\n%s", moved)
+	}
+	another := PassageMessage(PassageAsk{Document: "lending", Revision: "4", Address: "goals/2", Identity: "p4.1", Question: "A different passage?"})
+	older := PassageMessage(PassageAsk{Document: "lending", Revision: "2", Address: "goals/2", Question: "From before identities?"})
+	start := time.Date(2026, 12, 27, 18, 0, 0, 0, time.UTC)
+	logs := map[string][]execution.Event{"chat-1": {
+		threadEvent(t, start, execution.EventOperatorMessage, moved),
+		threadEvent(t, start.Add(time.Minute), execution.EventRunCompleted, ""),
+		threadEvent(t, start.Add(2*time.Minute), execution.EventOperatorMessage, another),
+		threadEvent(t, start.Add(3*time.Minute), execution.EventRunCompleted, ""),
+		threadEvent(t, start.Add(4*time.Minute), execution.EventOperatorMessage, older),
+		threadEvent(t, start.Add(5*time.Minute), execution.EventRunCompleted, ""),
+	}}
+	conversations := threadConversations{logs: logs, recorded: []runstate.Conversation{{ConversationID: "chat-1", Role: domain.RoleProductManager}}}
+	thread, err := ReadPassageThread(conversations, "lending", "goals/2", "p0.1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(thread.Messages) != 2 || thread.Messages[0].Text != "Before it moved?" || thread.Messages[0].ByAddress ||
+		thread.Messages[1].Text != "From before identities?" || !thread.Messages[1].ByAddress {
+		t.Fatalf("the thread by identity holds %+v", thread.Messages)
 	}
 }
