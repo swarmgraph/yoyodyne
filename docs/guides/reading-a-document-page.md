@@ -127,22 +127,40 @@ you back on the passage you had selected, quoted at the top of the list, or
 on the button where none was. Unlike the areas above, it is drawn from your
 records and never carries the heading *Example, not from your records*.
 
-It lists only what waits on you and on nobody else: the same decisions the
-main page's Waiting on you puts to you, read from `/api/standing` under
-`operator_decisions`, so a decision a role makes, or a step that waits on
-another role, is never on it. Each entry says what sort of decision it is,
-the decision in one line, and **Why it is yours**, in words, such as a
-change to what the goals admit, which only you decide. Then it says where the
-entry comes from:
+It lists only what waits on you and on nobody else: the same entries as the
+main page's Waiting on you, read from `/api/standing`, so a decision a role
+makes, a role's decision that only needs your hand to type it, and anything
+waiting on a role are never on it. Each entry says what sort of thing it is,
+what it is in one line, and **Why it is yours**, in words: a change to what
+the goals admit, which only you decide, or a step only a person can take.
+
+- **A decision**, a document waiting for your approval, a proposed change, or
+  a question a role asked you, carries **Approve**, **Decline** and **Ask
+  about it first**, the same acts as [deciding from the
+  page](reading-the-dashboard-page.md#deciding-from-the-page) on the main
+  page, and a question carries only the last. Decline asks for your reason
+  first, and says where a decline is refused without one; Ask sends your
+  question to the conversation of the role that raised it and decides
+  nothing. Each is your own act, needs your own token, and is refused with
+  the reason for the token the dashboard printed; what came of it is said
+  at the top of the list, and a decision you decided leaves the list. Where
+  the decisions could not be read, the entry says it is decided from the main
+  page instead.
+- **A step only a person can take** has no button, because nothing on the
+  page takes it. It says **What ends it** and **What that needs**, such as
+  the command that records it.
+
+Then each entry says where it comes from:
 
 - a document waiting for your approval that replaces one section links to
   the first passage of that section, on that document's page here; on this
   document's own page the list closes and the passage is selected in place;
-- a document revised whole, or a proposed change to a document, names no one
-  passage, and says so, with a link to the document;
-- a question a role asked you, and a change to a document that is not in the
-  tree, come from no passage, and say so in words with no link.
+- anything else comes from no passage and says so: a proposed change to a
+  whole document links to the document, and an entry about no document in
+  the tree says that too, or that it names no work item;
+- an entry that names a work item offers **Its work item**, which opens the
+  item's title, status, priority and description under the entry, read from
+  `/api/items/<id>` as the main page's card on an item is.
 
-Nothing is decided from the list: each entry is decided from the main page,
-as [deciding from the page](reading-the-dashboard-page.md#deciding-from-the-page)
-says. The list is read when the page opens and again each time it is opened.
+The list is read when the page opens, each time it is opened, and after each
+act taken from it.

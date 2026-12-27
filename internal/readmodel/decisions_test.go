@@ -39,7 +39,7 @@ func TestTheOperatorsDecisionsAreOnlyWhatTheLineNamesAsHis(t *testing.T) {
 	conversation := runstate.Conversation{
 		ConversationID: "chat-1", Agent: "product-manager", Role: domain.RoleProductManager,
 		PendingWrites: []runstate.PendingWrite{
-			{ID: "document-4.1", Turn: 4, Action: "revise", Artifact: "v1-non-goals", Kind: "non-goals", Title: "V1 non-goals", Body: "the body", Reason: "why", Section: "Non-goals"},
+			{ID: "document-4.1", Turn: 4, Action: "revise", Artifact: "v1-non-goals", Kind: "non-goals", Title: "V1 non-goals", Body: "the body", Reason: "why"},
 			{ID: "document-4.2", Turn: 4, Action: "revise", Artifact: "brief", Body: "held", Hold: &artifact.SendingHold{}},
 		},
 		PendingProposals: []runstate.PendingProposal{{ID: "6.1", Turn: 6, Title: "Decline keeps its reason"}},
@@ -94,14 +94,12 @@ func TestTheOperatorsDecisionsAreOnlyWhatTheLineNamesAsHis(t *testing.T) {
 	}
 	document := decisions[1]
 	if document.Kind != DecisionDocument || document.Agent != "product-manager" || document.ConversationID != "chat-1" || document.Subject != "V1 non-goals" ||
-		document.Detail != "the body" || document.AskAgent != "product-manager" || document.DeclineNeedsReason || document.Label != "document to approve" ||
-		document.Document != "v1-non-goals" || document.Section != "Non-goals" {
+		document.Detail != "the body" || document.AskAgent != "product-manager" || document.DeclineNeedsReason || document.Label != "document to approve" {
 		t.Fatalf("the listed document = %+v", document)
 	}
 	listed := decisions[0]
 	if listed.Owner != domain.RoleProductManager || listed.Detail != argued.Change || !listed.DeclineNeedsReason || listed.AskAgent != "developer" ||
-		listed.Recommendation == nil || listed.Recommendation.Reason != "it is right" || listed.Label != "proposed document change" ||
-		listed.Document != argued.Artifact || listed.Section != "" {
+		listed.Recommendation == nil || listed.Recommendation.Reason != "it is right" || listed.Label != "proposed document change" {
 		t.Fatalf("the listed change = %+v", listed)
 	}
 

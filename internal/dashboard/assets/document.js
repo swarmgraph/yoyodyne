@@ -36,12 +36,13 @@
 // passage last read is kept in this browser and returned to.
 //
 // One area is made from real records: the list of what waits on the owner,
-// opened from the button above the text. It is the standing's
-// operator_decisions, which is what the dashboard's decide act serves and
-// nothing else, so nothing that waits on a role is in it; each entry says in
-// words why it is the owner's and links to the passage it comes from, or says
-// it comes from none. It carries no example heading, and nothing is decided
-// from it.
+// opened from the button above the text. It is the read model's list of what
+// is waiting and on whom narrowed to the owner, as the main page's Waiting on
+// you shows it, so nothing that waits on a role is in it. A decision on it
+// carries the decide act's approve, decline and ask; a step only a person can
+// take says why it is his, what ends it and what that needs, with no button.
+// Each entry links to the passage it comes from, or says it comes from none
+// and opens its work item. It carries no example heading.
 //
 // Nine areas are not made from real records yet: the thread beside a
 // passage, editing in place, what a passage connects to, the impact,
@@ -147,8 +148,11 @@
     });
   }
 
-  // readWaiting reads what waits on the owner from the standing, which the
-  // dashboard's decide act is checked against too (readmodel.OperatorDecision).
+  // readWaiting reads what waits on the owner from the standing: the Blocked
+  // list's group of the owner's entries, which is what the main page's
+  // Waiting on you shows (readmodel.BlockedGroup), each opened into the
+  // entry on the line it is, and the decisions the decide act takes
+  // (readmodel.OperatorDecision). The page narrows and groups nothing itself.
   // A standing that cannot be read costs this list and nothing else, and says
   // why.
   var waiting = { state: "loading" };
@@ -163,11 +167,7 @@
         if (!response.ok) {
           return { state: "error", problem: (body && body.error) || (response.status + " " + response.statusText) };
         }
-        var decisions = body.operator_decisions || [];
-        if (decisions.length === 0 && body.operator_decisions_problem) {
-          return { state: "error", problem: body.operator_decisions_problem };
-        }
-        return { state: decisions.length === 0 ? "empty" : "ready", decisions: decisions, problem: body.operator_decisions_problem || "" };
+        return waitingIn(body);
       }, function () {
         return { state: "error", problem: response.status + " " + response.statusText + ", and the answer was not JSON" };
       });
@@ -1373,15 +1373,75 @@
   }
 
   // ---- what waits on the owner, from real records --------------------------
+  //
+  // The one area of the page that acts. A decision on the list carries the
+  // decide act's approve, decline and ask, posted to /api/acts/decide and
+  // /api/acts/ask exactly as the main page posts them (dashboard.js, send),
+  // so the act is the operator's own and is refused there for a token that
+  // is nobody's. A step only a person can take carries no button: it says why
+  // it is his, what ends it and what that needs. No other area here sends
+  // anything to an act address.
 
   var openWaiting = document.getElementById("open-waiting");
   openWaiting.addEventListener("click", function () { openPanel("waiting", openWaiting); });
+
+  // decidedHere holds each decision acted on from this page until the
+  // standing stops naming it, so it is not offered twice meanwhile.
+  var decidedHere = {};
+  var waitingOutcome = "";
+
+  function decisionKey(decision) {
+    return decision.kind + ":" + (decision.agent || "") + ":" + decision.id;
+  }
+
+  function decisionVersion(decision) {
+    return decisionKey(decision) + "|" + (decision.conversation_id || "") + "|" + (decision.digest || "");
+  }
+
+  // waitingIn is the list from one standing: each entry of the owner's group
+  // with the entry on the line it is, the step it offers, and the decision it
+  // is where it is one.
+  function waitingIn(standing) {
+    var yours = null;
+    (standing.blocked_groups || []).forEach(function (group) {
+      if (group.key === "yours") {
+        yours = group;
+      }
+    });
+    var count = yours ? (yours.entries || []).length : 0;
+    if (standing.needs_human_problem && count === 0) {
+      return { state: "error", problem: standing.needs_human_problem };
+    }
+    var byIdentity = {};
+    (standing.problems || []).forEach(function (problem) { byIdentity[problem.identity] = problem; });
+    var decisions = {};
+    (standing.operator_decisions || []).forEach(function (decision) { decisions[decisionKey(decision)] = decision; });
+    var entries = [];
+    (yours ? yours.entries || [] : []).forEach(function (listed) {
+      var decision = listed.decision ? decisions[listed.decision] || null : null;
+      if (decision && decidedHere[decisionVersion(decision)]) {
+        return;
+      }
+      entries.push({
+        entry: (byIdentity[listed.identity] || {}).entry || {},
+        step: listed.step || null,
+        key: listed.decision || "",
+        decision: decision
+      });
+    });
+    return {
+      state: entries.length === 0 ? "empty" : "ready",
+      entries: entries,
+      problem: standing.needs_human_problem || "",
+      decisionsProblem: standing.operator_decisions_problem || ""
+    };
+  }
 
   // drawWaitingButton says on the button how many things wait, or that they
   // could not be read, so the count is in words before the list is opened.
   function drawWaitingButton() {
     var says = { loading: "being read", error: "could not be read", empty: "nothing" };
-    openWaiting.textContent = "What waits on you: " + (waiting.state === "ready" ? String(waiting.decisions.length) : says[waiting.state]);
+    openWaiting.textContent = "What waits on you: " + (waiting.state === "ready" ? String(waiting.entries.length) : says[waiting.state]);
   }
 
   // headingAnchor is the anchor the formatted view gives a heading's words
@@ -1420,58 +1480,227 @@
     }
   }
 
+  function linkTo(href, words) {
+    var a = document.createElement("a");
+    a.setAttribute("href", href);
+    a.textContent = words;
+    return a;
+  }
+
   // whereFrom is the line saying which passage an entry comes from, with a
-  // link to it, or saying in words that it comes from none.
-  function whereFrom(decision) {
+  // link to it, or saying in words that it comes from none. Which document
+  // and section an entry names is read from its own record: a waiting
+  // document names both, a proposed change names its document.
+  function whereFrom(entry) {
     var line = document.createElement("p");
     line.className = "view-line waiting-from";
-    if (decision.kind === "concern" || !decision.document) {
-      line.textContent = "It comes from no passage: it is a question asked in a conversation, about no document's text.";
-      line.setAttribute("data-from", "none");
-      return line;
-    }
-    var at = treeLine(decision.document);
-    if (!at) {
-      line.textContent = "It comes from no passage on this dashboard: it is about " + decision.document +
-        ", which is not a document in the tree as the Design Documents page read it, so there is no page to link to.";
-      line.setAttribute("data-from", "none");
-      return line;
-    }
-    var title = at.title || at.id;
-    var address = "";
-    if (decision.section) {
-      address = headingAnchor(decision.section) + "/1";
-      line.appendChild(document.createTextNode("It comes from the section “" + decision.section.replace(/^#+\s*/, "") +
-        "” of " + title + ", which it replaces. "));
+    var named = entry.document_approval ? entry.document_approval.document : (entry.amendment ? entry.amendment.artifact : "");
+    var section = entry.document_approval ? (entry.document_approval.section || "").replace(/^#+\s*/, "") : "";
+    var at = named ? treeLine(named) : null;
+    if (at && section) {
+      var address = headingAnchor(section) + "/1";
+      var title = at.title || at.id;
       line.setAttribute("data-from", "passage");
+      line.appendChild(document.createTextNode("It comes from the section “" + section + "” of " + title + ", which it replaces. "));
+      var a = linkTo(pageAddress.under(root, at.address) + "#" + encodeURI(address),
+        "Open the passage it comes from, at the start of “" + section + "” in " + title);
+      if (at.id === id) {
+        a.addEventListener("click", function (event) {
+          if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+            return;
+          }
+          event.preventDefault();
+          goToPassage(address);
+        });
+      }
+      line.appendChild(a);
+      return line;
+    }
+    line.setAttribute("data-from", "none");
+    if (at) {
+      line.appendChild(document.createTextNode("It comes from no passage: it is about " + (at.title || at.id) +
+        " as a whole and names no one passage in it. "));
+      line.appendChild(linkTo(pageAddress.under(root, at.address), "Open " + (at.title || at.id)));
+    } else if (named) {
+      line.textContent = "It comes from no passage: it is about " + named +
+        ", which is not a document in the tree as the Design Documents page read it, so there is no page to link to.";
     } else {
-      line.appendChild(document.createTextNode("It is about " + title + " as a whole and names no one passage in it, so it comes from no passage; the link opens the document. "));
-      line.setAttribute("data-from", "document");
+      line.textContent = "It comes from no passage: its record names no document.";
     }
-    var a = document.createElement("a");
-    a.setAttribute("href", pageAddress.under(root, at.address) + (address ? "#" + encodeURI(address) : ""));
-    a.textContent = address ? "Open the passage it comes from, at the start of “" + decision.section.replace(/^#+\s*/, "") + "” in " + title : "Open " + title;
-    if (at.id === id && address) {
-      a.addEventListener("click", function (event) {
-        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
-          return;
-        }
-        event.preventDefault();
-        goToPassage(address);
-      });
+    if (!entry.work_item_id) {
+      line.appendChild(document.createTextNode((line.lastChild && line.lastChild.tagName === "A" ? ". " : " ") +
+        "It names no work item either."));
     }
-    line.appendChild(a);
     return line;
   }
 
+  // itemCard is a button that opens, under the entry, the work item the
+  // entry names, read from /api/items/<id> when it is first opened, as the
+  // main page's card on an item is.
+  function itemCard(item) {
+    var box = document.createDocumentFragment();
+    var button = document.createElement("button");
+    button.type = "button";
+    button.className = "view-open waiting-item-open";
+    button.setAttribute("aria-expanded", "false");
+    button.textContent = "Its work item, " + item;
+    var card = document.createElement("div");
+    card.className = "waiting-item";
+    card.hidden = true;
+    var read = false;
+    button.addEventListener("click", function () {
+      var opening = card.hidden;
+      card.hidden = !opening;
+      button.setAttribute("aria-expanded", String(opening));
+      if (!opening || read) {
+        return;
+      }
+      read = true;
+      card.setAttribute("data-state", "loading");
+      card.textContent = "Reading the work item from the tracker…";
+      fetch(root + "api/items/" + encodeURIComponent(item), {
+        headers: { Accept: "application/json", Authorization: "Bearer " + waitingToken },
+        cache: "no-store"
+      }).then(function (response) {
+        return response.json().then(function (body) {
+          clear(card);
+          if (response.status === 404) {
+            card.setAttribute("data-state", "empty");
+            card.textContent = "The tracker holds nothing under " + item + " now; it may have been closed or removed since this list was read.";
+            return;
+          }
+          if (!response.ok) {
+            throw new Error((body && body.error) || (response.status + " " + response.statusText));
+          }
+          card.setAttribute("data-state", "ready");
+          card.appendChild(paragraph("view-title", body.title + " (" + body.id + ")"));
+          card.appendChild(paragraph("view-line", "Status: " + pageWords.said("status", body.status) + ". Priority: P" + body.priority + "."));
+          card.appendChild(paragraph("view-line waiting-item-text", "Description: " + (body.description || "none")));
+        });
+      }).catch(function (error) {
+        read = false;
+        clear(card);
+        card.setAttribute("data-state", "error");
+        card.textContent = "The work item could not be read: " + error.message + ". Closing it and opening it again asks again.";
+      });
+    });
+    box.appendChild(button);
+    box.appendChild(card);
+    return box;
+  }
+
+  // sendAct posts one act, decide or ask, to the dashboard as the main page
+  // does, and says what came of it at the top of the list.
+  function sendAct(act, body, decided) {
+    waitingOutcome = "Sending…";
+    text("waiting-outcome", waitingOutcome);
+    fetch(root + "api/acts/" + act, {
+      method: "POST",
+      headers: { Accept: "application/json", "Content-Type": "application/json", Authorization: "Bearer " + waitingToken },
+      cache: "no-store",
+      body: JSON.stringify(body)
+    }).then(function (response) {
+      return response.json().then(function (answer) {
+        if (!response.ok) {
+          return "Refused, so nothing was done: " + ((answer && answer.error) || (response.status + " " + response.statusText));
+        }
+        if (decided) {
+          decidedHere[decisionVersion(decided)] = true;
+        }
+        return (answer.decided ? "Done as " + answer.person + ": " : "Asked as " + answer.person + ": ") + answer.done;
+      }, function () {
+        return "Refused, so nothing was done: " + response.status + " " + response.statusText + ", and the answer was not JSON";
+      });
+    }).catch(function (error) {
+      return "The dashboard could not be reached (" + error.message + "), so nothing was done.";
+    }).then(function (said) {
+      waitingOutcome = said;
+      text("waiting-outcome", said);
+      readWaiting(waitingToken);
+    });
+  }
+
+  // shownAs is what an approve or decline carries of a document: the
+  // conversation it was shown from and the digest of its text.
+  function shownAs(decision, body) {
+    if (decision.kind === "document") {
+      body.conversation_id = decision.conversation_id || "";
+      body.digest = decision.digest || "";
+    }
+    return body;
+  }
+
+  // decideControls are approve, decline and ask for one decision. A
+  // question, answered in its conversation, offers only asking first.
+  // Decline and ask open a box for the reason or the question first.
+  function decideControls(decision) {
+    var box = document.createElement("div");
+    box.className = "waiting-decide";
+    box.setAttribute("role", "group");
+    box.setAttribute("aria-label", "Decide " + (decision.subject || decision.id));
+    var form = document.createElement("div");
+    form.className = "waiting-form";
+    form.hidden = true;
+    var body = { kind: decision.kind, agent: decision.agent || "", id: decision.id };
+    function copy(extra) {
+      var each = { kind: body.kind, agent: body.agent, id: body.id };
+      Object.keys(extra).forEach(function (key) { each[key] = extra[key]; });
+      return each;
+    }
+    function ask(labelWords, sendWords, then) {
+      clear(form);
+      form.hidden = false;
+      var field = "waiting-field-" + decisionKey(decision).replace(/[^a-zA-Z0-9-]/g, "-");
+      var label = document.createElement("label");
+      label.setAttribute("for", field);
+      label.textContent = labelWords;
+      var area = document.createElement("textarea");
+      area.id = field;
+      area.rows = 2;
+      var send = document.createElement("button");
+      send.type = "button";
+      send.textContent = sendWords;
+      send.addEventListener("click", function () { then(area.value.trim()); });
+      form.appendChild(label);
+      form.appendChild(area);
+      form.appendChild(send);
+      area.focus();
+    }
+    var acts = decision.kind === "concern" ? [] : [
+      ["Approve", function () { sendAct("decide", shownAs(decision, copy({ verdict: "approve" })), decision); }],
+      ["Decline", function () {
+        ask(decision.decline_needs_reason ? "Why you decline it (needed: a decline is refused without one)" : "Why you decline it (you may leave this empty)",
+          "Decline it", function (reason) {
+            sendAct("decide", shownAs(decision, copy({ verdict: "decline", reason: reason })), decision);
+          });
+      }]
+    ];
+    acts.push(["Ask about it first", function () {
+      ask("Your question, sent to the " + (decision.ask_role || "role") + " that raised it; it decides nothing", "Send the question", function (question) {
+        sendAct("ask", copy({ question: question }), null);
+      });
+    }]);
+    acts.forEach(function (pair) {
+      var button = document.createElement("button");
+      button.type = "button";
+      button.textContent = pair[0];
+      button.addEventListener("click", pair[1]);
+      box.appendChild(button);
+    });
+    box.appendChild(form);
+    return box;
+  }
+
   // drawWaiting lists only what waits on the owner, each with what it is,
-  // why it is the owner's, and the passage it comes from, in one of the four
-  // states every list on the dashboard has, each said in words.
+  // why it is the owner's, what can be done about it, and where it comes
+  // from, in one of the four states every list on the dashboard has, each
+  // said in words.
   function drawWaiting() {
     var area = document.getElementById("waiting");
     var into = document.getElementById("waiting-entries");
     clear(into);
     area.setAttribute("data-state", waiting.state);
+    text("waiting-outcome", waitingOutcome);
     if (waiting.state === "loading") {
       text("waiting-says", "Reading what waits on you…");
       return;
@@ -1484,17 +1713,38 @@
       text("waiting-says", "Nothing waits on you.");
       return;
     }
-    text("waiting-says", plural(waiting.decisions.length, "thing") + " waiting on you, and on nobody else." +
-      (waiting.problem ? " Not everything waiting on you could be read: " + waiting.problem + "." : ""));
-    waiting.decisions.forEach(function (decision) {
+    var notes = [];
+    if (waiting.problem) {
+      notes.push(" Not everything waiting on you could be read: " + waiting.problem + ".");
+    }
+    if (waiting.decisionsProblem) {
+      notes.push(" Your decisions were not fully read: " + waiting.decisionsProblem + ".");
+    }
+    text("waiting-says", plural(waiting.entries.length, "thing") + " waiting on you, and on nobody else." + notes.join(""));
+    waiting.entries.forEach(function (listed) {
+      var entry = listed.entry;
+      var owned = entry.ownership || {};
       var item = document.createElement("li");
       item.className = "view-entry";
-      item.appendChild(paragraph("view-when", "Waits on you: " + (decision.label || decision.kind)));
-      item.appendChild(paragraph("view-title", decision.says || decision.subject || decision.id));
-      var account = decision.account || {};
-      item.appendChild(paragraph("view-line", "Why it is yours: " +
-        (account.why_yours || "the record does not say why it is yours, only that the attention line names you as the one to move it.")));
-      item.appendChild(whereFrom(decision));
+      item.setAttribute("data-kind", listed.decision ? "decision" : "step");
+      item.appendChild(paragraph("view-when", "Waits on you: " + (entry.label || "something its record does not name")));
+      item.appendChild(paragraph("view-title", entry.what || (listed.step && (listed.step.does || listed.step.question)) || "Its record does not say what it is."));
+      item.appendChild(paragraph("view-line", "Why it is yours: " + (owned.reason_detail || entry.owner_reason ||
+        "its record does not say why, only that the line names you as the one to move it") + "."));
+      if (listed.decision) {
+        item.appendChild(decideControls(listed.decision));
+      } else {
+        var needs = owned.capability || (listed.step && listed.step.command) || "";
+        item.appendChild(paragraph("view-line", "What ends it: " + (owned.remedy || (listed.step && listed.step.does) || "its record does not say") + "."));
+        item.appendChild(paragraph("view-line", "What that needs: " + (needs || "nothing its record names beyond the step itself") + "."));
+        item.appendChild(paragraph("view-line", listed.key
+          ? "It is a decision, but the decisions could not be read, so it is decided from the main page."
+          : "Only you can take it, and nothing on this page takes it, so it has no button."));
+      }
+      item.appendChild(whereFrom(entry));
+      if (entry.work_item_id) {
+        item.appendChild(itemCard(entry.work_item_id));
+      }
       into.appendChild(item);
     });
   }
