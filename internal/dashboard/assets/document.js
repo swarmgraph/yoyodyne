@@ -2269,11 +2269,32 @@
   // revision read here, the passage's address and the headings above it, and
   // any draft edit of it; it decides nothing. Her replies are read back from
   // her conversation (/api/passage-thread), oldest first and newest last, so
-  // reopening the page shows the thread where it was. While a message of his
-  // waits for her turn to end, the thread is read again every fifteen
+  // reopening the page shows the thread where it was. Her answer to one
+  // message can take several turns, reading the repository or the tracker in
+  // between, and each part is in the thread as soon as it is recorded. From
+  // the moment he sends until her whole answer has ended, the thread shows a
+  // moving indicator with words beside it, and is read again every few
   // seconds for as long as it is open.
 
   var threadPoll = 0;
+  var threadPollMs = 4000;
+  // awaiting is the message he has sent from this page and not yet seen
+  // answered in full: the passage it is about, how many of his messages the
+  // thread held before it (null where the thread was not open, as for an
+  // edit submitted from the editor), and when it was sent. It keeps the
+  // indicator on until the thread holds the message and says she is no
+  // longer answering, or, should the message never reach her conversation,
+  // for awaitingMs.
+  var awaiting = null;
+  var awaitingMs = 15 * 60 * 1000;
+
+  // showAnswering shows or hides the indicator under the thread, with its
+  // words.
+  function showAnswering(words) {
+    var line = document.getElementById("thread-answering");
+    text("thread-answering-says", words || "");
+    line.hidden = !words;
+  }
 
   // passageOfAct is what an ask about the passage carries of it.
   function passageOfAct(passage) {
@@ -2346,6 +2367,13 @@
     if (!passage) {
       return;
     }
+    if (awaiting && awaiting.address === passage.address) {
+      if (document.getElementById("thread-answering").hidden) {
+        showAnswering("Your message is on its way to the Lead Product Manager's conversation.");
+      }
+    } else if (area.getAttribute("data-for") !== passage.address) {
+      showAnswering("");
+    }
     if (!area.hasAttribute("data-state") || area.getAttribute("data-for") !== passage.address) {
       clear(list);
       area.setAttribute("data-state", "loading");
@@ -2380,9 +2408,29 @@
       var said = messages.length === 0
         ? "Nothing has been said about this passage yet. What you send here goes to the Lead Product Manager's conversation, and her answer appears here."
         : plural(messages.length, "message") + " about this passage, from the Lead Product Manager's conversation, newest last.";
-      if (thread.waiting) {
-        said += " Her answer to your last message is still to come; this thread is read again every 15 seconds while it is open.";
-        threadPoll = window.setTimeout(drawThread, 15000);
+      var yours = messages.filter(function (message) { return message.from === "you"; }).length;
+      var sent = awaiting && awaiting.address === passage.address ? awaiting : null;
+      // His message has arrived once the thread holds one more of his than
+      // before he sent it or, where that count is not known, one recorded
+      // since he sent it.
+      var arrived = sent && (sent.yours !== null ? yours > sent.yours : messages.some(function (message) {
+        return message.from === "you" && Date.parse(message.at) >= sent.since - 10000;
+      }));
+      if (sent && arrived && !thread.waiting) {
+        awaiting = sent = null;
+      }
+      if (sent && !arrived && Date.now() - sent.since > awaitingMs) {
+        awaiting = sent = null;
+        said += " Your last message has not reached her conversation after 15 minutes, so this page has stopped waiting for it; `yoyo chat` shows her conversation.";
+      }
+      if (thread.waiting || sent) {
+        said += " Her answer to your last message is still to come; each part appears here as it arrives, and this thread is read again every 4 seconds while it is open.";
+        showAnswering(thread.waiting
+          ? "The Lead Product Manager is answering. Each part of her answer appears above as it arrives."
+          : "Your message is on its way to the Lead Product Manager's conversation.");
+        threadPoll = window.setTimeout(drawThread, threadPollMs);
+      } else {
+        showAnswering("");
       }
       if ((thread.unread || []).length > 0) {
         said += " Not all of her conversation could be read: " + thread.unread.join("; ") + ".";
@@ -2394,6 +2442,10 @@
       }
       area.setAttribute("data-state", "error");
       says.textContent = "The thread could not be read: " + error.message + ". Closing it and opening it again asks again; `yoyo chat` shows her conversation too.";
+      // A message he is waiting on an answer to is asked after again.
+      if (awaiting && awaiting.address === passage.address) {
+        threadPoll = window.setTimeout(drawThread, threadPollMs);
+      }
     });
   }
 
@@ -2457,6 +2509,10 @@
       body.passage.highlight = highlighted;
     }
     text("thread-kept", "Sending…");
+    // The indicator starts the moment he sends, not once her conversation
+    // has the message.
+    awaiting = { address: passage.address, yours: document.querySelectorAll("#thread-messages li[data-from=\"you\"]").length, since: Date.now() };
+    showAnswering("Sending your message to the Lead Product Manager…");
     postAsk(body).then(function (outcome) {
       text("thread-kept", outcome.said);
       if (outcome.sent) {
@@ -2464,6 +2520,9 @@
         if (highlightAsked === highlighted) {
           highlightAsked = "";
         }
+      } else {
+        awaiting = null;
+        showAnswering("");
       }
       if (panelFor === passage && !side.hidden) {
         drawThread();
@@ -2677,6 +2736,7 @@
       body.passage.edit = words;
       body.passage.change = changeInWords(passage.text, words);
       body.passage.meaning = meaning.value.trim();
+      var sentAt = Date.now();
       postAsk(body).then(function (outcome) {
         submit.disabled = false;
         if (!outcome.sent) {
@@ -2685,6 +2745,7 @@
         }
         forgetDraft(passage.address);
         stopEdit();
+        awaiting = { address: passage.address, yours: null, since: sentAt };
         openPanel("thread");
         text("thread-kept", outcome.said);
       });

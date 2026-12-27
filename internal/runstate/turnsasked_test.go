@@ -173,7 +173,7 @@ func TestAReadingOfTurnsInStepsReadsOnlyWhatWasAppendedAndAnswersAsTheWholeLog(t
 	if read := askTurns(t, kept, log, ""); read != appended {
 		t.Fatalf("the first request read %d bytes of the %d written", read, appended)
 	}
-	if open := turnsReadingOf(kept, log.path).open; !open.Asked || open.Reply == nil {
+	if open := turnsReadingOf(kept, log.path).open; !open.Asked {
 		t.Fatalf("the open turn is not kept: %+v", open)
 	}
 	appended = log.add(execution.EventRunCompleted, "")
@@ -229,8 +229,8 @@ func TestAReadingOfTurnsInStepsReadsOnlyWhatWasAppendedAndAnswersAsTheWholeLog(t
 		t.Fatalf("the log of %d bytes was read %d times over in all", info.Size(), reading.read)
 	}
 	// What is kept is what the thread is read from and nothing else: the
-	// lines of the events the reading answers, and no reply of a turn that
-	// held no page message.
+	// lines of the events the reading answers, and no reply to a message that
+	// is not the page's.
 	events, _, _ = kept.turnsAsked(log.path, "", log.id, "test page", fromTestPage)
 	var shown int64
 	for _, event := range events {
@@ -240,10 +240,15 @@ func TestAReadingOfTurnsInStepsReadsOnlyWhatWasAppendedAndAnswersAsTheWholeLog(t
 		}
 		shown += int64(len(encoded)) - 1
 	}
-	if reading.lineBytes != shown || reading.open.Reply != nil {
-		t.Fatalf("the reading keeps %d bytes and %+v open, where what it answers takes %d", reading.lineBytes, reading.open, shown)
+	if reading.lineBytes != shown {
+		t.Fatalf("the reading keeps %d bytes, where what it answers takes %d", reading.lineBytes, shown)
 	}
-	if reading.lineBytes >= info.Size()*3/4 {
+	for _, event := range events {
+		if strings.Contains(string(event.Payload), "reply x") || strings.Contains(string(event.Payload), "an ordinary message") {
+			t.Fatalf("the reading keeps a message that is not the page's, or a reply to one: %s", event.Payload)
+		}
+	}
+	if reading.lineBytes >= info.Size() {
 		t.Fatalf("the reading keeps %d of the log's %d bytes", reading.lineBytes, info.Size())
 	}
 }
@@ -274,7 +279,7 @@ func TestANewProcessTakesUpTheSavedReadingOfTurns(t *testing.T) {
 	if read := askTurns(t, restarted, log, saved); read != 0 {
 		t.Fatalf("the restarted process read %d bytes of a log the saved reading already holds", read)
 	}
-	if open := turnsReadingOf(restarted, log.path).open; !open.Asked || open.Reply == nil {
+	if open := turnsReadingOf(restarted, log.path).open; !open.Asked {
 		t.Fatalf("the open turn did not survive the restart: %+v", open)
 	}
 	appended := log.add(execution.EventRunCompleted, "")
@@ -296,4 +301,43 @@ func TestANewProcessTakesUpTheSavedReadingOfTurns(t *testing.T) {
 		replaced.turn(index + 1)
 	}
 	askTurns(t, newProcess(), replaced, saved)
+}
+
+// An answer to a page message is kept across every turn it takes, each reply
+// as it is recorded, and the next message that is not the page's is kept as
+// a mark with nothing of what it said, so a reader knows the answer ended.
+func TestAReadingOfTurnsKeepsEveryTurnOfAnAnswerAndMarksWhereItEnds(t *testing.T) {
+	log := newTurnsLog(t, t.TempDir(), "answer")
+	kept := newKeptReadings(time.Hour, 64<<20, time.Now, nil)
+	log.add(execution.EventOperatorMessage, "PAGE question")
+	log.add(execution.EventAgentMessage, "first part")
+	log.add(execution.EventRunCompleted, "")
+	log.add(execution.EventAgentMessage, "second part")
+	askTurns(t, kept, log, "")
+	log.add(execution.EventRunCompleted, "")
+	log.add(execution.EventAgentMessage, "third part")
+	log.add(execution.EventRunCompleted, "")
+	log.add(execution.EventOperatorMessage, "a pass's own message")
+	log.add(execution.EventAgentMessage, "not the page's")
+	log.add(execution.EventRunCompleted, "")
+	askTurns(t, kept, log, "")
+	events, _, err := kept.turnsAsked(log.path, "", log.id, "test page", fromTestPage)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, event := range events {
+		got = append(got, string(event.Type)+" "+string(event.Payload))
+	}
+	want := []string{
+		`operator.message {"text":"PAGE question"}`, `agent.message {"text":"first part"}`, "run.completed ",
+		`agent.message {"text":"second part"}`, "run.completed ", `agent.message {"text":"third part"}`, "run.completed ",
+		"operator.message ",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("the reading keeps\n%q\nwant\n%q", got, want)
+	}
+	if turnsReadingOf(kept, log.path).open.Asked {
+		t.Fatal("the answer ended at the pass's message, but the reading still keeps what follows")
+	}
 }

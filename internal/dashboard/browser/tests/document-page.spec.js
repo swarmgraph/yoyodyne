@@ -667,6 +667,58 @@ for (const size of sizes) {
       await expect(page.locator("#thread")).toHaveAttribute("data-for", "17-the-tree-page/1");
     });
 
+    test("an answer in three parts shows each part as it arrives, with a moving indicator from the moment of sending until her whole answer has ended", async ({ page }) => {
+      await openDocument(page, "documents-pass");
+      const thread = { messages: [], waiting: false };
+      await routeThread(page, thread);
+      // The ask is held until the test lets it go, so the indicator is seen
+      // before her conversation has the message.
+      let letGo;
+      const held = new Promise((resolve) => { letGo = resolve; });
+      await page.route("**/api/acts/ask", async (route) => {
+        await held;
+        thread.messages = [{ from: "you", kind: "question", revision: "16", at: "2026-12-27T21:18:30Z", text: "Why a caret?" }];
+        thread.waiting = true;
+        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ person: "mason", done: "sent your question to the Lead Product Manager's conversation; it decides nothing" }) });
+      });
+      await page.locator("p.passage", { hasText: "Every branch opens and closes" }).click();
+      await page.locator(".passage-actions").getByRole("button", { name: "Ask about this" }).click();
+      const indicator = page.locator("#thread-answering");
+      await expect(page.locator("#thread")).toHaveAttribute("data-state", "empty");
+      await expect(indicator).toBeHidden();
+
+      await page.locator("#thread-box").fill("Why a caret?");
+      await page.getByRole("button", { name: "Send", exact: true }).click();
+      await expect(indicator).toBeVisible();
+      await expect(indicator).toContainText("Sending your message to the Lead Product Manager");
+      const spinner = indicator.locator(".thread-spinner");
+      await expect(spinner).toBeVisible();
+      expect(await spinner.evaluate((element) => getComputedStyle(element).animationName)).toBe("thread-spin");
+
+      letGo();
+      await expect(page.locator("#thread-messages li")).toHaveCount(1);
+      await expect(indicator).toContainText("The Lead Product Manager is answering.");
+
+      // Three parts, with her reading the repository between them; each is
+      // shown as it arrives, in order, and the indicator stays on through the
+      // last, because her turn has not ended.
+      const parts = ["Let me read the tree page's design first.", "The design says the tree uses a caret.", "So a caret it is; nothing waits on you."];
+      for (const [index, words] of parts.entries()) {
+        thread.messages.push({ from: "lead-product-manager", kind: "reply", at: `2026-12-27T21:18:${34 + index * 8}Z`, text: words });
+        await expect(page.locator("#thread-messages li")).toHaveCount(index + 2, { timeout: 10000 });
+        await expect(page.locator("#thread-messages li").last()).toContainText(words);
+        await expect(indicator).toBeVisible();
+        await expect(page.locator("#thread-says")).toContainText("Her answer to your last message is still to come");
+      }
+      await expect(page.locator("#thread-messages li .thread-said")).toHaveText(["Why a caret?"].concat(parts));
+
+      // Her whole turn ends: the indicator goes, and the thread is no longer
+      // said to be waiting.
+      thread.waiting = false;
+      await expect(indicator).toBeHidden({ timeout: 10000 });
+      await expect(page.locator("#thread-says")).toHaveText("4 messages about this passage, from the Lead Product Manager's conversation, newest last.");
+    });
+
     test("the graph has a list form with the same links, a way to each neighbour, and a way back", async ({ page }) => {
       await openDocument(page, "documents-pass");
       await page.locator("p.passage", { hasText: "Every branch opens and closes" }).click();

@@ -660,7 +660,9 @@ found:
   opened and closed by keyboard; asking about highlighted words, by the
   button Tab reaches and by a right click, with the browser's own menu kept
   where nothing is highlighted or on a link, and a highlight over several
-  passages sent whole about the passage it starts in; Changes and Conflicts, opened and closed by
+  passages sent whole about the passage it starts in; an answer in three parts, each
+  shown as it arrives, with the indicator on from sending until the whole
+  answer has ended; Changes and Conflicts, opened and closed by
   keyboard, their kinds in words, and each entry opening its passage in place,
   selected and in view; the impact, outcome, delivery and verification panels,
   each opened and closed by keyboard beside the passage it quotes, every

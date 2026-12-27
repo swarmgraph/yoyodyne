@@ -4,17 +4,22 @@ package runstate
 // for nothing else.
 //
 // The thread beside a passage on a document's page is the owner's messages
-// from the page and the reply that ended each turn holding one. The Lead
-// Product Manager's log holds thousands of turns, and most of it is her
-// replies, so a reading of every reply would be nearly as large as the log
-// and soon past the size a reading may be kept at. This reading keeps only
-// what the thread shows, as rule 7 of the architect's decision record
-// kept-log-readings-are-bounded (docs/decisions) says: each message the
-// caller asks for, the end of each turn that held one with the last reply
-// before it, and, for the turn not yet ended, whether it held one and its
-// latest reply, so the next reading carries on from where this one stopped.
-// It is kept in memory and on disk under the same limits as a reading of
-// event types (eventsoftype.go, savedeventreadings.go).
+// from the page and everything the role said in answer to each. One message
+// is answered in one or more turns: the first is built around it, and each
+// later turn hands the role back what the turn before it asked for, such as a
+// reading of the repository or the tracker, with no new operator message. So
+// an answer is every reply after the page's message, in every turn, until the
+// next operator message. The Lead Product Manager's log holds thousands of
+// turns, and most of it is her replies, so a reading of every reply would be
+// nearly as large as the log and soon past the size a reading may be kept at.
+// This reading keeps only what the thread shows, as rule 7 of the architect's
+// decision record kept-log-readings-are-bounded (docs/decisions) says: each
+// message the caller asks for, the replies and the end or failure of each turn
+// that follows it, the payload-less mark of the next operator message, which
+// says that answer is over, and whether the latest operator message was one
+// it keeps, so the next reading carries on from where this one stopped. It is
+// kept in memory and on disk under the same limits as a reading of event
+// types (eventsoftype.go, savedeventreadings.go).
 
 import (
 	"bytes"
@@ -24,13 +29,11 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 )
 
-// openTurn is a turn whose end a reading of turns has not yet seen: whether
-// it held a message the reading keeps, and the latest reply in it, with the
-// bytes that reply took in the log.
+// openTurn is what a reading of turns carries from one reading to the next:
+// whether the latest operator message it read is one it keeps, so the replies
+// and turn ends after it are kept too.
 type openTurn struct {
-	Asked      bool
-	Reply      *execution.Event
-	ReplyBytes int64
+	Asked bool
 }
 
 // turnMarkers are the four types a reading of turns looks at, as the encoder
@@ -44,11 +47,10 @@ var turnMarkers = func() [][]byte {
 }()
 
 // TurnsAsked returns, in the order they were recorded, every operator message
-// of one conversation that asks accepts, and for each turn that held one, the
-// last agent message before the turn completed and its completion. A turn
-// that failed leaves no reply unless the role spoke again before the turn
-// completed, and a turn still open is there only as its accepted messages.
-// Beside them are the lines of those four types that would not decode. A
+// of one conversation that asks accepts, and after each one every agent
+// message, turn completion and turn failure up to the next operator message,
+// which is there too, without its payload, to say the answer ended. Beside
+// them are the lines of those four types that would not decode. A
 // conversation with no event log has none.
 //
 // The reading is kept under its name, within the limits a reading of event
@@ -102,21 +104,26 @@ func scanTurnsAsked(file io.Reader, at logCursor, wholeLinesOnly bool, streamID 
 				kept = append(kept, event)
 				lineBytes += int64(len(line))
 				open.Asked = true
+				return nil
 			}
-		case execution.EventAgentMessage:
-			open.Reply, open.ReplyBytes = &event, int64(len(line))
-		case execution.EventRunFailed:
-			open.Reply, open.ReplyBytes = nil, 0
-		case execution.EventRunCompleted:
 			if open.Asked {
-				if open.Reply != nil {
-					kept = append(kept, *open.Reply)
-					lineBytes += open.ReplyBytes
+				// The answer to the kept message ends here. What this message
+				// said is not the thread's, so only its mark is kept.
+				ended := event
+				ended.Payload = nil
+				encoded, err := encodeEvent(ended)
+				if err != nil {
+					return err
 				}
+				kept = append(kept, ended)
+				lineBytes += int64(len(encoded)) - 1
+			}
+			open.Asked = false
+		case execution.EventAgentMessage, execution.EventRunFailed, execution.EventRunCompleted:
+			if open.Asked {
 				kept = append(kept, event)
 				lineBytes += int64(len(line))
 			}
-			open = openTurn{}
 		}
 		return nil
 	})

@@ -2330,6 +2330,35 @@ span.tree-caret {
   margin: 0.2rem 0;
 }
 
+/* Under the thread while the Lead Product Manager is answering: a turning
+   ring beside words that say so, so the words carry it where motion is
+   turned off. */
+.thread-answering {
+  margin: 0.3rem 0 0.5rem;
+}
+
+.thread-spinner {
+  display: inline-block;
+  width: 0.85rem;
+  height: 0.85rem;
+  margin-right: 0.5rem;
+  vertical-align: -0.1rem;
+  border: 2px solid var(--rule);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: thread-spin 0.9s linear infinite;
+}
+
+@keyframes thread-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .thread-spinner {
+    animation: none;
+  }
+}
+
 /* Drafts kept in this browser whose document has moved on, listed above the
    text with a way to each. */
 .reading-drafts {
