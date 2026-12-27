@@ -34,11 +34,13 @@
 // which is its heading and its place under it and is used only in links. The
 // passage last read is kept in this browser and returned to.
 //
-// Three areas are not made from real records yet: the thread beside a
-// passage, editing in place, and what a passage connects to. They are drawn
-// from the example file document-examples.js and from nothing else, each under
-// the heading "Example, not from your records", and what is done in them is
-// kept in this browser only and sends nothing (section 8).
+// Five areas are not made from real records yet: the thread beside a
+// passage, editing in place, what a passage connects to, and the Changes and
+// Conflicts views opened from the buttons above the text, each of whose
+// entries opens a passage of this document in place. They are drawn from the
+// example file document-examples.js and from nothing else, each under the
+// heading "Example, not from your records", and what is done in them is kept
+// in this browser only and sends nothing (section 8).
 //
 // The token is the main page's, held under the same local storage key on the
 // same origin, so a tab this page opens in already has it. The same rules
@@ -998,23 +1000,53 @@
   var panelFor = null;
   var editing = null;
 
-  // openPanel shows the thread or the graph beside the selected passage on a
-  // wide window, and in place of the text on a narrow one, with the passage
-  // quoted at its top either way.
-  function openPanel(kind) {
+  var panelHeadings = {
+    thread: "Ask the Lead Product Manager about this passage",
+    graph: "What this passage connects to",
+    changes: "Changes since you last looked",
+    conflicts: "Conflicts, and passages not checked"
+  };
+  // opener is the button that opened Changes or Conflicts, which gets the
+  // focus back where no passage was selected when it opened.
+  var opener = null;
+
+  // openPanel shows one area beside the text on a wide window, and in place
+  // of the text on a narrow one. The thread and the graph are opened from the
+  // selected passage; Changes and Conflicts from the buttons above the text,
+  // with the selected passage, where there is one, quoted at the top of the
+  // panel and given the focus back on closing.
+  function openPanel(kind, from) {
     panelFor = selected;
+    opener = from || null;
     side.hidden = false;
     reader.setAttribute("data-panel", "open");
-    document.getElementById("thread").hidden = kind !== "thread";
-    document.getElementById("graph").hidden = kind !== "graph";
-    text("side-heading", kind === "thread" ? "Ask the Lead Product Manager about this passage" : "What this passage connects to");
-    text("side-quote", panelFor.text);
+    Object.keys(panelHeadings).forEach(function (area) {
+      document.getElementById(area).hidden = area !== kind;
+    });
+    text("side-heading", panelHeadings[kind]);
+    text("side-close", panelFor ? "Close, and go back to the passage" : "Close, and go back to the text");
+    text("side-quote", panelFor ? panelFor.text : "");
+    document.getElementById("side-quote").hidden = !panelFor;
     text("thread-kept", "");
+    text("changes-kept", "");
+    text("conflicts-kept", "");
+    // The panel opens at its top, with the quoted passage in view, however
+    // far it was scrolled when it last closed.
+    side.scrollTop = 0;
     if (kind === "thread") {
       drawThread();
-    } else {
+    } else if (kind === "graph") {
       centre = "start";
       drawGraph();
+    } else if (kind === "changes") {
+      drawChanges();
+    } else {
+      drawConflicts();
+    }
+    if (!panelFor) {
+      side.scrollIntoView({ block: "start" });
+      document.getElementById("side-close").focus({ preventScroll: true });
+      return;
     }
     if (window.innerWidth < 900) {
       side.scrollIntoView({ block: "start" });
@@ -1029,18 +1061,190 @@
   }
 
   // closePanel puts the text back, with the passage the panel was opened from
-  // in view and focused.
+  // in view and focused, or the button that opened it where there was none.
   function closePanel() {
     if (side.hidden) {
       return;
     }
     side.hidden = true;
     reader.setAttribute("data-panel", "closed");
-    if (panelFor) {
-      var back = editing && editing.passage === panelFor ? editing.box : panelFor.element;
+    var back = panelFor ? (editing && editing.passage === panelFor ? editing.box : panelFor.element) : opener;
+    if (back) {
       back.scrollIntoView({ block: "center" });
       back.focus({ preventScroll: true });
     }
+  }
+
+  // ---- Changes and Conflicts, from the example file -------------------------
+
+  var openChanges = document.getElementById("open-changes");
+  var openConflicts = document.getElementById("open-conflicts");
+  openChanges.addEventListener("click", function () { openPanel("changes", openChanges); });
+  openConflicts.addEventListener("click", function () { openPanel("conflicts", openConflicts); });
+
+  // placed is the passage an example entry opens: the one at its place in
+  // reading order, counted round again in a document with fewer passages.
+  function placed(place) {
+    if (passages.length === 0) {
+      return null;
+    }
+    return passages[(Math.max(1, place) - 1) % passages.length];
+  }
+
+  // openPassage closes the panel and opens the entry's passage where it
+  // stands in the text: selected, in view, and focused.
+  function openPassage(place, keptNote) {
+    var passage = placed(place);
+    if (!passage) {
+      text(keptNote, "This document's passages cannot be opened, because its formatted view is not available.");
+      return;
+    }
+    side.hidden = true;
+    reader.setAttribute("data-panel", "closed");
+    if (formattedView.hidden) {
+      setView("formatted", true);
+    }
+    select(passage, true);
+    passageNote.textContent = "Opened " + passage.name + " from the example " +
+      (keptNote === "changes-kept" ? "Changes" : "Conflicts") + " list; nothing was sent or recorded.";
+    passage.element.scrollIntoView({ block: "center" });
+    passage.element.focus({ preventScroll: true });
+  }
+
+  // opening is the button, under an entry, that opens its passage, named in
+  // words by what it does and the passage's name.
+  function opening(words, place, keptNote) {
+    var passage = placed(place);
+    var button = document.createElement("button");
+    button.type = "button";
+    button.className = "view-open";
+    button.textContent = words + (passage ? passage.name : "a passage of this document");
+    button.addEventListener("click", function () { openPassage(place, keptNote); });
+    return button;
+  }
+
+  function paragraph(className, words) {
+    var p = document.createElement("p");
+    p.className = className;
+    p.textContent = words;
+    return p;
+  }
+
+  function listOf(title, lines, prefix) {
+    var box = document.createDocumentFragment();
+    var heading = document.createElement("h5");
+    heading.className = "view-subheading";
+    heading.textContent = title;
+    box.appendChild(heading);
+    var list = document.createElement("ul");
+    lines.forEach(function (line) {
+      var item = document.createElement("li");
+      item.textContent = (prefix || "") + line;
+      list.appendChild(item);
+    });
+    box.appendChild(list);
+    return box;
+  }
+
+  // lastLooked is when the owner last looked, as this browser keeps it, or
+  // the example's own time until it keeps one.
+  function lastLooked() {
+    return stored("changes-last-looked") || ((examples.changes || {}).lastLooked || "");
+  }
+
+  // drawChanges lists what changed since the owner last looked, newest
+  // first, each with its words before and after and what it set in motion,
+  // and the earlier ones folded under them.
+  function drawChanges() {
+    var since = lastLooked();
+    var entries = (examples.changes || {}).entries || [];
+    var fresh = entries.filter(function (change) { return Date.parse(change.at) > Date.parse(since); });
+    var earlier = entries.filter(function (change) { return Date.parse(change.at) <= Date.parse(since); });
+    text("changes-since", "You last looked at " + pageWords.moment(since) + ", as this browser keeps it: " +
+      (fresh.length === 0 ? "nothing has changed since then." : plural(fresh.length, "change") + " since then."));
+    function draw(listID, list, isNew) {
+      var into = document.getElementById(listID);
+      clear(into);
+      list.forEach(function (change) {
+        var item = document.createElement("li");
+        item.className = "view-entry";
+        item.appendChild(paragraph("view-when", (isNew ? "New since you last looked: " : "Seen before: ") + pageWords.moment(change.at)));
+        item.appendChild(paragraph("view-title", change.summary));
+        item.appendChild(paragraph("view-line", "Before: " + change.before));
+        item.appendChild(paragraph("view-line", "After: " + change.after));
+        item.appendChild(listOf("What it set in motion", change.setInMotion || []));
+        item.appendChild(opening("Open the passage it changed: ", change.place, "changes-kept"));
+        into.appendChild(item);
+      });
+    }
+    draw("changes-new", fresh, true);
+    draw("changes-earlier", earlier, false);
+    text("changes-seen", fresh.length > 0 ? "Mark these as seen" : "Show the example changes again");
+    document.getElementById("changes-earlier-box").hidden = earlier.length === 0;
+    text("changes-earlier-summary", "Earlier changes, already seen: " + earlier.length);
+  }
+
+  // Marking the changes as seen, or showing them again, is kept in this
+  // browser only, and the view says so beside the button.
+  document.getElementById("changes-seen").addEventListener("click", function () {
+    var entries = (examples.changes || {}).entries || [];
+    var anyNew = entries.some(function (change) { return Date.parse(change.at) > Date.parse(lastLooked()); });
+    keep("changes-last-looked", anyNew ? new Date().toISOString() : "");
+    drawChanges();
+    text("changes-kept", examples.kept);
+  });
+
+  var conflictKinds = [
+    ["breaks", "Agreed passages the product breaks", "An agreed passage the product breaks"],
+    ["disagree", "Documents that disagree", "Two documents disagree"],
+    ["older", "Work based on an older revision", "Work based on an older revision"]
+  ];
+
+  // drawConflicts lists the three kinds of conflict apart, each with its
+  // evidence, what is not known yet, and who moves it next, and then the
+  // passages nothing has checked, on their own.
+  function drawConflicts() {
+    var all = examples.conflicts || {};
+    var into = document.getElementById("conflicts-groups");
+    clear(into);
+    conflictKinds.forEach(function (kind) {
+      var entries = all[kind[0]] || [];
+      var heading = document.createElement("h4");
+      heading.textContent = kind[1] + ": " + entries.length;
+      into.appendChild(heading);
+      var list = document.createElement("ol");
+      list.className = "view-entries";
+      entries.forEach(function (conflict) {
+        var item = document.createElement("li");
+        item.className = "view-entry";
+        item.appendChild(paragraph("view-when", "Conflict: " + kind[2]));
+        item.appendChild(paragraph("view-title", conflict.title));
+        if (conflict.against) {
+          item.appendChild(paragraph("view-line", "Against, in another document: " + conflict.against));
+        }
+        item.appendChild(listOf("Evidence", conflict.evidence || []));
+        item.appendChild(listOf("Not known yet", conflict.unknown || [], "Not known: "));
+        item.appendChild(paragraph("view-line", "Who moves it next: " + conflict.next));
+        item.appendChild(opening("Open the passage: ", conflict.place, "conflicts-kept"));
+        list.appendChild(item);
+      });
+      into.appendChild(list);
+    });
+    var unchecked = all.unchecked || [];
+    var apart = document.createElement("h4");
+    apart.textContent = "Passages not checked, listed on their own: " + unchecked.length;
+    into.appendChild(apart);
+    var list = document.createElement("ol");
+    list.className = "view-entries";
+    unchecked.forEach(function (entry) {
+      var item = document.createElement("li");
+      item.className = "view-entry";
+      item.appendChild(paragraph("view-when", "Not checked"));
+      item.appendChild(paragraph("view-line", entry.why));
+      item.appendChild(opening("Open the passage: ", entry.place, "conflicts-kept"));
+      list.appendChild(item);
+    });
+    into.appendChild(list);
   }
 
   document.getElementById("side-close").addEventListener("click", closePanel);

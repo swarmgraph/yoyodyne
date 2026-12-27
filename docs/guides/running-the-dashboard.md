@@ -551,9 +551,11 @@ passage: Tab reaches each, and a click or Enter selects one and shows its
 actions, Ask about this, Suggest an edit, What it connects to, and Copy link. A
 passage under a goals document's Goals, a part's Rules that must hold or a
 design's Decision, among others, is marked Agreed. Coming back returns you to
-the passage last read. The thread, the editor and the graph are drawn from
-invented examples headed *Example, not from your records*, and what you do in
-them stays in this browser ([the
+the passage last read. Two buttons above the text open Changes, what changed
+since you last looked, and Conflicts, with passages not checked apart; each
+entry opens its passage in place. These, the thread, the editor and the graph
+are drawn from invented examples headed *Example, not from your records*, and
+what you do in them stays in this browser ([the
 design](../designs/document-tree-as-the-specification.md#7-the-document-page)).
 
 The formatting is done in your browser by the Markdown library

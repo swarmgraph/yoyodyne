@@ -2285,6 +2285,52 @@ span.tree-caret {
   padding-left: 1.1rem;
 }
 
+/* Changes and Conflicts: the two buttons above the text that open them, and
+   their entries, one to a rule, each saying its kind in words. */
+.document-views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.5rem 0;
+  font-size: 1rem;
+}
+
+.view-entries {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 0.75rem;
+}
+
+.view-entry {
+  border-top: 1px solid var(--rule);
+  padding: 0.4rem 0;
+}
+
+.view-when {
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.view-title {
+  font-weight: 600;
+}
+
+.view-line,
+.view-entry ul {
+  margin: 0.2rem 0;
+}
+
+.view-subheading {
+  font-size: 0.9rem;
+  margin: 0.4rem 0 0.1rem;
+}
+
+.view-open {
+  text-align: left;
+  margin-top: 0.3rem;
+}
+
 @media (max-width: 899px) {
   .reader,
   .reader[data-panel="open"] {
