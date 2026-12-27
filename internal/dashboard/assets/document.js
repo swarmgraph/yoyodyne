@@ -586,13 +586,6 @@
     treeBox.open = true;
   }
 
-  // unsettledAt is how much is unsettled at one tree line: a document due a
-  // review or an update counts one, and so does each problem with its place.
-  function unsettledAt(line, documents) {
-    var standing = standingOf(documents, line.id);
-    return (standing && standing.state !== "current" ? 1 : 0) + (line.problems || []).length;
-  }
-
   function caretSays(caret, line) {
     caret.setAttribute("aria-expanded", String(!!opened[line.id]));
     caret.setAttribute("aria-label", (opened[line.id] ? "Close " : "Open ") + (line.title || line.id));
@@ -602,7 +595,9 @@
   // drawTree draws the tree folding: the overview at the top, each document
   // under its parent, the branches leading to this document open, and a last
   // branch for documents not placed yet; each line says how much is
-  // unsettled at it and below, and the problems with its place.
+  // unsettled at it and below, as the read model counted it
+  // (unsettled_below), and the problems with its place. The page counts
+  // nothing itself (docs/designs/documents-pass-what-is-shown.md).
   function drawTree(documents) {
     lines = documents.tree || [];
     clear(treeList);
@@ -628,17 +623,6 @@
     for (var at = byID[id]; at && at.parent && byID[at.parent]; at = byID[at.parent]) {
       opened[at.parent] = true;
     }
-    var below = {};
-    function count(line) {
-      if (below[line.id] === undefined) {
-        below[line.id] = unsettledAt(line, documents);
-        (children[line.id] || []).forEach(function (child) {
-          below[line.id] += count(child);
-        });
-      }
-      return below[line.id];
-    }
-    lines.forEach(count);
     function branch(line, into) {
       var item = document.createElement("li");
       item.className = "tree-entry";
@@ -669,7 +653,7 @@
       var words = document.createElement("span");
       words.className = "tree-unsettled";
       words.textContent = (line.id === id ? " (you are reading this); " : " ") +
-        (below[line.id] === 0 ? "nothing unsettled here or below" : below[line.id] + " unsettled here and below");
+        (line.unsettled_below ? line.unsettled_below + " unsettled here and below" : "nothing unsettled here or below");
       head.appendChild(words);
       item.appendChild(head);
       (line.problems || []).forEach(function (problem) {

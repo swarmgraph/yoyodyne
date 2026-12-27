@@ -261,6 +261,11 @@ func TestThePageForOneDocumentLoadsNothingFromAnywhereElse(t *testing.T) {
 	if strings.Contains(script, "api/acts") || strings.Contains(script, "sendBeacon") {
 		t.Fatal("document.js reaches for an act address; nothing on the page for one document acts yet")
 	}
+	// The tree's counts are the read model's; the page shows them and counts
+	// nothing (docs/designs/documents-pass-what-is-shown.md).
+	if !strings.Contains(script, "line.unsettled_below") || strings.Contains(script, "unsettledAt") {
+		t.Fatal("document.js does not show the read model's count of what is unsettled under each branch")
+	}
 	_, examples := w.get("/assets/document-examples.js", nil)
 	if !strings.Contains(examples, "Example, not from your records") {
 		t.Fatalf("the example file is not served with the page:\n%s", examples)

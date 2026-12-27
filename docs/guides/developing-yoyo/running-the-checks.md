@@ -526,7 +526,8 @@ The render tests above run the page's script against an imitation of a
 browser, so they never load the stylesheet or lay the page out. The browser
 tests under `internal/dashboard/browser` open the real page in Chromium, with
 no window, at two sizes: a desktop window 1440 by 900 pixels and a phone window
-390 by 844 pixels with a touch screen.
+390 by 844 pixels with a touch screen. One file, `tests/document-page.spec.js`,
+sets its own two sizes instead, as below.
 [The design](../../designs/dashboard-design.md#browser-tests) says what they check and why.
 
 They use Playwright Test, pinned at exactly 1.56.1 in that folder's own
@@ -588,7 +589,7 @@ Two more samples are the quiet page with the standing's epics replaced: `epics`,
 in epic mode with the open epics of `epics-cards.json`, and `goal`, in goal
 mode.
 
-Besides the readiness test, six checks run. The first four run in both
+Besides the readiness test, seven checks run. The first four run in both
 windows, each as one test for each list or section so a failure names what it
 found:
 
@@ -622,6 +623,12 @@ found:
   with headings, lists, a table, code and links drawn; that HTML in the text
   is shown as text and never run; where each kind of link leads; and that the
   switch changes to Raw, keeps `?view=raw` across a reload, and changes back.
+  Where it does not, it checks that the page shows Raw and says the formatted
+  view is not available. These run in both windows, except the test that clicks a
+  name with Ctrl or Cmd held and follows the new tab: it runs only in the desktop
+  window, and only in `make dashboard-browser`. In the one-process run it is
+  skipped, because Chromium as one process closes when a second page opens,
+  so it is counted as skipped there and not as run.
 - `tests/epics.spec.js`: on the `epics` sample, in both windows, the Open
   epics cards: an epic with work running shows its bar, its counts and the
   members running now by title; an epic with everything done is a short card
@@ -633,12 +640,23 @@ found:
   The last test checks the layout: cards side by side, at most three to a row
   and each about 45 to 75 characters wide, in the desktop window, and one
   column in the phone window.
-  Where it does not, it checks that the page shows Raw and says the formatted
-  view is not available. These run in both windows, except the test that clicks a
-  name with Ctrl or Cmd held and follows the new tab: it runs only in the desktop
-  window, and only in `make dashboard-browser`. In the one-process run it is
-  skipped, because Chromium as one process closes when a second page opens,
-  so it is counted as skipped there and not as run.
+- `tests/document-page.spec.js`: on the `documents` sample, the page for one
+  document read as the product's specification, against section 7 and the two
+  rules of section 8 of
+  [the owner document page design](../../designs/document-tree-as-the-specification.md).
+  Every test runs twice, at 1366 by 850 and at 390 by 844 pixels, the sizes
+  the design names; the desktop project runs both, and the phone project skips
+  the file, since it would only repeat them. It opens the sample's design and
+  `sample-goals`, a goals document kept under `testdata/fixtures/documents` for
+  its agreed Goals section. It checks the text's size, line height, measure and
+  contrast and its three heading sizes; the Agreed mark; that only the selected
+  passage shows actions and no passage is named by its address, with Tab and
+  Enter selecting; the folding tree with the read model's counts of what is
+  unsettled and each problem with who fixes it; the stage and the check against
+  the code in words; search; a copied link and the return to the passage last
+  read; the thread, the graph with its list form, and editing in place, each
+  opened and closed by keyboard; that every area drawn from the example file
+  carries its heading; and that an action there sends no request.
 
 `lists.js` says how each test finds a list (the part of the page it sits in,
 its heading, and its rows) and how many entries the long sample gives it, so a

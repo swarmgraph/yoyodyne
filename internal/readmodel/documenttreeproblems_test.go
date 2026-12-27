@@ -59,3 +59,32 @@ func TestTheTreeSaysItsProblemsAndWhoFixesEach(t *testing.T) {
 		t.Fatalf("the overview's page carries %#v, %v", page.Problems, err)
 	}
 }
+
+// How much is unsettled at each document and below it is worked out here, not
+// on the page: a document due a review or an update counts one, each of its
+// tree problems counts one, and a branch adds up everything under it. A
+// document hung from the branch of documents not placed yet counts only what
+// is under it, and a current document with no problem counts nothing.
+func TestTheTreeCountsWhatIsUnsettledUnderEachBranch(t *testing.T) {
+	t.Parallel()
+
+	tree := []TreeDocument{
+		{ID: "overview", Kind: "overview"},
+		{ID: "queue", Parent: "overview", Problems: []TreeProblem{{Says: "a"}}},
+		{ID: "order", Parent: "queue"},
+		{ID: "lease", Parent: "queue", Problems: []TreeProblem{{Says: "b"}, {Says: "c"}}},
+		{ID: "quiet", Parent: "overview"},
+		{ID: "loose"},
+		{ID: "under-loose", Parent: "loose"},
+	}
+	due := map[string]bool{"queue": true, "order": true, "under-loose": true}
+	countUnsettledBelow(tree, "overview", due)
+	got := map[string]int{}
+	for _, line := range tree {
+		got[line.ID] = line.UnsettledBelow
+	}
+	want := map[string]int{"overview": 5, "queue": 5, "order": 1, "lease": 2, "quiet": 0, "loose": 1, "under-loose": 1}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("unsettled below = %v, want %v", got, want)
+	}
+}

@@ -51,6 +51,11 @@ type TreeDocument struct {
 	// Problems are what is wrong with where this document sits in the tree,
 	// each in words with who fixes it (treeProblems); empty for most.
 	Problems []TreeProblem `json:"problems,omitempty"`
+	// UnsettledBelow is how much is unsettled at this document and below it in
+	// the tree, as the page for one document shows on each branch
+	// (countUnsettledBelow): a document due a review or an update counts one,
+	// and so does each of its problems.
+	UnsettledBelow int `json:"unsettled_below"`
 }
 
 // TreeProblem is one thing wrong with where a document sits in the tree, as
