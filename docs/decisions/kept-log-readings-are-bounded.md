@@ -7,22 +7,25 @@ supports:
 covers:
     - internal/runstate/eventsoftype.go
     - internal/runstate/savedeventreadings.go
-checked_at: 31813bd116807dcc7f607650eb7ed0066f5a6b18
-built: partly built
+    - internal/runstate/turnsasked.go
+    - internal/runstate/turnsasked_test.go
+    - internal/readmodel/passagethread.go
+checked_at: bf7268b59bac4116e8d818fadc7e18b55e4a05cb
+built: built
 parent: dashboard
 status: active
-revision: 3
+revision: 4
 changed:
     action: amended
     by: architect
-    at: 2026-12-27T19:09:08.955361Z
-    reason: 'The developer''s warning on the asking and editing piece of the owner document page (yoyodyne-5hiji.3): the passage thread loads the Lead Product Manager''s whole log on every request and every 15 seconds while a reply is pending. Adds rule 7, putting the thread''s reading under the same limits through a saved reading of only what the thread shows, records the rejected alternative, and marks the record partly built until the follow-up lands. Checked against main at 31813bd1 and the piece''s branch at c5cbeb5f.'
+    at: 2026-12-27T21:25:27.428489Z
+    reason: 'Carries the approved change amendment-c5354b55 and answers the reviewer''s note on the passage thread work (yoyodyne-l52x3): that work builds rule 7 in internal/runstate/turnsasked.go, so the rule is recorded as built, its code and tests are covered, and the record is marked built. Held until that item closes, because on main at 8398533d the code is not yet present.'
 approved:
     policy: approvals.designs
-    revision: 3
+    revision: 4
     by: harness
-    at: 2026-12-27T19:09:08.955361Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7356, for document-7356.1 under the automatic approval policy
+    at: 2026-12-27T21:25:27.428489Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7359, for document-7359.1 under the automatic approval policy
 ---
 # Saved readings of conversation logs are limited by age and size in every process
 
@@ -46,9 +49,9 @@ The fix lands as it is: a dashboard that spins a whole core and shows a picture 
 4. A dropped reading is read again the next time it is asked for: from the copy kept on disk where one still matches the log, as rule 6 says, and otherwise from the start of its log. The answer is the same as if it had been saved; only the time taken differs.
 5. When a process drops readings to keep under the size limit, it writes one line to its own log saying how much is saved and how many readings were dropped, at most once an hour, so a limit that is too small for the product is visible.
 6. A reading is also kept on disk, in the product's `kept-readings/conversations` folder beside its other kept summaries, so a new process reads only what was added to the log since some process last kept it. A copy is used only where the log still begins with the bytes it was read from; a copy that is missing, unreadable, from another version, or no longer matching is ignored and replaced, which costs a longer read and never a different answer. A copy is written again only once at least 1 MiB more of the log has been read, and a copy over 64 MiB is not kept, so the next process reads that log from its start. These limits are in `internal/runstate/savedeventreadings.go`.
-7. The thread beside a passage on a document's page (`readmodel.ReadPassageThread`) reads the Lead Product Manager's conversation logs through a saved reading under rules 1 to 6, never by loading each log whole. The page asks again every 15 seconds while a reply is pending, and her log holds thousands of turns, so a whole read on every request grows with her history and not with the thread. Its saved reading keeps only what the thread shows: each message sent from the page, the end or failure of each turn, and the last reply before the end of a turn that held a message from the page. While a turn is still open it also keeps that turn's latest reply and whether the turn held a page message, so the next read carries on from where the last one stopped and gives the same thread as reading the log whole. It counts toward the same memory limit and is kept on disk the same way. Asking `EventsOfType` for the four kinds of event the thread reads was rejected: her replies are most of her log, so that reading would be nearly as large as the log and soon past the 64 MiB a reading may be saved at, which would bring the whole read back on every request. Decided on December 27, 2026, from the developer's warning on the piece that makes asking and editing real on the owner document page (yoyodyne-5hiji.3); that piece lands loading each log whole, and a follow-up under the same work changes it, expected at about 250 changed lines with its tests.
+7. The thread beside a passage on a document's page (`readmodel.ReadPassageThread`) reads the Lead Product Manager's conversation logs through a saved reading under rules 1 to 6, never by loading each log whole. The page asks again every 15 seconds while a reply is pending, and her log holds thousands of turns, so a whole read on every request grows with her history and not with the thread. Its saved reading keeps only what the thread shows: each message sent from the page, the end or failure of each turn, and the last reply before the end of a turn that held a message from the page. While a turn is still open it also keeps that turn's latest reply and whether the turn held a page message, so the next read carries on from where the last one stopped and gives the same thread as reading the log whole. It counts toward the same memory limit and is kept on disk the same way. Asking `EventsOfType` for the four kinds of event the thread reads was rejected: her replies are most of her log, so that reading would be nearly as large as the log and soon past the 64 MiB a reading may be saved at, which would bring the whole read back on every request. Decided on December 27, 2026, from the developer's warning on the piece that makes asking and editing real on the owner document page (yoyodyne-5hiji.3). That piece landed loading each log whole; the follow-up for the thread's reading (yoyodyne-l52x3) built this rule as `ConversationStore.TurnsAsked` in `internal/runstate/turnsasked.go`.
 
-Rules 1 to 6 are built, and a review of a change to this code checks against them. Rules 1 to 5 were the follow-up's (yoyodyne-gl9ap); rule 6 came with the change that made `yoyo status --json` meet its ten seconds (yoyodyne-wy1zt). Rule 7 is not built yet; its tests are those under How it is checked, run against the thread: the thread read in steps, with turns that end between steps, equals the thread read from the whole log, and a reply pending across a step is shown once its turn ends.
+All seven rules are built, and a review of a change to this code checks against them. Rules 1 to 5 were the follow-up's (yoyodyne-gl9ap); rule 6 came with the change that made `yoyo status --json` meet its ten seconds (yoyodyne-wy1zt); rule 7 came with the follow-up for the thread's reading (yoyodyne-l52x3). Rule 7's tests are in `internal/runstate/turnsasked_test.go`: the thread read in steps, with turns that end between steps, equals the thread read from the whole log, and a reply pending across a step is shown once its turn ends.
 
 The limits are held in code, as [limits held in code](limits-held-in-code.md) records, and are changed by a revision of this record, not by configuration. The memory limits in rules 1 to 3 hold for each process; the copies on disk are limited one by one, by rule 6, and not in total.
 
