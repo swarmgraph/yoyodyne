@@ -6,7 +6,7 @@
 <title>{{.Product}} — a design document — yoyo dashboard</title>
 <link rel="stylesheet" href="../assets/dashboard.css">
 </head>
-<body>
+<body class="document-page">
 <header>
   <div class="brand">
     <span class="mark" aria-hidden="true">yoyo</span>
@@ -35,29 +35,80 @@
     <p id="remedy" class="remedy"></p>
   </section>
   <div class="state state-ready">
-    <section id="document" class="panel" aria-labelledby="document-heading">
-      <div class="panel-head">
+    <div id="reader" class="reader" data-panel="closed">
+      <details id="tree-box" class="reader-tree">
+        <summary>The document tree, and search</summary>
+        <form id="search" class="reader-search" role="search">
+          <label for="search-words">Search titles in the tree, and this document's text</label>
+          <input id="search-words" type="search" autocomplete="off">
+        </form>
+        <div id="search-results" aria-live="polite"></div>
+        <p id="tree-note" class="note"></p>
+        <ul id="tree" class="reader-tree-list"></ul>
+      </details>
+      <article id="document" class="reading" aria-labelledby="document-heading">
         <h2 id="document-heading"></h2>
-        <p id="document-where" class="panel-note"></p>
-        <p id="document-parent" class="panel-note"></p>
-      </div>
-      <h3>Header</h3>
-      <pre id="document-header" class="document-source"></pre>
-      <div class="document-view-head">
-        <h3 id="document-text-heading">Text, as it is written</h3>
-        <div class="document-view-switch" role="group" aria-label="How the text is shown">
-          <button type="button" id="view-formatted" aria-pressed="false">Formatted</button>
-          <button type="button" id="view-raw" aria-pressed="true">Raw</button>
+        <p id="document-parent" class="reading-note"></p>
+        <p id="document-stage" class="reading-note"></p>
+        <p id="document-check" class="reading-note"></p>
+        <p id="document-unsettled" class="reading-note"></p>
+        <ul id="document-problems" class="reading-problems"></ul>
+        <p id="document-returned" class="reading-returned" hidden><span id="document-returned-words"></span> <button type="button" id="document-top">Back to the top</button></p>
+        <details class="reading-details">
+          <summary>Technical details: where the text was read, and its header</summary>
+          <p id="document-where" class="reading-note"></p>
+          <pre id="document-header" class="document-source"></pre>
+        </details>
+        <div class="document-view-head">
+          <h3 id="document-text-heading">Text, as it is written</h3>
+          <div class="document-view-switch" role="group" aria-label="How the text is shown">
+            <button type="button" id="view-formatted" aria-pressed="false">Formatted</button>
+            <button type="button" id="view-raw" aria-pressed="true">Raw</button>
+          </div>
         </div>
-      </div>
-      <p id="document-view-note" class="note" hidden></p>
-      <div id="document-formatted" class="document-formatted" hidden></div>
-      <pre id="document-text" class="document-source"></pre>
-    </section>
+        <p id="document-view-note" class="note" hidden></p>
+        <p id="passage-note" class="note" role="status"></p>
+        <div id="document-formatted" class="document-formatted" hidden></div>
+        <pre id="document-text" class="document-source"></pre>
+      </article>
+      <aside id="side" class="reader-side" aria-labelledby="side-heading" hidden>
+        <div class="side-head">
+          <h2 id="side-heading"></h2>
+          <button type="button" id="side-close">Close, and go back to the passage</button>
+        </div>
+        <blockquote id="side-quote" class="side-quote"></blockquote>
+        <section id="thread" class="example-area" data-example="thread" hidden>
+          <h3 class="example-heading">Example, not from your records</h3>
+          <ol id="thread-messages" class="thread-messages"></ol>
+          <details class="thread-receives">
+            <summary>What the Lead Product Manager would receive</summary>
+            <pre id="thread-receives"></pre>
+          </details>
+          <form id="thread-form" class="thread-form">
+            <label for="thread-box">Your message</label>
+            <textarea id="thread-box" rows="3"></textarea>
+            <button type="submit">Send</button>
+            <p id="thread-kept" class="note" role="status"></p>
+          </form>
+        </section>
+        <section id="graph" class="example-area" data-example="graph" hidden>
+          <h3 class="example-heading">Example, not from your records</h3>
+          <p id="graph-centre" class="graph-centre"></p>
+          <label for="graph-filter">Show</label>
+          <select id="graph-filter"><option value="">every kind of link</option></select>
+          <div id="graph-drawing" class="graph-drawing" aria-hidden="true"></div>
+          <h4>The same links, as a list</h4>
+          <ul id="graph-list" class="graph-list"></ul>
+          <button type="button" id="graph-start" hidden>Back to the passage it started from</button>
+        </section>
+      </aside>
+    </div>
   </div>
 </main>
 {{if .MarkdownLibrary}}<script src="../assets/markdown-it.min.js"></script>
 {{end}}<script src="../assets/page-address.js"></script>
+<script src="../assets/page-words.js"></script>
+<script src="../assets/document-examples.js"></script>
 <script src="../assets/machine-bar.js" data-build="{{.Build}}"></script>
 <script src="../assets/document.js"></script>
 </body>

@@ -249,10 +249,34 @@ func TestThePageForOneDocumentLoadsNothingFromAnywhereElse(t *testing.T) {
 			t.Fatalf("document.js carries %q", forbidden)
 		}
 	}
+	// It reads the one document and the tree it sits in, from this origin,
+	// and nothing else: no act address, since the areas drawn from the example
+	// file send nothing (docs/designs/document-tree-as-the-specification.md,
+	// section 8).
 	for _, fetched := range regexp.MustCompile(`fetch\(([^,]*),`).FindAllStringSubmatch(script, -1) {
-		if strings.TrimSpace(fetched[1]) != `root + "api/documents/" + encodeURIComponent(id)` {
-			t.Fatalf("document.js fetches %s, not this origin's reading of one document", fetched[1])
+		if read := strings.TrimSpace(fetched[1]); read != `root + "api/documents/" + encodeURIComponent(id)` && read != `root + "api/documents"` {
+			t.Fatalf("document.js fetches %s, not this origin's reading of one document or of the tree", fetched[1])
 		}
+	}
+	if strings.Contains(script, "api/acts") || strings.Contains(script, "sendBeacon") {
+		t.Fatal("document.js reaches for an act address; nothing on the page for one document acts yet")
+	}
+	// The tree's counts are the read model's; the page shows them and counts
+	// nothing (docs/designs/documents-pass-what-is-shown.md).
+	if !strings.Contains(script, "line.unsettled_below") || strings.Contains(script, "unsettledAt") {
+		t.Fatal("document.js does not show the read model's count of what is unsettled under each branch")
+	}
+	_, examples := w.get("/assets/document-examples.js", nil)
+	if !strings.Contains(examples, "Example, not from your records") {
+		t.Fatalf("the example file is not served with the page:\n%s", examples)
+	}
+	for _, forbidden := range []string{"fetch(", "XMLHttpRequest", "WebSocket", "sendBeacon", "http://", "https://", "localStorage"} {
+		if strings.Contains(examples, forbidden) {
+			t.Fatalf("document-examples.js carries %q; it is data and reaches nothing", forbidden)
+		}
+	}
+	if !strings.Contains(page, `<script src="../assets/document-examples.js"></script>`) {
+		t.Fatal("the page for one document does not load its example file from this origin")
 	}
 	if !strings.Contains(script, `text("document-text", reading.text);`) {
 		t.Fatal("document.js does not write the document's text as text")
