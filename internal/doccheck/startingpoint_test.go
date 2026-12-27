@@ -44,13 +44,9 @@ func TestADocumentRecordedAsTooLargeIsNotClearedByAStillTrueCheckOfALaterChangeA
 		t.Fatalf("after the check that sent nothing it stands %+v; want needs review, behind the code from %s", standing, base)
 	}
 
-	// A later round hands it the change from its starting point, which is still
-	// too large, so it is recorded again from the same place.
+	// A later, smaller change lands; a round would now take the document in
+	// its later check from base (latercheck_test.go), so none is made here.
 	small := repo.commit(map[string]string{"internal/queue/keep.go": "kept\n"})
-	checks, err = c.CheckLanding(context.Background(), small)
-	if err != nil || len(checks) != 1 || !checks[0].TooLarge || checks[0].From != base || len(ask.asked) != 0 {
-		t.Fatalf("CheckLanding(small) = %+v, %v, asked %d; want the change from %s handed over", checks, err, len(ask.asked), base)
-	}
 
 	// A still true answer about the later, smaller change alone, as the round
 	// made before this change, clears nothing.
