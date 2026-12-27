@@ -252,7 +252,11 @@ test("the page for one document switches between the formatted text and the text
   // Headings, lists, tables, code and links.
   await expect(formatted.getByRole("heading", { level: 2, name: "17. The tree page" })).toBeVisible();
   await expect(formatted.getByRole("heading", { level: 3, name: "What a line shows" })).toBeVisible();
-  await expect(formatted.locator("ul > li")).toHaveText(["built first", "then its state", "then its size"]);
+  // The first entry holds a nested list, so the top level is counted apart
+  // from the entries nested under it.
+  await expect(formatted.locator(":scope > ul > li")).toHaveText([/^built first/, "then its state", "then its size"]);
+  await expect(formatted.locator(":scope > ul > li > ul > li")).toHaveText([/^its id and its kind/]);
+  await expect(formatted.locator(":scope > ul > li > ul > li > ul > li")).toHaveText(["each in its own words"]);
   await expect(formatted.locator("ol > li")).toHaveText(["The first step", "The second step"]);
   await expect(formatted.locator("table th")).toHaveText(["Column", "What it says"]);
   await expect(formatted.locator("table td").first()).toHaveText("Built");

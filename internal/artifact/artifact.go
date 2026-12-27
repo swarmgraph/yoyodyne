@@ -224,6 +224,12 @@ const (
 	// MaxCoverPathBytes bounds one covered path, so every string the header
 	// carries is bounded and a run record holding it stays a known size.
 	MaxCoverPathBytes = 512
+	// MaxPassageEntries, MaxPassageAddressBytes and MaxPassageWordsBytes
+	// bound the header's passages field, for the same reason
+	// (passageEntryProblems in passages.go).
+	MaxPassageEntries      = 500
+	MaxPassageAddressBytes = 512
+	MaxPassageWordsBytes   = 512
 )
 
 // Revision is one recorded change to an artifact: what happened, which role's
@@ -277,7 +283,13 @@ type Artifact struct {
 	// document tree, empty for one not placed yet. The harness writes the
 	// chain of parents under the title as a "Part of" line (partof.go).
 	Parent string `yaml:"parent,omitempty" json:"parent,omitempty"`
-	Status Status `yaml:"status" json:"status"`
+	// Passages are the identities of the document's agreed passages, as the
+	// header records them (docs/designs/passage-identity.md, section 2). This
+	// build reads and keeps them, and writes them back exactly as read on every
+	// revision, retire and folding of the header; it never writes or matches
+	// one itself (passages.go).
+	Passages []PassageEntry `yaml:"passages,omitempty" json:"passages,omitempty"`
+	Status   Status         `yaml:"status" json:"status"`
 	// Base is what a short header records, for a document read from one: its
 	// latest revision's number, changed and amended lines, latest approval and
 	// the count since it (header.go). It is nil for a document read from a
@@ -431,6 +443,7 @@ func (a Artifact) coversProblems() []error {
 		problems = append(problems, fmt.Errorf("covers names code, and a %s describes no code; leave covers out", a.Kind))
 	}
 	problems = append(problems, coverPathProblems(a.Covers)...)
+	problems = append(problems, passageEntryProblems(a.Passages)...)
 	checked := strings.TrimSpace(a.CheckedAt)
 	switch {
 	case len(a.Covers) == 0 && checked != "":

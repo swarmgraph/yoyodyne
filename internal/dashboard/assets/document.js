@@ -177,9 +177,29 @@
       waiting = answer;
       drawWaitingButton();
       if (!side.hidden && !document.getElementById("waiting").hidden) {
-        drawWaiting();
+        redrawWaitingKeepingFocus();
       }
     });
+  }
+
+  // redrawWaitingKeepingFocus draws the list again with what was just read. A
+  // reader who had moved into the list, by Tab or a click, would otherwise
+  // lose their place when the control they were on is replaced, and focus
+  // would leave the panel, so Escape would no longer close it. Focus goes to
+  // the control in the same place in the new list, or to the panel's Close
+  // button where the list no longer has one there.
+  function redrawWaitingKeepingFocus() {
+    var entries = document.getElementById("waiting-entries");
+    var focusable = "button, a[href], input, select, textarea, [tabindex]";
+    var focused = document.activeElement;
+    var place = focused && entries.contains(focused)
+      ? Array.prototype.indexOf.call(entries.querySelectorAll(focusable), focused) : -1;
+    drawWaiting();
+    if (place < 0 || document.body.contains(focused)) {
+      return;
+    }
+    var again = entries.querySelectorAll(focusable)[place];
+    (again || document.getElementById("side-close")).focus({ preventScroll: true });
   }
 
   function read(current) {
@@ -860,21 +880,6 @@
 
   // ---- passages -------------------------------------------------------------
 
-  // The sections whose paragraphs and list entries are agreed, by the kind of
-  // document they are in (section 2 of the design): a goal under a goals
-  // document's Goals, a non-goal under Non-goals, a rule under Rules or a
-  // part's Rules that must hold, a decision under a design's or decision
-  // record's ruling section, and an invariant's Must hold.
-  var agreedSections = {
-    goals: ["goals"], "non-goals": ["non-goals"], rules: ["rules"], part: ["rules that must hold"],
-    design: ["decision", "the ruling"], decision: ["decision", "the ruling"], invariant: ["must hold"]
-  };
-
-  function agreedHeading(kind, heading) {
-    var words = heading.replace(/^\s*\d+(\.\d+)*\.?\s+/, "").trim().toLowerCase();
-    return (agreedSections[kind] || []).indexOf(words) >= 0;
-  }
-
   function firstWords(words) {
     var all = words.split(/\s+/).filter(Boolean);
     return all.slice(0, 8).join(" ") + (all.length > 8 ? "…" : "");
@@ -882,12 +887,19 @@
 
   // markPassages makes each paragraph and list entry of the formatted text a
   // passage: reachable by Tab in reading order, named in words, addressed by
-  // its heading and its place under it, and marked Agreed where its section
-  // is one that binds.
+  // its heading and its place under it, and marked Agreed where the reading
+  // says it is. Which passages are agreed is the harness's one rule
+  // (internal/artifact/passages.go), sent with the reading, and the page keeps
+  // no list of agreed headings of its own; a browser test holds the addresses
+  // drawn here to the ones the reading names.
   function markPassages(reading) {
     var found = [];
     var headings = [];
     var counts = {};
+    var agreed = {};
+    (reading.passages || []).forEach(function (passage) {
+      agreed[passage.address] = passage.agreed === true;
+    });
     function take(element) {
       var under = headings.length > 0 ? headings[headings.length - 1] : null;
       var key = under ? under.anchor : "top";
@@ -896,17 +908,15 @@
       if (words === "") {
         return;
       }
-      var agreed = headings.some(function (heading) {
-        return agreedHeading(reading.kind, heading.text);
-      });
+      var address = key + "/" + counts[key];
       var passage = {
-        element: element, address: key + "/" + counts[key], text: words, agreed: agreed,
+        element: element, address: address, text: words, agreed: agreed[address] === true,
         name: reading.title + (under ? ", under “" + under.text + "”" : "") + ": “" + firstWords(words) + "”"
       };
       element.classList.add("passage");
       element.setAttribute("tabindex", "0");
       element.setAttribute("data-address", passage.address);
-      if (agreed) {
+      if (passage.agreed) {
         element.classList.add("passage-agreed");
         var mark = document.createElement("span");
         mark.className = "passage-mark";
