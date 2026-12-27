@@ -69,6 +69,10 @@ type CheckResult struct {
 	// Commit. TooLarge says it sent nothing because something was too large.
 	SentNothing bool `json:"sent_nothing,omitempty"`
 	TooLarge    bool `json:"too_large,omitempty"`
+	// TooLargeEvenInParts says neither the change from the starting point nor
+	// the covered files whole fit in the calls a round's later check may make,
+	// so the document should cover less code or be split.
+	TooLargeEvenInParts bool `json:"too_large_even_in_parts,omitempty"`
 	// OwedAt is when a check that sent nothing was made, where this check is
 	// the first since it that sent something, and Owed and OwedWhole the
 	// starting point it left the document at, read as From and Whole are. Such

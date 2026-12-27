@@ -81,6 +81,12 @@ type RoundRecord struct {
 	Behind   int        `json:"behind"`
 	Checked  int        `json:"checked"`
 	LeftOver []LeftOver `json:"left_over,omitempty"`
+	// LaterChecked is how many of the checked documents had been recorded
+	// earlier as too large to check, and were checked by a later check
+	// (latercheck.go); TooLargeEvenInParts how many that later check recorded
+	// as too large to check even in parts, which are not counted as checked.
+	LaterChecked        int `json:"later_checked,omitempty"`
+	TooLargeEvenInParts int `json:"too_large_even_in_parts,omitempty"`
 }
 
 // Left is how many documents the round left for reason.
@@ -153,6 +159,17 @@ type MissedChecks struct {
 	// NextWeek is when the next week's budget begins, said where a round left
 	// documents for the budget or the reserve.
 	NextWeek time.Time `json:"next_week,omitzero"`
+	// LaterChecked and TooLargeEvenInParts add up the rounds' own counts of
+	// documents recorded earlier as too large that they checked, and of those
+	// they recorded as too large to check even in parts.
+	LaterChecked        int `json:"later_checked,omitempty"`
+	TooLargeEvenInParts int `json:"too_large_even_in_parts,omitempty"`
+	// WaitingTooLarge is how many documents are left for a later check
+	// because their document or change was too large to send, and
+	// LongestWaiting and WaitingSince the one left longest and since when.
+	WaitingTooLarge int       `json:"waiting_too_large,omitempty"`
+	LongestWaiting  string    `json:"longest_waiting,omitempty"`
+	WaitingSince    time.Time `json:"waiting_since,omitzero"`
 }
 
 // MissedChecksOf works the line out from the standings of the documents at
@@ -162,6 +179,12 @@ type MissedChecks struct {
 func MissedChecksOf(standings []doccoverage.Standing, rounds []RoundRecord, now time.Time, nextWeek time.Time) MissedChecks {
 	var missed MissedChecks
 	for _, standing := range standings {
+		if standing.TooLarge && !standing.TooLargeEvenInParts && standing.Document.DescribesCode() {
+			missed.WaitingTooLarge++
+			if missed.LongestWaiting == "" || standing.DueSince.Before(missed.WaitingSince) {
+				missed.LongestWaiting, missed.WaitingSince = standing.Document.ID, standing.DueSince
+			}
+		}
 		if !standing.Behind() || !standing.Document.DescribesCode() {
 			continue
 		}
@@ -178,6 +201,8 @@ func MissedChecksOf(standings []doccoverage.Standing, rounds []RoundRecord, now 
 		}
 		missed.Rounds++
 		missed.Checks += round.Checked
+		missed.LaterChecked += round.LaterChecked
+		missed.TooLargeEvenInParts += round.TooLargeEvenInParts
 		for _, left := range round.LeftOver {
 			counts[left.Reason] += left.Documents
 		}
@@ -211,16 +236,22 @@ func (m MissedChecks) Line() string {
 	}
 	if m.Rounds == 0 {
 		out.WriteString("; no round of checks was made in the last 24 hours")
+		out.WriteString(m.waitingWords())
 		return out.String()
 	}
 	fmt.Fprintf(&out, "; in the last 24 hours, %s %s made in %s", countOf(m.Checks, "check", "checks"), wasWere(m.Checks), countOf(m.Rounds, "round", "rounds"))
+	said := make([]string, 0, len(m.LeftOver)+2)
 	if len(m.LeftOver) == 0 {
-		out.WriteString(", and nothing was left over")
-		return out.String()
+		said = append(said, "nothing was left over")
 	}
-	said := make([]string, 0, len(m.LeftOver))
 	for _, left := range m.LeftOver {
 		said = append(said, leftWords(left))
+	}
+	if m.LaterChecked > 0 {
+		said = append(said, fmt.Sprintf("%s recorded earlier as too large %s checked", countOf(m.LaterChecked, "document", "documents"), wasWere(m.LaterChecked)))
+	}
+	if m.TooLargeEvenInParts > 0 {
+		said = append(said, fmt.Sprintf("%s %s recorded as too large to check even in parts, and should cover less code or be split", countOf(m.TooLargeEvenInParts, "document", "documents"), wasWere(m.TooLargeEvenInParts)))
 	}
 	switch len(said) {
 	case 1:
@@ -231,7 +262,38 @@ func (m MissedChecks) Line() string {
 	if !m.NextWeek.IsZero() {
 		fmt.Fprintf(&out, "; the next week's budget begins %s", m.NextWeek.Local().Format("Mon Jan 2 15:04 MST"))
 	}
+	out.WriteString(m.waitingWords())
 	return out.String()
+}
+
+// waitingWords is the clause on documents left for a later check because
+// their document or change was too large, empty where none is.
+func (m MissedChecks) waitingWords() string {
+	if m.WaitingTooLarge == 0 {
+		return ""
+	}
+	clause := fmt.Sprintf("; %s %s left for a later check because %s too large to send", countOf(m.WaitingTooLarge, "document", "documents"), isAre(m.WaitingTooLarge), itsTheir(m.WaitingTooLarge))
+	if m.LongestWaiting != "" {
+		clause += ", the longest left " + m.LongestWaiting
+		if !m.WaitingSince.IsZero() {
+			clause += ", since " + m.WaitingSince.Local().Format("Jan 2 15:04 MST")
+		}
+	}
+	return clause
+}
+
+func isAre(count int) string {
+	if count == 1 {
+		return "is"
+	}
+	return "are"
+}
+
+func itsTheir(count int) string {
+	if count == 1 {
+		return "it or the change to its code was"
+	}
+	return "they or the changes to their code were"
 }
 
 // leftWords says how many documents were left for one reason.

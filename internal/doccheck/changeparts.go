@@ -45,6 +45,9 @@ type changePart struct {
 	// Unshown names the files in the part that were too large to show, so the
 	// call holding it can answer at most cannot tell.
 	Unshown []string
+	// Files says the part holds covered files whole as the round's commit
+	// holds them, rather than a change (latercheck.go).
+	Files bool
 }
 
 // whole says the part is the whole change.
@@ -55,6 +58,9 @@ func (p changePart) whole() bool { return p.Count <= 1 }
 func (p changePart) note() string {
 	if p.whole() {
 		return ""
+	}
+	if p.Files {
+		return fmt.Sprintf("This message holds part %d of %d of the code the document covers, cut at file boundaries. The other parts of that code are checked on their own, so judge only what the code in this part shows.\n\n", p.Index, p.Count)
 	}
 	return fmt.Sprintf("This message holds part %d of %d of the change, cut at file boundaries. The other parts of the change are checked on their own, so judge only what this part changes.\n\n", p.Index, p.Count)
 }
@@ -112,14 +118,33 @@ type shower interface {
 // show. The reason is set, and no parts returned, where the change needs more
 // than MaxChangeParts.
 func splitChange(ctx context.Context, git shower, head, change string, limit int) ([]changePart, string) {
-	if len(change) <= limit {
-		return []changePart{{Index: 1, Count: 1, Text: change}}, ""
+	parts := cutChange(ctx, git, head, change, limit)
+	if len(parts) > MaxChangeParts {
+		return nil, fmt.Sprintf("the change to the code it covers since its last check is %d KiB, which cut at file boundaries is %d parts of at most %d KiB, more than the %d one check may take, so nothing was sent",
+			len(change)>>10, len(parts), limit>>10, MaxChangeParts)
 	}
+	return parts, ""
+}
+
+// cutChange cuts change as splitChange does, into however many parts it
+// takes, numbered.
+func cutChange(ctx context.Context, git shower, head, change string, limit int) []changePart {
+	if len(change) <= limit {
+		return []changePart{{Index: 1, Count: 1, Text: change}}
+	}
+	return pack(filesOf(change), limit, func(file fileChange) (string, string) { return oversizedFile(ctx, git, head, file, limit) })
+}
+
+// pack joins pieces, in order, into as few numbered parts of at most limit
+// bytes as fit, never cutting one. A piece over limit is replaced by what
+// oversize says stands for it, and the path oversize returns, where it
+// returns one, is named in its part as too large to show.
+func pack(pieces []fileChange, limit int, oversize func(fileChange) (string, string)) []changePart {
 	var parts []changePart
-	for _, file := range filesOf(change) {
-		text, unshown := file.text, ""
+	for _, piece := range pieces {
+		text, unshown := piece.text, ""
 		if len(text) > limit {
-			text, unshown = oversizedFile(ctx, git, head, file, limit)
+			text, unshown = oversize(piece)
 		}
 		if n := len(parts); n > 0 && len(parts[n-1].Text)+len(text) <= limit {
 			parts[n-1].Text += text
@@ -134,14 +159,10 @@ func splitChange(ctx context.Context, git shower, head, change string, limit int
 		}
 		parts = append(parts, part)
 	}
-	if len(parts) > MaxChangeParts {
-		return nil, fmt.Sprintf("the change to the code it covers since its last check is %d KiB, which cut at file boundaries is %d parts of at most %d KiB, more than the %d one check may take, so nothing was sent",
-			len(change)>>10, len(parts), limit>>10, MaxChangeParts)
-	}
 	for index := range parts {
 		parts[index].Index, parts[index].Count = index+1, len(parts)
 	}
-	return parts, ""
+	return parts
 }
 
 // oversizedFile is what stands in a part for one file whose own patch is over
@@ -193,7 +214,12 @@ func askChange(ctx context.Context, asker Asker, id, system string, parts []docu
 			id, system, parts, func(part documentPart) string { return message(part, change) },
 			func(calls int) (budget.Permission, bool) { return permit(offset + calls) }, failed)
 		label := fmt.Sprintf("change part %d of %d", change.Index, change.Count)
-		if change.whole() {
+		switch {
+		case change.Files && change.whole():
+			label = "the covered code"
+		case change.Files:
+			label = fmt.Sprintf("covered code part %d of %d", change.Index, change.Count)
+		case change.whole():
 			label = "the change"
 		}
 		if got.NoRoom {
@@ -208,7 +234,7 @@ func askChange(ctx context.Context, asker Asker, id, system string, parts []docu
 		case got.Answer == doccoverage.AnswerUntrue:
 			// One untrue call settles the document; the rest is not paid for.
 			result.Answer, result.Part = doccoverage.AnswerUntrue, got.Part
-			result.Reason = bound(fmt.Sprintf("%s, and with %s the document is untrue: %s", changeIntro(len(changes)), label, got.Reason), maxReasonBytes)
+			result.Reason = bound(fmt.Sprintf("%s, and with %s the document is untrue: %s", changeIntro(changes), label, got.Reason), maxReasonBytes)
 			return result
 		case got.Answer == doccoverage.AnswerCannotTell:
 			cannotTell = append(cannotTell, label+": "+got.Reason)
@@ -218,16 +244,28 @@ func askChange(ctx context.Context, asker Asker, id, system string, parts []docu
 	}
 	if len(cannotTell) > 0 {
 		result.Answer = doccoverage.AnswerCannotTell
-		result.Reason = bound(changeIntro(len(changes))+", and not every call found the document still true; "+strings.Join(cannotTell, "; "), maxReasonBytes)
+		result.Reason = bound(changeIntro(changes)+", and not every call found the document still true; "+strings.Join(cannotTell, "; "), maxReasonBytes)
 		return result
 	}
 	result.Answer = doccoverage.AnswerStillTrue
+	if changes[0].Files {
+		result.Reason = fmt.Sprintf("it was checked against the code it covers whole, in %d parts cut at file boundaries, in %d calls, and every call found the document still true", len(changes), result.Calls)
+		return result
+	}
 	result.Reason = fmt.Sprintf("the change is larger than one call is sent, so it was checked in %d parts cut at file boundaries, in %d calls, and every call found the document still true", len(changes), result.Calls)
 	return result
 }
 
-// changeIntro opens the reason a check of a change in parts records.
-func changeIntro(count int) string {
+// changeIntro opens the reason a check of a change, or of the covered files
+// whole, in parts records.
+func changeIntro(changes []changePart) string {
+	count := len(changes)
+	if count > 0 && changes[0].Files {
+		if count == 1 {
+			return "the code it covers was sent whole in one part with a file in it too large to show"
+		}
+		return fmt.Sprintf("the code it covers was checked whole in %d parts cut at file boundaries", count)
+	}
 	if count == 1 {
 		return "the change was sent in one part with a file in it too large to show"
 	}

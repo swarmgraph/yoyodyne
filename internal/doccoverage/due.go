@@ -65,6 +65,14 @@ type Standing struct {
 	// check judged is included.
 	From  string `json:"from,omitempty"`
 	Whole bool   `json:"whole,omitempty"`
+	// TooLarge says the document's last check sent nothing because the
+	// document, or the change to its code, was too large to send, so it waits
+	// for a round's later check from its starting point
+	// (docs/designs/checking-documents-too-large-to-check.md, point 3).
+	// TooLargeEvenInParts says that later check found it too large even in
+	// parts, so it waits for its covered code or its own file to change.
+	TooLarge            bool `json:"too_large,omitempty"`
+	TooLargeEvenInParts bool `json:"too_large_even_in_parts,omitempty"`
 }
 
 // Evidence is where the change a check of the document is handed starts: From
@@ -256,6 +264,7 @@ func standOne(ctx context.Context, git Git, document Document, head string, chec
 		start, whole := check.From, check.Whole
 		standing.State, standing.CheckedAt, standing.DueSince = StateNeedsReview, start, check.At
 		standing.From, standing.Whole = start, whole
+		standing.TooLarge, standing.TooLargeEvenInParts = check.TooLarge, check.TooLargeEvenInParts
 		standing.Finding = fmt.Sprintf("%s sent nothing: %s", check.by(), check.Reason)
 		if whole {
 			return standing, true, nil
