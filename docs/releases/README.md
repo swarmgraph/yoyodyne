@@ -126,6 +126,8 @@ that shipped goes unnamed and the tracker still holds each item's own text.
 [`v0.7.0.md`](v0.7.0.md), from 988, does the same, carrying v0.6.0's entries
 and folding what merged since into them or beside them. [`v0.8.0.md`](v0.8.0.md),
 from 393, groups its own the same way, and so does [`v0.9.0.md`](v0.9.0.md), from 170.
+[`v0.10.0.md`](v0.10.0.md), from 134, gives each item one line of its own under
+a heading for what it changed.
 
 A release the Lead Product Manager decides has a work item of its own, titled
 for its version, and drafting and curating its notes is that item's reviewed
