@@ -26,8 +26,9 @@
 // specification (docs/designs/document-tree-as-the-specification.md, section
 // 7). Beside the text it draws the document tree from the Design Documents
 // reading, /api/documents, with what is unsettled under each branch and the
-// tree's problems with who fixes each, and search over the tree's titles and
-// this document's text. In the formatted view each paragraph and list entry is
+// tree's problems with who fixes each, and search over the titles and text of
+// every document in the tree, which the dashboard works out
+// (/api/document-search). In the formatted view each paragraph and list entry is
 // a passage, reached by Tab in reading order and selected by a click or Enter;
 // only the selected passage shows its actions, a passage in an agreed section
 // is marked Agreed, and a passage is named in words, never by its address,
@@ -521,13 +522,18 @@
 
   // drawStanding writes, above the text, the document's stage, its check
   // against the code, and one line saying what is unsettled in it, all in
-  // words, and the tree's problems with who fixes each. A document read from
-  // the target branch is merged; the other stages come with the list of what
-  // waits on the owner.
+  // words, and the tree's problems with who fixes each. The stage is the read
+  // model's, from the revisions the roles' conversations keep waiting
+  // (readmodel.DocumentStage): draft, waiting for approval, approved and not
+  // landed, in the merge queue, or merged, with a sentence saying whether the
+  // revision it is about is what the main branch says.
   function drawStanding(reading, documents) {
     var revision = revisionOf(reading);
-    text("document-stage", "Stage: merged. " + (revision ? "Revision " + revision + " is" : "This is") +
-      " the text the target branch holds at commit " + String(reading.commit).slice(0, 12) + ".");
+    var stage = reading.stage || {};
+    text("document-stage", (stage.stage ? "Stage: " + stage.stage + ". " : "") +
+      (stage.says || "Stage: not known, because the dashboard's reading does not say.") +
+      (revision ? " The target branch holds revision " + revision + "." : ""));
+    document.getElementById("document-stage").setAttribute("data-stage", stage.stage || "not known");
     var standing = standingOf(documents, reading.id);
     var check;
     if (documents.problem) {
@@ -700,37 +706,93 @@
     event.preventDefault();
   });
 
-  // Search lists the tree's documents whose title has the words, and this
-  // document's passages whose text has them, each named in words; a passage
-  // found is selected where it stands.
+  // Search asks the dashboard, which looks through the titles and text of
+  // every document in the tree (readmodel.SearchDocuments), and lists each
+  // document found with the passages that hold the words quoted under it; it
+  // also lists this document's own passages that hold them, each named in
+  // words, and a passage found here is selected where it stands. A search
+  // starts once typing pauses, and an answer to words since changed is
+  // dropped.
+  var searchAsked = 0;
+  var searchPause = null;
+
   searchWords.addEventListener("input", function () {
+    window.clearTimeout(searchPause);
+    searchPause = window.setTimeout(search, 250);
+  });
+
+  function search() {
+    var words = searchWords.value.trim();
+    searchAsked += 1;
+    var asked = searchAsked;
     clear(searchResults);
-    var wantedWords = searchWords.value.trim().toLowerCase();
-    if (wantedWords === "") {
+    if (words === "") {
       return;
     }
-    var titles = lines.filter(function (line) {
-      return String(line.title || line.id).toLowerCase().indexOf(wantedWords) >= 0;
-    });
-    var found = passages.filter(function (passage) {
-      return passage.text.toLowerCase().indexOf(wantedWords) >= 0;
-    });
     var said = document.createElement("p");
     said.className = "search-count";
-    said.textContent = plural(titles.length, "document") + " in the tree with these words in the title, and " +
-      plural(found.length, "passage") + " in this document with them in the text.";
+    said.textContent = "Searching every document in the tree…";
+    searchResults.appendChild(said);
+    fetch(root + "api/document-search?words=" + encodeURIComponent(words), {
+      headers: { Accept: "application/json", Authorization: "Bearer " + token() },
+      cache: "no-store"
+    }).then(function (response) {
+      return response.json().then(function (body) {
+        if (!response.ok) {
+          throw new Error((body && body.error) || (response.status + " " + response.statusText));
+        }
+        return body;
+      });
+    }).then(function (answer) {
+      if (asked === searchAsked) {
+        drawSearch(words, answer, null);
+      }
+    }).catch(function (error) {
+      if (asked === searchAsked) {
+        drawSearch(words, null, error.message);
+      }
+    });
+  }
+
+  function drawSearch(words, answer, problem) {
+    clear(searchResults);
+    var wantedWords = words.toLowerCase();
+    var here = passages.filter(function (passage) {
+      return passage.text.toLowerCase().indexOf(wantedWords) >= 0;
+    });
+    var found = (answer && answer.found) || [];
+    var said = document.createElement("p");
+    said.className = "search-count";
+    said.textContent = (problem
+      ? "The other documents could not be searched: " + problem + ". "
+      : plural(found.length, "document") + " in the tree with these words in the title or text" +
+        (answer.more ? ", the first " + found.length + " shown" : "") +
+        (answer.unread ? ", and " + plural(answer.unread, "document") + " searched by title only, because its text could not be read" : "") + "; ") +
+      plural(here.length, "passage") + " in this document with them in the text.";
     searchResults.appendChild(said);
     var list = document.createElement("ul");
     list.className = "search-list";
-    titles.forEach(function (line) {
+    found.forEach(function (each) {
       var item = document.createElement("li");
       var a = document.createElement("a");
-      a.setAttribute("href", pageAddress.under(root, line.address));
-      a.textContent = (line.title || line.id) + " (" + line.kind + ")";
+      a.setAttribute("href", pageAddress.under(root, each.address));
+      a.textContent = each.title + " (" + each.kind + ")";
       item.appendChild(a);
+      var where = document.createElement("span");
+      where.className = "search-count";
+      where.textContent = (each.id === id ? " you are reading this;" : "") +
+        (each.in_title ? " in the title" + (each.matches ? "," : "") : "") +
+        (each.matches ? " " + plural(each.matches, "passage") : "");
+      item.appendChild(where);
+      (each.passages || []).forEach(function (quoted) {
+        var quote = document.createElement("p");
+        quote.className = "search-quote";
+        quote.textContent = "“" + quoted + "”";
+        item.appendChild(quote);
+      });
       list.appendChild(item);
     });
-    found.forEach(function (passage) {
+    here.forEach(function (passage) {
       var item = document.createElement("li");
       var button = document.createElement("button");
       button.type = "button";
@@ -745,7 +807,7 @@
       list.appendChild(item);
     });
     searchResults.appendChild(list);
-  });
+  }
 
   // ---- passages -------------------------------------------------------------
 
