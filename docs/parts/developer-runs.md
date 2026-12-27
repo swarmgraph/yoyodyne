@@ -7,21 +7,21 @@ supports:
 covers:
     - internal/orchestrator
     - internal/execution
-checked_at: 8015b14b618bc4b5f0ccb779dae31e3b5c1f0501
+checked_at: f1194d069478930b0619e7ae005f6f89306834a3
 parent: overview
 status: active
-revision: 4
+revision: 5
 changed:
     action: amended
     by: architect
-    at: 2026-12-25T05:39:32.401303Z
-    reason: 'Rule 6 now says what the reviewer-copy size change (yoyodyne-ifd.429.295) built, read at main 8015b14b: the whole copy is measured before checks, a copy too large for reasons outside the change goes to the development manager at once with no repair attempt spent, and document runs and merge-queue candidates are measured too. This matches the review-size-limits decision revision waiting in the merge queue. Every other rule is unchanged word for word.'
+    at: 2026-12-27T06:24:14.813516Z
+    reason: 'Document tree piece 1 (yoyodyne-0i1dw): the execution routing design contradicted this part''s rule 3. Read at main 0df52be1, internal/runstate/store.go takeUpSlot (lines 347-392) and internal/orchestrator/developerrouting.go (lines 218-237) do what the design says: a run taken up again whose slot is held moves to a free slot ahead of fresh work, and a run tied to its slot''s pair of accounts is pinned again to the free slot''s own pair. It is refused only where whatever takes it up supplies no way to read the slots'' pairs. Rule 3 now says so. Every other rule is unchanged word for word.'
 approved:
     policy: approvals.designs
-    revision: 4
+    revision: 5
     by: harness
-    at: 2026-12-25T05:39:32.401303Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6942, for document-6942.1 under the automatic approval policy
+    at: 2026-12-27T06:24:14.813516Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7317, for document-7317.1 under the automatic approval policy
 ---
 # Developer runs
 
@@ -37,7 +37,7 @@ A developer run takes one work item from claim to closure. It claims the item, c
 
 1. A run starts in one fixed order: it validates the start, reads holds the operator placed, reads the work item and its dependencies, adopts a run already in flight or refuses to start a second one, reads the intake hold, asks whether the epics the operator named allow it to start, refuses an item held for a design unless the operator chose it, checks the checkout, provider and launch settings are ready, reserves the run, claims the item, fetches the target branch while holding the right to land on it, creates the checkout, records the target it started from, prepares the scratch folder, runs the project's declared install steps, and only then starts the developer. (code map)
 2. The model, the effort and the account are chosen once, when the run is reserved, and read back off the run's record afterwards. A run recorded on a provider other than the configured developer's runs on the recorded one or is refused before any provider is called. (code map)
-3. Every developer run records a slot. A run started without one takes the first free slot in the order slot assignment gives. A run taken up again while another run holds its slot is moved to a free slot, unless it is tied to that slot's pair of accounts, in which case it waits for the slot. (code map)
+3. Every developer run records a slot. A run started without one takes the first free slot in the order slot assignment gives. A run taken up again while another run holds its slot is moved to a free slot, ahead of fresh work, and the move is recorded on the run with the reason. A run tied to its slot's pair of accounts is pinned again to the free slot's own pair, or to the developer's own endpoint where that slot configures none, as [the execution routing design](../designs/claude-execution-and-account-routing.md) says. Such a run is refused with the reason, and waits, only where whatever takes it up gives the run state code no way to read the slots' pairs. (code: `internal/runstate/store.go` and `internal/orchestrator/developerrouting.go` read at 0df52be1)
 4. Taking up a waiting run is limited to ten minutes by default; past that, taking it up ends with the run's work kept. A refusal before the run is under way puts its wait back and gives its slot back at once. (code map)
 5. A record of checks passing is bound to the fingerprint of the change's content. Landing compares the fingerprint again and refuses evidence from checks that were told less than the whole project. (code map)
 6. A path refusal, missing verification by the developer, or a failing check goes back to the developer with a matching prompt while the repair budget lasts. Before any check runs, the size check builds the reviewer's whole copy with the code that builds it for the review and measures it, keeping 64 KiB for check results and holding the lists that describe the change to 32 KiB together. A change too large for review goes back once; a second time, or with the budget spent, ends the run. A copy too large because of what does not come from the change ends the run at once and goes to the development manager with the sizes, spending no repair attempt. A run publishing a document is measured the same way, and the merge queue measures a candidate before its checks and hands one too large back. (code map; `internal/review/copysize.go` read at 8015b14b)
