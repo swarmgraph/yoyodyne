@@ -657,7 +657,10 @@ found:
   read; the thread, the graph with its list form, and editing in place, each
   opened and closed by keyboard; Changes and Conflicts, opened and closed by
   keyboard, their kinds in words, and each entry opening its passage in place,
-  selected and in view; that every area drawn from the example file
+  selected and in view; the impact, outcome, delivery and verification panels,
+  each opened and closed by keyboard beside the passage it quotes, every
+  outcome and state in its own words, and nothing but passing evidence called
+  verified; that every area drawn from the example file
   carries its heading; and that an action there sends no request.
 
 `lists.js` says how each test finds a list (the part of the page it sits in,

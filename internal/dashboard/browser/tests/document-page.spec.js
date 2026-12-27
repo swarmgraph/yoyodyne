@@ -7,7 +7,8 @@
 // only repeat them.
 //
 // It holds the page to every criterion of section 7 for the areas the first
-// piece builds, and to the two rules of section 8: every area drawn from the
+// two pieces build, the impact, outcome, delivery and verification panels
+// among them, and to the two rules of section 8: every area drawn from the
 // example file carries the heading "Example, not from your records", and an
 // action taken in one sends nothing.
 "use strict";
@@ -21,6 +22,15 @@ const sizes = [
 ];
 
 const exampleHeading = "Example, not from your records";
+
+// The four panels beside a selected passage, by the action that opens each
+// and the area it draws.
+const panels = [
+  { action: "What an edit would affect", area: "impact", heading: "What an edit to this passage would affect" },
+  { action: "What became of its edits", area: "outcome", heading: "What became of the edits to this passage" },
+  { action: "Its delivery", area: "delivery", heading: "The delivery of this passage" },
+  { action: "How it is checked", area: "verification", heading: "How this passage is checked" },
+];
 
 // openDocument opens one document's page and waits for its formatted text.
 async function openDocument(page, id) {
@@ -173,7 +183,8 @@ for (const size of sizes) {
       await expect(page.locator(".passage-actions")).toHaveCount(1);
       await expect(page.locator(".passage").nth(1)).toHaveAttribute("data-selected", "true");
       const actions = page.locator(".passage-actions button");
-      await expect(actions).toHaveText(["Ask about this", "Suggest an edit", "What it connects to", "Copy link"]);
+      await expect(actions).toHaveText(["Ask about this", "Suggest an edit", "What it connects to",
+        "What an edit would affect", "What became of its edits", "Its delivery", "How it is checked", "Copy link"]);
 
       // Selecting another moves the one set of actions there.
       await page.locator(".passage", { hasText: "built first" }).click();
@@ -431,11 +442,119 @@ for (const size of sizes) {
       await expect(passage).toBeInViewport();
     });
 
+    test("the impact, outcome, delivery and verification panels open and close by keyboard beside the passage they quote", async ({ page }) => {
+      await openDocument(page, "documents-pass");
+      const passage = page.locator("p.passage", { hasText: "Every branch opens and closes" });
+      for (const panel of panels) {
+        await passage.focus();
+        await page.keyboard.press("Enter");
+        const button = page.locator(".passage-actions").getByRole("button", { name: panel.action, exact: true });
+        await button.focus();
+        await page.keyboard.press("Enter");
+        const area = page.locator("#" + panel.area);
+        await expect(area, panel.area).toBeVisible();
+        await expect(area.locator(".example-heading")).toHaveText(exampleHeading);
+        await expect(page.locator("#side-heading")).toHaveText(panel.heading);
+        await expect(page.locator("#side-close")).toBeFocused();
+        await expect(page.locator("#side-quote")).toContainText("Every branch opens and closes with a caret.");
+        await expect(page.locator("#side-quote")).toBeInViewport();
+        if (size.width < 900) {
+          // Below 900 pixels the panel takes the text's place.
+          await expect(page.locator("#document")).toBeHidden();
+        } else {
+          await expect(passage).toBeInViewport();
+        }
+        expect(await page.locator("#reader").innerText(), panel.area).not.toMatch(/[a-z0-9-]+\/\d+\b/);
+        expect(await contrast(area.locator(".view-title").first()), panel.area + " text contrast").toBeGreaterThanOrEqual(7);
+        expect(await contrast(area.locator(".view-line, li").first()), panel.area + " secondary text contrast").toBeGreaterThanOrEqual(4.5);
+        await page.keyboard.press("Tab");
+        await page.keyboard.press("Escape");
+        await expect(page.locator("#side")).toBeHidden();
+        await expect(passage, panel.area).toBeFocused();
+        await expect(passage).toBeInViewport();
+        await expect(passage).toHaveAttribute("data-selected", "true");
+      }
+    });
+
+    test("the impact panel says what an edit would affect, the questions only you answer and why each is yours", async ({ page }) => {
+      await openDocument(page, "documents-pass");
+      await page.locator("p.passage", { hasText: "Every branch opens and closes" }).click();
+      await page.locator(".passage-actions").getByRole("button", { name: "What an edit would affect" }).click();
+      const impact = page.locator("#impact");
+      await expect(impact.locator("#impact-affects li")).toHaveCount(3);
+      await expect(impact.locator("#impact-questions .view-entry")).toHaveCount(2);
+      await expect(impact.locator("#impact-questions .view-when").first()).toHaveText(
+        "Needs your answer, because it weakens an agreed passage that another agreed passage depends on.");
+      await expect(impact.locator("#impact-questions").first()).toContainText("Not answered yet.");
+      await expect(impact.locator("#impact-decides")).toContainText("A rewording that changes no meaning is the Lead Product Manager's to make");
+      await expect(impact.locator("#impact-follows li")).toHaveCount(2);
+    });
+
+    test("the outcome panel says each outcome in words, and who moves an open one next", async ({ page }) => {
+      await openDocument(page, "documents-pass");
+      await page.locator("p.passage", { hasText: "Every branch opens and closes" }).click();
+      await page.locator(".passage-actions").getByRole("button", { name: "What became of its edits" }).click();
+      await expect(page.locator("#outcome-count")).toHaveText("7 edits to this passage: 6 with an outcome, 1 still open.");
+      await expect(page.locator("#outcome-entries .state-word")).toHaveText([
+        "Open, with no outcome yet",
+        "Satisfied, with evidence",
+        "Covered by existing work",
+        "New work",
+        "Superseded",
+        "Declined, with a reason",
+        "Wording only",
+      ]);
+      const entries = page.locator("#outcome-entries .view-entry");
+      await expect(entries.nth(0)).toContainText("Who moves it next: The Lead Product Manager");
+      await expect(entries.nth(1)).toContainText("Evidence: The offer order check passed");
+      await expect(entries.nth(5)).toContainText("Why it was declined: the list has never been short");
+      await expect(entries.nth(0).getByRole("button", { name: "Ask for news of this edit" })).toBeVisible();
+      await expect(page.locator("#outcome-entries").getByRole("button")).toHaveCount(1);
+    });
+
+    test("the verification panel says uncertainty, a skipped check and missing evidence in their own words, never as verified", async ({ page }) => {
+      await openDocument(page, "documents-pass");
+      await page.locator("p.passage", { hasText: "Every branch opens and closes" }).click();
+      await page.locator(".passage-actions").getByRole("button", { name: "How it is checked" }).click();
+      await expect(page.locator("#verification-state")).toHaveText(
+        "This passage, on the evidence below: Partly met. It is not verified while any part of it is not checked.");
+      const states = page.locator("#verification-entries .state-word");
+      await expect(states).toHaveText([
+        "Verified",
+        "Not checked: the check was skipped",
+        "Not checked: there is no evidence",
+        "Not settled: a possible conflict, uncertain until evidence settles it",
+        "A description checked against the code, not a verification",
+      ]);
+      // Only the one entry with passing evidence says verified.
+      const said = await states.allTextContents();
+      expect(said.filter((words) => /^verified/i.test(words))).toEqual(["Verified"]);
+      const entries = page.locator("#verification-entries .view-entry");
+      await expect(entries.nth(0)).toContainText("ago, against the running service.");
+      await expect(entries.nth(1)).toContainText("ago, against a branch.");
+      await expect(entries.nth(2)).toContainText("Never checked, so it has no age.");
+    });
+
+    test("the delivery panel lists epics, work, landed changes and checks, and leads back to the passage", async ({ page }) => {
+      await openDocument(page, "documents-pass");
+      const passage = page.locator("p.passage", { hasText: "Every branch opens and closes" });
+      await passage.click();
+      await page.locator(".passage-actions").getByRole("button", { name: "Its delivery" }).click();
+      await expect(page.locator("#delivery-groups .view-subheading")).toHaveText([
+        "Epics: 1", "Open work: 2", "Landed changes: 1", "Verification: 1",
+      ]);
+      await page.getByRole("button", { name: "Back to the passage and revision that justified it" }).click();
+      await expect(page.locator("#side")).toBeHidden();
+      await expect(passage).toBeFocused();
+      await expect(passage).toBeInViewport();
+      await expect(page.locator("#passage-note")).toContainText("the passage whose revision 4 justified the epic; nothing was sent or recorded.");
+    });
+
     test("every area drawn from the example file carries its heading", async ({ page }) => {
       await openDocument(page, "documents-pass");
       expect(await unlabelledExamples(page)).toEqual([]);
       await page.locator("p.passage", { hasText: "Every branch opens and closes" }).click();
-      for (const action of ["Ask about this", "What it connects to"]) {
+      for (const action of ["Ask about this", "What it connects to"].concat(panels.map((panel) => panel.action))) {
         await page.locator(".passage-actions").getByRole("button", { name: action }).click();
         expect(await unlabelledExamples(page), action).toEqual([]);
         await page.getByRole("button", { name: "Close, and go back to the passage" }).click();
@@ -481,6 +600,30 @@ for (const size of sizes) {
       await expect(page.locator(".passage-editor .note")).toHaveText("Kept in this browser only: this area is an example, so nothing was sent and nothing was recorded.");
       await page.getByRole("button", { name: "Cancel the edit" }).click();
 
+      // The four panels beside a passage: an answer, asking for news, and
+      // asking for a check to run again are each kept here and say so, and
+      // following an epic back says nothing was sent.
+      const kept = "Kept in this browser only: this area is an example, so nothing was sent and nothing was recorded.";
+      await page.locator(".passage-actions").getByRole("button", { name: "What an edit would affect" }).click();
+      await expect(page.locator("#impact")).toContainText("An answer given here is kept in this browser only");
+      await page.locator("#impact-questions").getByRole("button", { name: "Answer: go ahead" }).first().click();
+      await expect(page.locator("#impact-kept")).toHaveText(kept);
+      await expect(page.locator("#impact-questions .view-entry").first()).toContainText("Your answer, kept in this browser: go ahead.");
+      await page.getByRole("button", { name: "Close, and go back to the passage" }).click();
+      await page.locator(".passage-actions").getByRole("button", { name: "What became of its edits" }).click();
+      await page.getByRole("button", { name: "Ask for news of this edit" }).click();
+      await expect(page.locator("#outcome-kept")).toHaveText(kept);
+      await page.getByRole("button", { name: "Close, and go back to the passage" }).click();
+      await page.locator(".passage-actions").getByRole("button", { name: "How it is checked" }).click();
+      await page.getByRole("button", { name: "Ask for this check to run again" }).click();
+      await expect(page.locator("#verification-kept")).toHaveText(kept);
+      await expect(page.locator("#verification-entries")).toContainText("You asked for it to run again, kept in this browser.");
+      await page.getByRole("button", { name: "Close, and go back to the passage" }).click();
+      await page.locator(".passage-actions").getByRole("button", { name: "Its delivery" }).click();
+      await expect(page.locator("#delivery")).toContainText("Following an epic back from here changes nothing");
+      await page.getByRole("button", { name: "Back to the passage and revision that justified it" }).click();
+      await expect(page.locator("#passage-note")).toContainText("nothing was sent or recorded.");
+
       await page.getByRole("button", { name: "Changes since you last looked" }).click();
       await page.getByRole("button", { name: "Mark these as seen" }).click();
       await expect(page.locator("#changes-kept")).toHaveText("Kept in this browser only: this area is an example, so nothing was sent and nothing was recorded.");
@@ -504,6 +647,11 @@ for (const size of sizes) {
       await page.locator("p.passage", { hasText: "Every branch opens and closes" }).click();
       await page.locator(".passage-actions").getByRole("button", { name: "Ask about this" }).click();
       await expect(page.locator("#thread-messages")).toContainText("Is the caret the only way to open a branch?");
+      await page.getByRole("button", { name: "Close, and go back to the passage" }).click();
+
+      // So is the answer given in the impact panel.
+      await page.locator(".passage-actions").getByRole("button", { name: "What an edit would affect" }).click();
+      await expect(page.locator("#impact-questions .view-entry").first()).toContainText("Your answer, kept in this browser: go ahead.");
       await page.getByRole("button", { name: "Close, and go back to the passage" }).click();
 
       // So is when the changes were last seen, and showing them again puts
