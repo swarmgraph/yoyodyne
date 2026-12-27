@@ -365,12 +365,16 @@ says nothing about the contradiction, so the turn is handed both passages as
 what was found wrong, and is told it may answer in one of three ways. It may
 write a revision, and the document then waits for that revision to land, which
 ends the contradiction. It may find the two passages do not really disagree,
-writing no document and saying so on a line beginning `Still true:` with why,
+writing no document and saying so on a line beginning `They agree:` with why,
 which settles the contradiction at once. Or it may find this document right
 and the other wrong, writing no document and saying so on a line beginning
 `The other is wrong:` with what is wrong in it: the contradiction then moves
 to the other document, which is marked **needs update** with that reason, and
-the first leaves the list. Each answer is added to the record of document
+the first leaves the list. A line beginning `Still true:` is none of these
+answers on such a turn: it says only that this document is right, which is
+true both where the two agree and where the other is wrong, so it settles
+nothing, and the contradiction stays on the document for the architect, with
+that reason recorded. Each answer is added to the record of document
 checks with its reason. Two contradictions are not moved, and stay on the
 document for the architect, with the reason recorded: one already moved there
 by a turn on the other document, so the two are never sent back and forth; and

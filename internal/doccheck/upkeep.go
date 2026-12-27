@@ -254,11 +254,15 @@ type Written struct {
 	WriteID        string
 	ConversationID string
 	// StillTrue says the turn found the document true after all, Reason why,
-	// or, where it neither wrote nor found it true, what it said instead. For a
-	// turn handed contradictions, still true means the two passages do not
-	// really disagree.
+	// or, where it neither wrote nor found it true, what it said instead.
 	StillTrue bool
 	Reason    string
+	// Agree says a turn handed contradictions answered, in words of its own,
+	// that the two passages of each pair do not really disagree, which settles
+	// them; StillTrue is set beside it. Still true without Agree says only that
+	// this document is right, which settles none: a turn that finds its own
+	// document right says so whether or not the other is wrong.
+	Agree bool
 	// OtherWrong says a turn handed contradictions found this document right
 	// and the other document of each pair the one that is wrong, Reason why.
 	OtherWrong bool
@@ -648,8 +652,8 @@ func (p UpkeepPass) write(ctx context.Context, permit budget.Permission, head st
 	written, err := p.Writer.Write(ctx, permit, WriteRequest{Document: document, Head: head, Finding: finding, Text: string(text), Change: change, Inside: inside, ForPerson: !scheduled, Part: part, Contradictions: against})
 	if len(against) == 0 {
 		// Only a turn handed contradictions is asked whether the other document
-		// is the wrong one.
-		written.OtherWrong = false
+		// is the wrong one, or whether the two agree.
+		written.OtherWrong, written.Agree = false, false
 	}
 	check = WritingCheck(id, document, head, p.now(), scheduled, written, err)
 	if err == nil && written.WriteID == "" && !written.StillTrue && !written.OtherWrong {
@@ -674,12 +678,15 @@ func (p UpkeepPass) write(ctx context.Context, permit budget.Permission, head st
 // turn's answer to the contradictions it was handed, as a question asked after
 // a landing would: for each pair it settles, the line is the latest word on
 // whether the two contradict each other (Latest). It is nil where the turn was
-// handed none, or answered neither that the document is still true nor that
-// the other document is the wrong one; a revision it wrote answers them once
-// it lands, as doccoverage.Stand reads it.
+// handed none, or answered neither that the two agree nor that the other
+// document is the wrong one; a revision it wrote answers them once it lands,
+// as doccoverage.Stand reads it.
 //
-// Still true clears each contradiction: the two passages do not really
-// disagree. The other being wrong moves each to the other document, which is
+// Agreeing clears each contradiction: the two passages do not really
+// disagree. Still true alone clears none, because it says only that this
+// document is right, which is also what a turn says that finds the other
+// wrong; each stays standing for the architect, said in left. The other
+// being wrong moves each to the other document, which is
 // then marked needs update with the turn's reason, and this one leaves the
 // list. Two are not moved, and stay standing for the architect, each said in
 // left: one already moved here by a turn on the other document, so the two
@@ -687,8 +694,17 @@ func (p UpkeepPass) write(ctx context.Context, permit budget.Permission, head st
 // product document (product), which the product manager owns and which no
 // contradiction is marked on (doccoverage.LowerOf).
 func settleContradictions(id string, document doccoverage.Document, head string, at time.Time, against []doccoverage.Contradiction, product map[string]bool, written Written) (settled *Check, left []string) {
-	if len(against) == 0 || written.WriteID != "" || (!written.StillTrue && !written.OtherWrong) {
+	if len(against) == 0 || written.WriteID != "" {
 		return nil, nil
+	}
+	if !written.Agree && !written.OtherWrong {
+		if !written.StillTrue {
+			return nil, nil
+		}
+		for _, contradiction := range against {
+			left = append(left, "the turn answered only that this document is still true, which does not say whether it and "+contradiction.Upper+" really disagree")
+		}
+		return nil, left
 	}
 	reason := oneLine(written.Reason)
 	question := &ContradictionQuestion{}

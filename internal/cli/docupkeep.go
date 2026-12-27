@@ -271,9 +271,7 @@ func (c upkeepConversation) Write(ctx context.Context, permit budget.Permission,
 	}
 	written.StillTrue, written.Reason = readUpkeepReply(reply.Text)
 	if len(request.Contradictions) > 0 {
-		if wrong, why := readUpkeepOtherWrong(reply.Text); wrong {
-			written.StillTrue, written.OtherWrong, written.Reason = false, true, why
-		}
+		readUpkeepContradictionReply(&written, reply.Text)
 	}
 	if written.StillTrue && written.WriteID == "" {
 		written.Built = readUpkeepBuilt(reply.Text)
@@ -310,26 +308,46 @@ func readUpkeepReply(text string) (bool, string) {
 	return false, prose
 }
 
-// upkeepOtherWrong opens the line a writing turn on a contradicted document
-// answers with where it finds this document right and the one it contradicts
-// wrong.
-const upkeepOtherWrong = "the other is wrong:"
+// upkeepAgree and upkeepOtherWrong open the two lines a writing turn on a
+// contradicted document answers with where it writes no revision: the two
+// passages do not really disagree, or this document is right and the one it
+// contradicts is wrong. Agreeing has words of its own, apart from
+// upkeepStillTrue, because still true is also what a turn says that finds
+// only its own document right.
+const (
+	upkeepAgree      = "they agree:"
+	upkeepOtherWrong = "the other is wrong:"
+)
 
-// readUpkeepOtherWrong says whether the turn answered that the other document
-// is the wrong one, and why: the line after upkeepOtherWrong, where it comes
-// before any upkeepStillTrue line, so the turn's first answer is the one taken.
-func readUpkeepOtherWrong(text string) (bool, string) {
+// readUpkeepContradictionAnswer is the turn's first answer to the
+// contradiction, upkeepAgree, upkeepOtherWrong or upkeepStillTrue, and the
+// words after it; empty where it gave none of the three. Only the first is
+// taken, so a turn that says still true and then the other is wrong is
+// answered by its still true.
+func readUpkeepContradictionAnswer(text string) (answer, why string) {
 	for _, line := range strings.Split(text, "\n") {
 		trimmed := strings.TrimSpace(line)
 		lower := strings.ToLower(trimmed)
-		if strings.HasPrefix(lower, upkeepStillTrue) {
-			return false, ""
-		}
-		if strings.HasPrefix(lower, upkeepOtherWrong) {
-			return true, strings.TrimSpace(trimmed[len(upkeepOtherWrong):])
+		for _, prefix := range []string{upkeepAgree, upkeepOtherWrong, upkeepStillTrue} {
+			if strings.HasPrefix(lower, prefix) {
+				return prefix, strings.TrimSpace(trimmed[len(prefix):])
+			}
 		}
 	}
-	return false, ""
+	return "", ""
+}
+
+// readUpkeepContradictionReply reads a contradicted turn's answer into
+// written, over what readUpkeepReply read. Still true alone stays still true
+// and nothing more: it says this document is right, not that the two agree,
+// so it settles no contradiction (doccheck.Written.Agree).
+func readUpkeepContradictionReply(written *doccheck.Written, text string) {
+	switch answer, why := readUpkeepContradictionAnswer(text); answer {
+	case upkeepAgree:
+		written.StillTrue, written.Agree, written.Reason = true, true, why
+	case upkeepOtherWrong:
+		written.StillTrue, written.OtherWrong, written.Reason = false, true, why
+	}
 }
 
 // upkeepContradictionLine tells a turn taken because the document contradicts
@@ -342,7 +360,7 @@ func upkeepContradictionLine(request doccheck.WriteRequest) string {
 	for _, contradiction := range request.Contradictions {
 		others = append(others, contradiction.Upper)
 	}
-	return fmt.Sprintf("# The contradiction\n\nThis turn is taken because the document contradicts %s, as quoted above. Answer in one of three ways. Where this document is wrong, write the revision that brings it into line. Where the two passages do not really disagree, write no document and say so on a line of its own beginning \"Still true:\" with why; the contradiction is then settled. Where this document is right and the other is the one that is wrong, write no document and say so on a line of its own beginning \"The other is wrong:\" with what is wrong in it; the other document is then marked as needing an update, with your reason, and this one leaves the list.\n\n", strings.Join(others, ", "))
+	return fmt.Sprintf("# The contradiction\n\nThis turn is taken because the document contradicts %s, as quoted above. Give one of these three answers. Where this document is wrong, write the revision that brings it into line. Where the two passages do not really disagree, write no document and say so on a line of its own beginning \"They agree:\" with why; the contradiction is then settled. Where this document is right and the other is the one that is wrong, write no document and say so on a line of its own beginning \"The other is wrong:\" with what is wrong in it; the other document is then marked as needing an update, with your reason, and this one leaves the list. A line beginning \"Still true:\" answers none of these: it says only that this document is right, so the contradiction stays and is left for the architect. If you find this document right, say which of the last two answers is true.\n\n", strings.Join(others, ", "))
 }
 
 // upkeepBuilt opens the line a writing turn gives the built value on where it
