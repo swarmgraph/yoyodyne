@@ -4,18 +4,18 @@ kind: brief
 title: Product brief
 parent: overview
 status: active
-revision: 7
+revision: 8
 changed:
     action: amended
     by: product-manager
-    at: 2026-12-22T00:25:47.157833Z
-    reason: 'yoyodyne-47vxq: intent: consistent. Adds the director goals, which name the brief as their parent, to the brief''s list of documents under it, so the parent-link rule holds. No goal is added, removed or reworded; the goals admit and refuse exactly the work they did before.'
+    at: 2026-12-27T21:18:53.423992Z
+    reason: 'yoyodyne-k6p43: intent: consistent. Mason saw the owner document page report that the brief does not link to its child Writing a goal. This adds that one line to the brief''s list of documents under it, so the parent-link rule holds. No goal is added, removed or reworded; the goals admit and refuse exactly the work they did before.'
     intent: consistent
 approved:
-    revision: 7
+    revision: 8
     by: product-manager
-    at: 2026-12-22T00:25:47.157833Z
-    reason: yoyodyne-47vxq - approved by the Lead Product Manager, who recorded this amendment as consistent with intent; a change consistent with the goals is hers to approve under the operator's ruling of 2026-09-26, so he was not asked
+    at: 2026-12-27T21:18:53.423992Z
+    reason: yoyodyne-k6p43 - approved by the Lead Product Manager, who recorded this amendment as consistent with intent; a change consistent with the goals is hers to approve under the operator's ruling of 2026-09-26, so he was not asked
 ---
 # Product brief
 
@@ -93,6 +93,7 @@ stops, not limits on what the product is for.
 - [The v1 goals](goals/v1-goals.md): what the first version commits to, including the standing goals every role applies to its own work.
 - [The v1 non-goals](goals/v1-non-goals.md): where the first version deliberately stops.
 - [The operations goals](goals/operations-goals.md): what the product promises about running the software it ships.
+- [Writing a goal](goals/writing-goals.md): how a goal is worded so it can be checked, and how the goals documents are kept.
 - [The milestone goals](milestone-goals.md): the goals that mark each milestone on the way to general use.
 - [The project groups goals](project-groups-goals.md): what running several projects together must deliver.
 - [The director goals](director-goals.md): what one person running several separate Yoyodyne harnesses on one machine, each on its own product, needs to run them as a set.
