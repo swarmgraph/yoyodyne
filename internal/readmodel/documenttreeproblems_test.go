@@ -2,33 +2,84 @@ package readmodel
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"reflect"
 	"testing"
+
+	"github.com/mason-bryant/yoyodyne/internal/artifact"
+	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
+	"github.com/mason-bryant/yoyodyne/internal/doctree"
+	"github.com/mason-bryant/yoyodyne/internal/execution"
+	"github.com/mason-bryant/yoyodyne/internal/invariant"
 )
 
+// treeDocument is one document's file as the artifact store reads it.
+func treeDocument(id, kind, parent, body string) string {
+	header := "---\nid: " + id + "\nkind: " + kind + "\ntitle: The " + id + "\n"
+	if kind == "design" {
+		header += "built: built\n"
+	}
+	if parent != "" {
+		header += "parent: " + parent + "\n"
+	}
+	return header + "status: active\nrevisions:\n    - action: created\n      by: architect\n      at: 2026-12-01T00:00:00Z\n      reason: write it\n---\n# The " + id + "\n\n" + body
+}
+
 // The tree's problems the document page shows, each in words with who fixes
-// it: a document with no parent, or naming one the tree does not hold, is the
-// Lead Product Manager's to place or retire; a parent that does not link to a
-// child naming it is said on both, and is the parent's owner's to fix. The
-// overview has no parent and that is no problem, and a parent whose text could
-// not be read is not said to miss a link.
-func TestTheTreeSaysItsProblemsAndWhoFixesEach(t *testing.T) {
+// it, are the tree check's on the same files (internal/doctree): a document
+// with no parent, or naming one the tree does not hold, is the Lead Product
+// Manager's to place or retire; a parent that does not link to a child naming
+// it is said on both, and is the parent's owner's to fix. The overview has no
+// parent and that is no problem, and a parent whose text could not be read is
+// not said to miss a link.
+func TestTheTreeSaysTheTreeChecksProblemsAndWhoFixesEach(t *testing.T) {
 	t.Parallel()
 
-	tree := []TreeDocument{
-		{ID: "overview", Title: "Yoyodyne", Kind: "overview", Path: "docs/overview.md"},
-		{ID: "queue", Title: "The queue", Kind: "part", Path: "docs/parts/queue.md", Parent: "overview"},
-		{ID: "order", Title: "The order", Kind: "design", Path: "docs/designs/order.md", Parent: "queue"},
-		{ID: "lease", Title: "The lease", Kind: "design", Path: "docs/designs/lease.md"},
-		{ID: "stray", Title: "A stray", Kind: "design", Path: "docs/designs/stray.md", Parent: "gone"},
-		{ID: "unread", Title: "Unread", Kind: "design", Path: "docs/designs/unread.md", Parent: "lease-unread"},
-		{ID: "lease-unread", Title: "", Kind: "design", Path: "docs/designs/lease-unread.md", Parent: "overview"},
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
 	}
-	links := map[string]map[string]bool{
-		"overview": {"docs/parts/queue.md": true, "docs/designs/lease-unread.md": true},
-		"queue":    {},
+	files := map[string]string{
+		"docs/overview.md":             treeDocument("overview", "overview", "", "[The queue](designs/queue.md) and [unread](designs/lease-unread.md).\n"),
+		"docs/designs/queue.md":        treeDocument("queue", "design", "overview", "Part of: overview\n\nNo links here.\n"),
+		"docs/designs/order.md":        treeDocument("order", "design", "queue", "Part of: overview > queue\n\nWords.\n"),
+		"docs/designs/lease.md":        treeDocument("lease", "design", "", "Words.\n"),
+		"docs/designs/stray.md":        treeDocument("stray", "design", "gone", "Words.\n"),
+		"docs/designs/unread.md":       treeDocument("unread", "design", "lease-unread", "Words.\n"),
+		"docs/designs/lease-unread.md": treeDocument("lease-unread", "design", "overview", "Words.\n"),
 	}
-	treeProblems(tree, "overview", links)
+	for relative, content := range files {
+		location := filepath.Join(root, filepath.FromSlash(relative))
+		if err := os.MkdirAll(filepath.Dir(location), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(location, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	set, err := artifact.Store{RepositoryRoot: root, Homes: []string{"docs/designs"}, Overview: "docs/overview.md", History: "docs/history"}.Load()
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	documents := doccoverage.Documents(set, invariant.Set{})
+	// The reading copy holds every file but lease-unread's, whose text then
+	// cannot be read, because Git holds no repository here either.
+	copyFolder := filepath.Join(root, "copy")
+	for relative, content := range files {
+		if relative == "docs/designs/lease-unread.md" {
+			continue
+		}
+		location := filepath.Join(copyFolder, filepath.FromSlash(relative))
+		if err := os.MkdirAll(filepath.Dir(location), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(location, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	git := doccoverage.Git{Process: execution.OSProcessRunner{}, Directory: root}
+	tree, _, _ := readTree(context.Background(), git, documents, "HEAD", copyFolder)
 	byID := map[string][]TreeProblem{}
 	for _, line := range tree {
 		byID[line.ID] = line.Problems
@@ -45,6 +96,43 @@ func TestTheTreeSaysItsProblemsAndWhoFixesEach(t *testing.T) {
 		if got := byID[id]; !reflect.DeepEqual(got, want) {
 			t.Fatalf("%s's problems = %#v, want %#v", id, got, want)
 		}
+	}
+
+	// The same problems as the tree check finds over the files themselves:
+	// each unplaced document, each parent it does not hold, and each missing
+	// link down, by document, and nothing else. lease-unread is left out of
+	// the copy only, so the check over the files may find its link to unread
+	// missing; nothing else differs.
+	checked, err := doctree.Read(root, set)
+	if err != nil {
+		t.Fatal(err)
+	}
+	report := doctree.Check(checked, nil, doctree.History{})
+	wantCount := map[string]int{}
+	for _, id := range report.Unplaced {
+		wantCount[id]++
+	}
+	paths := map[string]string{}
+	for _, line := range tree {
+		paths[line.Path] = line.ID
+	}
+	for _, finding := range report.Findings {
+		switch {
+		case finding.Rule == doctree.RuleParent:
+			wantCount[paths[finding.Path]]++
+		case finding.Rule == doctree.RuleChildLink && paths[finding.Path] != "lease-unread":
+			wantCount[paths[finding.Path]]++
+			wantCount[finding.Child]++
+		}
+	}
+	gotCount := map[string]int{}
+	for id, problems := range byID {
+		if len(problems) > 0 {
+			gotCount[id] = len(problems)
+		}
+	}
+	if !reflect.DeepEqual(gotCount, wantCount) {
+		t.Fatalf("the page shows problems on %v, and the tree check finds them on %v", gotCount, wantCount)
 	}
 
 	// The page for one document carries its line's problems, and an empty list

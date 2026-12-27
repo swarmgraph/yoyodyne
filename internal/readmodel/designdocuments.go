@@ -60,6 +60,12 @@ type DesignDocumentSources struct {
 	// document in it with its level and its size at the reading's commit.
 	// `yoyo status` leaves it off, since it shows none of it.
 	Tree bool
+	// Conversations reads every role's conversation record, for each tree
+	// document's stage (documentStages), and Landed is the target branch's copy
+	// of a document, so a revision it has already taken is not counted. Nil
+	// Conversations says every document is merged.
+	Conversations func() ([]runstate.Conversation, error)
+	Landed        runstate.LandedDocument
 	// Scope reads the open epics and the code their members touch while epic
 	// mode is on, the same reading `yoyo document due` marks documents by, so
 	// the page can say which documents due can be worked now. Nil, or a scope
@@ -145,6 +151,10 @@ type DesignDocuments struct {
 	// UnplacedHeld is how many held documents sit in the tree's branch of
 	// documents not placed yet; each tree line carries its own (HeldBelow).
 	UnplacedHeld int `json:"unplaced_held"`
+	// texts is each tree document's text below its header at Commit, by id,
+	// kept in memory with the reading so search looks through every document
+	// without reading Git again (SearchDocuments). It is never served whole.
+	texts map[string]string
 }
 
 // DesignDocument is one document on the page.
@@ -263,7 +273,9 @@ func ReadDesignDocuments(ctx context.Context, sources DesignDocumentSources) (De
 				}
 			}
 		}
-		reading.Tree, reading.Overview = readTree(ctx, sources.Git, documents, head, readable)
+		reading.Tree, reading.Overview, reading.texts = readTree(ctx, sources.Git, documents, head, readable)
+		Step(ctx, "reading each document's stage from the conversations' waiting revisions")
+		stageTree(reading.Tree, head, sources.Conversations, sources.Landed)
 	}
 	var scope maystart.Scope
 	if sources.Scope != nil {
@@ -389,6 +401,31 @@ func ReadDesignDocuments(ctx context.Context, sources DesignDocumentSources) (De
 		return first.ID < second.ID
 	})
 	return reading, nil
+}
+
+// stageTree sets each tree line's stage: the furthest along of the revisions
+// the conversations hold for it, or merged where they hold none. Records that
+// cannot be read leave every stage unknown, saying why, rather than merged.
+func stageTree(tree []TreeDocument, head string, conversations func() ([]runstate.Conversation, error), landed runstate.LandedDocument) {
+	stages := map[string]DocumentStage{}
+	problem := ""
+	if conversations != nil {
+		if recorded, err := conversations(); err != nil {
+			problem = err.Error()
+		} else {
+			stages = documentStages(recorded, landed)
+		}
+	}
+	for i := range tree {
+		stage, found := stages[tree[i].ID]
+		switch {
+		case problem != "":
+			stage = unknownStage(head, problem)
+		case !found:
+			stage = mergedStage(head)
+		}
+		tree[i].Stage = stage
+	}
 }
 
 // dueSizes adds up the sizes of the documents due that can be worked now and
