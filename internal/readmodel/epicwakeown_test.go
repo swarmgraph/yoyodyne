@@ -46,7 +46,7 @@ func TestNamingFirstAndAHeldRevisionWakeTheirRoleInAQuietFactory(t *testing.T) {
 			namedFirstFor("yoyodyne-outside", domain.RoleDevelopmentManager),
 			closed,
 		},
-		documentsHeld: HeldDocuments([]runstate.Conversation{heldRevision("yoyodyne-ep.1"), heldRevision("yoyodyne-outside")}),
+		documentsHeld: HeldDocuments([]runstate.Conversation{heldRevision("yoyodyne-ep.1"), heldRevision("yoyodyne-outside")}, nil),
 	}
 	events := EpicWakeEvents(quiet, record, view, nil, nil)
 	if len(events) != 3 {
@@ -77,7 +77,7 @@ func TestNamingFirstAndAHeldRevisionWakeTheirRoleInAQuietFactory(t *testing.T) {
 	// Her decision ends the hold, and with it the event.
 	decided := heldRevision("yoyodyne-ep.1")
 	decided.PendingWrites[0].ReturnsHold.Decision = &runstate.DocumentReturnsDecision{Decision: runstate.DocumentReturnsDecline}
-	if after := EpicWakeEvents(&Epics{documentsHeld: HeldDocuments([]runstate.Conversation{decided})}, record, view, nil, nil); len(after) != 0 {
+	if after := EpicWakeEvents(&Epics{documentsHeld: HeldDocuments([]runstate.Conversation{decided}, nil)}, record, view, nil, nil); len(after) != 0 {
 		t.Fatalf("events = %+v; want nothing owed once the revision is decided", after)
 	}
 }

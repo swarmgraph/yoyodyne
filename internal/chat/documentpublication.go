@@ -91,6 +91,11 @@ func (s *Session) PublishDocuments(ctx context.Context) error {
 	if err := s.answerUnanswered(); err != nil {
 		return err
 	}
+	// A decision another conversation kept on a held revision here, while this
+	// conversation was mid-turn, is taken up before held revisions are settled.
+	if err := s.settleKeptDecisions(); err != nil {
+		return err
+	}
 	if err := s.releaseCopies(); err != nil {
 		return err
 	}

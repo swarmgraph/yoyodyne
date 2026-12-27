@@ -70,12 +70,17 @@ func (w DocumentReturnsWait) Next() string {
 }
 
 // HeldDocuments is every revision held for the development manager in the given
-// conversations, longest held first.
-func HeldDocuments(conversations []runstate.Conversation) []DocumentReturnsWait {
+// conversations, longest held first. A revision on which a kept decision was
+// made while its writer was mid-turn (runstate.KeptDocumentDecision, from every
+// agent's file) is decided, and is not listed.
+func HeldDocuments(conversations []runstate.Conversation, kept []runstate.KeptDocumentDecision) []DocumentReturnsWait {
 	var held []DocumentReturnsWait
 	for _, conversation := range conversations {
 		for _, write := range conversation.PendingWrites {
 			if !write.AwaitsDevelopmentManager() {
+				continue
+			}
+			if _, kept := runstate.KeptDecisionOn(kept, conversation.ConversationID, write.ID); kept {
 				continue
 			}
 			var items []string
@@ -110,7 +115,19 @@ func readHeldDocuments(sources Sources) ([]DocumentReturnsWait, string) {
 	if err != nil {
 		return nil, fmt.Sprintf("the documents held for the development manager could not be read: %v", err)
 	}
-	return HeldDocuments(recorded), ""
+	var kept []runstate.KeptDocumentDecision
+	if keeper, ok := sources.Conversations.(KeptDecisionsReader); ok {
+		if kept, err = keeper.AllKeptDecisions(); err != nil {
+			return nil, fmt.Sprintf("the decisions already made on documents held for the development manager could not be read: %v", err)
+		}
+	}
+	return HeldDocuments(recorded, kept), ""
+}
+
+// KeptDecisionsReader reads every decision kept on a held document while its
+// writer was mid-turn. It is satisfied by *runstate.ConversationStore.
+type KeptDecisionsReader interface {
+	AllKeptDecisions() ([]runstate.KeptDocumentDecision, error)
 }
 
 // RenderHeldDocuments is the development manager's list of held documents, with
