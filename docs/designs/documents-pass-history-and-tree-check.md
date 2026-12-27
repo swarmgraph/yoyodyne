@@ -6,22 +6,22 @@ supports:
     - v1-goals
 covers:
     - internal/doctree
-checked_at: 84a8baf3c95b20cf8d6b1500f0b916a4bf6fb88f
+checked_at: 7dac102dda8c5629249c64320926f1e85f5d78d4
 built: built
 parent: documents-pass
 status: active
-revision: 1
+revision: 2
 changed:
     action: amended
     by: architect
-    at: 2026-12-26T09:02:15.686903Z
-    reason: Build piece 19 landed at b378f0bcc (yoyodyne-7ia7v), and the code in internal/doccoverage/git.go and internal/doctree/history.go does what decision 13 says, so the section stops calling it new and the design is marked built.
+    at: 2026-12-27T23:15:30.373193Z
+    reason: The reviewer bullet said an edit under docs/history fails only once every document is placed. internal/doctree/doctree.go (Report.failing) fails the history rule always, and decision 14 here says it refuses from the start; the bullet now says so.
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-26T09:02:15.686903Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7245, for document-7245.1 under the automatic approval policy
+    at: 2026-12-27T23:15:30.373193Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 137, for document-137.1 under the automatic approval policy
 ---
 # Documents pass, the history folder and the tree check
 
@@ -96,5 +96,5 @@ Piece 19 is an ordinary developer run. The rule reads only Git, so a restart cha
 
 ## What a reviewer can check
 
-- After piece 5, a document with two parents, a loop, or an edit under `docs/history` fails `make test` once every document is placed, and `yoyo document tree` prints the tree.
+- After piece 5, an edit or deletion under `docs/history` fails `make test` from the start, and a document with two parents or a loop fails it once every document is placed. `yoyo document tree` prints the tree.
 - After piece 19, a history file added and finished by two commits of one run, moved straight onto main with no merge commit, passes the tree check; a file edited by a later commit with no `Run:` line, or with another run's, fails it, naming the file and the adding commit.
