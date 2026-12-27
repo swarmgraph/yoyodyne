@@ -671,6 +671,17 @@ func (r dashboardReader) DesignDocuments(ctx context.Context) (readmodel.DesignD
 		sources.StateRoot = stateRoot
 		product := resolved.Config.Product.ID
 		sources.Held = func() ([]readmodel.HeldDocument, error) { return readmodel.ReadHeldDocuments(stateRoot, product) }
+		// Each document's stage is read from the revisions the roles'
+		// conversations keep waiting, less those the documents as the checkout
+		// holds them show have landed.
+		sources.Conversations = func() ([]runstate.Conversation, error) {
+			store, err := runstate.NewConversationStore(stateRoot, product)
+			if err != nil {
+				return nil, err
+			}
+			return store.Recorded()
+		}
+		sources.Landed = loaded.artifacts.Find
 	}
 	return readmodel.ReadDesignDocuments(ctx, sources)
 }

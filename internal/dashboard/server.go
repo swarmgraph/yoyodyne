@@ -57,7 +57,8 @@
 // page charts, and every document that covers code and where it stands
 // against the target branch at /api/documents, which is what the Design
 // Documents page lists, and one document's text at /api/documents/<id>, which
-// is what the page for one document shows. The page never reads the tracker; the card and the backlog are
+// is what the page for one document shows, and a search of every document's
+// title and text at /api/document-search, which that page's search asks. The page never reads the tracker; the card and the backlog are
 // the read model's projections of it, served here like the rest.
 //
 // Who it accepts can change while it runs: the people bound to their own
@@ -695,7 +696,7 @@ func (s *Server) route(writer http.ResponseWriter, request *http.Request, presen
 		s.serveDocumentPage(writer, request)
 	case strings.HasPrefix(request.URL.Path, "/assets/"):
 		s.serveAsset(writer, request)
-	case request.URL.Path == "/api/standing", request.URL.Path == summaryPath, request.URL.Path == "/api/throughput", request.URL.Path == "/api/spend", request.URL.Path == "/api/backlog", request.URL.Path == "/api/delivery", request.URL.Path == "/api/accomplishment", request.URL.Path == "/api/documents", strings.HasPrefix(request.URL.Path, "/api/documents/"), request.URL.Path == sessionPath, strings.HasPrefix(request.URL.Path, "/api/items/"), strings.HasPrefix(request.URL.Path, "/api/program-managers/"):
+	case request.URL.Path == "/api/standing", request.URL.Path == summaryPath, request.URL.Path == "/api/throughput", request.URL.Path == "/api/spend", request.URL.Path == "/api/backlog", request.URL.Path == "/api/delivery", request.URL.Path == "/api/accomplishment", request.URL.Path == "/api/documents", strings.HasPrefix(request.URL.Path, "/api/documents/"), request.URL.Path == documentSearchPath, request.URL.Path == sessionPath, strings.HasPrefix(request.URL.Path, "/api/items/"), strings.HasPrefix(request.URL.Path, "/api/program-managers/"):
 		// The routes that read state, and so the ones the token guards. A
 		// person's own token reads everything the shared one does.
 		person, accepted := presenter(request)
@@ -718,6 +719,8 @@ func (s *Server) route(writer http.ResponseWriter, request *http.Request, presen
 			s.serveSnapshot(writer, request, s.documents)
 		case strings.HasPrefix(request.URL.Path, "/api/documents/"):
 			s.serveDocument(writer, request)
+		case request.URL.Path == documentSearchPath:
+			s.serveDocumentSearch(writer, request)
 		case request.URL.Path == "/api/standing":
 			s.serveSnapshot(writer, request, s.standing)
 		case request.URL.Path == summaryPath:
@@ -859,6 +862,30 @@ func (s *Server) serveDocument(writer http.ResponseWriter, request *http.Request
 		return
 	}
 	s.serveReading(writer, request, func(context.Context) (any, error) { return page, err })
+}
+
+// documentSearchPath is where the page for one document searches the titles
+// and text of every document in the tree, as ?words=. It sits apart from
+// /api/documents/<id> so no document's id can be taken for it.
+const documentSearchPath = "/api/document-search"
+
+// serveDocumentSearch is a search of every document in the latest documents
+// reading's tree, at the commit that reading names (readmodel.SearchDocuments).
+// Words longer than the search takes are refused rather than cut.
+func (s *Server) serveDocumentSearch(writer http.ResponseWriter, request *http.Request) {
+	words := request.URL.Query().Get("words")
+	if len(words) > readmodel.MaxSearchWordsBytes {
+		refuse(writer, request, http.StatusBadRequest, fmt.Sprintf("a search takes at most %d bytes of words", readmodel.MaxSearchWordsBytes))
+		return
+	}
+	latest, err := s.documents.latest(request.Context())
+	if err != nil {
+		refuse(writer, request, http.StatusServiceUnavailable, err.Error())
+		return
+	}
+	reading, _ := latest.(readmodel.DesignDocuments)
+	search := readmodel.SearchDocuments(request.Context(), reading, words, s.reader.DocumentText)
+	s.serveReading(writer, request, func(context.Context) (any, error) { return search, nil })
 }
 
 // serveReading is one reading of the read model as JSON, whole or refused. What
