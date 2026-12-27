@@ -53,6 +53,26 @@ func TestAQuestionAndAnEditAboutAPassageGoToTheLeadProductManager(t *testing.T) 
 	}
 }
 
+// A question about highlighted words reaches her with the words exactly as
+// the page sent them, beside the document, revision and passage.
+func TestAQuestionAboutHighlightedWordsCarriesThemExactly(t *testing.T) {
+	t.Parallel()
+	w, actor := acting(t)
+	body := strings.Replace(passageQuestion, `"draft":`, `"highlight":"with a caret.\n\nThe summary","draft":`, 1)
+	response, said := w.act(askPath, body, bearer(ownerToken))
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("ask: %d %s", response.StatusCode, said)
+	}
+	actor.mu.Lock()
+	defer actor.mu.Unlock()
+	for _, want := range []string{"Document: documents-pass (\"One pass\"), revision 16", "Passage: 17-the-tree-page/1,",
+		`which the question is about: "with a caret.\n\nThe summary"`, "Their question: Why a caret?"} {
+		if len(actor.asked) != 1 || !strings.Contains(actor.asked[0], want) {
+			t.Fatalf("the question carries no %q:\n%q", want, actor.asked)
+		}
+	}
+}
+
 func TestAnAskAboutAPassageIsRefusedWithItsReason(t *testing.T) {
 	t.Parallel()
 	w, actor := acting(t)
@@ -70,6 +90,8 @@ func TestAnAskAboutAPassageIsRefusedWithItsReason(t *testing.T) {
 		{"a passage not of an address's shape", askPath, strings.Replace(passageQuestion, `17-the-tree-page/1`, `17 the tree`, 1), ownerToken, http.StatusBadRequest, "by its address"},
 		{"no question and no edit", askPath, strings.Replace(passageQuestion, `"Why a caret?"`, `" "`, 1), ownerToken, http.StatusBadRequest, "carries the question, or the edit"},
 		{"a question and an edit", askPath, strings.Replace(passageEdit, `}}`, `},"question":"and?"}`, 1), ownerToken, http.StatusBadRequest, "not both"},
+		{"highlighted words beside an edit", askPath, strings.Replace(passageEdit, `"edit":`, `"highlight":"a caret","edit":`, 1), ownerToken, http.StatusBadRequest, "not with a submitted edit"},
+		{"highlighted words past their limit", askPath, strings.Replace(passageQuestion, `"draft":`, `"highlight":"`+strings.Repeat("a", maxHighlight+1)+`","draft":`, 1), ownerToken, http.StatusBadRequest, "highlight fewer words"},
 		{"an unknown field", askPath, strings.Replace(passageEdit, `"edit":`, `"write":"x","edit":`, 1), ownerToken, http.StatusBadRequest, "could not be read"},
 	}
 	for _, each := range cases {
