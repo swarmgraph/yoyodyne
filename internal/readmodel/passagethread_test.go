@@ -3,6 +3,7 @@ package readmodel
 import (
 	"errors"
 	"io/fs"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -20,15 +21,18 @@ type threadConversations struct {
 
 func (c threadConversations) Recorded() ([]runstate.Conversation, error) { return c.recorded, nil }
 
-func (c threadConversations) LoadEvents(id string) ([]execution.Event, error) {
+// TurnsAsked answers with the whole log, which threadIn reads to the same
+// thread as the kept reading the store answers with
+// (TestAThreadReadThroughTheStoreInStepsIsTheThreadOfTheWholeLog).
+func (c threadConversations) TurnsAsked(id, _ string, _ func(execution.Event) bool) ([]execution.Event, []runstate.SkippedLine, error) {
 	if err := c.broken[id]; err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	events, ok := c.logs[id]
 	if !ok {
-		return nil, fs.ErrNotExist
+		return nil, nil, fs.ErrNotExist
 	}
-	return events, nil
+	return events, nil, nil
 }
 
 func threadEvent(t *testing.T, at time.Time, kind execution.EventType, text string) execution.Event {
@@ -117,6 +121,101 @@ func TestAPassageMessageReadsBackIntoItsThread(t *testing.T) {
 	thread, err = ReadPassageThread(conversations, "documents-pass", "17-the-tree-page/1")
 	if err != nil || len(thread.Messages) != 0 || len(thread.Unread) != 1 || !strings.Contains(thread.Unread[0], "chat-1") {
 		t.Fatalf("a log that cannot be read is said, not taken for an empty thread: %+v, %v", thread, err)
+	}
+}
+
+// storeLogs lists the conversations a test names, and reads their logs
+// through the conversation store.
+type storeLogs struct {
+	store    *runstate.ConversationStore
+	recorded []runstate.Conversation
+}
+
+func (s storeLogs) Recorded() ([]runstate.Conversation, error) { return s.recorded, nil }
+
+func (s storeLogs) TurnsAsked(id, reading string, asks func(execution.Event) bool) ([]execution.Event, []runstate.SkippedLine, error) {
+	return s.store.TurnsAsked(id, reading, asks)
+}
+
+// The thread read through the conversation store, which keeps its reading of
+// the log and reads only what was appended since, is the thread read from the
+// whole log, asked after every event of a log that holds questions and edits
+// about several passages, replies before and after the page's message, a
+// failed turn, and turns that have nothing to do with the page.
+func TestAThreadReadThroughTheStoreInStepsIsTheThreadOfTheWholeLog(t *testing.T) {
+	store, err := runstate.NewConversationStore(t.TempDir(), "yoyodyne")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const id = "chat-3f86b1322e755e44234aa314dc09199b"
+	recorded := []runstate.Conversation{{ConversationID: id, Role: domain.RoleProductManager}}
+	conversations := storeLogs{store: store, recorded: recorded}
+	question := func(address, text string) string {
+		return PassageMessage(PassageAsk{Document: "documents-pass", Title: "One pass", Revision: "16", Address: address,
+			Heading: "17. The tree page", Text: "Every branch opens.", Question: text})
+	}
+	edit := PassageMessage(PassageAsk{Document: "documents-pass", Address: "17-the-tree-page/1", Text: "Every branch opens.",
+		Edit: "Every branch opens with a button.", Change: "it adds “with a button”.", Meaning: "Buttons\nare found."})
+	script := []struct {
+		kind execution.EventType
+		text string
+	}{
+		{execution.EventOperatorMessage, "approve document-3.1"},
+		{execution.EventAgentMessage, "Approved."},
+		{execution.EventRunCompleted, ""},
+		{execution.EventOperatorMessage, question("17-the-tree-page/1", "Why a caret?")},
+		{execution.EventAgentMessage, "Looking."},
+		{execution.EventAgentMessage, "A caret is what the tree uses.\n\n```yoyodyne-report\n{\"reports\":[]}\n```"},
+		{execution.EventRunCompleted, ""},
+		{execution.EventAgentMessage, "Said before the next question."},
+		{execution.EventOperatorMessage, question("17-the-tree-page/2", "Not this passage")},
+		{execution.EventRunCompleted, ""},
+		{execution.EventOperatorMessage, edit},
+		{execution.EventAgentMessage, "A reply the failed turn never finished."},
+		{execution.EventRunFailed, ""},
+		{execution.EventRunCompleted, ""},
+		{execution.EventOperatorMessage, question("17-the-tree-page/1", "Are you there?")},
+		{execution.EventAgentMessage, "Yes, and the edit is proposed."},
+		{execution.EventRunCompleted, ""},
+		{execution.EventOperatorMessage, "status"},
+		{execution.EventAgentMessage, "All is well."},
+		{execution.EventRunCompleted, ""},
+	}
+	start := time.Date(2026, 12, 27, 18, 0, 0, 0, time.UTC)
+	var whole []execution.Event
+	for index, step := range script {
+		var payload any
+		if step.text != "" {
+			payload = map[string]string{"text": step.text}
+		}
+		event, err := execution.NewEvent(id, uint64(index+1), start.Add(time.Duration(index)*time.Minute), step.kind, "test", payload)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := store.AppendEvent(event); err != nil {
+			t.Fatal(err)
+		}
+		whole = append(whole, event)
+		for _, address := range []string{"17-the-tree-page/1", "17-the-tree-page/2"} {
+			read, err := ReadPassageThread(conversations, "documents-pass", address)
+			if err != nil {
+				t.Fatal(err)
+			}
+			want, err := ReadPassageThread(threadConversations{recorded: recorded, logs: map[string][]execution.Event{id: whole}}, "documents-pass", address)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(read, want) {
+				t.Fatalf("after event %d, the thread of %s through the store is\n%+v\nand from the whole log\n%+v", index+1, address, read, want)
+			}
+		}
+	}
+	final, err := ReadPassageThread(conversations, "documents-pass", "17-the-tree-page/1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if final.Waiting || len(final.Messages) != 5 || final.Messages[4].Text != "Yes, and the edit is proposed." {
+		t.Fatalf("the thread reads %+v", final)
 	}
 }
 

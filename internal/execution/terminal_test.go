@@ -65,6 +65,9 @@ var terminalEventSites = map[string]string{
 	"internal/readmodel/passagethread.go": "reads them: threadIn takes the last thing the Lead Product Manager said " +
 		"before a completed turn as her reply to a message from a document's page, and a failed turn as no reply, " +
 		"and attributes no money to any phase",
+	"internal/runstate/turnsasked.go": "reads them: scanTurnsAsked keeps the end of each conversation turn that held " +
+		"a message from a document's page, with the last reply before it, so the passage thread is read from what was " +
+		"appended since, and attributes no money to any phase",
 }
 
 // TestEveryTerminalEventSiteIsAccountedFor fails when the tree grows a file that
