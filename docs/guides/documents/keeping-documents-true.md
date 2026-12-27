@@ -486,6 +486,20 @@ refusal's words, because the pass chose the document by the same test the
 refusal applies, so the refusal is a fault in that choosing. When it last ran is read from the record, so a restart does not
 run it again within the day once it has settled anything.
 
+The supervisor's log line for a pass counts only what happened: the documents
+whose check answered, the revisions written, and, separately, each check that
+could not be made and each writing turn that failed, with why. A failed turn
+counts against the 20, because it was taken, but it is never counted as a
+revision. When the provider refuses a call because a usage limit is closed,
+the pass stops there: it takes no more checks or turns, records nothing for
+the refused call, so every document due stands as it did, and counts none of
+the calls it did not take against the day. The log says which limit, when it
+lifts, and what the day has left, and the pass runs again at that time, or an
+hour later where the provider named none, with the checks and turns the day
+had left. A restart while the limit is closed forgets that time and runs the
+pass as the record says, which meets the limit with one refused call and waits
+again.
+
 `yoyo document update <document>`, naming a document by id or path, takes one
 turn of the same upkeep conversation on that document, through the same route
 and within the same weekly budget, and is recorded the same way. It refuses,

@@ -201,6 +201,15 @@ func (a documentAsker) Ask(ctx context.Context, permit budget.Permission, reques
 	if line != nil {
 		reply.CostUSD, reply.CostKnown = line.AmountUSD, line.Known()
 	}
+	if limit := result.UsageLimit; limit != nil && (err != nil || result.IsError) {
+		// Joined so the scheduled pass stops at it (doccheck.UsageLimitClosed);
+		// the quick check after a landing reads only the message.
+		closed := &doccheck.UsageLimitClosed{Kind: limit.Kind, ResetsAt: limit.ResetsAt}
+		if err == nil {
+			err = errors.New("the session ended in an error: " + oneline.Fold(reply.Text, 512))
+		}
+		return reply, errors.Join(err, closed)
+	}
 	if err != nil {
 		return reply, err
 	}

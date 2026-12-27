@@ -105,6 +105,14 @@ type Check struct {
 	// (round.go). A check that sent nothing never moves the document's
 	// starting point (sentNothing).
 	TooLarge bool `json:"too_large,omitempty"`
+	// failed says the call failed rather than answered: the check's reason
+	// says why, and the scheduled pass counts it as failed rather than as a
+	// document settled or a revision written. It is not written to the record;
+	// a later reader tells the line apart by its reason. limit says the call
+	// was refused because a usage limit is closed (usagelimit.go), and such a
+	// check is never written to the record at all.
+	failed bool
+	limit  *UsageLimitClosed
 }
 
 // sentNothing says a check against the code sent nothing: one marked too
