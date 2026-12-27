@@ -7,18 +7,18 @@ supports:
 built: proposed
 parent: dashboard
 status: active
-revision: 1
+revision: 2
 changed:
     action: amended
     by: architect
-    at: 2026-12-27T05:18:46.098944Z
-    reason: 'Sign-off for the design review (yoyodyne-rqxj4). The goal is approved and on main, so the stale sentences go. Adds the reconciliation with the clickable prototype (yoyodyne-caoy8, reviewed at 4e47a749) flow by flow, rules on the operator''s assistant''s three findings (graph labels under nodes, chat opening out of view, editing on a separate page with controls on every paragraph), each as a criterion a browser test checks, and adds what the prototype showed the design was silent on: tree problems, a document''s stage, which edits are the owner''s, and one list of what waits on him. States that the design passes once the prototype lands.'
+    at: 2026-12-27T06:22:27.465218Z
+    reason: 'The operator''s direction of December 26, 2026 at 21:39 PST, agreed with the Lead Product Manager in exchange c3e6a4c9: start with the whole interface in the product, with labelled mock data for every part not yet built, and replace mock data with real records piece by piece. Changes only the build order and adds the two rules on mock data. Queued behind the revision that passed the design, document-7282.1; it does not change the pass.'
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-27T05:18:46.098944Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7282, for document-7282.1 under the automatic approval policy
+    at: 2026-12-27T06:22:27.465218Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7306, for document-7306.1 under the automatic approval policy
 ---
 Part of: overview > dashboard
 
@@ -182,17 +182,34 @@ No piece waits on the document trees epic's upkeep or on any later backend piece
 
 ## 9. Build pieces, in order
 
-Each is sized to the project's range, is usable by the owner when it lands, and is checked by its own tests, including the browser tests for the page at both screen sizes in section 7. Pieces 4 to 9 each get a child design under this one before they are admitted, as agreed on the design item.
+This section was revised after the revision that passed the design, on the operator's direction of December 26, 2026 at 21:39 PST, in his words: "start with the ui early with mock data for unimplemented parts and update it as we go". Its split of the work replaces the one described for pieces 1 to 3 in section 8 and in the pass section. Section 8's rule stands: nothing simulated reads as fact. The pass is unchanged.
 
-1. **The reader.** The reading layout and every criterion in section 7; controls shown only on the selected passage; the folding tree with unsettled counts and the tree's problems; each document's stage; search; passage addresses by heading path and position, named in words; return to the passage last read; the Agreed mark by place (section 2); and check states written honestly (current against the code at a date, needs review, needs update, never verified). The prototype's reader flow is brought into line. About 600 changed lines.
-2. **Asking and editing.** The passage thread through the ask act, extended to carry a document, revision and passage address and to read replies back from the Lead Product Manager's conversation, opening with its message box in view and focused; the editor in place, with its preview, meaning field and who decides; submitting a draft as the owner's message to her; keeping a draft whose document moved; and the list of what waits on the owner, linked to passages. The prototype's chat and editing flows are brought into line. About 600 changed lines.
-3. **The rest of the experience.** The graph and its list form, from the tree, supports lines, links in the text, what each document covers, and recorded contradictions, with labels that overlap nothing; the Changes and Conflicts views; and the impact, outcome, delivery and verification panels with their labelled examples. The prototype's graph is brought into line. After this piece the whole experience can be tried on real records. About 600 changed lines.
-4. **Passage identity.** The `passages` header written at publication, matching through rewording, and refusing an uncertain match back to the owning role (section 2); threads and links move onto the identity. About 450 changed lines.
-5. **Outcomes.** The outcome in the revision log (section 4), the list of open edits with who moves each next, and the outcome panel on real records. About 450 changed lines.
-6. **Impact before work.** The Lead Product Manager and the architect's account of a change's impact, recorded against the passages before work is admitted; the closed list of impacts that need the owner's answer (section 3); the impact panel on real records. About 550 changed lines.
-7. **Delivery in both directions.** Links from a passage to its epics, work items, landed changes, and back; work based on an older revision flagged; the delivery panel on real records. About 450 changed lines.
-8. **Verification and differences.** Evidence named against passages (section 5), the four states with age and what was checked, the five kinds of difference reported to the owner (section 6), and the verification panel on real records. About 600 changed lines.
-9. **Contradictions across branches.** The contradiction check widened from ancestors and children to every document a document names as supporting it or links to, so a design is compared with the goals it supports. About 400 changed lines.
+**Two rules hold for every piece.**
+
+- **Mock data is always labelled, and a test enforces it.** Every area drawn from mock data carries the heading Example, not from your records, on screen, and its mock data comes from one example file served with the page and kept apart from any real reading. A browser test fails if any area drawn from that file shows without the heading. The piece that makes an area real removes that area's mock data from the file and its heading in the same change, and a test fails if an area drawn from real records still carries the heading.
+- **Actions backed by mock data write nothing real.** An action in an area still on mock data, such as sending a message or submitting an edit, is kept in the browser only and says so where it is taken. A test fails if such an action sends any request to the dashboard's act addresses, or to anything but the page's own files.
+
+The example data is invented, like the clickable prototype's, and never shaped to look like this product's own work items or documents.
+
+Each piece is sized to the project's range, is usable by the owner when it lands, and is checked by its own tests, including the browser tests for the page at both screen sizes in section 7. Pieces 5 to 10 each get a child design under this one before they are admitted, as agreed on the design item.
+
+**The whole interface first, in two pieces.** The whole interface is more than one piece can hold, so it is two, and both come before any piece that makes an area real.
+
+1. **The page, the reader, and the first panels on mock data.** The reading layout and every criterion in section 7, on the real documents from the start: controls only on the selected passage, the folding tree with unsettled counts and the tree's problems, each document's stage, search, passage addresses by heading path and position named in words, return to the passage last read, the Agreed mark by place (section 2), and check states written honestly (current against the code at a date, needs review, needs update, never verified). Present and usable on mock data: the thread beside a passage, editing in place with its preview, meaning field and who decides, and the graph with its list form. The example file and the two tests above. About 600 changed lines.
+2. **The rest of the interface on mock data.** Present and usable on mock data: the Changes and Conflicts views, and the impact, outcome, delivery and verification panels. The list of what waits on the owner on real records, because the dashboard already serves it. After this piece the whole interface can be tried in the product. About 550 changed lines.
+
+**Then each area made real, one piece at a time.** Each brings the clickable prototype's flow for that area into line with this design, as section 8 says.
+
+3. **Asking and editing made real.** The passage thread through the ask act, extended to carry a document, revision and passage address and to read replies back from the Lead Product Manager's conversation; submitting a draft as the owner's message to her; keeping a draft whose document moved. Its browser tests: the message box is in view and focused when a thread opens, and the passages around an edited one stay on the page while editing. About 600 changed lines.
+4. **The graph, Changes and Conflicts made real.** The graph and its list form from the tree, supports lines, links in the text, what each document covers, and recorded contradictions; Changes from the documents' history since the owner last looked; Conflicts from recorded contradictions. Its browser test: no graph label meets a node or another label. About 550 changed lines.
+5. **Passage identity.** The `passages` header written at publication, matching through rewording, and refusing an uncertain match back to the owning role (section 2); threads and links move onto the identity. About 450 changed lines.
+6. **Outcomes made real.** The outcome in the revision log (section 4), the list of open edits with who moves each next, and the outcome panel on real records. About 450 changed lines.
+7. **Impact before work made real.** The Lead Product Manager and the architect's account of a change's impact, recorded against the passages before work is admitted; the closed list of impacts that need the owner's answer (section 3); the impact panel on real records. About 550 changed lines.
+8. **Delivery made real, in both directions.** Links from a passage to its epics, work items, landed changes, and back; work based on an older revision flagged; the delivery panel on real records. About 450 changed lines.
+9. **Verification and differences made real.** Evidence named against passages (section 5), the four states with age and what was checked, the five kinds of difference reported to the owner (section 6), and the verification panel on real records. About 600 changed lines.
+10. **Contradictions across branches.** The contradiction check widened from ancestors and children to every document a document names as supporting it or links to, so a design is compared with the goals it supports. About 400 changed lines.
+
+The development manager splits pieces 1 to 4 from this section once the design item closes. When the last area is made real, the example file is empty and is removed.
 
 ## 10. Reconciliation with the clickable prototype
 
