@@ -6,22 +6,47 @@ supports:
     - design-document-upkeep
 covers:
     - internal/artifact
-checked_at: 0cd2f8462e792c491cabb60914e0b183d9fdb6f8
+checked_at: 0414557085ea361418cd3a6ffec03f687e47e55e
 built: built
 parent: overview
+passages:
+    - id: p16.1
+      at: rules-that-must-hold/1
+      words: One id names one document. The file name
+      changed: 16
+    - id: p16.2
+      at: rules-that-must-hold/2
+      words: Revisions only go forward. revision counts every revision
+      changed: 16
+    - id: p16.3
+      at: rules-that-must-hold/3
+      words: Every read and write stays inside the repository.
+      changed: 16
+    - id: p16.4
+      at: rules-that-must-hold/4
+      words: A part description has six sections in a
+      changed: 16
+    - id: p16.5
+      at: rules-that-must-hold/5
+      words: Broken relationships are reported, never refused. The brief,
+      changed: 16
+    - id: p16.6
+      at: rules-that-must-hold/6
+      words: 'Limits: a file at most 512 KiB; a'
+      changed: 16
 status: active
-revision: 15
+revision: 16
 changed:
     action: amended
     by: architect
-    at: 2026-12-27T22:29:36.277987Z
-    reason: 'Carries the approved change amendment-112f7e8d1adaf547fe09df7c6f46c2d1: rule 6 lists every limit a write is held to, and the passage identity work (yoyodyne-3zlwu) adds limits on a write''s passages field in passageClaimProblems. Limits taken from the developer''s proposal; passagematch.go is not on main at 8398533d, so sending is held until that work closes.'
+    at: 2026-12-27T22:52:40.375443Z
+    reason: 'Link clean-up (yoyodyne-kdknb): at commit 04145570 the designs confirming-waiting-documents and documents-pass name this part as their parent, but it did not link to either. This adds one line for each to the list of designs filed under it and keeps every other line as it was.'
 approved:
     policy: approvals.designs
-    revision: 15
+    revision: 16
     by: harness
-    at: 2026-12-27T22:29:36.277987Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7362, for document-7362.1 under the automatic approval policy
+    at: 2026-12-27T22:52:40.375443Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7400, for document-7400.1 under the automatic approval policy
 ---
 # Documents: how the harness keeps, checks, approves and publishes them
 
@@ -57,7 +82,7 @@ The tree check, which holds every document to its place under the overview, read
 - The document check folder beside this part, the tree check in `internal/doctree`, and the status and staleness reports, which read the set.
 - The invariants, written through this folder but kept in their own form in their own folder.
 - The link check, `internal/doclink`, which finds the files linking to a document before it is retired.
-- The designs filed under this part: [the artifact contract](../designs/artifact-contract.md), the shape and identity every document carries; [design document upkeep](../designs/design-document-upkeep.md), covered code, part descriptions and the check after each landing; and [a document tree for every project](../designs/document-tree-for-every-project.md), how a project's tree is built and held.
+- The designs filed under this part: [the artifact contract](../designs/artifact-contract.md), the shape and identity every document carries; [design document upkeep](../designs/design-document-upkeep.md), covered code, part descriptions and the check after each landing; [a document tree for every project](../designs/document-tree-for-every-project.md), how a project's tree is built and held; [sending a waiting document without waiting for its writer's next turn](../designs/confirming-waiting-documents.md), how a confirmed document is sent as soon as a waiting place frees; and [one pass over the whole document set](../designs/documents-pass.md), guides under the check, short headers, the built field and one design per subject.
 - The decision records filed under this part: [design rulings land before closing](../decisions/design-rulings-land-before-closing.md); [directory indexes and stray identity](../decisions/index-and-stray-identity-governance.md); [Markdown as the source of truth](../decisions/markdown-source-of-truth.md); [one safe write proving containment](../decisions/safe-write-physical-containment.md); [staleness is worked out, never marked](../decisions/staleness-is-derived-not-marked.md); and [who approves a change to intent](../decisions/who-approves-a-change-to-intent.md).
 - The guides filed under this part, for an operator: [keeping documents true of the code](../guides/documents/keeping-documents-true.md), what a document covers, how one the code has moved past is noticed, retiring, and the tree check; [document identity](../guides/documents/document-identity.md); [writing a document](../guides/documents/writing-a-document.md); and [goals and staleness](../guides/documents/goals-and-staleness.md).
 
