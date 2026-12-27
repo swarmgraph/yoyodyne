@@ -19,22 +19,22 @@ covers:
     - internal/orchestrator/conflictmodel.go
     - internal/config/conflictmodel.go
     - internal/runstate/conflictmodel.go
-checked_at: 713da83e6383a1ffc2dd120840f0a28cffa9910c
+checked_at: 7945cd9feeaa5ce2d9293c12413a572551c7c55d
 built: partly built
 parent: merge-queue
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
-    at: 2026-12-24T22:18:35.668681Z
-    reason: 'Brings section 3 into line with the code (candidateOthers in internal/orchestrator/mergequeueworker.go, read at 713da83e6383) and with the merge queue part and the overview: a candidate built again after the target moved under an entry already in progress keeps the entries it carried that still wait, and the queue lands one candidate at a time, each carrying one or more entries. Everything else in the section is copied as it stood.'
+    at: 2026-12-27T05:11:09.230519Z
+    reason: 'Carries the approved change amendment-04c010bb: a change handed back because a configured check failed on its candidate while the target alone passed it now gets its run''s one attempt to be brought up to date before repair, as the item for check failures on the merged copy (yoyodyne-ifd.429.179) built in internal/orchestrator/mergequeuecheckcatchup.go, read at main 7945cd9f. Adds section 4.7 and one sentence to 4.1; every other subsection is copied as it stood.'
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-24T22:18:35.668681Z
-    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 50, for document-50.1 under the automatic approval policy
+    at: 2026-12-27T05:11:09.230519Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7294, for document-7294.1 under the automatic approval policy
 ---
 # The merge queue
 
@@ -121,7 +121,7 @@ A returned change, below, is a code change handed back for a conflict, and only 
 
 A returned change that rejoins takes the next candidate, alone, ahead of every other waiting entry, priority 0 code and documents included. Where several wait, the one handed back earliest goes first, by its latest hand back for a conflict. It still stops no candidate already being checked, waits for an admitted entry its item depends on, and earns its checks and review on the exact revision that lands. It goes ahead of priority 0 code because that costs the urgent code one landing, while going behind can cost another attempt, review and wait.
 
-The turn is kept through any repair made before the change rejoins, and spent when its candidate is built. If that candidate conflicts, the new hand back gives a new turn. If it fails a check or its review, the change was at fault, and it rejoins under the ordinary order. A repair the development manager decides after a fourth conflict makes it a returned change again, with the time of her decision as its hand back.
+The turn is kept through any repair made before the change rejoins, and spent when its candidate is built. If that candidate conflicts, the new hand back gives a new turn. If it fails a check or its review, the change was at fault, and it rejoins under the ordinary order. A check that failed only with the change merged onto the target, while the target alone passed it, is the exception: section 4.7 gives the run one attempt of its own before any repair. A repair the development manager decides after a fourth conflict makes it a returned change again, with the time of her decision as its hand back.
 
 ### 4.2 Entries changing the same files are held while it is brought up to date
 
@@ -158,6 +158,16 @@ If the candidate's review refuses it, it is handed back as any refused candidate
 ### 4.6 Work on the same files
 
 [Central code stays shared](../decisions/entanglement-and-merge-affinity.md) already has the development manager link items expected to change the same files, and nothing is added to it. Each week the files named in the most hand backs, with their items, are shown to her.
+
+### 4.7 A check that fails only on the merged copy
+
+When a configured check fails on a code candidate after the reruns of section 7.3, and the same check passed on the target alone at the candidate's base, the change passed on its own base and the target passes too: only the two together fail, because the target moved under the change while it waited. That is the same event as a change that no longer merges, so the run gets one attempt to bring its change up to date before it is handed back for repair. The item for check failures on the merged copy (yoyodyne-ifd.429.179) built this on December 25, 2026, in `internal/orchestrator/mergequeuecheckcatchup.go`.
+
+- **What the attempt is given.** The run is put back at its developer step with the failing check, its failing tests and the end of the check's output as what it works from, written to its record before any developer session starts. Its change is moved onto the target and handed, with the failing check, to the session that wrote it, because what has to change is the change's own code, which that session knows.
+- **What it costs the run.** The attempt is charged neither as a repair attempt nor as a new run, and one made again after a restart is not counted again.
+- **Where it goes next.** The change is checked and reviewed again and rejoins under the ordinary order. It is not a returned change: it takes no next turn and holds no files. The next turn and the hold exist because the November 23 count showed conflicts recurring; nothing yet shows that a check failing on the merged copy does.
+- **Once a run.** A second hand back of this kind finds the attempt used and goes back to the run for repair as before, with its stop saying so. A hand back where the check also failed on the target alone, or for anything other than such a check, never gets it. A check that fails, or a review that refuses, after the attempt goes round the repair loop under the run's repair attempts, and a run with none left stops for the development manager.
+- **When it waits.** The attempt waits, holding no developer slot, while another process holds the run, the main checkout has uncommitted changes, or no developer slot is free, and is made once that clears. A run whose checkout the maintenance pass removed has it rebuilt first.
 
 ### Who owns it, and restarts
 

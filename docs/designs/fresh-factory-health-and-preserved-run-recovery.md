@@ -9,21 +9,21 @@ covers:
     - internal/health
     - internal/runinspect
     - internal/runrecover
-checked_at: 23453cbe78bc04a80f605abaa1840494b3c0a193
+checked_at: 7945cd9feeaa5ce2d9293c12413a572551c7c55d
 parent: status-and-factory-health
 status: active
-revision: 24
+revision: 25
 changed:
     action: amended
     by: architect
-    at: 2026-12-16T02:27:04.391425Z
-    reason: 'yoyodyne-lssw.3: stopped-run-recovery was merged into the stopped runs design, where its slices 3, 4 and 6 are build piece 4, the remaining recovery actions. Slice 3 now names that piece and links it. Nothing else changes.'
+    at: 2026-12-27T04:58:36.71181Z
+    reason: Document tree catch-up, runs, recovery and what is kept piece (yoyodyne-tsn6c), checked against main at 7945cd9f. Since this design was last checked at 23453cbe the health observation gained what starts the product at login (yoyodyne-ifd.434.56, yoyodyne-ifd.434.59.2), where each copy's build stands against the build on disk (yoyodyne-ifd.434.31), a scheduler's move within its time, the day's build moves (yoyodyne-ifd.428.168, yoyodyne-ifd.428.244) and the landing kept unbuilt (yoyodyne-u5k51); this section named none of them. It also said the release action frees what a finished run holds, while recover.go has always refused it, as the recovery tool part's rule 11 and forward progress say. The section now says both as the code does. Nothing else changes.
 approved:
     policy: approvals.designs
-    revision: 24
+    revision: 25
     by: harness
-    at: 2026-12-16T02:27:04.391425Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6187, for document-6187.1 under the automatic approval policy
+    at: 2026-12-27T04:58:36.71181Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7288, for document-7288.1 under the automatic approval policy
 ---
 # Purpose and scope
 
@@ -151,7 +151,9 @@ Rules in a prompt cannot supply evidence the harness does not gather or actions 
 
 Each is registered as a tool under [the tool interface design](tool-interface.md): a descriptor, its mark in the registry, and an audit event for every call. The harness performs every call itself. An owning conversation turn and a scheduled pass reach the same capability with the same request and result fields, on both supported backends, in the form the tool interface design gives each backend.
 
-`health.observe`, class read, built by shared health delivery (yoyodyne-e7c). Request: the product, and optionally a list of runs to restrict it to. Result: an observation identifier and its time; the sources read and how complete each was; each read failure; every actionable anomaly with its identity (product, run or item, and condition), first seen, last seen, how many times it has recurred, and its classification under the shared lifecycle account above. It also reports each supervised service: every running copy with its build and start time and whether that build is the current one; the search path the service runs with and whether each provider command it needs is found on it; maintenance failures recorded since the last pass and whether they were delivered; and each configuration file it names with whether that file exists. This is how a pass establishes configuration health rather than guessing it, and it covers the development manager's report of a supervisor configuration pointing at a file missing from its test directory. It reports the forward progress conditions listed in the fresh health delivery section above, each as the forward progress piece that builds it lands.
+`health.observe`, class read, built by shared health delivery (yoyodyne-e7c). Request: the product, and optionally a list of runs to restrict it to. Result: an observation identifier and its time; the sources read and how complete each was; each read failure; every actionable anomaly with its identity (product, run or item, and condition), first seen, last seen, how many times it has recurred, and its classification under the shared lifecycle account above. It also reports each supervised service: every running copy with its build and start time, and where that build stands against the build on disk, as current, newer, older, or one the repository's history cannot place, naming a copy the supervisor did not start; the search path the service runs with and whether each provider command it needs is found on it; maintenance failures recorded since the last pass and whether they were delivered; and each configuration file it names with whether that file exists. This is how a pass establishes configuration health rather than guessing it, and it covers the development manager's report of a supervisor configuration pointing at a file missing from its test directory. It reports the forward progress conditions listed in the fresh health delivery section above, each as the forward progress piece that builds it lands.
+
+The observation also says, beside the anomalies, what starts the product's supervisor when the operator logs in, as `yoyo status` does; where nothing starts it while services are configured and the owner did not turn that off, that is an anomaly the development manager owns, as [the launch agent design](launch-agent-kept-by-the-supervisor.md) rules. It says every run the harness counts against the developer slots, and why; every entry each merge queue has not finished with, in the order it is worked; while a newer build waits for the scheduler within the time the supervisor allows for the move, that build and when the scheduler is to be on it; how long each move onto a new build since midnight held new work back, against the thirty minutes a day the moves may take; and the landing the supervisor keeps unbuilt, since when and why, which is [the decision on how often the factory moves onto a new build](../decisions/how-often-the-factory-moves-onto-a-new-build.md) at work and not an anomaly. A copy on an older build, or a scheduler held past its time for the move, is an anomaly; a copy on a newer build, or one the history cannot place, is an anomaly of its own kind and is never called old.
 
 A result larger than the rendering bound returns exact totals, the identities it left out, and a cursor.
 
@@ -163,7 +165,7 @@ A result larger than the rendering bound returns exact totals, the identities it
 
 `run.recover`, class act, built by lifecycle recovery (yoyodyne-06m), with repair, rerun, giving the item back and asking the Lead Product Manager built by the slices of the stopped-runs work. Its actions, and the rule that it is the one way any recovery act is carried out, are stated in step 3 and step 4 of [stopped runs](stopped-runs-design.md), which merged the recovery half of this design: the closed list of the development manager's decisions, plus one action for a run that has no stop to decide. Result: applied, refused, or unknown, as defined below.
 
-That one extra action is described here as well, because [forward progress](forward-progress.md) points to it for an act the harness may take on its own. It releases what a finished run with no worker still holds: its developer slot, the item's claim, or its file reservations. It is not a decision on a stop. A finished run that holds none of the three has nothing to release, and the request is refused as not allowed for its saved status and phase. A run with no worker that is still saved as in flight is not answered by a release: it is answered by a wait, a continuation of the same run, or a wait that keeps its stop listed.
+That one extra action is release, described here because [forward progress](forward-progress.md) names it in point 4 among the acts the harness may take on its own. It is not a decision on a stop, and it is refused on every run (`recover.go`). A run still saved as in flight is not answered by a release: it is answered by a wait, a continuation of the same run, or a wait that keeps its stop listed. A run that has ended holds no developer slot and no file reservations, because both are counted only from runs still in flight, so there is nothing of either to release, and `run.verify` answers reservation released as met. What can remain is the item's claim, and giving that back is giving the item back, one of the development manager's decisions in step 3 of stopped runs, which the harness never takes on its own. A release answered as applied would claim a change nobody made. The code has refused it this way since the recovery tool was first built; until December 26, 2026 this paragraph said it released all three.
 
 Dispositions are recorded where they are recorded now, on the pass record, and manager coverage validation (yoyodyne-5eu) checks them. No new capability is added for them.
 

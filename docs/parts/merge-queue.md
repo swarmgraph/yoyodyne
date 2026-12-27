@@ -8,21 +8,21 @@ covers:
     - internal/orchestrator/mergequeue*.go
     - internal/runstate
     - internal/gitworktree
-checked_at: f6274c70214dbcaf0d79aa803a75a43676b02a09
+checked_at: 7945cd9feeaa5ce2d9293c12413a572551c7c55d
 parent: overview
 status: active
-revision: 6
+revision: 7
 changed:
     action: amended
     by: architect
-    at: 2026-12-19T08:43:40.926281Z
-    reason: 'Landing one approved change when the merge queue cannot accept it (yoyodyne-ifd.429.310): that design landed on main at bccd9c4b naming this part as its parent, and the part did not link down to it. This adds it to the list of documents filed under the part. Every other line of the section is copied word for word from main f6274c70.'
+    at: 2026-12-27T05:14:17.851925Z
+    reason: 'Carries the approved change amendment-149f4cf62bda24a40371aaad6bec2da2: rule 5 now says a failure belonging to the change first gets the run''s one attempt to be brought up to date, charged neither as a repair attempt nor a fresh run, before it is handed back for repair, as the work on check failures on the merged copy (yoyodyne-ifd.429.179) built. Checked against mergequeuecheckcatchup.go at main 7945cd9f. Every other rule is copied word for word.'
 approved:
     policy: approvals.designs
-    revision: 6
+    revision: 7
     by: harness
-    at: 2026-12-19T08:43:40.926281Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6428, for document-6428.1 under the automatic approval policy
+    at: 2026-12-27T05:14:17.851925Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7296, for document-7296.1 under the automatic approval policy
 ---
 # The merge queue
 
@@ -38,13 +38,13 @@ The design it carries out is [the merge queue design](../designs/merge-queue-des
 
 ## Rules that must hold
 
-Each rule says what it rests on: the worker code read at main c7fcdb85e044, or only the orchestrator's code map at the same commit. Rule 12 was checked again against the code at main 11b407ad.
+Each rule says what it rests on: the worker code read at main c7fcdb85e044, or only the orchestrator's code map at the same commit. Rule 12 was checked again against the code at main 11b407ad, and rule 5 against the code at main 7945cd9f.
 
 1. The worker leaves evidence and nothing else. It never moves a branch, and it never holds the target's promotion turn while checks or reviews run. The promoter reads that evidence again under its own turn before it changes the target. (worker code)
 2. Every candidate is written down before anything judges it, naming the commit it was built on, every entry it carries with the head merged for that entry, and the checks it is to pass. (worker code)
 3. If the target moves while a candidate is checked or reviewed, that candidate can never land. It is built again on the target as it now stands and verified from nothing, and nobody is charged. After three rebuilds in one call the worker stops and says so, and the next call starts from wherever the target then is. (worker code)
 4. The check on protected paths runs over the paths the candidate changes before any other check. A candidate it refuses earns nothing, whatever its checks and review would say. (worker code)
-5. A check that fails on the candidate is run again on the target at the candidate's base. The failure belongs to the change only where the base passes. An entry whose failing check fails at its base too waits for the target to move, and steps aside meanwhile for the entries behind it. (worker code)
+5. A check that fails on the candidate is run again on the target at the candidate's base. The failure belongs to the change only where the base passes. A failure that belongs to the change first gets the run's one attempt to bring its change up to date: the change is moved onto the target, the developer session that wrote it is given the failing check and the end of its output, and the change is checked and reviewed again and admitted to the queue again. That attempt is charged neither as a repair attempt nor as a fresh run. Only a run that has already used its attempt, or cannot be given one, is handed back for repair. An entry whose failing check fails at its base too waits for the target to move, and steps aside meanwhile for the entries behind it. (worker code; the attempt is checkCatchUpRefusal and checkCatchUpState in mergequeuecheckcatchup.go, at main 7945cd9f)
 6. No reviewer of a candidate may be a session that wrote any change it carries. A run that records no developer session cannot be reviewed in the queue, and the worker refuses it with that reason. (worker code)
 7. A stage another process started and never finished is waited for, never run beside it. Only once that process has stopped is the stage marked interrupted and run again, on the candidate restored from its commit. Checks that passed before a cut are kept. A cut is never a failure. Before cut checks are taken up again, the target is fetched, and a candidate whose base has gone is built again instead. (worker code)
 8. The operator's pause holds every stage. The review also waits while the provider is unreachable, while a usage limit is known for the reviewer's account and model, and while the provider is not installed or not logged in. A wait is not a failure and charges nothing. (worker code)
