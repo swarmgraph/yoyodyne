@@ -40,8 +40,11 @@ type passChanges struct {
 	items interface {
 		List(ctx context.Context, status string) ([]beads.WorkItem, error)
 	}
-	// conversations lists the roles' conversation records.
+	// conversations lists the roles' conversation records, and keptDecisions
+	// the decisions kept on held documents while their writers were mid-turn,
+	// which take those documents off the development manager's list.
 	conversations func() ([]runstate.Conversation, error)
+	keptDecisions func() ([]runstate.KeptDocumentDecision, error)
 	// runs lists the runs still in flight, from the run index, for the
 	// documents a role sent to land: one joins the list when it is sent and
 	// leaves it when it lands or is returned, so either moves the digest.
@@ -294,7 +297,13 @@ func (p passChanges) stopLines() ([]string, error) {
 		if err != nil {
 			return nil, fmt.Errorf("the documents held for the development manager could not be read: %w", err)
 		}
-		for _, held := range readmodel.HeldDocuments(recorded) {
+		var kept []runstate.KeptDocumentDecision
+		if p.keptDecisions != nil {
+			if kept, err = p.keptDecisions(); err != nil {
+				return nil, fmt.Errorf("the decisions already made on documents held for the development manager could not be read: %w", err)
+			}
+		}
+		for _, held := range readmodel.HeldDocuments(recorded, kept) {
 			lines = append(lines, "held document|"+held.Reference)
 		}
 	}
@@ -330,6 +339,7 @@ func passChangesFrom(parts components) orchestrator.PassChangeSources {
 	}
 	if store, err := runstate.NewConversationStore(parts.stateRoot, parts.config.Product.ID); err == nil {
 		changes.conversations = store.Recorded
+		changes.keptDecisions = store.AllKeptDecisions
 	}
 	return changes
 }

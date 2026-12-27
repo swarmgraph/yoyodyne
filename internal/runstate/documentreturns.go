@@ -15,8 +15,9 @@ import (
 // on the conversation's record, unsent, until she releases it for one run or
 // declines it. The decision is written on the revision itself, and the writer's
 // conversation carries it out at its next message (chat's documentreturns.go).
-// A decision made while the writer is mid-turn is kept on the decider's own
-// record and written onto the revision by the writer's own session afterwards
+// A decision made while the writer is mid-turn is kept in a file of the
+// decider's own (helddecisions.go) and written onto the revision by the
+// writer's own session afterwards
 // (docs/designs/held-document-decisions-made-during-a-turn.md).
 
 // DocumentReturnsHold is why one revision is held after automatic publication
@@ -87,10 +88,6 @@ type DocumentReturnsDecision struct {
 	Reason    string    `json:"reason"`
 	DecidedBy string    `json:"decided_by"`
 	DecidedAt time.Time `json:"decided_at"`
-	// AdoptedAt is when the writer's conversation took up a decision that was
-	// kept elsewhere because it was mid-turn (KeptDocumentDecision); it is zero
-	// for a decision written onto the revision directly.
-	AdoptedAt time.Time `json:"adopted_at,omitzero"`
 }
 
 // Validate refuses a decision that is not one of the two, or that does not say
@@ -128,62 +125,10 @@ func (w PendingWrite) AwaitsDevelopmentManager() bool {
 // ErrWriterMidTurn reports that the writer's conversation is in the middle of a
 // turn, so a decision on one of its held revisions could not be written there
 // now. It comes with the held revision as it was read without the writer's
-// hold; the deciding session keeps the decision on its own record
-// (Conversation.HeldDocumentDecisions) and the writer's conversation carries it
+// hold; the deciding session keeps the decision in its own file
+// (ConversationStore.SaveKeptDecisions) and the writer's conversation carries it
 // out once its turn ends (docs/designs/held-document-decisions-made-during-a-turn.md).
 var ErrWriterMidTurn = errors.New("the writer's conversation is in the middle of a turn")
-
-// MaxKeptDocumentDecisions bounds the decisions one conversation keeps for
-// writers that were mid-turn when they were made.
-const MaxKeptDocumentDecisions = 16
-
-// KeptDocumentDecision is a decision on a held revision made while its writer's
-// conversation was in a turn, kept on the deciding conversation's own record
-// until the writer's conversation carries it out or the revision stops being
-// held. Only the deciding conversation's session writes it; the writer's
-// conversation only reads it.
-type KeptDocumentDecision struct {
-	// Conversation is the writer's conversation and Write the held revision,
-	// as her list named them.
-	Conversation string `json:"conversation"`
-	Write        string `json:"write"`
-	// Artifact is the document the revision is of, so what became of it can be
-	// told by name and a replacement found.
-	Artifact string                  `json:"artifact,omitempty"`
-	Decision DocumentReturnsDecision `json:"decision"`
-}
-
-// Reference is the held revision as her list names it.
-func (k KeptDocumentDecision) Reference() string {
-	return k.Conversation + "/" + k.Write
-}
-
-// Validate refuses a kept decision that does not name the revision or cannot
-// be carried out.
-func (k KeptDocumentDecision) Validate() error {
-	if !strings.HasPrefix(k.Conversation, "chat-") || !strings.HasPrefix(k.Write, "document-") {
-		return fmt.Errorf("a kept decision names a held document as a conversation and a write; %q is not one", k.Reference())
-	}
-	return k.Decision.Validate()
-}
-
-// KeptDecisionOn is the earliest decision any of the given conversations keeps
-// on one held revision, where one does.
-func KeptDecisionOn(conversations []Conversation, conversationID, writeID string) (KeptDocumentDecision, bool) {
-	var found KeptDocumentDecision
-	ok := false
-	for _, conversation := range conversations {
-		for _, kept := range conversation.HeldDocumentDecisions {
-			if kept.Conversation != conversationID || kept.Write != writeID {
-				continue
-			}
-			if !ok || kept.Decision.DecidedAt.Before(found.Decision.DecidedAt) {
-				found, ok = kept, true
-			}
-		}
-	}
-	return found, ok
-}
 
 // DecideReturnedDocument records the development manager's decision on a held
 // revision of one conversation and counts it as something that conversation is
@@ -200,7 +145,11 @@ func (s *ConversationStore) DecideReturnedDocument(_ context.Context, conversati
 	if err != nil {
 		return PendingWrite{}, err
 	}
-	if kept, ok := KeptDecisionOn(conversations, conversationID, writeID); ok {
+	kept, err := s.AllKeptDecisions()
+	if err != nil {
+		return PendingWrite{}, err
+	}
+	if kept, ok := KeptDecisionOn(kept, conversationID, writeID); ok {
 		return PendingWrite{}, alreadyDecided(writeID, kept.Decision)
 	}
 	var found *Conversation

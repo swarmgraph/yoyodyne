@@ -118,7 +118,7 @@ func TestAnOrdinaryTurnOfTheDevelopmentManagerListsTheDocumentsHeldForHer(t *tes
 	_, second := heldDocumentTurns(t, func() ([]runstate.Conversation, error) {
 		return []runstate.Conversation{heldConversation()}, nil
 	})
-	want := readmodel.RenderHeldDocuments(readmodel.HeldDocuments([]runstate.Conversation{heldConversation()}))
+	want := readmodel.RenderHeldDocuments(readmodel.HeldDocuments([]runstate.Conversation{heldConversation()}, nil))
 	if !strings.Contains(second, want) {
 		t.Fatalf("the later turn does not carry her pass's list:\n%s", second)
 	}

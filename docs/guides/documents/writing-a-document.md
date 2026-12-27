@@ -460,7 +460,7 @@ are recorded on the revision, and the writer is told at their next turn. If the
 released run is returned, the next revision is held again. You are not asked, and
 `approve` and `decline` are refused on a held revision. A decision she makes
 while the writer's conversation is in the middle of a turn is not refused: it is
-kept on her own conversation's record, the document leaves her list, and the
+kept in a file of her own beside her conversation's record, the document leaves her list, and the
 writer's conversation carries it out once that turn finishes, at the end of the
 round or at its next message or offer. At a later message she is told when it
 was carried out, or why it no longer applies, such as the writer having replaced

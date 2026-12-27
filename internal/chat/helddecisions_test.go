@@ -2,9 +2,10 @@ package chat
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	backendapi "github.com/mason-bryant/yoyodyne/internal/backend"
 	"github.com/mason-bryant/yoyodyne/internal/beads"
@@ -68,13 +69,20 @@ func (d *midTurnDecider) send(t *testing.T, message string) Reply {
 	return reply
 }
 
-func (d *midTurnDecider) own(t *testing.T) runstate.Conversation {
+// kept is what her file keeps. Both conversation records are loaded too,
+// which reads them strictly: neither may have changed shape.
+func (d *midTurnDecider) kept(t *testing.T) []runstate.KeptDocumentDecision {
 	t.Helper()
-	own, err := d.store.Load(d.options.identity())
+	for _, identity := range []runstate.ConversationIdentity{d.options.identity(), d.writer} {
+		if _, err := d.store.Load(identity); err != nil {
+			t.Fatalf("the %s's record no longer reads strictly: %v", identity, err)
+		}
+	}
+	kept, err := d.store.KeptDecisions(d.options.identity())
 	if err != nil {
 		t.Fatal(err)
 	}
-	return own
+	return kept
 }
 
 // writerDoes changes the writer's record as its own session would once its
@@ -96,10 +104,10 @@ func heldDocumentAction(reference, decision string) string {
 	return trackerReply("Deciding it.", `{"action":"held_document","document":"`+reference+`","decision":"`+decision+`","reason":"it answers the missing decision"}`)
 }
 
-// A decision made while the writer is mid-turn is kept on her own record and
-// said to be, the document leaves her list, a second decision on it is refused
-// as decided, and once the writer has carried it out she is told when and the
-// entry is dropped.
+// A decision made while the writer is mid-turn is kept in her own file and said
+// to be, the document leaves her list, a second decision on it is refused as
+// decided, and once the writer has carried it out she is told so and the entry
+// is dropped, her file with it.
 func TestADecisionOnAHeldDocumentMadeMidTurnIsKeptAndReportedOnceCarriedOut(t *testing.T) {
 	t.Parallel()
 
@@ -111,9 +119,9 @@ func TestADecisionOnAHeldDocumentMadeMidTurnIsKeptAndReportedOnceCarriedOut(t *t
 	if len(reply.Actions) != 1 || !reply.Actions[0].Applied || !strings.Contains(reply.Actions[0].Summary, "recorded your decision to release document document-4.1") || !strings.Contains(reply.Actions[0].Summary, "carried out when that turn finishes") {
 		t.Fatalf("actions = %#v, want the decision recorded and said to wait for the writer's turn", reply.Actions)
 	}
-	kept := decider.own(t).HeldDocumentDecisions
+	kept := decider.kept(t)
 	if len(kept) != 1 || kept[0].Reference() != decider.held || kept[0].Decision.Decision != runstate.DocumentReturnsRelease || kept[0].Artifact != "held-design" {
-		t.Fatalf("kept = %+v, want her release on her own record", kept)
+		t.Fatalf("kept = %+v, want her release in her own file", kept)
 	}
 	if writer, err := decider.store.Load(decider.writer); err != nil || writer.PendingWrites[0].ReturnsHold.Decision != nil {
 		t.Fatalf("the writer's record was written mid-turn: %+v, %v", writer.PendingWrites, err)
@@ -129,15 +137,17 @@ func TestADecisionOnAHeldDocumentMadeMidTurnIsKeptAndReportedOnceCarriedOut(t *t
 
 	decider.writerDoes(t, func(writer *runstate.Conversation) {
 		decision := kept[0].Decision
-		decision.AdoptedAt = decision.DecidedAt.Add(30 * time.Minute)
 		writer.PendingWrites[0].ReturnsHold.Decision = &decision
 	})
 	decider.send(t, "What is waiting?")
-	if prompt := decider.provider.requests[4].Prompt; !strings.Contains(prompt, "Your decision to release document document-4.1 (held-design)") || !strings.Contains(prompt, "was carried out at "+localTime(kept[0].Decision.DecidedAt.Add(30*time.Minute))) {
+	if prompt := decider.provider.requests[4].Prompt; !strings.Contains(prompt, "Your decision to release document document-4.1 (held-design)") || !strings.Contains(prompt, "was carried out once its writer's conversation finished its turn; it was first found carried out at "+localTime(fixedClock{}.Now())) {
 		t.Fatalf("she was not told it was carried out and when:\n%s", prompt)
 	}
-	if kept := decider.own(t).HeldDocumentDecisions; len(kept) != 0 {
+	if kept := decider.kept(t); len(kept) != 0 {
 		t.Fatalf("kept = %+v, want the entry dropped once reported", kept)
+	}
+	if _, err := os.Stat(filepath.Join(decider.store.Root(), "development-manager.held-decisions")); !os.IsNotExist(err) {
+		t.Fatalf("her file is still there once it keeps nothing: %v", err)
 	}
 }
 
@@ -162,13 +172,13 @@ func TestAKeptDecisionOnARevisionReplacedDuringTheTurnIsReportedAndAskedAgain(t 
 			t.Errorf("her turn does not say %q:\n%s", want, prompt)
 		}
 	}
-	if kept := decider.own(t).HeldDocumentDecisions; len(kept) != 0 {
+	if kept := decider.kept(t); len(kept) != 0 {
 		t.Fatalf("kept = %+v, want the entry dropped once reported", kept)
 	}
 }
 
 // A decision made while the writer's conversation is free is written onto the
-// revision directly, and nothing is kept on her record.
+// revision directly, and nothing is kept in her file.
 func TestADecisionOnAHeldDocumentWhileItsWriterIsFreeIsWrittenDirectly(t *testing.T) {
 	t.Parallel()
 
@@ -179,14 +189,14 @@ func TestADecisionOnAHeldDocumentWhileItsWriterIsFreeIsWrittenDirectly(t *testin
 	if len(reply.Actions) != 1 || !reply.Actions[0].Applied || !strings.Contains(reply.Actions[0].Summary, "released document document-4.1") {
 		t.Fatalf("actions = %#v", reply.Actions)
 	}
-	if kept := decider.own(t).HeldDocumentDecisions; len(kept) != 0 {
+	if kept := decider.kept(t); len(kept) != 0 {
 		t.Fatalf("kept = %+v, want nothing kept", kept)
 	}
 	writer, err := decider.store.Load(decider.writer)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if decided := writer.PendingWrites[0].ReturnsHold.Decision; decided == nil || !decided.AdoptedAt.IsZero() {
-		t.Fatalf("decision = %+v, want it written directly with no time it was taken up", decided)
+	if decided := writer.PendingWrites[0].ReturnsHold.Decision; decided == nil || decided.Decision != runstate.DocumentReturnsRelease {
+		t.Fatalf("decision = %+v, want her release written directly", decided)
 	}
 }

@@ -214,11 +214,15 @@ func (s *Session) renderHeldForDecision() string {
 	if err != nil {
 		return fmt.Sprintf("## Documents held for your decision\n\nThe list of documents held for your decision could not be read, so this turn does not show any of them, their revisions, or why their runs were returned: %v. Do not release or decline a held document until a later turn shows it to you.\n\n", err)
 	}
-	// This conversation's own kept decisions are read from the session, which
-	// may be ahead of its saved record, so a document she decided this turn is
-	// not offered back to her.
-	recorded = append(recorded, runstate.Conversation{HeldDocumentDecisions: s.state.HeldDocumentDecisions})
-	held := readmodel.RenderHeldDocuments(readmodel.HeldDocuments(recorded))
+	// A document any conversation kept a decision on while its writer was
+	// mid-turn is decided, and is not offered back.
+	var kept []runstate.KeptDocumentDecision
+	if keeper := s.keptDecisions(); keeper != nil {
+		if kept, err = keeper.AllKeptDecisions(); err != nil {
+			return fmt.Sprintf("## Documents held for your decision\n\nThe decisions already made on documents held for you could not be read, so this turn does not show the held documents: %v. Do not release or decline a held document until a later turn shows it to you.\n\n", err)
+		}
+	}
+	held := readmodel.RenderHeldDocuments(readmodel.HeldDocuments(recorded, kept))
 	if held == "" {
 		return ""
 	}

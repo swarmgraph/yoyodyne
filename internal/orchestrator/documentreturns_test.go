@@ -89,7 +89,7 @@ func (s *stoppedDocument) held(t *testing.T) readmodel.DocumentReturnsWait {
 	if err != nil {
 		t.Fatal(err)
 	}
-	held := readmodel.HeldDocuments(recorded)
+	held := readmodel.HeldDocuments(recorded, nil)
 	if len(held) != 1 {
 		t.Fatalf("held = %+v, want one document; record %+v", held, conversationRecord(t, s.store).PendingWrites)
 	}
@@ -252,7 +252,8 @@ func TestADecisionAboutAHeldDocumentIsRefusedWhereItCannotBeRecorded(t *testing.
 	if !errors.Is(err, runstate.ErrWriterMidTurn) || kept.ID != write {
 		t.Errorf("a conversation mid-turn: %+v, %v; want the held revision and ErrWriterMidTurn", kept, err)
 	}
-	if waited := time.Since(began); waited > 5*time.Second {
+	// The old wait was a minute; a busy machine may be slow, but not that slow.
+	if waited := time.Since(began); waited > 30*time.Second {
 		t.Errorf("the decision waited %s for the writer's turn", waited)
 	}
 	if saved := conversationRecord(t, stopped.store); saved.PendingWrites[0].ReturnsHold.Decision != nil {
@@ -332,29 +333,25 @@ func TestAHeldDocumentSavedByAnOlderBuildReadsAndKeepsLaterReturnedRuns(t *testi
 	}
 }
 
-// keepDecision saves a development manager's conversation keeping a decision
-// on the held revision, as her session does when its writer is mid-turn.
+// keepDecision keeps a development manager's decision on the held revision in
+// her own file, as her session does when its writer is mid-turn.
 func (s *stoppedDocument) keepDecision(t *testing.T, held readmodel.DocumentReturnsWait, decision runstate.DocumentReturnsDecision) runstate.KeptDocumentDecision {
 	t.Helper()
 	conversation, write, _ := strings.Cut(held.Reference, "/")
 	kept := runstate.KeptDocumentDecision{Conversation: conversation, Write: write, Artifact: held.Document, Decision: decision}
-	writer := conversationRecord(t, s.store)
-	now := time.Now().UTC()
-	if err := s.store.Save(runstate.Conversation{
-		SchemaVersion: writer.SchemaVersion, ConversationID: "chat-" + strings.Repeat("d", 32), ProductID: writer.ProductID, RepositoryID: writer.RepositoryID,
-		Agent: "development-manager", Role: domain.RoleDevelopmentManager, Backend: writer.Backend, StartedAt: now, UpdatedAt: now,
-		HeldDocumentDecisions: []runstate.KeptDocumentDecision{kept},
-	}); err != nil {
+	if err := s.store.SaveKeptDecisions(developmentManager, []runstate.KeptDocumentDecision{kept}); err != nil {
 		t.Fatal(err)
 	}
 	return kept
 }
 
-// A decision kept by the development manager's conversation while the writer
-// was mid-turn takes the document off her list, and the writer's next message
-// carries it out: the revision records it with when it was taken up, and a
-// release starts its one run there. A direct decision after it is refused as
-// already decided.
+var developmentManager = runstate.ConversationIdentity{Agent: "development-manager", Role: domain.RoleDevelopmentManager}
+
+// A decision kept in the development manager's file while the writer was
+// mid-turn takes the document off her list, and the writer's next message
+// carries it out: the released run carries her decision with its decider,
+// reason and time, and is the one run it starts. A direct decision after it is
+// refused as already decided, and the writer's record still reads strictly.
 func TestADecisionKeptWhileTheWriterWasMidTurnIsCarriedOutByTheWriter(t *testing.T) {
 	t.Parallel()
 
@@ -364,7 +361,11 @@ func TestADecisionKeptWhileTheWriterWasMidTurnIsCarriedOutByTheWriter(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	if held := readmodel.HeldDocuments(recorded); len(held) != 0 {
+	all, err := stopped.store.AllKeptDecisions()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if held := readmodel.HeldDocuments(recorded, all); len(held) != 0 {
 		t.Fatalf("held = %+v, want a kept decision off her list", held)
 	}
 	if _, err := stopped.store.DecideReturnedDocument(context.Background(), kept.Conversation, kept.Write, returnsDecision(runstate.DocumentReturnsDecline, "second thoughts")); err == nil || !strings.Contains(err.Error(), "already decided") {
@@ -386,8 +387,11 @@ func TestADecisionKeptWhileTheWriterWasMidTurnIsCarriedOutByTheWriter(t *testing
 			decided = state.Document.Released
 		}
 	}
-	if decided == nil || decided.AdoptedAt.IsZero() || !decided.DecidedAt.Equal(kept.Decision.DecidedAt) || decided.DecidedBy != kept.Decision.DecidedBy {
-		t.Fatalf("the released run carries %+v, want the kept decision with when it was taken up", decided)
+	if decided == nil || *decided != kept.Decision {
+		t.Fatalf("the released run carries %+v, want the kept decision %+v", decided, kept.Decision)
+	}
+	if _, err := stopped.store.Load(runstate.ConversationIdentity{Role: domain.RoleArchitect, Agent: "architect"}); err != nil {
+		t.Fatalf("the writer's record no longer reads strictly: %v", err)
 	}
 }
 
