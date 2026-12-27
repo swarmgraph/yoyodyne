@@ -8,7 +8,9 @@ package doccheck
 // behind first, each against the change to its covered paths since its last
 // check, so a document a round passed over is checked by a later one against
 // everything that changed since, and several landings close together cost one
-// check of each document rather than one for each landing.
+// check of each document rather than one for each landing. With the calls
+// left, a round then takes the documents whose last check sent nothing because
+// something was too large, with a larger allowance each (latercheck.go).
 
 import (
 	"context"
@@ -41,7 +43,8 @@ const (
 // questions about contradictions for the documents that landing changed,
 // within MaxContradictionsPerLanding calls each. Then it checks the documents
 // behind the code at head (behindAt) in order, within MaxChecksPerRound calls,
-// and returns every line it recorded. A round that finishes adds one more line
+// and with the calls left the documents recorded earlier as too large to
+// check (checkLater), and returns every line it recorded. A round that finishes adds one more line
 // saying what it checked and left over (roundline.go); one that fails or is
 // ended by ctx adds none, and the next round takes its documents.
 func (c Checker) CheckRound(ctx context.Context, head string, landings []string) ([]Check, error) {
@@ -74,21 +77,20 @@ func (c Checker) CheckRound(ctx context.Context, head string, landings []string)
 			return recorded, err
 		}
 	}
-	behind, err := c.behindAt(ctx, head, landings, documents, changed)
+	behind, later, err := c.behindAt(ctx, head, landings, documents, changed)
 	if err != nil {
 		return recorded, err
 	}
 	calls := 0
 	round := RoundRecord{Commit: head}
 	left := map[LeftReason]int{}
-	for _, each := range behind {
-		if !may(each.Document) {
-			continue
-		}
+	// each checks one document, by an ordinary check or a later one (run),
+	// and records it, or counts it as left over and why.
+	each := func(document doccoverage.Document, run func(permit func(int) (budget.Permission, bool)) (Check, int, bool, error)) error {
 		round.Behind++
 		if calls >= MaxChecksPerRound {
 			left[LeftRoundLimit]++
-			continue
+			return nil
 		}
 		if week != nil && week.Reserved() {
 			if week.Spent() {
@@ -96,21 +98,21 @@ func (c Checker) CheckRound(ctx context.Context, head string, landings []string)
 			} else {
 				left[LeftReserve]++
 			}
-			continue
+			return nil
 		}
 		permit := func(more int) (budget.Permission, bool) {
 			decision := budget.Decide(budget.Spent{Turns: calls + more}, budget.Limits{Turns: MaxChecksPerRound})
 			return decision.Permission, decision.Permission.Granted()
 		}
-		check, made, noRoom, err := c.check(ctx, permit, head, each.From, each.Document)
+		check, made, noRoom, err := run(permit)
 		if err != nil {
-			return recorded, err
+			return err
 		}
 		if noRoom {
 			// A document checked in parts is not begun where the round cannot
 			// finish it; one after it that needs fewer calls may still fit.
 			left[LeftRoundLimit]++
-			continue
+			return nil
 		}
 		if made > 0 {
 			calls += made
@@ -119,13 +121,45 @@ func (c Checker) CheckRound(ctx context.Context, head string, landings []string)
 			}
 		}
 		if err := c.Record.Append(check); err != nil {
-			return recorded, err
+			return err
 		}
 		recorded = append(recorded, check)
-		if check.TooLarge {
+		switch {
+		case check.TooLargeEvenInParts:
+			round.TooLargeEvenInParts++
+		case check.TooLarge:
 			left[LeftTooLarge]++
-		} else {
+		case check.Later:
 			round.Checked++
+			round.LaterChecked++
+		default:
+			round.Checked++
+		}
+		return nil
+	}
+	for _, document := range behind {
+		if !may(document.Document) {
+			continue
+		}
+		err := each(document.Document, func(permit func(int) (budget.Permission, bool)) (Check, int, bool, error) {
+			return c.check(ctx, permit, head, document.From, document.Document)
+		})
+		if err != nil {
+			return recorded, err
+		}
+	}
+	// The documents recorded earlier as too large come after every ordinary
+	// one, with the calls the round has left
+	// (docs/designs/checking-documents-too-large-to-check.md, point 3).
+	for _, document := range later {
+		if !may(document.Document) {
+			continue
+		}
+		err := each(document.Document, func(permit func(int) (budget.Permission, bool)) (Check, int, bool, error) {
+			return c.checkLater(ctx, permit, head, document)
+		})
+		if err != nil {
+			return recorded, err
 		}
 	}
 	if ctx.Err() != nil {
@@ -144,10 +178,12 @@ func (c Checker) CheckRound(ctx context.Context, head string, landings []string)
 }
 
 // behindDocument is one document a round may check: the commit the change it
-// is handed starts from, and when it fell behind the code.
+// is handed starts from, or Whole where it is handed the covered files whole,
+// and when it fell behind the code.
 type behindDocument struct {
 	Document doccoverage.Document
 	From     string
+	Whole    bool
 	Since    time.Time
 }
 
@@ -161,38 +197,48 @@ type behindDocument struct {
 // is taken where one of landings changed code it covers, handed the change
 // since the first of them, and is otherwise left to the daily pass, which
 // hands it its covered files whole.
-func (c Checker) behindAt(ctx context.Context, head string, landings []string, documents []doccoverage.Document, changed map[string]bool) ([]behindDocument, error) {
+//
+// A document whose latest check sent nothing because something was too large
+// is not among them: it is returned in later, the one waiting longest first,
+// for a later check from its starting point (checkLater). One that check found
+// too large even in parts is left out until its covered code or its own file
+// changes after it.
+func (c Checker) behindAt(ctx context.Context, head string, landings []string, documents []doccoverage.Document, changed map[string]bool) (behind, later []behindDocument, err error) {
 	latest, err := c.Record.Latest()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	standings, err := doccoverage.Stand(ctx, c.Git, documents, head, latest)
 	if err != nil {
-		return nil, fmt.Errorf("work out which documents are behind the code at %s: %w", short(head), err)
+		return nil, nil, fmt.Errorf("work out which documents are behind the code at %s: %w", short(head), err)
 	}
 	base := ""
 	if len(landings) > 0 {
 		base = landings[0] + "^1"
 	}
-	var behind []behindDocument
 	for _, standing := range standings {
 		document := standing.Document
 		if !document.DescribesCode() || changed[document.Path] {
+			continue
+		}
+		if standing.TooLarge {
+			if standing.TooLargeEvenInParts {
+				// Tried again only once the code it covers, or its own file,
+				// changes after the check that found it too large even in parts,
+				// so a round does not record the same answer every hour.
+				since, err := c.Git.ChangesSince(ctx, latest[document.ID].Commit, head, append([]string{document.Path}, document.Covers...))
+				if err != nil || len(since) == 0 {
+					continue
+				}
+			}
+			from, whole := standing.Evidence()
+			later = append(later, behindDocument{Document: document, From: from, Whole: whole, Since: standing.DueSince})
 			continue
 		}
 		if standing.Behind() {
 			check, found := latest[document.ID]
 			if found && check.Answer == doccoverage.AnswerUntrue && check.Commit == standing.CheckedAt {
 				continue
-			}
-			if found && check.SentNothing && check.TooLarge {
-				// Too large when last tried, and behind from where that try would
-				// have started: tried again only once the code it covers changes
-				// after it, so a round does not record the same answer again.
-				since, err := c.Git.ChangesSince(ctx, check.Commit, head, document.Covers)
-				if err != nil || len(since) == 0 {
-					continue
-				}
 			}
 			behind = append(behind, behindDocument{Document: document, From: standing.CheckedAt, Since: standing.BehindSince})
 			continue
@@ -209,7 +255,8 @@ func (c Checker) behindAt(ctx context.Context, head string, landings []string, d
 		behind = append(behind, behindDocument{Document: document, From: base, Since: changes[len(changes)-1].At})
 	}
 	roundOrder(behind)
-	return behind, nil
+	roundOrder(later)
+	return behind, later, nil
 }
 
 // roundOrder puts the documents behind the code in the order a round checks

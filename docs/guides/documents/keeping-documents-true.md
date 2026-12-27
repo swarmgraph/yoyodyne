@@ -229,8 +229,24 @@ counting the document's parts times the change's parts. A document that would
 need more, or a change that needs more than four parts, is recorded as cannot
 tell with that reason, and nothing is sent. Such a check is marked as too
 large to send, and leaves the document where it was
-([below](#where-a-documents-change-starts)); a round tries it again once the
-code it covers changes after that check. `yoyo document check` is not cut
+([below](#where-a-documents-change-starts)).
+
+A document whose latest check sent nothing because something was too large
+is not among a round's ordinary checks. Once those are made, the round takes
+such documents with the checks it has left, the one waiting longest first,
+and each may take up to 24 checks, begun only where they all fit in what the
+round has left. The round first hands it the change from its starting point,
+cut into parts of at most 64 KiB as above but into as many as the 24 allow.
+Where that needs more than 24, it hands the files the document covers whole,
+as the round's commit holds them, cut between files into parts of at most
+64 KiB, and the session is told to judge the document against that code; a
+file over 64 KiB is named as too large to show. A check of the files whole
+has seen everything, so a still true answer clears the document. Where
+neither fits, the document is recorded once as too large to check even in
+parts, naming both sizes and saying it should cover less code or be split;
+it stays at needs review, and no round tries it again until the code it
+covers, or its own file, changes. These checks are held to the week's budget
+and the quarter kept for the daily pass like any other. `yoyo document check` is not cut
 this way: it sends a change of at most 32 KiB in one session. For a larger one
 it sends nothing and records nothing, and says that a round of checks, made
 when the target branch moves and at least once an hour, checks the document in
@@ -258,7 +274,9 @@ commit it checked at and when, how many documents it found behind the code,
 how many of them it checked, and how many it left over, counted by why: the
 round reached its 48 checks, what is left of the week's budget is the quarter
 kept for the daily pass, the week's budget is spent, or the document or the
-change to its code is too large to send. A round that fails, or that the
+change to its code is too large to send. It also counts how many documents
+recorded earlier as too large it checked, and how many it recorded as too
+large to check even in parts. A round that fails, or that the
 supervisor stopping cuts short, adds no line, and the next round takes its
 documents. The line records what happened and nothing waits on it.
 
@@ -276,7 +294,11 @@ left over counts twice. Times are in your local time with the zone named.
 Where nothing was left over, the line says so in those words; where a round
 left documents because of the budget or the part of it kept for the daily
 pass, it says when the next week's
-budget begins. `yoyo document due --json` carries the same figures under
+budget begins. Where the rounds checked documents recorded earlier as too
+large, or recorded any as too large to check even in parts, it adds how many.
+Where documents are left for a later check because they or the change to
+their code were too large to send, it ends by saying how many, and which has
+been left longest and since when. `yoyo document due --json` carries the same figures under
 `missed_checks`.
 
 Each answer is added to the record of document checks, one line per check in

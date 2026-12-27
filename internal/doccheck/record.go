@@ -113,6 +113,17 @@ type Check struct {
 	// check is never written to the record at all.
 	failed bool
 	limit  *UsageLimitClosed
+	// TooLargeEvenInParts says a round's later check (latercheck.go) found
+	// neither the change from the document's starting point nor the covered
+	// files whole fit in MaxCallsPerLaterCheck calls, so the document should
+	// cover less code or be split. TooLarge is set beside it. A round does not
+	// try the document again until its covered code or its own file changes.
+	TooLargeEvenInParts bool `json:"too_large_even_in_parts,omitempty"`
+	// Later says a round's later check made the check, for a document whose
+	// check before it sent nothing because something was too large, and Calls
+	// how many calls it made.
+	Later bool `json:"later,omitempty"`
+	Calls int  `json:"calls,omitempty"`
 }
 
 // sentNothing says a check against the code sent nothing: one marked too
@@ -309,7 +320,7 @@ func Latest(checks []Check) map[string]doccoverage.CheckResult {
 			continue
 		}
 		result := doccoverage.CheckResult{Commit: check.Commit, At: check.At, Answer: check.Answer, Reason: check.Reason, Scheduled: check.Scheduled, ByPerson: check.ByPerson, Written: check.Written, Built: check.Built,
-			From: check.From, Whole: check.Whole, TooLarge: check.TooLarge}
+			From: check.From, Whole: check.Whole, TooLarge: check.TooLarge, TooLargeEvenInParts: check.TooLargeEvenInParts}
 		id := check.DocumentID
 		if check.sentNothing() {
 			result.SentNothing = true
