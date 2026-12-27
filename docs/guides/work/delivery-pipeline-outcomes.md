@@ -1,24 +1,31 @@
 ---
 id: delivery-pipeline-outcomes
 kind: guide
-title: 'What a delivery run does outside itself, how it ends, and what no trace holds'
+title: What a delivery run does outside itself, how it ends, and what no trace holds
 covers:
     - internal/orchestrator/pipeline.go
     - internal/orchestrator/reconcile.go
     - internal/orchestrator/delivery.yaml
+checked_at: 8452f1c5486b65689dd57c6ebf7df923eefda90f
 built: built
 parent: developer-runs
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-07T18:00:00Z
-    reason: 'Split out of docs/guides/work/delivery-pipeline-baseline.md so neither guide is near the 60 KB guide limit (yoyodyne-4fw1). Every section from "What a run does outside itself" to the end moved here unchanged; an opening paragraph and a link back were added.'
+    at: 2026-12-27T23:08:34.148234Z
+    reason: 'The pipeline now has a fourth repair input: a push the forge refuses for what the change carries (a secret, an oversized file) is handed to the developer through the same repair loop and budget (pushrefusal.go, pipeline.go). The bullet saying there are three repair inputs is corrected. The words ''gate'' and ''operator hold'' in this section are reworded to the checks and the operator''s pause so the word check passes; no meaning changes.'
+approved:
+    policy: approvals.designs
+    revision: 1
+    by: harness
+    at: 2026-12-27T23:08:34.148234Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 134, for document-134.1 under the automatic approval policy
 ---
 # What a delivery run does outside itself, how it ends, and what no trace holds
 
-Part of: developer-runs
+Part of: overview > developer-runs
 
 *For someone changing the harness's execution path, and for whoever comes to
 re-express it. Part of [yoyo's documentation](../../../README.md#further-reading).*
@@ -327,11 +334,11 @@ is unmeasured. Most of these are asserted somewhere in
   and what reads them is `internal/readmodel`, which is not this pipeline.
 - The directive and dependency pauses of a run that is **already claimed**. The
   [pause table](delivery-pipeline-baseline.md#the-pause-cases) says the directive is read before the claim, before a
-  resume, and at every round of the gate including the promotion; only the
+  resume, and at every round of the repair loop including the promotion; only the
   pre-claim reading has a trace, and both of those traces record no run at all.
-  The operator hold is traced at both boundaries and is the one of the three
-  that is not a gap here; a parity harness measuring the other two mid-gate has
-  to reach them another way.
+  The operator's pause (`yoyo pause`) is traced at both boundaries and is the one of the three
+  that is not a gap here; a parity harness measuring the other two partway through
+  the checks has to reach them another way.
 
 **Guarantees stated in either guide with no trace behind them.** These are the ones the
 mechanical check cannot see: it recognizes durable field names, and every
@@ -342,8 +349,8 @@ them.
 - The independence check that refuses to integrate on a reused or missing
   provider session.
 - **The integrate door refusing a change the record does not show passed its
-  gate.** Every recorded scenario that reaches the promotion earned it — the
-  repair loop re-earns the whole gate before every promotion — so no trace
+  checks.** Every recorded scenario that reaches the promotion earned it — the
+  repair loop re-earns every check before every promotion — so no trace
   holds `candidate.integrate` reading `checks_passed` off the record and
   refusing: a standing `check_failure` or `path_refusal`, no passing checks at
   all, passing checks for another attempt, another commit, or other content
@@ -381,13 +388,21 @@ them.
   counts — and that a restart therefore cannot buy a fresh budget — is untraced
   for all five counters. The reconciliation traces interrupt a run, but between
   steps rather than inside a recorded attempt.
-- **The three repair inputs drawing on one budget.** A refused path, a failing
+- **The four repair inputs drawing on one budget.** A refused path, a failing
   check, and a reviewer's findings each have a trace spending the budget alone;
   none mixes two of them in one run, so what is frozen is three budgets behaving
-  identically rather than one budget serving three failures.
+  identically rather than one budget serving three failures. The fourth input, a
+  push the forge refused for what the change carries (a secret found, a file
+  over the size limit), has no trace at all: the push records the refusal on
+  the run, the next round's checks hand it to the developer with the forge's own
+  words, one repair attempt is charged for it as for a failing check, and the
+  branch is rebuilt as one commit onto the last commit the forge accepted before
+  it is pushed again. A run of the harness's own, such as a document's
+  publication, has no developer to repair it and stops on such a refusal as it
+  always did.
 - **A protected-path refusal clearing a recorded check failure and the review's
   verdict while keeping that review's findings on the refusal**, and a passing
-  gate clearing the other two. The traced refusal is the first thing that
+  run of the checks clearing the other two. The traced refusal is the first thing that
   happens to its change, so there is nothing recorded for it to clear or keep.
   Keeping the findings is asserted in
   `internal/orchestrator/reviewbeforerefusal_test.go` and held by no trace here.
@@ -397,8 +412,8 @@ them.
 - **The reconciler taking each run's lease and re-reading state under it.** The
   settlement traces show what a sweep decided, not that it re-read under the
   lease rather than deciding from the listing it started with.
-- **An operator hold outlasting `execution.usage_limit_max_pause`.** The traced
-  hold is lifted after one probe; that hold time is bounded by nothing, unlike
+- **The operator's pause outlasting `execution.usage_limit_max_pause`.** The traced
+  pause is lifted after one probe; that pause time is bounded by nothing, unlike
   every other wait, is stated and untraced.
 - **The work item's durable review counter** — the one `triage.review_rounds_cap`
   measures and a repair grant is checked against, which takes only the verdicts
@@ -480,7 +495,7 @@ them.
 
   One thing there is not read off a trace. Only one recorded path runs under a
   person's approval — the change that passes and is approved — so the three ways
-  the gate can stop such a run instead (a check that failed, a path the item
+  the checks can stop such a run instead (a check that failed, a path the item
   never granted, and a suite the machine could not run) would otherwise be
   transitions nothing measured. The harness drives the real non-automatic
   pipeline into each of them and holds the definition's path against what the
