@@ -14,22 +14,22 @@ covers:
     - internal/redeploy
     - internal/shutdown
     - internal/watchdog
-checked_at: 2b710afc86fc0dc91fe72a462049f94216762d81
+checked_at: 72f22efd51b0aacd9216e1fc167c87ca00eb0522
 built: built
 parent: overview
 status: active
-revision: 6
+revision: 7
 changed:
     action: amended
     by: architect
-    at: 2026-12-25T21:46:18.582715Z
-    reason: 'yoyodyne-3o1gn: the release sections of the maintenance pass guide moved into their own guide, release-cuts-and-unpublished-tags, which names this part as its parent and is on main at 2b710afc. The part''s list of guides did not link down to it; this adds that one line and changes nothing else.'
+    at: 2026-12-27T03:14:58.194591Z
+    reason: 'The reviewer reported (report-00b202e0, on yoyodyne-ms8ga) that a contradiction between this part and the release-cuts-and-unpublished-tags guide was cleared by mistake. It is real: this part said the maintenance pass writes no work item status and its release step only adds notes, but at commit 72f22efd internal/releasecut/owed.go closes a release item held open only for its tag once origin holds it, as the guide says. This rewrites that one rule to match the code; every other rule in the section is unchanged.'
 approved:
     policy: approvals.designs
-    revision: 6
+    revision: 7
     by: harness
-    at: 2026-12-25T21:46:18.582715Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7098, for document-7098.1 under the automatic approval policy
+    at: 2026-12-27T03:14:58.194591Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7269, for document-7269.1 under the automatic approval policy
 ---
 # Supervisor
 
@@ -73,7 +73,7 @@ Beyond starting and stopping, it does five things.
 
 **Nothing is restarted while the provider is down.** While the provider is not answering or not logged in, the maintenance pass holds every restart it would choose to make, and says so.
 
-**The maintenance pass writes no work item status of its own.** Settling interrupted runs is `yoyo reconcile`, which records each settlement with a note. The release step only adds notes to the release item it cut.
+**The maintenance pass changes a work item's status in one case only.** Settling interrupted runs is `yoyo reconcile`, which records each settlement with a note. The release step adds notes to release items. It also closes a release item that the run landing its notes left open only for its tag, once origin holds that tag, and the close records the tag and the commit it names (`internal/releasecut/owed.go`). It changes the status of no other item.
 
 **A stop signal always works.** The first stop signal asks the process to stop. The operating system's normal handling of the signal is put back at that moment, so a second signal ends the process. If it has not stopped by itself within its grace period, it exits where it stands.
 
