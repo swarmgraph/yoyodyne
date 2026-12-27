@@ -232,6 +232,12 @@ type conversationRequest struct {
 	// its own. It is only ever set with a message: a side thread is a bounded
 	// number of turns and not a prompt somebody sits at.
 	sideThread string
+	// mainThread keeps the message on the main conversation, waiting behind a
+	// turn in flight, even for an agent that would take it on a side thread.
+	// A message from a document's page is read back from the main
+	// conversation's log as the thread beside its passage, so it may not go
+	// where that reading does not look.
+	mainThread bool
 }
 
 // converse holds one conversation with one role: a single message and its reply,
