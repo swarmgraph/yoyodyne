@@ -295,6 +295,75 @@ func (a *dashboardActor) Ask(ctx context.Context, decision readmodel.OperatorDec
 	return said, nil
 }
 
+// AskAboutPassage sends a question about one passage of a document, or an
+// edit to it, to the Lead Product Manager's main conversation as the person's
+// own message, as `yoyo chat --message` sends it, in the background as Ask
+// does. The message is written by readmodel.PassageMessage, whose shape the
+// thread beside the passage is read back by, and it never goes to a side
+// thread, which that reading does not look in.
+func (a *dashboardActor) AskAboutPassage(ctx context.Context, ask readmodel.PassageAsk) (string, error) {
+	ask.Asker = "The operator"
+	if acting, ok := dashboard.ActingFrom(ctx); ok && acting.ThroughMachine {
+		ask.Asker = acting.Person + ", through " + dashboard.ThroughMachine + ","
+	}
+	message := readmodel.PassageMessage(ask)
+	if len(message) > chat.MaxOperatorMessageBytes {
+		return "", fmt.Errorf("the message is %d bytes with the passage it is about, and a message is at most %d", len(message), chat.MaxOperatorMessageBytes)
+	}
+	key := string(domain.RoleProductManager) + ":"
+	a.mu.Lock()
+	if a.asking[key] {
+		a.mu.Unlock()
+		return "", fmt.Errorf("a message from this dashboard to the Lead Product Manager is still being answered; send this once she has answered it")
+	}
+	a.asking[key] = true
+	a.mu.Unlock()
+	what := "question about"
+	if ask.IsEdit() {
+		what = "edit to"
+	}
+	go func() {
+		defer func() {
+			a.mu.Lock()
+			delete(a.asking, key)
+			a.mu.Unlock()
+		}()
+		code := a.converse(a.lifetime, domain.RoleProductManager, conversationRequest{configPath: a.configPath, message: message, jsonOutput: true, mainThread: true}, strings.NewReader(""), io.Discard, a.stderr)
+		if code != 0 {
+			fmt.Fprintf(a.stderr, "the %s passage %s of %s, sent from the dashboard, was not answered by the Lead Product Manager; her conversation says why\n", what, ask.Address, ask.Document)
+		}
+	}()
+	subject := what + " passage " + ask.Address + " of " + ask.Document
+	noteActThroughMachine(ctx, a.configPath, a.stderr, intervention.KindMessage, ask.Document, "sent the Lead Product Manager an "+subject)
+	if ask.IsEdit() {
+		return "sent your edit to the Lead Product Manager's conversation as your own message; she writes the revision where the document is hers, or proposes it to its owner, so the usual approval decides it, and nothing was written to the document. Her answer appears in this thread, and `yoyo chat` reads it there too", nil
+	}
+	return "sent your question to the Lead Product Manager's conversation; it decides nothing. Her answer appears in this thread, and `yoyo chat` reads it there too", nil
+}
+
+// dashboardThreads reads the thread beside a passage out of this product's
+// conversations, read afresh for each request so a reply that landed since is
+// in it.
+type dashboardThreads struct{ configPath string }
+
+var _ dashboard.Threads = dashboardThreads{}
+
+func (d dashboardThreads) PassageThread(_ context.Context, document, passage string) (readmodel.PassageThread, error) {
+	resolved, err := loadConfiguration(d.configPath)
+	if err != nil {
+		return readmodel.PassageThread{}, err
+	}
+	stateRoot, err := productStateRoot(resolved)
+	if err != nil {
+		return readmodel.PassageThread{}, err
+	}
+	store, err := runstate.NewConversationStore(stateRoot, resolved.Config.Product.ID)
+	if err != nil {
+		return readmodel.PassageThread{}, err
+	}
+	return readmodel.ReadPassageThread(store, document, passage)
+}
+
 // askWhom is whose conversation a question goes to: the agent that raised the
 // decision where the configuration names it and the harness holds a
 // conversation contract for its role, and the Lead Product Manager otherwise,

@@ -20,7 +20,8 @@ changed:
 
 Part of: overview > dashboard
 
-This guide is for an owner reading one document on the dashboard, at `/documents/<id>`. It answers what the page shows above the text, how it links to the document's parent, how the formatted and raw views differ and which links lead where, how passages are selected and marked Agreed, what the panels beside a selected passage show: what an edit would affect, what became of its edits, its delivery, and how it is checked; and what the list of what waits on you shows and where each entry leads. Starting the dashboard and its token are in [running the dashboard](running-the-dashboard.md), and the Design Documents page that links here is in [the dashboard's backlog, delivery and Design Documents pages](dashboard-backlog-delivery-and-document-pages.md#the-design-documents-page).
+This guide is for an owner reading one document on the dashboard, at `/documents/<id>`. It answers what the page shows above the text, how it links to the document's parent, how the formatted and raw views differ and which links lead where, how passages are selected and marked Agreed, how you ask the Lead Product
+Manager about a passage and submit an edit to it, what the panels beside a selected passage show: what an edit would affect, what became of its edits, its delivery, and how it is checked; and what the list of what waits on you shows and where each entry leads. Starting the dashboard and its token are in [running the dashboard](running-the-dashboard.md), and the Design Documents page that links here is in [the dashboard's backlog, delivery and Design Documents pages](dashboard-backlog-delivery-and-document-pages.md#the-design-documents-page).
 
 ## The page for one document
 
@@ -80,10 +81,44 @@ the passage last read. Two buttons above the text open Changes, what changed
 since you last looked, and Conflicts, with passages not checked apart; each
 entry opens its passage in place. A third, What waits on you, opens [the list
 of what waits on you](#what-waits-on-you), which is read from your records.
-Changes, Conflicts, the thread, the editor and the graph
+Changes, Conflicts and the graph
 are drawn from invented examples headed *Example, not from your records*, and
 what you do in them stays in this browser ([the
 design](../designs/document-tree-as-the-specification.md#7-the-document-page)).
+Asking about a passage and editing it are real, as [the next
+section](#asking-about-a-passage-and-editing-it) says.
+
+## Asking about a passage and editing it
+
+**Ask about this** opens the thread beside the passage, with the message box
+in view and the cursor in it. The thread is read from the Lead Product
+Manager's conversation, at `/api/passage-thread?document=<id>&passage=<address>`
+with the token, newest message last, so reopening the page shows it where it
+was. *What the Lead Product Manager will receive* shows the document's title,
+its revision, the passage, and your draft edit of it if you have one open.
+**Send** posts your question to `/api/acts/ask` with the document, the
+revision, the passage's address and the headings above it; she gets it in her
+conversation, as from `yoyo chat`, and it decides nothing. Until her turn
+ends the thread says her answer is still to come, and reads itself again
+every 15 seconds while open. A refusal, such as from the shared token, is
+said under the box and nothing is sent.
+
+**Suggest an edit** turns the passage into an editor where it stands; the
+passages above and below stay on the page, and **Ask about this edit** opens
+the thread beside it. Under the editor are the change in words, a box for what
+you mean by it, what it would affect as far as is known (not worked out yet,
+so she works it out), and who decides it. **Submit the edit** sends the passage
+as you would have it, the change and what you mean to her conversation as your
+own message, through the same ask act, and opens the thread. Nothing on the
+page writes the document: she writes the revision where it is hers, or proposes
+it to its owner, so the usual approval decides it. Asking and submitting each
+need your own token and the grant to own intent.
+
+Your draft is kept in this browser as you type, with the revision it was
+written against. When the document has moved on, a line above the text says
+so, and opening the draft offers **Compare it with the new text**, **Reconcile
+it with the new text**, which makes it an edit of the text as it reads now, and
+**Cancel the draft**.
 
 ## The panels beside a selected passage
 

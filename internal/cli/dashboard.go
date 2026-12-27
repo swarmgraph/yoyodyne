@@ -174,6 +174,7 @@ func serveDashboard(ctx context.Context, args []string, stdout, stderr io.Writer
 	// token cannot be read is said here and left unbound, so the page goes on
 	// reading and refuses that person's acts with the reason.
 	server.SetActor(newDashboardActor(ctx, *configPath, stderr))
+	server.SetThreads(dashboardThreads{configPath: *configPath})
 	server.HideSummary(resolved.Config.Services.Dashboard.HideSummary)
 	var url, readyURL, machineSecret string
 	var machinePort int

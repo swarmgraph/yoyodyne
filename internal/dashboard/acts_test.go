@@ -71,6 +71,13 @@ func (a *recordingActor) Ask(_ context.Context, decision readmodel.OperatorDecis
 	return "asked the " + decision.AskRole.Title() + " about " + decision.ID, nil
 }
 
+func (a *recordingActor) AskAboutPassage(_ context.Context, ask readmodel.PassageAsk) (string, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.asked = append(a.asked, readmodel.PassageMessage(ask))
+	return "sent to the Lead Product Manager about " + ask.Document + "#" + ask.Address, nil
+}
+
 func (a *recordingActor) nothingDone(t *testing.T) {
 	t.Helper()
 	a.mu.Lock()

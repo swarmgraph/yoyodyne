@@ -93,6 +93,12 @@ type Actor interface {
 	// that raised it, or the Lead Product Manager's where that role cannot be
 	// reached in one, and decides nothing. It says where the question went.
 	Ask(ctx context.Context, decision readmodel.OperatorDecision, question string) (string, error)
+	// AskAboutPassage sends a question about one passage of a document, or an
+	// edit to it, to the Lead Product Manager's conversation as the person's
+	// own message, as `yoyo chat --message` sends one, and decides nothing.
+	// Nothing writes the document: she writes the revision where it is hers,
+	// or proposes it to its owner. It says where the message went.
+	AskAboutPassage(ctx context.Context, ask readmodel.PassageAsk) (string, error)
 }
 
 type personToken struct {
@@ -226,6 +232,28 @@ type actRequest struct {
 	Verdict      string `json:"verdict,omitempty"`
 	Reason       string `json:"reason,omitempty"`
 	Question     string `json:"question,omitempty"`
+	// Passage is the passage of a document an ask is about, from the page for
+	// one document, in place of a decision: such an ask names no kind, agent
+	// or id. It carries a question, or an edit, never both.
+	Passage *passageAct `json:"passage,omitempty"`
+}
+
+// passageAct is the passage an ask is about, as the page read it, and the
+// edit where the ask submits one.
+type passageAct struct {
+	Document string `json:"document"`
+	Title    string `json:"title"`
+	Revision string `json:"revision"`
+	Address  string `json:"address"`
+	Heading  string `json:"heading"`
+	Text     string `json:"text"`
+	// Draft is an edit not yet submitted, sent beside a question.
+	Draft string `json:"draft,omitempty"`
+	// Edit is the passage as the person would have it, Change the change in
+	// words, and Meaning what they mean by it.
+	Edit    string `json:"edit,omitempty"`
+	Change  string `json:"change,omitempty"`
+	Meaning string `json:"meaning,omitempty"`
 }
 
 // actAnswer is what an act that was carried out returns.
@@ -290,6 +318,10 @@ func (s *Server) serveAct(writer http.ResponseWriter, request *http.Request, per
 		refuse(writer, request, http.StatusBadRequest, "the act could not be read: it is one JSON object naming kind, agent, id, and verdict and reason, or question")
 		return
 	}
+	if act.Passage != nil {
+		s.servePassageAsk(writer, request, *person, act)
+		return
+	}
 	if problem := act.problem(request.URL.Path); problem != "" {
 		refuse(writer, request, http.StatusBadRequest, problem)
 		return
@@ -336,6 +368,59 @@ func (s *Server) serveAct(writer http.ResponseWriter, request *http.Request, per
 		return
 	}
 	writeJSON(writer, request, http.StatusOK, actAnswer{Done: done, Decided: true, Person: person.Name, Decision: decision.Key()})
+}
+
+// servePassageAsk sends a question about one passage, or an edit to it, to
+// the Lead Product Manager. It is held to the grant to own intent, as asking
+// about a document waiting on the person is, because what the owner asks or
+// edits on a document's page is the first half of changing what it says.
+func (s *Server) servePassageAsk(writer http.ResponseWriter, request *http.Request, person Person, act actRequest) {
+	if problem := act.passageProblem(request.URL.Path); problem != "" {
+		refuse(writer, request, http.StatusBadRequest, problem)
+		return
+	}
+	if !person.Holds(config.GrantOwnIntent) {
+		refuse(writer, request, http.StatusForbidden, fmt.Sprintf("%s does not hold %q, which asking about or editing a document's passage needs; nothing was sent", person.Name, config.GrantOwnIntent))
+		return
+	}
+	passage := *act.Passage
+	ask := readmodel.PassageAsk{
+		Document: passage.Document, Title: passage.Title, Revision: passage.Revision,
+		Address: passage.Address, Heading: passage.Heading, Text: passage.Text,
+		Question: act.Question, Draft: passage.Draft,
+		Edit: passage.Edit, Change: passage.Change, Meaning: passage.Meaning,
+	}
+	done, err := s.actor.AskAboutPassage(request.Context(), ask)
+	if err != nil {
+		refuse(writer, request, http.StatusConflict, "nothing was sent: "+err.Error())
+		return
+	}
+	writeJSON(writer, request, http.StatusOK, actAnswer{Done: done, Person: person.Name, Decision: passage.Document + "#" + passage.Address})
+}
+
+// passageProblem says what makes an ask about a passage unusable before
+// anything is sent.
+func (a actRequest) passageProblem(path string) string {
+	passage := a.Passage
+	switch {
+	case path != askPath:
+		return "a passage is asked about at " + askPath + ", and nothing about it is decided"
+	case a.Kind != "" || a.Agent != "" || a.ID != "" || a.Conversation != "" || a.Digest != "" || a.Verdict != "" || a.Reason != "":
+		return "an ask about a passage names the passage and nothing waiting on a decision"
+	case !readmodel.ValidDocumentID(passage.Document):
+		return "an ask about a passage names the document it is in by its id"
+	case !readmodel.ValidPassageAddress(passage.Address):
+		return "an ask about a passage names it by its address: the heading above it and its place under that heading"
+	case len(passage.Revision) > 32:
+		return "a revision is a number"
+	case strings.TrimSpace(passage.Edit) != "" && strings.TrimSpace(a.Question) != "":
+		return "an ask about a passage carries a question or an edit, not both"
+	case strings.TrimSpace(passage.Edit) == "" && strings.TrimSpace(a.Question) == "":
+		return "an ask about a passage carries the question, or the edit"
+	case strings.TrimSpace(passage.Edit) != "" && strings.TrimSpace(passage.Draft) != "":
+		return "a submitted edit is the edit itself, so it carries no draft beside it"
+	}
+	return ""
 }
 
 // problem says what makes an act unusable before anything is looked up.

@@ -1,0 +1,292 @@
+package readmodel
+
+// The thread beside one passage on a document's page
+// (docs/designs/document-tree-as-the-specification.md, section 7): what the
+// owner asked about the passage and the edits he submitted to it, and the Lead
+// Product Manager's replies, read back from her conversation.
+//
+// Nothing about a thread is stored apart from the conversation. A question or
+// an edit from the page is an ordinary message in her conversation, written in
+// the shape PassageMessage gives it, and the thread is every such message
+// about the same document and passage with the reply that ended its turn. So
+// reopening the page, or restarting the dashboard, shows the thread where it
+// was, and a message that reached her any other way is never in it.
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"regexp"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/execution"
+	"github.com/mason-bryant/yoyodyne/internal/runstate"
+)
+
+// passageAddressShape is a passage's address as the page and the harness
+// write it (internal/artifact/passages.go): the anchor of the heading above
+// it, or "top", and its place under that heading counted from 1.
+var passageAddressShape = regexp.MustCompile(`^[\p{L}\p{N}_-]{1,160}/[1-9][0-9]{0,5}$`)
+
+// ValidPassageAddress reports an address of a passage's shape.
+func ValidPassageAddress(address string) bool { return passageAddressShape.MatchString(address) }
+
+// PassageAsk is one question about a passage, or one edit to it, as the
+// owner sends it from the page.
+type PassageAsk struct {
+	// Asker is who sends it, in words: "The operator", or a person's name
+	// where it came through the one dashboard.
+	Asker string
+	// Document and Title name the document, and Revision is the revision the
+	// page read, empty where its header records none.
+	Document string
+	Title    string
+	Revision string
+	// Address is the passage's heading and place, Heading the headings above
+	// it in words, and Text the passage as the page showed it.
+	Address string
+	Heading string
+	Text    string
+	// Question is what the owner asks, and Draft an edit he has not
+	// submitted, which the question is sent with.
+	Question string
+	Draft    string
+	// Edit, Change and Meaning are a submitted edit: the passage as he would
+	// have it, the change in words, and what he means by it.
+	Edit    string
+	Change  string
+	Meaning string
+}
+
+// IsEdit reports an ask that submits an edit rather than asking a question.
+func (a PassageAsk) IsEdit() bool { return strings.TrimSpace(a.Edit) != "" }
+
+// The opening line of each kind of message, which is what marks a message as
+// one from the page. The fields under it are on lines of their own, each
+// value on one line, with the one value that may run over several lines, the
+// question or the meaning, last.
+const (
+	passageQuestionOpening = "asks about one passage, from the document page. Answer the question; it decides nothing."
+	passageEditOpening     = "submits an edit to one passage, from the document page, as their own message. Write the revision where the document is yours, or propose it to the role that owns it, so the usual approval decides it."
+)
+
+const (
+	fieldDocument = "Document: "
+	fieldPassage  = "Passage: "
+	fieldReads    = "The passage reads: "
+	fieldDraft    = "Their draft edit, not submitted: "
+	fieldEdit     = "Their edit: "
+	fieldChange   = "The change, in words: "
+	fieldQuestion = "Their question: "
+	fieldMeaning  = "What they mean by it: "
+)
+
+// PassageMessage is the message an ask is sent to the Lead Product Manager as.
+// ReadPassageThread reads the same shape back, so the two are kept here
+// together.
+func PassageMessage(ask PassageAsk) string {
+	line := func(value string) string { return strings.Join(strings.Fields(value), " ") }
+	asker := line(ask.Asker)
+	if asker == "" {
+		asker = "The operator"
+	}
+	revision := "revision " + line(ask.Revision)
+	if line(ask.Revision) == "" {
+		revision = "a revision its header does not record"
+	}
+	var message strings.Builder
+	opening := passageQuestionOpening
+	if ask.IsEdit() {
+		opening = passageEditOpening
+	}
+	fmt.Fprintf(&message, "%s %s\n", asker, opening)
+	fmt.Fprintf(&message, "%s%s (%q), %s\n", fieldDocument, ask.Document, line(ask.Title), revision)
+	fmt.Fprintf(&message, "%s%s, the passage under %q\n", fieldPassage, ask.Address, line(ask.Heading))
+	fmt.Fprintf(&message, "%s%s\n", fieldReads, line(ask.Text))
+	if ask.IsEdit() {
+		fmt.Fprintf(&message, "%s%s\n", fieldEdit, line(ask.Edit))
+		fmt.Fprintf(&message, "%s%s\n", fieldChange, line(ask.Change))
+		meaning := strings.TrimSpace(ask.Meaning)
+		if meaning == "" {
+			meaning = "they did not say."
+		}
+		fmt.Fprintf(&message, "%s%s", fieldMeaning, meaning)
+		return message.String()
+	}
+	if draft := line(ask.Draft); draft != "" {
+		fmt.Fprintf(&message, "%s%s\n", fieldDraft, draft)
+	}
+	fmt.Fprintf(&message, "%s%s", fieldQuestion, strings.TrimSpace(ask.Question))
+	return message.String()
+}
+
+// PassageThread is the thread beside one passage.
+type PassageThread struct {
+	Document string `json:"document"`
+	Passage  string `json:"passage"`
+	// Messages are oldest first, so the newest is last.
+	Messages []PassageThreadMessage `json:"messages"`
+	// Waiting is a message from the owner whose turn has not ended, so her
+	// reply is still to come.
+	Waiting bool `json:"waiting"`
+	// Unread is what could not be read, in words, beside what could.
+	Unread []string `json:"unread,omitempty"`
+}
+
+// PassageThreadMessage is one message in a thread: the owner's question or
+// edit, or her reply.
+type PassageThreadMessage struct {
+	// From is "you" for the owner and "lead-product-manager" for her.
+	From string    `json:"from"`
+	At   time.Time `json:"at"`
+	// Kind is "question", "edit" or "reply".
+	Kind string `json:"kind"`
+	// Revision is the revision the owner's message was written against.
+	Revision string `json:"revision,omitempty"`
+	// Text is the question, the edit, or the reply.
+	Text string `json:"text"`
+	// Draft is the edit a question was sent with; Change and Meaning are a
+	// submitted edit's change in words and what the owner meant by it.
+	Draft   string `json:"draft,omitempty"`
+	Change  string `json:"change,omitempty"`
+	Meaning string `json:"meaning,omitempty"`
+}
+
+// PassageConversations is the Lead Product Manager's conversations and their
+// logs. It is satisfied by *runstate.ConversationStore.
+type PassageConversations interface {
+	Recorded() ([]runstate.Conversation, error)
+	LoadEvents(conversationID string) ([]execution.Event, error)
+}
+
+// ReadPassageThread reads the thread beside one passage out of every
+// conversation the Lead Product Manager holds. A log that cannot be read is
+// said under Unread rather than taken for a thread with nothing in it; an
+// error is the conversations not being readable at all.
+func ReadPassageThread(conversations PassageConversations, document, address string) (PassageThread, error) {
+	thread := PassageThread{Document: document, Passage: address, Messages: []PassageThreadMessage{}}
+	recorded, err := conversations.Recorded()
+	if err != nil {
+		return PassageThread{}, fmt.Errorf("the Lead Product Manager's conversations could not be read: %w", err)
+	}
+	for _, conversation := range recorded {
+		if conversation.Role != domain.RoleProductManager || conversation.ConversationID == "" {
+			continue
+		}
+		events, err := conversations.LoadEvents(conversation.ConversationID)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			thread.Unread = append(thread.Unread, fmt.Sprintf("the log of conversation %s could not be read: %v", conversation.ConversationID, err))
+			continue
+		}
+		messages, waiting := threadIn(events, document, address)
+		thread.Messages = append(thread.Messages, messages...)
+		thread.Waiting = thread.Waiting || waiting
+	}
+	sort.SliceStable(thread.Messages, func(i, j int) bool { return thread.Messages[i].At.Before(thread.Messages[j].At) })
+	return thread, nil
+}
+
+// threadIn is the thread's messages in one conversation's log, and whether
+// one of the owner's is still waiting for its turn to end. A turn's reply is
+// the last thing the role said before the turn completed, as the exchange
+// evidence reads it, and a turn that failed said nothing that counts.
+func threadIn(events []execution.Event, document, address string) ([]PassageThreadMessage, bool) {
+	var found []PassageThreadMessage
+	asked := false
+	var reply *execution.Event
+	for index, event := range events {
+		switch event.Type {
+		case execution.EventOperatorMessage:
+			if message, ok := passageMessageIn(eventMessage(event), document, address); ok {
+				message.At = event.Timestamp
+				found = append(found, message)
+				asked = true
+			}
+		case execution.EventAgentMessage:
+			reply = &events[index]
+		case execution.EventRunFailed:
+			reply = nil
+		case execution.EventRunCompleted:
+			if asked && reply != nil {
+				if text := withoutBlocks(eventMessage(*reply)); text != "" {
+					found = append(found, PassageThreadMessage{From: "lead-product-manager", At: reply.Timestamp, Kind: "reply", Text: text})
+				}
+			}
+			asked, reply = false, nil
+		}
+	}
+	return found, asked
+}
+
+// passageMessageIn reads a message from the page about this document and
+// passage back into its parts, and reports whether it is one.
+func passageMessageIn(text, document, address string) (PassageThreadMessage, bool) {
+	lines := strings.Split(text, "\n")
+	if len(lines) < 4 {
+		return PassageThreadMessage{}, false
+	}
+	edit := strings.HasSuffix(lines[0], passageEditOpening)
+	if !edit && !strings.HasSuffix(lines[0], passageQuestionOpening) {
+		return PassageThreadMessage{}, false
+	}
+	named, ok := strings.CutPrefix(lines[1], fieldDocument)
+	if !ok || !strings.HasPrefix(named, document+" (") {
+		return PassageThreadMessage{}, false
+	}
+	at, ok := strings.CutPrefix(lines[2], fieldPassage)
+	if !ok || !strings.HasPrefix(at, address+", ") {
+		return PassageThreadMessage{}, false
+	}
+	message := PassageThreadMessage{From: "you", Kind: "question"}
+	if edit {
+		message.Kind = "edit"
+	}
+	if cut := strings.LastIndex(named, ", revision "); cut >= 0 {
+		message.Revision = named[cut+len(", revision "):]
+	}
+	for index, line := range lines[3:] {
+		rest := strings.Join(lines[3+index:], "\n")
+		switch {
+		case strings.HasPrefix(line, fieldDraft):
+			message.Draft = strings.TrimPrefix(line, fieldDraft)
+		case strings.HasPrefix(line, fieldEdit):
+			message.Text = strings.TrimPrefix(line, fieldEdit)
+		case strings.HasPrefix(line, fieldChange):
+			message.Change = strings.TrimPrefix(line, fieldChange)
+		case strings.HasPrefix(line, fieldQuestion):
+			message.Text = strings.TrimSpace(strings.TrimPrefix(rest, fieldQuestion))
+			return message, true
+		case strings.HasPrefix(line, fieldMeaning):
+			message.Meaning = strings.TrimSpace(strings.TrimPrefix(rest, fieldMeaning))
+			return message, true
+		}
+	}
+	return message, message.Text != ""
+}
+
+// replyBlock is a block a role writes for the harness at the end of a reply,
+// which says nothing to the owner reading the thread.
+var replyBlock = regexp.MustCompile("(?s)```yoyodyne-[a-z-]+\\s*\\n.*?```")
+
+// eventMessage is the text one recorded message carries, either side's, or
+// "" for a payload the harness did not write.
+func eventMessage(event execution.Event) string {
+	var payload struct {
+		Text string `json:"text"`
+	}
+	if len(event.Payload) == 0 || json.Unmarshal(event.Payload, &payload) != nil {
+		return ""
+	}
+	return strings.TrimSpace(payload.Text)
+}
+
+func withoutBlocks(text string) string {
+	return strings.TrimSpace(replyBlock.ReplaceAllString(text, ""))
+}

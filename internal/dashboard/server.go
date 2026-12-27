@@ -270,6 +270,9 @@ type Server struct {
 	// acts.go.
 	people []personToken
 	actor  Actor
+	// threads reads the thread beside one passage out of the Lead Product
+	// Manager's conversation, fixed before Serve; see SetThreads.
+	threads Threads
 	// hideSummary leaves the owner summary out of the page, as
 	// services.dashboard.hide_summary says; fixed before Serve (HideSummary).
 	hideSummary bool
@@ -696,7 +699,7 @@ func (s *Server) route(writer http.ResponseWriter, request *http.Request, presen
 		s.serveDocumentPage(writer, request)
 	case strings.HasPrefix(request.URL.Path, "/assets/"):
 		s.serveAsset(writer, request)
-	case request.URL.Path == "/api/standing", request.URL.Path == summaryPath, request.URL.Path == "/api/throughput", request.URL.Path == "/api/spend", request.URL.Path == "/api/backlog", request.URL.Path == "/api/delivery", request.URL.Path == "/api/accomplishment", request.URL.Path == "/api/documents", strings.HasPrefix(request.URL.Path, "/api/documents/"), request.URL.Path == documentSearchPath, request.URL.Path == sessionPath, strings.HasPrefix(request.URL.Path, "/api/items/"), strings.HasPrefix(request.URL.Path, "/api/program-managers/"):
+	case request.URL.Path == "/api/standing", request.URL.Path == summaryPath, request.URL.Path == "/api/throughput", request.URL.Path == "/api/spend", request.URL.Path == "/api/backlog", request.URL.Path == "/api/delivery", request.URL.Path == "/api/accomplishment", request.URL.Path == "/api/documents", strings.HasPrefix(request.URL.Path, "/api/documents/"), request.URL.Path == documentSearchPath, request.URL.Path == passageThreadPath, request.URL.Path == sessionPath, strings.HasPrefix(request.URL.Path, "/api/items/"), strings.HasPrefix(request.URL.Path, "/api/program-managers/"):
 		// The routes that read state, and so the ones the token guards. A
 		// person's own token reads everything the shared one does.
 		person, accepted := presenter(request)
@@ -721,6 +724,8 @@ func (s *Server) route(writer http.ResponseWriter, request *http.Request, presen
 			s.serveDocument(writer, request)
 		case request.URL.Path == documentSearchPath:
 			s.serveDocumentSearch(writer, request)
+		case request.URL.Path == passageThreadPath:
+			s.servePassageThread(writer, request)
 		case request.URL.Path == "/api/standing":
 			s.serveSnapshot(writer, request, s.standing)
 		case request.URL.Path == summaryPath:
@@ -886,6 +891,38 @@ func (s *Server) serveDocumentSearch(writer http.ResponseWriter, request *http.R
 	reading, _ := latest.(readmodel.DesignDocuments)
 	search := readmodel.SearchDocuments(request.Context(), reading, words, s.reader.DocumentText)
 	s.serveReading(writer, request, func(context.Context) (any, error) { return search, nil })
+}
+
+// passageThreadPath is where the page for one document reads the thread
+// beside a passage, as ?document=<id>&passage=<address>. It sits apart from
+// /api/documents/<id> so no document's id can be taken for it.
+const passageThreadPath = "/api/passage-thread"
+
+// Threads reads the thread beside one passage: what the owner asked about it
+// and the edits he submitted, and the Lead Product Manager's replies, from
+// her conversation (readmodel.ReadPassageThread). It is asked for when the
+// page opens a thread, and again while a reply is awaited.
+type Threads interface {
+	PassageThread(ctx context.Context, document, passage string) (readmodel.PassageThread, error)
+}
+
+// SetThreads is what reads the threads beside passages. A server with none
+// refuses the reading with the reason.
+func (s *Server) SetThreads(threads Threads) { s.threads = threads }
+
+// servePassageThread is the thread beside one passage, whole or refused.
+func (s *Server) servePassageThread(writer http.ResponseWriter, request *http.Request) {
+	query := request.URL.Query()
+	document, passage := query.Get("document"), query.Get("passage")
+	if !readmodel.ValidDocumentID(document) || !readmodel.ValidPassageAddress(passage) {
+		refuse(writer, request, http.StatusBadRequest, "a thread is read for one document, by its id, and one passage in it, by its address")
+		return
+	}
+	if s.threads == nil {
+		refuse(writer, request, http.StatusServiceUnavailable, "this dashboard was started with nothing to read the Lead Product Manager's conversation, so no thread can be read")
+		return
+	}
+	s.serveReading(writer, request, func(ctx context.Context) (any, error) { return s.threads.PassageThread(ctx, document, passage) })
 }
 
 // serveReading is one reading of the read model as JSON, whole or refused. What
