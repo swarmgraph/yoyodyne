@@ -8,22 +8,22 @@ supports:
 covers:
     - internal/doccoverage
     - internal/doccheck
-checked_at: 7945cd9feeaa5ce2d9293c12413a572551c7c55d
+checked_at: 54e1f852b32f2858c9b7be7848f9ae7ac66ba4b8
 built: partly built
 parent: documents
 status: active
-revision: 29
+revision: 30
 changed:
     action: amended
     by: architect
-    at: 2026-12-27T04:49:25.89306Z
-    reason: Carries the approved change from the too-large-documents work (yoyodyne-pcf8k), and answers the reviewer's report that this section still says a check starts one commit before the last check and that a person's check over 32 KiB records cannot tell. Every check now records where its change starts. A check that sent nothing never moves that point forward. A still true answer clears a document only where its check saw everything since that point. Past 32 KiB, a person's check records nothing and says a later round will check it in parts.
+    at: 2026-12-27T05:44:41.197053Z
+    reason: 'Section 5 said a daily-run turn that finds a document still true clears it from the list, and said nothing about a document that contradicts another. Two changes on main now change that: settling a contradiction by an answer (yoyodyne-6q9mw), and refusing a plain ''Still true'' answer as settling one (yoyodyne-ms8ga). A turn on such a document now has three answers. A revision ends the contradiction once it lands. ''They agree:'' settles it at once. ''The other is wrong:'' moves it to the other document. ''Still true:'' leaves it for the architect. Two contradictions are never moved. The rest of the section is unchanged.'
 approved:
     policy: approvals.designs
-    revision: 29
+    revision: 30
     by: harness
-    at: 2026-12-27T04:49:25.89306Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7279, for document-7279.1 under the automatic approval policy
+    at: 2026-12-27T05:44:41.197053Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7303, for document-7303.1 under the automatic approval policy
 ---
 # Design document upkeep
 
@@ -169,7 +169,8 @@ Status shows how many documents are in each of the first two states and the olde
 - **No tools.** The provider adapters refuse every tool to a role that only reads, and this design does not change that. The turn reads the repository the way the architect's conversation already does: it names paths, and the harness reads them at the current commit of main and hands them back. It is handed what the last check found, the change to its covered paths since it was last checked, and the document: whole where it is at most 64 KiB, and otherwise one part of it, as the next point says.
 - **A document over 64 KiB is revised one section at a time (yoyodyne-iv8p).** The turn is handed the part the check found untrue, cut at its headings exactly as the check cut it (section 4), and the headings in that part it may name: those whose whole section, subsections included, lies inside the part, and which the document has only once. It writes a revision naming one of those headings, which replaces that section and leaves the rest of the document as it is. For a document found to contradict another, the part handed is the one holding the passage quoted from this document. A document has one waiting revision at a time, so a turn revises one section; once that revision lands the document is checked again, and another untrue part is found and revised then. A large document found untrue by a check that did not say which part is checked again section by section first, so that it does.
 - **A large document that cannot be revised this way gets no turn.** That is one with a section alone over 64 KiB, one where the part found untrue has no heading whose whole section lies inside it, and one whose part as recorded is no longer a part of the document. It is recorded as untrue with that reason, nothing is spent, it stays at needs update for the architect, and it is not tried again until the code it covers changes. The run's log names each one.
-- **The ordinary route.** It writes through the same document block the architect's conversation uses, so a revision gets the word and link checks, confirmation under the designs approval setting, and a reviewed landing, recorded under the architect with the upkeep conversation named. Or it records that the document is still true after all, which clears it from the list.
+- **The ordinary route.** It writes through the same document block the architect's conversation uses, so a revision gets the word and link checks, confirmation under the designs approval setting, and a reviewed landing, recorded under the architect with the upkeep conversation named. Or it records that the document is still true after all, on a line beginning `Still true:` with why, which clears it from the list.
+- **A document found to contradict another (yoyodyne-6q9mw, yoyodyne-ms8ga).** The turn is handed both passages as what was found wrong, and is told it may answer in one of three ways. A revision ends the contradiction once it lands. A line beginning `They agree:`, with why, says the two passages do not really disagree, and settles the contradiction at once. A line beginning `The other is wrong:`, with what is wrong in it, moves the contradiction to the other document, which is marked needs update with that reason, and the first leaves the list. On such a turn a line beginning `Still true:` settles nothing: it says only that this document is right, which holds both where the two agree and where the other is wrong, so the contradiction stays on the document for the architect, with that reason recorded. Two contradictions are never moved, and stay on the document for the architect with the reason recorded: one a turn on the other document already moved here, so the two are never sent back and forth; and one whose other document is a product document (the brief, the goals, the non-goals or the operating rules), because a contradiction is never marked on a product document. Each answer is added to the record of document checks with its reason. The reply is read in `internal/cli/docupkeep.go` and the answer recorded in `internal/doccheck/upkeep.go`.
 - **Its own limits.** The upkeep conversation has its own count of waiting documents, with the same limit as any conversation, and its own count of returned runs, so it never takes the places of the architect's ordinary conversation and never stops her ordinary writing. When its waiting places are full, the run stops starting writing turns but goes on checking the documents that need review and records their answers; a document then found untrue stays due as needs update for the next run. The run makes at most 40 checks and at most 20 writing turns, each counted apart. Those rules are set in [the ruling on document checks that keep up](document-checks-that-keep-up.md#6-the-daily-pass-keeps-checking-when-its-writing-places-are-full), which this point follows. A document it wrote that epic mode keeps waiting is shown and handled as section 7 says for any writer.
 - **One document per turn.** A second document written in the same turn is refused and stays due.
 - **Not asked again.** A document whose latest recorded answer is untrue, and whose covered paths have not changed since, is taken straight to a turn with no further quick check.
