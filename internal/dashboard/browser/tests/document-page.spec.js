@@ -2,9 +2,12 @@
 // (docs/designs/document-tree-as-the-specification.md, sections 7 and 8), at
 // the two window sizes the design names, 1366 by 850 and 390 by 844, on the
 // documents sample: internal/dashboard/testdata/fixtures/documents-tree.json
-// and the documents under fixtures/documents. Each test runs once per size, in
-// the desktop project, which sets the size itself; the phone project would
-// only repeat them.
+// and the documents under fixtures/documents. Each test but the last runs once
+// per size, in the desktop project, which sets the size itself; the phone
+// project would only repeat them. The last test, which holds the page's
+// passages to the reading's for every fixture document, runs once, in the
+// desktop project at its own window size, because the passages do not depend
+// on the size.
 //
 // It holds the page to every criterion of section 7 for the areas the first
 // two pieces build, the impact, outcome, delivery and verification panels
