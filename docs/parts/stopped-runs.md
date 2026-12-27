@@ -42,21 +42,21 @@ covers:
     - internal/orchestrator/docketsupersededruns.go
     - internal/orchestrator/followups.go
     - internal/orchestrator/forgewait.go
-checked_at: 56cdf07802d8c630af06b09e0b3227525e6460a1
+checked_at: a3d18522a7f50f9e3e8e1c5697e854411802f47e
 parent: overview
 status: active
-revision: 12
+revision: 13
 changed:
     action: amended
     by: architect
-    at: 2026-12-26T04:56:58.642891Z
-    reason: 'Document tree piece 1 (yoyodyne-0i1dw), the pair causes-and-refusals and stopped-runs. Checked at main 0e6fbb50: the guide matches the code, and the part is the stale side. Its rule 6 said every step''s wait ends after two hours, but the AI provider''s ends thirty minutes after the first wait, since the provider retry fix (yoyodyne-ifd.428.99.8.1) landed at a030126c6. This carries the approved change amendment-5955d54b. No other rule changes.'
+    at: 2026-12-27T22:05:50.627547Z
+    reason: 'yoyodyne-kdknb: two documents name this part as their parent but were missing from its list, the starting-an-item-directly design and the fresh-start-from-a-kept-change decision. This adds one line for each. No other line changes, and the covers list is unchanged.'
 approved:
     policy: approvals.designs
-    revision: 12
+    revision: 13
     by: harness
-    at: 2026-12-26T04:56:58.642891Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7173, for document-7173.1 under the automatic approval policy
+    at: 2026-12-27T22:05:50.627547Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7383, for document-7383.1 under the automatic approval policy
 ---
 # Stopped runs: why a run stopped, waiting out dropped connections, and the parts that decide on and recover stopped work
 
@@ -102,6 +102,8 @@ These parts, designs and guides sit under this description:
 - [Stopped runs](../designs/stopped-runs-design.md): why a run stops, what is waited out and what counts as an answer, every step from the stop to the run going on, and what each step may never do.
 - [The follow-ups design](../designs/follow-ups.md): every wait has an owner, a check the harness runs, and two deadlines.
 - [Fewer lifecycle states](../designs/fewer-lifecycle-states.md): one record for every wait and hold, one meaning for each recovery decision, and one writer for each store.
+- [Starting an item directly](../designs/starting-an-item-directly.md): the development manager's decision to start one ready item when the pull of ready work fails.
+- [A fresh start from a kept change](../decisions/fresh-start-from-a-kept-change.md): the developer is told the kept change was written for the item's earlier wording.
 - [Deciding what becomes of stopped work](../guides/conversation/deciding-stopped-work.md): how the development manager decides on a run that stopped.
 - [The triage docket](../guides/conversation/the-triage-docket.md): the list of stopped work waiting for a decision.
 - [Causes outside the work, and refused decisions](../guides/run-stops/causes-and-refusals.md): stops whose cause was outside the work, and decisions the harness refused to carry out.
