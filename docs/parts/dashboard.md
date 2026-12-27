@@ -3,24 +3,22 @@ id: dashboard
 kind: part
 title: 'Dashboard: the local web page that shows what the harness is doing and takes the operator''s own decisions'
 covers:
-    - internal/dashboard/server.go
-    - internal/dashboard/snapshot.go
-    - internal/dashboard/acts.go
-checked_at: 831c41119a5123369f2dbcf4ea2f8445877e239d
+    - internal/dashboard
+checked_at: aa778db3134101231209adb621814ea9c5978d6c
 parent: overview
 status: active
-revision: 9
+revision: 10
 changed:
     action: amended
     by: architect
-    at: 2026-12-27T11:46:53.613565Z
-    reason: Finishes the split the developer of the owner document page piece on real records and search (yoyodyne-5hiji.5) asked for, now that the child part dashboard-tokens-and-the-one-dashboard is on main at 831c41119a51. Drops the three rules, two connections, serve paragraph and four traps that moved there word for word, links down to it, and stops covering token.go, readiness.go, listen_shared.go and machine.go so the child's next revision can list them. No rule changes meaning. Resent with an undefined compound word reworded.
+    at: 2026-12-27T15:47:57.285938Z
+    reason: The child part on tokens, readiness and the one dashboard was refused when it tried to list token.go, readiness.go, listen_shared.go and machine.go, because a child may list only code its parent covers, and this part's last revision had dropped those four files. Covering the whole internal/dashboard folder puts them back inside this part, and the child's file entries, being more specific, decide for those four files once it lists them. The section's existing wording is unchanged; one sentence is added saying so.
 approved:
     policy: approvals.designs
-    revision: 9
+    revision: 10
     by: harness
-    at: 2026-12-27T11:46:53.613565Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7333, for document-7333.1 under the automatic approval policy
+    at: 2026-12-27T15:47:57.285938Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7341, for document-7341.1 under the automatic approval policy
 ---
 # Dashboard
 
@@ -39,6 +37,8 @@ It reads, and takes exactly three acts besides: approve, decline, and ask about 
 The readings it serves are: the standing (what is running and waiting), the owner summary for today or the last seven days, the throughput, the spend, the delivery measures, what the spend accomplished, every document in the document tree and where each that covers code stands against the target branch, one document's header, text and stage as the target branch holds them at that reading's commit, read from Git, with its parent and every document in the tree by its path, a search of every document's title and text, every work item the tracker holds for the backlog page, one work item whole for the card the page opens, and one program manager instance's lane report.
 
 Whom it serves, its own port, the one dashboard, or both, is set by `services.dashboard.serve`, as [the part on tokens, readiness and the one dashboard](dashboard-tokens-and-the-one-dashboard.md) says.
+
+This part covers the whole dashboard folder. Where [the part on tokens, readiness and the one dashboard](dashboard-tokens-and-the-one-dashboard.md) names a file by itself, that entry is the more specific one and decides, so the token, readiness, port sharing and one dashboard files are described there once it lists them.
 
 ## Rules that must hold
 
