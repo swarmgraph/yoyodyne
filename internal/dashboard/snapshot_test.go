@@ -284,6 +284,15 @@ func TestASlowStandingIsAnsweredAtOnceWithItsAgeRatherThanAsStale(t *testing.T) 
 	if took > 5*time.Second {
 		t.Fatalf("a request during the first slow build took %s to be refused", took)
 	}
+	// It is refused as a reading in progress rather than as a failure, so the
+	// page says so and asks again by itself.
+	if !strings.Contains(body, `"first_reading_under_way":true`) {
+		t.Fatalf("a request during the first slow build was not marked as a reading in progress: %s", body)
+	}
+	response, _ := w.get("/api/standing", bearer(w.server.Token()))
+	if response.Header.Get("Retry-After") != "3" {
+		t.Fatalf("a request during the first slow build carried Retry-After %q", response.Header.Get("Retry-After"))
+	}
 
 	// The build ends fifty-eight seconds after it began. Thirty-four seconds
 	// later the reading is ninety-two seconds old, which is as new as a
@@ -432,7 +441,7 @@ func TestABuildPastItsDeadlineIsRecordedAsAFailureNamingItsStep(t *testing.T) {
 		t.Fatalf("a first build past its deadline: %d %s", status, body)
 	}
 	<-clock.asleep
-	if status, _, body := ask(); status != http.StatusServiceUnavailable || !strings.Contains(body, want) || strings.Contains(body, "half-built") {
+	if status, _, body := ask(); status != http.StatusServiceUnavailable || !strings.Contains(body, want) || strings.Contains(body, "half-built") || strings.Contains(body, "first_reading_under_way") {
 		t.Fatalf("after a first build past its deadline ended: %d %s", status, body)
 	}
 
