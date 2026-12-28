@@ -1207,11 +1207,16 @@ func evidenceAsked(check epicprogress.Check) *EpicWait {
 // (epicprogress.Store.Correcting).
 func correctionOwed(entry epicprogress.Entry, check epicprogress.Check, ended func(string) bool) *EpicWait {
 	owed := check.Owed
+	// Before what is missing, which can be long enough for the end to be cut.
+	outputs := ""
+	if said := epicprogress.OutputsSaid(owed.Outputs); said != "" {
+		outputs = " (" + said + ")"
+	}
 	if owed.Piece != "" && !entry.Has(owed.Piece) && ended(owed.Piece) {
-		return &EpicWait{Owner: MoverDevelopmentManager, Says: fmt.Sprintf("write the piece that corrects the check %s of the whole epic, naming that check, in place of %s, which was closed before it joined: %s", check.ID, owed.Piece, owed.Missing)}
+		return &EpicWait{Owner: MoverDevelopmentManager, Says: fmt.Sprintf("write the piece that corrects the check %s of the whole epic, naming that check, in place of %s, which was closed before it joined%s: %s", check.ID, owed.Piece, outputs, owed.Missing)}
 	}
 	if owed.Piece == "" {
-		return &EpicWait{Owner: MoverDevelopmentManager, Says: fmt.Sprintf("write the piece that corrects the check %s of the whole epic, naming that check: %s", check.ID, owed.Missing)}
+		return &EpicWait{Owner: MoverDevelopmentManager, Says: fmt.Sprintf("write the piece that corrects the check %s of the whole epic, naming that check%s: %s", check.ID, outputs, owed.Missing)}
 	}
 	if piece, asked := entry.Asked(owed.Piece); asked && piece.Outcome != nil && piece.Outcome.Answer != epicprogress.AnswerInside {
 		return &EpicWait{Owner: MoverProductManager, Says: fmt.Sprintf("the correction owed by the check %s waits on the question about scope its piece %s is", check.ID, owed.Piece)}

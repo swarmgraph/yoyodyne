@@ -610,3 +610,45 @@ func TestAPassFromAnItemTakenOutOfTheEpicStillShowsAPersonsStepTaken(t *testing.
 		t.Errorf("the session is not told a taken-out item's pass counts:\n%s", system)
 	}
 }
+
+// Results taken from the scheduled check carry the file that check kept, which
+// the owed correction then names, or say that none was kept or can be read.
+func TestAScheduledChecksKeptOutputIsCarriedToTheOwedCorrection(t *testing.T) {
+	t.Parallel()
+	file := filepath.Join(t.TempDir(), "kept.txt")
+	must(t, os.WriteFile(file, []byte("the failure"), 0o600))
+	for _, test := range []struct {
+		name, output, says string
+		outputs            []string
+	}{
+		{"kept", file, "each failing test's output is kept in " + file, []string{file}},
+		{"none kept", "", "its failing tests' output was not kept: the scheduled check kept none", nil},
+		{"removed since", file + ".gone", "the file the scheduled check kept it in can no longer be read", nil},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			root := t.TempDir()
+			naming := named(t, root)
+			c, requests, order := withChecks(t, root, []runstate.MainCheckRun{{Commit: commit, Checks: failed, OutputFile: test.output}})
+			judge := c.Judge
+			c.Judge = func(ctx context.Context, request Request) (string, error) {
+				_, _ = judge(ctx, request)
+				return answering(met, notMet), nil
+			}
+			_, _, err := c.Check(context.Background(), naming, "check-1", givenAt(t, root))
+			must(t, err)
+			if got := strings.Join(*order, ","); got != "judge" {
+				t.Fatalf("it did %q, want the scheduled results used", got)
+			}
+			if !strings.Contains((*requests)[0].Prompt, "- make test: failed; failing: TestA; ") || !strings.Contains((*requests)[0].Prompt, test.says) {
+				t.Errorf("the prompt does not say %q:\n%s", test.says, (*requests)[0].Prompt)
+			}
+			if owed := entryOf(t, root, naming).Checks[0].Owed; owed == nil || !slices.Equal(owed.Outputs, test.outputs) {
+				t.Errorf("owed %+v, want it naming %v", owed, test.outputs)
+			}
+		})
+	}
+	if failed[0].OutputFile != "" {
+		t.Fatal("the scheduled run's own record was changed")
+	}
+}
