@@ -8,22 +8,22 @@ supports:
 covers:
     - internal/doccoverage
     - internal/doccheck
-checked_at: 54e1f852b32f2858c9b7be7848f9ae7ac66ba4b8
+checked_at: 0f2379828b5e734cb3e5a3ec99607776efc3ae5e
 built: partly built
 parent: documents
 status: active
-revision: 30
+revision: 31
 changed:
     action: amended
     by: architect
-    at: 2026-12-27T05:44:41.197053Z
-    reason: 'Section 5 said a daily-run turn that finds a document still true clears it from the list, and said nothing about a document that contradicts another. Two changes on main now change that: settling a contradiction by an answer (yoyodyne-6q9mw), and refusing a plain ''Still true'' answer as settling one (yoyodyne-ms8ga). A turn on such a document now has three answers. A revision ends the contradiction once it lands. ''They agree:'' settles it at once. ''The other is wrong:'' moves it to the other document. ''Still true:'' leaves it for the architect. Two contradictions are never moved. The rest of the section is unchanged.'
+    at: 2026-12-28T21:49:18.670516Z
+    reason: 'Section 9 still described the page''s first form: a list of the documents that cover code, grouped by state, read only from headers, the record of checks and history. On main (0f237982) the page draws the whole document tree, shows contradictions and what epic mode holds, and reads the waiting revisions and open epics as well. The section now says so, points to the two designs that decide how the tree and a document''s own page look, and states when a document that covers no code still shows needs update or needs review. The Open link rule is unchanged. An earlier attempt was refused for that last point.'
 approved:
     policy: approvals.designs
-    revision: 30
+    revision: 31
     by: harness
-    at: 2026-12-27T05:44:41.197053Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7303, for document-7303.1 under the automatic approval policy
+    at: 2026-12-28T21:49:18.670516Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7591, for document-7591.1 under the automatic approval policy
 ---
 # Design document upkeep
 
@@ -237,12 +237,17 @@ If the harness already has a command group for documents, these join it under it
 
 ## 9. The Design Documents page
 
-The dashboard's main page carries one link, Design Documents, with the number of documents due beside it. The page lists every document that covers code:
+The dashboard's main page carries one link, Design Documents, with the number of documents due beside it, and how many of those contradict another document where any do. The page shows the whole document tree. How the tree is drawn, its filters, its counts and where a document's name leads are decision 17 of [documents pass, what is shown](documents-pass-what-is-shown.md#17-the-tree-page), and what a document's own page shows is section 7 of [the owner document page design](document-tree-as-the-specification.md#7-the-document-page). This section keeps what upkeep itself needs from the page:
 
-- grouped as needs update, then needs review, then current, with current hidden until asked for;
-- each with its title, its state as a word as well as a colour, how late it is (days since the first commit it is behind), what the last check found, the number of commits to its covered paths since it was last checked, a link to the forge's comparison of those commits, and an Open link.
+- **A document's state is the one on the list of documents due.** A document on the list of section 4 shows needs update, needs review or current, as a word as well as a colour. Every document that covers code is on that list. A document that covers no code is on it only where something put it there: a check, the review of every design, a contradiction with another document, or a header that does not say whether the document is built. Such a document shows its state like any other. A document that is not on the list shows covers no code.
+- **What is shown for a document on the list.** What the last check found; each contradiction, with both passages; how late it is (days since the first commit it is behind) and how many commits to its covered paths have landed since it was last checked, where there are any; a link comparing those commits, where the remote is on GitHub; and an Open link.
+- **What epic mode adds.** A document due that no open epic covers is labelled held until epic mode ends, with how it is released. Documents already written and kept waiting for the epics are listed above the tree, each with who has to act next.
 
-The Open link opens the document in a copy of main the harness keeps for reading in its state folder, refreshed when main moves, never the project's own checkout, in the editor kind the configuration names, VS Code by default. The page reads only headers, the record of document checks and main's history; it changes nothing and spends nothing.
+The Open link opens the document in a copy of main the harness keeps for reading in its state folder, refreshed when main moves, never the project's own checkout, in the editor kind the configuration names, VS Code by default. Where that copy cannot be refreshed, the page leaves out the Open links and says why.
+
+The page is worked out from what the harness already holds: the documents' headers and text, the record of document checks, main's history, the revisions the roles' conversations keep waiting, the documents kept waiting for the epics, and, while epic mode is on, the open epics and their members. It makes no provider call, and it changes no document and no work. `internal/readmodel/designdocuments.go` takes the reading, `internal/doccoverage/due.go` decides each state, and `internal/dashboard/assets/documents.js` draws the page.
+
+An earlier version of this section had the page list only the documents that cover code, in three groups by state with the current ones hidden. The tree replaced that list (yoyodyne-e749), because a list by state does not show where a document sits or which documents have no place yet; the filters still show only what needs work.
 
 ## Who owns it, restarts, and records already in place
 
