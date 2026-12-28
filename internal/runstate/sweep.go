@@ -685,8 +685,10 @@ const MaxSweepDelivered = 200
 // Such items lead the order, so a pass that left one is what status names.
 //
 // Apart marks an item listed apart from the work to take, because it waits only
-// on its own open child items or on the harness sending its document
-// (docs/designs/waiting-apart-in-a-pass.md); its HeldOutside says what it waits
+// on its own open child items, on the harness sending its document, or on the
+// Lead Product Manager closing it once its role recorded it finished
+// (docs/designs/waiting-apart-in-a-pass.md,
+// docs/designs/finished-conversation-work.md); its HeldOutside says what it waits
 // on, so it is never counted as left. Such items follow the work to take, and a
 // pass handed only them has no first item (FirstDelivered).
 //

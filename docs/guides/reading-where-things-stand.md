@@ -569,10 +569,7 @@ has the rule.
   finishes — so it is never counted in the heading's figure. It has a line of
   its own under the heading, the first of the lines opened by `-`:
   `45 ready, waiting for a developer slot; 3 slots, all taken`, saying nothing
-  is asked of anybody. Forty-five such items were once counted among
-  "140 admitted items nothing will pull", filed under the same kind as a
-  session choosing nothing, and the operator asked what they were meant to do
-  about a line that said nothing will pull work that was next in line.
+  is asked of anybody.
 
   **Under it, the refused work is counted by what it waits on**, one `-` line
   per group, each saying how many, what they wait on, the next step, and whose
@@ -786,52 +783,55 @@ in a row have left it, this one included, and the reason each gave is on its
 record and, once per reason, in a note on the item. Only an item nothing outside the role holds is counted: one
 the tracker says depends on an unfinished item, or records as blocked, carries
 what holds it on the pass's record instead, may be left for as long as it is
-held, and its passes are never told to decide it or ask about it; a parked item is never handed to a pass at all. The
-count is of passes, not of identical reasons, so a role that rewords its reason
-has still left the same item. Once two passes in a row have left it, the next
-pass is told so at its start, with their reasons, and asked to do one of two
+held, and its passes are never told to decide it or ask about it; a parked item is never handed to a pass at all. A role
+that rewords its reason has still left the same item. Once two passes in a row have left it, the next
+pass is told so at its start, with their reasons, and asked to do one of three
 things: decide the item, writing down at least one assumption its decision makes, or
 put one question about it to whoever can answer — another role, or the operator
-only where the decision is his. Its account says which under `settled`, and the
-harness writes on the item what was decided with its assumptions, or the
-question and who it was put to. A pass that ends having left the item anyway is
-sent back once, in one more turn of the same pass even where that is past the
-task's turn bound, with everything else it did kept. A pass that still leaves
-it is not failed: its record says it left the item again, the note on the item
-says so, and the development manager's passes are told of the item until a
-later pass takes it. A decision or a question ends the count as taking the
-item does; passes that go on leaving it afterwards are counted again from one,
-so two more leaves after a question bring the same demand again. The status line says `DECIDED` or
+only where the decision is his; or, where it has finished the item, say so in
+`left` with `"waits_on":"close"`, which does not count as leaving it. A decision
+or a question goes under `settled`, and the harness writes on the item what was
+decided with its assumptions, or the question and who it was put to. A pass that
+ends having left the item anyway is sent back once, in one more turn even where
+that is past the task's turn bound, with everything else it did kept. A pass
+that still leaves it is not failed: its record and the note on the item say it
+was left again, and the development manager's passes are told of the item until
+a later pass takes it. A decision or a question ends the count as taking the
+item does; later leaves are counted again from one, so two more after a question
+bring the same demand again. The status line says `DECIDED` or
 `ASKED` beside an item taken that way, and the count beside an item left more
 than once in a row, in capitals from the third.
 
-**Some items are listed apart from the work to take.** Two kinds of item have
-nothing for a pass to decide while they wait, so a pass is shown them under a
-heading of their own, `Waiting on their own child items or on the harness`,
-after its work to take, each with what it waits on in plain words
+**Some items are listed apart from the work to take.** Three kinds of item
+have nothing for a pass to decide while they wait, so a pass is shown them
+after its work to take, under `Waiting on their own child items, the harness,
+or the Lead Product Manager`, each with what it waits on in plain words
 ([the design](../designs/waiting-apart-in-a-pass.md)). The first is an item
 whose role said, in its account's `left` entry, `"waits_on":"children"`: it
 waits only on its own open child items. The word is kept only for an item with
-at least one open child item, on the pass's record with the children open then;
-said of an item with none, it is dropped, the entry counts as an ordinary leave,
-and the role is told so in the pass's next turn, or in the next pass where the
-pass took no further turn. The next pass lists the item apart, naming its
-open children, for as long as any of them is open, and once the last one
+an open child, on the pass's record with the children open then; said of one
+with none, it is dropped, the entry counts as an ordinary leave, and the role
+is told so in the pass's next turn, or its next pass. The next pass lists the
+item apart, naming its open children, while any is open, and once the last
 closes the item is back in the work to take with a line naming the children
 that closed. The second is an item the harness filed to publish a document
-(its notes carry `Document publication:`) while the harness itself holds the
-document: a run is publishing it, it waits in the merge queue, it waits for its
+(its notes carry `Document publication:`) while the harness holds the
+document: a run is publishing it, it waits in the merge queue or for its
 publishing run to start, its role holds it from sending until a named item
 closes, or the harness keeps it until a place frees among the conversation's
 waiting documents. It is back in the work to take once its run hands the
-document back and nothing else holds it. Where what holds the document cannot be read, the item is
-listed as work, with that said beside it. An item listed apart needs no `left`
-entry, counts as held from outside the role, so it is never counted as left,
-never noted as passed over, and never brings the instruction to decide it or
+document back and nothing else holds it; where what holds it cannot be read, it is
+listed as work, saying so. The third is an item its role recorded finished,
+with `finished` or `"waits_on":"close"`, while it waits for the Lead Product
+Manager to close it or send it back
+([the design](../designs/finished-conversation-work.md)); sent back, it is work
+again with her reason under it. An item listed apart needs no `left`
+entry, counts as held from outside the role, so it is never counted as left
+or noted as passed over, and never brings the instruction to decide it or
 ask about it; and `yoyo status` counts only the work to take as what a pass was
 handed. An item the Lead Product Manager named first for a pass is always in
 its work to take, and an item with open children that no role has said waits
-on them is listed as work, as before.
+on them is listed as work.
 
 ### What the JSON carries beside the four lines
 
