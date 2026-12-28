@@ -7,7 +7,8 @@ package orchestrator
 // no run, re-run, recurring pass, merge queue pass or delivery, and records
 // "the state is being moved to the new home" as why its free slots are empty;
 // the recurring trigger and the tracker-refusal corrector start no wakeup.
-// Runs already going carry on and are collected as they end. The orchestrator
+// Runs already going carry on and are collected as they end, and the claims this
+// machine holds on the shared remote go on being renewed. The orchestrator
 // only reads the record: its one writer is runstate.MovingStore.Write, and only
 // supervisors call it.
 //

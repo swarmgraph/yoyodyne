@@ -2,14 +2,17 @@ package orchestrator
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/ownership"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
+	"github.com/mason-bryant/yoyodyne/internal/teamclaim"
 )
 
 // movingSwitch is a record of the move a test turns on and off between polls.
@@ -220,5 +223,66 @@ func TestAPassKeptByTheMovePastItsIntervalIsNoBreakage(t *testing.T) {
 	}
 	if len(tasks.firings) != 1 || tasks.firings[0].Before(ends) {
 		t.Fatalf("firings = %v, want one, once the move ended at %s", tasks.firings, ends)
+	}
+}
+
+// unreadableMoving is a record of the move that cannot be read.
+type unreadableMoving struct{}
+
+func (unreadableMoving) Underway() (runstate.Moving, bool, error) {
+	return runstate.Moving{}, false, errors.New("moving.json does not parse")
+}
+
+// countedTend is recordingTend counting how often it was asked.
+type countedTend struct {
+	recordingTend
+	asked int
+}
+
+func (c *countedTend) Tend(ctx context.Context, holding teamclaim.Holding) (teamclaim.Upkeep, error) {
+	c.asked++
+	return c.recordingTend.Tend(ctx, holding)
+}
+
+// The claims this machine holds on the shared remote are looked after at every
+// pull while the state is being moved, or while nothing can tell whether it is,
+// so a run still finishing does not lose its item to another factory; and
+// nothing is started.
+func TestWhileTheStateIsBeingMovedTheClaimsOnTheRemoteAreStillLookedAfter(t *testing.T) {
+	t.Parallel()
+
+	for name, moving := range map[string]MovingRecords{
+		"a move under way":             &movingSwitch{underway: true},
+		"a record that cannot be read": unreadableMoving{},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			harness := newScheduleHarness(append(readyItems("yoyodyne-one"),
+				beads.WorkItem{ID: "item-blocked", Title: "blocked", Status: "blocked", Priority: 2})...)
+			harness.inFlight["run-in-flight"] = runstate.State{RunID: "run-in-flight", WorkItemID: "item-running", Status: runstate.StatusRunning}
+			tend := &countedTend{}
+			harness.teamClaims = tend
+			started := 0
+			harness.run = func(h *scheduleHarness, id string) (Outcome, error) { started++; return h.complete(id), nil }
+			harness.onSleep = func(_ *scheduleHarness, sleeps int) bool { return sleeps < 3 }
+			scheduler := Scheduler{Open: whileMoving(harness, moving), Watching: true, Sleep: harness.sleep, besideTurns: harness.beside, Now: harness.clock}
+			schedule, err := scheduler.Schedule(context.Background())
+			if err != nil {
+				t.Fatalf("Schedule() error = %v", err)
+			}
+			if started != 0 {
+				t.Fatalf("started %d run(s), want none", started)
+			}
+			if tend.asked != 3 {
+				t.Fatalf("the claims were looked after %d time(s) over 3 pulls, want every pull", tend.asked)
+			}
+			if !tend.verdicts["item-running"] || !tend.verdicts["item-blocked"] || tend.verdicts["item-done"] {
+				t.Fatalf("verdicts = %v, want the run in flight and the stopped item kept, and the ended one released", tend.verdicts)
+			}
+			if schedule.TeamClaims == nil || len(schedule.TeamClaims.Renewed) != 1 {
+				t.Fatalf("schedule team claims = %#v, want the upkeep recorded", schedule.TeamClaims)
+			}
+		})
 	}
 }

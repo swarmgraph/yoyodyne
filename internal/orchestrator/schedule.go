@@ -3074,6 +3074,13 @@ pulling:
 		moving, underway, err := movingUnderway(pull.Moving)
 		movingHeld = err != nil || underway
 		schedule.Moving = ""
+		if movingHeld {
+			// The claims on the shared remote are looked after on this pull too,
+			// because it goes no further than here: the runs still finishing hold
+			// claims another factory may take over once they lapse
+			// (teamclaims.go). Renewing them starts no work.
+			s.tendTeamClaims(ctx, &schedule, pull)
+		}
 		if err != nil {
 			if !unreadable(err) {
 				break

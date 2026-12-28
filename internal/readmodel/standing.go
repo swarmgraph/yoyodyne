@@ -1102,7 +1102,8 @@ type Standing struct {
 	// it says instead that no new work is starting because as many pull
 	// requests as the limit allows are waiting for a person to merge
 	// (WaitingPullRequests below): that pause is otherwise a quiet line nobody
-	// can tell from a stalled one.
+	// can tell from a stalled one. The move to the new home is the one thing
+	// said beside a provider pause rather than instead of it (Moving below).
 	//
 	// The provider's pause is the state that goes there first, and it is there because the operator
 	// asked for it in those terms: when the system is paused on a provider usage
@@ -1173,7 +1174,8 @@ type Standing struct {
 	TeamPauseProblem string           `json:"team_pause_problem,omitempty"`
 	// Moving is the move to the new home while it stands, and nil otherwise.
 	// While it stands no product on the machine starts new work, and the
-	// banner above says so ahead of the team pause. The surfaces go on showing
+	// banner above says so ahead of the team pause, and after a provider pause
+	// where one stands too. The surfaces go on showing
 	// everything else the state holds. MovingProblem is why the record could
 	// not be read.
 	Moving        *runstate.Moving `json:"moving,omitempty"`
@@ -2098,8 +2100,9 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 		}
 	}
 	// The move to the new home stops new work on every product on the
-	// machine, so it is said in the banner ahead of the team pause, after
-	// anything already said there.
+	// machine, so it is said in the banner ahead of the team pause. A provider
+	// pause already said there does not account for the acts and messages the
+	// move refuses, so the move is said after it rather than left out.
 	if sources.Moving != nil {
 		if moving, underway, err := sources.Moving.Underway(); err != nil {
 			standing.MovingProblem = fmt.Sprintf("whether the state is being moved to the new home could not be read: %v", err)
@@ -2107,6 +2110,8 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 			standing.Moving = &moving
 			if standing.Paused == "" {
 				standing.Paused = moving.Says()
+			} else {
+				standing.Paused = strings.TrimSuffix(standing.Paused, ".") + "; " + moving.Says()
 			}
 		}
 	}
