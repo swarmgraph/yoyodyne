@@ -2365,6 +2365,33 @@ for (const size of sizes) {
       await expect(passage).toBeInViewport();
     });
 
+    test("Changes keeps the focus inside it while its history is still being read, so Escape closes it", async ({ page }) => {
+      let release;
+      const held = new Promise((resolve) => { release = resolve; });
+      await page.route("**/api/document-changes?*", async (route) => {
+        await held;
+        await route.continue();
+      });
+      await openDocument(page, "documents-pass");
+      const button = page.getByRole("button", { name: "Changes since you last looked", exact: true });
+      const inside = page.locator("#side:focus-within, #side-width:focus");
+      for (const read of [false, true]) {
+        await button.focus();
+        await page.keyboard.press("Enter");
+        await expect(page.locator("#changes")).toHaveAttribute("data-state", "loading");
+        await page.keyboard.press("Tab");
+        await expect(inside).toHaveCount(1);
+        if (read) {
+          release();
+          await expect(page.locator("#changes")).toHaveAttribute("data-state", "ready");
+          await expect(inside).toHaveCount(1);
+        }
+        await page.keyboard.press("Escape");
+        await expect(page.locator("#side")).toBeHidden();
+        await expect(button).toBeFocused();
+      }
+    });
+
     test("the impact, outcome, delivery and verification panels open and close by keyboard beside the passage they quote", async ({ page }) => {
       await openDocument(page, "documents-pass");
       const passage = page.locator("p.passage", { hasText: "Every branch opens and closes" });

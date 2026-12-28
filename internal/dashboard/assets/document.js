@@ -2331,7 +2331,10 @@
     });
   }
 
-  // showChanges empties the view and says the state it is in.
+  // showChanges empties the view and says the state it is in. The line
+  // saying it can be reached by Tab (document.html), and is never replaced, so
+  // a reader who tabs into the view before it holds any button stays inside
+  // the panel, where Escape closes it.
   function showChanges(state, says) {
     document.getElementById("changes").setAttribute("data-state", state);
     text("changes-since", says);
