@@ -232,7 +232,8 @@ func (s *Session) forgetHandedBack(artifactID string) []runstate.HandedBackDocum
 }
 
 // answerWrite is what the owning role is told about one write as it is
-// recorded: that it is recorded, what it took the place of, and where it now
+// recorded: that it is recorded, what it took the place of, which links between
+// it and its children or its parent are missing (linksSaid), and where it now
 // waits and why. What it is confirmed, published, or refused as is told later,
 // as each happens.
 func (s *Session) answerWrite(record *writeRecord, settled []string, place revisionPlace) string {
@@ -241,7 +242,7 @@ func (s *Session) answerWrite(record *writeRecord, settled []string, place revis
 	for _, line := range settled {
 		said.WriteString("; " + line)
 	}
-	said.WriteString(". It is waiting: " + s.waitingReason(record, place.behind, place.behindRun) + "\n")
+	said.WriteString(". " + s.linksSaid(record.pending.Write) + "It is waiting: " + s.waitingReason(record, place.behind, place.behindRun) + "\n")
 	return said.String()
 }
 

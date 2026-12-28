@@ -49,6 +49,10 @@ func TestADocumentIsInTheEpicsByWhatItAnswersAndTheMembersWhoseCodeItCovers(t *t
 	if !document.SameHandoff(other) {
 		t.Error("a handoff that also names the members whose code it covers reads as a different one")
 	}
+	other.ForChildLinks = []string{"retry"}
+	if !document.SameHandoff(other) || document.LetThroughEpicMode() || !other.LetThroughEpicMode() {
+		t.Error("a handoff marked as adding its child links is the same handoff, let through epic mode")
+	}
 }
 
 // A write that only approved or placed a document keeps a short header whose

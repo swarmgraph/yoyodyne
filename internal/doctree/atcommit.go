@@ -124,6 +124,19 @@ func (a AtCommit) Tree(ctx context.Context, commit string) (Tree, error) {
 	return tree, nil
 }
 
+// Document is one file as commit holds it.
+func (a AtCommit) Document(ctx context.Context, commit, file string) ([]byte, error) {
+	contents, err := a.Git.ShowAll(ctx, commit, []string{file})
+	if err != nil {
+		return nil, fmt.Errorf("read %s at %s: %w", file, commit, err)
+	}
+	content, found := contents[file]
+	if !found {
+		return nil, fmt.Errorf("%s does not hold %s", commit, file)
+	}
+	return content, nil
+}
+
 // UnreadFile is a file that could not be read as a document and may be one.
 type UnreadFile struct {
 	Path string

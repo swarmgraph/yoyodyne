@@ -280,6 +280,12 @@ func TestAPersonsDocumentIsNotHeldForTheEpics(t *testing.T) {
 	if decision := start(true); !decision.MayStart() {
 		t.Fatalf("the write a person's command asked for may not start: %+v", decision)
 	}
+	links := maystart.DocumentRun(maystart.PublishDocument, "yoyodyne-loose").Of(maystart.Document{
+		ID: "d-links", Title: "Notes d-links", WriteID: "document-d-links.1", ConfirmedAt: time.Now(), Owner: domain.RoleArchitect, ForChildLinks: true,
+	})
+	if decision := maystart.Ask(bench.stateRoot, "yoyodyne", links, time.Now()); !decision.MayStart() {
+		t.Fatalf("a revision let through for its child links may not start: %+v", decision)
+	}
 	if refused := bench.refusedDocuments(); refused["d-person"] != "" {
 		t.Fatalf("the write a person's command asked for is still kept waiting: %v", refused)
 	}

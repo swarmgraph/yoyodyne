@@ -55,6 +55,21 @@ type DocumentPublication struct {
 	// harness sets it, from the pass that command started
 	// (chat.Session.ForPersonsCommand); nothing a role writes does.
 	ForPerson bool `json:"for_person,omitempty"`
+	// ForChildLinks are the children, by document id, this revision of their
+	// parent adds links to, where that is all it does and an open follow-up of
+	// its owner's asks for each. Epic mode does not hold its publishing run
+	// (docs/designs/missing-child-links-reach-their-owner.md, decision 4), and
+	// its reviewer is told why it was let through. Only the harness sets it, from
+	// its own comparison of the revision with the target branch's copy as the
+	// write arrived.
+	ForChildLinks []string `json:"for_child_links,omitempty"`
+}
+
+// LetThroughEpicMode reports a document whose publishing run epic mode does not
+// hold though it is inside no open epic: a person's own command asked for it, or
+// it only adds links its owner owes to the document's children.
+func (d DocumentPublication) LetThroughEpicMode() bool {
+	return d.ForPerson || len(d.ForChildLinks) > 0
 }
 
 // EpicItems is every work item that places the document inside an open epic:
@@ -83,9 +98,9 @@ func (d DocumentPublication) AnsweredItems() []string {
 }
 
 // SameHandoff reports whether two records are of the same handoff. What the
-// document answers, the members whose code it covers, and whether a person's
-// command asked for it are left out: all three are read only before a run
-// starts, a run recorded by a build that did not keep them still carries on,
+// document answers, the members whose code it covers, whether a person's command
+// asked for it, and the child links it was let through epic mode for are left
+// out: none of them says which text is published, a run recorded by a build that did not keep them still carries on,
 // and a document tied to a member after it was confirmed is still the same
 // handoff.
 //
@@ -100,6 +115,7 @@ func (d DocumentPublication) SameHandoff(other DocumentPublication) bool {
 	d.Answers, other.Answers = nil, nil
 	d.Covering, other.Covering = nil, nil
 	d.ForPerson, other.ForPerson = false, false
+	d.ForChildLinks, other.ForChildLinks = nil, nil
 	if reflect.DeepEqual(d, other) {
 		return true
 	}
@@ -468,6 +484,11 @@ func (d DocumentPublication) Validate() error {
 	for _, id := range d.Covering {
 		if !beads.ValidIssueID(id) {
 			return fmt.Errorf("document publication covers the code of %q, which is not a work item identifier", id)
+		}
+	}
+	for _, id := range d.ForChildLinks {
+		if err := domain.ValidateIdentifier("child document id", id); err != nil {
+			return err
 		}
 	}
 	if d.Retried != nil {

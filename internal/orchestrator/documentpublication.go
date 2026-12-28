@@ -753,9 +753,9 @@ func triedAgain(document runstate.DocumentPublication) string {
 // documentItem is the bookkeeping item one attempt's run is recorded under. Its
 // description is the work-item context the reviewer judges the document
 // against, so what the reviewer of a document run is told to check beyond the
-// document's own words is said there (consistentMarkReview).
+// document's own words is said there (consistentMarkReview, childLinksReview).
 func documentItem(document runstate.DocumentPublication, attempt int) beads.WorkItem {
-	return beads.WorkItem{ID: document.RunIDFor(attempt), Title: "Publishing " + document.Candidate.Artifact.Title, Status: "open", Description: "Publish exactly the document confirmed in its owning conversation." + invariantReview(document) + consistentMarkReview(document.Candidate) + "\nprotected-path grant: " + strings.Join(document.Candidate.Changes(), ", ")}
+	return beads.WorkItem{ID: document.RunIDFor(attempt), Title: "Publishing " + document.Candidate.Artifact.Title, Status: "open", Description: "Publish exactly the document confirmed in its owning conversation." + invariantReview(document) + consistentMarkReview(document.Candidate) + childLinksReview(document) + "\nprotected-path grant: " + strings.Join(document.Candidate.Changes(), ", ")}
 }
 
 // architectInvariant is the path of the architect's own invariant a run
@@ -806,6 +806,17 @@ func consistentMarkReview(candidate artifact.ConfirmedDocument) string {
 	}
 	return fmt.Sprintf("\n\nThis document states the product's intent, and its last revision is marked consistent with intent: the %s's claim that, after it, the goals admit and refuse exactly the work they did before. The operator was not asked to approve it because of that mark, so test the mark against the change. A change after which the goals would admit work they refused before, or refuse work they admitted, is a change of fundamental intent, which only the operator approves: adding or removing a goal always is one, and so is rewording a goal, a non-goal, or a statement of what the product is for so that it covers more or less than it did. Where the mark is wrong, refuse the change, with a finding at major severity or higher that names the statement and says what work it newly admits or refuses; the document then goes back to the %s, to be marked fundamental and put to the operator.",
 		domain.RoleProductManager.Title(), domain.RoleProductManager.Title())
+}
+
+// childLinksReview tells the reviewer of a revision let through epic mode for the
+// links it adds down to its children why it was, and to refuse one that does
+// more. It is empty for any other document.
+func childLinksReview(document runstate.DocumentPublication) string {
+	if len(document.ForChildLinks) == 0 {
+		return ""
+	}
+	return fmt.Sprintf("\n\nThis revision belongs to none of the epics the operator named, which are the only work that may start now. It was let through because all it does is add links from this document down to its children that it was missing: %s. The harness compared it line by line with the copy on the target branch when it was written. Check that against the change: leaving out the header and the \"Part of\" line, which the harness writes, it may only add lines, and each added line that is not blank links to one of those documents and says what that document covers. Where it adds, changes or removes anything else, refuse it with a finding at major severity or higher naming the line; other changes to this document wait for the epics as any document does.",
+		strings.Join(document.ForChildLinks, ", "))
 }
 
 // retryable reports a document run that ended without landing and without

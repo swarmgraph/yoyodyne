@@ -150,6 +150,11 @@ func (s Scope) Members() string {
 	return out.String()
 }
 
+// onlyChildLinks describes the one revision naming no open epic that is let
+// through as it is written (addsOnlyChildLinks in internal/chat/childlinks.go),
+// so that the role owing those links does not read that it would be refused.
+const onlyChildLinks = "only adds links to the document's children that open follow-ups of yours ask for"
+
 // Line is the one line that opens a writing role's turn while epic mode is on:
 // the open epics and how many open members each has. It is empty while epic
 // mode is off.
@@ -158,14 +163,14 @@ func (s Scope) Line() string {
 		return ""
 	}
 	if len(s.Epics) == 0 {
-		return "Epic mode is on and no epic is open, so every document you write is refused until the operator names one or turns epic mode off.\n"
+		return "Epic mode is on and no epic is open, so every document you write is refused until the operator names one or turns epic mode off, except a revision that " + onlyChildLinks + ".\n"
 	}
 	var epics []string
 	for _, epic := range s.Epics {
 		epics = append(epics, fmt.Sprintf("%s (%s, %s)", epic.Title, epic.ID, countMembers(len(epic.Members))))
 	}
 	return "Epic mode is on. The open epics are " + strings.Join(epics, "; ") +
-		". A document you write is refused unless \"answers\" names one of them or an open member, or \"covers\" lists code such a member changes.\n"
+		". A document you write is refused unless \"answers\" names one of them or an open member, or \"covers\" lists code such a member changes, or it is a revision that " + onlyChildLinks + ".\n"
 }
 
 func countMembers(n int) string {
