@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/artifact"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
@@ -386,5 +387,59 @@ func TestEveryPartOfAnAnswerAcrossItsTurnsJoinsTheThreadAsItIsRecorded(t *testin
 	unknown.logs = map[string][]execution.Event{"chat-1": log[:8]}
 	if thread, err = ReadPassageThread(unknown, "documents-pass", "17-the-tree-page/1", ""); err != nil || thread.Waiting {
 		t.Fatalf("with every turn ended and the stamp unreadable, the thread reads %+v, %v", thread, err)
+	}
+}
+
+// The passages named as having a thread are the ones ReadPassageThread reads a
+// message for, by identity and by address, each with when her latest reply was
+// recorded: not a failed turn's, and not one about another document.
+func TestPassagesWithThreadsAreTheOnesAThreadIsReadFor(t *testing.T) {
+	ask := func(document, address, identity string) string {
+		return PassageMessage(PassageAsk{Document: document, Address: address, Identity: identity, Question: "Why?"})
+	}
+	start := time.Date(2026, 12, 27, 18, 0, 0, 0, time.UTC)
+	var log []execution.Event
+	add := func(kind execution.EventType, text string) time.Time {
+		at := start.Add(time.Duration(len(log)) * time.Minute)
+		log = append(log, threadEvent(t, at, kind, text))
+		return at
+	}
+	add(execution.EventOperatorMessage, ask("lending", "goals/9", "p0.1"))
+	add(execution.EventAgentMessage, "First.")
+	replied := add(execution.EventAgentMessage, "Second.")
+	add(execution.EventRunCompleted, "")
+	add(execution.EventAgentMessage, "Never finished.")
+	add(execution.EventRunFailed, "")
+	add(execution.EventOperatorMessage, ask("lending", "goals/2", ""))
+	add(execution.EventRunCompleted, "")
+	add(execution.EventOperatorMessage, ask("borrowing", "goals/3", ""))
+	add(execution.EventAgentMessage, "About another document.")
+	add(execution.EventOperatorMessage, "How is goals/4 of lending?")
+	passages := []artifact.Passage{{Address: "goals/1", ID: "p0.1"}, {Address: "goals/2", ID: "p0.2"}, {Address: "goals/3"}, {Address: "goals/4"}, {Address: "goals/9", ID: "p7.1"}}
+	conversations := threadConversations{logs: map[string][]execution.Event{"chat-1": log},
+		recorded: []runstate.Conversation{{ConversationID: "chat-1", Role: domain.RoleProductManager}, {ConversationID: "chat-2", Role: domain.RoleProductManager}, {ConversationID: "chat-3", Role: domain.RoleArchitect}},
+		broken:   map[string]error{"chat-2": errors.New("no permission")}}
+	found, unread, err := ReadPassagesWithThreads(conversations, "lending", passages)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []PassageWithThread{{Address: "goals/1", RepliedAt: &replied}, {Address: "goals/2"}}; !reflect.DeepEqual(found, want) {
+		t.Fatalf("passages with threads = %+v, want %+v", found, want)
+	}
+	if len(unread) != 1 || !strings.Contains(unread[0], "chat-2 could not be read: no permission") {
+		t.Fatalf("unread = %q", unread)
+	}
+	named := map[string]bool{}
+	for _, each := range found {
+		named[each.Address] = true
+	}
+	for _, passage := range passages {
+		thread, err := ReadPassageThread(conversations, "lending", passage.Address, passage.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if (len(thread.Messages) > 0) != named[passage.Address] {
+			t.Errorf("%s: named %v, and its thread holds %+v", passage.Address, named[passage.Address], thread.Messages)
+		}
 	}
 }

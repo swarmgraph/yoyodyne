@@ -15,6 +15,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mason-bryant/yoyodyne/internal/artifact"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 )
 
@@ -114,6 +115,14 @@ func (r *recordedThreads) PassageThread(_ context.Context, document, passage, _ 
 	return r.thread, r.err
 }
 
+func (r *recordedThreads) PassagesWithThreads(_ context.Context, document string, passages []artifact.Passage) ([]readmodel.PassageWithThread, []string, error) {
+	r.asked = append(r.asked, document)
+	if r.err != nil {
+		return nil, nil, r.err
+	}
+	return []readmodel.PassageWithThread{{Address: passages[0].Address}}, nil, nil
+}
+
 func TestTheThreadBesideAPassageIsReadBehindTheToken(t *testing.T) {
 	t.Parallel()
 	w := serve(t, stubReader{standing: standingWith("title")})
@@ -145,5 +154,34 @@ func TestTheThreadBesideAPassageIsReadBehindTheToken(t *testing.T) {
 	}
 	if len(threads.asked) != 2 || threads.asked[0] != "documents-pass#17-the-tree-page/1" {
 		t.Fatalf("read %q", threads.asked)
+	}
+}
+
+// One document's reading names which of its passages have a thread, and a
+// conversation that cannot be read costs those marks and never the document.
+func TestOneDocumentNamesItsPassagesWithThreads(t *testing.T) {
+	t.Parallel()
+	reading := documentsFixture()
+	w := serve(t, stubReader{standing: standingWith("title"), documents: reading, texts: map[string]string{
+		reading.Commit + ":docs/designs/merge-queue.md": "---\nid: merge-queue\nkind: design\n---\n# The merge queue\n\nThe text.\n",
+	}})
+	get := func() string {
+		response, body := w.get("/api/documents/merge-queue", bearer(w.server.Token()))
+		if response.StatusCode != http.StatusOK || !strings.Contains(body, "The text.") {
+			t.Fatalf("the document: %d %s", response.StatusCode, body)
+		}
+		return body
+	}
+	if body := get(); strings.Contains(body, `"threads`) {
+		t.Fatalf("with nothing to read threads: %s", body)
+	}
+	threads := &recordedThreads{}
+	w.server.SetThreads(threads)
+	if body := get(); !strings.Contains(body, `"threads":[{"address":"the-merge-queue/1"}]`) || strings.Contains(body, "threads_unread") {
+		t.Fatalf("with a thread: %s", body)
+	}
+	threads.err = errors.New("the conversations could not be read")
+	if body := get(); !strings.Contains(body, `"threads_unread":["the conversations could not be read"]`) {
+		t.Fatalf("with conversations that cannot be read: %s", body)
 	}
 }
