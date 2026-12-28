@@ -1,6 +1,7 @@
 /* The page's own style, served from this origin because the policy allows
-   style from nowhere else, and the only style there is: nothing in the shell or
-   the script sets one inline.
+   style from nowhere else. Nothing in the shell sets a style inline, and the one
+   thing a script sets is where the menu on a document's page opens: its left
+   and top (document.js).
 
    Two rules run through it. Every distinction survives without colour — a
    state is a word as well as a tint, a problem is "Could not be read" as well
@@ -2076,6 +2077,7 @@ span.tree-caret {
   font-weight: 700;
 }
 
+.tree-under,
 .tree-unsettled,
 .search-count {
   color: var(--ink-soft);
@@ -2115,8 +2117,44 @@ span.tree-caret {
   max-width: 66ch;
 }
 
+/* The lines about the document, between its title and its text: a serif face
+   where the text's is not, smaller than the text but never under 13 pixels,
+   in a box with an edge of its own, so they are told from the text without
+   colour. */
+.reading-about {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: max(13px, 0.84em);
+  line-height: 1.5;
+  color: var(--ink-soft);
+  background: var(--panel-inset);
+  border: 1px solid var(--rule-strong);
+  border-left-width: 4px;
+  border-radius: 4px;
+  max-width: 66ch;
+  margin: 0.75rem 0 1.25rem;
+  padding: 0.5rem 0.8rem;
+}
+
+.reading-about p {
+  margin: 0.25rem 0;
+}
+
+.reading-about strong {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.reading-about a {
+  color: var(--accent-ink);
+}
+
 .reading-problems {
+  margin: 0.25rem 0;
   padding-left: 1.2rem;
+}
+
+.reading-about .reading-problems li {
+  font-size: inherit;
 }
 
 .reading-details {
@@ -2187,8 +2225,7 @@ span.tree-caret {
 }
 
 /* The button put by highlighted words, straight after the passage the
-   highlight starts in; a right click puts the focus on it and marks it. Its
-   own words, the page's other buttons and the Agreed and reworded marks are
+   highlight starts in. Its own words, the page's other buttons and the Agreed and reworded marks are
    never part of a highlight. */
 .highlight-ask {
   display: flex;
@@ -2198,11 +2235,6 @@ span.tree-caret {
   margin: 0 0 1rem;
   font-size: 0.95rem;
   user-select: none;
-}
-
-.highlight-ask[data-opened-by="right-click"] {
-  border-left: 3px solid var(--rule-strong);
-  padding-left: 0.5rem;
 }
 
 .passage-mark,
@@ -2215,13 +2247,62 @@ span.tree-caret {
   margin: 0.4rem 0 0;
 }
 
-.passage-actions,
 .editor-buttons {
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem;
   margin: 0 0 1rem;
   font-size: 0.95rem;
+}
+
+/* The one small button at the end of the selected passage, and the menu it
+   and a right click open. The script sets the menu's left and top. */
+.passage-actions button {
+  margin-left: 0.5rem;
+  padding: 0.1rem 0.5rem;
+  font-size: 0.85rem;
+  line-height: 1.4;
+  background: var(--panel);
+  border-color: var(--rule-strong);
+  color: var(--ink);
+}
+
+.passage-menu {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 30;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: max-content;
+  max-width: calc(100vw - 1rem);
+  max-height: calc(100vh - 1rem);
+  overflow: auto;
+  padding: 0.3rem;
+  background: var(--panel);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.passage-menu button {
+  padding: 0.4rem 0.7rem;
+  border-color: transparent;
+  background: none;
+  color: var(--ink);
+  font-weight: 400;
+  text-align: left;
+}
+
+.passage-menu button:hover,
+.passage-menu button:focus {
+  background: var(--accent-paper);
+}
+
+.passage-menu button:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
 .passage-editor textarea,

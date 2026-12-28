@@ -127,6 +127,10 @@ func TestReadDesignDocumentsDrawsTheTreeAtTheReadingsCommit(t *testing.T) {
 		if reading.UnplacedHeld != 1 || byID["lease"].HeldBelow != 1 || byID["overview"].HeldBelow != 0 || byID["queue"].HeldBelow != 0 {
 			t.Fatalf("state %q: held counts: not placed %d, lease %d, overview %d, queue %d", copied, reading.UnplacedHeld, byID["lease"].HeldBelow, byID["overview"].HeldBelow, byID["queue"].HeldBelow)
 		}
+		// So is how many documents sit directly under each one.
+		if byID["overview"].DirectlyUnderSays != "1 document directly under it" || byID["queue"].DirectlyUnder != 1 || byID["order"].DirectlyUnderSays != "" || reading.UnplacedUnderSays != "2 documents directly under it" {
+			t.Fatalf("state %q: documents directly under each: %#v, not placed %q", copied, byID, reading.UnplacedUnderSays)
+		}
 		if line := reading.Line(); !strings.Contains(line, "2 can be worked now and 1 is held until epic mode ends, because no open epic covers it") ||
 			!strings.Contains(line, "`yoyo document update <name>`") ||
 			!strings.Contains(line, "`yoyo document due` names it with why, and the Design Documents page marks it") {

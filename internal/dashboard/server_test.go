@@ -18,6 +18,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -501,6 +502,11 @@ func TestEveryResponseCarriesTheContentSecurityPolicy(t *testing.T) {
 	}
 }
 
+// styleThePolicyRefuses finds a script writing a whole style: a style
+// attribute or element, the whole of an element's style at once, or a new
+// rule. Setting one property, such as element.style.left, is not one.
+var styleThePolicyRefuses = regexp.MustCompile(`\.style\s*=[^=]|["']style["']|cssText|insertRule`)
+
 // The shell carries no inline script and no inline style, and loads nothing
 // from anywhere else, because the policy would refuse them and a page that
 // depended on any of them would be blank.
@@ -513,12 +519,32 @@ func TestTheShellNeedsNothingThePolicyRefuses(t *testing.T) {
 			t.Fatalf("the page depends on %q, which the policy refuses:\n%s", forbidden, body)
 		}
 	}
-	// The script sets no style either: every look is a class the stylesheet
-	// owns, so a state the script moves a panel into is one the policy allows.
-	_, script := w.get("/assets/dashboard.js", nil)
-	for _, forbidden := range []string{".style.", ".style=", `"style"`, "cssText", "insertRule"} {
-		if strings.Contains(script, forbidden) {
-			t.Fatalf("the script sets a style through %q, which the policy refuses:\n%s", forbidden, script)
+	// The policy refuses a style written in the page's text or in a style
+	// attribute, and allows a script to set one style property at a time, as
+	// document.js does to place its menu. So the first kind is refused here in
+	// each of these pages and scripts, and the second is not.
+	_, document := w.get("/documents/merge-queue", nil)
+	for _, forbidden := range []string{"<style", " style="} {
+		if strings.Contains(document, forbidden) {
+			t.Fatalf("the page for one document depends on %q, which the policy refuses:\n%s", forbidden, document)
+		}
+	}
+	for _, name := range []string{"dashboard.js", "documents.js", "document.js"} {
+		_, script := w.get("/assets/"+name, nil)
+		if found := styleThePolicyRefuses.FindString(script); found != "" {
+			t.Fatalf("%s sets a style through %q; only single style properties are set by a script", name, found)
+		}
+	}
+	for script, refused := range map[string]bool{
+		`menu.style.left = "4px";`:             false,
+		`menu.setAttribute("style", "left:0")`: true,
+		`menu.style = "left:0";`:               true,
+		`menu.style.cssText = "left:0";`:       true,
+		`document.createElement("style")`:      true,
+		`sheet.insertRule("p {}")`:             true,
+	} {
+		if styleThePolicyRefuses.MatchString(script) != refused {
+			t.Errorf("a script holding %s is refused: %v, want %v", script, !refused, refused)
 		}
 	}
 	_, stylesheet := w.get("/assets/dashboard.css", nil)

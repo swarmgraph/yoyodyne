@@ -48,6 +48,11 @@ type TreeDocument struct {
 	// HeldBelow is how many documents held until epic mode ends sit at this
 	// one and below it in the tree, as the page draws it (treeheld.go).
 	HeldBelow int `json:"held_below"`
+	// DirectlyUnder is how many documents sit directly under this one, and
+	// DirectlyUnderSays the same in the words both pages show, empty where
+	// there is none (countDirectlyUnder).
+	DirectlyUnder     int    `json:"directly_under"`
+	DirectlyUnderSays string `json:"directly_under_says,omitempty"`
 	// Problems are what is wrong with where this document sits in the tree, as
 	// the tree check finds it, each in words with who fixes it (treeProblems);
 	// empty for most.
