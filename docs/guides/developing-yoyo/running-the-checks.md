@@ -595,7 +595,7 @@ Two more samples are the quiet page with the standing's epics replaced: `epics`,
 in epic mode with the open epics of `epics-cards.json`, and `goal`, in goal
 mode.
 
-Besides the readiness test, seven checks run. The first four run in both
+Besides the readiness test, eight checks run. The first four run in both
 windows, each as one test for each list or section so a failure names what it
 found:
 
