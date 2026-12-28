@@ -2320,9 +2320,69 @@ span.tree-caret {
   overflow: auto;
 }
 
+/* The thread reads as a text message exchange: the owner's messages sit on
+   the right, tinted, with a rule down their right edge; the Lead Product
+   Manager's sit on the left, untinted, with a rule down their left edge. Side
+   and rule carry the difference where colour is turned off, and each message
+   opens with who said it. */
 .thread-messages li {
-  border-top: 1px solid var(--rule);
-  padding: 0.3rem 0;
+  box-sizing: border-box;
+  width: fit-content;
+  min-width: 40%;
+  max-width: 85%;
+  margin: 0.45rem 0;
+  padding: 0.35rem 0.65rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+}
+
+.thread-messages li[data-from="you"] {
+  margin-left: auto;
+  background: var(--accent-paper);
+  border-right: 4px solid var(--accent);
+}
+
+.thread-messages li:not([data-from="you"]) {
+  margin-right: auto;
+  background: var(--panel-inset);
+  border-left: 4px solid var(--rule-strong);
+}
+
+/* What the page says about its own readings: that the document's text has
+   changed on the main branch while it is open, or that it can no longer be
+   read. They lie over the foot of the text, in the text's own column, so
+   nothing being read moves and the panel beside it is not covered. */
+.reader > .reader-tree {
+  grid-area: 1 / 1;
+}
+
+.reader > .reading,
+.reader > .reading-notices {
+  grid-area: 1 / 2;
+}
+
+.reader > .reader-side {
+  grid-area: 1 / 3;
+}
+
+.reading-notices {
+  align-self: end;
+  position: sticky;
+  bottom: 1rem;
+  z-index: 20;
+}
+
+.reading-notice {
+  margin: 0.5rem 0.5rem 0;
+  padding: 0.6rem 0.8rem;
+  background: var(--panel);
+  border: 2px solid var(--accent);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.reading-notice button {
+  margin: 0.25rem 0.5rem 0 0;
 }
 
 .thread-said {
@@ -2479,6 +2539,22 @@ span.tree-caret {
   .reader[data-panel="open"] .reading,
   .reader[data-panel="open"] .reader-tree {
     display: none;
+  }
+
+  .reader > .reading,
+  .reader > .reading-notices {
+    grid-area: 2 / 1;
+  }
+
+  /* With a panel open the notices stand above it, at the top of the window,
+     away from the message box and its Send button. */
+  .reader[data-panel="open"] {
+    display: block;
+  }
+
+  .reader[data-panel="open"] > .reading-notices {
+    top: 0;
+    bottom: auto;
   }
 
   .reading {

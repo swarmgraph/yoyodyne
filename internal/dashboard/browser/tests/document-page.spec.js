@@ -127,6 +127,58 @@ async function routeThread(page, thread) {
   });
 }
 
+// readAgain moves the page's clock on until the page has, by itself, asked
+// for path again, been answered, and gone on to its next round of readings.
+// The page starts a round only once it has dealt with a document reading of
+// the round before, so what that reading changed is on the page by then,
+// however slow the machine is. The page's clock must have been installed
+// before it loaded.
+async function readAgain(page, path) {
+  const asked = new Set();
+  let answered = false;
+  let wentOn = false;
+  const onRequest = (request) => {
+    const at = new URL(request.url()).pathname;
+    if (answered && at === "/api/standing") {
+      wentOn = true;
+    }
+    if (at === path) {
+      asked.add(request);
+    }
+  };
+  const onFinished = (request) => { answered = answered || asked.has(request); };
+  page.on("request", onRequest);
+  page.on("requestfinished", onFinished);
+  await expect.poll(async () => {
+    await page.clock.runFor(1000);
+    return wentOn;
+  }, { message: "the page reads " + path + " again by itself", intervals: [20], timeout: 20000 }).toBe(true);
+  page.off("request", onRequest);
+  page.off("requestfinished", onFinished);
+}
+
+// box is where an element stands in the window.
+async function box(locator) {
+  return locator.evaluate((element) => {
+    const at = element.getBoundingClientRect();
+    return { top: at.top, bottom: at.bottom, left: at.left, right: at.right };
+  });
+}
+
+function overlap(a, b) {
+  return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+}
+
+// changedReading is a route answering one document's reading as the sample
+// does until change is set, and then with change applied to the reading.
+async function changedReading(page, id, holder) {
+  await page.route(new RegExp("/api/documents/" + id + "$"), async (route) => {
+    const response = await route.fetch();
+    const reading = await response.json();
+    await route.fulfill({ response, json: holder.change ? holder.change(reading) : reading });
+  });
+}
+
 // neighbours is the passages directly above and below one passage, in
 // reading order.
 async function neighbours(page, passage) {
@@ -566,6 +618,351 @@ for (const size of sizes) {
       thread.messages.push({ from: "lead-product-manager", kind: "reply", at: "2026-12-27T18:02:00Z", text: "A caret is what the tree uses." });
       thread.waiting = false;
       await expect(page.locator("#thread-messages li").last()).toContainText("A caret is what the tree uses.", { timeout: 20000 });
+    });
+
+    test("the thread reads as a text message exchange: yours on the right and hers on the left, by colour and by side, also with colour turned off", async ({ page }) => {
+      await openDocument(page, "documents-pass");
+      await routeThread(page, { messages: [
+        { from: "you", kind: "question", revision: "16", at: "2026-12-27T18:00:00Z", text: "Why a caret?" },
+        { from: "lead-product-manager", kind: "reply", at: "2026-12-27T18:02:00Z", text: "A caret is what the tree uses for every branch it can open and close." },
+      ], waiting: false });
+      await page.locator("p.passage", { hasText: "Every branch opens and closes" }).click();
+      await page.locator(".passage-actions").getByRole("button", { name: "Ask about this" }).click();
+      await expect(page.locator("#thread")).toHaveAttribute("data-state", "ready");
+      const mine = page.locator("#thread-messages li[data-from=you]");
+      const hers = page.locator("#thread-messages li[data-from=lead-product-manager]");
+      await expect(mine).toContainText("You asked");
+      await expect(hers).toContainText("The Lead Product Manager replied");
+
+      // Side, and the edge that carries the rule, tell them apart; colour
+      // too, where there is colour.
+      const drawn = async () => {
+        const list = await page.locator("#thread-messages").evaluate((element) => {
+          const box = element.getBoundingClientRect();
+          return { left: box.left, right: box.left + element.clientWidth };
+        });
+        const of = (locator) => locator.evaluate((element) => {
+          const box = element.getBoundingClientRect();
+          const style = getComputedStyle(element);
+          return { left: box.left, right: box.right, background: style.backgroundColor,
+            leftRule: parseFloat(style.borderLeftWidth), rightRule: parseFloat(style.borderRightWidth) };
+        });
+        return { list, mine: await of(mine), hers: await of(hers) };
+      };
+      const sides = (seen) => {
+        expect(Math.abs(seen.mine.right - seen.list.right), "yours ends at the thread's right edge").toBeLessThanOrEqual(2);
+        expect(Math.abs(seen.hers.left - seen.list.left), "hers starts at the thread's left edge").toBeLessThanOrEqual(2);
+        expect(seen.mine.left - seen.hers.left, "yours starts further right than hers").toBeGreaterThan(20);
+        expect(seen.mine.right - seen.hers.right, "yours ends further right than hers").toBeGreaterThan(20);
+        expect(seen.mine.rightRule, "yours has its rule down its right edge").toBeGreaterThanOrEqual(3);
+        expect(seen.mine.leftRule, "and not down its left").toBeLessThan(2);
+        expect(seen.hers.leftRule, "hers has its rule down its left edge").toBeGreaterThanOrEqual(3);
+        expect(seen.hers.rightRule, "and not down its right").toBeLessThan(2);
+      };
+      const seen = await drawn();
+      sides(seen);
+      expect(seen.mine.background, "yours and hers are in different colours").not.toBe(seen.hers.background);
+      expect(await contrast(mine.locator(".thread-said")), "your words' contrast").toBeGreaterThanOrEqual(7);
+      expect(await contrast(hers.locator(".thread-said")), "her words' contrast").toBeGreaterThanOrEqual(7);
+      expect(await contrast(mine.locator(".thread-who")), "who said it, on yours").toBeGreaterThanOrEqual(4.5);
+
+      // With colour turned off, as forced colours do, side, rule and words
+      // still tell them apart.
+      await page.emulateMedia({ forcedColors: "active" });
+      sides(await drawn());
+      await expect(mine).toContainText("You asked");
+      await expect(hers).toContainText("The Lead Product Manager replied");
+    });
+
+    test("new replies, the marks on passages, and the count of what waits on you appear without a reload", async ({ page }) => {
+      await page.clock.install();
+      const thread = { messages: [{ from: "you", kind: "question", revision: "16", at: "2026-12-27T18:00:00Z", text: "Why a caret?" }], waiting: false };
+      await routeThread(page, thread);
+      const reading = {};
+      await changedReading(page, "documents-pass", reading);
+      let fewer = false;
+      await page.route("**/api/standing", async (route) => {
+        const response = await route.fetch();
+        const standing = await response.json();
+        if (fewer) {
+          standing.blocked_groups.forEach((group) => {
+            if (group.key === "yours") {
+              group.entries = group.entries.slice(1);
+            }
+          });
+        }
+        await route.fulfill({ response, json: standing });
+      });
+      let loads = 0;
+      page.on("load", () => { loads += 1; });
+      await openDocument(page, "documents-pass", "documents-waiting");
+      await expect(page.getByRole("button", { name: "What waits on you: 5" })).toBeVisible();
+      const passage = page.locator("p.passage", { hasText: "Every branch opens and closes" });
+      await passage.click();
+      await passage.evaluate((element) => { element.dataset.drawnFirst = "yes"; });
+      await page.locator(".passage-actions").getByRole("button", { name: "Ask about this" }).click();
+      await expect(page.locator("#thread-messages li")).toHaveCount(1);
+      await expect(page.locator("#thread")).toContainText("This thread updates by itself while it is open");
+      await expect(passage.locator(".passage-mark")).toHaveCount(0);
+
+      // Her reply arrives, a passage is marked Agreed and reworded by a new
+      // revision of the same text, and one thing stops waiting on you.
+      thread.messages = thread.messages.concat([{ from: "lead-product-manager", kind: "reply", at: "2026-12-27T18:02:00Z", text: "A caret is what the tree uses." }]);
+      reading.change = (body) => {
+        body.commit = "f".repeat(40);
+        body.passages.forEach((each) => {
+          if (each.address === "17-the-tree-page/1") {
+            Object.assign(each, { agreed: true, id: "p9.1", reworded: 17 });
+          }
+        });
+        return body;
+      };
+      fewer = true;
+      await readAgain(page, "/api/standing");
+      await expect(page.locator("#thread-messages li")).toHaveCount(2);
+      await expect(page.locator("#thread-messages li").last()).toContainText("A caret is what the tree uses.");
+      // Below 900 pixels the thread takes the text's place, so the button is
+      // read where it stands, hidden or not.
+      await expect(page.locator("#open-waiting")).toHaveText("What waits on you: 4");
+      await readAgain(page, "/api/documents/documents-pass");
+      await expect(passage.locator(".passage-mark")).toHaveText("Agreed");
+      await expect(passage).toHaveClass(/passage-agreed/);
+      await expect(passage).toHaveAttribute("data-identity", "p9.1");
+      await expect(passage.locator(".passage-reworded")).toHaveText("Reworded in revision 17");
+      // The passage was marked where it stands, not drawn again, and the
+      // page was never reloaded.
+      await expect(passage).toHaveAttribute("data-drawn-first", "yes");
+      await expect(passage).toHaveAttribute("data-selected", "true");
+      await expect(page.locator("#document-moved")).toBeHidden();
+      expect(loads, "page loads").toBe(1);
+    });
+
+    test("when the document's text changes on the main branch, the page says so and offers the new text, and moves nothing being read", async ({ page }) => {
+      await page.clock.install();
+      const reading = {};
+      await changedReading(page, "documents-pass", reading);
+      await openDocument(page, "documents-pass");
+      const passage = page.locator("p.passage", { hasText: "Every branch opens and closes" });
+      await passage.click();
+      await passage.evaluate((element) => element.scrollIntoView({ block: "center" }));
+      await page.waitForTimeout(100);
+      const before = { scroll: await page.evaluate(() => window.scrollY), top: await passage.evaluate((element) => element.getBoundingClientRect().top) };
+
+      reading.change = (body) => {
+        body.commit = "e".repeat(40);
+        body.header = body.header.replace(/^revision: *\d+$/m, "revision: 17");
+        body.text = body.text.replace("Every branch opens and closes with a caret.", "Every branch opens and closes with a triangle.");
+        return body;
+      };
+      await readAgain(page, "/api/documents/documents-pass");
+      const moved = page.locator("#document-moved");
+      await expect(moved).toBeVisible();
+      await expect(moved).toContainText("This document has changed on the main branch since this page read it: the target branch now holds revision 17, at commit eeeeeeeeeeee.");
+      await expect(moved).toContainText("What you are reading has not moved");
+      // Nothing being read moved: the same text, at the same place, still
+      // selected.
+      expect(await page.evaluate(() => window.scrollY), "the window's scroll").toBe(before.scroll);
+      expect(await passage.evaluate((element) => element.getBoundingClientRect().top), "the passage's place").toBe(before.top);
+      await expect(passage).toHaveAttribute("data-selected", "true");
+      await expect(page.locator("#document-formatted")).not.toContainText("triangle");
+
+      // Keeping on reading puts the line away until the text changes again.
+      await moved.getByRole("button", { name: "Keep reading this text" }).click();
+      await expect(moved).toBeHidden();
+      await readAgain(page, "/api/documents/documents-pass");
+      await expect(moved).toBeHidden();
+      reading.change = ((earlier) => (body) => {
+        const changed = earlier(body);
+        changed.text = changed.text.replace("triangle", "triangle, drawn in the margin");
+        return changed;
+      })(reading.change);
+      await readAgain(page, "/api/documents/documents-pass");
+      await expect(moved).toBeVisible();
+
+      // Taking it shows the new text, on the same passage.
+      await moved.getByRole("button", { name: "Show the new text" }).click();
+      await expect(moved).toBeHidden();
+      const now = page.locator("p.passage", { hasText: "Every branch opens and closes with a triangle, drawn in the margin." });
+      await expect(now).toHaveAttribute("data-selected", "true");
+      await expect(now).toBeFocused();
+      await expect(now).toBeInViewport();
+      await expect(page.locator("#document-formatted")).not.toContainText("with a caret.");
+    });
+
+    test("with the thread open, the notice that the text has changed is in view, moves nothing, and covers neither the message box nor Send", async ({ page }) => {
+      await page.clock.install();
+      const reading = {};
+      await changedReading(page, "documents-pass", reading);
+      await openDocument(page, "documents-pass");
+      await routeThread(page, { messages: [{ from: "you", kind: "question", revision: "16", at: "2026-12-27T18:00:00Z", text: "Why a caret?" }], waiting: false });
+      await page.locator("p.passage", { hasText: "Every branch opens and closes" }).click();
+      await page.locator(".passage-actions").getByRole("button", { name: "Ask about this" }).click();
+      await expect(page.locator("#thread")).toHaveAttribute("data-state", "ready");
+      const message = page.locator("#thread-box");
+      const send = page.getByRole("button", { name: "Send", exact: true });
+      await message.fill("Half a question");
+      const before = await box(message);
+
+      reading.change = (body) => {
+        body.text = body.text.replace("closes with a caret.", "closes with a triangle.");
+        return body;
+      };
+      await readAgain(page, "/api/documents/documents-pass");
+      const moved = page.locator("#document-moved");
+      await expect(moved).toBeInViewport({ ratio: 1 });
+      const after = await box(message);
+      expect(Math.abs(after.top - before.top), "how far the message box moved").toBeLessThanOrEqual(1);
+      const covering = await box(moved);
+      expect(overlap(covering, after), "the notice covers the message box").toBe(false);
+      expect(overlap(covering, await box(send)), "the notice covers Send").toBe(false);
+      await expect(message).toBeFocused();
+
+      await moved.getByRole("button", { name: "Keep reading this text" }).click();
+      await expect(moved).toBeHidden();
+      await expect(message).toBeFocused();
+      await expect(message).toHaveValue("Half a question");
+      expect(Math.abs((await box(message)).top - before.top), "how far it moved once the notice went").toBeLessThanOrEqual(1);
+    });
+
+    test("the page's own readings leave an opened work item, a half-written reason, and the focus where they are", async ({ page }) => {
+      await page.clock.install();
+      let change = null;
+      await page.route("**/api/standing", async (route) => {
+        const response = await route.fetch();
+        const standing = await response.json();
+        if (change) {
+          change(standing);
+        }
+        await route.fulfill({ response, json: standing });
+      });
+      await openDocument(page, "documents-pass", "documents-waiting");
+      const parent = page.locator("#document-parent a");
+      await parent.focus();
+      await readAgain(page, "/api/documents/documents-pass");
+      await expect(parent).toBeFocused();
+
+      await page.getByRole("button", { name: "What waits on you: 5" }).click();
+      const entries = page.locator("#waiting .view-entry");
+      await expect(entries).toHaveCount(5);
+      const step = page.locator("#waiting .view-entry", { hasText: "signing-key" });
+      const item = step.getByRole("button", { name: "Its work item, yoyodyne-ifd.436.1" });
+      await item.click();
+      await expect(step.locator(".waiting-item")).toHaveAttribute("data-state", "ready");
+      await readAgain(page, "/api/standing");
+      await expect(item).toHaveAttribute("aria-expanded", "true");
+      await expect(item).toBeFocused();
+      await expect(step.locator(".waiting-item")).toBeVisible();
+
+      // Another entry goes while a reason is half written, and the entry with
+      // the opened work item is itself reworded.
+      const sample = page.locator("#waiting .view-entry", { hasText: "document-14.1" });
+      await sample.getByRole("button", { name: "Decline", exact: true }).click();
+      await sample.locator("textarea").fill("Not yet, because");
+      change = (standing) => {
+        const yours = standing.blocked_groups.find((group) => group.key === "yours");
+        yours.entries = yours.entries.filter((entry) => entry.identity.indexOf("blocked:directive:") !== 0);
+        standing.problems.find((problem) => problem.identity.indexOf("blocked:human-gate:signing-key") === 0).entry.label = "a reworded step";
+      };
+      await readAgain(page, "/api/standing");
+      await expect(entries).toHaveCount(4);
+      await expect(step).toContainText("a reworded step");
+      await expect(item).toHaveAttribute("aria-expanded", "true");
+      await expect(step.locator(".waiting-item")).toBeVisible();
+      await expect(sample.locator("textarea")).toHaveValue("Not yet, because");
+      await expect(sample.locator("textarea")).toBeFocused();
+
+      // Where the entry the focus is in goes, it goes to Close, never to
+      // another entry's buttons.
+      await item.focus();
+      change = (standing) => {
+        const yours = standing.blocked_groups.find((group) => group.key === "yours");
+        yours.entries = yours.entries.filter((entry) => entry.identity.indexOf("blocked:human-gate:") !== 0);
+      };
+      await readAgain(page, "/api/standing");
+      await expect(step).toHaveCount(0);
+      await expect(page.locator("#side-close")).toBeFocused();
+    });
+
+    test("nothing is read while the tab is hidden, an awaited answer included, and reading goes on once it is in view", async ({ page }) => {
+      await page.clock.install();
+      await openDocument(page, "documents-pass");
+      await routeThread(page, { messages: [{ from: "you", kind: "question", revision: "16", at: "2026-12-27T18:00:00Z", text: "Why a caret?" }], waiting: true });
+      await page.locator("p.passage", { hasText: "Every branch opens and closes" }).click();
+      await page.locator(".passage-actions").getByRole("button", { name: "Ask about this" }).click();
+      await expect(page.locator("#thread-says")).toContainText("this thread is read again every 4 seconds while it is open");
+      await readAgain(page, "/api/passage-thread");
+
+      await page.evaluate(() => Object.defineProperty(document, "hidden", { value: true, configurable: true }));
+      const asked = [];
+      page.on("request", (request) => asked.push(new URL(request.url()).pathname));
+      await page.clock.runFor(60000);
+      expect(asked.filter((path) => path.indexOf("/api/") === 0), "readings while hidden").toEqual([]);
+      await page.evaluate(() => { delete document.hidden; });
+      await readAgain(page, "/api/passage-thread");
+    });
+
+    test("a reading that fails keeps what was last read and says so, and a refused token is said and can be replaced", async ({ page }) => {
+      await page.clock.install();
+      const answers = { waiting: null, thread: null, document: null };
+      const failing = (which) => async (route) => {
+        if (answers[which]) {
+          await route.fulfill({ status: answers[which], contentType: "application/json", body: JSON.stringify({ error: "a made-up failure" }) });
+        } else {
+          await route.fallback();
+        }
+      };
+      await routeThread(page, { messages: [{ from: "you", kind: "question", revision: "16", at: "2026-12-27T18:00:00Z", text: "Why a caret?" }], waiting: false });
+      await page.route("**/api/standing", failing("waiting"));
+      await page.route("**/api/passage-thread?*", failing("thread"));
+      await page.route(/\/api\/documents\/documents-pass$/, failing("document"));
+      const sample = await openDocument(page, "documents-pass", "documents-waiting");
+      const count = page.locator("#open-waiting");
+      await expect(count).toHaveText("What waits on you: 5");
+      const passage = page.locator("p.passage", { hasText: "Every branch opens and closes" });
+      await passage.click();
+      await page.locator(".passage-actions").getByRole("button", { name: "Ask about this" }).click();
+      await expect(page.locator("#thread")).toHaveAttribute("data-state", "ready");
+
+      Object.assign(answers, { waiting: 500, thread: 500, document: 500 });
+      await readAgain(page, "/api/documents/documents-pass");
+      await expect(count).toHaveText("What waits on you: 5, when last read; the latest reading failed");
+      await expect(page.locator("#thread-messages li")).toHaveCount(1);
+      await expect(page.locator("#thread-says")).toContainText("1 message about this passage");
+      await expect(page.locator("#thread-says")).toContainText("The latest reading of this thread failed (a made-up failure)");
+      const behind = page.locator("#document-behind");
+      await expect(behind).toContainText("The latest reading of this document failed (a made-up failure), so a change to its text would not show here yet.");
+      await expect(behind.getByRole("button")).toHaveCount(0);
+      await page.keyboard.press("Escape");
+      await count.click();
+      await readAgain(page, "/api/standing");
+      await expect(page.locator("#waiting .view-entry")).toHaveCount(5);
+      await expect(page.locator("#waiting-says")).toContainText("The latest reading of this list failed (a made-up failure), so this is the list as it was last read");
+
+      Object.assign(answers, { waiting: null, thread: null, document: null });
+      await readAgain(page, "/api/documents/documents-pass");
+      await expect(count).toHaveText("What waits on you: 5");
+      await expect(page.locator("#waiting-says")).toHaveText("5 things waiting on you, and on nobody else.");
+      await expect(behind).toBeHidden();
+      await page.keyboard.press("Escape");
+
+      // The dashboard is started again with a new token: the page says it
+      // has stopped, keeps the text, and goes on once it has the new token.
+      Object.assign(answers, { waiting: 401, thread: 401, document: 401 });
+      await expect.poll(async () => {
+        await page.clock.runFor(1000);
+        return behind.isVisible();
+      }, { intervals: [20], timeout: 20000 }).toBe(true);
+      await expect(behind).toContainText("The dashboard no longer accepts the token this page holds");
+      await expect(behind).toContainText("this page has stopped updating itself");
+      await expect(passage).toBeVisible();
+      Object.assign(answers, { waiting: null, thread: null, document: null });
+      await behind.getByRole("button", { name: "Enter the new token" }).click();
+      await page.locator("#token").fill(sample.token);
+      await page.getByRole("button", { name: "Open the document" }).click();
+      await expect(page.locator("#page")).toHaveAttribute("data-state", "ready");
+      await expect(behind).toBeHidden();
+      await expect(passage).toHaveAttribute("data-selected", "true");
+      await expect(count).toHaveText("What waits on you: 5");
     });
 
     test("highlighted words offer Ask about this by the passage they start in, reached by Tab, and open the thread with them quoted", async ({ page }) => {
@@ -1346,10 +1743,13 @@ for (const size of sizes) {
       await page.locator("#conflicts .view-open").first().click();
 
       expect(sent.filter((url) => new URL(url).pathname.indexOf("/api/acts/") >= 0), "requests to the act addresses").toEqual([]);
-      // A browser asking for its own tab icon is not the page asking.
+      // A browser asking for its own tab icon is not the page asking, and
+      // nor are the readings the page takes again by itself every few
+      // seconds to keep up to date.
+      const byItself = ["/api/standing", "/api/documents", "/api/documents/documents-pass"];
       expect(sent.filter((url) => new URL(url).pathname !== "/favicon.ico" &&
-        (new URL(url).origin !== origin || new URL(url).pathname.indexOf("/assets/") !== 0)),
-        "requests to anything but the page's own files").toEqual([]);
+        (new URL(url).origin !== origin || (new URL(url).pathname.indexOf("/assets/") !== 0 && byItself.indexOf(new URL(url).pathname) < 0))),
+        "requests to anything but the page's own files and its own readings").toEqual([]);
 
       // The answer given in the impact panel is kept in this browser.
       await page.reload();

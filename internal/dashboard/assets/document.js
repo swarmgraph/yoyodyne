@@ -164,12 +164,22 @@
   // why.
   var waiting = { state: "loading" };
   var waitingToken = "";
-  function readWaiting(current) {
+  // waitingFailed is why the latest reading failed, where the one shown is an
+  // earlier one that was kept.
+  var waitingFailed = "";
+  // live is set where the page reads the list with nothing sent from it
+  // (keepUpToDate, and opening the list). A live reading that fails keeps the
+  // last good count and list and says beside them that it failed, and one that
+  // succeeds changes only the entries that changed (drawWaiting).
+  function readWaiting(current, live) {
     waitingToken = current;
     return fetch(root + "api/standing", {
       headers: { Accept: "application/json", Authorization: "Bearer " + current },
       cache: "no-store"
     }).then(function (response) {
+      if (response.status === 401) {
+        tokenRefused(current);
+      }
       return response.json().then(function (body) {
         if (!response.ok) {
           return { state: "error", problem: (body && body.error) || (response.status + " " + response.statusText) };
@@ -181,10 +191,15 @@
     }).catch(function (error) {
       return { state: "error", problem: error.message };
     }).then(function (answer) {
-      waiting = answer;
+      if (live && answer.state === "error" && (waiting.state === "ready" || waiting.state === "empty")) {
+        waitingFailed = answer.problem;
+      } else {
+        waitingFailed = "";
+        waiting = answer;
+      }
       drawWaitingButton();
       if (!side.hidden && !document.getElementById("waiting").hidden) {
-        redrawWaitingKeepingFocus();
+        redrawWaitingKeepingFocus(live);
       }
     });
   }
@@ -193,19 +208,23 @@
   // reader who had moved into the list, by Tab or a click, would otherwise
   // lose their place when the control they were on is replaced, and focus
   // would leave the panel, so Escape would no longer close it. Focus goes to
-  // the control in the same place in the new list, or to the panel's Close
-  // button where the list no longer has one there.
-  function redrawWaitingKeepingFocus() {
+  // the same control of the same entry, or to the panel's Close button where
+  // that entry has gone, and never to another entry's control, which could
+  // approve something the reader was not on.
+  function redrawWaitingKeepingFocus(live) {
     var entries = document.getElementById("waiting-entries");
     var focusable = "button, a[href], input, select, textarea, [tabindex]";
     var focused = document.activeElement;
-    var place = focused && entries.contains(focused)
-      ? Array.prototype.indexOf.call(entries.querySelectorAll(focusable), focused) : -1;
-    drawWaiting();
-    if (place < 0 || document.body.contains(focused)) {
+    var held = focused && entries.contains(focused) ? focused.closest(".view-entry") : null;
+    var place = held ? Array.prototype.indexOf.call(held.querySelectorAll(focusable), focused) : -1;
+    drawWaiting(live);
+    if (!held || document.activeElement === focused) {
       return;
     }
-    var again = entries.querySelectorAll(focusable)[place];
+    var same = Array.prototype.filter.call(entries.children, function (item) {
+      return item.getAttribute("data-identity") === held.getAttribute("data-identity");
+    })[0];
+    var again = same && same.querySelectorAll(focusable)[place];
     (again || document.getElementById("side-close")).focus({ preventScroll: true });
   }
 
@@ -283,15 +302,14 @@
       });
   }
 
-  function draw(reading, documents) {
-    shown = reading;
-    document.title = reading.title + " — yoyo dashboard";
-    text("document-title", reading.title);
-    text("document-heading", reading.title + " (" + reading.kind + ")");
-    text("document-where", reading.path + ", as the target branch holds it at commit " +
-      String(reading.commit).slice(0, 12) + ", the commit the Design Documents page was read at.");
-    drawParent(reading.parent || {});
-    text("document-header", reading.header ||"This file has no header the harness can read, so all of it is shown below.");
+  // draw shows a reading. keepPlace is set where the owner chose to see a
+  // newer text of the document he was already reading (takeNewText), which
+  // puts him back on the passage he had selected rather than on the one the
+  // page's address names.
+  function draw(reading, documents, keepPlace) {
+    letGo();
+    tree = documents || {};
+    drawHeader(reading);
     text("document-text", reading.text);
     formatted = format(reading);
     show("ready");
@@ -300,9 +318,29 @@
     passages = formatted ? markPassages(reading) : [];
     setView(wanted(), false);
     keptDrafts();
-    if (!toHeading()) {
+    if (!keepPlace && !toHeading()) {
       returnToLastRead();
     }
+    keepUpToDate();
+  }
+
+  // drawHeader is what the page says of the reading above its text: its
+  // title, where it was read, its parent and its header. It is drawn again
+  // when a later reading holds the same text under a changed header.
+  function drawHeader(reading) {
+    var before = shown;
+    shown = reading;
+    document.title = reading.title + " — yoyo dashboard";
+    text("document-title", reading.title);
+    text("document-heading", reading.title + " (" + reading.kind + ")");
+    text("document-where", reading.path + ", as the target branch holds it at commit " +
+      String(reading.commit).slice(0, 12) + ", the commit the Design Documents page was read at.");
+    // The link to the parent is left alone while it is the same, so focus on
+    // it stays.
+    if (!before || JSON.stringify(before.parent || {}) !== JSON.stringify(reading.parent || {})) {
+      drawParent(reading.parent || {});
+    }
+    text("document-header", reading.header ||"This file has no header the harness can read, so all of it is shown below.");
   }
 
   // drawParent fills the line under the document's heading, above both views:
@@ -970,25 +1008,7 @@
       element.classList.add("passage");
       element.setAttribute("tabindex", "0");
       element.setAttribute("data-address", passage.address);
-      if (passage.agreed) {
-        element.classList.add("passage-agreed");
-        var mark = document.createElement("span");
-        mark.className = "passage-mark";
-        mark.textContent = "Agreed";
-        element.insertBefore(mark, element.firstChild);
-      }
-      if (passage.id) {
-        element.setAttribute("data-identity", passage.id);
-      }
-      if (passage.reworded) {
-        // A passage whose words changed in the revision read says so beside
-        // it, in words (section 5 of the passage identity design).
-        var reworded = document.createElement("span");
-        reworded.className = "passage-reworded";
-        reworded.textContent = "Reworded in revision " + passage.reworded;
-        element.appendChild(document.createTextNode(" "));
-        element.appendChild(reworded);
-      }
+      drawMarks(passage);
       found.push(passage);
     }
     Array.prototype.forEach.call(formattedView.children, function (child) {
@@ -1011,6 +1031,66 @@
       }
     });
     return found;
+  }
+
+  // drawMarks puts on a passage the marks its reading gives it, Agreed, its
+  // identity and the revision that reworded it, in place of any it carried,
+  // so a later reading of the same text changes the marks and nothing else.
+  function drawMarks(passage) {
+    var element = passage.element;
+    Array.prototype.slice.call(element.children).forEach(function (child) {
+      if (child.classList.contains("passage-mark")) {
+        element.removeChild(child);
+      } else if (child.classList.contains("passage-reworded")) {
+        var before = child.previousSibling;
+        if (before && before.nodeType === 3 && before.textContent === " ") {
+          element.removeChild(before);
+        }
+        element.removeChild(child);
+      }
+    });
+    element.classList.toggle("passage-agreed", passage.agreed);
+    if (passage.agreed) {
+      var mark = document.createElement("span");
+      mark.className = "passage-mark";
+      mark.textContent = "Agreed";
+      element.insertBefore(mark, element.firstChild);
+    }
+    if (passage.id) {
+      element.setAttribute("data-identity", passage.id);
+    } else {
+      element.removeAttribute("data-identity");
+    }
+    if (passage.reworded) {
+      // A passage whose words changed in the revision read says so beside
+      // it, in words (section 5 of the passage identity design).
+      var reworded = document.createElement("span");
+      reworded.className = "passage-reworded";
+      reworded.textContent = "Reworded in revision " + passage.reworded;
+      var actionsHere = element.querySelector(":scope > .passage-actions");
+      element.insertBefore(document.createTextNode(" "), actionsHere);
+      element.insertBefore(reworded, actionsHere);
+    }
+  }
+
+  // remarkPassages takes the marks of a later reading whose text is the one
+  // drawn, so its passages are the same, at the same addresses.
+  function remarkPassages(reading) {
+    var recorded = {};
+    (reading.passages || []).forEach(function (passage) { recorded[passage.address] = passage; });
+    passages.forEach(function (passage) {
+      var known = recorded[passage.address] || {};
+      var agreed = known.agreed === true;
+      var identity = known.id || "";
+      var reworded = known.reworded || 0;
+      if (agreed === passage.agreed && identity === passage.id && reworded === passage.reworded) {
+        return;
+      }
+      passage.agreed = agreed;
+      passage.id = identity;
+      passage.reworded = reworded;
+      drawMarks(passage);
+    });
   }
 
   // identityShape is a passage's identity as the header records it, such as
@@ -1411,11 +1491,13 @@
     verification: "How this passage is checked"
   };
   var panelDrawers = {
-    thread: function () { drawThread(); },
+    // The list is drawn anew each time the thread is opened, so the message
+    // box is brought into view (drawThread).
+    thread: function () { threadDrawn = ""; drawThread(); },
     graph: function () { centre = "start"; drawGraph(); },
     changes: function () { drawChanges(); },
     conflicts: function () { drawConflicts(); },
-    waiting: function () { drawWaiting(); readWaiting(waitingToken); },
+    waiting: function () { drawWaiting(); readWaiting(waitingToken, true); },
     impact: function () { drawImpact(); },
     outcome: function () { drawOutcomes(); },
     delivery: function () { drawDelivery(); },
@@ -1455,12 +1537,12 @@
     side.scrollTop = 0;
     panelDrawers[kind]();
     if (!panelFor) {
-      side.scrollIntoView({ block: "start" });
+      panelIntoView();
       document.getElementById("side-close").focus({ preventScroll: true });
       return;
     }
     if (window.innerWidth < 900) {
-      side.scrollIntoView({ block: "start" });
+      panelIntoView();
     } else {
       panelFor.element.scrollIntoView({ block: "nearest" });
     }
@@ -1469,6 +1551,12 @@
     } else {
       document.getElementById("side-close").focus({ preventScroll: true });
     }
+  }
+
+  // panelIntoView brings the top of the open panel to the top of the window,
+  // below any notice, which on a narrow window sits above the panel.
+  function panelIntoView() {
+    (window.innerWidth < 900 && notices.offsetHeight > 0 ? reader : side).scrollIntoView({ block: "start" });
   }
 
   // closePanel puts the text back, with the passage the panel was opened from
@@ -1711,6 +1799,7 @@
         return;
       }
       entries.push({
+        identity: listed.identity || "",
         entry: (byIdentity[listed.identity] || {}).entry || {},
         step: listed.step || null,
         key: listed.decision || "",
@@ -1729,7 +1818,8 @@
   // could not be read, so the count is in words before the list is opened.
   function drawWaitingButton() {
     var says = { loading: "being read", error: "could not be read", empty: "nothing" };
-    openWaiting.textContent = "What waits on you: " + (waiting.state === "ready" ? String(waiting.entries.length) : says[waiting.state]);
+    openWaiting.textContent = "What waits on you: " + (waiting.state === "ready" ? String(waiting.entries.length) : says[waiting.state]) +
+      (waitingFailed ? ", when last read; the latest reading failed" : "");
   }
 
   // headingAnchor is the anchor the formatted view gives a heading's words
@@ -1831,6 +1921,7 @@
     button.type = "button";
     button.className = "view-open waiting-item-open";
     button.setAttribute("aria-expanded", "false");
+    button.setAttribute("data-item", item);
     button.textContent = "Its work item, " + item;
     var card = document.createElement("div");
     card.className = "waiting-item";
@@ -1982,11 +2073,21 @@
   // drawWaiting lists only what waits on the owner, each with what it is,
   // why it is the owner's, what can be done about it, and where it comes
   // from, in one of the four states every list on the dashboard has, each
-  // said in words.
-  function drawWaiting() {
+  // said in words. keep is set for a reading the page took by itself: an
+  // entry that has not changed is left on the page as it stands, with its work
+  // item open and whatever is half written in it, and so is a changed entry
+  // the owner is writing in, until what he wrote is sent.
+  function drawWaiting(keep) {
     var area = document.getElementById("waiting");
     var into = document.getElementById("waiting-entries");
-    clear(into);
+    var standing = {};
+    if (keep && waiting.state === "ready") {
+      Array.prototype.forEach.call(into.children, function (item) { standing[item.getAttribute("data-identity")] = item; });
+    } else {
+      clear(into);
+    }
+    var failed = waitingFailed ? " The latest reading of this list failed (" + waitingFailed +
+      "), so this is the list as it was last read; the page asks again by itself." : "";
     area.setAttribute("data-state", waiting.state);
     text("waiting-outcome", waitingOutcome);
     if (waiting.state === "loading") {
@@ -1998,7 +2099,7 @@
       return;
     }
     if (waiting.state === "empty") {
-      text("waiting-says", "Nothing waits on you.");
+      text("waiting-says", "Nothing waits on you." + failed);
       return;
     }
     var notes = [];
@@ -2008,13 +2109,20 @@
     if (waiting.decisionsProblem) {
       notes.push(" Your decisions were not fully read: " + waiting.decisionsProblem + ".");
     }
-    text("waiting-says", plural(waiting.entries.length, "thing") + " waiting on you, and on nobody else." + notes.join(""));
-    waiting.entries.forEach(function (listed) {
+    text("waiting-says", plural(waiting.entries.length, "thing") + " waiting on you, and on nobody else." + notes.join("") + failed);
+    var drawn = waiting.entries.map(function (listed) {
+      var holds = JSON.stringify(listed);
+      var before = standing[listed.identity];
+      if (before && (before.getAttribute("data-holds") === holds || before.querySelector("textarea"))) {
+        return before;
+      }
       var entry = listed.entry;
       var owned = entry.ownership || {};
       var item = document.createElement("li");
       item.className = "view-entry";
       item.setAttribute("data-kind", listed.decision ? "decision" : "step");
+      item.setAttribute("data-identity", listed.identity);
+      item.setAttribute("data-holds", holds);
       item.appendChild(paragraph("view-when", "Waits on you: " + (entry.label || "something its record does not name")));
       item.appendChild(paragraph("view-title", entry.what || (listed.step && (listed.step.does || listed.step.question)) || "Its record does not say what it is."));
       item.appendChild(paragraph("view-line", "Why it is yours: " + (owned.reason_detail || entry.owner_reason ||
@@ -2031,9 +2139,29 @@
       }
       item.appendChild(whereFrom(entry));
       if (entry.work_item_id) {
-        item.appendChild(itemCard(entry.work_item_id));
+        // A work item he had open stays open when its entry is drawn again.
+        var opened = before && before.querySelector(".waiting-item-open[aria-expanded=true][data-item=\"" + CSS.escape(entry.work_item_id) + "\"]");
+        if (opened) {
+          var card = opened.nextSibling;
+          item.appendChild(opened);
+          item.appendChild(card);
+        } else {
+          item.appendChild(itemCard(entry.work_item_id));
+        }
       }
-      into.appendChild(item);
+      return item;
+    });
+    // What is no longer listed goes, and an entry already in its place is not
+    // moved, so focus in it stays.
+    Array.prototype.slice.call(into.children).forEach(function (item) {
+      if (drawn.indexOf(item) < 0) {
+        into.removeChild(item);
+      }
+    });
+    drawn.forEach(function (item, at) {
+      if (into.children[at] !== item) {
+        into.insertBefore(item, into.children[at] || null);
+      }
     });
   }
 
@@ -2326,6 +2454,16 @@
     });
   }
 
+  // threadDrawn is the passage and the messages the thread's list was last
+  // drawn from.
+  var threadDrawn = "";
+
+  // threadMessage is one message of the thread, read as a text message
+  // exchange: his on the right with a rule down its right edge, hers on the
+  // left with a rule down its left edge, each in its own colour
+  // (dashboard.css, .thread-messages), and each opening with who said it, so
+  // sent and received differ by side, by rule and in words where colour is
+  // turned off.
   function threadMessage(message) {
     var item = document.createElement("li");
     item.setAttribute("data-from", message.from);
@@ -2354,11 +2492,45 @@
     return item;
   }
 
+  // threadReads is how many readings of a thread are under way, and
+  // threadSaid the line above the thread as its last good reading gave it.
+  var threadReads = 0;
+  var threadSaid = "";
+
+  function readThread(passage) {
+    var byIdentity = passage.id ? "&identity=" + encodeURIComponent(passage.id) : "";
+    threadReads += 1;
+    return fetch(root + "api/passage-thread?document=" + encodeURIComponent(shown.id) + "&passage=" + encodeURIComponent(passage.address) + byIdentity, {
+      headers: { Accept: "application/json", Authorization: "Bearer " + waitingToken },
+      cache: "no-store"
+    }).then(function (response) {
+      return response.json().then(function (body) {
+        if (!response.ok) {
+          throw new Error((body && body.error) || (response.status + " " + response.statusText));
+        }
+        return body;
+      }, function () {
+        throw new Error(response.status + " " + response.statusText + ", and the answer was not JSON");
+      });
+    }).then(function (body) {
+      threadReads -= 1;
+      return body;
+    }, function (error) {
+      threadReads -= 1;
+      throw error;
+    });
+  }
+
   // drawThread reads the thread beside the passage the panel was opened for
   // and draws it, saying in words while it is read, when it could not be, and
   // when nothing has been said yet.
   function drawThread() {
     window.clearTimeout(threadPoll);
+    if (document.hidden) {
+      // Nothing is read while the tab is hidden; it is asked for again then.
+      threadPoll = window.setTimeout(drawThread, threadPollMs);
+      return;
+    }
     var area = document.getElementById("thread");
     var list = document.getElementById("thread-messages");
     var says = document.getElementById("thread-says");
@@ -2380,29 +2552,23 @@
       says.textContent = "Reading the thread from the Lead Product Manager's conversation…";
     }
     area.setAttribute("data-for", passage.address);
-    var byIdentity = passage.id ? "&identity=" + encodeURIComponent(passage.id) : "";
-    fetch(root + "api/passage-thread?document=" + encodeURIComponent(shown.id) + "&passage=" + encodeURIComponent(passage.address) + byIdentity, {
-      headers: { Accept: "application/json", Authorization: "Bearer " + waitingToken },
-      cache: "no-store"
-    }).then(function (response) {
-      return response.json().then(function (body) {
-        if (!response.ok) {
-          throw new Error((body && body.error) || (response.status + " " + response.statusText));
-        }
-        return body;
-      }, function () {
-        throw new Error(response.status + " " + response.statusText + ", and the answer was not JSON");
-      });
-    }).then(function (thread) {
+    readThread(passage).then(function (thread) {
       if (panelFor !== passage || side.hidden || document.getElementById("thread").hidden) {
         return;
       }
       var messages = thread.messages || [];
-      clear(list);
-      messages.forEach(function (message) { list.appendChild(threadMessage(message)); });
-      list.scrollTop = list.scrollHeight;
-      if (document.activeElement === threadBox) {
-        boxInView();
+      // The thread is read again while it is open (keepUpToDate), so the
+      // list is drawn again only when what it holds has changed, and a
+      // reader scrolled back up it stays where he is until a message comes.
+      var holds = passage.address + "\n" + JSON.stringify(messages);
+      if (holds !== threadDrawn || list.children.length !== messages.length) {
+        threadDrawn = holds;
+        clear(list);
+        messages.forEach(function (message) { list.appendChild(threadMessage(message)); });
+        list.scrollTop = list.scrollHeight;
+        if (document.activeElement === threadBox) {
+          boxInView();
+        }
       }
       area.setAttribute("data-state", messages.length === 0 ? "empty" : "ready");
       var said = messages.length === 0
@@ -2436,7 +2602,19 @@
         said += " Not all of her conversation could be read: " + thread.unread.join("; ") + ".";
       }
       says.textContent = said;
+      threadSaid = said;
     }).catch(function (error) {
+      var drawn = area.getAttribute("data-state");
+      if (panelFor === passage && (drawn === "ready" || drawn === "empty")) {
+        // The thread already drawn stays, and the line above it says the
+        // latest reading failed. It is asked for again by itself.
+        says.textContent = threadSaid + " The latest reading of this thread failed (" + error.message +
+          "), so this is the thread as it was last read; the page asks again by itself.";
+        if (!document.getElementById("thread-answering").hidden) {
+          threadPoll = window.setTimeout(drawThread, threadPollMs);
+        }
+        return;
+      }
       if (panelFor !== passage) {
         return;
       }
@@ -2456,13 +2634,14 @@
   function boxInView() {
     function wholly() {
       var box = threadBox.getBoundingClientRect();
-      return box.top >= 0 && box.bottom <= window.innerHeight;
+      var above = window.innerWidth < 900 ? Math.max(0, notices.getBoundingClientRect().bottom) : 0;
+      return box.top >= above && box.bottom <= window.innerHeight;
     }
     if (wholly()) {
       return;
     }
     if (window.innerWidth < 900) {
-      side.scrollIntoView({ block: "start" });
+      panelIntoView();
     }
     if (!wholly()) {
       threadBox.scrollIntoView({ block: "nearest" });
@@ -2921,6 +3100,217 @@
     }
     return "it takes out “" + removed + "” and puts “" + added + "” in its place.";
   }
+
+  // ---- keeping the page up to date while it is open ------------------------
+  //
+  // Once a document is shown, the page reads again by itself, with no reload:
+  // every liveMs, what waits on the owner, so the count on its button and an
+  // open list are current, and the thread beside a passage while it is open;
+  // and every documentEvery of those, the document and the tree. While an
+  // answer is awaited the thread has its own, shorter, timer (threadPollMs)
+  // and is left to it. A later reading of the same text takes its marks,
+  // Agreed, identities and rewording, onto the passages in place, and its
+  // stage and check above the text. A later reading whose text differs moves
+  // nothing: a notice says the document has changed on the main branch and
+  // offers the new text, and the page goes on showing the text he is reading
+  // until he takes it. A reading that fails leaves what is shown and says so
+  // beside it. Nothing is read while the tab is hidden.
+
+  var liveMs = 10000;
+  var documentEvery = 3;
+  var liveTimer = 0;
+  var liveTicks = 0;
+  // tree is the Design Documents reading the text was drawn with, and newer
+  // a later reading of this document whose text differs from the one shown.
+  var tree = {};
+  var newer = null;
+  // setAside is a newer text the owner chose to keep reading past; the notice
+  // comes back only for a text newer again, and a reload shows the newest.
+  var setAside = null;
+  // refused is set once the dashboard no longer accepts this page's token.
+  var refused = false;
+  var notices = document.getElementById("document-notices");
+  var moved = document.getElementById("document-moved");
+  var behind = document.getElementById("document-behind");
+  var newToken = document.getElementById("document-new-token");
+
+  function keepUpToDate() {
+    window.clearTimeout(liveTimer);
+    liveTimer = window.setTimeout(liveTick, liveMs);
+  }
+
+  function liveTick() {
+    if (refused && token() !== "" && token() !== waitingToken) {
+      // The new token was entered in another tab, so this page goes on with it.
+      waitingToken = token();
+      refused = false;
+      notice(behind, "");
+    }
+    if (document.hidden || refused || page.getAttribute("data-state") !== "ready") {
+      keepUpToDate();
+      return;
+    }
+    liveTicks += 1;
+    readWaiting(waitingToken, true);
+    if (panelFor && !side.hidden && !document.getElementById("thread").hidden &&
+        threadReads === 0 && document.getElementById("thread-answering").hidden) {
+      drawThread();
+    }
+    var reads = liveTicks % documentEvery === 0 ? readLater(waitingToken) : Promise.resolve();
+    reads.then(keepUpToDate, keepUpToDate);
+  }
+
+  // notice shows a notice with its words, or hides it where there are none.
+  // With a panel open on a narrow window the notices take room above the
+  // panel, so the window is scrolled by as much as the panel moved, and what
+  // is being read or written stays where it is.
+  function notice(line, words) {
+    if (line.hidden ? words === "" : line.firstElementChild.textContent === words) {
+      return;
+    }
+    var held = side.hidden ? reader : side;
+    var top = held.getBoundingClientRect().top;
+    line.firstElementChild.textContent = words;
+    line.hidden = words === "";
+    window.scrollBy(0, held.getBoundingClientRect().top - top);
+  }
+
+  // tokenRefused says the page has stopped keeping itself up to date, because
+  // the dashboard refused its token, as one started again with a new token
+  // does, and offers to take the new one.
+  function tokenRefused(used) {
+    if (used !== waitingToken || page.getAttribute("data-state") !== "ready") {
+      return;
+    }
+    refused = true;
+    newToken.hidden = false;
+    notice(behind, "The dashboard no longer accepts the token this page holds, as when it has been started again with a new one, so this page has stopped updating itself. What it shows is what it last read.");
+  }
+
+  // readLater reads the document and the tree again. One that cannot be read
+  // leaves what is shown and says that a change to the text would not be
+  // seen, until a reading succeeds.
+  function readLater(current) {
+    var against = shown;
+    var later = fetch(root + "api/documents/" + encodeURIComponent(id), {
+      headers: { Accept: "application/json", Authorization: "Bearer " + current },
+      cache: "no-store"
+    }).then(function (response) {
+      if (response.status === 401) {
+        tokenRefused(current);
+      }
+      return response.json().then(function (body) {
+        if (!response.ok) {
+          throw new Error((body && body.error) || (response.status + " " + response.statusText));
+        }
+        return body;
+      }, function () {
+        throw new Error(response.status + " " + response.statusText + ", and the answer was not JSON");
+      });
+    });
+    return Promise.all([later, readTree(current)]).then(function (both) {
+      var reading = both[0];
+      if (shown !== against || refused) {
+        return;
+      }
+      notice(behind, "");
+      var documents = both[1].problem ? tree : both[1];
+      if (reading.text !== shown.text) {
+        newer = { reading: reading, documents: documents };
+        if (reading.text !== setAside) {
+          sayMoved(reading);
+        }
+        return;
+      }
+      newer = null;
+      setAside = null;
+      notice(moved, "");
+      tree = documents;
+      drawHeader(reading);
+      drawStanding(reading, tree);
+      remarkPassages(reading);
+      if (revisionOf(reading) !== revisionOf(against)) {
+        keptDrafts();
+      }
+    }).catch(function (error) {
+      if (shown === against && !refused) {
+        newToken.hidden = true;
+        notice(behind, "The latest reading of this document failed (" + error.message +
+          "), so a change to its text would not show here yet. The page asks again by itself.");
+      }
+    });
+  }
+
+  // sayMoved says, in words, that the document's text has changed on the main
+  // branch since the text shown was read, and offers the new one.
+  function sayMoved(reading) {
+    var revision = revisionOf(reading);
+    notice(moved, "This document has changed on the main branch since this page read it: the target branch now holds " +
+      (revision ? "revision " + revision : "a newer text") + ", at commit " + String(reading.commit).slice(0, 12) +
+      ". What you are reading has not moved and stays as it is until you choose to see the new text.");
+  }
+
+  // letGo closes what is open beside the text and forgets the selected
+  // passage, before another reading's text takes its place. A draft edit is
+  // kept in this browser and offered against the new text, as any draft is.
+  function letGo() {
+    closePanel();
+    stopEdit();
+    dropHighlightBar();
+    if (actions && actions.parentNode) {
+      actions.parentNode.removeChild(actions);
+    }
+    actions = null;
+    selected = null;
+    panelFor = null;
+    returned.hidden = true;
+    newer = null;
+    setAside = null;
+    refused = false;
+    notice(moved, "");
+    notice(behind, "");
+  }
+
+  // takeNewText shows the newer text and puts the owner back on the passage
+  // he had selected, by its identity where it has one and else by its place.
+  function takeNewText() {
+    if (!newer) {
+      return;
+    }
+    var was = selected;
+    draw(newer.reading, newer.documents, true);
+    var again = was ? (was.id && passageAt(was.id)) || passageAt(was.address) : null;
+    if (again) {
+      select(again, true);
+      again.element.scrollIntoView({ block: "center" });
+      again.element.focus({ preventScroll: true });
+    } else {
+      focusHeading();
+    }
+  }
+
+  function focusHeading() {
+    var heading = document.getElementById("document-heading");
+    heading.setAttribute("tabindex", "-1");
+    heading.focus({ preventScroll: true });
+  }
+
+  document.getElementById("document-take-new").addEventListener("click", takeNewText);
+  document.getElementById("document-keep-reading").addEventListener("click", function () {
+    setAside = newer ? newer.reading.text : null;
+    notice(moved, "");
+    if (!side.hidden) {
+      (document.getElementById("thread").hidden ? document.getElementById("side-close") : threadBox).focus({ preventScroll: true });
+    } else if (selected) {
+      selected.element.focus({ preventScroll: true });
+    } else {
+      focusHeading();
+    }
+  });
+  newToken.addEventListener("click", function () {
+    forget();
+    askForToken("The dashboard refused the token this page held. Paste the one it accepts now.");
+  });
 
   signin.addEventListener("submit", function (event) {
     event.preventDefault();
