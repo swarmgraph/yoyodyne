@@ -7,21 +7,82 @@ supports:
 covers:
     - internal/chat
     - internal/contextbundle
-checked_at: cab2d8c3bfaac7f6c2a0907ca9bc9eaba6e50637
+checked_at: 0834fed9a7a5cb74dafb7ea7ff49857dcc9ae27a
 parent: overview
+passages:
+    - id: p8.1
+      at: rules-that-must-hold/1
+      words: Rules 1 to 5 are stated as the
+      changed: 8
+    - id: p8.2
+      at: rules-that-must-hold/2
+      words: Nothing a role's reply asks for is carried
+      changed: 8
+    - id: p8.3
+      at: rules-that-must-hold/3
+      words: A message's rounds end when a round asks
+      changed: 8
+    - id: p8.4
+      at: rules-that-must-hold/4
+      words: Results not yet delivered to the role are
+      changed: 8
+    - id: p8.5
+      at: rules-that-must-hold/5
+      words: One process holds a conversation at a time.
+      changed: 8
+    - id: p8.6
+      at: rules-that-must-hold/6
+      words: A recurring pass sets the conversation's own session
+      changed: 8
+    - id: p8.7
+      at: rules-that-must-hold/7
+      words: A document a role writes is checked for
+      changed: 8
+    - id: p8.8
+      at: rules-that-must-hold/8
+      words: Before a turn is sent, it is measured
+      changed: 8
+    - id: p8.9
+      at: rules-that-must-hold/9
+      words: 'Briefing sections give way in this order: shipped'
+      changed: 8
+    - id: p8.10
+      at: rules-that-must-hold/10
+      words: A section that gives way keeps its heading,
+      changed: 8
+    - id: p8.11
+      at: rules-that-must-hold/11
+      words: A recurring pass keeps the product intent and
+      changed: 8
+    - id: p8.12
+      at: rules-that-must-hold/12
+      words: A work item's briefing carries the item first,
+      changed: 8
+    - id: p8.13
+      at: rules-that-must-hold/13
+      words: A reference the work item's own text names
+      changed: 8
+    - id: p8.14
+      at: rules-that-must-hold/14
+      words: Where a work item's notes do not fit,
+      changed: 8
+    - id: p8.15
+      at: rules-that-must-hold/15
+      words: A reviewer's briefing reads every reference at the
+      changed: 8
 status: active
-revision: 7
+revision: 8
 changed:
     action: amended
     by: architect
-    at: 2026-12-27T21:45:58.243774Z
-    reason: 'Adding missing links from parents to their children (yoyodyne-kdknb): four documents name this part as their parent but were not in its list, namely the designs on a block sent as a tool call, refreshing a resumed session, and items a pass lists apart, and the decision that a rebuilt conversation starts small. This adds one line for each. To keep the part under its size limit, four existing link lines are cut to the documents'' short names. Nothing else in the section changes.'
+    at: 2026-12-28T09:36:02.849709Z
+    reason: 'yoyodyne-dhzv8: carries the approved change amendment-092d36fa2770aa875a985c387f005c34. Rule 6 now says that a revision which only adds links to children its writer has open follow-ups for is not refused for being inside no open epic, and that it takes a waiting place like any other document. The sentence on documents waiting in the merge queue is shortened to keep the part under its size limit, and says the same thing. No other rule changes.'
 approved:
     policy: approvals.designs
-    revision: 7
+    revision: 8
     by: harness
-    at: 2026-12-27T21:45:58.243774Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7368, for document-7368.1 under the automatic approval policy
+    at: 2026-12-28T09:36:02.849709Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7491, for document-7491.1 under the automatic approval policy
 ---
 # Conversations: how a management role is spoken to, turn by turn, and what each turn is briefed with
 
@@ -52,7 +113,7 @@ Rules 1 to 5 are stated as the chats folder's own map states them; the conversat
 3. Results not yet delivered to the role are kept on the conversation's record, so a later process can deliver them. They are removed only once a turn has delivered them.
 4. One process holds a conversation at a time. A recurring pass that finds it held records a miss, not a failure. A wait for a usage limit or a provider outage puts the conversation down before sleeping and takes it back afterwards, so another process can use it meanwhile.
 5. A recurring pass sets the conversation's own session aside and starts a provider session of its own, and puts the conversation's session back when the pass ends. Opening the conversation puts it back for a pass whose process died. The start of a pass is held to its bound before anything is recorded. A pass whose reply carries no closing account is asked for it once, and a refused account is asked to be corrected once.
-6. A document a role writes is checked for where it is filed, for coined words and for broken links before it is recorded. While epic mode is on, a document inside no open epic is refused before any other check. Each document keeps one waiting revision, and each role at most eight waiting documents; one written past that is kept until a place frees. A document whose run passed its checks and the independent review and that only waits in the merge queue takes no place; if the queue hands it back it counts again, and a role then over eight keeps every document it has and is refused only a further new one. A document that waits only because epic mode will not publish it takes a place from every new document except one that answers an item of an open epic. A conversation's record keeps at most sixteen waiting documents, whatever each waits on. After three returned runs for one document in one conversation, its next revision is held for the development manager.
+6. A document a role writes is checked for where it is filed, for coined words and for broken links before it is recorded. While epic mode is on, a document inside no open epic is refused before any other check, except a revision that only adds links to children its writer has open follow-ups for; that one takes a waiting place like any other. Each document keeps one waiting revision, and each role at most eight waiting documents; one written past that is kept until a place frees. A document that passed its checks and review and only waits in the merge queue takes no place; if the queue hands it back it counts again, and a role then over eight keeps every document it has and is refused only a further new one. A document that waits only because epic mode will not publish it takes a place from every new document except one that answers an item of an open epic. A conversation's record keeps at most sixteen waiting documents, whatever each waits on. After three returned runs for one document in one conversation, its next revision is held for the development manager.
 7. Before a turn is sent, it is measured against the input limit of the endpoint that will serve it. Replayed history is shortened first, then the briefing gives way. If what never gives way is still too large, the turn is refused as too large. A refusal for size from the provider is retried once.
 8. Briefing sections give way in this order: shipped documentation, command help, decision records, designs, architectural invariants, directory indexes, then product intent; within one kind the longest goes first. The header and its rules, the section saying whether a brief and goals are recorded, the work items, the docket, the lists of what was left out or malformed, and any document carrying the standing goals never give way.
 9. A section that gives way keeps its heading, says in place what became of it, and is listed at the end of the briefing with how to read it in full. Part of a section is kept only where at least 4 KiB of it would survive; otherwise it is left out whole.
