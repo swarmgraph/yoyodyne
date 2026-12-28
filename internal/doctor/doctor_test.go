@@ -170,12 +170,12 @@ func brokenInstallations() map[string]func(*world) {
 			w.noSecrets = true
 			w.sinkRunning(slack.Presence{Version: currentVersion, SecretNamespace: "yoyodyne", Channel: "C1"})
 		},
-		"reporting is on and this project's secrets file was made and never filled in": func(w *world) {
+		"reporting is on and slack.env still holds both tokens": func(w *world) {
 			w.configuration = reportingConfig
-			w.secretsFile("")
+			w.secretsFile(storedTokens)
 			w.sinkRunning(slack.Presence{Version: currentVersion, SecretNamespace: "yoyodyne", Channel: "C1"})
 		},
-		"reporting is on, this is not macOS, and no environment file holds the secrets": func(w *world) {
+		"reporting is on, this is not macOS, and the secrets are not stored": func(w *world) {
 			w.goos = "linux"
 			w.configuration = reportingConfig
 			w.noSecrets = true
@@ -877,113 +877,99 @@ func TestSecretsAreCheckedForThisInstanceRatherThanForAnyToken(t *testing.T) {
 // are for is being findable in a report that should never contain them.
 const storedTokens = "export SLACK_BOT_TOKEN=\"xoxb-not-a-real-token\"\nexport SLACK_APP_TOKEN=xapp-not-a-real-token\n"
 
-// TestAnEmptySecretsFileIsNotSecretsStored is the state the file check used to
-// certify. `yoyo doctor`'s own remedy for missing secrets installs an empty file
-// and opens an editor on it, so an operator who leaves that editor without
-// saving has exactly this: a file of the right name, in the right place, with
-// the right mode, and no tokens in it. Told the secrets are stored, the next
-// thing they meet is a sink refusing to start for want of the names this said
-// nothing about.
-func TestAnEmptySecretsFileIsNotSecretsStored(t *testing.T) {
+// The environment file is not where the tokens are kept, so a filled one does
+// not count as the pair being stored, and it is named as holding tokens the next
+// start moves, on a project that reports into Slack and on one that does not.
+func TestAnEnvironmentFileStillHoldingTokensIsNamedAndNotCountedAsStored(t *testing.T) {
 	t.Parallel()
 
 	world := newWorld(t)
 	world.configuration = reportingConfig
-	// The keychain answers for everything, which is what makes this about the
-	// file: with the file there, the keychain is not what the sink will read.
-	file := world.secretsFile("")
+	world.noSecrets = true
+	file := world.secretsFile(storedTokens)
 	report := world.diagnose()
 
-	finding, found := findingFor(report, "slack-secrets")
-	if !found || finding.Status != StatusWarning {
-		t.Fatalf("slack-secrets = %#v, want the empty file reported: %s", finding, render(report))
+	if finding, _ := findingFor(report, "slack-secrets"); finding.Status != StatusWarning || strings.Contains(finding.Remedy, "slack.env") {
+		t.Fatalf("slack-secrets = %#v, want the services files reported missing whatever slack.env holds", finding)
 	}
-	// The names are the whole of the diagnosis: they are what the sink says it
-	// wants when it dies, so a report that has them is one somebody can act on.
-	for _, want := range []string{slack.BotTokenVariable, slack.AppTokenVariable} {
-		if !strings.Contains(finding.Summary, want) {
-			t.Fatalf("slack-secrets summary = %q, want %q named", finding.Summary, want)
-		}
+	if finding, _ := findingFor(report, "slack-sink"); strings.Contains(finding.Remedy, "slack.env") {
+		t.Fatalf("slack-sink remedy = %q, want no sink started from slack.env", finding.Remedy)
 	}
-	if !strings.Contains(finding.Detail, file) {
-		t.Fatalf("slack-secrets detail = %q, want the file that is missing them named", finding.Detail)
+	finding, found := findingFor(report, "slack-env-file")
+	if !found || finding.Status != StatusWarning || !strings.Contains(finding.Summary, file) || !strings.Contains(finding.Summary, "at the next start") || finding.Remedy != "yoyo start" {
+		t.Fatalf("slack-env-file = %#v, want the file named and the start that moves it", finding)
+	}
+	printsNoToken(t, report)
+
+	off := newWorld(t)
+	off.secretsFile(storedTokens)
+	if _, found := findingFor(off.diagnose(), "slack-env-file"); !found {
+		t.Fatal("a project with reporting off was not told its slack.env holds tokens")
 	}
 }
 
-// TestASecretsFileMissingOneTokenNamesOnlyThatOne holds the report to what is
-// actually wrong. Half a pair is the ordinary shape of an interrupted setup, and
-// a diagnosis that named both would send somebody back to a line they already
-// wrote.
-func TestASecretsFileMissingOneTokenNamesOnlyThatOne(t *testing.T) {
-	t.Parallel()
-
-	world := newWorld(t)
-	world.configuration = reportingConfig
-	// The second line is there and assigns nothing, which is what the file looks
-	// like when the second token was pasted somewhere else.
-	world.secretsFile("export SLACK_BOT_TOKEN=xoxb-not-a-real-token\nexport SLACK_APP_TOKEN=\n")
-	report := world.diagnose()
-
-	finding, found := findingFor(report, "slack-secrets")
-	if !found || finding.Status != StatusWarning {
-		t.Fatalf("slack-secrets = %#v, want the half-filled file reported: %s", finding, render(report))
-	}
-	if !strings.Contains(finding.Summary, slack.AppTokenVariable) {
-		t.Fatalf("slack-secrets summary = %q, want the one that is missing named", finding.Summary)
-	}
-	if strings.Contains(finding.Summary, slack.BotTokenVariable) {
-		t.Fatalf("slack-secrets summary = %q, want the one that is stored left out of it", finding.Summary)
-	}
-	if strings.Contains(render(report), "xoxb-not-a-real-token") {
-		t.Fatalf("a stored token was printed: %s", render(report))
-	}
-}
-
-// TestAFilledSecretsFilePassesWithoutPrintingAToken is the other half: the file
-// an operator finished is healthy, and reading it to find that out must not put
-// what is in it anywhere. This output goes to a terminal, a scrollback, and
-// whatever collects them, which is the same reason the keychain is asked for its
-// items rather than for its passwords.
-func TestAFilledSecretsFilePassesWithoutPrintingAToken(t *testing.T) {
-	t.Parallel()
-
-	world := newWorld(t)
-	world.configuration = reportingConfig
-	world.secretsFile(storedTokens)
-	report := world.diagnose()
-
-	finding, found := findingFor(report, "slack-secrets")
-	if !found || finding.Status != StatusOK {
-		t.Fatalf("slack-secrets = %#v, want a filled file to pass: %s", finding, render(report))
-	}
-	for _, secret := range []string{"xoxb-not-a-real-token", "xapp-not-a-real-token"} {
-		if strings.Contains(render(report), secret) {
-			t.Fatalf("a stored token was printed: %s", render(report))
-		}
-	}
-}
-
-// TestSecretsReadableByOthersAreStillReported keeps the check the token check
-// was put in front of. Whose tokens they are is asked first because a file with
-// no tokens in it has no permissions worth complaining about, and a file that
-// does have them is still every other user's to read.
-func TestSecretsReadableByOthersAreStillReported(t *testing.T) {
+// Two files holding different tokens are both named, with the command that
+// stores the one the operator wants and neither value.
+func TestAnEnvironmentFileThatDisagreesWithTheServicesFilesNamesBoth(t *testing.T) {
 	t.Parallel()
 
 	world := newWorld(t)
 	world.configuration = reportingConfig
 	file := world.secretsFile(storedTokens)
-	if err := os.Chmod(file, 0o644); err != nil {
-		t.Fatalf("Chmod() error = %v", err)
+	secrets, err := runstate.NewHarnessSecrets(world.stateRoot)
+	if err != nil {
+		t.Fatal(err)
 	}
-	report := world.diagnose()
+	for name, value := range map[string]string{"yoyo-slack-bot.yoyodyne": "xoxb-not-a-real-token-either", "yoyo-slack-app.yoyodyne": "xapp-not-a-real-token"} {
+		if err := secrets.Write(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Diagnosed directly, because the world's own diagnose stores a pair first.
+	report := Diagnose(context.Background(), world.environment())
 
-	finding, found := findingFor(report, "slack-secrets")
-	if !found || finding.Status != StatusWarning {
-		t.Fatalf("slack-secrets = %#v, want the mode reported: %s", finding, render(report))
+	finding, found := findingFor(report, "slack-env-file")
+	stored := runstate.HarnessSecretFile(world.stateRoot, "yoyo-slack-bot.yoyodyne")
+	if !found || finding.Status != StatusWarning || !strings.Contains(finding.Summary, "disagree") || !strings.Contains(finding.Summary, file) || !strings.Contains(finding.Summary, stored) {
+		t.Fatalf("slack-env-file = %#v, want both files named as disagreeing", finding)
 	}
-	if !strings.Contains(finding.Remedy, "chmod 600") {
-		t.Fatalf("slack-secrets remedy = %q, want the mode fixed", finding.Remedy)
+	if strings.Contains(finding.Summary+finding.Remedy, "yoyo-slack-app") {
+		t.Fatalf("slack-env-file = %#v, want only the token that differs named", finding)
+	}
+	if !strings.HasPrefix(finding.Remedy, runstate.HarnessSecretStoreCommand(world.stateRoot, "yoyo-slack-bot.yoyodyne")) {
+		t.Fatalf("slack-env-file remedy = %q, want the command that stores the token", finding.Remedy)
+	}
+	printsNoToken(t, report)
+}
+
+// A file the next start will not move is not promised a move, and one that
+// assigns nothing is not mentioned.
+func TestAnEnvironmentFileHoldingOneTokenOrNoneIsSaidAsItIs(t *testing.T) {
+	t.Parallel()
+
+	world := newWorld(t)
+	world.secretsFile("export SLACK_BOT_TOKEN=xoxb-not-a-real-token\nexport SLACK_APP_TOKEN=\n")
+	report := world.diagnose()
+	finding, found := findingFor(report, "slack-env-file")
+	if !found || !strings.Contains(finding.Summary, "will not move it") || strings.Contains(finding.Summary, slack.AppTokenVariable) || finding.Remedy == "yoyo start" {
+		t.Fatalf("slack-env-file = %#v, want the one token named and no move promised", finding)
+	}
+	printsNoToken(t, report)
+
+	empty := newWorld(t)
+	empty.secretsFile("")
+	if finding, found := findingFor(empty.diagnose(), "slack-env-file"); found {
+		t.Fatalf("slack-env-file = %#v, want an empty file left unmentioned", finding)
+	}
+}
+
+func printsNoToken(t *testing.T, report Report) {
+	t.Helper()
+	encoded := fmt.Sprintf("%+v", report) + render(report)
+	for _, secret := range []string{"xoxb-not-a-real-token", "xapp-not-a-real-token"} {
+		if strings.Contains(encoded, secret) {
+			t.Fatalf("a token was printed: %s", encoded)
+		}
 	}
 }
 
@@ -1612,10 +1598,8 @@ func (w *world) rewriteIndex(directory, content string) {
 	}
 }
 
-// secretsFile writes this project's environment file, which is the other place
-// the pair is kept and the only one on a machine with no keychain. The contents
-// are the test's, because what is in it -- both tokens, one, or nothing at all
-// -- is the whole of what the states here differ by.
+// secretsFile writes the environment file earlier guides kept the pair in. The
+// contents are the test's.
 func (w *world) secretsFile(contents string) string {
 	w.t.Helper()
 	directory := filepath.Join(w.project, ".config", "yoyo", "yoyodyne")

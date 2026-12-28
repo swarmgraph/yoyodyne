@@ -112,13 +112,16 @@ A second test holds the same launches, and the message reader where the
 provider can start one, to the rule that only the Slack sink holds a Slack
 token (`internal/backend/conformance/slacktokens_test.go`). The two tokens are
 in the harness's own environment, under their own names and under another, and
-in the sink's token file in the home. The test reads every command the adapter
+in the two files in the services folder the sink reads them from,
+`services/secrets/yoyo-slack-bot.<product id>` and
+`services/secrets/yoyo-slack-app.<product id>`. The test reads every command the adapter
 makes: its environment may carry no `SLACK_` variable, and neither the
 environment, the arguments, the prompt, nor any file in the folders the
 command starts in, names, or the harness keeps for the session may carry
-either token or anything shaped like a Slack token. The sink's own token file
-is the one file left out, because the operator writes it and the harness
-does not. A provider this build ships that the test cannot launch fails a
+either token or anything shaped like a Slack token. Those two files,
+which the harness writes itself, are the only ones left out, because every
+session is refused the services folder; nothing else under the home is left
+out. A provider this build ships that the test cannot launch fails a
 check naming that provider. The test also checks that the check itself fails
 on each way a token could get in.
 

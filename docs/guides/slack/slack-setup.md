@@ -354,9 +354,18 @@ not move is left where it was and tried again at the next start. `yoyo doctor`
 names any entry still in the keychain under `keychain-secrets`. Setup no longer
 writes to the keychain.
 
-You can also write the two `export` lines into a `chmod 600` file this
-project's launch sources, `~/.config/yoyo/<product id>/slack.env`, where you
-want the sink started from a terminal of your own (step 6).
+Earlier versions of this guide also offered `~/.config/yoyo/<product id>/slack.env`
+as a place to keep the pair. It is under your home, where a session the harness
+starts can likely read it, so it is no longer used. If yours assigns both tokens, the product's
+next start writes each to its file above, reads both back, and only then takes
+the two lines out of `slack.env`, keeping every other line and the file's mode,
+or removes the file where nothing is left in it but comments, blank lines and
+`YOYO_SLACK_SECRET_NAMESPACE`. The supervisor's log says what moved. A move that
+fails leaves `slack.env` as it was and is tried again at the next start. Where a
+file above already holds a different token, nothing is moved: `yoyo doctor`
+names both files under `slack-env-file` and gives the command that stores the
+one you want. It also names there a `slack.env` the start will not move, such as
+one that assigns only one token, and says why.
 
 **The names carry the product deliberately.** A generic pair is
 indistinguishable between projects, and indistinguishable is how a sink ends up
@@ -420,12 +429,6 @@ SLACK_BOT_TOKEN="$(cat <state>/services/secrets/yoyo-slack-bot.<product id>)" \
 SLACK_APP_TOKEN="$(cat <state>/services/secrets/yoyo-slack-app.<product id>)" \
 YOYO_SLACK_SECRET_NAMESPACE=<product id> \
 exec yoyo slack "$@"
-```
-
-With the environment file instead, the subshell does the same:
-
-```sh
-(set -a; . ~/.config/yoyo/<product id>/slack.env; YOYO_SLACK_SECRET_NAMESPACE=<product id> exec yoyo slack)
 ```
 
 `YOYO_SLACK_SECRET_NAMESPACE` is not a credential and is not read as one. It is
@@ -558,6 +561,8 @@ yoyo doctor
 | What it says | What it means |
 | --- | --- |
 | `this project's Slack secrets are not stored` | No readable pair under this product's names in `services/secrets/`. The remedy is the two `(umask 077 && mkdir -p … && cat > …)` commands that store them, filled in for you; a file others can read is refused and counted as not stored. A generic pair, or a sibling project's, does not count and deliberately does not pass. |
+| `…/slack.env still assigns SLACK_BOT_TOKEN and SLACK_APP_TOKEN, to be moved into the services folder at the next start` | The pair is still in the file earlier guides offered, where a session can likely read it. `yoyo start` moves it (step 5). |
+| `…/slack.env and … disagree: they hold different Slack tokens` | Nothing is moved until you say which is right. Store the one you want with the command given, then delete the token lines from `slack.env`. |
 | `no sink is running for this product, so nothing is being reported` | Nobody holds this product's lease. If a sink recorded itself here before, the line names which build it was and when it started, because a sink that died and a quiet week are otherwise the same silence. |
 | `the running sink is an older build than the installed one` | The binary moved and the process did not. It is still posting what its own build knew how to post and dropping everything added since. The remedy stops it by the pid it recorded and starts the right one. |
 | `the running sink holds <other>'s secrets, not <this>'s` | It was launched from a shell carrying another project's pair, and is posting this project's work through that project's Slack app. The workspace it actually authenticated into is named beside it. |
@@ -596,9 +601,8 @@ any other process that shell starts. That is why the tokens still go where steps
 5 and 6 put them rather than in `.yoyodyne/config.yaml`, in a work item, in a
 prompt, or in a shell profile: a store only the sink's own launch reads, under
 names that carry the product. The launcher form matters as much as the store —
-the assignments are on the `exec` line, and the environment file is sourced
-inside a subshell, so the tokens exist in the sink's environment and never in
-the shell you started it from. Your shells stay clean and exactly one process
+the assignments are on the `exec` line, so the tokens exist in the sink's
+environment and never in the shell you started it from. Your shells stay clean and exactly one process
 ever sees the credentials.
 
 The plain `export SLACK_BOT_TOKEN=…` form works and is the wrong thing to leave
@@ -610,6 +614,8 @@ still see nothing; its sink is the one that is wrong.
 
 Nothing else on your machine ever reads these secrets. `yoyo doctor` asks whether
 they are *stored*, in the form that answers without producing the value — each
-file is looked at and held to the checks the sink makes, and never opened — because a
-diagnostic that helpfully printed a token would put it in a terminal, a
-scrollback, and whatever collects them.
+file is looked at and held to the checks the sink makes, and never opened. The
+one exception is a `slack.env` that still assigns both tokens: the files are then
+read to compare them, and no value is printed. A diagnostic that helpfully
+printed a token would put it in a terminal, a scrollback, and whatever collects
+them.

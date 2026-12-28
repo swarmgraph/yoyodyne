@@ -473,31 +473,38 @@ It goes once the count falls below the limit, with nothing to release. Nothing
 else is ever put above the four lines: every other reason the harness is
 choosing nothing is inside them.
 
-**Under the four lines, each account's provider usage**, as Claude Code last
-reported it:
+**Under the four lines, each account's provider usage**, as Claude Code or Codex
+last reported it:
 
 ```text
 Provider usage (as the provider last reported it):
   default: 41% of the week used (fable 62%), resets 2026-10-16 20:00 PDT; five hours 7%, resets 2026-10-11 04:00 PDT; read 4 minutes ago
+  default on Codex: 11% of the week used, resets 2026-10-14 06:40 PDT; read 2 hours ago
   second: no reading yet
 ```
 
-Claude Code reports its usage limits on nearly every invocation, and each
+Claude Code reports its usage limits on nearly every invocation, and Codex keeps
+them in its own session record, which the harness reads when each Codex turn
+ends ([where the reading comes from](providers/provider-plugins.md#provider-plugins)). Each
 reading is recorded as it arrives under `usage-windows.json` in the product's
 state directory: the five-hour and seven-day share used, when each resets, the
 limit's status and overage, and the model, session, and moment that heard it,
-one entry per account and limit, a newer reading replacing an older one. Each
+one entry per provider, account and limit, a newer reading replacing an older one. Each
 account says the share of the week used first, with the share of any model's
 own week beside it — Fable's, where the readings carry one — then the five
 hours, each reset in this machine's local time with the zone named, and how
 long ago the reading arrived. An account no invocation has reported a limit
-for says `no reading yet` rather than a zero, and a limit whose reset has
-passed since it was read says so rather than standing as the share used now.
+for says `no reading yet` rather than a zero. An account signed in to both
+providers has a line for each, and the Codex one says `on Codex`; before any
+reading, that line is shown where an agent is configured to run on Codex or the
+account is stated to be Codex's. A reading older than the limit's own period, or
+taken before the limit last reset, is said as stale with its age, such as `11%
+of the week used, stale: read 8 days ago, before the limit reset at 2026-10-14
+06:40 PDT`, rather than standing as the share used now.
 It is information and waits on nobody; a limit past
 `execution.usage_window_degraded_percent` (90 by default) is said among the
 dashboard's factory problems instead. `yoyo status --json` carries it under
-`standing.usage_windows`. Codex reports no usage limit reading in the stream
-the harness reads, so a Codex account has none.
+`standing.usage_windows`, each account with its `provider`.
 
 **Under those, the operator's interventions** — the asks put to him, his
 messages to the roles, and the hand steps recorded — over the last 24 hours and

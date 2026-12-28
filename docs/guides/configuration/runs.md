@@ -897,7 +897,8 @@ A run whose checks stopped before reaching the check neither counts toward the
 number nor clears it.
 
 Claude Code reports how much of each account's usage limits is used on nearly
-every invocation, and the harness records the latest reading of each limit;
+every invocation, and Codex keeps the same figures in its session record. The
+harness records the latest reading of each limit from both;
 the Spend section of the dashboard and `yoyo status` show it as information. A limit
 past this share used is also shown as degraded capacity among the dashboard's
 factory problems, until a reading below it arrives or the limit resets. It

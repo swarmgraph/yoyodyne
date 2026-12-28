@@ -19,6 +19,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
+	"github.com/mason-bryant/yoyodyne/internal/harnesssecrets"
 	"github.com/mason-bryant/yoyodyne/internal/home/hometest"
 	"github.com/mason-bryant/yoyodyne/internal/launchd"
 	"github.com/mason-bryant/yoyodyne/internal/logread"
@@ -1195,6 +1196,38 @@ func TestTheSupervisorsStartMovesTheProductsSecretsOutOfTheKeychain(t *testing.T
 		t.Fatal("a sibling product's entry was moved")
 	}
 	if len(logged) != 1 || !strings.Contains(logged[0], "moved the secret "+slack.BotSecret(productID)) || strings.Contains(logged[0], "xoxb-not-a-real-token") {
+		t.Fatalf("the supervisor said %q", logged)
+	}
+}
+
+// The supervisor's start moves the Slack tokens out of slack.env under the home
+// and says so in its log, on a machine with no keychain too.
+func TestTheSupervisorsStartMovesTheSlackTokensOutOfTheEnvironmentFile(t *testing.T) {
+	t.Parallel()
+
+	resolved, err := config.LoadResolved(writeConfig(t, validConfig))
+	if err != nil {
+		t.Fatal(err)
+	}
+	productID := resolved.Config.Product.ID
+	stateRoot, userHome := t.TempDir(), t.TempDir()
+	file := harnesssecrets.SlackEnvFile(userHome, productID)
+	if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte("SLACK_BOT_TOKEN=xoxb-not-a-real-token\nSLACK_APP_TOKEN=xapp-not-a-real-token\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	p := &product{resolved: resolved, stateRoot: stateRoot, machine: maintenancejob.Machine{Home: userHome}}
+	var logged []string
+	p.moveSlackEnv(context.Background(), func(format string, args ...any) {
+		logged = append(logged, fmt.Sprintf(format, args...))
+	})
+	value, err := runstate.SecretFiles{Root: stateRoot}.Secret(context.Background(), slack.AppSecret(productID))
+	if err != nil || value != "xapp-not-a-real-token" {
+		t.Fatalf("the moved token reads %q, %v", value, err)
+	}
+	if len(logged) != 1 || !strings.Contains(logged[0], file) || strings.Contains(logged[0], "not-a-real-token") {
 		t.Fatalf("the supervisor said %q", logged)
 	}
 }

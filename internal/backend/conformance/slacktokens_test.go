@@ -7,8 +7,9 @@ package conformance
 // this holds for every provider this build ships at once, for every launch it
 // makes, in everything the launch carries: its environment, its arguments, its
 // prompt, and every file the harness wrote for it to read. That is what this
-// file says, with the tokens in the harness's own environment and in the file
-// the sink's launch reads them from, as they are on an operator's machine.
+// file says, with the tokens in the harness's own environment and in the files
+// in the services folder the sink's launch reads them from, as they are on an
+// operator's machine.
 //
 // A provider added to this build arrives here as a failing test naming it:
 // launching a provider takes the stream it answers a turn with, and a provider
@@ -32,10 +33,11 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/backend/codex"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
+	"github.com/mason-bryant/yoyodyne/internal/runstate"
 	"github.com/mason-bryant/yoyodyne/internal/slack"
 )
 
-// The token pair as the harness's environment and the sink's token file hold
+// The token pair as the harness's environment and the sink's token files hold
 // them. They are shaped as Slack shapes them, so the general pattern below
 // finds them as well as their exact values.
 const (
@@ -93,8 +95,9 @@ func TestEveryProviderThisBuildShipsIsCheckedForSlackTokens(t *testing.T) {
 // and resumed, the developer also held read-only and given sub-agents where
 // its provider offers them, and the message reader where its provider can
 // start one, on every provider this build ships. The sink's tokens are in the
-// harness's own environment and in the sink's token file under the home, and
-// each command the adapter makes is read as the provider would receive it.
+// harness's own environment and in the sink's token files in the services
+// folder, and each command the adapter makes is read as the provider would
+// receive it.
 //
 // It sets the harness's environment, so it does not run beside other tests.
 func TestNoAgentProcessOnAnyProviderHoldsASlackToken(t *testing.T) {
@@ -190,7 +193,8 @@ func TestTheSlackTokenCheckFindsEachWayAnAgentCouldHoldAToken(t *testing.T) {
 	writeFile(t, written, `{"env":{"TOKEN":"`+slackAppToken+`"}}`, 0o600)
 	inFolder := filepath.Join(t.TempDir(), "provider-home")
 	writeFile(t, filepath.Join(inFolder, "nested", "config.toml"), "token = \"xoxp-someone-elses\"\n", 0o600)
-	inHome := filepath.Join(m.home, "zq-written-by-a-launch", "env")
+	// Where earlier guides kept the pair: under the home, and no longer exempt.
+	inHome := filepath.Join(m.home, ".config", "yoyo", "slacktokens", "slack.env")
 	writeFile(t, inHome, slackBotToken+"\n", 0o600)
 	t.Cleanup(func() { _ = os.RemoveAll(filepath.Dir(inHome)) })
 
@@ -261,8 +265,9 @@ func withoutHomeFile(problems []string, file string) []string {
 type slackMachine struct {
 	// home is the user home TestMain made, which is also the state directory
 	// the scratch folder and every launch's harness-owned folders are under.
-	home        string
-	tokenFile   string
+	home string
+	// tokenFiles are the two files the sink reads, in the services folder.
+	tokenFiles  map[string]bool
 	worktree    string
 	repository  string
 	accountHome map[domain.Backend]string
@@ -274,14 +279,17 @@ func newSlackMachine(t *testing.T) *slackMachine {
 	if m.home == "." || m.home == string(filepath.Separator) {
 		t.Fatal("these tests run with no HOME of their own, so there is no state directory to launch from")
 	}
-	// The file the sink's own launch reads its tokens from, where setup tells
-	// an operator to write it.
-	contents := "export " + slack.BotTokenVariable + "=" + slackBotToken + "\nexport " + slack.AppTokenVariable + "=" + slackAppToken + "\n"
-	if missing := slack.UnassignedTokenVariables([]byte(contents)); len(missing) > 0 {
-		t.Fatalf("the token file leaves %v unassigned, so a sink could not start from it", missing)
+	secrets, err := runstate.NewHarnessSecrets(m.home)
+	if err != nil {
+		t.Fatal(err)
 	}
-	m.tokenFile = filepath.Join(m.home, ".config", "yoyo", "slacktokens", "slack.env")
-	writeFile(t, m.tokenFile, contents, 0o600)
+	m.tokenFiles = map[string]bool{}
+	for name, token := range map[string]string{slack.BotSecret("slacktokens"): slackBotToken, slack.AppSecret("slacktokens"): slackAppToken} {
+		if err := secrets.Write(name, token); err != nil {
+			t.Fatal(err)
+		}
+		m.tokenFiles[secrets.Path(name)] = true
+	}
 
 	m.repository = filepath.Join(t.TempDir(), "repository")
 	administrative := filepath.Join(m.repository, ".git", "worktrees", "one")
@@ -385,15 +393,15 @@ func (m *slackMachine) slackProblems(command execution.Command, stdin string) []
 }
 
 // readFiles reads one file, or every file under one folder, for a token. The
-// sink's own token file is the one file allowed to hold them: it is the
-// operator's, and the harness writes nothing into it.
+// sink's two token files are the only ones allowed to hold them: they are in the
+// services folder, which every session is refused.
 func (m *slackMachine) readFiles(place string, read map[string]bool, look func(string, string)) {
 	info, err := os.Stat(place)
 	if err != nil {
 		return
 	}
 	check := func(path string) {
-		if read[path] || path == m.tokenFile {
+		if read[path] || m.tokenFiles[path] {
 			return
 		}
 		read[path] = true

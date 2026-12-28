@@ -451,7 +451,7 @@ type Sources struct {
 	// DefaultUsageWindowDegradedPercent. The record is optional, and a reading
 	// without it says nothing about any window.
 	UsageWindows               UsageWindowRecord
-	UsageAccounts              []string
+	UsageAccounts              []UsageAccount
 	UsageWindowDegradedPercent int
 	// ProviderOutages is the product's record of the provider answering nobody.
 	// It is optional, and a reading without one says nothing about an outage
