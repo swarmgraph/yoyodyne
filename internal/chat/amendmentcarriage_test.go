@@ -49,6 +49,28 @@ func carriageStore(t *testing.T) *runstate.AmendmentStore {
 	return store
 }
 
+// approvedLendingProposal is the id of an approved change to the lending design
+// that carries an account of what it affects.
+func approvedLendingProposal(t *testing.T, store *runstate.AmendmentStore, account *artifact.Impact) string {
+	t.Helper()
+	proposal := amendment.Proposal{
+		SchemaVersion: amendment.SchemaVersion, ID: carriedApproved, Role: domain.RoleDeveloper, Agent: "developer", RunID: "run-0123456789abcdef0123456789abcdef",
+		ProductID: "yoyodyne", RepositoryID: "yoyodyne", Artifact: "lending", Kind: artifact.KindDesign,
+		Owner: domain.RoleArchitect, Change: "lend for ten days", Why: "a fortnight is long", Impact: account, RaisedAt: time.Date(2026, 11, 20, 9, 0, 0, 0, time.UTC),
+	}
+	if err := store.Append(proposal); err != nil {
+		t.Fatal(err)
+	}
+	decision, err := proposal.Decide(amendment.VerdictApproved, amendment.DeciderOperator, "", time.Date(2026, 11, 21, 9, 0, 0, 0, time.UTC))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Decide(decision); err != nil {
+		t.Fatal(err)
+	}
+	return proposal.ID
+}
+
 // A document write naming the changes it carries is refused, before anybody is
 // asked, unless each is an approved change to that same document.
 func TestADocumentWriteMayCarryOnlyAnApprovedChangeToItself(t *testing.T) {

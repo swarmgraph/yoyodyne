@@ -149,22 +149,18 @@
           <p id="conflicts-compared" class="note" tabindex="0">When a document lands, it is compared with those above it and directly below it in the tree, those its header says it supports, and those its text links to.</p>
           <div id="conflicts-groups"></div>
         </section>
-        <section id="impact" hidden>
-          <div class="record-area">
-            <h3>What a change to it would affect</h3>
-            <div id="impact-affects"></div>
-          </div>
-          <div class="example-area" data-example="impact">
-            <h3 class="example-heading">Example, not from your records</h3>
-            <h4>Questions only you can answer, before work starts</h4>
-            <ol id="impact-questions" class="view-entries"></ol>
-            <h4>Who decides the rest</h4>
-            <ul id="impact-decides"></ul>
-            <h4>What would follow once it is built</h4>
-            <ul id="impact-follows"></ul>
-            <p class="note">An answer given here is kept in this browser only: this part of the panel is an example, so nothing is sent or recorded.</p>
-            <p id="impact-kept" class="note" role="status"></p>
-          </div>
+        <section id="impact" class="record-area" hidden>
+          <h3>What a change to it would affect</h3>
+          <div id="impact-affects"></div>
+          <h3>Changes to it still waiting, and what each asks you</h3>
+          <p id="impact-kept" class="note" role="status"></p>
+          <p id="impact-waiting-says" class="note" role="status" tabindex="0"></p>
+          <ol id="impact-waiting" class="view-entries"></ol>
+          <h3>Who decides a change to it</h3>
+          <ul id="impact-decides"></ul>
+          <h3>What earlier changes to it said</h3>
+          <p id="impact-earlier-says" class="note" tabindex="0"></p>
+          <ol id="impact-earlier" class="view-entries"></ol>
         </section>
         <section id="outcome" class="record-area" data-state="loading" hidden>
           <p id="outcome-count" class="note" role="status" tabindex="0"></p>

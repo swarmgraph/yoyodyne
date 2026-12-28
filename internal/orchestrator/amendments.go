@@ -12,6 +12,8 @@ package orchestrator
 // reason to.
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"unicode"
@@ -19,6 +21,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/amendment"
 	"github.com/mason-bryant/yoyodyne/internal/artifact"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
@@ -55,7 +58,7 @@ func (a *activeRun) collectAmendmentsWithoutToolAudit(role domain.AgentRole, ent
 		WorkItemID:   a.state.WorkItemID,
 		ProductID:    a.pipeline.Config.Product.ID,
 		RepositoryID: string(a.pipeline.Config.Product.RepositoryID),
-	}, artifacts, a.pipeline.clock().Now())
+	}, artifacts, a.accountsForChange, a.pipeline.clock().Now())
 	if problem != nil {
 		// Collection is per-proposal, so this names the ones that could not be
 		// recorded while the ones that could still are.
@@ -95,6 +98,31 @@ func (a *activeRun) collectAmendmentsWithoutToolAudit(role domain.AgentRole, ent
 		})
 		a.outcome.Amendments = append(a.outcome.Amendments, proposal)
 	}
+}
+
+// accountsForChange holds a proposal's account of what its change affects to
+// what the harness finds depends on the passages it names, as a revision's own
+// account is held (artifact.Impact.AnswerProblems). The admitted work is what a
+// revision of the document would overlap.
+func (a *activeRun) accountsForChange(entry amendment.Entry) error {
+	store := artifact.StoreFor(a.pipeline.Repository, a.pipeline.Config.Product)
+	artifacts, err := a.artifacts()
+	if err != nil {
+		return err
+	}
+	document, _ := artifacts.Find(strings.TrimSpace(entry.Artifact))
+	var work []readmodel.OverlappedWork
+	if tracker, lists := a.pipeline.Tracker.(RecurringOpenWork); lists {
+		revision := runstate.PendingWrite{Action: string(artifact.WriteRevise), Artifact: document.ID, Body: entry.Change, Reason: entry.Why}
+		if work, err = OverlappedByWrite(context.Background(), tracker, revision.RecordRevisedPath(document.Path)); err != nil {
+			return fmt.Errorf("the admitted work the change overlaps could not be read, so its account of what it affects could not be checked: %w", err)
+		}
+	}
+	affected, err := readmodel.AffectedByProposal(store, document.ID, entry.Impact, work)
+	if err != nil {
+		return err
+	}
+	return errors.Join(entry.Impact.AnswerProblems(affected)...)
 }
 
 // amendmentArgument is a recorded proposal reduced to what decides whether the
@@ -285,7 +313,7 @@ func (a *activeRun) artifacts() (artifact.Set, error) {
 
 // maxAmendmentProblemBytes keeps one lost proposal to a readable line of the
 // outcome.
-const maxAmendmentProblemBytes = 512
+const maxAmendmentProblemBytes = 900
 
 // noteAmendmentProblem records a proposal that did not reach the durable log. It
 // accumulates rather than replaces, because losing the first proposal and then

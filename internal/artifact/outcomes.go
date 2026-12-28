@@ -1,6 +1,7 @@
 package artifact
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"slices"
@@ -267,16 +268,26 @@ func writtenOutcomeProblems(outcomes []PassageOutcome, settled []SettledEdit) []
 // passageLabelBytes bounds a passage quoted in a refusal, whatever was written.
 const passageLabelBytes = 120
 
-// changedPassage is one agreed passage a revision changed, added or removed:
-// its identity, and what a refusal calls it.
-type changedPassage struct{ id, says string }
+// ChangedPassage is one agreed passage a revision changed, added or removed:
+// its identity; its address, in the new text where Added and in the text before
+// otherwise; and what a refusal calls it.
+type ChangedPassage struct {
+	ID, At, Says string
+	Added        bool
+}
+
+// named reports whether a role's name for a passage is this one's.
+func (p ChangedPassage) named(name string) bool {
+	name = strings.TrimSpace(name)
+	return name != "" && (name == p.ID || name == p.At)
+}
 
 // changedPassages lists the agreed passages a revision changed, added or
 // removed. before and after are the document's text either side of it, and
 // earlier and recorded the header's passages. A document whose header held no
 // identities before gains them all in one revision, so there a passage whose
 // words the earlier text already had is not one the revision changed.
-func changedPassages(kind Kind, earlier, recorded []PassageEntry, before, after string, revision int) []changedPassage {
+func changedPassages(kind Kind, earlier, recorded []PassageEntry, before, after string, revision int) []ChangedPassage {
 	unchanged := map[string]bool{}
 	if len(earlier) == 0 {
 		had := map[string]bool{}
@@ -289,24 +300,24 @@ func changedPassages(kind Kind, earlier, recorded []PassageEntry, before, after 
 			unchanged[each.Address] = had[each.words]
 		}
 	}
-	known, kept := map[string]bool{}, map[string]bool{}
+	known, kept := map[string]string{}, map[string]bool{}
 	for _, entry := range earlier {
-		known[entry.ID] = true
+		known[entry.ID] = entry.At
 	}
-	var changed []changedPassage
+	var changed []ChangedPassage
 	for _, entry := range recorded {
 		kept[entry.ID] = true
 		switch {
 		case entry.Changed != revision || unchanged[entry.At]:
-		case known[entry.ID]:
-			changed = append(changed, changedPassage{entry.ID, fmt.Sprintf("%s, reworded, which now reads %q", entry.ID, entry.Words)})
+		case known[entry.ID] != "":
+			changed = append(changed, ChangedPassage{ID: entry.ID, At: known[entry.ID], Says: fmt.Sprintf("%s, reworded, which now reads %q", entry.ID, entry.Words)})
 		default:
-			changed = append(changed, changedPassage{entry.ID, fmt.Sprintf("%s, added, which reads %q", entry.At, entry.Words)})
+			changed = append(changed, ChangedPassage{ID: entry.ID, At: entry.At, Added: true, Says: fmt.Sprintf("%s, added, which reads %q", entry.At, entry.Words)})
 		}
 	}
 	for _, entry := range earlier {
 		if !kept[entry.ID] {
-			changed = append(changed, changedPassage{entry.ID, fmt.Sprintf("%s, removed, which read %q", entry.ID, entry.Words)})
+			changed = append(changed, ChangedPassage{ID: entry.ID, At: entry.At, Says: fmt.Sprintf("%s, removed, which read %q", entry.ID, entry.Words)})
 		}
 	}
 	return changed
@@ -340,7 +351,11 @@ func replacement(names string, latest int, passages ...[]PassageEntry) (string, 
 //
 // A creation is not an edit of anything agreed, so its passages need no entry;
 // one it gives is checked and recorded like any other.
-func (a *Artifact) recordEdits(existing Artifact, before, after string, entries []PassageOutcome, madeAt time.Time) error {
+//
+// impact is the role's account of what the change affects, copied onto the
+// revision beside the outcomes with each changed passage named by its identity.
+// What it must answer for is checked when the role writes it (AnswerProblems).
+func (a *Artifact) recordEdits(existing Artifact, before, after string, entries []PassageOutcome, impact *Impact, madeAt time.Time) error {
 	number, creation := a.RevisionNumber(), a.RevisionNumber() == 0
 	changed := changedPassages(a.Kind, existing.Passages, a.Passages, before, after, number)
 	byName := map[string]string{}
@@ -349,7 +364,7 @@ func (a *Artifact) recordEdits(existing Artifact, before, after string, entries 
 	}
 	isChanged := map[string]bool{}
 	for _, passage := range changed {
-		isChanged[passage.id] = true
+		isChanged[passage.ID] = true
 	}
 	var problems []error
 	said, replaces := map[string]bool{}, map[string]bool{}
@@ -388,10 +403,25 @@ func (a *Artifact) recordEdits(existing Artifact, before, after string, entries 
 		replaces[entry.Passage] = entry.Outcome != OutcomeWordingOnly
 		recorded = append(recorded, entry)
 	}
+	if impact != nil {
+		account := *impact
+		account.Passages = slices.Clone(impact.Passages)
+		for index, entry := range account.Passages {
+			at := slices.IndexFunc(changed, func(passage ChangedPassage) bool {
+				return passage.ID == cmp.Or(byName[strings.TrimSpace(entry.Passage)], strings.TrimSpace(entry.Passage))
+			})
+			if at < 0 {
+				problems = append(problems, fmt.Errorf("impact has an entry for %s, and this revision did not change an agreed passage of that name", oneline.Bound(entry.Passage, passageLabelBytes)))
+				continue
+			}
+			account.Passages[index].Passage = changed[at].ID
+		}
+		a.Revisions[len(a.Revisions)-1].Impact = &account
+	}
 	var missing []string
 	for _, passage := range changed {
-		if !said[passage.id] && !creation {
-			missing = append(missing, passage.says)
+		if !said[passage.ID] && !creation {
+			missing = append(missing, passage.Says)
 		}
 	}
 	if len(missing) > 0 {
