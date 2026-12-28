@@ -11,6 +11,8 @@ package chat
 import (
 	"fmt"
 	"strings"
+
+	"github.com/mason-bryant/yoyodyne/internal/artifact"
 )
 
 // askWords begin an answer that asks about the item before deciding it.
@@ -90,6 +92,9 @@ func proposalUnblocks(proposal PendingProposal) string {
 // writeUnblocks says what deciding one document unblocks.
 func writeUnblocks(pending PendingWrite) string {
 	line := fmt.Sprintf("Approving %s records your approval in it and lets the harness %s in the repository", pending.ID, pending.Write.Describe())
+	if pending.Write.Action == artifact.WriteSettle {
+		line = fmt.Sprintf("Approving %s lets the harness %s in the repository, and leaves the document's text and its approval unchanged", pending.ID, pending.Write.Describe())
+	}
 	if answers := trimmedItems(pending.Write.Answers); len(answers) > 0 {
 		line += fmt.Sprintf(", which the work item(s) %s are waiting on", strings.Join(answers, ", "))
 	}

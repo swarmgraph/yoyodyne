@@ -1830,3 +1830,85 @@ func TestARetireFromConversationMovesTheDocumentIntoTheHistoryFolderThroughIndep
 		t.Fatalf("the retired id does not resolve on main: %#v, %v", found, ok)
 	}
 }
+
+// A settle written in a conversation lands through its own reviewed run without
+// being put to the operator, even where designs are the operator's to approve:
+// it changes only what the header says became of an open edit. A document the
+// design supports or links to, revised since the design's last approval, does
+// not send the settle back, because it changes no text.
+func TestASettleFromConversationLandsThroughIndependentReviewUnderAHumanSetting(t *testing.T) {
+	t.Parallel()
+
+	repository, _, provider, pipeline, runs := automaticFixture(t)
+	original := provider.Respond
+	replies := []string{
+		linkingDesign("recovery-design", "# Recovery\n\nSee [the base design](base-design.md).\n\n## Decision\n\nA stopped run is retried once.", "drafted", "create", `"kind":"design","directory":"docs/designs",`),
+		fmt.Sprintf("Revised.\n%s\n{\"documents\":[{\"action\":\"revise\",\"id\":\"recovery-design\",\"section\":\"Decision\",\"body\":\"A stopped run is retried twice.\",\"reason\":\"once is too few\",\"outcomes\":[{\"passage\":\"p0.1\",\"outcome\":\"open\",\"names\":\"development-manager\"}]}]}\n```", artifact.WriteFence),
+		fmt.Sprintf("Settled.\n%s\n{\"documents\":[{\"action\":\"settle\",\"id\":\"recovery-design\",\"settle\":[{\"revision\":1,\"passage\":\"p0.1\",\"outcome\":\"declined\",\"names\":\"twice costs too much\"}],\"reason\":\"the owner said so\"}]}\n```", artifact.WriteFence),
+	}
+	provider.Respond = func(request backend.RunRequest) (backend.RunResult, error) {
+		if request.Role == domain.RoleArchitect {
+			reply := replies[0]
+			replies = replies[1:]
+			return backend.RunResult{Backend: domain.BackendClaudeCode, SessionID: "author-session", FinalText: reply}, nil
+		}
+		return original(request)
+	}
+	commitBase := func(revised time.Time) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Join(repository, "docs", "designs"), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(repository, "docs", "designs", "base-design.md"), []byte(linkedDesignFile(revised)), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		publicationGit(t, repository, "add", ".")
+		publicationGit(t, repository, "commit", "-m", "base design")
+	}
+	start := time.Now().UTC().Add(time.Minute).Truncate(time.Second)
+	clock := &documentLinkClock{at: start}
+	commitBase(start.Add(-time.Hour))
+	for turn := range 3 {
+		clock.at = start.Add(time.Duration(turn) * time.Minute)
+		if turn == 2 {
+			pipeline.Config.Approvals.Designs = domain.ApprovalHuman
+			// Revised later than both the design's approval and the settle.
+			commitBase(start.Add(time.Hour))
+		}
+		options, _ := publicationConversation(t, pipeline, provider)
+		options.Clock = clock
+		session, err := chat.Open(options)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := session.Send(context.Background(), "Go on."); err != nil {
+			t.Fatal(err)
+		}
+		if len(session.Writes()) != 0 {
+			t.Fatalf("turn %d: the document waits: %+v", turn, session.Writes())
+		}
+	}
+	var settle runstate.State
+	records := documentRuns(t, runs)
+	for _, record := range records {
+		if record.Document.Candidate.Settle != nil {
+			settle = record
+		}
+	}
+	if len(records) != 3 || settle.Status != runstate.StatusSucceeded || settle.Integration == nil || settle.ReviewSessionID == "" {
+		t.Fatalf("%d document runs, settle run = %+v", len(records), settle)
+	}
+	if at := settle.Document.Candidate.ConfirmedAt(); !at.Equal(clock.at) {
+		t.Fatalf("the settle reads as confirmed at %s, want %s, when it was, rather than at the design's earlier approval", at, clock.at)
+	}
+	landed, err := artifact.ParseDocument([]byte(publicationGit(t, repository, "show", "main:docs/designs/recovery-design.md") + "\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []artifact.SettledEdit{{Revision: 1, Passage: "p0.1", Outcome: artifact.OutcomeDeclined, Names: "twice costs too much"}}; len(landed.OpenEdits) != 0 || !slices.Equal(landed.Settled, want) || landed.RevisionNumber() != 2 {
+		t.Fatalf("landed revision %d with open_edits %+v and settled %+v", landed.RevisionNumber(), landed.OpenEdits, landed.Settled)
+	}
+	if told := settleReview(settle.Document.Candidate); !strings.Contains(told, "It changes no text") || !strings.Contains(told, "the owner said so") {
+		t.Fatalf("the reviewer is not told what a settle is: %q", told)
+	}
+}

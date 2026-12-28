@@ -276,6 +276,11 @@ type Draft struct {
 	// heading covers that it marks agreed; every agreed passage of a new
 	// document is new (passagematch.go).
 	Passages []PassageClaim
+	// Outcomes is what the role says of the new document's agreed passages;
+	// a creation needs none (outcomes.go).
+	Outcomes []PassageOutcome
+	// MadeAt is when the role wrote it, where that is known (Write.MadeAt).
+	MadeAt time.Time
 }
 
 // Amendment is a bounded change to an artifact that already exists. Every field
@@ -317,6 +322,13 @@ type Amendment struct {
 	// (passagematch.go). It is read only where Body is set: a revision that
 	// keeps the text keeps the header's passages as they were.
 	Passages []PassageClaim
+	// Outcomes is what became of each agreed passage the new text changes,
+	// adds or removes, and Settle the outcomes of edits still open that the
+	// revision records beside it (outcomes.go).
+	Outcomes []PassageOutcome
+	Settle   []SettledEdit
+	// MadeAt is when the role wrote it, where that is known (Write.MadeAt).
+	MadeAt time.Time
 }
 
 // Create records a new artifact. Only the role that owns the kind may: see
@@ -385,6 +397,9 @@ func (s Store) prepareCreate(role domain.AgentRole, draft Draft, now time.Time) 
 	// from this first revision (passagematch.go).
 	if created.Passages, err = MatchPassages(created.ID, created.Kind, nil, "", PlacePartOf("\n"+body+"\n", ParentChain(set, created)), draft.Passages, created.RevisionNumber()); err != nil {
 		return Artifact{}, "", err
+	}
+	if err := created.recordEdits(Artifact{}, "", body, draft.Outcomes, draft.MadeAt); err != nil {
+		return Artifact{}, "", fmt.Errorf("artifact %q: %w", created.ID, err)
 	}
 	if err := created.Validate(); err != nil {
 		return Artifact{}, "", err
@@ -491,7 +506,7 @@ func (s Store) prepareAmend(role domain.AgentRole, id string, amendment Amendmen
 	// A revision that only places the document is recorded as the placement it
 	// is, whatever the write called it (placement.go).
 	action := ActionAmended
-	if isPlacement(existing, before, amended, body) {
+	if len(amendment.Outcomes) == 0 && isPlacement(existing, before, amended, body) {
 		action = ActionPlaced
 	}
 	amended.Revisions = append(append([]Revision(nil), existing.Revisions...), Revision{
@@ -507,6 +522,14 @@ func (s Store) prepareAmend(role domain.AgentRole, id string, amendment Amendmen
 	// (passagematch.go). The match was made when the write was checked and is
 	// made again here on the text actually recorded, so a section spliced into
 	// a document that moved meanwhile is refused rather than slipped through.
+	if amendment.Body == nil && len(amendment.Outcomes) > 0 {
+		return Artifact{}, "", fmt.Errorf("artifact %q: outcomes say what became of passages a revision changes, and this one changes no text", id)
+	}
+	if len(amendment.Settle) > 0 {
+		if err := amended.settle(amendment.Settle); err != nil {
+			return Artifact{}, "", fmt.Errorf("artifact %q: %w", id, err)
+		}
+	}
 	if amendment.Body != nil {
 		set, err := s.Load()
 		if err != nil {
@@ -514,6 +537,16 @@ func (s Store) prepareAmend(role domain.AgentRole, id string, amendment Amendmen
 		}
 		if amended.Passages, err = MatchPassages(id, amended.Kind, existing.Passages, before, PlacePartOf(body, ParentChain(set, amended)), amendment.Passages, amended.RevisionNumber()); err != nil {
 			return Artifact{}, "", err
+		}
+		// The text is checked before its passages' outcomes are asked for, so
+		// a role is not asked what became of one it may not write. The outcomes
+		// are asked for after the match, so an entry always names a passage the
+		// harness has matched (outcomes.go).
+		if err := checkBody(amended.Kind, body); err != nil {
+			return Artifact{}, "", fmt.Errorf("amending artifact %q: %w", id, err)
+		}
+		if err := amended.recordEdits(existing, before, body, amendment.Outcomes, amendment.MadeAt); err != nil {
+			return Artifact{}, "", fmt.Errorf("artifact %q: %w", id, err)
 		}
 	}
 	if err := amended.Validate(); err != nil {
@@ -930,8 +963,8 @@ type frontmatter struct {
 	Parent    string   `yaml:"parent,omitempty"`
 	// Passages is kept as read and written back unchanged (passages.go).
 	Passages []PassageEntry `yaml:"passages,omitempty"`
-	// OpenEdits and Settled are kept as read and written back unchanged
-	// (outcomes.go).
+	// OpenEdits and Settled are the edits with no outcome yet and the ones
+	// settled later (outcomes.go).
 	OpenEdits []OpenEdit    `yaml:"open_edits,omitempty"`
 	Settled   []SettledEdit `yaml:"settled,omitempty"`
 	Status    Status        `yaml:"status"`

@@ -393,6 +393,15 @@ var expresses = map[string]expression{
 		asks:     []capability.Capability{capability.ArtifactProductMutate, capability.ArtifactDesignMutate},
 		gap:      "whether the document has ended, is already in the history folder, is the overview, or is still linked from files outside the history folder are conditions on the document and the repository rather than role capabilities",
 	},
+	"artifact.settle": {
+		question: "does the settling role hold the capability the document's kind belongs to?",
+		asks:     []capability.Capability{capability.ArtifactProductMutate, capability.ArtifactDesignMutate},
+	},
+	"artifact.prepare-settle": {
+		question: "does the settling role hold the capability the existing document's kind belongs to?",
+		asks:     []capability.Capability{capability.ArtifactProductMutate, capability.ArtifactDesignMutate},
+		gap:      "whether the document has ended and whether the edit named is still open are conditions on the document rather than role capabilities",
+	},
 	"invariant.authorize": {
 		question: "does the role hold the invariants?",
 		asks:     []capability.Capability{capability.InvariantMutate},

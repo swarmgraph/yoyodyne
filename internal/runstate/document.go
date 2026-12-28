@@ -370,7 +370,7 @@ func (s State) DocumentItemSays() string {
 // first word, which is how an owning role records the item a revision was
 // written for ("yoyodyne-ifd.433.11: ...").
 func DocumentAnswers(document artifact.ConfirmedDocument) string {
-	latest, ok := document.Artifact.LatestRevision()
+	latest, ok := document.WrittenRevision()
 	if !ok {
 		return ""
 	}
@@ -391,7 +391,8 @@ func DocumentAnswers(document artifact.ConfirmedDocument) string {
 // its reason answers nothing.
 func ApprovalAnswers(document artifact.ConfirmedDocument) string {
 	approval, ok := document.Artifact.LatestApproval()
-	if !ok {
+	if !ok || document.Settle != nil {
+		// A settle records no approval, so any it carries is an earlier one.
 		return ""
 	}
 	if latest, ok := document.Artifact.LatestRevision(); ok && !approval.At.After(latest.At) {
@@ -517,9 +518,14 @@ func (d DocumentPublication) Validate() error {
 	case !strings.HasPrefix(d.ConversationID, "chat-") || !strings.HasPrefix(d.WriteID, "document-") || d.Turn < 1 || !domain.Backend(d.AuthorBackend).Valid() || strings.TrimSpace(d.AuthorModel) == "":
 		return errors.New("document publication must name its owning conversation, write, turn, and author provider")
 	}
-	revision, recorded := d.Candidate.Artifact.LatestRevision()
+	revision, recorded := d.Candidate.WrittenRevision()
 	if !recorded || revision.By != d.Owner {
 		return errors.New("document publication names a different role from its last author")
+	}
+	if d.Candidate.Settle != nil {
+		// The document's approval is an earlier revision's, and says nothing
+		// of this one.
+		return nil
 	}
 	// The setting the harness confirmed under decides, as it did at confirmation;
 	// the candidate's own validation has already refused product intent recorded

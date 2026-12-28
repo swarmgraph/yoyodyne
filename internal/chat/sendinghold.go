@@ -81,8 +81,9 @@ func (s *Session) HeldDocuments() []HeldDocument {
 }
 
 // refuseWorkItemReferences refuses a write naming a work item the tracker does
-// not hold, in what it answers or in its hold: a note nobody can write and a
-// hold nothing can lift are both answers that will not change by asking again.
+// not hold, in what it answers, in its outcomes or in its hold: a note nobody
+// can write and a hold nothing can lift are both answers that will not change by
+// asking again. What its outcomes name is outcomeWorkProblems'.
 // A hold needs a tracker to be lifted at all, so a conversation without one
 // refuses it.
 func (s *Session) refuseWorkItemReferences(ctx context.Context, writes []artifact.Write) error {
@@ -93,8 +94,11 @@ func (s *Session) refuseWorkItemReferences(ctx context.Context, writes []artifac
 		if write.Hold != nil {
 			named = append(named, strings.TrimSpace(write.Hold.UntilClosed))
 		}
-		if len(named) == 0 {
+		if len(named) == 0 && !namesWork(write) {
 			continue
+		}
+		if s.options.Tracker == nil && len(named) == 0 {
+			return errors.New("no tracker is configured for this conversation, so a work item an outcome names could not be found there")
 		}
 		if s.options.Tracker == nil {
 			return errors.New("no tracker is configured for this conversation, so nothing could note the document on the items it answers or see its hold lift")
@@ -108,6 +112,7 @@ func (s *Session) refuseWorkItemReferences(ctx context.Context, writes []artifac
 				problems = append(problems, fmt.Errorf("work item %s could not be read: %w", id, err))
 			}
 		}
+		problems = append(problems, s.outcomeWorkProblems(ctx, write)...)
 	}
 	return errors.Join(problems...)
 }
@@ -229,7 +234,7 @@ func (s *Session) checkHeldLinks(ctx context.Context, record *writeRecord, publi
 	until := strings.TrimSpace(write.Hold.UntilClosed)
 	title := writeTitle(record)
 	goesOn := fmt.Sprintf("Document %s (%s) was held until %s closed. %s has closed, so the hold is lifted", record.pending.ID, title, until, until)
-	if write.Action == artifact.WriteRetire {
+	if write.Action == artifact.WriteRetire || write.Action == artifact.WriteSettle {
 		return true, s.carryResults(goesOn + ", and the document goes on as any other document does; it does not need writing again.\n")
 	}
 	commit, ready, err := heldLinksTarget(ctx, publisher, until)
@@ -435,11 +440,11 @@ func (s *Session) refuseWriteCount(writes []artifact.Write, places []revisionPla
 		}
 	}
 	for _, write := range writes {
-		if write.Hold != nil {
-			stored += len(write.Body)
-		} else {
-			stored += 2 * len(write.Body)
+		size := len(write.Body) + artifact.OutcomeBytes(write.Outcomes, write.Settle)
+		if write.Hold == nil {
+			size *= 2
 		}
+		stored += size
 	}
 	if stored > runstate.MaxPendingWriteStoredBytes {
 		return fmt.Errorf("the documents waiting would take %d bytes of the %d bytes one conversation may keep, counting each confirmed document twice. Wait for one to land or be handed back, or withdraw one whose run has not started with \"withdraw\"; \"list\" shows each and where it stands",

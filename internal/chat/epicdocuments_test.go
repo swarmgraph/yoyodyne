@@ -106,10 +106,10 @@ func TestAWriteNamingAMemberOrTheEpicIsRecorded(t *testing.T) {
 func TestAWriteCoveringAMembersCodeIsRecordedNamingThatMember(t *testing.T) {
 	t.Parallel()
 	session, _ := heldSession(t, nil)
+	session.state.Role = domain.RoleArchitect
 	session.options.EpicDocuments = fixedScope{openEpicScope()}
-	write := outsideWrite()
 	covers := []string{"internal/chat"}
-	write.Covers = &covers
+	write := artifact.Write{Action: artifact.WriteCreate, ID: "chat-design", Kind: artifact.KindDesign, Title: "The chat", Directory: "docs/designs", Body: "# The chat", Reason: "says what the chat is", Covers: &covers}
 	told := writeAgain(t, session, write)
 
 	pending := latestRecord(session).pending

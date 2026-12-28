@@ -58,7 +58,7 @@ func TestOnlyARewordingRecordedAsConsistentLeavesTheGoalsApproved(t *testing.T) 
 			store := approvedGoalsDocument(t)
 			body := reworded
 			amended, err := store.Amend(domain.RoleProductManager, "v1-goals", Amendment{
-				Body: &body, Reason: testCase.reason, Intent: testCase.intent,
+				Body: &body, Reason: testCase.reason, Intent: testCase.intent, Outcomes: []PassageOutcome{{Passage: "p0.1", Outcome: OutcomeWordingOnly}},
 			}, moment().Add(2*time.Hour))
 			if err != nil {
 				t.Fatalf("Amend() error = %v", err)
@@ -225,7 +225,7 @@ func TestTheOperatorsApprovalOfARevisionOfAnApprovedDocumentIsRecorded(t *testin
 		{name: "a rewording recorded as consistent with intent", start: approvedGoalsDocument, revise: func(t *testing.T, store Store) {
 			body := strings.Replace(rewordingGoals, "the product manager", "the lead product manager", 1)
 			if _, err := store.Amend(domain.RoleProductManager, "v1-goals", Amendment{
-				Body: &body, Reason: "yoyodyne-ifd.437.11 - the autonomy goal names the Lead Product Manager", Intent: IntentConsistent,
+				Body: &body, Reason: "yoyodyne-ifd.437.11 - the autonomy goal names the Lead Product Manager", Intent: IntentConsistent, Outcomes: []PassageOutcome{{Passage: "p0.1", Outcome: OutcomeWordingOnly}},
 			}, moment().Add(2*time.Hour)); err != nil {
 				t.Fatalf("Amend() error = %v", err)
 			}
@@ -239,7 +239,7 @@ func TestTheOperatorsApprovalOfARevisionOfAnApprovedDocumentIsRecorded(t *testin
 		{name: "a change of fundamental intent", start: approvedGoalsDocument, revise: func(t *testing.T, store Store) {
 			body := strings.Replace(rewordingGoals, "the product manager", "nobody", 1)
 			if _, err := store.Amend(domain.RoleProductManager, "v1-goals", Amendment{
-				Body: &body, Reason: "yoyodyne-ifd.500 - the autonomy goal drops the product manager", Intent: IntentFundamental,
+				Body: &body, Reason: "yoyodyne-ifd.500 - the autonomy goal drops the product manager", Intent: IntentFundamental, Outcomes: []PassageOutcome{{Passage: "p0.1", Outcome: OutcomeWordingOnly}},
 			}, moment().Add(2*time.Hour)); err != nil {
 				t.Fatalf("Amend() error = %v", err)
 			}

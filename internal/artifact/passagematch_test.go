@@ -67,10 +67,11 @@ func TestRewordingAnAgreedPassageUnderItsHeadingKeepsItsIdentity(t *testing.T) {
 		"- A new goal about borrowing ladders from the shed.\n" +
 		"- A neighbour can borrow a tool for two weeks and return it.\n" +
 		"- Every loan is written down with who has the tool.\n"
-	if err := store.CheckWrite(domain.RoleProductManager, Write{Action: WriteRevise, ID: "lending", Body: reworded, Reason: "reworded"}); err != nil {
+	revise := asWordingOnly(t, store, Write{Action: WriteRevise, ID: "lending", Body: reworded, Reason: "reworded"})
+	if err := store.CheckWrite(domain.RoleProductManager, revise); err != nil {
 		t.Fatalf("CheckWrite() = %v", err)
 	}
-	amended, err := store.Amend(domain.RoleProductManager, "lending", Write{Action: WriteRevise, ID: "lending", Body: reworded, Reason: "reworded"}.Amendment(), moment().Add(time.Hour))
+	amended, err := store.Amend(domain.RoleProductManager, "lending", revise.Amendment(), moment().Add(time.Hour))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,6 +126,7 @@ func TestAnUncertainMatchIsRefusedNamingEachPassageAndConfirmedOnceTheRoleSays(t
 	}
 
 	revise.Passages = []PassageClaim{{At: "goals/1", Continues: "p0.1"}, {At: "goals/2", New: true}}
+	revise = asWordingOnly(t, store, revise)
 	if err := store.CheckWrite(domain.RoleProductManager, revise); err != nil {
 		t.Fatalf("CheckWrite() with the role's answer = %v", err)
 	}
@@ -171,7 +173,7 @@ func TestAMarkedPassageIsAgreedAndMatchedThroughRevisions(t *testing.T) {
 	store := identityStore(t)
 	body := identityGoals + "\n## How loans are kept\n\nThe shed key stays with the street's organiser.\n"
 	mark := Write{Action: WriteRevise, ID: "lending", Body: body, Reason: "marks the key rule agreed", Passages: []PassageClaim{{At: "how-loans-are-kept/1", Agreed: true}}}
-	if _, err := store.Amend(domain.RoleProductManager, "lending", mark.Amendment(), moment().Add(time.Hour)); err != nil {
+	if _, err := store.Amend(domain.RoleProductManager, "lending", asWordingOnly(t, store, mark).Amendment(), moment().Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 	got := passagesOf(t, store)
@@ -179,7 +181,7 @@ func TestAMarkedPassageIsAgreedAndMatchedThroughRevisions(t *testing.T) {
 		t.Fatalf("passages = %#v", got)
 	}
 	reworded := identityGoals + "\n## How loans are kept\n\nThe shed key always stays with the street's organiser.\n"
-	if _, err := store.Amend(domain.RoleProductManager, "lending", Write{Action: WriteRevise, ID: "lending", Body: reworded, Reason: "reworded"}.Amendment(), moment().Add(2*time.Hour)); err != nil {
+	if _, err := store.Amend(domain.RoleProductManager, "lending", asWordingOnly(t, store, Write{Action: WriteRevise, ID: "lending", Body: reworded, Reason: "reworded"}).Amendment(), moment().Add(2*time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 	got = passagesOf(t, store)

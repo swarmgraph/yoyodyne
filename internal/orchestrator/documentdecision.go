@@ -186,7 +186,7 @@ func (d DocumentDecider) laterRevision(ctx context.Context, state runstate.State
 		// is its changed line, the latest revision that said something.
 		confirmed, held = standing.Base.Changed, true
 	}
-	written, writtenOK := candidate.Artifact.LatestRevision()
+	written, writtenOK := candidate.WrittenRevision()
 	if !held || !writtenOK {
 		return "", nil
 	}

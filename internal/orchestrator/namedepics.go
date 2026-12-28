@@ -65,7 +65,7 @@ func (d StartDecision) refuseDocument(document runstate.DocumentPublication) *Ou
 	}
 	written := document.Candidate.Artifact
 	decision := d(maystart.DocumentRun(maystart.PublishDocument, document.EpicItems()...).Of(maystart.Document{
-		ID: written.ID, Title: written.Title, WriteID: document.WriteID, ConfirmedAt: written.ConfirmedAt(), Owner: document.Owner, ForPerson: document.ForPerson, ForChildLinks: len(document.ForChildLinks) > 0,
+		ID: written.ID, Title: written.Title, WriteID: document.WriteID, ConfirmedAt: document.Candidate.ConfirmedAt(), Owner: document.Owner, ForPerson: document.ForPerson, ForChildLinks: len(document.ForChildLinks) > 0,
 	}))
 	if decision.MayStart() {
 		return nil

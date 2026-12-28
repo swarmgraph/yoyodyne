@@ -32,7 +32,8 @@ func TestHarnessConfirmsAnswersAsTheConversationWouldConfirm(t *testing.T) {
 		t.Fatal(err)
 	}
 	design := runstate.PendingWrite{ID: "document-7.1", Turn: 7, Action: "revise", Artifact: "intake-design", Body: "# Intake\n\nA sharper text.\n", Reason: "the work item asks for it"}
-	goals := runstate.PendingWrite{ID: "document-4.1", Turn: 4, Action: "revise", Artifact: "v2-goals", Intent: string(artifact.IntentFundamental), Body: "# V2 goals\n\n## Goals\n\n- Ship the other thing.\n", Reason: "yoyodyne-x: the operator changed what v2 is for"}
+	goals := runstate.PendingWrite{ID: "document-4.1", Turn: 4, Action: "revise", Artifact: "v2-goals", Intent: string(artifact.IntentFundamental), Body: "# V2 goals\n\n## Goals\n\n- Ship the other thing.\n", Reason: "yoyodyne-x: the operator changed what v2 is for",
+		Outcomes: []artifact.PassageOutcome{{Passage: "p0.1", Outcome: artifact.OutcomeWordingOnly}}}
 	automatic := artifact.Policy{Brief: domain.ApprovalAutomatic, Goals: domain.ApprovalAutomatic, Designs: domain.ApprovalAutomatic}
 	human := artifact.Policy{Brief: domain.ApprovalAutomatic, Goals: domain.ApprovalAutomatic, Designs: domain.ApprovalHuman}
 

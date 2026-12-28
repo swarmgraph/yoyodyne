@@ -1013,6 +1013,10 @@ type Session struct {
 	// which do not refuse it and are said with the answer to its write
 	// (checkDocument, heldLinksSaid).
 	heldLinks map[string]*documentcheck.Refusal
+	// joinedSettles is, for each document in the block being written, what is
+	// said of settle entries joined between it and a waiting revision
+	// (editsettling.go).
+	joinedSettles map[string]string
 	// concerns is what the product manager has raised instead of proposing, and
 	// whether the operator has answered it. It is kept the same way and for the
 	// same reason: a question nobody answered is a loose end, not silence.
@@ -6435,6 +6439,9 @@ func (s *Session) turnPrompt(message string, picture *PictureAge) string {
 	// Every role is told how many documents contradict another document in
 	// the tree, naming those covering code.
 	prompt.WriteString(s.renderContradictionLine())
+	// A role that owns documents is told which edits of theirs still have no
+	// outcome.
+	prompt.WriteString(s.renderOpenEdits())
 	// The roles that plan work are told the project's work item size range.
 	prompt.WriteString(s.renderWorkItemSizeLine())
 	// A pass an event of a named epic started is given the reports that are its

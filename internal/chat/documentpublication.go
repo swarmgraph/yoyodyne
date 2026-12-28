@@ -405,7 +405,8 @@ const documentWaitingForSlot = "waiting for a document landing"
 //
 // publishes says a run lands what the harness confirms, which needs automatic
 // integration; landsDecided says a run carries what somebody decided, which an
-// approval of hers is, as the operator's is (approvedDocumentRoute).
+// approval of hers is, as the operator's and a role's settling of its own open
+// edits are (approvedDocumentRoute).
 func (s *Session) confirmDocument(record *writeRecord, publishes, landsDecided bool) (bool, error) {
 	preparer, ok := s.options.Documents.(confirmationPreparer)
 	if !ok || record.lapsed {
@@ -429,7 +430,7 @@ func (s *Session) confirmDocument(record *writeRecord, publishes, landsDecided b
 	// A confirmation saved where nothing can land it would hold the document
 	// out of the operator's reach with no run to settle it, so the integration
 	// setting is decided before anything is confirmed.
-	if !publishes && !(landsDecided && candidate.ProductManagerApproved()) {
+	if !publishes && !(landsDecided && (candidate.ProductManagerApproved() || candidate.Settle != nil)) {
 		record.pending.ReturnsHold = nil
 		return false, nil
 	}
@@ -723,8 +724,11 @@ func (s *Session) waitingWrites() int {
 func writeOf(document artifact.ConfirmedDocument) artifact.Write {
 	a := document.Artifact
 	write := artifact.Write{Action: artifact.WriteRevise, ID: a.ID, Title: a.Title, Supports: a.Supports, Body: documentBody(document.Content)}
+	if document.Settle != nil {
+		return artifact.Write{Action: artifact.WriteSettle, ID: a.ID, Settle: document.Settle.Edits, Reason: document.Settle.Revision.Reason}
+	}
 	if last, ok := a.LatestRevision(); ok {
-		write.Reason, write.Intent = last.Reason, last.Intent
+		write.Reason, write.Intent, write.Outcomes = last.Reason, last.Intent, last.Outcomes
 	}
 	if document.From != "" {
 		// A retire carries the id and its reason and nothing of the document.

@@ -553,8 +553,12 @@ type PendingWrite struct {
 	// to the operator has waited on him. It is absent on a record written before
 	// it was kept.
 	WrittenAt time.Time `json:"written_at,omitzero"`
-	// Action is "create", "revise" or "retire", kept as text because this record says what
-	// was waiting rather than deciding what is legal; what is legal is the
+	// MadeAt is when its edits were made, kept only where that is earlier than
+	// WrittenAt: a settle joined to a waiting revision is written later than
+	// that revision's edits (artifact.Write.MadeAt).
+	MadeAt time.Time `json:"made_at,omitzero"`
+	// Action is "create", "revise", "retire" or "settle", kept as text because
+	// this record says what was waiting rather than deciding what is legal; what is legal is the
 	// artifact package's, and it judges this again when the write is carried out.
 	Action   string   `json:"action"`
 	Artifact string   `json:"artifact"`
@@ -616,6 +620,10 @@ type PendingWrite struct {
 	// text; see artifact.Write.Passages. It is kept so a write confirmed later
 	// is matched with the role's answer, as it was when it was checked.
 	Passages []artifact.PassageClaim `json:"passages,omitempty"`
+	// Outcomes and Settle are what the role said became of the passages the
+	// write changes and of edits still open; see artifact.Write.
+	Outcomes []artifact.PassageOutcome `json:"outcomes,omitempty"`
+	Settle   []artifact.SettledEdit    `json:"settle,omitempty"`
 	// Unanswered says the harness recorded this write and has not yet told its
 	// owning role where it stands. Every write is answered by the end of the
 	// role's next turn — confirmed, refused with the reason, or waiting with
@@ -1101,13 +1109,21 @@ const (
 	MaxPendingWriteStoredBytes = 512 << 10
 )
 
+// EditsMadeAt is when the write's edits to agreed passages were made.
+func (w PendingWrite) EditsMadeAt() time.Time {
+	if !w.MadeAt.IsZero() {
+		return w.MadeAt
+	}
+	return w.WrittenAt
+}
+
 // PendingWriteStoredBytes is what the record stores for these documents: each
-// body, and for a document confirmed for publication the confirmed file as
-// well.
+// body and what it says of its passages' outcomes, and for a document confirmed
+// for publication the confirmed file as well.
 func PendingWriteStoredBytes(writes []PendingWrite) int {
 	total := 0
 	for _, write := range writes {
-		total += len(write.Body)
+		total += len(write.Body) + artifact.OutcomeBytes(write.Outcomes, write.Settle)
 		if write.Publication != nil {
 			total += len(write.Publication.Candidate.Content)
 		}
@@ -1436,8 +1452,9 @@ func (c Conversation) Validate() error {
 			problems = append(problems, fmt.Errorf("pending_writes[%d] has no id", i))
 		}
 		// A retire carries no text: the document moves into the history folder
-		// as it stands (artifact.WriteRetire).
-		if strings.TrimSpace(write.Body) == "" && write.Action != "retire" {
+		// as it stands (artifact.WriteRetire). Nor does a settle, which changes
+		// none (artifact.WriteSettle).
+		if strings.TrimSpace(write.Body) == "" && write.Action != "retire" && write.Action != "settle" {
 			problems = append(problems, fmt.Errorf("pending_writes[%d] carries no document", i))
 		}
 		if len(write.Body) > MaxPendingWriteBytes {
