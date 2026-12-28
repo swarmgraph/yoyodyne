@@ -365,7 +365,7 @@ func refusedAskSays(asker domain.AgentRole, ask exchange.Ask, cause error) strin
 		return fmt.Sprintf("the %s asked the operator a question with no report at warning or above to carry it to him, so the question was handed back and the rest of that reply was carried out", RoleTitle(asker))
 	}
 	if ask.AsksOperator() {
-		return fmt.Sprintf("the %s asked the operator a question for no reason on his closed list, so the question was handed back with the rung to use instead (%s) and the rest of that reply was carried out", RoleTitle(asker), ownership.Rung(asker))
+		return fmt.Sprintf("the %s asked the operator a question that gives no reason only a person can act on, so the question was handed back with what to do instead and the rest of that reply was carried out", RoleTitle(asker))
 	}
 	if ask.Role == asker {
 		return fmt.Sprintf("the %s put a question to its own role, which it may not do, so the question was handed back and the rest of that reply was carried out", RoleTitle(asker))

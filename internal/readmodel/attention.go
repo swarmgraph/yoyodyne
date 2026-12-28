@@ -1164,7 +1164,7 @@ func (a Attention) Whose() string {
 	case AttentionLaneHumanBlock:
 		if a.LaneHumanBlock != nil {
 			if !a.Mover.IsOperator() {
-				return a.Mover.Possessive() + " — the entry names the operator for a reason that is not on the closed list, so it is a defect in the program manager's report rather than something waiting on him; the program manager's next report corrects it"
+				return a.Mover.Possessive() + " — the entry gives no reason only a person can act on, so it is a mistake in the program manager's report rather than something waiting on the operator; the program manager's next report corrects it"
 			}
 			return a.Mover.Possessive() + " — only a person can act on this; it stays on the program manager's report, pass after pass, until the act that clears it is recorded on " + a.LaneHumanBlock.Entry.Cites
 		}

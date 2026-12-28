@@ -187,7 +187,7 @@ func TestTheClosedListIsTheSevenReasonsRuled(t *testing.T) {
 		t.Fatalf("OperatorReasons() = %v, want %v", got, want)
 	}
 	for i := range want {
-		if got[i] != want[i] || !got[i].Valid() || got[i].Says() == "a reason that is not on the closed list" {
+		if got[i] != want[i] || !got[i].Valid() || got[i].Says() == OperatorReason("approval").Says() {
 			t.Errorf("reason %d = %q, want %q said in words", i, got[i], want[i])
 		}
 	}

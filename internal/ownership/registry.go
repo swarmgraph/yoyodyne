@@ -794,7 +794,7 @@ func laneHumanBlockRule(r Record) (Answer, bool) {
 	if r.Reason.Valid() {
 		return operator(r.Reason, "take the step the program manager's report names", "the step the entry cites")
 	}
-	return owned(MoverProductManager, "correct the program manager's report, which names the operator for no reason on the list", "report handling")
+	return owned(MoverProductManager, "correct the program manager's report, which names the operator but gives no reason only a person can act on", "report handling")
 }
 
 // documentApprovalRule is a document waiting for the operator's approval. One
