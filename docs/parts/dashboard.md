@@ -4,21 +4,67 @@ kind: part
 title: 'Dashboard: the local web page that shows what the harness is doing and takes the operator''s own decisions'
 covers:
     - internal/dashboard
-checked_at: 2330119373fcd7642a080a9a5f9ad5665c984dbc
+    - internal/machinedash/assets
+checked_at: c845b15c339fa4cc9b011920663bfabbb21cec72
 parent: overview
+passages:
+    - id: p12.1
+      at: rules-that-must-hold/1
+      words: It listens only on a loopback address. A
+      changed: 12
+    - id: p12.2
+      at: rules-that-must-hold/2
+      words: Every request for anything that reads state carries
+      changed: 12
+    - id: p12.3
+      at: rules-that-must-hold/3
+      words: The Host header must name the bound address,
+      changed: 12
+    - id: p12.4
+      at: rules-that-must-hold/4
+      words: Every response, refusals included, carries a content security
+      changed: 12
+    - id: p12.5
+      at: rules-that-must-hold/5
+      words: Every value that reaches HTML goes through Go's
+      changed: 12
+    - id: p12.6
+      at: rules-that-must-hold/6
+      words: Every failure refuses the whole answer. A missing
+      changed: 12
+    - id: p12.7
+      at: rules-that-must-hold/7
+      words: Only GET and HEAD are served, plus POST
+      changed: 12
+    - id: p12.8
+      at: rules-that-must-hold/8
+      words: An act is taken by a person, never
+      changed: 12
+    - id: p12.9
+      at: rules-that-must-hold/9
+      words: A person may decide only where they hold
+      changed: 12
+    - id: p12.10
+      at: rules-that-must-hold/10
+      words: An act arrives as one JSON object of
+      changed: 12
+    - id: p12.11
+      at: rules-that-must-hold/11
+      words: The rules on readiness, the one dashboard's port
+      changed: 12
 status: active
-revision: 11
+revision: 12
 changed:
     action: amended
     by: architect
-    at: 2026-12-27T22:34:17.900607Z
-    reason: 'yoyodyne-kdknb: three documents name this part as their parent but it never linked to them: the document tree as the specification design, and the decisions on saved readings of conversation logs and on what the dashboard keeps of run records. This adds the design to the designs line and one new line for the two decisions. Every other line of the section is unchanged.'
+    at: 2026-12-28T18:30:49.326309Z
+    reason: 'yoyodyne-8a8zs.6: the dashboard styles part landed on December 28, 2026 naming this part as its parent, and this part did not link to it. This adds the link and says a change to a page file is held to that document. It also adds the page files of the page across factories (internal/machinedash/assets) to the code this part lists, because a part under another may list only code its parent lists and the styles part has to list them. Other lines in the section are shorter, with the same meaning, to stay under the size limit.'
 approved:
     policy: approvals.designs
-    revision: 11
+    revision: 12
     by: harness
-    at: 2026-12-27T22:34:17.900607Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7393, for document-7393.1 under the automatic approval policy
+    at: 2026-12-28T18:30:49.326309Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7540, for document-7540.1 under the automatic approval policy
 ---
 # Dashboard
 
@@ -57,15 +103,15 @@ The rules on readiness, the one dashboard's port and its secret, and the person 
 
 ## What it connects to
 
-- **The part under this one.** [Dashboard tokens, readiness, and serving the one dashboard](dashboard-tokens-and-the-one-dashboard.md) says where the dashboard's tokens are kept, how the supervisor confirms a new dashboard is ready before stopping the old one, and how it serves the one dashboard.
-- **The designs under this part.** [The dashboard design](../designs/dashboard-design.md) is the design the dashboard is built from: one read model that every surface shows, a local page that shows it and takes only the operator's own decisions, the page's sections and their order, the Blocked list in groups, and how the page's layout is checked in a real browser and who runs those checks. [The work item references design](../designs/work-item-references.md) says how a work item named in a role's text is kept, found, and shown with its title on the page and the other surfaces. [The one dashboard design](../designs/one-dashboard.md) says how one process of the director's serves every factory on the machine at one address and passes each factory's pages and acts to that factory's own dashboard. [The document tree as the specification design](../designs/document-tree-as-the-specification.md) says how an owner works from the document tree on a document's page: the agreed passages, discussing and editing one, what it depends on and what a change to it affects, and its outcomes and verification.
+- **The parts under this one.** [Dashboard tokens, readiness, and serving the one dashboard](dashboard-tokens-and-the-one-dashboard.md) says where the dashboard's tokens are kept, how the supervisor confirms a new dashboard is ready before stopping the old one, and how it serves the one dashboard. [Dashboard styles](dashboard-styles.md) holds the rules, colours, sizes, state words and parts every page is built from; a change to a page file is held to it. This part names the one dashboard's own page files, `internal/machinedash/assets`, only because the styles are for them too, and describes nothing else of them.
+- **The designs under this part.** [The dashboard design](../designs/dashboard-design.md) is the design the dashboard is built from: one read model that every surface shows, a local page that takes only the operator's own decisions, the page's sections and their order, the Blocked list in groups, and how the page's layout is checked in a real browser and who runs those checks. [The work item references design](../designs/work-item-references.md) says how a work item named in a role's text is kept, found, and shown with its title. [The one dashboard design](../designs/one-dashboard.md) says how one process of the director's serves every factory on the machine at one address and passes each factory's pages and acts to that factory's own dashboard. [The document tree as the specification design](../designs/document-tree-as-the-specification.md) says how an owner works from the document tree on a document's page: the agreed passages, discussing and editing one, what it depends on and what a change to it affects, and its outcomes and verification.
 - **The decisions under this part.** [Saved readings of conversation logs are limited by age and size](../decisions/kept-log-readings-are-bounded.md) in every process. [What the dashboard keeps of run records and logs](../decisions/kept-run-records-are-bounded-by-work-in-flight.md) is limited by the runs still in progress, not by age or size.
 - **The guides under this part.** [Running the dashboard](../guides/running-the-dashboard.md): starting it, its token, and each JSON answer it serves. [Reading the dashboard page](../guides/reading-the-dashboard-page.md): the main page's sections. [Reading a document's page](../guides/reading-a-document-page.md): one document's page.
-- **The read model.** The server is handed the read model through a small interface with one method per reading, which is what lets tests drive the security rules without a state directory. The dashboard never reads the tracker itself.
-- **The page design.** The main page's sections and their order, how lists fold and how many rows they show, its labels, and its one way of writing a time and a duration are set by [the dashboard design's section on the main page](../designs/dashboard-design.md#the-main-page). The server files this description covers change only where one of those rules adds or moves an answer the page asks for.
-- **The Blocked list.** Its groups, their order and their counts are worked out once, in the read model's code for blocked groups, as [the dashboard design's section on the Blocked list in groups](../designs/dashboard-design.md#the-blocked-list-in-groups) sets them; neither the server nor the page's script groups or counts an entry. Reports not yet handled come apart, in `report_groups`, and the page draws them in their own section.
+- **The read model.** The server is handed it through a small interface with one method per reading, so tests drive the security rules without a state directory. The dashboard never reads the tracker itself.
+- **The page design.** [The dashboard design](../designs/dashboard-design.md#the-main-page) sets the main page's sections and their order. The server files change only where one of its rules adds or moves an answer the page asks for.
+- **The Blocked list.** The read model works out its groups, order and counts once, as [the dashboard design](../designs/dashboard-design.md#the-blocked-list-in-groups) sets them; neither the server nor the page's script does. Reports not yet handled come apart, in `report_groups`.
 - **The configuration.** It reads the bind address, the allowed hosts, whether to hide the owner summary, where the shared token is stored, whom it serves, and each person's own token and grants under the operators settings.
-- **The command line.** The process that starts the dashboard re-reads who it accepts every ten seconds (the people with their own tokens, the stored shared token, the allowed hosts, and the operators a forwarded name may resolve to) and replaces each set whole, so a change takes effect from the next request. The address and port are fixed for the dashboard's life. That process also supplies what carries out the acts; a dashboard started with nothing to carry them out reads only, and says so. `yoyo dashboard address --json` answers the one dashboard's port, its secret, the build and when it started, or that it is not serving the one dashboard and why; it is refused to every process the harness launched for a role.
+- **The command line.** The process that starts the dashboard re-reads who it accepts every ten seconds (the people with their own tokens, the stored shared token, the allowed hosts, and the operators a forwarded name may resolve to) and replaces each set whole, so a change takes effect from the next request. The address and port are fixed for the dashboard's life. That process also supplies what carries out the acts; a dashboard started without it reads only, and says so. `yoyo dashboard address --json` answers the one dashboard's port, its secret, the build and when it started, or that it is not serving the one dashboard and why; it is refused to every process the harness launched for a role.
 
 ## Where its code is
 
