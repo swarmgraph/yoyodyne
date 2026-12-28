@@ -80,18 +80,18 @@ passages:
       words: What a change is held to. A new
       changed: 0
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-28T18:12:34.491488Z
-    reason: 'yoyodyne-8a8zs.6: the operator asked on December 28, 2026 for the dashboard''s style guide to be a document in the tree that every new or changed page element follows. This states its 17 rules and settles the six type sizes, the six gaps, the state words with their colours and the left edges. It lists no code yet: the harness hands a run only the closest part description for a file, so covering the page files now would push out the dashboard part and its rules on tokens and access.'
+    at: 2026-12-28T19:01:40.355295Z
+    reason: 'Changes the largest of the six type sizes from 28 to 30 pixels. The document page''s design asks for a title at least 1.6 times the size of the text, and a browser test checks it; 28 over 18 is only 1.56, so the item that builds the sizes (yoyodyne-8a8zs.8) would have failed that test. 30 is 1.67 times, and is nearer to the title''s present size of about 32 pixels. Rejected: lowering the design''s figure to 1.5, which would weaken an agreed reading rule to suit a size chosen without checking it.'
 approved:
     policy: approvals.designs
-    revision: 0
+    revision: 1
     by: harness
-    at: 2026-12-28T18:12:34.491488Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7536, for document-7536.1 under the automatic approval policy
+    at: 2026-12-28T19:01:40.355295Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7545, for document-7545.1 under the automatic approval policy
 ---
 # Dashboard styles
 
@@ -132,9 +132,11 @@ Each is written in rem, so it follows the size the reader chose. The name says i
 | `--size-16` | ordinary text, card titles, the document's text on a narrow window | 0.95, 0.98 and 1rem |
 | `--size-18` | section headings, the document's text on a wide window, its third headings | 1.05, 1.1 and 1.125rem; 1.15em |
 | `--size-22` | the page's name, a document's second headings | 1.35rem; 1.4em |
-| `--size-28` | large figures, a document's title | 1.8rem; 1.8em |
+| `--size-30` | large figures, a document's title | 1.8rem; 1.8em |
 
 Each present size goes to the nearest, with two exceptions. 1.05rem goes up, so that a section's heading stays larger than a card's title. The lines about a document go down, so that they stay smaller than its text. Code inside a sentence takes the size of the text around it.
+
+The largest is 30 and not 28 because a document's title has to be at least 1.6 times the size of its text, which [the document page's design](../designs/document-tree-as-the-specification.md#7-the-document-page) asks for and a browser test checks. Over text of 18 pixels, 28 would be 1.56 times.
 
 ### The six gaps
 
