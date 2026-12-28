@@ -630,8 +630,10 @@ It moves nothing while any run, conversation turn, or recurring pass is in
 flight, and says in one sentence which ones and in which product — a run a live
 process holds, a turn a live process is taking, the watch session and the passes
 it has claimed, the supervisor, the Slack sink. It also moves nothing while the supervisor's
-own move of the state is under way — `moving.json` in the earlier home, or
-another process carrying out a move — and says so. A run a redeploy preserved, or
+own move of the state is under way — `moving.json` in the earlier home saying
+so, or another process carrying out a move — and says which. A `moving.json` from
+an attempt that has ended stops nothing; one that cannot be read stops the
+migration, with the reason. A run a redeploy preserved, or
 one stopped for a restart when its process was asked to stop, has no process
 behind it, is not in flight, and moves with everything else. So let the runs
 finish, or stop the product with `yoyo stop`, knowing that stopping the watch
@@ -670,7 +672,8 @@ standard error; what it could not move is marked `NOT MOVED`. If it fails a
 fourth time, every step already done is taken back, latest first, each as a
 rename: worktrees go back to their old paths and are repaired there, and each
 rewritten run record gains a second note restoring its old path. Then
-`home-move.json` and `moving.json` are removed, the state is where it was, the
+`home-move.json` is removed, `moving.json` is left as it is, because it keeps
+the supervisor's earlier attempts to move, the state is where it was, the
 command exits 1, and one warning report goes to the development manager naming
 the step, its error, and both homes. If taking the move back fails too,
 `home-move.json` stays, so nothing starts in either home; one critical report

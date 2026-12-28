@@ -41,14 +41,15 @@ import (
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/home"
 	"github.com/mason-bryant/yoyodyne/internal/recordjson"
 )
 
 // MovingFileName is the record's name at the top of the home.
-const MovingFileName = "moving.json"
+const MovingFileName = home.MovingFileName
 
 // movingLockFileName is the lock Write holds while it reads and writes.
-const movingLockFileName = "moving.lock"
+const movingLockFileName = home.MovingLockFileName
 
 // MovingReason is the reason a pull records for ready work it did not start
 // because the state is being moved, from the closed list the forward progress

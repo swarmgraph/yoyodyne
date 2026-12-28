@@ -37,8 +37,8 @@ func TestACommandThatWritesStateIsRefusedWhileTheStateIsBeingMoved(t *testing.T)
 		t.Fatalf("pause during the move exited %d, stdout %q, stderr %q; want it refused", code, stdout.String(), stderr.String())
 	}
 	said := stderr.String()
-	if !strings.Contains(said, "being moved to the new home") || !strings.Contains(said, "try again after the move") {
-		t.Fatalf("stderr = %q; want it to say the state is being moved and to try again after", said)
+	if strings.Count(said, "being moved to the new home") != 1 || !strings.Contains(said, "process 4242") || !strings.Contains(said, "try again after the move") {
+		t.Fatalf("stderr = %q; want it to say once that the state is being moved, who began the move, and to try again after", said)
 	}
 	if _, err := os.Stat(filepath.Join(home, "operator-hold.json")); !os.IsNotExist(err) {
 		t.Fatalf("the operator's pause was written during the move: %v", err)

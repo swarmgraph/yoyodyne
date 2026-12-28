@@ -74,6 +74,10 @@ const (
 	// the reason, because it is the one case where saying it again is the only
 	// thing left to do.
 	conversationUnqueued = "The Lead Product Manager is in the middle of another turn, and your message could not be queued to follow it, so nothing was said to the Lead Product Manager: %v. Say it again once that turn ends, or carry on at `yoyo chat`."
+	// conversationMovingUnqueued is said in its place while the state is being
+	// moved to the new home. `yoyo chat` is not offered, because it refuses a
+	// message during the move too.
+	conversationMovingUnqueued = "The harness's state is being moved to the new home, and your message could not be kept until the move ends, so nothing was said to the Lead Product Manager: %v. Send it again after the move."
 )
 
 // Moving is the record of the move to the new home, which the sink reads and
@@ -193,7 +197,11 @@ func (s *steering) send(ctx context.Context, message inboundMessage, said string
 	ahead := len(queue.Waiting) - 1
 	s.queueMu.Unlock()
 	if err != nil {
-		s.answerOnce(ctx, message, fmt.Sprintf(conversationUnqueued, err), "why it could not be queued")
+		unqueued := conversationUnqueued
+		if moving {
+			unqueued = conversationMovingUnqueued
+		}
+		s.answerOnce(ctx, message, fmt.Sprintf(unqueued, err), "why it could not be queued")
 		s.markIn(ctx, s.sink.conversationOf(message), message.ts, notify.ReceiptRefused)
 		return
 	}

@@ -126,7 +126,7 @@ func refuseWhileMoving(args []string, moving movingRecords, stderr io.Writer) bo
 		fmt.Fprintf(stderr, "yoyo %s was not run: whether the harness's state is being moved to the new home could not be read, so nothing was changed; try again in a few minutes: %v\n", args[0], err)
 		return true
 	case underway:
-		fmt.Fprintf(stderr, "yoyo %s was not run: the harness's state is being moved to the new home, so nothing was changed; try again after the move. (%s)\n", args[0], record.Says())
+		fmt.Fprintf(stderr, "yoyo %s was not run: %s; nothing was changed, so try again after the move\n", args[0], record.Says())
 		return true
 	}
 	return false

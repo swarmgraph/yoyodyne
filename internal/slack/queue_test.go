@@ -428,3 +428,28 @@ func TestAMessageSentWhileTheStateIsBeingMovedIsAnsweredAfterTheMove(t *testing.
 		t.Fatalf("post = %#v, want the answer in the same thread", answer)
 	}
 }
+
+// A message that cannot be kept while the state is being moved is refused
+// naming the move, not another turn, with the reason and when to send it again.
+func TestAMessageThatCannotBeQueuedDuringTheMoveIsToldSo(t *testing.T) {
+	t.Parallel()
+
+	talker := &turnHeldConversation{}
+	sink, posts := newConversingSink(t, talker)
+	sink.steering.moving = &slackMoving{underway: true}
+	// A queue this build cannot read cannot be added to.
+	if err := sink.store.write(sink.store.queuePath(), "slack message queue", Queue{SchemaVersion: QueueSchemaVersion + 1}); err != nil {
+		t.Fatal(err)
+	}
+	say(sink, topLevel(testOperator, "<@"+testApp+"> what should we build next?", "1750000001.000100"))
+
+	told := onlyPost(t, posts)
+	for _, want := range []string{"being moved to the new home", "could not be kept", "is not supported", "Send it again after the move"} {
+		if !strings.Contains(told.Text, want) {
+			t.Errorf("post = %q, want it to say %q", told.Text, want)
+		}
+	}
+	if strings.Contains(told.Text, "another turn") || talker.attempts() != 0 {
+		t.Fatalf("post = %q after %d offers; want no turn named and nothing offered during the move", told.Text, talker.attempts())
+	}
+}
