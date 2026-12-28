@@ -146,7 +146,7 @@ func TestReadyWorkStartsIntoSlotsNoRunIsWorkingIn(t *testing.T) {
 // still on its way to reserving, whose item's latest run is an earlier one,
 // keeps its slot, and so does one whose goroutine has handed back an ending
 // with no wait recorded, or a probe the brake made, which the session settles
-// at its next wait before the slot is given to anything else.
+// at its next look or wait before the slot is given to anything else.
 func TestIdleStartsLeavesOutOnlyStartsThatAreNotWorking(t *testing.T) {
 	t.Parallel()
 

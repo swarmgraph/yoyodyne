@@ -45,7 +45,7 @@ type ScheduleRunHistory interface {
 //
 // Any other ending handed back stays counted, and so does a start the brake
 // made under its hold (Started.Probe), whatever its run recorded: the session
-// settles it at its next wait, which is at most a poll away, and settling such
+// settles it at the top of its next look or in a wait before that, and settling such
 // an ending before the next start is what the brake and the failure count are
 // read from. The rest of this is for a run's process that is still going after
 // its run stopped working, which nothing collects until it returns. Such a
