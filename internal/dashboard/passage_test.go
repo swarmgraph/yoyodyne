@@ -16,6 +16,8 @@ import (
 	"testing"
 
 	"github.com/mason-bryant/yoyodyne/internal/artifact"
+	"github.com/mason-bryant/yoyodyne/internal/config"
+	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 )
 
@@ -50,6 +52,42 @@ func TestAQuestionAndAnEditAboutAPassageGoToTheLeadProductManager(t *testing.T) 
 		"Their edit: Every branch opens with a button.", "The change, in words: it takes out", "What they mean by it: Buttons are what people look for."} {
 		if !strings.Contains(actor.asked[1], want) {
 			t.Fatalf("the edit carries no %q:\n%s", want, actor.asked[1])
+		}
+	}
+}
+
+// An ask for news of an open edit goes to the role the document records as
+// moving it next, with a question the server writes; one for an edit no longer
+// open, and one that carries anything more, is refused with nothing sent.
+func TestAnAskForNewsOfAnOpenEditGoesToTheRoleThatMovesItNext(t *testing.T) {
+	t.Parallel()
+	w := serve(t, stubReader{standing: standingWith("title"), documents: readmodel.DesignDocuments{Tree: []readmodel.TreeDocument{{ID: "documents-pass",
+		OpenEdits: []readmodel.OpenPassageEdit{{OpenEdit: artifact.OpenEdit{Revision: 15, Passage: "p12.3", Next: domain.RoleArchitect}, Moves: "architect"}}}}}})
+	actor := &recordingActor{}
+	w.server.SetActor(actor)
+	if err := w.server.BindPerson(ownerToken, Person{Name: "mason", Grants: []config.Grant{config.GrantOwnIntent}}); err != nil {
+		t.Fatal(err)
+	}
+	news := func(more string) string {
+		return `{"passage":{"document":"documents-pass","title":"One pass","revision":"16","address":"17-the-tree-page/1","identity":"p12.3","heading":"17. The tree page","text":"Every branch opens with a caret.",` + more + `}}`
+	}
+	for more, want := range map[string]int{`"news_of":14`: http.StatusConflict, `"news_of":15,"draft":"mine"`: http.StatusBadRequest} {
+		if response, said := w.act(askPath, news(more), bearer(ownerToken)); response.StatusCode != want {
+			t.Fatalf("%s: %d %s, want %d", more, response.StatusCode, said, want)
+		}
+	}
+	actor.nothingDone(t)
+	if response, said := w.act(askPath, news(`"news_of":15`), bearer(ownerToken)); response.StatusCode != http.StatusOK {
+		t.Fatalf("ask: %d %s", response.StatusCode, said)
+	}
+	actor.mu.Lock()
+	defer actor.mu.Unlock()
+	if len(actor.asked) != 1 || actor.sentTo[0] != domain.RoleArchitect {
+		t.Fatalf("asked %q of %q", actor.asked, actor.sentTo)
+	}
+	for _, want := range []string{"documents-pass (\"One pass\"), revision 16", "17-the-tree-page/1", "p12.3", "the news of the edit revision 15 made", "names the architect"} {
+		if !strings.Contains(actor.asked[0], want) {
+			t.Fatalf("the ask carries no %q:\n%s", want, actor.asked[0])
 		}
 	}
 }

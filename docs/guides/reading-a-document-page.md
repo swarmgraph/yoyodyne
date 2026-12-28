@@ -84,7 +84,10 @@ parent, and the documents under one parent are in alphabetical order of their
 titles, ignoring case. Each document with others under it says, with its
 branch open or closed, how many are directly under it, such as "24 documents
 directly under it", in the words the Design Documents page uses, and each says
-how much is unsettled at it and below. Above the tree is a search over the title and
+how much is unsettled at it and below. A document with an edit to an agreed
+passage that has no outcome yet says how many, which role moves each next, and
+how long it has been open; the line above the text of what is unsettled says
+the same for the document you are reading. Above the tree is a search over the title and
 text of every document in the tree, made by the dashboard at
 `/api/document-search` and quoting what it found.
 
@@ -113,9 +116,10 @@ Agreed from that list. Where the document's header records them, the answer
 also carries `outcomes`, what became of each edit its latest revision made to
 an agreed passage, `open_edits`, the edits with no outcome yet, and `settled`,
 the outcomes recorded later. The harness writes these when the role that owns
-the document [says what became of each edit](documents/writing-a-document.md);
-the page does not show them yet. Coming back returns you to
-the passage last read.
+the document [says what became of each edit](documents/writing-a-document.md),
+and the page shows them for [one passage at a
+time](#what-became-of-a-passages-edits). Coming back returns you to the passage
+last read.
 
 Once a document's owner has revised its text, each agreed passage has an
 identity, such as `p12.3`, which the harness keeps in the header and which the
@@ -134,10 +138,11 @@ Three buttons above the text open [Changes since you last
 looked](#changes-since-you-last-looked), [Conflicts](#conflicts) and [What
 waits on you](#what-waits-on-you). All three are read from your records, as are
 [asking about a passage and editing it](#asking-about-a-passage-and-editing-it),
-[what a passage connects to](#what-a-passage-connects-to) and [what a change to
-it would affect](#what-a-change-to-a-passage-would-affect). The rest of [the
-panels beside a selected passage](#the-panels-beside-a-selected-passage) is still
-drawn from invented examples.
+[what a passage connects to](#what-a-passage-connects-to), [what a change to it
+would affect](#what-a-change-to-a-passage-would-affect) and [what became of its
+edits](#what-became-of-a-passages-edits). The rest of [the panels beside a
+selected passage](#the-panels-beside-a-selected-passage) is still drawn from
+invented examples.
 
 ## Asking about a passage and editing it
 
@@ -336,11 +341,8 @@ by the sidebar's button, or by Escape, which puts you back on the passage:
   makes it yours and what answering unblocks, with **Answer: go ahead** and
   **Talk it through first**; who decides the rest; and what would follow once
   it is built.
-- **What became of its edits**: each edit made to the passage with its one
-  outcome in words: satisfied, with evidence; covered by existing work; new
-  work; superseded; declined, with a reason; or wording only. An edit with no
-  outcome yet says it is open and who moves it next, with **Ask for news of
-  this edit**.
+- **What became of its edits**: each edit made to the passage and [what became
+  of it](#what-became-of-a-passages-edits), from your records.
 - **Its delivery**: the epics, open work, landed changes and checks that carry
   the passage out. Each epic names the revision of the passage that justified
   it, and **Back to the passage and revision that justified it** returns you to
@@ -353,10 +355,39 @@ by the sidebar's button, or by Escape, which puts you back on the passage:
   say what they are and are never called verified. A skipped check offers
   **Ask for this check to run again**.
 
-All but the list of what a change would affect is drawn from invented examples
-headed *Example, not from your records*. An answer, a request for news, and a request for a check are kept in
-this browser only, and each panel says so where you take it; following an epic
-back sends nothing either.
+The delivery and verification panels, and all of the impact panel but the list of
+what a change would affect, are drawn from invented examples headed *Example, not
+from your records*. An answer and a request for a check are kept in this browser
+only, and each panel says so where you take it; following an epic back sends
+nothing either.
+
+## What became of a passage's edits
+
+**What became of its edits** lists each edit made to an agreed passage, newest
+first, with the revision, when it was made, who wrote it and why, and the words
+before and after. It is read from the document's history in Git, at
+`/api/documents/<id>/outcomes?passage=<identity or address>` with the token,
+each time you open it. Each edit has one outcome in words:
+
+- **Satisfied, with evidence**: the product already did it. The evidence is
+  shown as the role wrote it, and nothing has checked it.
+- **Covered by existing work** or **New work**: the work item, which opens under
+  the entry.
+- **Superseded**: the passage or revision that replaced it.
+- **Declined, with a reason**, or **Wording only**, where the meaning is
+  unchanged and no work was made.
+- **Open, with no outcome yet**: the role that moves it next, and how long it
+  has been open. The button that asks that role for news of the edit sends a
+  question to its conversation with the document, the revision and the passage.
+  It decides nothing, and the panel says which command reads the answer. Where
+  that role has no conversation here, the Lead Product Manager is asked instead
+  and the panel says why. Asking needs the grant to own intent.
+
+An edit made before outcomes were kept says so, and one made since with nothing
+recorded says that; neither is counted as open. An edit that was open and has
+an outcome now names the revision that recorded it. Only the document's latest
+100 commits are read, and the panel says how many older ones were not. A passage
+that is not agreed has no recorded outcomes, and the panel says so.
 
 ## Changes since you last looked
 
@@ -368,6 +399,10 @@ each passage it reworded, added or removed, with the words before and after.
 **Open the passage** closes the list and selects that passage where it stands
 now, even if it has moved or been reworded since. A passage no longer in the
 document says so and opens nothing.
+
+Above the changes is each edit to an agreed passage with no outcome yet, seen or
+not, with the role that moves it next, how long it has been open, and a button
+that opens its passage.
 
 **Mark these as seen** keeps the time and the latest change in this browser, for
 this document only. From then on the list shows what landed after that change,

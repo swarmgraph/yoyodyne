@@ -212,7 +212,8 @@ main[data-state="ready"] .state-ready {
 .note[role="alert"],
 .note-problem,
 .waiting-area[data-state="error"] > #waiting-says,
-#changes[data-state="error"] > #changes-since {
+#changes[data-state="error"] > #changes-since,
+#outcome[data-state="error"] > #outcome-count {
   color: var(--attention);
   font-weight: 600;
 }
@@ -2205,7 +2206,8 @@ span.tree-caret {
   line-height: inherit;
 }
 
-.reader-tree-list .tree-problem {
+.reader-tree-list .tree-problem,
+.reader-tree-list .tree-open {
   margin-left: 1.5rem;
 }
 
@@ -2221,6 +2223,7 @@ span.tree-caret {
 }
 
 .tree-problem,
+.tree-open,
 .reading-problems li {
   color: var(--attention);
   font-size: 0.9rem;
@@ -2478,7 +2481,7 @@ span.tree-caret {
 }
 
 /* The list of what waits on the owner, the thread beside a passage, the
-   editor in place, Changes and Conflicts, drawn from real records: a solid rule round each, so none
+   editor in place, what became of a passage's edits, Changes and Conflicts, drawn from real records: a solid rule round each, so none
    is taken for an example. */
 .waiting-area,
 .record-area,

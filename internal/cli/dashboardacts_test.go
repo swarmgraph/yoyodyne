@@ -373,6 +373,41 @@ func TestAnEditFromTheDocumentPageReachesTheLeadProductManagersMainConversation(
 	}
 }
 
+// An ask for news of an open edit goes to the conversation of the role that
+// moves it next, and to the Lead Product Manager's, with the reason, where
+// that role has none here.
+func TestAnAskForNewsReachesTheRoleThatMovesTheEditNext(t *testing.T) {
+	t.Parallel()
+	actor := newDashboardActor(context.Background(), writeConfig(t, validConfig), io.Discard)
+	asked := make(chan string, 1)
+	actor.converse = func(_ context.Context, role domain.AgentRole, request conversationRequest, _ io.Reader, _, _ io.Writer) int {
+		asked <- string(role) + "|" + request.agentName + "|" + request.message
+		return 0
+	}
+	ask := readmodel.PassageAsk{Document: "documents-pass", Title: "One pass", Revision: "16", Address: "17-the-tree-page/1", Identity: "p12.3",
+		Heading: "17. The tree page", Text: "Every branch opens with a caret.", Question: "What is the news?", To: domain.RoleDeveloper}
+	for _, each := range []struct {
+		to         domain.AgentRole
+		sent, said string
+	}{
+		{domain.RoleDeveloper, "developer|developer|", "`yoyo agent chat developer`"},
+		{domain.RoleArchitect, "product-manager||", "the architect that moves the edit next cannot be reached in a conversation here, so the Lead Product Manager was asked instead"},
+	} {
+		ask.Asker, ask.To = "", each.to
+		said, err := actor.AskAboutPassage(context.Background(), ask)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ask.Asker = "The operator"
+		if got := waitFor(t, asked); got != each.sent+readmodel.PassageMessage(ask) {
+			t.Fatalf("sent %q", got)
+		}
+		if !strings.Contains(said, each.said) {
+			t.Fatalf("AskAboutPassage() said %q", said)
+		}
+	}
+}
+
 func waitFor(t *testing.T, asked chan string) string {
 	t.Helper()
 	select {

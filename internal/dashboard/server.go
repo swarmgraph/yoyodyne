@@ -60,8 +60,10 @@
 // is what the page for one document shows, and a search of every document's
 // title and text at /api/document-search, which that page's search asks, and what changed
 // in one document at /api/document-changes, which that page's Changes view
-// asks, and what a change to one passage would affect at
-// /api/documents/<id>/impact, which that page's editor and impact panel ask.
+// asks, what a change to one passage would affect at
+// /api/documents/<id>/impact, which that page's editor and impact panel ask,
+// and what became of each edit to one passage at
+// /api/documents/<id>/outcomes, which that page's outcome panel asks.
 // The page never reads the tracker; the card and the backlog are
 // the read model's projections of it, served here like the rest.
 //
@@ -738,6 +740,8 @@ func (s *Server) route(writer http.ResponseWriter, request *http.Request, presen
 			s.serveSnapshot(writer, request, s.accomplishment)
 		case request.URL.Path == "/api/documents":
 			s.serveSnapshot(writer, request, s.documents)
+		case strings.HasPrefix(request.URL.Path, "/api/documents/") && strings.HasSuffix(request.URL.Path, documentOutcomesSuffix):
+			s.serveDocumentOutcomes(writer, request)
 		case strings.HasPrefix(request.URL.Path, "/api/documents/"):
 			s.serveDocument(writer, request)
 		case request.URL.Path == documentSearchPath:
@@ -1019,6 +1023,43 @@ func (s *Server) serveDocumentChanges(writer http.ResponseWriter, request *http.
 		return
 	}
 	s.serveReading(writer, request, func(context.Context) (any, error) { return changes, err })
+}
+
+// documentOutcomesSuffix is where the page for one document reads what became
+// of each edit to a passage, after the document's own address, as
+// ?passage=<identity or address>. No document's id holds a slash, so none can
+// be taken for it.
+const documentOutcomesSuffix = "/outcomes"
+
+// serveDocumentOutcomes is what became of each edit to one passage up to the
+// commit of the latest documents reading (readmodel.ReadPassageOutcomes).
+func (s *Server) serveDocumentOutcomes(writer http.ResponseWriter, request *http.Request) {
+	id := strings.TrimSuffix(strings.TrimPrefix(request.URL.Path, "/api/documents/"), documentOutcomesSuffix)
+	passage := request.URL.Query().Get("passage")
+	if !readmodel.ValidDocumentID(id) {
+		refuse(writer, request, http.StatusNotFound, "nothing is served at that path")
+		return
+	}
+	if !readmodel.ValidPassageIdentity(passage) && !readmodel.ValidPassageAddress(passage) {
+		refuse(writer, request, http.StatusBadRequest, "what became of a passage's edits is read for one passage, by its identity or its address")
+		return
+	}
+	latest, err := s.documents.latest(request.Context())
+	if err != nil {
+		refuseReading(writer, request, err)
+		return
+	}
+	reading, _ := latest.(readmodel.DesignDocuments)
+	outcomes, err := readmodel.ReadPassageOutcomes(request.Context(), reading, id, passage, s.reader.DocumentLandings, s.reader.DocumentText)
+	switch {
+	case errors.Is(err, readmodel.ErrNoSuchDocument):
+		refuse(writer, request, http.StatusNotFound, "nothing is served at that path")
+		return
+	case errors.Is(err, readmodel.ErrNoSuchPassage):
+		refuse(writer, request, http.StatusNotFound, "the document as last read holds no such passage")
+		return
+	}
+	s.serveReading(writer, request, func(context.Context) (any, error) { return outcomes, err })
 }
 
 // passageThreadPath is where the page for one document reads the thread
