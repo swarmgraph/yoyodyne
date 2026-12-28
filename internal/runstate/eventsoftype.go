@@ -31,6 +31,7 @@ package runstate
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -97,6 +98,14 @@ func eventsOfType(path, streamID string, types []execution.EventType) ([]executi
 // the cursor, returning where it stopped and how many bytes the lines of the
 // events it returns took in the log; see scanLogFrom for wholeLinesOnly.
 func scanEventsOfType(file io.Reader, at logCursor, wholeLinesOnly bool, streamID string, types []execution.EventType) ([]execution.Event, []SkippedLine, logCursor, int64, error) {
+	return scanShortenedEvents(file, at, wholeLinesOnly, streamID, types, nil)
+}
+
+// scanShortenedEvents is scanEventsOfType with each event's payload replaced by
+// what shorten makes of it as the event is read (shortenedevents.go), so the
+// whole payloads are never held together. A shortened event counts the bytes it
+// takes as shortened. A nil shorten keeps each event as it is.
+func scanShortenedEvents(file io.Reader, at logCursor, wholeLinesOnly bool, streamID string, types []execution.EventType, shorten func(execution.Event) json.RawMessage) ([]execution.Event, []SkippedLine, logCursor, int64, error) {
 	// The marker is the type as the encoder writes it (encodeEvent): a key and
 	// a quoted value with nothing between them. A payload quoting the same text
 	// passes this look and is then refused by the type check after decoding, so
@@ -127,10 +136,20 @@ func scanEventsOfType(file io.Reader, at logCursor, wholeLinesOnly bool, streamI
 		if event.RunID != streamID {
 			return fmt.Errorf("event belongs to %s", event.RunID)
 		}
-		if wanted[event.Type] {
-			events = append(events, event)
-			lineBytes += int64(len(line))
+		if !wanted[event.Type] {
+			return nil
 		}
+		taken := int64(len(line))
+		if shorten != nil {
+			event.Payload = shorten(event)
+			encoded, err := encodeEvent(event)
+			if err != nil {
+				return err
+			}
+			taken = int64(len(encoded)) - 1
+		}
+		events = append(events, event)
+		lineBytes += taken
 		return nil
 	})
 	return events, skipped, at, lineBytes, err

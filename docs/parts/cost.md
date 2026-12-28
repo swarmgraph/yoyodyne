@@ -38,7 +38,7 @@ It does four things:
 - Records one line per provider call in each product's cost log, when the call ends, naming exactly one thing the money was spent on: a run, a conversation, a side thread, a question between roles, a branch review or a document check. Only a run's line names a work item.
 - Adds costs up through one summation that keeps four kinds apart and never adds them together: reported by the provider, estimated, a comparison at published API prices (which is not money spent), and unknown.
 - Shows what was spent in the last 24 hours, counted back from this moment, and in the last seven local days, with a listing of the last thirty days behind them, split by what was invoked: runs, conversations, branch reviews, side threads and questions between roles.
-- Makes the weekly figures: for the current week and the three before it, Monday to Sunday in Pacific time, the week's known spend, the cost per work item closed, the cost per code change landed, the same split by role, the management roles' share of known spend, and what merge conflicts cost. Beside them it counts the operator's interventions over the last day and the last four weeks, and adds up the time they took where their records say.
+- Makes the weekly figures: for the current week and the three before it, Monday to Sunday in Pacific time, the week's known spend, the cost per work item closed, the cost per code change landed, the same split by role, the management roles' share of known spend, and what merge conflicts cost. Beside them it counts the operator's interventions over the last day and the last four weeks, and gives the time they took: recorded, estimated, and the total.
 
 ## Rules that must hold
 
@@ -61,6 +61,7 @@ It does four things:
 - The tracker, read once with closed items included, for the items closed each week.
 - The report handlings, from which asks put to the operator are counted.
 - The record of the operator's hand steps and messages.
+- The conversations' logs, from which the words of the operator's messages and of the replies they answered are counted.
 - The status command and the dashboard, which print these figures as this part renders them.
 - The epic and team cost figures, which read the same cost log.
 
@@ -84,12 +85,13 @@ The same part also has code this description does not yet list as covered, becau
 
 ## How to test it
 
-Run the project's Go tests for the folders named above. A change to how cost is added up needs a test that an unpriced call makes the total a lower bound rather than adding zero, that the four kinds are never summed together, and that a count that could not be read gives no figure divided by it.
+Run the project's Go tests for the folders named above. A change to how cost is added up needs a test that an unpriced call makes the total a lower bound rather than adding zero, that the four kinds are never summed together, and that a count that could not be read gives no figure divided by it. A change to how the operator's time is worked out needs fixed events for each rule of the decision, as the tests in `internal/readmodel/ownerinterventions_test.go` have.
 
 ## Known traps
 
 - **Two kinds of week.** The intervention count uses weeks of seven days counted back from the moment of the reading. The weekly cost figures use Monday to Sunday in Pacific time. The two are not meant to line up; do not compare one week of each as if they did.
-- **Most interventions carry no time.** Each stretch adds up the time its interventions took and says how many carried one, but only a step written down afterwards says how long it took: `yoyo intervention record` requires `--took`, and a program manager's block may give `took`. An ask, a message, and a step the harness carried out record only the moment they happened, so they are counted as having no time recorded, never as taking none, and the total is a lower bound like the count.
+- **Recorded time and estimated time are never mixed.** Only a step written down afterwards says how long it took (`yoyo intervention record` requires `--took`, and a program manager's block may give `took`); that is recorded time. An answered ask, a message, and a step the harness carried out are estimated when the figures are made, by the rates and the sitting rule of [the decision on timing the owner's attention](../decisions/timing-the-owners-attention.md), all in `ownerinterventions.go`. An ask not yet answered has no time and joins no sitting. Each entry's estimate is its own, so the entries do not add up to a stretch's estimated time.
+- **A message is timed from its conversation's log, not from its record.** The record repeats only the start of a message. The log is read through `ConversationStore.ShortenedEvents` (`internal/runstate/shortenedevents.go`), which keeps each message's word count and never its words, under the limits on saved readings of conversation logs, and the supervisor makes these readings as a new build starts (`readmodel.KeepOwnerMessageLogs`). Change the reading's name whenever the counting changes, or a saved reading answers for the old count.
 - **Whether only a person could take an ask is read from its handling.** An ask is his alone only when its handling names a reason from his closed list and is not a capability the harness lacks. A message says nothing either way and is counted as not said.
 - **Unpriced calls still count as calls.** They raise the week's call count and make its cost a lower bound, but add nothing to the money.
 - **Run records are read by the caller.** The weekly reading does not read every run record itself; it takes the ones its caller already read. A caller that passes none must say why, or no code change is known to have landed that week. `yoyo status` passes only the runs the run index says started or ended since the first of the four weeks, or have not ended (`weeklyCostRuns` in `internal/cli/status.go`, `WeeklyCostFrom` in `weeklycost.go`), because a change is counted only in the week its run ended.

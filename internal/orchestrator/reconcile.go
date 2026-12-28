@@ -159,6 +159,10 @@ type Reconciler struct {
 	// parent or above.
 	Children  ReconcileChildren
 	Worktrees ReconcileWorktrees
+	// ChildLinks writes a follow-up for each child a parent does not link to,
+	// where the sweep is what records a document's landing (childlinks.go). Nil
+	// writes none.
+	ChildLinks *ChildLinkFollowUps
 	// Checkout is the main checkout, asked before the sweep makes a waiting run
 	// live again and takes its developer slot: a queued merge brought up to
 	// date, a pull request a person was to merge brought up to date, or a
@@ -1289,6 +1293,10 @@ func (r Reconciler) settleQueuedMerge(ctx context.Context, state runstate.State)
 			detail = failure
 		}
 	}
+	// The run ended while GitHub held its merge, so a document's landing is
+	// recorded here, and its follow-ups for missing links are written with it
+	// (childlinks.go).
+	r.ChildLinks.documentLandedNoting(ctx, r.Tracker, state)
 	result, err := r.completeIntegrated(ctx, state, false)
 	result.Detail = detail
 	result.Catchup = catchup
@@ -2084,7 +2092,8 @@ func (r Reconciler) completeIntegrated(ctx context.Context, state runstate.State
 			state = *settled
 		}
 	}
-	if !state.Status.Terminal() {
+	interrupted := !state.Status.Terminal()
+	if interrupted {
 		completedAt := r.clock().Now()
 		state.Status = runstate.StatusSucceeded
 		state.SettledQuietSince = settledQuietSince(state, completedAt)
@@ -2102,6 +2111,11 @@ func (r Reconciler) completeIntegrated(ctx context.Context, state runstate.State
 	state.UpdatedAt = r.clock().Now()
 	if err := r.Store.Save(state); err != nil {
 		return reconciliationOf(state, ActionCompleted), fmt.Errorf("save reconciled run state for %s: %w", state.RunID, err)
+	}
+	if interrupted {
+		// The process that landed a document died before it wrote the follow-ups
+		// for missing links, so they are written as its landing is recorded.
+		r.ChildLinks.documentLandedNoting(ctx, r.Tracker, state)
 	}
 
 	cleanup, cleanupErr := r.Worktrees.CleanupIntegrated(ctx, gitworktree.CleanupRequest{

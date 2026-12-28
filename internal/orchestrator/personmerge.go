@@ -304,6 +304,7 @@ func (r Reconciler) settlePersonMerged(ctx context.Context, state *runstate.Stat
 	// sweep and shown as such, and does not undo the merge or the item's
 	// settlement.
 	if state.Integration != nil {
+		r.ChildLinks.documentLandedNoting(ctx, r.Tracker, *state)
 		if _, err := r.completeIntegrated(ctx, *state, false); err != nil {
 			result.CleanupProblem = err.Error()
 		}

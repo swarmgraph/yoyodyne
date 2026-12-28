@@ -1,6 +1,7 @@
 package doccoverage
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -92,11 +93,25 @@ type Commit struct {
 var errNotFound = errors.New("not found")
 
 func (g Git) run(ctx context.Context, args ...string) (string, error) {
-	return g.runWith(ctx, nil, args...)
+	return g.runWith(ctx, nil, nil, args...)
 }
 
-// runWith is run with input on the command's standard input.
-func (g Git) runWith(ctx context.Context, input io.Reader, args ...string) (string, error) {
+// exactOutput keeps what a command wrote, byte for byte, up to the bound every
+// answer is held to.
+type exactOutput struct{ bytes.Buffer }
+
+func (o *exactOutput) Write(data []byte) (int, error) {
+	if o.Len()+len(data) > maxGitOutput {
+		return 0, fmt.Errorf("git answered with more than %d bytes", maxGitOutput)
+	}
+	return o.Buffer.Write(data)
+}
+
+// runWith is run with input on the command's standard input and, where exact is
+// given, its output written there byte for byte and none returned. The output
+// returned otherwise is read a line at a time, which drops the carriage return
+// a file with Windows line endings ends each line with.
+func (g Git) runWith(ctx context.Context, input io.Reader, exact io.Writer, args ...string) (string, error) {
 	if g.Process == nil {
 		return "", errors.New("the map has no way to run Git")
 	}
@@ -110,6 +125,7 @@ func (g Git) runWith(ctx context.Context, input io.Reader, args ...string) (stri
 		Dir:            g.Directory,
 		Env:            execution.GitEnvironment(nil),
 		Stdin:          input,
+		RawStdout:      exact,
 		Timeout:        timeout,
 		MaxOutputBytes: maxGitOutput,
 	}, nil)
@@ -137,6 +153,33 @@ func (g Git) runWith(ctx context.Context, input io.Reader, args ...string) (stri
 // Head is the full id of the commit HEAD names.
 func (g Git) Head(ctx context.Context) (string, error) {
 	out, err := g.run(ctx, "rev-parse", "--verify", "HEAD^{commit}")
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(out), nil
+}
+
+// CurrentBranch is the branch the checkout is on, which is the target branch
+// of what the harness starts from the primary checkout. A checkout on no branch
+// is an error rather than a guess.
+func (g Git) CurrentBranch(ctx context.Context) (string, error) {
+	out, err := g.run(ctx, "symbolic-ref", "--quiet", "--short", "HEAD")
+	if errors.Is(err, errNotFound) {
+		return "", errors.New("the checkout is on no branch")
+	}
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(out), nil
+}
+
+// BranchCommit is the full id of the commit a local branch is at, whichever
+// branch the checkout is on.
+func (g Git) BranchCommit(ctx context.Context, branch string) (string, error) {
+	out, err := g.run(ctx, "rev-parse", "--verify", "--quiet", "refs/heads/"+branch+"^{commit}")
+	if errors.Is(err, errNotFound) {
+		return "", fmt.Errorf("this repository has no branch %s", branch)
+	}
 	if err != nil {
 		return "", err
 	}
@@ -414,6 +457,54 @@ func (g Git) Show(ctx context.Context, commit, path string) ([]byte, error) {
 		return nil, err
 	}
 	return []byte(out), nil
+}
+
+// ShowAll is the files at paths as commit holds them, read by one Git process
+// rather than one for each file. A path the commit does not hold is left out,
+// and so is one that names a folder.
+func (g Git) ShowAll(ctx context.Context, commit string, paths []string) (map[string][]byte, error) {
+	var input strings.Builder
+	var asked []string
+	for _, file := range paths {
+		if file == "" || strings.ContainsAny(file, "\n\r") {
+			continue
+		}
+		asked = append(asked, file)
+		input.WriteString(commit + ":" + file + "\n")
+	}
+	files := map[string][]byte{}
+	if len(asked) == 0 {
+		return files, nil
+	}
+	// Git says how many bytes each file is, so the answer is read exactly.
+	var answer exactOutput
+	if _, err := g.runWith(ctx, strings.NewReader(input.String()), &answer, "cat-file", "--batch"); err != nil {
+		return nil, err
+	}
+	out := answer.String()
+	for _, file := range asked {
+		line, rest, found := strings.Cut(out, "\n")
+		if !found {
+			return nil, fmt.Errorf("git cat-file stopped answering before %s", file)
+		}
+		fields := strings.Fields(line)
+		if len(fields) == 2 && fields[1] == "missing" {
+			out = rest
+			continue
+		}
+		if len(fields) != 3 {
+			return nil, fmt.Errorf("git cat-file answered %q for %s", line, file)
+		}
+		size, err := strconv.Atoi(fields[2])
+		if err != nil || size < 0 || size+1 > len(rest) {
+			return nil, fmt.Errorf("git cat-file answered %q for %s, and the content that follows does not match it", line, file)
+		}
+		if fields[1] == "blob" {
+			files[file] = []byte(rest[:size])
+		}
+		out = rest[size+1:]
+	}
+	return files, nil
 }
 
 // RemoteURL is the URL configured for the named remote, empty where there is

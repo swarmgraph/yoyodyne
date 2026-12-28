@@ -259,7 +259,7 @@ func (a *dashboardActor) Ask(ctx context.Context, decision readmodel.OperatorDec
 	if acting, ok := dashboard.ActingFrom(ctx); ok && acting.ThroughMachine {
 		asker, from = acting.Person, dashboard.ThroughMachine
 	}
-	message := fmt.Sprintf("Before deciding %s %s (%s), %s asks from %s: %s", decision.Label, decision.ID, decision.Subject, asker, from, question)
+	message := readmodel.DecisionQuestion(decision, asker, from, question)
 	if len(message) > chat.MaxOperatorMessageBytes {
 		return "", fmt.Errorf("the question is %d bytes with what it is about, and a message is at most %d", len(message), chat.MaxOperatorMessageBytes)
 	}

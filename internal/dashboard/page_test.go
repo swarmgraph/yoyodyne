@@ -1397,7 +1397,7 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 		// that could not be read, said as that.
 		"interventions": {
 			`<h2 id="interventions-heading">The operator's interventions</h2>`,
-			"last 24 hours: 1 ask, 1 message, no hand steps",
+			"recorded time 20m, estimated time 5m, total time 25m",
 			"two weeks before: 1 ask, no messages, no hand steps",
 		},
 		// The items the operator raised on purpose, in their own section where

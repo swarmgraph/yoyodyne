@@ -669,32 +669,56 @@ list, or a role's decision that needs your hand); a *message* is one you, or
 somebody typing for you, sent a role; a *hand step* is every other recorded
 step. Each is split by whether only a person could have taken it: an ask is
 when it names a reason from your closed list, a hand step is when its record
-says so, and a message says neither. Each stretch also adds up the time its
-interventions took, where their records say, and says how many of them that
-was. Only a step written down with `yoyo intervention record`, or by a program
-manager that knew, carries a time: an ask, a message, and a step the harness
-carried out record only the moment they happened, not the time you spent on
-them, so they are counted as having no time recorded and the total is a floor
-like the count. The weeks are seven days back from the
+says so, and a message says neither. The weeks are seven days back from the
 moment of the reading, so the latest is always the last seven days. `yoyo
 status` prints the count under the four lines once anything in the last four
 weeks is recorded, the dashboard shows the same lines under the provider usage
 at the top of the page, and `yoyo intervention list` ends with them:
 
 ```text
-The operator's interventions and the time they took (asks put to him, his messages to the roles, and hand steps; a floor):
-  last 24 hours: 3 — 0 asks, 2 messages, 1 hand step; 0 only a person could take, 1 the harness should have taken, 2 not said; time taken 15m, recorded for 1 of 3
-  last 7 days: 14 — 1 ask, 11 messages, 2 hand steps; 2 only a person could take, 1 the harness should have taken, 11 not said; time taken 20m, recorded for 2 of 14
+The operator's interventions and the time they took (asks put to him, his messages to the roles, and hand steps; the count is a floor, and estimated time is worked out from words read and written, not measured):
+  last 24 hours: 3 — 0 asks, 2 messages, 1 hand step; 0 only a person could take, 1 the harness should have taken, 2 not said; recorded time 15m, estimated time 6m, total time 21m
+  last 7 days: 14 — 1 ask, 11 messages, 2 hand steps; 2 only a person could take, 1 the harness should have taken, 11 not said; recorded time 20m, estimated time 48m, total time 1h 8m, with no time for 1 of 14
   week from 2026-10-10 13:05 PDT: none
   ...
 ```
 
+Each stretch gives three times, worked out as
+[the decision on timing the owner's attention](../decisions/timing-the-owners-attention.md)
+rules:
+
+- **Recorded time** is what the records say: a step written down with `yoyo
+  intervention record`, or by a program manager that knew how long it took.
+- **Estimated time** is worked out for the rest, because the harness sees only
+  the moment each arrives. An ask is the time to read it, at 200 words a
+  minute. A message is the time to read the role's reply to your message before
+  it, at the same rate, and to write yours, at 40 words a minute. A step the
+  harness carried out on your word is one minute. No estimate is under a
+  minute.
+- **Total time** is the two together.
+
+Interventions less than 10 minutes apart are counted as one sitting, so a burst
+of quick replies is not added up as many separate minutes: a sitting takes the
+time from its first to its last plus the last one's own time, or all their
+times added up, whichever is larger. A recorded time in a sitting stays as
+recorded, and only what is left of the sitting is estimated.
+
+An ask not yet answered is counted with no time, since nothing says you have
+read it, and so is a step a program manager wrote down without saying how long
+it took. The line says how many had none. An ask counts as answered once a later
+handling of the same report records what became of it. Where a message cannot
+be found in its conversation's log, its estimate comes from the words its own
+record repeats, which is at most the first 300 bytes of it.
+
 `yoyo status --json` carries it as `standing.owner_interventions`, with each
-stretch's counts, its time in seconds (`took_seconds`) with how many
-interventions carried one (`timed`) and how many did not (`untimed`), label, and
-words, and the last seven days' entries — when, which kind, what it was about,
-the record it came from, whether only a person could have taken it, and how
-long it took where its record says. It is information and waits on nobody.
+stretch's counts, its times in seconds (`took_seconds` for recorded time,
+`estimated_seconds`, and `total_seconds`), how many interventions carried a
+recorded time (`timed`), an estimate (`estimated`), or neither (`untimed`),
+label, and words, and the last seven days' entries — when, which kind, what it
+was about, the record it came from, whether only a person could have taken it,
+and its own recorded time or estimate. The entries' estimates are each one's
+own, so where some shared a sitting they do not add up to the stretch's
+estimated time. It is information and waits on nobody.
 
 **Messages sent before they were recorded** are in the conversations' logs
 and nowhere else, so the harness reads them back itself, once. The first `yoyo

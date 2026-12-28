@@ -1097,6 +1097,9 @@ func (p Pipeline) settledDocumentAttempt(ctx context.Context, runID string, ran 
 		record.note(ctx, fmt.Sprintf("Yoyodyne's run %s published document %s (%s) at %s.", saved.RunID, d.WriteID, d.Candidate.Artifact.Title, d.Candidate.Artifact.Path))
 		record.complete(ctx, fmt.Sprintf("Document %s (%s) landed at %s through run %s.", d.WriteID, d.Candidate.Artifact.Title, d.Candidate.Artifact.Path, saved.RunID))
 		record.liftDesignHolds(ctx, fmt.Sprintf("on %s as commit %s through run %s", saved.Integration.TargetBranch, saved.Integration.TargetCommit, saved.RunID))
+		// A follow-up for each child a parent does not link to, read over the
+		// whole tree at the commit that landed (childlinks.go).
+		p.ChildLinks.documentLandedNoting(ctx, record.tracker, saved)
 	case saved.DocumentJudged():
 		record.note(ctx, fmt.Sprintf("Yoyodyne's run %s did not publish document %s (%s), and handed it back to the %s to revise: %s", saved.RunID, d.WriteID, d.Candidate.Artifact.Title, d.Owner.Title(), documentStopSays(saved)))
 	default:

@@ -57,7 +57,7 @@ func TestAnUnknownCarryOutLeavesTheDesignsWaitOnTheRun(t *testing.T) {
 
 	// The check the wait carries passes once the run reads, and with the wait
 	// ended the decision is carried out once.
-	finding := RunReloaded{Runs: h.store}.Evaluate(context.Background(), wait.Check)
+	finding := RunReloaded{Runs: h.store}.Evaluate(context.Background(), wait)
 	if !finding.Passed || !strings.Contains(finding.Detail, "reads again") {
 		t.Fatalf("RunReloaded = %+v, want it passed with what the run holds", finding)
 	}
@@ -76,7 +76,7 @@ func TestRunReloadedDoesNotPassWhileTheRunDoesNotRead(t *testing.T) {
 	h := newHarness(t)
 	state := stoppedRun(t, h.store)
 	finding := RunReloaded{Runs: &faultyRuns{Store: h.store, failLoads: 1}}.Evaluate(context.Background(),
-		followup.Check{Name: followup.CheckRunReloaded, Arguments: map[string]string{followup.ArgRun: state.RunID}})
+		followup.FollowUp{Check: followup.Check{Name: followup.CheckRunReloaded, Arguments: map[string]string{followup.ArgRun: state.RunID}}})
 	if finding.Passed || !strings.Contains(finding.Detail, "does not read") {
 		t.Fatalf("RunReloaded = %+v, want not passed", finding)
 	}

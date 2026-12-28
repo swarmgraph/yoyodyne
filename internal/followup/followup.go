@@ -33,8 +33,9 @@ const MaxTextBytes = 4 << 10
 type FollowUp struct {
 	SchemaVersion int    `json:"schema_version"`
 	ID            string `json:"id"`
-	// Waits is who waits for the outcome and is told when it comes: a role, or
-	// the operator.
+	// Waits is who waits for the outcome and is told when it comes: a role, the
+	// operator, or, on a follow-up the harness wrote, the harness, which is told
+	// nothing.
 	Waits ownership.Mover `json:"waits"`
 	// Owner is who has to act for the check to pass, as the registry resolved
 	// it when the follow-up was written. OwnerReason is why the owner is the
@@ -50,6 +51,11 @@ type FollowUp struct {
 	KeepsStopListed bool `json:"keeps_stop_listed,omitempty"`
 	// Check is the one check whose passing ends it.
 	Check Check `json:"check"`
+	// ReadFrom is, on a missing link's follow-up and no other, where the link
+	// was found missing. The check reads that branch, and judges nothing from a
+	// commit that does not hold the one named here: a branch that has not caught
+	// up with a landing lacks the child for a reason other than its being gone.
+	ReadFrom *BranchReading `json:"read_from,omitempty"`
 	// BackToOwnerAt is when it goes back to its owner, and ToManagerAt when it
 	// goes to the owner's manager.
 	BackToOwnerAt time.Time `json:"back_to_owner_at"`
@@ -115,6 +121,23 @@ func (r CheckResult) validate() error {
 	}
 	if err := validText("reason it could not be run", r.CouldNotRun, false); err != nil {
 		problems = append(problems, err)
+	}
+	return errors.Join(problems...)
+}
+
+// BranchReading is a target branch, by name, and the commit of it that was read.
+type BranchReading struct {
+	Branch string `json:"branch"`
+	Commit string `json:"commit"`
+}
+
+func (r BranchReading) validate() error {
+	var problems []error
+	if r.Branch == "" || len(r.Branch) > MaxReferenceBytes || strings.HasPrefix(r.Branch, "-") || strings.ContainsAny(r.Branch, " \t\r\n\x00~^:?*[\\") {
+		problems = append(problems, fmt.Errorf("the branch it was read from, %q, is not a branch's name", r.Branch))
+	}
+	if err := validReference(r.Commit); err != nil {
+		problems = append(problems, fmt.Errorf("the commit it was read from: %w", err))
 	}
 	return errors.Join(problems...)
 }
@@ -309,8 +332,16 @@ func (f FollowUp) Validate() error {
 	if !ValidID(f.ID) {
 		problems = append(problems, fmt.Errorf("follow-up id %q is not one the store issues", f.ID))
 	}
-	if !f.Waits.IsOperator() && !domain.AgentRole(f.Waits).Valid() {
-		problems = append(problems, fmt.Errorf("who waits is %q, and is a role or the operator", f.Waits))
+	switch {
+	case f.Waits == ownership.MoverHarness:
+		// The harness waits only on what it wrote itself, such as a missing
+		// link down to a child (docs/designs/missing-child-links-reach-their-owner.md,
+		// decision 2); nobody is told when its check passes.
+		if f.Origin.Kind != OriginHarness {
+			problems = append(problems, fmt.Errorf("the harness waits only on a follow-up it wrote itself, and this one was written by %s", f.Origin.Kind))
+		}
+	case !f.Waits.IsOperator() && !domain.AgentRole(f.Waits).Valid():
+		problems = append(problems, fmt.Errorf("who waits is %q, and is a role, the operator, or the harness", f.Waits))
 	}
 	problems = append(problems, f.validateOwner()...)
 	if len(f.About) == 0 {
@@ -336,6 +367,16 @@ func (f FollowUp) Validate() error {
 	}
 	if err := f.Check.Validate(); err != nil {
 		problems = append(problems, err)
+	}
+	switch {
+	case f.Check.Name == CheckChildLinked && f.ReadFrom == nil:
+		problems = append(problems, errors.New("a follow-up for a missing link records the branch and commit the link was found missing at"))
+	case f.Check.Name != CheckChildLinked && f.ReadFrom != nil:
+		problems = append(problems, fmt.Errorf("only a follow-up for a missing link records where it was read from, and this one's check is %q", f.Check.Name))
+	case f.ReadFrom != nil:
+		if err := f.ReadFrom.validate(); err != nil {
+			problems = append(problems, err)
+		}
 	}
 	if f.CreatedAt.IsZero() {
 		problems = append(problems, errors.New("a follow-up records when it was written"))
