@@ -293,7 +293,7 @@ func TestARecordedHandStepIsCountedOverTheLastDayAndWeek(t *testing.T) {
 	}
 	code, text, _ := runYoyo(t, "intervention", "list", "--config", configPath)
 	if code != 0 || !strings.Contains(text, "unblocked: the dashboard part of the product") || !strings.Contains(text, "took: 10m") ||
-		!strings.Contains(text, "last 7 days: 1 — 0 asks, 0 messages, 1 hand step; 0 only a person could take, 1 the harness should have taken, 0 not said; time taken 10m, recorded for 1 of 1") {
+		!strings.Contains(text, "last 7 days: 1 — 0 asks, 0 messages, 1 hand step; 0 only a person could take, 1 the harness should have taken, 0 not said; recorded time 10m, estimated time 0s, total time 10m") {
 		t.Errorf("the listing said %q, want the step with what it unblocked and the week's count", text)
 	}
 }
