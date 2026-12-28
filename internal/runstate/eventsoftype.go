@@ -284,7 +284,7 @@ func (k *keptReadings) keptRead(path, savedDirectory, streamID, key string, iden
 	if saved != "" {
 		reading.save(saved, file, streamID, identity)
 	}
-	k.save(key, reading, reading.lineBytes+reading.open.ReplyBytes)
+	k.save(key, reading, reading.lineBytes)
 	events, skipped := slices.Clip(reading.events), slices.Clip(reading.skipped)
 	// A last line still being written is not kept: it is read whole by the next
 	// reading. This one reads it as it stands, as a reading that kept nothing

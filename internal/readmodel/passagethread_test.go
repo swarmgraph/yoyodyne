@@ -17,9 +17,20 @@ type threadConversations struct {
 	recorded []runstate.Conversation
 	logs     map[string][]execution.Event
 	broken   map[string]error
+	// held is the agents whose conversation is being answered now, and
+	// unheld an error asking whether it is.
+	held   map[string]bool
+	unheld error
 }
 
 func (c threadConversations) Recorded() ([]runstate.Conversation, error) { return c.recorded, nil }
+
+func (c threadConversations) InFlight(identity runstate.ConversationIdentity) (bool, error) {
+	if c.unheld != nil {
+		return false, c.unheld
+	}
+	return c.held[identity.Agent], nil
+}
 
 // TurnsAsked answers with the whole log, which threadIn reads to the same
 // thread as the kept reading the store answers with
@@ -98,24 +109,36 @@ func TestAPassageMessageReadsBackIntoItsThread(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !thread.Waiting {
-		t.Fatal("the edit's turn failed without a reply, so the thread waits for one")
+	if thread.Waiting {
+		t.Fatal("the edit is the latest message, but nothing holds her conversation, so nothing more of an answer is coming")
 	}
-	if len(thread.Messages) != 3 {
-		t.Fatalf("the thread holds %d messages, want the question, its reply and the edit: %+v", len(thread.Messages), thread.Messages)
+	if len(thread.Messages) != 4 {
+		t.Fatalf("the thread holds %d messages, want the question, both parts of its answer and the edit: %+v", len(thread.Messages), thread.Messages)
 	}
-	asked, replied, edited := thread.Messages[0], thread.Messages[1], thread.Messages[2]
+	asked, looking, replied, edited := thread.Messages[0], thread.Messages[1], thread.Messages[2], thread.Messages[3]
 	if asked.From != "you" || asked.Kind != "question" || asked.Revision != "16" || asked.Text != "Why a caret?\nAnd not a button?" ||
 		asked.Draft != "Every branch opens with a button." || !asked.At.Equal(at(3)) {
 		t.Fatalf("the question reads back as %+v", asked)
 	}
+	if looking.From != "lead-product-manager" || looking.Text != "Looking." || !looking.At.Equal(at(4)) {
+		t.Fatalf("the first part of her answer reads %+v", looking)
+	}
 	if replied.From != "lead-product-manager" || replied.Text != "A caret is what the tree uses." || !replied.At.Equal(at(5)) {
-		t.Fatalf("the reply is the last thing she said in the turn, without its blocks, not %+v", replied)
+		t.Fatalf("the second part of her answer is shown without its blocks, not %+v", replied)
 	}
 	if edited.Kind != "edit" || edited.Text != "Every branch opens with a button." || edited.Meaning != "Buttons are\nwhat people look for." ||
 		edited.Change != "it takes out “caret.” and puts “button.” in its place." || edited.Revision != "" {
 		t.Fatalf("the edit reads back as %+v", edited)
 	}
+
+	conversations.held = map[string]bool{"product-manager": true}
+	if thread, err = ReadPassageThread(conversations, "documents-pass", "17-the-tree-page/1", ""); err != nil || !thread.Waiting || len(thread.Messages) != 4 {
+		t.Fatalf("while her conversation is held for the edit, the thread waits for her answer: %+v, %v", thread, err)
+	}
+	if thread, err = ReadPassageThread(conversations, "documents-pass", "17-the-tree-page/2", ""); err != nil || thread.Waiting {
+		t.Fatalf("a held conversation answering another passage's message does not keep this thread waiting: %+v, %v", thread, err)
+	}
+	conversations.held = nil
 
 	conversations.broken = map[string]error{"chat-1": errors.New("permission denied")}
 	thread, err = ReadPassageThread(conversations, "documents-pass", "17-the-tree-page/1", "")
@@ -132,6 +155,10 @@ type storeLogs struct {
 }
 
 func (s storeLogs) Recorded() ([]runstate.Conversation, error) { return s.recorded, nil }
+
+func (s storeLogs) InFlight(identity runstate.ConversationIdentity) (bool, error) {
+	return s.store.InFlight(identity)
+}
 
 func (s storeLogs) TurnsAsked(id, reading string, asks func(execution.Event) bool) ([]execution.Event, []runstate.SkippedLine, error) {
 	return s.store.TurnsAsked(id, reading, asks)
@@ -214,7 +241,8 @@ func TestAThreadReadThroughTheStoreInStepsIsTheThreadOfTheWholeLog(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if final.Waiting || len(final.Messages) != 5 || final.Messages[4].Text != "Yes, and the edit is proposed." {
+	if final.Waiting || len(final.Messages) != 7 || final.Messages[2].Text != "A caret is what the tree uses." ||
+		final.Messages[3].Text != "Said before the next question." || final.Messages[6].Text != "Yes, and the edit is proposed." {
 		t.Fatalf("the thread reads %+v", final)
 	}
 }
@@ -292,5 +320,71 @@ func TestAThreadIsReadByThePassagesIdentity(t *testing.T) {
 	if len(thread.Messages) != 2 || thread.Messages[0].Text != "Before it moved?" || thread.Messages[0].ByAddress ||
 		thread.Messages[1].Text != "From before identities?" || !thread.Messages[1].ByAddress {
 		t.Fatalf("the thread by identity holds %+v", thread.Messages)
+	}
+}
+
+// One message answered in three parts, two of them in the turns after the
+// first that hand her back what she asked to read, shows every part as it is
+// recorded, in order, and waits while her conversation is held for it: from
+// before her first word, through each later turn, until the conversation is
+// let go. A message of someone else's in the same conversation ends the
+// answer, and nothing she says to it joins the thread.
+func TestEveryPartOfAnAnswerAcrossItsTurnsJoinsTheThreadAsItIsRecorded(t *testing.T) {
+	question := PassageMessage(PassageAsk{Document: "documents-pass", Title: "One pass", Revision: "16", Address: "17-the-tree-page/1",
+		Heading: "17. The tree page", Text: "Every branch opens.", Question: "Why a caret?"})
+	start := time.Date(2026, 12, 27, 21, 18, 0, 0, time.UTC)
+	script := []struct {
+		kind execution.EventType
+		text string
+	}{
+		{execution.EventOperatorMessage, question},
+		{execution.EventAgentMessage, "Let me read the tree page's design first.\n\n```yoyodyne-repository\n{\"reads\":[]}\n```"},
+		{execution.EventRunCompleted, ""},
+		{execution.EventAgentMessage, "The design says the tree uses a caret."},
+		{execution.EventAgentMessage, "```yoyodyne-tracker\n{\"actions\":[]}\n```"},
+		{execution.EventRunCompleted, ""},
+		{execution.EventAgentMessage, "So a caret it is; nothing waits on you."},
+		{execution.EventRunCompleted, ""},
+		{execution.EventOperatorMessage, "the recurring pass"},
+		{execution.EventAgentMessage, "The pass found nothing."},
+		{execution.EventRunCompleted, ""},
+	}
+	recorded := []runstate.Conversation{{ConversationID: "chat-1", Agent: "product-manager", Role: domain.RoleProductManager}}
+	wantParts := []string{"Let me read the tree page's design first.", "The design says the tree uses a caret.", "So a caret it is; nothing waits on you."}
+	var log []execution.Event
+	for index, step := range script {
+		log = append(log, threadEvent(t, start.Add(time.Duration(index)*time.Second), step.kind, step.text))
+		// Her conversation is held from the question until its last turn ends.
+		held := index < 8
+		thread, err := ReadPassageThread(threadConversations{recorded: recorded, logs: map[string][]execution.Event{"chat-1": log},
+			held: map[string]bool{"product-manager": held}}, "documents-pass", "17-the-tree-page/1", "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		parts := []string{}
+		for _, message := range thread.Messages[1:] {
+			parts = append(parts, message.Text)
+		}
+		// How many parts have been recorded after each event.
+		shown := []int{0, 1, 1, 2, 2, 2, 3, 3, 3, 3, 3}[index]
+		if !reflect.DeepEqual(parts, wantParts[:shown]) {
+			t.Fatalf("after event %d the answer reads %q, want %q", index+1, parts, wantParts[:shown])
+		}
+		if thread.Waiting != held {
+			t.Fatalf("after event %d the thread waiting = %v, want %v", index+1, thread.Waiting, held)
+		}
+	}
+
+	// Without the holder's stamp, a turn begun and not yet ended is what says
+	// more is coming, and the thread says it could not tell.
+	unknown := threadConversations{recorded: recorded, unheld: errors.New("permission denied"),
+		logs: map[string][]execution.Event{"chat-1": log[:4]}}
+	thread, err := ReadPassageThread(unknown, "documents-pass", "17-the-tree-page/1", "")
+	if err != nil || !thread.Waiting || len(thread.Unread) != 1 || !strings.Contains(thread.Unread[0], "still being answered") {
+		t.Fatalf("a turn under way with the stamp unreadable reads %+v, %v", thread, err)
+	}
+	unknown.logs = map[string][]execution.Event{"chat-1": log[:8]}
+	if thread, err = ReadPassageThread(unknown, "documents-pass", "17-the-tree-page/1", ""); err != nil || thread.Waiting {
+		t.Fatalf("with every turn ended and the stamp unreadable, the thread reads %+v, %v", thread, err)
 	}
 }

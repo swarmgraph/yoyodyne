@@ -58,11 +58,9 @@ type savedEventReading struct {
 	// Events is the line of each event found, in the log's order.
 	Events  []json.RawMessage `json:"events,omitempty"`
 	Skipped []SkippedLine     `json:"skipped,omitempty"`
-	// OpenAsked and OpenReply are the turn a reading of turns had not yet seen
-	// end (turnsasked.go): whether it held a message the reading keeps, and
-	// the latest reply in it.
-	OpenAsked bool            `json:"open_asked,omitempty"`
-	OpenReply json.RawMessage `json:"open_reply,omitempty"`
+	// OpenAsked is that the latest operator message a reading of turns read
+	// (turnsasked.go) is one it keeps, so what follows it is kept too.
+	OpenAsked bool `json:"open_asked,omitempty"`
 }
 
 // savedReadingPath is where the reading of the log at path for the types named
@@ -95,13 +93,6 @@ func (r *keptEventReading) takeUpSaved(saved string, file *os.File, streamID str
 		lineBytes += int64(len(line))
 	}
 	open := openTurn{Asked: kept.OpenAsked}
-	if len(kept.OpenReply) > 0 {
-		reply, err := execution.DecodeEvent(kept.OpenReply)
-		if err != nil || reply.RunID != streamID {
-			return false
-		}
-		open.Reply, open.ReplyBytes = &reply, int64(len(kept.OpenReply))
-	}
 	r.at = logCursor{offset: kept.Bytes, line: kept.Line, position: kept.Position}
 	r.events, r.skipped, r.lineBytes, r.saved, r.open = events, kept.Skipped, lineBytes, kept.Bytes, open
 	return true
@@ -122,13 +113,6 @@ func (r *keptEventReading) save(saved string, file *os.File, streamID string, id
 		Version: savedEventReadingVersion, StreamID: streamID, Types: identity,
 		Bytes: r.at.offset, Line: r.at.line, Position: r.at.position, Head: head, Tail: tail,
 		Skipped: r.skipped, OpenAsked: r.open.Asked,
-	}
-	if r.open.Reply != nil {
-		line, err := json.Marshal(*r.open.Reply)
-		if err != nil {
-			return
-		}
-		kept.OpenReply = line
 	}
 	for _, event := range r.events {
 		line, err := json.Marshal(event)
