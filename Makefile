@@ -164,9 +164,12 @@ GOVERNED_DOCUMENT_GATES = ./internal/cli ./internal/doctor ./internal/doclink ./
 GOVERNED_DOCUMENT_TESTS = ^(TestThisRepositoryOwnArtifactsAreReadableByTheHarness|TestThisRepositoryOwnDocumentHeadersHoldAgainstItsHistory|TestThisRepositoryReportsItsOwnArtifactHomesDocumented|TestThisRepositoryOwnDocumentationLinksResolve|TestYoyodynesOwnArtifactsLoadAndItsGoalsAreReadFromThem)$$
 GOVERNED_DOCUMENT_PREFIX = defect in a governed document (escalated;
 
-# For a change that also touches documents outside every package, the scope
-# script's second line says so, and the tests DOCUMENT_TESTS names run beside
-# the packages: the whole packages it names with them, in one `go test`, and
+# Given the packages a change touches, this runs the tests DOCUMENT_TESTS names
+# beside them, whatever the change touches: those tests read files all over the
+# checkout, Go source included, so a change in one package can fail one in a
+# package that does not import it. The scope script's second line asks for them,
+# and is left out only where nothing but the tracker's exports changed. The
+# whole packages the list names run with the change's own, in one `go test`, and
 # the named tests in a second, every name joined into one -run pattern. A
 # package the change already runs whole is left out of the second.
 #
@@ -295,12 +298,14 @@ test: cachecheck
 # scripts/check-scope.sh reads the change from Git. A list runs those packages
 # and only those: a package the change touches that the list leaves out is
 # added to them, and a file outside every package -- the Makefile, a script,
-# the configuration, a document -- leaves the race check as it is and has
-# `make test` run DOCUMENT_TESTS beside the packages. Only a change Git cannot
-# read runs the whole module. Set and empty is the harness saying the change
-# touches no Go package: where the change is only Markdown outside every
-# package, the race check then runs over nothing and `make test` over
-# DOCUMENT_TESTS alone, each saying so, and the whole module runs otherwise. That script says what it compares and why. Left undefined, as
+# the configuration, a document -- widens neither. `make test` runs
+# DOCUMENT_TESTS beside the packages, whatever the change touches, and the race
+# check never does. Only a change Git cannot read runs the whole module. Set
+# and empty is the harness saying the change touches no Go package: where the
+# change is only Markdown outside every package, the race check then runs over
+# nothing and `make test` over DOCUMENT_TESTS alone, each saying so, and the
+# whole module runs otherwise. That script says what it compares and why. Left
+# undefined, as
 # `make check`, CI, and a person's own run leave it, `make test` is the whole
 # module.
 #
@@ -465,15 +470,19 @@ DOCCHECK_TESTS = \
 	./internal/orchestrator='^(TestNonGoFixtureVerifiesTheLanguageAgnosticInvariant|TestThisRepositoryDeliversThePromotionInvariantToEveryRoleThatCouldBreakIt|TestRunAgainstAProjectRepositoryWithNoneOfTheHarnessFiles)$$' \
 	./internal/orchestrator/scheduletests='^(TestTheReliabilitySlotPullsReliabilityWorkFirstAndFallsBackWhenNoneRemains)$$'
 
-# The tests that read this checkout -- its documents above all -- and nothing
-# else: what `make test` runs, beside the packages a change touches, for a
-# change that also touches Markdown outside every Go package, in place of the
-# whole module (scripts/check-scope.sh). It is the doccheck list and the tests
-# below it, which read documents outside the governed homes -- the guides, the
-# personas, the coined-term register -- or reach the checkout for something
-# else, and are listed by name so that internal/orchestrator, the slowest
-# package, is never run whole for a document. An entry's names are joined with
-# any other entry's for the same package, and `.` runs the whole package.
+# The tests that read this checkout from outside their own package: its
+# documents, its scripts and configuration, and the Go source of every other
+# package. `make test` runs them beside the packages a change touches, for every
+# change, in place of the whole module (scripts/check-scope.sh), because a
+# change in one package can fail one of them in a package the change never
+# touches, and the developer should be shown that before review. This is where
+# this repository declares its tests that read the whole source. It is the
+# doccheck list and the tests below it, which read documents outside the
+# governed homes -- the guides, the personas, the coined-term register -- or
+# reach the checkout for something else, and are listed by name so that
+# internal/orchestrator, the slowest package, is never run whole for a change
+# elsewhere. An entry's names are joined with any other entry's for the same
+# package, and `.` runs the whole package.
 # internal/composition finds every test that reaches the checkout and fails when
 # one is missing here, or when a name here matches no test.
 DOCUMENT_TESTS = $(DOCCHECK_TESTS) \
