@@ -246,3 +246,42 @@ func TestALongerLimitIsNotARecovery(t *testing.T) {
 		t.Fatalf("Check() = %+v and filed %d, want the stall left standing and no recovery", reading, len(pile.filed))
 	}
 }
+
+// factoryMoving is the record of the move to the new home as a test sets it.
+type factoryMoving struct{ underway bool }
+
+func (m factoryMoving) Underway() (runstate.Moving, bool, error) {
+	if !m.underway {
+		return runstate.Moving{}, false, nil
+	}
+	return runstate.Moving{Phase: runstate.MovingDraining, CreatedBy: runstate.MovingSupervisor{ProductID: "yoyodyne", Process: 42}, CreatedAt: factoryPulled, DrainLimit: 2 * time.Hour}, true, nil
+}
+
+// Nothing starts on purpose while the state is being moved to the new home, so
+// the factory has not stalled however long that takes; and once the move has
+// ended, a pass recorded as missed for it is no failed attempt and the limit is
+// counted from when the harness could fire again.
+func TestTheMoveToTheNewHomeIsNoFactoryStall(t *testing.T) {
+	t.Parallel()
+	watch, passes, pile := newFactoryWatch(t)
+	watch.Moving = factoryMoving{underway: true}
+	ended := factoryPulled.Add(5 * time.Hour)
+	if reading, err := watch.Check(context.Background(), ended); err != nil || reading.Stall != nil || len(pile.filed) != 0 {
+		t.Fatalf("Check() during the move = %+v, %v and filed %d, want nothing", reading, err, len(pile.filed))
+	}
+	watch.Moving = factoryMoving{}
+	passes.passes = append(passes.passes[:1], runstate.Sweep{
+		Task: "development-manager-sweep", Role: domain.RoleDevelopmentManager, StartedAt: factoryPulled.Add(2 * time.Hour), EndedAt: ended,
+		Problem: "the state was being moved", Missed: &runstate.MissedPass{Trigger: runstate.PassTriggerSchedule, How: runstate.MissUnfired, Held: true},
+	})
+	if reading, err := watch.Check(context.Background(), ended.Add(time.Minute)); err != nil || reading.Stall != nil || len(pile.filed) != 0 {
+		t.Fatalf("Check() after the move = %+v, %v and filed %d, want nothing", reading, err, len(pile.filed))
+	}
+	passes.passes = append(passes.passes, runstate.Sweep{
+		Task: "development-manager-sweep", Role: domain.RoleDevelopmentManager, StartedAt: ended.Add(time.Hour), Problem: "bd list timed out",
+	})
+	reading, err := watch.Check(context.Background(), ended.Add(2*time.Hour+time.Minute))
+	if err != nil || reading.Stall == nil || !reading.Stall.Since.Equal(ended) {
+		t.Fatalf("Check() with passes failing since = %+v, %v, want a stall counted from the end of the move", reading, err)
+	}
+}

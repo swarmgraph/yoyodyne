@@ -150,6 +150,11 @@ type Options struct {
 	// and says outright that everything else is driven from the terminal — which
 	// is exactly what this door did before there was a conversation behind it.
 	Conversation Conversation
+	// Moving is the record of the move to the new home. While a move is under
+	// way, a message to the conversation waits in this sink's queue and is
+	// answered after the move (queue.go). Optional, and a sink assembled
+	// without one reads no such record.
+	Moving Moving
 	// ConversationDeadline bounds one turn taken from this channel. Zero takes
 	// DefaultConversationDeadline, and the bound is the point: an operator asking
 	// from a phone must be told something, and the conversation's own call can

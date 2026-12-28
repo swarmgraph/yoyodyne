@@ -409,6 +409,11 @@ Not startable (3 of 7 admitted items):
   ...
 ```
 
+While the harness's state is being moved to the new home, the banner says so,
+naming the supervisor that began the move and when. Where a provider wait is
+said there too, the move follows it in the same banner, because the move also
+refuses what you ask for and the provider wait does not explain that.
+
 It is a banner rather than a fifth line — the four are unchanged and are all
 still printed — and it is there because a reading is one of the messages that
 reaches you when you want to know why nothing is happening, and the reason for it

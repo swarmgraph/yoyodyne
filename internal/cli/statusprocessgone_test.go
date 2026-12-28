@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -185,6 +186,109 @@ func TestACommandThatReadsRunsSettlesARunWhoseProcessIsGone(t *testing.T) {
 	}
 	if !tracker.Blocked {
 		t.Fatalf("the item was not told: calls %v", tracker.Calls)
+	}
+}
+
+// runRecordFiles is every file kept for the product's runs that names the run,
+// or is in a folder that does, with its content.
+func runRecordFiles(t *testing.T, store *runstate.Store, runID string) map[string]string {
+	t.Helper()
+	files := map[string]string{}
+	err := filepath.WalkDir(store.Root(), func(path string, entry os.DirEntry, err error) error {
+		if err != nil || entry.IsDir() || !strings.Contains(path, runID) {
+			return err
+		}
+		content, err := os.ReadFile(path)
+		files[path] = string(content)
+		return err
+	})
+	if err != nil || len(files) == 0 {
+		t.Fatalf("read the run's records: %d file(s), %v", len(files), err)
+	}
+	return files
+}
+
+// While the state is being moved to the new home, or where the record of the
+// move cannot be read, `yoyo status` and the commands the dispatcher settles
+// for leave a run whose process is gone as it stands, write nothing to the
+// tracker, say so in one line, and still answer. Once the record says the move
+// has ended, the run is settled.
+func TestNoCommandSettlesARunWhoseProcessIsGoneWhileTheStateIsBeingMoved(t *testing.T) {
+	for name, args := range map[string][]string{
+		"status":           {"status"},
+		"status --json":    {"status", "--json"},
+		"status --shipped": {"status", "--shipped"},
+		"cost":             {"cost"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			configPath, store, state, tracker := processGoneFixture(t)
+			args := append(append([]string{}, args...), "--config", configPath)
+			before := runRecordFiles(t, store, state.RunID)
+			leaves := func(when, why string) {
+				t.Helper()
+				stdout, stderr, code := runCLI(t, args...)
+				if code != 0 {
+					t.Fatalf("%s: exited %d, stderr %q; want it to answer", when, code, stderr)
+				}
+				said := ""
+				for _, line := range strings.Split(stdout+stderr, "\n") {
+					if strings.Contains(line, "left as they stand until after the move") {
+						said += line + "\n"
+					}
+				}
+				if strings.Count(said, "\n") != 1 || !strings.Contains(said, why) {
+					t.Fatalf("%s: said %q; want one line saying the run is left, with %q; stderr %q", when, said, why, stderr)
+				}
+				if after := runRecordFiles(t, store, state.RunID); !maps.Equal(before, after) {
+					t.Fatalf("%s: the run's records changed from %v to %v", when, before, after)
+				}
+				if len(tracker.Calls) != 0 || tracker.Blocked {
+					t.Fatalf("%s: the tracker was called: %v", when, tracker.Calls)
+				}
+			}
+
+			moving, err := runstate.NewMovingStore(os.Getenv("YOYODYNE_STATE_HOME"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(moving.Path(), []byte("not a record"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			leaves("over an unreadable record", "could not be read")
+			if err := os.Remove(moving.Path()); err != nil {
+				t.Fatal(err)
+			}
+
+			write := func(condition runstate.MovingCondition, phase runstate.MovingPhase) {
+				t.Helper()
+				if _, wrote, err := moving.Write(context.Background(), condition, func(current runstate.Moving, _ bool) runstate.Moving {
+					current.Phase = phase
+					current.CreatedBy = runstate.MovingSupervisor{ProductID: "yoyodyne", Process: 4242}
+					current.CreatedAt = time.Date(2026, 12, 25, 18, 0, 0, 0, time.UTC)
+					current.DrainLimit = 2 * time.Hour
+					return current
+				}); err != nil || !wrote {
+					t.Fatalf("write the phase %s: %v, %v", phase, wrote, err)
+				}
+			}
+			mine := runstate.MovingStillCarriedBy(runstate.MovingSupervisor{ProductID: "yoyodyne", Process: 4242})
+			write(runstate.MovingAbsentOrEnded(), runstate.MovingDraining)
+			leaves("while draining", runstate.MovingReason)
+			write(mine, runstate.MovingMoving)
+			leaves("while moving", runstate.MovingReason)
+
+			write(mine, runstate.MovingEnded)
+			if _, stderr, code := runCLI(t, args...); code != 0 {
+				t.Fatalf("after the move: exited %d, stderr %q", code, stderr)
+			}
+			settled, err := store.Load(state.RunID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if settled.Status.InFlight() || !tracker.Blocked {
+				t.Fatalf("after the move: status = %s, tracker calls %v; want the run settled and its item told", settled.Status, tracker.Calls)
+			}
+		})
 	}
 }
 

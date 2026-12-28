@@ -115,6 +115,11 @@ type Activity struct {
 	// neither is a silence anybody needs waking for.
 	OperatorHeld bool
 	IntakeHeld   bool
+	// Moving is the move of the state to the new home, where one is under way.
+	// It accounts for the quiet because every pull starts nothing on purpose
+	// while it stands; what bounds it is the record, which the supervisor that
+	// began the move ends.
+	Moving *runstate.Moving
 	// ProviderWindow is the provider's usage window the session that chooses work
 	// recorded itself waiting out, where one is standing. It is the accounting this
 	// reading had no way to see: on 2026-09-05 a session waited a window out from
@@ -259,6 +264,8 @@ func (a Activity) explanation() string {
 		return "all harness activity is held by the operator"
 	case a.IntakeHeld:
 		return "intake is held"
+	case a.Moving != nil:
+		return a.Moving.Says()
 	case a.ProviderAway:
 		return a.ProviderOutage.Says()
 	case len(a.Diverged) > 0:

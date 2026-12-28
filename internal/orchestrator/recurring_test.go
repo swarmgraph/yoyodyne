@@ -1594,6 +1594,9 @@ func TestAMissedCadenceIsRecordedAndReported(t *testing.T) {
 		t.Fatalf("recorded = %+v, want the miss in the sweep log", recorded)
 	}
 	missed := recorded[0]
+	if missed.Missed == nil || missed.Missed.Held {
+		t.Errorf("missed = %+v, want breakage not marked as a stop placed on purpose", missed.Missed)
+	}
 	if missed.Turns != 0 || !missed.StartedAt.Equal(due) || !missed.EndedAt.Equal(recurringNow) {
 		t.Errorf("recorded = %+v, want a firing that took no turn spanning the gap", missed)
 	}
@@ -1636,8 +1639,8 @@ func TestAMissUnderThePauseIsRecordedAndNotReported(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("Missed() error = %v", err)
 	}
-	if recorded, _, _ := store.List(); len(recorded) != 1 {
-		t.Errorf("recorded = %+v, want the miss in the sweep log", recorded)
+	if recorded, _, _ := store.List(); len(recorded) != 1 || recorded[0].Missed == nil || !recorded[0].Missed.Held {
+		t.Errorf("recorded = %+v, want the miss in the sweep log, marked as kept by a stop placed on purpose", recorded)
 	}
 	if len(filed.filed) != 0 {
 		t.Errorf("filed = %+v, want nothing said about the operator's own pause", filed.filed)

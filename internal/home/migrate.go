@@ -433,7 +433,8 @@ func (m *mover) leaveMarker() {
 	}
 	if entries, err := os.ReadDir(m.from); err == nil {
 		for _, entry := range entries {
-			if entry.Name() == MovedMarkerName || entry.Name() == MovingFileName {
+			switch entry.Name() {
+			case MovedMarkerName, MovingFileName, MovingLockFileName:
 				continue
 			}
 			m.leave(LeftBehind{What: entry.Name(), Path: filepath.Join(m.from, entry.Name()),

@@ -350,6 +350,11 @@ type Pass struct {
 	NoRebuild string
 	Host      Host
 	Runner    execution.ProcessRunner
+	// Moving, where wired, is read before each step that starts work: reconcile,
+	// the live checks of the sandbox, and the release cut. While the state is
+	// being moved to the new home the step is skipped, and where whether it is
+	// cannot be read the step fails (heldForMove).
+	Moving runstate.MovingReader
 	// Release cuts a decided release, and is nil where nothing is wired to;
 	// the step then says so.
 	Release Releaser
@@ -436,6 +441,9 @@ type Pass struct {
 	// what one came to once a Wait collected it before a pass did.
 	releasing *cutting
 	released  *runstate.SweepStep
+	// releaseHeld is why the pass under way started no release cut, where that
+	// was the move to the new home, and nil otherwise.
+	releaseHeld *runstate.SweepStep
 	// cleanedUp is the latest cleanup of the tracker's store, for the pass's
 	// line; cleanupsRead says the record has been read for it once.
 	cleanedUp    *runstate.TrackerStoreCleanup
@@ -616,7 +624,12 @@ func (p *Pass) Look(ctx context.Context, now time.Time) {
 		work.sandbox = p.checkSandbox(ctx, sandbox, sandboxUnread)
 		done <- work
 	}()
+	p.releaseHeld = nil
 	if p.Release != nil && p.releasing == nil && p.released == nil {
+		if held, step := p.heldForMove(StepRelease, "no release cut was started"); held {
+			p.releaseHeld = &step
+			return
+		}
 		// Beside the pass rather than inside it: see the package comment. It
 		// touches nothing of the supervisor's.
 		p.releasing = &cutting{started: now, done: make(chan runstate.SweepStep, 1)}
@@ -756,6 +769,9 @@ func (p *Pass) release() runstate.SweepStep {
 		step, p.released = *p.released, nil
 		return step
 	}
+	if p.releaseHeld != nil {
+		return *p.releaseHeld
+	}
 	if p.releasing == nil {
 		step.Outcome, step.Detail = runstate.StepSkipped, "no release cut is under way; the next pass starts one"
 		return step
@@ -821,6 +837,26 @@ func (p *Pass) rebuildRunIndex() runstate.SweepStep {
 	return step
 }
 
+// heldForMove reports whether the named step may start nothing because the
+// state is being moved to the new home, and the step that says so: skipped for
+// the move, and failed where whether there is one cannot be read.
+func (p *Pass) heldForMove(name, notDone string) (bool, runstate.SweepStep) {
+	step := runstate.SweepStep{Name: name}
+	if p.Moving == nil {
+		return false, step
+	}
+	moving, underway, err := p.Moving.Underway()
+	switch {
+	case err != nil:
+		step.Outcome, step.Detail = runstate.StepFailed, fmt.Sprintf("%s, because whether the state is being moved to the new home could not be read: %v", notDone, err)
+	case underway:
+		step.Outcome, step.Detail = runstate.StepSkipped, notDone+", because "+moving.Says()
+	default:
+		return false, step
+	}
+	return true, step
+}
+
 // reconcile runs `yoyo reconcile` from the running binary. It is a subprocess
 // rather than a call because the verb is the whole of the settlement — runs,
 // publications, convergence, the stall reading — and a second copy of its
@@ -833,6 +869,9 @@ func (p *Pass) reconcile(ctx context.Context) runstate.SweepStep {
 	step := runstate.SweepStep{Name: StepReconcile}
 	if p.Runner == nil {
 		step.Outcome, step.Detail = runstate.StepSkipped, "no process runner is wired, so nothing can be run"
+		return step
+	}
+	if held, step := p.heldForMove(StepReconcile, "yoyo reconcile was not run"); held {
 		return step
 	}
 	result, err := p.Runner.Run(ctx, execution.Command{

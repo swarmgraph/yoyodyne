@@ -167,11 +167,11 @@ func TestAQueueTurnedAwayForARestartIsWorkHeldBack(t *testing.T) {
 	passes.checks.close()
 	queues := pendingQueues{keys: []runstate.MergeQueueKey{queueKey}}
 	var schedule Schedule
-	if !(Scheduler{}).startQueuePasses(&schedule, queues, passes) {
+	if !(Scheduler{}).startQueuePasses(&schedule, queues, passes, nil) {
 		t.Fatal("a queue with work and no pass going was turned away without it being said")
 	}
 	passes.inFlight[queueKey] = true
-	if (Scheduler{}).startQueuePasses(&schedule, queues, passes) {
+	if (Scheduler{}).startQueuePasses(&schedule, queues, passes, nil) {
 		t.Fatal("a queue whose pass is still going was said to be turned away")
 	}
 	if len(schedule.QueuePasses) != 0 || len(passes.stops) != 0 {

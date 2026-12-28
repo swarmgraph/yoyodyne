@@ -2,14 +2,18 @@ package cli
 
 import (
 	"context"
+	"fmt"
 	"io"
+	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/launchd"
 	"github.com/mason-bryant/yoyodyne/internal/maintain"
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator"
@@ -172,5 +176,78 @@ func TestTheProductWiresTheLaunchAgentStep(t *testing.T) {
 	p.goos = "linux"
 	if _, pass, err = p.residents(nil, nil); err != nil || pass.LaunchAgent == nil || pass.LaunchAgent.GOOS != "linux" {
 		t.Fatalf("a Linux product keeps %+v, %v", pass.LaunchAgent, err)
+	}
+}
+
+// startsNoWork is each resident of the supervisor that starts no work, with what
+// it does instead, so it goes on while the state is being moved to the new home.
+var startsNoWork = map[string]string{
+	"*supervise.Rebuilder":     "builds the product's own binary",
+	"*supervise.TrackerServer": "keeps the tracker's server up, which what is still running needs",
+	"*maintain.BuildCache":     "holds the shared build cache to its size",
+}
+
+// Every schedule of the supervisor that starts work reads the record of the
+// move at the top of the home. It is asked of every resident the supervisor is
+// given, by its Moving field, so one added later that neither reads the record
+// nor is listed above as starting no work fails here.
+func TestTheSupervisorsSchedulesReadTheRecordOfTheMove(t *testing.T) {
+	t.Parallel()
+	resolved, err := config.LoadResolved(writeConfig(t, validConfig))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resolved.Config.Services.Maintenance.Enabled = true
+	resolved.Config.Approvals.Publishing = domain.ApprovalAutomatic
+	resolved.Config.MainChecks = []string{"make race"}
+	p := &product{resolved: resolved, stateRoot: t.TempDir(), program: "/opt/yoyo/bin/yoyo", runner: execution.OSProcessRunner{}}
+	residents, _, err := p.residents(nil, func(string, ...any) {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	reads := map[string]bool{}
+	for _, resident := range residents {
+		kind := fmt.Sprintf("%T", resident)
+		if startsNoWork[kind] != "" {
+			continue
+		}
+		moving := reflect.ValueOf(resident).Elem().FieldByName("Moving")
+		if !moving.IsValid() || moving.IsNil() {
+			t.Errorf("the supervisor's %s (%s) does not read the record of the move before it starts anything", resident.Name(), kind)
+			continue
+		}
+		reads[kind] = true
+	}
+	for _, kind := range []string{"*maintain.Pass", "*forgecheck.Check", "*watchdog.FactoryWatch", "*maincheck.Check", "*doccheck.Watch", "*doccheck.PassWatch"} {
+		if !reads[kind] {
+			t.Errorf("the supervisor was given no %s reading the record; it was given %v", kind, reads)
+		}
+	}
+}
+
+// A document upkeep pass already going when the move begins may reach its weekly
+// header landing after it has. No run is started then: the landing waits, and a
+// record that cannot be read is said.
+func TestTheWeeklyHeaderLandingWaitsForTheMove(t *testing.T) {
+	t.Parallel()
+	moving, err := runstate.NewMovingStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, wrote, err := moving.Write(context.Background(), runstate.MovingAbsentOrEnded(), func(runstate.Moving, bool) runstate.Moving {
+		return runstate.Moving{Phase: runstate.MovingDraining, CreatedBy: runstate.MovingSupervisor{ProductID: "calc", Process: 42}, CreatedAt: time.Date(2026, 12, 21, 9, 0, 0, 0, time.UTC), DrainLimit: 2 * time.Hour}
+	}); err != nil || !wrote {
+		t.Fatalf("Write() = %t, %v", wrote, err)
+	}
+	// The pipeline here is empty, and refuses any landing it is handed.
+	lander := headerLander{moving: moving}
+	if _, started, err := lander.LandDocumentHeaders(context.Background(), runstate.HeaderLanding{}); started || err != nil {
+		t.Fatalf("a landing during the move = %t, %v; want one that waits", started, err)
+	}
+	if err := os.WriteFile(moving.Path(), []byte("not a record"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, started, err := lander.LandDocumentHeaders(context.Background(), runstate.HeaderLanding{}); started || err == nil || !strings.Contains(err.Error(), "record of the move") {
+		t.Fatalf("a landing over an unreadable record = %t, %v; want it not started, saying why", started, err)
 	}
 }

@@ -967,3 +967,43 @@ func TestReadyWorkThatHasReallyWaitedIsAStall(t *testing.T) {
 		t.Fatalf("Check() = %+v, want the one stall still standing", reading)
 	}
 }
+
+// While the state is being moved to the new home every pull starts nothing on
+// purpose, so ready work waiting through it is no stall. Nor is it at the first
+// reading after the move, taken before the pull that starts the work: the
+// wait is counted from after the move, and a wait past the threshold from there
+// is a stall like any other.
+func TestTheMoveToTheNewHomeIsNoStallDuringItOrAsItEnds(t *testing.T) {
+	t.Parallel()
+
+	harness := newHarness(t)
+	harness.ready(3)
+	began := harness.now
+	note := func(at time.Time, reason string) {
+		t.Helper()
+		if err := harness.watch.Record(runstate.WatchTransition{
+			SchemaVersion: runstate.WatchSchemaVersion, ProductID: "yoyodyne", SessionID: "watch-0123456789abcdef0123456789abcdef",
+			State: runstate.WatchWatching, At: at, Reason: reason,
+			EmptySlots: &runstate.EmptySlots{Cause: ownership.EmptySlotRule, Reason: reason, Slots: []int{1}, FreeSlots: 1, ReadyUnread: true, Since: at, At: at},
+		}); err != nil {
+			t.Fatalf("Record() error = %v", err)
+		}
+	}
+	harness.watched(t, runstate.WatchWatching, "choosing work", began.Add(-time.Hour))
+	note(began, runstate.MovingReason+": the supervisor of yoyodyne began it")
+	harness.checker.Moving = factoryMoving{underway: true}
+	harness.now = began.Add(2 * time.Hour)
+	if reading := harness.check(t); reading.Stalled() || !strings.Contains(reading.Silence.Explains, runstate.MovingReason) {
+		t.Fatalf("Check() during the move = %+v, want the move accounting for the quiet", reading)
+	}
+	harness.checker.Moving = factoryMoving{}
+	reading, err := harness.checker.CheckBeforePull(context.Background(), harness.now.Add(-time.Minute))
+	if err != nil || reading.Stalled() {
+		t.Fatalf("CheckBeforePull() as the move ended = %+v, %v, want no stall", reading, err)
+	}
+	note(harness.now, "a rule keeps the work out")
+	harness.now = harness.now.Add(time.Hour)
+	if reading := harness.check(t); !reading.Stalled() || !reading.Silence.Since.Equal(began.Add(2*time.Hour)) {
+		t.Fatalf("Check() an hour after the move = %+v, want a stall counted from after it", reading)
+	}
+}

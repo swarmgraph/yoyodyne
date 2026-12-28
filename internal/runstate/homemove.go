@@ -53,12 +53,21 @@ func (e *HomeMoveUnderWayError) Error() string {
 // HomeMoveUnderWay names a move of the home some live process is carrying
 // out — one holding the lease beside home-move.json in to — and the
 // supervisor's notice, moving.json in from, that it has stopped starting work
-// so the state can move. A home-move.json with nobody holding its lease is not
+// so the state can move. A moving.json in the phase ended is read as none, and
+// one that cannot be read is an error. A home-move.json with nobody holding its lease is not
 // named: that move was interrupted, and carrying it out again finishes it.
 func HomeMoveUnderWay(from, to string) ([]string, error) {
 	var named []string
 	for _, root := range uniqueRoots(from, to) {
-		if _, err := os.Lstat(filepath.Join(root, home.MovingFileName)); err == nil {
+		store, err := NewMovingStore(root)
+		if err != nil {
+			return nil, err
+		}
+		_, underway, err := store.Underway()
+		if err != nil {
+			return nil, fmt.Errorf("%s moved nothing, because whether the supervisor's move of the state is under way could not be read: %w", home.MigrateCommand, err)
+		}
+		if underway {
 			named = append(named, fmt.Sprintf("the supervisor's move of the state is under way, as %s says", filepath.Join(root, home.MovingFileName)))
 		}
 	}
@@ -92,6 +101,12 @@ func uniqueRoots(from, to string) []string {
 // undoing fails too files one critical report naming what each home holds, and
 // leaves the record, so nothing starts in either home until the move is
 // finished from it. Whoever calls it has already found nothing in flight.
+//
+// It leaves moving.json as it is, however the move ends. Marking an attempt
+// ended is a write only the supervisor carrying it may make
+// (MovingStillCarriedBy), so a supervisor that calls this marks its own attempt
+// ended from the outcome; `yoyo home migrate` is refused while one is under way
+// (HomeMoveUnderWay), so it never has one to end.
 func CarryOutHomeMove(ctx context.Context, options HomeMoveOptions) (home.Migration, home.MoveOutcome, error) {
 	now := options.Now
 	if now == nil {

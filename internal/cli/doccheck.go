@@ -37,10 +37,18 @@ func (p *product) documentCheck(repository string, log func(format string, args 
 	if p.runner == nil {
 		return nil, false
 	}
+	moving, err := runstate.NewMovingStore(p.stateRoot)
+	if err != nil {
+		if log != nil {
+			log("%s: is not running: %v", doccheck.Name, err)
+		}
+		return nil, false
+	}
 	configPath := p.resolved.Path
 	watch := &doccheck.Watch{
 		Git:     doccoverage.Git{Process: p.runner, Directory: repository},
 		Checker: func() (doccheck.Checker, error) { return documentChecker(configPath) },
+		Moving:  moving,
 		Log:     log,
 	}
 	// The last landing checked is kept in the record of document checks, so a

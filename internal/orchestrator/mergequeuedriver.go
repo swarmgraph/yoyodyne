@@ -834,7 +834,13 @@ func (m *mergeQueuePasses) settle() {
 // operator's pause or a provider — until a pass ends on anything else, the
 // session settles, or the pass's context ends. Every pass records itself
 // (MergeQueueDriver.Pass); the last is what the session collects.
-func (m *mergeQueuePasses) work(ctx context.Context, queues ScheduleMergeQueues, key runstate.MergeQueueKey) runstate.MergeQueuePass {
+//
+// Going round again starts a pass, so moving is read first each time: while the
+// state is being moved to the new home, or whether it is cannot be read, it ends
+// with the waiting pass it has (moving.go). The passes are not settled for that,
+// so the first pull after the move starts the queue again and it goes round as
+// before.
+func (m *mergeQueuePasses) work(ctx context.Context, queues ScheduleMergeQueues, key runstate.MergeQueueKey, moving MovingRecords) runstate.MergeQueuePass {
 	again := m.again
 	if again <= 0 {
 		again = mergeQueueAgainEvery
@@ -852,6 +858,9 @@ func (m *mergeQueuePasses) work(ctx context.Context, queues ScheduleMergeQueues,
 			return pass
 		case <-ctx.Done():
 			timer.Stop()
+			return pass
+		}
+		if _, underway, err := movingUnderway(moving); err != nil || underway {
 			return pass
 		}
 	}
@@ -922,12 +931,13 @@ func (m *mergeQueuePasses) release(key runstate.MergeQueueKey) {
 }
 
 // startQueuePasses launches a pass of every queue with work in it and no pass
-// in flight, and a look at the held changes where one is due.
+// in flight, and a look at the held changes where one is due. moving is read
+// again before any of those passes goes round again.
 //
 // It reports whether it declined to start a pass a queue with work in it would
 // otherwise have had, because the session is stopping its passes for a
 // restart: that is work the move held back.
-func (s Scheduler) startQueuePasses(schedule *Schedule, queues ScheduleMergeQueues, passes *mergeQueuePasses) (declined bool) {
+func (s Scheduler) startQueuePasses(schedule *Schedule, queues ScheduleMergeQueues, passes *mergeQueuePasses, moving MovingRecords) (declined bool) {
 	// A session stopping its passes for a restart starts none: the session that
 	// comes back works the queues from their records.
 	if !passes.accepting() {
@@ -964,7 +974,7 @@ func (s Scheduler) startQueuePasses(schedule *Schedule, queues ScheduleMergeQueu
 		passCtx, stop := context.WithCancel(passes.ctx)
 		passes.stops[key] = stop
 		go func(key runstate.MergeQueueKey) {
-			passes.done <- mergeQueuePassDone{key: key, pass: passes.work(passCtx, queues, key)}
+			passes.done <- mergeQueuePassDone{key: key, pass: passes.work(passCtx, queues, key, moving)}
 		}(key)
 	}
 	return false

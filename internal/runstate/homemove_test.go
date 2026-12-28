@@ -310,17 +310,23 @@ func TestAProcessStartingDuringAnInterruptedMoveDoesNoWorkAndTheMoveFinishes(t *
 // A step that keeps failing is tried again after one, five and fifteen minutes,
 // and on its fourth failure every step already done is undone, each as a
 // rename: the worktree is back and repaired at its old path, the run record has
-// a second note restoring its old path, home-move.json and moving.json are gone,
-// and one warning report goes to the development manager naming the step, its
+// a second note restoring its old path, home-move.json is gone, the record of
+// earlier attempts to move is as it was, and one warning report goes to the development manager naming the step, its
 // error, and both homes. Nothing the homes held is lost.
 func TestAStepFailingFourTimesUndoesTheMoveAndReportsIt(t *testing.T) {
 	f := newMoveFixture(t)
 	// The accounts cannot move onto accounts already in the machine home.
 	writeMoveFile(t, filepath.Join(f.to, home.AccountsDirectoryName, "already-there"), "x\n")
 	before := f.originals(t)
-	// The supervisor's notice is the one file an undo removes, so work starts
-	// again on the earlier home.
-	writeMoveFile(t, filepath.Join(f.from, home.MovingFileName), "{}\n")
+	moving, err := NewMovingStore(f.from)
+	if err != nil {
+		t.Fatal(err)
+	}
+	endWith(t, moving, MovingEnded, 2)
+	kept, err := os.ReadFile(moving.Path())
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	migration, outcome, err := CarryOutHomeMove(context.Background(), f.options)
 	if err != nil || !outcome.Undone || migration.Failed() && !strings.Contains(migration.LeftBehind[len(migration.LeftBehind)-1].What, "accounts") || outcome.FailedStep != home.StepMachineWide {
@@ -329,10 +335,13 @@ func TestAStepFailingFourTimesUndoesTheMoveAndReportsIt(t *testing.T) {
 	if want := []time.Duration{time.Minute, 5 * time.Minute, 15 * time.Minute}; !reflect.DeepEqual(f.waits, want) {
 		t.Errorf("waits between tries = %v, want %v", f.waits, want)
 	}
-	for _, gone := range []string{filepath.Join(f.to, home.MoveRecordName), filepath.Join(f.from, home.MovingFileName), home.ProjectDirectory(f.to, "yoyodyne")} {
+	for _, gone := range []string{filepath.Join(f.to, home.MoveRecordName), home.ProjectDirectory(f.to, "yoyodyne")} {
 		if _, err := os.Lstat(gone); !errors.Is(err, os.ErrNotExist) {
 			t.Errorf("%s is still there after the move was undone (%v)", gone, err)
 		}
+	}
+	if after, err := os.ReadFile(moving.Path()); err != nil || string(after) != string(kept) {
+		t.Errorf("moving.json after the undo = %q, %v; want the attempts it keeps left as they were: %q", after, err, kept)
 	}
 	if !home.EarlierLayout(f.from) {
 		t.Error("the earlier home no longer holds the products' records")
@@ -361,6 +370,33 @@ func TestAStepFailingFourTimesUndoesTheMoveAndReportsIt(t *testing.T) {
 		t.Errorf("AgreeRoot() on the earlier home after the undo = %v, want work to start there again", err)
 	}
 	f.assertNothingLost(t, before)
+}
+
+// Undoing a move leaves the record of an attempt still under way in place,
+// because only the supervisor carrying the attempt may mark it ended.
+func TestUndoingAMoveLeavesAnAttemptUnderWayToItsSupervisor(t *testing.T) {
+	f := newMoveFixture(t)
+	writeMoveFile(t, filepath.Join(f.to, home.AccountsDirectoryName, "already-there"), "x\n")
+	moving, err := NewMovingStore(f.from)
+	if err != nil {
+		t.Fatal(err)
+	}
+	endWith(t, moving, MovingMoving, 1)
+	if _, outcome, err := CarryOutHomeMove(context.Background(), f.options); err != nil || !outcome.Undone {
+		t.Fatalf("CarryOutHomeMove() = %+v, %v; want it undone", outcome, err)
+	}
+	if record, underway, err := moving.Underway(); err != nil || !underway || record.Phase != MovingMoving || record.CreatedBy != movingCreator || record.GaveUpInARow != 1 {
+		t.Fatalf("moving.json after the undo = %+v, %v, %v; want the attempt left for its supervisor to end", record, underway, err)
+	}
+	if _, wrote, err := moving.Write(context.Background(), MovingStillCarriedBy(movingCreator), func(current Moving, _ bool) Moving {
+		current.Phase = MovingEnded
+		return current
+	}); err != nil || !wrote {
+		t.Fatalf("the supervisor ending its attempt: wrote %v, %v", wrote, err)
+	}
+	if named, err := HomeMoveUnderWay(f.from, f.to); err != nil || len(named) != 0 {
+		t.Fatalf("HomeMoveUnderWay() once the attempt ended = %v, %v; want nothing under way", named, err)
+	}
 }
 
 // Where undoing fails too, the record stays, so nothing starts in either home,

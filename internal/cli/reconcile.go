@@ -715,6 +715,8 @@ func checkForStall(ctx context.Context, parts components, threshold time.Duratio
 		// starts no developer while it stands, deliberately, and the hold's own
 		// report has already said why.
 		LaunchSettings: parts.launchSettings,
+		// And so is the state being moved to the new home.
+		Moving: movingFrom(parts.moving),
 		// The tracker's own count of what a developer run could actually be started
 		// for, which is the same reading the sink's heartbeat takes: work marked for
 		// a conversation and work the product manager parked are ready to the tracker

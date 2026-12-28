@@ -317,6 +317,11 @@ type Options struct {
 	// before the switch existed, rather than one that quietly ignores a pause it
 	// could have read.
 	Holds OperatorHolds
+	// Moving is the record of the move to the new home. While a move is under
+	// way, a message typed at the console is refused with one line saying so
+	// and to send it again after the move (moving.go). Optional, and a
+	// conversation opened without one reads no such record.
+	Moving Moving
 	// UsageLimits is where a provider refusing this conversation for want of
 	// capacity is written down. A turn is a provider invocation with no run
 	// record to cross, so without this a limit that stops one is said to whoever
@@ -1245,6 +1250,9 @@ type Session struct {
 	// message.
 	putAgain map[string]bool
 	followUp string
+	// leftForMove says decisions were left waiting because the state was being
+	// moved, so the console puts them once the move has ended (moving.go).
+	leftForMove bool
 	// progressInterval overrides how often a watched run's record is re-read. It
 	// exists so a test can watch a run without waiting on a clock; a
 	// conversation leaves it alone.
@@ -5031,27 +5039,18 @@ func (s *Session) Converse(ctx context.Context, screen console.Console) error {
 	return err
 }
 
-func (s *Session) converse(ctx context.Context, screen console.Console) error {
-	// Everything below writes to the console as an ordinary writer: on a terminal
-	// that puts it above the composing region, and anywhere else it is the stream
-	// it always was.
+// putWaiting publishes the documents waiting to be published, then puts to the
+// operator every question, proposal and document this conversation still has
+// waiting. All of it records something, so while the state is being moved none
+// of it is done and what waits is left waiting (leaveForTheMove).
+func (s *Session) putWaiting(ctx context.Context, screen console.Console) error {
 	var out io.Writer = screen
-	s.theme = screen.Theme()
-	// What /help says about typing a message of more than one line is what this
-	// console reports it supports, asked once here: a terminal that will not say
-	// whether shift was held must not be told it will.
-	s.composing = screen.Composing()
-	s.shiftReturn = console.ReportsShiftReturn(screen)
-	// Up at the prompt recalls what the operator typed in this conversation
-	// before, including in the processes that held it before this one.
-	console.Remember(screen, s.typedMessages()...)
-	// A slash on an empty prompt lists the commands /help lists, narrowing as the
-	// name is typed, where the console is a terminal that can show one.
-	console.OfferCommands(screen, commandMenu()...)
-	// What the harness says in answer to a command is dressed as its own kind of
-	// thing, because it is something the operator asked for and has to act on
-	// rather than part of the conversation.
-	harness := s.theme.Harness(screen)
+	if s.StateMoving() {
+		if len(s.Concerns())+len(s.Proposals())+len(s.Writes()) > 0 {
+			s.leaveForTheMove(out)
+		}
+		return nil
+	}
 	if err := s.PublishDocuments(ctx); err != nil {
 		return err
 	}
@@ -5086,9 +5085,43 @@ func (s *Session) converse(ctx context.Context, screen console.Console) error {
 			return err
 		}
 	}
+	return nil
+}
+
+func (s *Session) converse(ctx context.Context, screen console.Console) error {
+	// Everything below writes to the console as an ordinary writer: on a terminal
+	// that puts it above the composing region, and anywhere else it is the stream
+	// it always was.
+	var out io.Writer = screen
+	s.theme = screen.Theme()
+	// What /help says about typing a message of more than one line is what this
+	// console reports it supports, asked once here: a terminal that will not say
+	// whether shift was held must not be told it will.
+	s.composing = screen.Composing()
+	s.shiftReturn = console.ReportsShiftReturn(screen)
+	// Up at the prompt recalls what the operator typed in this conversation
+	// before, including in the processes that held it before this one.
+	console.Remember(screen, s.typedMessages()...)
+	// A slash on an empty prompt lists the commands /help lists, narrowing as the
+	// name is typed, where the console is a terminal that can show one.
+	console.OfferCommands(screen, commandMenu()...)
+	// What the harness says in answer to a command is dressed as its own kind of
+	// thing, because it is something the operator asked for and has to act on
+	// rather than part of the conversation.
+	harness := s.theme.Harness(screen)
+	if err := s.putWaiting(ctx, screen); err != nil {
+		return err
+	}
 	for {
 		if err := ctx.Err(); err != nil {
 			return err
+		}
+		// What was left waiting because of the move is put once it has ended.
+		if s.leftForMove && !s.StateMoving() {
+			s.leftForMove = false
+			if err := s.putWaiting(ctx, screen); err != nil {
+				return err
+			}
 		}
 		// A question the operator chose to ask about a proposal or a document
 		// before deciding it is the next thing said, ahead of anything typed.
@@ -5130,6 +5163,12 @@ func (s *Session) converse(ctx context.Context, screen console.Console) error {
 			if exit {
 				return nil
 			}
+			continue
+		}
+		// While the state is being moved to the new home, a message typed here
+		// is refused with one line rather than kept, and the console stays open.
+		if refused := s.movingRefusal(); refused != "" {
+			fmt.Fprintf(harness, "%s\n\n", refused)
 			continue
 		}
 		reply, err := s.speak(ctx, screen, message)
@@ -5916,6 +5955,9 @@ func (s *Session) raise(ctx context.Context, concerns []PendingConcern, screen c
 	// that puts it above the composing region, and anywhere else it is the stream
 	// it always was.
 	var out io.Writer = screen
+	if s.leaveForTheMove(out) {
+		return nil
+	}
 	fmt.Fprintf(out, "The Lead Product Manager will not propose %d thing(s) until you answer. Nothing here was proposed or created.\n\n", len(concerns))
 	for _, concern := range concerns {
 		// A concern is dressed as what it is: the question in it gets the colour
@@ -5937,6 +5979,10 @@ func (s *Session) raise(ctx context.Context, concerns []PendingConcern, screen c
 		if answer == "" {
 			fmt.Fprintf(out, "%s is still open; the Lead Product Manager has not been answered.\n\n", concern.ID)
 			continue
+		}
+		// The move may have begun while the question waited for its answer.
+		if s.leaveForTheMove(out) {
+			return nil
 		}
 		if err := s.Answer(concern.ID, answer); err != nil {
 			return err
@@ -5994,6 +6040,9 @@ func (s *Session) decide(ctx context.Context, proposals []PendingProposal, scree
 	// that puts it above the composing region, and anywhere else it is the stream
 	// it always was.
 	var out io.Writer = screen
+	if s.leaveForTheMove(out) {
+		return nil
+	}
 	role := RoleTitle(s.state.Role)
 	// A proposal is dressed as its own kind of thing until it has been decided:
 	// it is not the conversation, it is something waiting on the operator, and
@@ -6012,6 +6061,10 @@ func (s *Session) decide(ctx context.Context, proposals []PendingProposal, scree
 		}
 		if err != nil {
 			return fmt.Errorf("read approval decision: %w", err)
+		}
+		// The move may have begun while the prompt waited for its answer.
+		if s.leaveForTheMove(out) {
+			return nil
 		}
 		answer := readOneAnswer(line)
 		switch answer.kind {
