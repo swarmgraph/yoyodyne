@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
 )
 
@@ -34,6 +35,9 @@ func outcomesOf(t *testing.T, passage string, versions ...string) (PassageOutcom
 				return nil, errors.New("not held")
 			}
 			return []byte(versions[i]), nil
+		},
+		func(context.Context) (*WorkItemTitles, error) {
+			return NewWorkItemTitles([]beads.WorkItem{{ID: "yoyodyne-lend1", Title: "Lend a ladder"}}), nil
 		})
 }
 
@@ -136,7 +140,7 @@ func TestOutcomesAreReadOnlyForAnAgreedPassageTheDocumentHolds(t *testing.T) {
 	if _, err := outcomesOf(t, "p9.9", plain); !errors.Is(err, ErrNoSuchPassage) {
 		t.Fatalf("err = %v", err)
 	}
-	if _, err := ReadPassageOutcomes(context.Background(), DesignDocuments{}, "nobody", "p1.1", nil, nil); !errors.Is(err, ErrNoSuchDocument) {
+	if _, err := ReadPassageOutcomes(context.Background(), DesignDocuments{}, "nobody", "p1.1", nil, nil, nil); !errors.Is(err, ErrNoSuchDocument) {
 		t.Fatalf("err = %v", err)
 	}
 }
@@ -186,7 +190,7 @@ func TestEarlierAccountsAreReadFromTheDocumentsHistory(t *testing.T) {
 	given := outcomes.Edits[0].Impact
 	want := []ImpactAnswerLine{
 		{Name: "Lending goals (goals), under “Goals”: “A tool is lent for four weeks.”", Address: "#goals/1", Because: "it would change what a goal admits or refuses", Why: "It is longer."},
-		{Item: "yoyodyne-lend1", Why: "It holds."},
+		{Name: "Lend a ladder", Item: "yoyodyne-lend1", Why: "It holds."},
 		{Name: "A passage of a document that is no longer in the tree", Why: "It held."},
 	}
 	if given == nil || !slices.Equal(given.Answers, want) || given.Question == nil || given.Question.Because != "it would change what a goal admits or refuses" || given.Follows[0] != "Fewer reminders." {

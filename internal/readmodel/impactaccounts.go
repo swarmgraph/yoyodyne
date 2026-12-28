@@ -49,26 +49,57 @@ type ImpactAccount struct {
 }
 
 // ImpactAnswerLine is what an account says of one passage, named in words with
-// the address the page links to, or of one work item, by its id. Because is the
-// reason that applies, in words, and empty where none does.
+// the address the page links to, or of one work item, named by its title, or by
+// words saying why there is none, with its id beside it. Because is the reason
+// that applies, in words, and empty where none does.
 type ImpactAnswerLine struct {
-	Name    string `json:"name,omitempty"`
+	Name    string `json:"name"`
 	Address string `json:"address,omitempty"`
 	Item    string `json:"item,omitempty"`
 	Because string `json:"because,omitempty"`
 	Why     string `json:"why,omitempty"`
 }
 
-// passageNames names passages as the documents reading holds them now, reading
-// each document an account names once.
-type passageNames struct {
+// impactNames names what an account answers for: a passage as the documents
+// reading holds it now, reading each document once, and a work item by its
+// title, from the overlapped work already read or else from the tracker, which
+// is listed once and only where an account names other work.
+type impactNames struct {
 	reading DesignDocuments
 	read    func(ctx context.Context, commit, path string) ([]byte, error)
 	held    map[string]*documentVersion
+	work    []OverlappedWork
+	titles  func(ctx context.Context) (*WorkItemTitles, error)
+	listed  *WorkItemTitles
+}
+
+// item is a work item's title, or words for why there is none.
+func (n *impactNames) item(ctx context.Context, id string) string {
+	for _, work := range n.work {
+		if work.ID == id && strings.TrimSpace(work.Title) != "" {
+			return singleLine(work.Title, maxCitedTitleBytes)
+		}
+	}
+	if n.listed == nil {
+		// A failed listing is kept as one, so it is asked for once.
+		if n.listed, _ = n.titles(ctx); n.listed == nil {
+			n.listed = &WorkItemTitles{unreadable: true}
+		}
+	}
+	title, known := n.listed.Title(id)
+	switch {
+	case !n.listed.Readable():
+		return "A work item whose title could not be read"
+	case !known:
+		return "A work item the tracker does not hold"
+	case title == "":
+		return "A work item with no title recorded"
+	}
+	return singleLine(title, maxCitedTitleBytes)
 }
 
 // find is the passage a document holds under an identity or an address.
-func (n *passageNames) find(ctx context.Context, document, named string) (TreeDocument, artifact.PassageReading, bool) {
+func (n *impactNames) find(ctx context.Context, document, named string) (TreeDocument, artifact.PassageReading, bool) {
 	line, found := n.reading.FindTreeDocument(document)
 	if !found {
 		return line, artifact.PassageReading{}, false
@@ -90,7 +121,7 @@ func (n *passageNames) find(ctx context.Context, document, named string) (TreeDo
 }
 
 // account is an account's words for the entries of it that of accepts.
-func (n *passageNames) account(ctx context.Context, impact *artifact.Impact, of func(artifact.PassageImpact) bool) ImpactAccount {
+func (n *impactNames) account(ctx context.Context, impact *artifact.Impact, of func(artifact.PassageImpact) bool) ImpactAccount {
 	account := ImpactAccount{Answers: []ImpactAnswerLine{}, Follows: impact.Follows, Question: impactQuestion(impact)}
 	for _, entry := range impact.Passages {
 		if !of(entry) {
@@ -101,7 +132,9 @@ func (n *passageNames) account(ctx context.Context, impact *artifact.Impact, of 
 			if answer.Reason != "" {
 				line.Because = answer.Reason.Says()
 			}
-			if line.Item == "" {
+			if line.Item != "" {
+				line.Name = n.item(ctx, line.Item)
+			} else {
 				document, passage, found := n.find(ctx, strings.TrimSpace(answer.Document), strings.TrimSpace(answer.Passage))
 				switch {
 				case found:
@@ -122,7 +155,7 @@ func (n *passageNames) account(ctx context.Context, impact *artifact.Impact, of 
 // a change whose account does not name it. A waiting revision names a passage
 // that has an identity by it, and by address only one it adds, which is not the
 // passage standing at that address now.
-func (n *passageNames) waitingAccounts(ctx context.Context, document, address string, changes []WaitingChange) []WaitingAccount {
+func (n *impactNames) waitingAccounts(ctx context.Context, document, address string, changes []WaitingChange) []WaitingAccount {
 	accounts := []WaitingAccount{}
 	for _, change := range changes {
 		if change.Impact == nil {

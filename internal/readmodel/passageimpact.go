@@ -40,6 +40,9 @@ type PassageImpact struct {
 	Notes   []string     `json:"notes"`
 	// Waiting is the account of each change to the passage still waiting.
 	Waiting []WaitingAccount `json:"waiting"`
+	// WaitingUnread says some of the changes still waiting could not be read,
+	// so Waiting may lack some.
+	WaitingUnread bool `json:"waiting_unread,omitempty"`
 }
 
 // OverlappedWork is one admitted work item a waiting change to a document
@@ -132,10 +135,12 @@ func (g *documentGraph) nameWhole(target, source string) {
 
 // ReadPassageImpact is what a change to the passage at address in the document
 // id names would affect. overlaps reads the document's waiting changes and the
-// work they overlap; one that fails costs that work and is said.
+// work they overlap; one that fails costs that work and is said. titles reads
+// the titles of other work an account names.
 func ReadPassageImpact(ctx context.Context, reading DesignDocuments, id, address string,
 	read func(ctx context.Context, commit, path string) ([]byte, error),
-	overlaps func(ctx context.Context, document string) (WaitingOverlaps, error)) (PassageImpact, error) {
+	overlaps func(ctx context.Context, document string) (WaitingOverlaps, error),
+	titles func(ctx context.Context) (*WorkItemTitles, error)) (PassageImpact, error) {
 	graph := graphOf(ctx, reading, read)
 	key := passageKey(id, address)
 	if _, found := graph.nodes[key]; !found {
@@ -149,7 +154,8 @@ func ReadPassageImpact(ctx context.Context, reading DesignDocuments, id, address
 	passages := len(impact.Affects)
 
 	waiting, err := overlaps(ctx, id)
-	impact.Waiting = (&passageNames{reading: reading, read: read}).waitingAccounts(ctx, id, address, waiting.Changes)
+	impact.Waiting = (&impactNames{reading: reading, read: read, work: waiting.Work, titles: titles}).waitingAccounts(ctx, id, address, waiting.Changes)
+	impact.WaitingUnread = waiting.ChangesProblem != "" || (err != nil && waiting.Waiting == 0)
 	listed := map[string]bool{}
 	for _, work := range waiting.Work {
 		if !listed[work.ID] {

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/mason-bryant/yoyodyne/internal/artifact"
+	"github.com/mason-bryant/yoyodyne/internal/beads"
 )
 
 func impactOf(t *testing.T, reading DesignDocuments, id, address string, waiting WaitingOverlaps, failure error) PassageImpact {
@@ -20,7 +21,7 @@ func impactOf(t *testing.T, reading DesignDocuments, id, address string, waiting
 				t.Errorf("overlaps were asked of %s, want %s", document, id)
 			}
 			return waiting, failure
-		})
+		}, noTitles)
 	if err != nil {
 		t.Fatalf("ReadPassageImpact(%s, %s): %v", id, address, err)
 	}
@@ -87,7 +88,7 @@ func TestAChangeAffectsTheAgreedPassagesThatDependOnThePassage(t *testing.T) {
 	}
 	for _, at := range [][2]string{{"nobody", "goals/1"}, {"brief", "goals/9"}} {
 		if _, err := ReadPassageImpact(context.Background(), reading, at[0], at[1],
-			func(context.Context, string, string) ([]byte, error) { return nil, errors.New("not there") }, nil); !errors.Is(err, ErrNoSuchLinkNode) {
+			func(context.Context, string, string) ([]byte, error) { return nil, errors.New("not there") }, nil, nil); !errors.Is(err, ErrNoSuchLinkNode) {
 			t.Errorf("%v: %v, want ErrNoSuchLinkNode", at, err)
 		}
 	}
@@ -201,12 +202,12 @@ func TestAWaitingAccountIsShownOnThePassagesItNames(t *testing.T) {
 			Passages: []artifact.PassageImpact{{Passage: "goals/1", Answers: []artifact.ImpactAnswer{{Document: "rules", Passage: "rules-1/1", Why: "It holds."}}}},
 			Question: &artifact.ImpactQuestion{Asks: "May it?", Reason: artifact.ImpactLeavesContradiction, Unblocks: "the rules"}}}}}, nil
 	}
-	named, err := ReadPassageImpact(context.Background(), reading, "brief", "goals/1", read, overlaps)
+	named, err := ReadPassageImpact(context.Background(), reading, "brief", "goals/1", read, overlaps, noTitles)
 	if err != nil || len(named.Waiting) != 1 || named.Waiting[0].Answers[0].Name != "Operating rules (rules), under “Rules”: “Nobody pays twice.”" ||
 		named.Waiting[0].Question.Because != "it leaves two agreed passages contradicting each other" {
 		t.Fatalf("waiting = %+v, %v", named.Waiting, err)
 	}
-	if other, err := ReadPassageImpact(context.Background(), reading, "goals", "goals-1/1", read, overlaps); err != nil || len(other.Waiting) != 0 {
+	if other, err := ReadPassageImpact(context.Background(), reading, "goals", "goals-1/1", read, overlaps, noTitles); err != nil || len(other.Waiting) != 0 {
 		t.Fatalf("on a passage it does not name: %+v, %v", other.Waiting, err)
 	}
 }
@@ -219,7 +220,7 @@ func TestAWaitingRevisionsAddedPassageIsNotTheOneStandingAtItsAddress(t *testing
 
 	reading := linksFixture()
 	line, _ := reading.FindTreeDocument("lending")
-	names := &passageNames{reading: reading, held: map[string]*documentVersion{line.ID: {passages: []artifact.PassageReading{
+	names := &impactNames{reading: reading, held: map[string]*documentVersion{line.ID: {passages: []artifact.PassageReading{
 		{Passage: artifact.Passage{Address: "rules-that-must-hold/2", ID: "p0.2"}}}}}}
 	account := func(passage string) *artifact.Impact {
 		return &artifact.Impact{Passages: []artifact.PassageImpact{{Passage: passage}}}
@@ -235,6 +236,55 @@ func TestAWaitingRevisionsAddedPassageIsNotTheOneStandingAtItsAddress(t *testing
 	} {
 		if shown := names.waitingAccounts(context.Background(), line.ID, "rules-that-must-hold/2", []WaitingChange{test.change}); len(shown) != test.shown {
 			t.Errorf("%s: shown %+v", name, shown)
+		}
+	}
+}
+
+// noTitles is a tracker that could not be listed.
+func noTitles(context.Context) (*WorkItemTitles, error) {
+	return nil, errors.New("the tracker is locked")
+}
+
+// Work an account names is named by its title: from the overlapped work already
+// read, else from one listing of the tracker, and in words where there is none.
+func TestWorkAnAccountNamesIsNamedByItsTitle(t *testing.T) {
+	t.Parallel()
+
+	listings := 0
+	names := &impactNames{work: []OverlappedWork{{ID: "ex-1", Title: "Lend a ladder"}}, titles: func(context.Context) (*WorkItemTitles, error) {
+		listings++
+		return NewWorkItemTitles([]beads.WorkItem{{ID: "ex-1", Title: "Not asked for"}, {ID: "ex-2", Title: "Return a ladder", Status: "closed"}, {ID: "ex-3"}}), nil
+	}}
+	if name := names.item(context.Background(), "ex-1"); name != "Lend a ladder" || listings != 0 {
+		t.Fatalf("overlapped work is named %q after %d listings", name, listings)
+	}
+	for id, want := range map[string]string{"ex-2": "Return a ladder", "ex-3": "A work item with no title recorded", "ex-4": "A work item the tracker does not hold"} {
+		if name := names.item(context.Background(), id); name != want {
+			t.Errorf("%s is named %q, want %q", id, name, want)
+		}
+	}
+	if listings != 1 {
+		t.Errorf("the tracker was listed %d times", listings)
+	}
+	unread := &impactNames{titles: noTitles}
+	if name := unread.item(context.Background(), "ex-2"); name != "A work item whose title could not be read" {
+		t.Errorf("unread work is named %q", name)
+	}
+}
+
+// A reading that may lack a waiting change says so, and one that lacks only the
+// overlapped work does not.
+func TestWaitingChangesThatCouldNotBeReadAreSaid(t *testing.T) {
+	t.Parallel()
+
+	failure := errors.New("the tracker is locked")
+	for _, each := range []struct {
+		waiting WaitingOverlaps
+		failure error
+		want    bool
+	}{{WaitingOverlaps{}, nil, false}, {WaitingOverlaps{}, failure, true}, {WaitingOverlaps{Waiting: 1}, failure, false}, {WaitingOverlaps{Waiting: 1, ChangesProblem: "a torn record"}, nil, true}} {
+		if impact := impactOf(t, linksFixture(), "brief", "goals/1", each.waiting, each.failure); impact.WaitingUnread != each.want {
+			t.Errorf("%+v, %v: WaitingUnread = %t", each.waiting, each.failure, impact.WaitingUnread)
 		}
 	}
 }

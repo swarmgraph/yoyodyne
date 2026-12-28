@@ -136,11 +136,12 @@ func NewsQuestion(edit OpenPassageEdit) string {
 // ReadPassageOutcomes is what became of each edit to the passage of the
 // document id names, given by its identity or its address, up to the commit the
 // reading was taken at. landings and read are as ReadDocumentChanges takes
-// them. An id the tree does not hold is ErrNoSuchDocument, and a passage the
+// them, and titles reads the titles of the work an account names. An id the tree does not hold is ErrNoSuchDocument, and a passage the
 // text does not hold ErrNoSuchPassage.
 func ReadPassageOutcomes(ctx context.Context, reading DesignDocuments, id, passage string,
 	landings func(ctx context.Context, commit, path string, limit int) ([]doccoverage.Commit, error),
-	read func(ctx context.Context, commit, path string) ([]byte, error)) (PassageOutcomes, error) {
+	read func(ctx context.Context, commit, path string) ([]byte, error),
+	titles func(ctx context.Context) (*WorkItemTitles, error)) (PassageOutcomes, error) {
 	line, found := reading.FindTreeDocument(id)
 	if !found {
 		return PassageOutcomes{}, ErrNoSuchDocument
@@ -186,7 +187,7 @@ func ReadPassageOutcomes(ctx context.Context, reading DesignDocuments, id, passa
 		history.commits = append(history.commits, commit)
 	}
 	outcomes.Edits = history.edits(at)
-	names := &passageNames{reading: reading, read: read}
+	names := &impactNames{reading: reading, read: read, titles: titles}
 	for i := range outcomes.Edits {
 		edit := &outcomes.Edits[i]
 		if edit.account != nil {

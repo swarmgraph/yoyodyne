@@ -341,12 +341,21 @@ Under the list, the panel **What an edit would affect** opens shows:
   every passage and work item that depends on this one, and what would follow
   once it is built. One that needs your answer shows the question, why it is
   yours, and what answering unblocks.
+  Work is named by its title with its number after it, and opens the item's
+  card. Where the title could not be read, words say so in its place.
 - **Who decides a change to it**: which changes are yours and which are a
   role's to make.
 - **What earlier changes to it said**: the same for each edit in the document's
   history, at most its latest 100 commits. An edit made before roles said this is
   shown as made before impact was recorded and waits on nobody. One that changed
   wording only needed none.
+
+Each of these lists shows ten rows, and a button that says how many there are
+shows the rest: the waiting changes, the earlier edits, and under each of them
+its answers and what would follow. The headings of the waiting changes and of
+the earlier ones carry their count, saying "at least" where some could not be
+read, and fold their list away or open it again. A waiting change whose question
+needs your answer is always shown, past the tenth row and when its list is folded.
 
 A question in a revision has **Approve**, **Decline** and **Talk it through
 first** beside it while it is on the list of [what waits on

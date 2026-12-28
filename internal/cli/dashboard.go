@@ -759,6 +759,11 @@ func (r dashboardReader) WaitingOverlaps(ctx context.Context, document string) (
 	return overlaps, err
 }
 
+// WorkItemTitles is every work item's title as the tracker holds it now.
+func (r dashboardReader) WorkItemTitles(ctx context.Context) (*readmodel.WorkItemTitles, error) {
+	return readmodel.ReadWorkItemTitles(ctx, standingSources(r.configPath))
+}
+
 // waitingOverlaps is WaitingOverlaps over the writes and the tracker it reads.
 func waitingOverlaps(ctx context.Context, document string, writes []runstate.PendingWrite, tracker orchestrator.RecurringOpenWork) (readmodel.WaitingOverlaps, error) {
 	writes = slices.DeleteFunc(writes, func(write runstate.PendingWrite) bool { return strings.TrimSpace(write.Artifact) != document })

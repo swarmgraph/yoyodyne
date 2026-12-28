@@ -979,8 +979,6 @@ func TestALongAmendmentRefusalIsFoldedToWhatTheStateWillTake(t *testing.T) {
 	}
 }
 
-// amendmentBlock renders what an agent writes when it proposes a change, the way
-// the contract asks for it: after everything else it says.
 // A proposed change's account is held to what the harness finds depends on the
 // passages it names and the open work that cites the document.
 func TestAProposalsAccountAnswersForWhatItsChangeAffects(t *testing.T) {
@@ -1016,6 +1014,8 @@ type openWorkTracker struct {
 
 func (l openWorkTracker) List(context.Context, string) ([]beads.WorkItem, error) { return l.open, nil }
 
+// amendmentBlock renders what an agent writes when it proposes a change, the way
+// the contract asks for it: after everything else it says.
 func amendmentBlock(proposals ...string) string {
 	return amendment.Fence + "\n{\"proposals\":[" + strings.Join(proposals, ",") + "]}\n```\n"
 }

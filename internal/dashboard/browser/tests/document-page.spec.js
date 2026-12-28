@@ -2577,23 +2577,30 @@ for (const size of sizes) {
       await choose(page, "What an edit would affect");
       const impact = page.locator("#impact");
       await expect(page.locator("#impact-waiting-says")).toHaveText("2 changes to this passage still waiting.");
-      const waiting = page.locator("#impact-waiting > .view-entry");
+      const waiting = page.locator("#impact-waiting > ol > .view-entry");
       await expect(waiting.nth(0).locator(".view-title")).toHaveText("Needs your answer: May a loan be shorter than a week when somebody else is waiting?");
       await expect(waiting.nth(0)).toContainText("Why it is yours: it weakens or removes an agreed passage that another agreed passage, or admitted work, depends on.");
       await expect(waiting.nth(0)).toContainText("What answering unblocks: The Lead Product Manager can revise the fair queue beside this passage.");
       await expect(waiting.nth(0).getByRole("link", { name: "Sample goals (goals), under “Goals”: “[fair-queue] When two neighbours ask for the same…”" })).toBeVisible();
-      await expect(waiting.nth(0).getByRole("button", { name: "Its work item, yoyodyne-ifd.432.1" })).toBeVisible();
+      const work = waiting.nth(0).getByRole("button", { name: "Work item details are viewable from the dashboard (yoyodyne-ifd.432.1)", exact: true });
+      await expect(work).toBeVisible();
+      await expect(work.locator(".item-id")).toHaveText("(yoyodyne-ifd.432.1)");
+      expect(await work.evaluate((button) => parseFloat(getComputedStyle(button.querySelector(".item-id")).fontSize) < parseFloat(getComputedStyle(button).fontSize)), "the number is smaller").toBe(true);
+      await expect(impact).not.toContainText("Its work item");
+      await expect(impact.getByRole("button", { name: /Changes to it still waiting, and what each asks you: 2$/ })).toHaveAttribute("aria-expanded", "true");
+      await expect(impact.getByRole("button", { name: /What earlier changes to it said: 3$/ })).toBeVisible();
+      await expect(impact.getByRole("button", { name: /^Show all/ })).toHaveCount(0);
       await expect(waiting.nth(0)).toContainText("What would follow: The reminder goes out a day sooner.");
       await expect(waiting.nth(1)).toContainText("A change proposed by the architect");
       await expect(waiting.nth(1)).toContainText("Asks you nothing");
-      await expect(waiting.nth(1).getByRole("button")).toHaveCount(0);
+      await expect(waiting.nth(1).getByRole("button").filter({ visible: true })).toHaveCount(0);
       await expect(page.locator("#impact-decides")).toContainText("A rewording that changes no meaning is the Lead Product Manager's to make");
 
-      const earlier = page.locator("#impact-earlier > .view-entry");
+      const earlier = page.locator("#impact-earlier > ol > .view-entry");
       await expect(earlier.locator("> .view-title")).toHaveText(["Its role said what it affects", "Made before impact was recorded", "Made before impact was recorded"]);
       await expect(earlier.nth(0)).toContainText("None of the four reasons applies. The one who asked first is still offered it first.");
       await expect(earlier.nth(0)).toContainText("What would follow: Neighbours are told when a tool is due.");
-      await expect(earlier.getByRole("button")).toHaveCount(0);
+      await expect(earlier.getByRole("button", { name: /^Show all/ }).filter({ visible: true })).toHaveCount(0);
 
       await expect(impact).not.toContainText(exampleHeading);
       await expect(impact.locator(".example-heading, [data-example]")).toHaveCount(0);
@@ -2626,8 +2633,56 @@ for (const size of sizes) {
       await hideSide(page);
       await page.route("**/api/documents/documents-pass/*", (route) => route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: "a made-up failure" }) }));
       await choose(page, "What an edit would affect");
-      await expect(page.locator("#impact-waiting-says")).toHaveText("What the changes still waiting say of it could not be read.");
+      await expect(page.locator("#impact-waiting-says")).toHaveText("What the changes still waiting say of it could not be read. Opening this panel again asks again.");
       await expect(page.locator("#impact-earlier-says")).toHaveText("What earlier changes said could not be read: a made-up failure. Opening this panel again asks again.");
+    });
+
+    test("each list of the impact panel shows ten rows and then all, and a question that needs an answer is never hidden", async ({ page }) => {
+      const answers = (count) => Array.from({ length: count }, (_, at) => ({ name: "A work item whose title could not be read", item: "yoyodyne-a-rather-long-number-" + (at + 1), why: "It holds." }));
+      const follows = Array.from({ length: 12 }, (_, at) => "Reminder " + (at + 1) + ".");
+      const waitingRows = Array.from({ length: 13 }, (_, at) => ({ by: "architect", answers: [], ...(at === 11 ? { answers: answers(11), question: { asks: "May it?", because: "it would change what a goal admits or refuses", unblocks: "the rules" } } : {}) }));
+      await openDocument(page, "sample-goals");
+      await page.route("**/api/documents/sample-goals/impact?*", (route) => route.fulfill({ json: { commit: "abc", says: "None.", affects: [], notes: [], waiting: waitingRows, waiting_unread: true } }));
+      await page.route("**/api/documents/sample-goals/outcomes?*", (route) => route.fulfill({ json: { commit: "abc", passage: "p1.1", agreed: true, not_read: 7,
+        edits: Array.from({ length: 12 }, (_, at) => ({ revision: 20 - at, state: "recorded", impact_state: at ? "before-impact" : "given", ...(at ? {} : { impact: { answers: answers(11), follows } }) })) } }));
+      await pick(page.locator("li.passage", { hasText: "A neighbour can borrow a tool" }));
+      await choose(page, "What an edit would affect");
+      const impact = page.locator("#impact");
+      const shownIn = (rows) => rows.filter({ visible: true });
+      const waiting = impact.locator("#impact-waiting > ol > .view-entry");
+      const earlier = impact.locator("#impact-earlier > ol > .view-entry");
+      const asks = waiting.filter({ hasText: "Needs your answer: May it?" });
+
+      await expect(page.locator("#impact-waiting-says")).toHaveText("At least 13 changes to this passage still waiting. Not every waiting change could be read. Opening this panel again asks again.");
+      await expect(shownIn(waiting), "ten, and the twelfth, which asks").toHaveCount(11);
+      await expect(asks).toBeVisible();
+      await expect(shownIn(asks.locator("li"))).toHaveCount(10);
+      const heading = impact.getByRole("button", { name: /Changes to it still waiting, and what each asks you: at least 13$/ });
+      await heading.focus();
+      await page.keyboard.press("Enter");
+      await expect(heading).toHaveAttribute("aria-expanded", "false");
+      await expect(shownIn(waiting)).toHaveCount(1);
+      await expect(asks).toBeVisible();
+      await heading.press("Enter");
+      await expect(shownIn(waiting)).toHaveCount(11);
+      await impact.getByRole("button", { name: "Show all 13 waiting changes" }).click();
+      await expect(shownIn(waiting)).toHaveCount(13);
+
+      await expect(shownIn(earlier)).toHaveCount(10);
+      const lists = earlier.nth(0).locator("ul");
+      await expect(shownIn(lists.nth(0).locator("li"))).toHaveCount(10);
+      await expect(shownIn(lists.nth(1).locator("li"))).toHaveCount(10);
+      await expect(lists.nth(0).getByRole("button").first()).toHaveText("A work item whose title could not be read (yoyodyne-a-rather-long-number-1)");
+      await earlier.nth(0).getByRole("button", { name: "Show all 11 answers" }).press("Enter");
+      await expect(shownIn(lists.nth(0).locator("li"))).toHaveCount(11);
+      await earlier.nth(0).getByRole("button", { name: "Show all 12 things that would follow" }).click();
+      await expect(shownIn(lists.nth(1).locator("li"))).toHaveCount(12);
+      await impact.getByRole("button", { name: "Show all 12 earlier edits" }).click();
+      await expect(shownIn(earlier)).toHaveCount(12);
+      await expect(page.locator("#impact-earlier")).toBeFocused();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), "nothing runs off the side").toBeLessThanOrEqual(0);
+      await impact.getByRole("button", { name: /What earlier changes to it said: at least 12$/ }).click();
+      await expect(shownIn(earlier)).toHaveCount(0);
     });
 
     test("the outcome panel shows a passage's recorded outcomes from its document's history, and never the example heading", async ({ page }) => {

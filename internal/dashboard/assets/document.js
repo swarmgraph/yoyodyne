@@ -2734,15 +2734,22 @@
 
   // itemCard is a button that opens, under the entry, the work item the
   // entry names, read from /api/items/<id> when it is first opened, as the
-  // main page's card on an item is.
-  function itemCard(item) {
+  // main page's card on an item is. title, where given, names it on the button,
+  // with its number after it.
+  function itemCard(item, title) {
     var box = document.createDocumentFragment();
     var button = document.createElement("button");
     button.type = "button";
     button.className = "view-open waiting-item-open";
     button.setAttribute("aria-expanded", "false");
     button.setAttribute("data-item", item);
-    button.textContent = "Its work item, " + item;
+    button.textContent = title ? title + " " : "Its work item, " + item;
+    if (title) {
+      var number = document.createElement("span");
+      number.className = "item-id";
+      number.textContent = "(" + item + ")";
+      button.appendChild(number);
+    }
     var card = document.createElement("div");
     card.className = "waiting-item";
     card.hidden = true;
@@ -3265,24 +3272,78 @@
     }));
   }
 
+  // impactHeads is the words over each list of the impact panel that folds.
+  var impactHeads = { waiting: "Changes to it still waiting, and what each asks you", earlier: "What earlier changes to it said" };
+
   // impactSays empties one list of the impact panel and says what it holds.
   function impactSays(list, words) {
+    text("impact-" + list + "-head", impactHeads[list]);
     text("impact-" + list + "-says", words);
     clear(document.getElementById("impact-" + list));
   }
 
-  function listWaitingAccounts(impact) {
-    if (!impact) {
-      impactSays("waiting", "What the changes still waiting say of it could not be read.");
+  // tenRows draws a list in a box: its first changeRows rows, and a button that
+  // shows the rest. A row marked data-asks holds a question that needs his
+  // answer, and is never hidden. It returns what folds the list away, or opens
+  // it again.
+  function tenRows(box, list, rows, noun) {
+    var whole = rows.length <= changeRows;
+    var open = true;
+    var more = actionButton("Show all " + rows.length + " " + noun, function () {
+      whole = true;
+      draw();
+      box.focus({ preventScroll: true });
+    });
+    function draw() {
+      rows.forEach(function (row, at) {
+        row.hidden = !row.hasAttribute("data-asks") && (!open || (!whole && at >= changeRows));
+      });
+      more.hidden = whole || !open;
+    }
+    rows.forEach(function (row) { list.appendChild(row); });
+    box.appendChild(list);
+    box.appendChild(more);
+    draw();
+    return function (opened) { open = opened; draw(); };
+  }
+
+  // foldingRows draws one of the impact panel's two lists, with its heading as
+  // the button that folds it. partly says the list may lack some.
+  function foldingRows(list, rows, noun, partly) {
+    if (rows.length === 0) {
       return;
     }
-    impactSays("waiting", impact.waiting.length === 0 ? "No change to this passage that says what it affects is waiting." :
-      plural(impact.waiting.length, "change") + " to this passage still waiting.");
-    impact.waiting.forEach(function (account) {
+    var entries = document.createElement("ol");
+    entries.className = "view-entries";
+    var fold = tenRows(document.getElementById("impact-" + list), entries, rows, noun);
+    var heading = document.getElementById("impact-" + list + "-head");
+    var button = actionButton(impactHeads[list] + ": " + (partly ? "at least " : "") + rows.length, function () {
+      var opening = button.getAttribute("aria-expanded") === "false";
+      button.setAttribute("aria-expanded", String(opening));
+      fold(opening);
+    });
+    button.className = "fold";
+    button.setAttribute("aria-expanded", "true");
+    button.setAttribute("aria-controls", "impact-" + list);
+    clear(heading);
+    heading.appendChild(button);
+  }
+
+  function listWaitingAccounts(impact) {
+    if (!impact) {
+      impactSays("waiting", "What the changes still waiting say of it could not be read. Opening this panel again asks again.");
+      return;
+    }
+    var partly = impact.waiting_unread;
+    impactSays("waiting", (impact.waiting.length === 0 ? "No change to this passage that says what it affects " + (partly ? "was found waiting." : "is waiting.") :
+      (partly ? "At least " : "") + plural(impact.waiting.length, "change") + " to this passage still waiting.") +
+      (partly ? " Not every waiting change could be read. Opening this panel again asks again." : ""));
+    foldingRows("waiting", impact.waiting.map(function (account) {
       var item = document.createElement("li");
       item.className = "view-entry";
       item.appendChild(paragraph("view-when", (account.write_id ? "A revision written by the " : "A change proposed by the ") + account.by + (account.at ? ", " + pageWords.moment(account.at) : "")));
       if (account.question) {
+        item.setAttribute("data-asks", "");
         item.appendChild(paragraph("view-title", "Needs your answer: " + account.question.asks));
         item.appendChild(paragraph("view-line", "Why it is yours: " + account.question.because + "."));
         item.appendChild(paragraph("view-line", "What answering unblocks: " + account.question.unblocks));
@@ -3297,8 +3358,8 @@
         item.appendChild(paragraph("view-title", "Asks you nothing"));
       }
       accountInto(item, account);
-      document.getElementById("impact-waiting").appendChild(item);
-    });
+      return item;
+    }), "waiting changes", partly);
     drawAnswering();
   }
 
@@ -3332,7 +3393,8 @@
       return;
     }
     var unread = reading.unread || [];
-    impactSays("earlier", (reading.edits.length === 0 ? "No edit to this passage is in the history read." : plural(reading.edits.length, "edit") + " to this passage.") +
+    var partly = Boolean(reading.not_read || unread.length);
+    impactSays("earlier", (reading.edits.length === 0 ? "No edit to this passage is in the history read." : (partly ? "At least " : "") + plural(reading.edits.length, "edit") + " to this passage.") +
       (reading.not_read ? " Only the latest 100 commits to this document were read: " + reading.not_read + " older " + (reading.not_read === 1 ? "one was" : "ones were") + " not." : "") +
       (unread.length ? " Not everything could be read: " + unread.join("; ") + "." : ""));
     var words = {
@@ -3340,7 +3402,7 @@
       "wording-only": "Changed wording only, so it needed no account of what it affects",
       "before-impact": "Made before impact was recorded"
     };
-    reading.edits.forEach(function (edit) {
+    foldingRows("earlier", reading.edits.map(function (edit) {
       var item = document.createElement("li");
       item.className = "view-entry";
       item.appendChild(paragraph("view-when", "Revision " + edit.revision + (edit.at ? ", " + pageWords.moment(edit.at) : "") + (edit.by ? ", written by the " + edit.by : "")));
@@ -3351,34 +3413,40 @@
         }
         accountInto(item, edit.impact);
       }
-      document.getElementById("impact-earlier").appendChild(item);
-    });
+      return item;
+    }), "earlier edits", partly);
   }
 
   // accountInto draws what an account says of each thing that depends on the
-  // passage, and what follows once the change is built.
+  // passage, and what follows once the change is built, each a list of its own.
   function accountInto(item, account) {
-    var list = document.createElement("ul");
-    account.answers.forEach(function (answer) {
+    function listed(rows, noun) {
+      if (rows.length > 0) {
+        var box = document.createElement("div");
+        box.tabIndex = -1;
+        tenRows(box, document.createElement("ul"), rows, noun);
+        item.appendChild(box);
+      }
+    }
+    var follows = account.follows || [];
+    listed(account.answers.map(function (answer) {
       var line = document.createElement("li");
       if (answer.address) {
         line.appendChild(linkTo(pageAddress.under(root, answer.address), answer.name));
       } else if (answer.item) {
-        line.appendChild(itemCard(answer.item));
+        line.appendChild(itemCard(answer.item, answer.name));
       } else {
         line.textContent = answer.name;
       }
       line.appendChild(paragraph("view-line", (answer.because ? "Yours to answer, because " + answer.because + ". " : "None of the four reasons applies. ") + (answer.why || "")));
-      list.appendChild(line);
-    });
-    (account.follows || []).forEach(function (words) {
+      return line;
+    }), "answers");
+    listed(follows.map(function (words) {
       var line = document.createElement("li");
       line.textContent = "What would follow: " + words;
-      list.appendChild(line);
-    });
-    if (list.firstChild) {
-      item.appendChild(list);
-    } else {
+      return line;
+    }), "things that would follow");
+    if (account.answers.length + follows.length === 0) {
       item.appendChild(paragraph("view-line", "Nothing was found to depend on it."));
     }
   }
