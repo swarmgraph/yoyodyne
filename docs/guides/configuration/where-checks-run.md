@@ -266,14 +266,15 @@ A named list runs those packages and only those: a package the change touches
 that the variable leaves out is added to them, and a file outside every
 package -- the Makefile, a script, the configuration, a document -- does not
 widen either target. It cannot change what the race detector finds in the
-listed packages, and `make test` runs the tests that read this checkout, which
-the Makefile's `DOCUMENT_TESTS` names, beside the packages instead. Only a
-change Git cannot read runs the whole module. An empty variable over a change
-made only of Markdown outside every package runs the race check over nothing
-and `make test` over those tests alone, each saying so; an empty variable over
-any other file outside every package runs the whole module, because there are
+listed packages. `make test` runs the tests that read this checkout, which the
+Makefile's `DOCUMENT_TESTS` names, beside the packages for every change, one
+made only of Go files included, because a change in one package can fail such a
+test in a package that does not import the changed one. Only a change Git cannot
+read runs the whole module. An empty variable over a change made only of
+Markdown outside every package runs the race check over nothing and `make test`
+over those tests alone, each saying so; an empty variable over any other file outside every package runs the whole module, because there are
 no packages to stand in for it. The packages that import a changed one are
-already in the variable. A test that reads a file outside every package and is
+already in the variable. A test that reads files outside its package and is
 missing from that list is still run by the whole check of the merge candidate
 before anything is promoted. This project names no `landing_checks`: the whole
 check of the merge candidate is the whole suite on this machine, and CI runs

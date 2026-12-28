@@ -110,13 +110,17 @@ and where Git cannot say what changed. An empty list runs the whole module when 
 touches such a file other than Markdown, because there are no packages to stand
 in for it. For `make race` a file outside every package is left out, and an
 empty list over a change made only of Markdown outside every directory holding
-Go source runs the race detector over nothing and says so. For `make test` it
-adds the tests that read this checkout, which `DOCUMENT_TESTS` in the `Makefile`
-names: the doccheck list [below](#what-a-document-landing-runs-make-doccheck)
-and every other test that reaches this checkout — the personas, the guides, the
+Go source runs the race detector over nothing and says so. `make test` always
+runs, beside the packages, the tests that read this checkout, which
+`DOCUMENT_TESTS` in the `Makefile` names: the doccheck list
+[below](#what-a-document-landing-runs-make-doccheck) and every other test that reaches this checkout — the personas, the guides, the
 coined-term register, and the Go source some audits read — each by name, so a
-change to a guide never runs `internal/orchestrator` whole. An empty list over
-documents alone runs those tests and nothing else. `internal/composition` finds
+change to a guide never runs `internal/orchestrator` whole. They run for every
+change, one made only of Go files included, because a change in one package can
+fail such a test in a package that does not import it; running them here shows
+that before review. Only a change to nothing but the tracker's exports leaves
+them out. An empty list over documents alone runs those tests and nothing else.
+`internal/composition` finds
 every test that climbs out of its package to the top of the checkout and fails
 when one is missing from `DOCUMENT_TESTS`, so a new test of that kind is added
 there in the same change; one it cannot see is still run by the whole check of
