@@ -80,18 +80,18 @@ passages:
       words: What a change is held to. A new
       changed: 0
 status: active
-revision: 1
+revision: 2
 changed:
     action: amended
     by: architect
-    at: 2026-12-28T19:01:40.355295Z
-    reason: 'Changes the largest of the six type sizes from 28 to 30 pixels. The document page''s design asks for a title at least 1.6 times the size of the text, and a browser test checks it; 28 over 18 is only 1.56, so the item that builds the sizes (yoyodyne-8a8zs.8) would have failed that test. 30 is 1.67 times, and is nearer to the title''s present size of about 32 pixels. Rejected: lowering the design''s figure to 1.5, which would weaken an agreed reading rule to suit a size chosen without checking it.'
+    at: 2026-12-28T20:10:04.458812Z
+    reason: 'yoyodyne-8a8zs.6: adds the operator''s own tables, which could not be read when this was first written: the light and dark value of each colour, the use of each part, about 30 style names, and the agreed wording. All were compared with the page files at main 63920daee2d2. The explanations around the tables are shorter so that the document stays one part description within its size limit. Rejected: splitting it in two, because a run would then have to be handed two documents to follow one set of rules. No rule changes.'
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-28T19:01:40.355295Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7545, for document-7545.1 under the automatic approval policy
+    at: 2026-12-28T20:10:04.458812Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7560, for document-7560.1 under the automatic approval policy
 ---
 # Dashboard styles
 
@@ -101,25 +101,35 @@ Part of: overview > dashboard
 
 Every page the dashboard serves is built from the parts, colours and sizes listed here. A new or changed page element uses the part that already does its job. Where none does, the change adds the new part to the table below and says why no present one would do.
 
-The operator asked on December 28, 2026 for this to be a document in the tree, so that every new or changed element follows it. It was written that day from the dashboard's style file and page scripts at main f20e01e0c81f. The reasons behind the rules stay in [the dashboard design](../designs/dashboard-design.md#rules-for-the-page) and [the document page's design](../designs/document-tree-as-the-specification.md#7-the-document-page).
+The operator asked for this document on December 28, 2026, and its tables are the ones he was shown that day, checked against the page files at main 63920daee2d2. The reasons behind the rules are in [the dashboard design](../designs/dashboard-design.md#rules-for-the-page) and [the document page's design](../designs/document-tree-as-the-specification.md#7-the-document-page).
 
-It is for the page files in `internal/dashboard/assets`, new ones included, and those of the page across factories in `internal/machinedash/assets`. It names neither in its header yet. A developer or a reviewer is handed only the part description that covers a file most closely, so naming them now would take away [the dashboard part](dashboard.md), which holds the rules on tokens and access. They are added once the harness hands over both. Until then, the work items that build these rules name this document.
+It is for the page files in `internal/dashboard/assets` and `internal/machinedash/assets`. Its header names neither yet: a developer is handed only the part description that covers a file most closely, so that would take away [the dashboard part](dashboard.md) and its rules on access. Until the harness hands over both, the work items that build these rules name this document.
 
 ### Colours
 
-Each name has a light and a dark value at the top of the style file, and a page uses the name.
+A page uses the name, never the value.
 
-| Name | Used for |
-|---|---|
-| `ink`, `ink-soft`, `muted` | text; supporting text; notes and small labels |
-| `paper`, `panel`, `panel-inset` | the page; panels, fields and menus; cards and boxes inside a panel |
-| `rule`, `rule-strong` | dividers and panel edges; edges of fields and quiet buttons |
-| `accent`, `accent-ink`, `accent-paper` | blue: the main button, work in hand and the focus ring; links and titles; chosen or selected |
-| `held`, `held-paper` | amber: waiting, slowed, example data |
-| `attention`, `attention-paper` | red: wrong, or waiting on the operator |
-| `landed`, `landed-paper` | green: landed, done, current |
+| Name | Light | Dark | Used for |
+|---|---|---|---|
+| `ink` | #1b1f24 | #e8eaed | text |
+| `ink-soft` | #3d444d | #c5cad1 | supporting text |
+| `muted` | #5c6470 | #9aa3ad | notes, small labels |
+| `paper` | #f6f6f3 | #131619 | the page behind everything |
+| `panel` | #ffffff | #1b1f24 | panels, fields, menus |
+| `panel-inset` | #f1f2ee | #22272d | cards and boxes inside a panel |
+| `rule` | #d9dde3 | #2f353d | dividers, panel edges |
+| `rule-strong` | #aab1ba | #4a525c | edges of fields and quiet buttons |
+| `accent` | #1f5f8b | #7db6e0 | blue: main button, running work, focus ring |
+| `accent-ink` | #174a6d | #a9cfec | links, item titles |
+| `accent-paper` | #e6f0f7 | #1c2a36 | chosen, selected, your own message |
+| `attention` | #a12f2f | #ff8a8a | red: wrong, or waiting on you |
+| `attention-paper` | #fbeeee | #2f1c1c | behind an error |
+| `held` | #7a5a00 | #e6c46a | amber: waiting, slowed, example data |
+| `held-paper` | #fbf3dc | #2f2915 | behind held work |
+| `landed` | #1f6f43 | #7dcf9a | green: landed, done, current |
+| `landed-paper` | #e7f4ec | #1a2d22 | behind landed work |
 
-Chart lines have colours of their own, in the backlog and delivery scripts. Each line also has its own dash and point shape, and every chart has its figures in a table under it.
+Chart lines have their own colours, in `backlog.js` and `delivery.js`. Each line also has its own dash and point shape, and every chart has its figures in a table under it.
 
 ### The six type sizes
 
@@ -134,9 +144,7 @@ Each is written in rem, so it follows the size the reader chose. The name says i
 | `--size-22` | the page's name, a document's second headings | 1.35rem; 1.4em |
 | `--size-30` | large figures, a document's title | 1.8rem; 1.8em |
 
-Each present size goes to the nearest, with two exceptions. 1.05rem goes up, so that a section's heading stays larger than a card's title. The lines about a document go down, so that they stay smaller than its text. Code inside a sentence takes the size of the text around it.
-
-The largest is 30 and not 28 because a document's title has to be at least 1.6 times the size of its text, which [the document page's design](../designs/document-tree-as-the-specification.md#7-the-document-page) asks for and a browser test checks. Over text of 18 pixels, 28 would be 1.56 times.
+Code inside a sentence takes the size of the text around it. The largest is 30 because a document's title has to be at least 1.6 times the size of its text, which a browser test checks; 28 over 18 would be 1.56.
 
 ### The six gaps
 
@@ -151,7 +159,7 @@ The largest is 30 and not 28 because a document's title has to be at least 1.6 t
 
 ### State words
 
-A state word is one box: the page's ordinary typeface at `--size-13`, in ordinary letters and semibold, with a solid edge 1 pixel wide and corners of 4 pixels. The edge and the word are in the state's colour, on its paper colour. A long one wraps inside its box. The style name is `state-word`, with one more name for the colour.
+A state word is one box: the page's ordinary typeface at `--size-13`, in ordinary letters and semibold, with a solid edge 1 pixel wide and corners of 4 pixels. The edge and the word are in the state's colour, on its paper colour. A long one wraps inside its box. The style name is `state-word`, with one more name for the colour. Until that is built, some state words are fully round.
 
 | Colour | What it means | States that get it |
 |---|---|---|
@@ -171,39 +179,57 @@ Where two rows fit, what waits on the operator is red, and otherwise the state's
 | Dotted | waits on anything other than the operator |
 | Solid | everything else |
 
-The edge takes the colour of the card's first state word. So a role's conversation loses its double edge, a program manager behind on its passes becomes solid red, and the dashed left edges go: each becomes solid or dotted by the table. The thin neutral lines beside a quotation, an agreed passage, a message and a branch of the tree are not card edges. They stay neutral and state nothing.
+The edge takes the colour of the card's first state word. So a role's conversation loses its double edge, a program manager behind on its passes becomes solid red, and each dashed left edge becomes solid or dotted by the table. The thin neutral lines beside a quotation, an agreed passage, a message and a branch of the tree are not card edges, and state nothing.
 
 ### Type, corners and widths
 
-- The computer's own typeface is for almost everything. The one whose letters are all the same width is for identifiers, paths and commands. Georgia is only for the lines about a document.
+- The computer's own typeface is for almost everything. The one whose letters are all the same width is for identifiers, paths and commands. Georgia is only for the lines about a document, so they are not taken for its text.
 - Corners: 10 pixels for panels, menus and messages (`--radius`); 8 for cards inside a panel; 6 for buttons and fields; 4 for boxed words.
-- Widths: main pages 76rem, the document page 96rem, a list 48rem, a window over the page 46rem, an epic card 75 characters, a document's text 66 characters.
+- Widths: main pages 76rem, the document page 96rem, a list 48rem, a window over the page 46rem, an epic card 75 characters, a document's text 66 characters. Below 640 pixels labels move above their values. Below 900 the document page shows one column at a time.
 
 ### The parts
 
-This list was made from the page files. It has not been compared with the table the operator was shown on December 28, 2026, which could not be read when this was written, and the agreed wording for common phrases is missing for the same reason.
-
-| Part | Style names |
+| Part and its use | Style names |
 |---|---|
-| Panel, with its heading and note | `panel`, `panel-head`, `panel-note` |
-| The four states of a panel | `section-loading`, `section-error`, `section-empty`, `section-ready` |
-| Reading mark | `waiting`, `pulse` |
-| Error: what happened, then what to do | `problem`, `remedy` |
-| A source that could not be read | `degraded` |
-| Strip above the sections | `stale`, `banner` |
-| Folding list and its Show all | `fold`, `list-head`, `show-all` |
-| Card for work in hand | `card`, `card-head`, `card-title`, `card-meta` |
-| Card for an entry that is held or a problem | `held`, `held-head`, `held-title`, `held-remedy` |
-| Card for an epic | `epic-card`, `epic-bar`, `epic-list` |
-| Label and value | `figure-row`, `card-field` |
-| Window over the page | `popup`, `popup-card`, `popup-close` |
-| Main, quiet and other buttons | the plain `button`; `decide-quiet` |
-| Text that opens something | `item-open`, `grouping-open`, `page-link` |
-| Entry and lines of the document tree | `document-entry`, `tree-line`, `tree-entry-head`, `tree-caret` |
+| Page header: which factory, how fresh, the other pages | `brand`, `observed`, `freshness-stale`, `header-links`, `page-link` |
+| Main button: the one act a panel is for | `button` |
+| Quiet button: every other choice, and ways out | `decide-quiet`, `switch-token-button` |
+| Pick one of two views; the chosen one is tinted, bold and underlined | `document-view-switch` |
+| Icon button: hides a sidebar; its name shows on hover | `tree-switch` |
+| Text that opens something: a title, or a count | `item-open`, `grouping-open` |
+| Field: its label above, in bold | `reader-search`, `backlog-controls`, `check` |
+| Reason box, under a decision | `decide-form`, `decide-actions` |
+| Panel: title, grey line, content | `panel`, `panel-head`, `panel-note` |
+| A panel's four states | `section-loading`, `section-error`, `section-empty`, `section-ready` |
+| Reading mark; error and what to do | `waiting`, `pulse`; `problem`, `remedy` |
+| Notice, above what it affects | `summary-stopped`, `banner`, `stale`, `degraded` |
+| Outcome of an act, under its buttons | `decide-outcome`, `decide-refused` |
+| Floating notice: the text changed while being read | `reading-notice` |
+| State word; the present names become the last | `phase`, `held-state`, `manager-status`, `document-state`, `passage-mark`, `state-word` |
+| Card, in one column; only epics sit side by side | `cards`, `card`, `held`, `epic-card`, `document-entry` |
+| Small label, then plain words | `figure-row`, `card-field` |
+| Folding list, open unless it is history | `fold`, `list-head`, `show-all` |
+| Detail behind a line: run numbers, stop causes | `detail-toggle`, `detail-lines` |
+| Window over the page; Escape, Close or a click outside shuts it | `popup`, `popup-card`, `popup-head`, `grouping-items` |
+| Document tree | `reader-tree-list`, `tree-entry`, `tree-caret` |
+| Edge you drag, or move by arrow keys | `sidebar-width` |
 | Lines about a document | `reading-about` |
-| Passage, its mark and its menu | `passage`, `passage-mark`, `passage-menu` |
-| Thread and its messages | `thread-area`, `thread-messages` |
-| Example data | `example-area`, `example-heading` |
+| Passage, its marks and its menu | `passage`, `passage-actions`, `passage-menu` |
+| Side panel entry: when, what, then detail | `record-area`, `view-entries`, `view-entry` |
+| Example data, in a dashed amber box that says so | `example-area`, `example-heading` |
+| Conversation: yours right and tinted, theirs left | `thread-area`, `thread-messages`, `thread-spinner` |
+
+### Wording
+
+Say who acts next and what happens then. Never show a stored value as it is stored.
+
+| Write | Not |
+|---|---|
+| Nothing waits on you. | No pending operator actions. |
+| Waiting for GitHub's checks since 13:40 PST. | `status: ci_wait` |
+| at least $191.53 | $191.53, with a gap in the records |
+| 1 record could not be read | 0 |
+| List the 6 items | Click here |
 
 ## Rules that must hold
 
