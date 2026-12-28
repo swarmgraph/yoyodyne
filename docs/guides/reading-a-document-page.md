@@ -133,9 +133,10 @@ removed; the page cannot yet say which revision removed it, and says so.
 Three buttons above the text open [Changes since you last
 looked](#changes-since-you-last-looked), [Conflicts](#conflicts) and [What
 waits on you](#what-waits-on-you). All three are read from your records, as are
-[asking about a passage and editing it](#asking-about-a-passage-and-editing-it)
-and [what a passage connects to](#what-a-passage-connects-to). Only [the panels
-beside a selected passage](#the-panels-beside-a-selected-passage) are still
+[asking about a passage and editing it](#asking-about-a-passage-and-editing-it),
+[what a passage connects to](#what-a-passage-connects-to) and [what a change to
+it would affect](#what-a-change-to-a-passage-would-affect). The rest of [the
+panels beside a selected passage](#the-panels-beside-a-selected-passage) is still
 drawn from invented examples.
 
 ## Asking about a passage and editing it
@@ -194,8 +195,8 @@ until the page is reloaded.
 **Suggest an edit** turns the passage into an editor where it stands; the
 passages above and below stay on the page, and **Ask about this edit** opens
 the thread beside it. Under the editor are the change in words, a box for what
-you mean by it, what it would affect as far as is known (not worked out yet,
-so she works it out), and who decides it. **Submit the edit** sends the passage
+you mean by it, [what it would affect](#what-a-change-to-a-passage-would-affect)
+as far as is known, and who decides it. **Submit the edit** sends the passage
 as you would have it, the change and what you mean to her conversation as your
 own message, through the same ask act, and opens the thread. Nothing on the
 page writes the document: she writes the revision where it is hers, or proposes
@@ -297,6 +298,30 @@ keeps one kind of link; past 10 links, **Show all** draws the rest. Where some
 documents' text could not be read, the panel says how many, because links to or
 from them may be missing.
 
+## What a change to a passage would affect
+
+The lines under the editor, and the top of the panel **What an edit would
+affect** opens, say what a change to the passage would affect. The harness works
+it out from your records each time you open either, at
+`/api/documents/<id>/impact?passage=<address>` with the token, and keeps it
+nowhere. It lists:
+
+- the agreed passages that depend on this one: those that name it as what they
+  support, those that link to it, and, where this passage leads to a document
+  under this one in the tree, that document's agreed passages. Each is a link to
+  where it stands, and says which of the three it is;
+- the work already admitted that a change to this document, written and waiting
+  to be published, overlaps, with why. Where no change waits, it says there is
+  none to compare with admitted work yet.
+
+Each is named in words. The list stops at 50 and says how many it left out. A
+document that names this whole document, and not this passage, is counted and not
+listed. What could not be read is said: a document's text, or the admitted work.
+Until checks are recorded against passages, a line says it is not known whether
+the running product already does what the new wording says. Which of the changes
+need your answer before work starts is judged after you submit the edit, by the
+role that writes it into the document.
+
 ## The panels beside a selected passage
 
 Between What it connects to and Copy link, a passage's menu offers
@@ -304,8 +329,8 @@ four more panels, each opened beside the text on a wide window and in place of
 it below 900 pixels wide, with the passage quoted at the top, and each closed
 by the sidebar's button, or by Escape, which puts you back on the passage:
 
-- **What an edit would affect**: the agreed passages, the work already admitted
-  and the running service a change to it would touch; the questions only you
+- **What an edit would affect**: [what a change to it would
+  affect](#what-a-change-to-a-passage-would-affect), from your records; the questions only you
   answer before work starts, each saying which of the reasons in [section 3 of
   the design](../designs/document-tree-as-the-specification.md#3-ruling-two-which-impacts-need-an-explicit-answer-from-the-owner)
   makes it yours and what answering unblocks, with **Answer: go ahead** and
@@ -328,8 +353,8 @@ by the sidebar's button, or by Escape, which puts you back on the passage:
   say what they are and are never called verified. A skipped check offers
   **Ask for this check to run again**.
 
-All four are drawn from invented examples headed *Example, not from your
-records*. An answer, a request for news, and a request for a check are kept in
+All but the list of what a change would affect is drawn from invented examples
+headed *Example, not from your records*. An answer, a request for news, and a request for a check are kept in
 this browser only, and each panel says so where you take it; following an epic
 back sends nothing either.
 

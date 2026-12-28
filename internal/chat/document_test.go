@@ -884,7 +884,13 @@ func TestASavedWriteComesBackWithEveryFieldItWasWrittenWith(t *testing.T) {
 		Passages: []artifact.PassageClaim{{At: "scope/1", Continues: "p2.1"}},
 		Outcomes: []artifact.PassageOutcome{{Passage: "p2.1", Outcome: artifact.OutcomeOpen, Names: "architect"}},
 		Settle:   []artifact.SettledEdit{{Revision: 1, Passage: "p1.1", Outcome: artifact.OutcomeDeclined, Names: "not wanted"}},
-		MadeAt:   fixedClock{}.Now(),
+		Impact: &artifact.Impact{
+			Passages: []artifact.PassageImpact{{Passage: "p2.1", Answers: []artifact.ImpactAnswer{
+				{Document: "queue", Passage: "p3.1", Reason: artifact.ImpactGoalsAdmit, Why: "the goals said no"}, {Item: "yoyodyne-x", Why: "nothing changes"}}}},
+			Follows:  []string{"two may borrow"},
+			Question: &artifact.ImpactQuestion{Asks: "May two borrow?", Reason: artifact.ImpactGoalsAdmit, Unblocks: "the queue"},
+		},
+		MadeAt: fixedClock{}.Now(),
 	}
 	fields := reflect.ValueOf(write)
 	for index := range fields.NumField() {

@@ -107,11 +107,17 @@ func (o DocumentOverlap) answered(reports []report.Report) bool {
 	return designagreement.Stands(o.Item.RecordedNotes(), o.Item.UpdatedAt, o.Document, o.Revision)
 }
 
-// FindDocumentOverlaps is the unanswered overlaps of the unpublished documents
-// with the open items, ordered by the revision's record and then the item. A
-// closed item overlaps nothing. A document is listed against an item once however
-// many ways they overlap.
+// FindDocumentOverlaps is the overlaps of AllDocumentOverlaps nobody has
+// answered.
 func FindDocumentOverlaps(writes []runstate.PendingWrite, items []beads.WorkItem, reports []report.Report) []DocumentOverlap {
+	return slices.DeleteFunc(AllDocumentOverlaps(writes, items), func(overlap DocumentOverlap) bool { return overlap.answered(reports) })
+}
+
+// AllDocumentOverlaps is every overlap of the unpublished documents with the
+// open items, answered or not, ordered by the revision's record and then the
+// item. A closed item overlaps nothing. A document is listed against an item
+// once however many ways they overlap.
+func AllDocumentOverlaps(writes []runstate.PendingWrite, items []beads.WorkItem) []DocumentOverlap {
 	var found []DocumentOverlap
 	seen := map[string]bool{}
 	for _, write := range writes {
@@ -126,10 +132,7 @@ func FindDocumentOverlaps(writes []runstate.PendingWrite, items []beads.WorkItem
 				continue
 			}
 			seen[key] = true
-			overlap := DocumentOverlap{Document: strings.TrimSpace(write.Artifact), Revision: write.ID, Written: write.WrittenAt, Item: item, Why: reason}
-			if !overlap.answered(reports) {
-				found = append(found, overlap)
-			}
+			found = append(found, DocumentOverlap{Document: strings.TrimSpace(write.Artifact), Revision: write.ID, Written: write.WrittenAt, Item: item, Why: reason})
 		}
 	}
 	slices.SortStableFunc(found, func(a, b DocumentOverlap) int {

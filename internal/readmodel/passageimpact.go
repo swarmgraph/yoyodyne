@@ -1,0 +1,167 @@
+package readmodel
+
+// What a change to one passage would affect, for the lines under the editor
+// and the impact panel on the page for one document
+// (docs/designs/impact-before-work.md, ruling 2). It is worked out each time it
+// is asked, from the links the graph is drawn from and from the check of
+// waiting documents against admitted work, and is kept nowhere.
+
+import (
+	"cmp"
+	"context"
+	"fmt"
+	"slices"
+	"strings"
+)
+
+// MaxImpactLines is the most a change's list holds; what is left out is
+// counted and said.
+const MaxImpactLines = 50
+
+// ImpactLine is one thing the change affects, in words: an agreed passage,
+// whose Address is where it is read, or admitted work, which has none. The
+// address is what the page links to and is never shown.
+type ImpactLine struct {
+	Name    string `json:"name"`
+	Why     string `json:"why"`
+	Address string `json:"address,omitempty"`
+}
+
+// PassageImpact is what a change to one passage would affect, at Commit. Says
+// counts what is listed, or says nothing is; LeftOut says how many more there
+// are; and Notes is what is not known, or not in the list.
+type PassageImpact struct {
+	Commit  string       `json:"commit"`
+	Says    string       `json:"says"`
+	Affects []ImpactLine `json:"affects"`
+	LeftOut string       `json:"left_out,omitempty"`
+	Notes   []string     `json:"notes"`
+}
+
+// OverlappedWork is one admitted work item a waiting change to a document
+// overlaps, and why.
+type OverlappedWork struct {
+	ID    string `json:"id"`
+	Title string `json:"title"`
+	Why   string `json:"why"`
+}
+
+// WaitingOverlaps is how many changes to one document wait to be published, and
+// the admitted work they overlap.
+type WaitingOverlaps struct {
+	Waiting int              `json:"waiting"`
+	Work    []OverlappedWork `json:"work"`
+}
+
+// How a passage depends on another, strongest first.
+const (
+	dependsBySupport = iota
+	dependsByLink
+	dependsByPlace
+)
+
+var dependsWhy = [...]string{
+	dependsBySupport: "It names this passage as what it supports.",
+	dependsByLink:    "It links to this passage.",
+	dependsByPlace:   "It sits under this passage, which leads to its document in the tree.",
+}
+
+// passageDependent is an agreed passage that depends on another.
+type passageDependent struct {
+	key string
+	how int
+}
+
+// depend records that the passage source names depends on the one target names.
+// Only an agreed passage is a dependent, and only a passage has them.
+func (g *documentGraph) depend(target, source string, how int) {
+	if target != source && g.agreed[source] && strings.HasPrefix(target, "passage:") {
+		g.dependents[target] = append(g.dependents[target], passageDependent{key: source, how: how})
+	}
+}
+
+// nameWhole records that a document names another as a whole, by its header or
+// by a link to no passage of it.
+func (g *documentGraph) nameWhole(target, source string) {
+	if target == source {
+		return
+	}
+	if g.wholeNamedBy[target] == nil {
+		g.wholeNamedBy[target] = map[string]bool{}
+	}
+	g.wholeNamedBy[target][source] = true
+}
+
+// ReadPassageImpact is what a change to the passage at address in the document
+// id names would affect. overlaps reads the document's waiting changes and the
+// work they overlap; one that fails costs that work and is said.
+func ReadPassageImpact(ctx context.Context, reading DesignDocuments, id, address string,
+	read func(ctx context.Context, commit, path string) ([]byte, error),
+	overlaps func(ctx context.Context, document string) (WaitingOverlaps, error)) (PassageImpact, error) {
+	graph := graphOf(ctx, reading, read)
+	key := passageKey(id, address)
+	if _, found := graph.nodes[key]; !found {
+		return PassageImpact{}, ErrNoSuchLinkNode
+	}
+	impact := PassageImpact{Commit: reading.Commit, Affects: []ImpactLine{}, Notes: []string{}}
+	dependents := slices.Clone(graph.dependents[key])
+	slices.SortStableFunc(dependents, func(a, b passageDependent) int { return cmp.Compare(a.how, b.how) })
+	listed := map[string]bool{}
+	for _, dependent := range dependents {
+		if !listed[dependent.key] {
+			listed[dependent.key] = true
+			node := graph.nodes[dependent.key]
+			impact.Affects = append(impact.Affects, ImpactLine{Name: "Agreed passage: " + node.Name, Why: dependsWhy[dependent.how], Address: node.Address})
+		}
+	}
+	passages := len(impact.Affects)
+
+	waiting, err := overlaps(ctx, id)
+	for _, work := range waiting.Work {
+		if !listed["work:"+work.ID] {
+			listed["work:"+work.ID] = true
+			impact.Affects = append(impact.Affects, ImpactLine{Name: "Work already admitted: " + work.Title + " (" + work.ID + ")",
+				Why: "The change to this document waiting to be published overlaps it: " + work.Why + "."})
+		}
+	}
+	work := len(impact.Affects) - passages
+	impact.Says = "No agreed passage is recorded as depending on this one."
+	if len(impact.Affects) > 0 {
+		impact.Says = "A change to this passage would affect " + passagesAndWork(passages, work) + "."
+	}
+	if len(impact.Affects) > MaxImpactLines {
+		impact.Affects = impact.Affects[:MaxImpactLines]
+		kept := min(passages, MaxImpactLines)
+		impact.LeftOut = fmt.Sprintf("The first %d are listed; %s left out.", MaxImpactLines, passagesAndWork(passages-kept, work-(MaxImpactLines-kept)))
+	}
+
+	switch {
+	case err != nil:
+		impact.Notes = append(impact.Notes, "The admitted work that a waiting change to this document overlaps could not be read: "+err.Error()+".")
+	case waiting.Waiting == 0:
+		impact.Notes = append(impact.Notes, "No change to this document is waiting to be published, so there is none to compare with admitted work yet.")
+	case work == 0:
+		impact.Notes = append(impact.Notes, "The change to this document waiting to be published overlaps no admitted work.")
+	}
+	if naming := len(graph.wholeNamedBy[documentKey(id)]); naming > 0 {
+		impact.Notes = append(impact.Notes, counted(naming, "other document names", "other documents name")+
+			" this document as a whole rather than this passage, and so "+plural(naming, "is", "are")+" not listed. What it connects to, for the whole document, shows "+plural(naming, "it", "them")+".")
+	}
+	if graph.unread > 0 {
+		impact.Notes = append(impact.Notes, "The text of "+counted(graph.unread, "document", "documents")+" could not be read, so agreed passages there may be missing.")
+	}
+	impact.Notes = append(impact.Notes, "It is not known whether the running product already does what the new wording says, because no check is recorded against this passage.")
+	return impact, nil
+}
+
+// passagesAndWork counts both kinds, leaving out one there is none of.
+func passagesAndWork(passages, work int) string {
+	said := []string{}
+	if passages > 0 {
+		said = append(said, counted(passages, "agreed passage", "agreed passages"))
+	}
+	if work > 0 {
+		said = append(said, counted(work, "admitted work item", "admitted work items"))
+	}
+	return strings.Join(said, " and ")
+}

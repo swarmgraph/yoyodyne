@@ -9,6 +9,9 @@
 // desktop project at its own window size, because the passages do not depend
 // on the size.
 //
+// What an edit would affect, under the editor and in the impact panel, is read
+// from the sample's documents and its waiting-overlaps.json.
+//
 // It holds the page to every criterion of section 7 for the areas the first
 // two pieces build, the impact, outcome, delivery and verification panels
 // among them, and to the two rules of section 8: every area drawn from the
@@ -2452,12 +2455,69 @@ for (const size of sizes) {
       }
     });
 
-    test("the impact panel says what an edit would affect, the questions only you answer and why each is yours", async ({ page }) => {
+    // What a change would affect, from the sample's records, in both places it
+    // is said: under the editor and in the impact panel.
+    const places = [
+      ["the editor", "Suggest an edit", ".passage-editor .editor-affects"],
+      ["the impact panel", "What an edit would affect", "#impact-affects"],
+    ];
+    const checksNotKnown = "It is not known whether the running product already does what the new wording says, because no check is recorded against this passage.";
+    for (const [place, action, area] of places) {
+      test("what an edit would affect is said from real records in " + place + ", in words and never by address", async ({ page }) => {
+        // The two agreed goals sit under the line of the brief that leads to them.
+        await openDocument(page, "brief");
+        await pick(page.locator(".passage", { hasText: "what the service must do" }));
+        await choose(page, action);
+        const affects = page.locator(area);
+        await expect(affects.locator("[data-state=ready]")).toHaveCount(1);
+        await expect(affects.locator("p").first()).toHaveText("A change to this passage would affect 2 agreed passages.");
+        await expect(affects.locator("li")).toHaveCount(2);
+        await expect(affects.locator("li").first()).toHaveText(/^Agreed passage: Sample goals \(goals\), under “Goals”: “\[lend-tools\] A neighbour can borrow a tool for…”\. It sits under this passage, which leads to its document in the tree\.$/);
+        await expect(affects).toContainText("No change to this document is waiting to be published, so there is none to compare with admitted work yet.");
+        await expect(affects).toContainText(checksNotKnown);
+        expect(await affects.innerText()).not.toMatch(/[a-z0-9-]+\/\d+\b/);
+        expect(await affects.evaluate((shown) => shown.closest("[data-example]") === null), "it is no example").toBe(true);
+        expect(await unlabelledExamples(page)).toEqual([]);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), "nothing runs off the side").toBeLessThanOrEqual(0);
+        await affects.getByRole("link").first().click();
+        await expect(page).toHaveURL(/\/documents\/sample-goals#goals\/1$/);
+        await expect(page.locator('.passage[data-selected="true"]')).toContainText("A neighbour can borrow a tool");
+      });
+
+      test("work a waiting change overlaps, a list cut at 50, and an answer that could not be read are each said in " + place, async ({ page }) => {
+        await openDocument(page, "documents-pass");
+        const passage = page.locator("p.passage", { hasText: "Every branch opens and closes" });
+        const affects = page.locator(area);
+        const again = async () => {
+          await page.keyboard.press("Escape");
+          await expect(affects).toBeHidden();
+          await choose(page, action);
+        };
+        await pick(passage);
+        await choose(page, action);
+        await expect(affects.locator("li")).toHaveText(["Work already admitted: Draw the document tree on the Design Documents page (yoyodyne-ifd.219). " +
+          "The change to this document waiting to be published overlaps it: the document names this item."]);
+        await expect(affects).toContainText(checksNotKnown);
+
+        let answer = { status: 200, json: { commit: "abc", says: "A change to this passage would affect 57 agreed passages.",
+          affects: Array.from({ length: 50 }, (_, at) => ({ name: "Agreed passage: Rule " + (at + 1), why: "It links to this passage.", address: "/documents/sample-goals#goals/1" })),
+          left_out: "The first 50 are listed; 7 agreed passages left out.", notes: [checksNotKnown] } };
+        await page.route("**/api/documents/documents-pass/impact?**", (route) => route.fulfill(answer));
+        await again();
+        await expect(affects.locator("li")).toHaveCount(50);
+        await expect(affects).toContainText("The first 50 are listed; 7 agreed passages left out.");
+
+        answer = { status: 503, json: { error: "the target branch could not be read" } };
+        await again();
+        await expect(affects).toHaveText("What a change to it would affect could not be read: the target branch could not be read. Opening this again asks again.");
+      });
+    }
+
+    test("the impact panel says the questions only you answer and why each is yours, as an example", async ({ page }) => {
       await openDocument(page, "documents-pass");
       await pick(page.locator("p.passage", { hasText: "Every branch opens and closes" }));
       await choose(page, "What an edit would affect");
       const impact = page.locator("#impact");
-      await expect(impact.locator("#impact-affects li")).toHaveCount(3);
       await expect(impact.locator("#impact-questions .view-entry")).toHaveCount(2);
       await expect(impact.locator("#impact-questions .view-when").first()).toHaveText(
         "Needs your answer, because it weakens an agreed passage that another agreed passage depends on.");
@@ -2720,6 +2780,7 @@ for (const size of sizes) {
         expect(await unlabelledExamples(page), action).toEqual([]);
         await hideSide(page);
       }
+      expect(await page.evaluate(() => "affects" in window.documentExamples.impactPanel), "the example file holds no list of what a change would affect").toBe(false);
       // The check itself fails on an example shown without its heading.
       await choose(page, "What an edit would affect");
       await page.locator("#impact .example-heading").evaluate((heading) => heading.remove());
@@ -2813,8 +2874,8 @@ for (const size of sizes) {
       expect(sent.filter((url) => new URL(url).pathname.indexOf("/api/acts/") >= 0), "requests to the act addresses").toEqual([]);
       // A browser asking for its own tab icon is not the page asking, and
       // nor are the readings the page takes again by itself every few
-      // seconds to keep up to date.
-      const byItself = ["/api/standing", "/api/documents", "/api/documents/documents-pass"];
+      // seconds to keep up to date, and what a change would affect.
+      const byItself = ["/api/standing", "/api/documents", "/api/documents/documents-pass", "/api/documents/documents-pass/impact"];
       expect(sent.filter((url) => new URL(url).pathname !== "/favicon.ico" &&
         (new URL(url).origin !== origin || (new URL(url).pathname.indexOf("/assets/") !== 0 && byItself.indexOf(new URL(url).pathname) < 0))),
         "requests to anything but the page's own files and its own readings").toEqual([]);

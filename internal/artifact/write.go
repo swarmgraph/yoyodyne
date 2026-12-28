@@ -195,6 +195,9 @@ type Write struct {
 	// the document is confirmed, which can be messages later, so work admitted
 	// in between is work created after the edit.
 	MadeAt time.Time `json:"-"`
+	// Impact is the write's account of what it affects (Impact), which a role's
+	// document block cannot carry yet, so a block that names it is refused.
+	Impact *Impact `json:"-"`
 }
 
 // SendingHold is what an owning role puts on sending one finished document:

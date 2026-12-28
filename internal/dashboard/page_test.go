@@ -332,6 +332,15 @@ func TestTheFixturesAreTheReadModelsShape(t *testing.T) {
 					t.Fatalf("fixture %s: %s links to %q, not its own page", name, line.ID, line.Address)
 				}
 			}
+		case name == "waiting-overlaps":
+			// The changes waiting on each document and the work they overlap.
+			var overlaps map[string]readmodel.WaitingOverlaps
+			strict(t, name, body, &overlaps)
+			for document, waiting := range overlaps {
+				if waiting.Waiting == 0 || len(waiting.Work) == 0 {
+					t.Fatalf("fixture %s names %s, which has nothing waiting that overlaps work", name, document)
+				}
+			}
 		case strings.HasPrefix(name, "epics-"):
 			// The mode and the open epics, which the scenarios put in a standing,
 			// as the server sends them: the mode in status's words, and each open
@@ -356,7 +365,7 @@ func TestTheFixturesAreTheReadModelsShape(t *testing.T) {
 				t.Fatalf("fixture %s carries no stall", name)
 			}
 		default:
-			t.Fatalf("fixture %s is none of a standing, a summary, a throughput, a spend, an accomplishment, an item, a report, a documents reading, the mode and its epics, or a list of stalls", name)
+			t.Fatalf("fixture %s is none of a standing, a summary, a throughput, a spend, an accomplishment, an item, a report, a documents reading, the work waiting changes overlap, the mode and its epics, or a list of stalls", name)
 		}
 	}
 	if standings < 4 || throughputs < 3 || spends < 3 || items < 3 || reports < 3 || summaries < 3 {

@@ -281,6 +281,16 @@ func (r fixtureReader) DocumentText(ctx context.Context, commit, path string) ([
 	return os.ReadFile(filepath.Join(r.dir, "documents", filepath.Base(path)))
 }
 
+// WaitingOverlaps answers from the fixtures' waiting-overlaps.json, by document;
+// one it does not name has no change waiting.
+func (r fixtureReader) WaitingOverlaps(ctx context.Context, document string) (readmodel.WaitingOverlaps, error) {
+	answers := map[string]readmodel.WaitingOverlaps{}
+	if err := load(r.dir, "waiting-overlaps", &answers); err != nil {
+		return readmodel.WaitingOverlaps{}, err
+	}
+	return answers[document], ctx.Err()
+}
+
 // Delivery answers no scenario's delivery page yet: that page is drawn by its
 // own work, and until then every scenario's delivery reading is the empty one.
 func (r fixtureReader) Delivery(ctx context.Context) (readmodel.Delivery, error) {
