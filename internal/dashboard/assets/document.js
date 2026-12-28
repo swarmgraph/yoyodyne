@@ -2457,7 +2457,9 @@
   // drawConflicts lists the contradictions recorded between this document and
   // another, each with both passages, what is not known and who moves it next;
   // then the kinds of conflict nothing checks yet, and the passages nothing
-  // has checked, each with the reason.
+  // has checked, each with the reason. The line above them can be reached by
+  // Tab (document.html), as the one in Changes can, because a document with no
+  // contradiction has no button here.
   function drawConflicts() {
     var into = document.getElementById("conflicts-groups");
     clear(into);
@@ -2469,7 +2471,7 @@
     var conflicts = shown.conflicts || [];
     heading("Documents that disagree: " + conflicts.length);
     if (conflicts.length === 0) {
-      into.appendChild(paragraph("view-line", "No check has recorded this document disagreeing with another. A document is compared only with those above it and directly below it in the tree, when one of them lands."));
+      into.appendChild(paragraph("view-line", "No check has recorded this document disagreeing with another."));
     }
     var list = document.createElement("ol");
     list.className = "view-entries";

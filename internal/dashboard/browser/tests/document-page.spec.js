@@ -50,6 +50,14 @@ async function openDocument(page, id, name) {
   return sample;
 }
 
+// inDecember2026 sets the page's clock to a moment in the year of the sample's
+// records, before the page opens. The page adds the year to a time in another
+// year than its own clock's, so a test that expects such a time in words
+// would otherwise pass or fail by the day it runs on.
+async function inDecember2026(page) {
+  await page.clock.setFixedTime(new Date("2026-12-28T18:00:00Z"));
+}
+
 // contrast is the contrast ratio of an element's text against the first
 // background behind it that is not transparent.
 async function contrast(locator) {
@@ -2193,6 +2201,7 @@ for (const size of sizes) {
     });
 
     test("Changes lists what landed in the document since you last looked, kept in this browser, and opens each passage in place", async ({ page }) => {
+      await inDecember2026(page);
       await openDocument(page, "documents-pass");
       await page.getByRole("button", { name: "Changes since you last looked" }).click();
       const changes = page.locator("#changes");
@@ -2299,6 +2308,7 @@ for (const size of sizes) {
     });
 
     test("Conflicts lists the recorded contradictions with both passages and what is not known, and says which kinds nothing checks", async ({ page }) => {
+      await inDecember2026(page);
       await openDocument(page, "documents-pass");
       await page.getByRole("button", { name: "Conflicts", exact: true }).click();
       const conflicts = page.locator("#conflicts");
@@ -2390,6 +2400,19 @@ for (const size of sizes) {
         await expect(page.locator("#side")).toBeHidden();
         await expect(button).toBeFocused();
       }
+    });
+
+    test("Conflicts keeps the focus inside it where no contradiction is recorded, so Escape closes it", async ({ page }) => {
+      await openDocument(page, "brief");
+      const button = page.getByRole("button", { name: "Conflicts", exact: true });
+      await button.focus();
+      await page.keyboard.press("Enter");
+      await expect(page.locator("#conflicts")).toContainText("Documents that disagree: 0");
+      await page.keyboard.press("Tab");
+      await expect(page.locator("#side:focus-within, #side-width:focus")).toHaveCount(1);
+      await page.keyboard.press("Escape");
+      await expect(page.locator("#side")).toBeHidden();
+      await expect(button).toBeFocused();
     });
 
     test("the impact, outcome, delivery and verification panels open and close by keyboard beside the passage they quote", async ({ page }) => {
