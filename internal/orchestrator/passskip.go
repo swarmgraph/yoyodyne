@@ -96,6 +96,9 @@ const (
 	// ChangeOverlaps is the unpublished documents that overlap an open work item
 	// and are not yet answered, for the architect and the Lead Product Manager.
 	ChangeOverlaps PassChangeKind = "document-overlaps"
+	// ChangeFinishedWork is the work other roles recorded finished in their own
+	// conversations that waits for the Lead Product Manager to close it.
+	ChangeFinishedWork PassChangeKind = "finished-work"
 	// ChangeLane is the events in a program manager's lane past its cursor.
 	ChangeLane PassChangeKind = "lane"
 )
@@ -123,6 +126,8 @@ func (k PassChangeKind) Describe() string {
 		return "the factory's health problems"
 	case ChangeOverlaps:
 		return "unpublished documents overlapping open work"
+	case ChangeFinishedWork:
+		return "work other roles finished, waiting for it to close"
 	case ChangeLane:
 		return "events in its lane"
 	}
@@ -174,12 +179,15 @@ func passChangeKinds(scope PassScope) []PassChangeKind {
 	return kinds
 }
 
-// passKinds is passChangeKinds with the overlaps the pass is handed, where the
-// trigger reads them.
+// passKinds is passChangeKinds with the overlaps and the finished work the pass
+// is handed, where the trigger reads them.
 func (t Trigger) passKinds(scope PassScope) []PassChangeKind {
 	kinds := passChangeKinds(scope)
 	if t.Unpublished != nil && t.OpenWork != nil && documentOverlapRoles(scope.Role, scope.Agent) {
 		kinds = append(kinds, ChangeOverlaps)
+	}
+	if t.FinishedWork != nil && scope.Role == domain.RoleProductManager && scope.Agent == "" {
+		kinds = append(kinds, ChangeFinishedWork)
 	}
 	return kinds
 }

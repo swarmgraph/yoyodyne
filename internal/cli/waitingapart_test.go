@@ -21,7 +21,7 @@ import (
 )
 
 const (
-	apartHeading   = "### Waiting on their own child items or on the harness"
+	apartHeading   = "### Waiting on their own child items, the harness, or the Lead Product Manager"
 	settleOpening  = "Your passes have left "
 	coordinator    = "yoyodyne-fp3"
 	coordinatorKid = "yoyodyne-fp3.6"

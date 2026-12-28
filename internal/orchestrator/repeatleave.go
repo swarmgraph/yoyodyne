@@ -19,7 +19,10 @@ package orchestrator
 // decide the item with its assumptions written down or to put one question
 // about it to whoever can answer. A pass told that and still ending with the
 // item left is sent back once, in a further turn of the same pass, to do one of
-// the two; everything else the pass did stands. A pass that still leaves it is
+// the two; everything else the pass did stands. A pass whose account says it
+// finished the item has not left it: the finish is recorded before the pass
+// would be sent back, and only one that could not be recorded sends it back
+// (Trigger.sendBackLeft). A pass that still leaves it is
 // never failed for it: the record and the note on the item say plainly that it
 // left the item again, and the development manager's next pass is told
 // (leftAgainMessage).
@@ -38,6 +41,7 @@ import (
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/finishedwork"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 	"github.com/mason-bryant/yoyodyne/internal/sweep"
 )
@@ -85,25 +89,47 @@ func streakFor(earlier []runstate.Sweep, delivered []runstate.DeliveredWork) *le
 
 // message is what the pass is told at its start, and empty where it is not
 // told anything.
-func (s *leaveStreak) message() string {
+func (s *leaveStreak) message(role domain.AgentRole) string {
 	if s == nil || !s.pressed {
 		return ""
 	}
-	return sweep.SettleContract(s.item, s.earlier, s.reasons)
+	return sweep.SettleContract(s.item, s.earlier, s.reasons, finishedwork.MayRecord(role))
 }
 
-// sendBack is the message that sends a pass told to decide or ask back to do
-// it, where the pass is about to end having left the item; and empty where it
-// did one of the two, took the item some other way, or was already sent back.
-func (s *leaveStreak) sendBack(actedOn []string, heldForSending map[string]string, account *sweep.Result) string {
+// leaving reports whether a pass told to decide or ask is about to end having
+// left the item: false where it did one of the two, took the item some other
+// way, or was already sent back.
+func (s *leaveStreak) leaving(actedOn []string, heldForSending map[string]string, account *sweep.Result) bool {
 	if s == nil || !s.pressed || s.sentBack || account == nil {
+		return false
+	}
+	return !judgeDelivered([]runstate.DeliveredWork{{ID: s.item}}, actedOn, heldForSending, account)[0].Taken
+}
+
+// sendBackLeft is the message that sends a pass about to end having left the
+// item back to deal with it, and empty where it did not leave it. An account
+// saying the role finished the item has the finish recorded here, before the
+// pass is judged; one that cannot be recorded leaves the item left, and the
+// message says why.
+func (t Trigger) sendBackLeft(ctx context.Context, pass string, role domain.AgentRole, s *leaveStreak, finishes *passFinishes, actedOn []string, heldForSending map[string]string, account *sweep.Result) string {
+	if !s.leaving(actedOn, heldForSending, account) {
 		return ""
 	}
-	if judged := judgeDelivered([]runstate.DeliveredWork{{ID: s.item}}, actedOn, heldForSending, account); judged[0].Taken {
-		return ""
+	var refused error
+	for _, left := range account.LeftFinished() {
+		if strings.TrimSpace(left.Item) != s.item {
+			continue
+		}
+		if refused = t.recordFinish(ctx, pass, role, left, finishes); refused == nil {
+			return ""
+		}
 	}
 	s.sentBack = true
-	return sweep.SentBack(s.item, s.earlier)
+	message := sweep.SentBack(s.item, s.earlier, finishedwork.MayRecord(role))
+	if refused != nil {
+		message += fmt.Sprintf("\n\nYou said %s is finished, but that could not be recorded, so it still counts as left: %v", s.item, refused)
+	}
+	return message
 }
 
 // record writes the count onto the judged first item, and returns what the
