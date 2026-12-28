@@ -7,22 +7,22 @@ supports:
 covers:
     - internal/recovery
     - internal/orchestrator/forgewait.go
-checked_at: 0e48a86efd4aa044ccc1e26a0ac02d794543b0ec
+checked_at: bd36f0f472f0952089738ba4bec39991b6d22db3
 built: partly built
 parent: stopped-runs-design
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
-    at: 2026-12-25T22:11:15.298994Z
-    reason: 'Records the ruling yoyodyne-2n6m9 asks for: which endings of a forge or remote Git command are waited out, now that the shared description of how a command ended (yoyodyne-4ia) tells them apart, and the build piece that carries it. Killed, timed out, cancelled and unreadable endings are waited out as a dropped connection is, recognised by a typed value rather than by words; a command that could not start is not, and is held for the development manager.'
+    at: 2026-12-28T02:00:44.467575Z
+    reason: 'Document tree piece 8 (yoyodyne-g8qbj) and reviewer report e3383f57. Read at main 958923689: the run on the base commit (yoyodyne-ifd.429.87.3) and the count of tests that failed and then passed (yoyodyne-ifd.429.87.4) are built, so both leave the not-built list and the build pieces. Rules that the words the shared description added to the recoverable list are a stopgap that stands only until the typed reading (yoyodyne-of9si) lands, which removes them, and that piece now stands alone because yoyodyne-4ia landed without it. Says which half of the rerun through the forge is built.'
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-25T22:11:15.298994Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7107, for document-7107.1 under the automatic approval policy
+    at: 2026-12-28T02:00:44.467575Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7430, for document-7430.1 under the automatic approval policy
 ---
 # What is waited out, and the rerun of untouched tests
 
@@ -34,18 +34,23 @@ It serves the autonomy goal, and the operator's standing rules that the harness 
 
 ## What is built and what is not
 
+Read at main 958923689 on December 27, 2026.
+
 Built:
 
 - The waits out of dropped connections, with their closed list of phrases and the recovery series, in `internal/recovery`. A forge outage gives the promotion lease back before it waits, in `internal/orchestrator/forgewait.go`.
 - The provider boundary's window of thirty minutes, `ProviderWindow` in `internal/recovery/recovery.go`.
 - The limit of fifteen minutes on waits taken while holding the promotion lease, with the lease given back and the boundary's state recorded on the run, in `internal/orchestrator/leasewait.go`.
 - The two reruns of a check stopped by its time limit, and the single rerun of a failure confined to untouched tests on the same candidate commit.
+- The run on the base commit after those tests fail again, in a checkout made for it and removed afterwards, with its stop and its warning reports, in `internal/orchestrator/untouchedbase.go` (yoyodyne-ifd.429.87.3).
+- The count across runs of tests that failed and then passed, and its dashboard entry, in `internal/readmodel/rerunpassedtests.go` (yoyodyne-ifd.429.87.4).
+- At the merge step, asking the forge once to run failing jobs again when they failed only in tests the change does not touch, in `internal/orchestrator/forgererun.go` (yoyodyne-ifd.429.87.7).
+- The shared description of how a command ended, in `internal/execution/ending.go` (yoyodyne-4ia).
 
 Not built:
 
-- Recognising how a forge or remote command ended by a typed value rather than by its words (build piece 2). Until it is built, a killed or timed-out command is waited out only because its record reads `exit code -1:`.
-- Running failing tests on the base commit after a second failure. The stop cause for tests that also fail on the base exists, but nothing sets it.
-- The count across runs of tests that failed and then passed, and its dashboard entry.
+- Recognising how a forge or remote command ended by a typed value rather than by its words (yoyodyne-of9si). Until it is built, those endings are waited out because the shared description's exact words are on the list of recoverable phrases. Section 1 says how long that stands.
+- The same rerun of untouched tests for a check that fails on CI before review.
 
 ## 1. What is waited out, and what is an answer
 
@@ -84,7 +89,13 @@ Why. In the first four nothing judged the work: no exit code means the forge's a
 
 These endings are recoverable but not unreachable. The request may have reached the forge before the command ended, so the rule above for a request that may have taken effect applies, and none of them takes the path for a forge that could not be reached at all, which asks a step again with nothing read first. Every step at this boundary already reads before it writes or is pinned to a commit: opening a pull request first finds the branch's existing one, closing one first reads its state, a push is a compare and swap, and a merge names the head commit. A new forge write added to these waits must be one of those two kinds.
 
-How they are recognised: by a typed value, never by the words. The shared description returns, on the error a forge or remote caller records, a value saying how the command ended that `internal/recovery` reads with `errors.As`. `recovery.Recoverable` answers yes for killed, timed out, unreadable and cancelled, and no for could not start, before it reads any text. The words are for people and may change without changing what is retried. Only the forge and remote callers carry this value on what they return: a check's or a provider's ending is never wrapped this way, so a check stopped by its time limit stays under the checks' own rule. The phrases `failed with status cancelled` and `exit code -1:` stay on the list until the tracker's client records its failures through the shared description too, because the tracker's killed commands are waited out on them today.
+How they are to be recognised: by a typed value, never by the words. The shared description returns, on the error a forge or remote caller records, a value saying how the command ended that `internal/recovery` reads with `errors.As`. `recovery.Recoverable` answers yes for killed, timed out, unreadable and cancelled, and no for could not start, before it reads any text. The words are for people and may change without changing what is retried. Only the forge and remote callers carry this value on what they return: a check's or a provider's ending is never wrapped this way, so a check stopped by its time limit stays under the checks' own rule. The phrases `failed with status cancelled` and `exit code -1:` stay on the list until the tracker's client records its failures through the shared description too, because the tracker's killed commands are waited out on them today.
+
+**What stands until then.** Ruled December 27, 2026, on the reviewer's report that the code and this design disagreed. The shared description landed before the typed value, and kept these waits by adding its own exact words to the list of recoverable phrases in `internal/recovery/recovery.go`. That stopgap stands until the typed value is built (yoyodyne-of9si), and no longer. Taking the words off sooner would end runs for a killed or timed-out command, which the operator's rule forbids. While it stands:
+
+- the test `TestTheSharedEndingsOfAKilledCommandAreStillWaitedOut` stays, because it fails when the description's words and the list drift apart;
+- no other wording of an ending is added to the list;
+- the change that builds the typed value removes those words from the list in the same change.
 
 ### What a retry may never do
 
@@ -106,32 +117,33 @@ Ruled on October 19, 2026 for running such a failure once more before a repair a
 
 1. It runs only the failing tests again, once, on the same candidate commit, under the check's own limit, recorded before it starts.
 2. If all pass, the check counts as passed. Both results are kept, and nothing is charged.
-3. If any fails again, it runs those tests once on the base commit the candidate was built on. If they pass there, the failure is the change's and spends one repair attempt as an ordinary failed check. If they fail there too, the change is not integrated, is kept, spends nothing, and the run stops outside the work; the harness files a warning report naming each test and the base commit.
+3. If any fails again, it runs those tests once on the base commit the candidate was built on, in a checkout made for that run and removed afterwards, recorded before it starts. If they pass there, the failure is the change's: the developer is handed an ordinary failed check with the output of both failures, and one repair attempt is spent. If they fail there too, the change is not integrated, is kept, spends nothing, and the run stops outside the work, recorded as failing on the base (`runstate.StopBaseFailing`); the harness files one warning report for each test, for the development manager, naming the test and the base commit.
 4. If the rerun or the base run is stopped by its time limit or cannot start, the first failure stands as an ordinary failed check.
 
 Each check stage gets at most one such rerun for each candidate commit, at every stage that runs checks on this machine. The two reruns of a check stopped by its time limit are a separate allowance. Exactly one rerun, never more: a test that passes one time in three would land a real fault if run until it passed.
 
-Nothing is hidden. The reviewer's evidence lists every test that failed and then passed, with the first output. The merge candidate is still checked in full before it lands, and CI still runs whole. The read model counts, for each test, how often it failed and then passed; a test seen three times in seven days is shown on the dashboard as broken, owned by the development manager. Where the full checks run on CI, a failure confined to untouched tests may be run again once through the forge adapter where it can ask for failed jobs to run again.
+Nothing is hidden. The reviewer's evidence lists every test that failed and then passed, with the first output. The merge candidate is still checked in full before it lands, and CI still runs whole. The read model counts, for each test, how often it failed and then passed; a test seen three times in seven days is shown on the dashboard as needing attention, owned by the development manager, until seven days pass without it happening again. Where the full checks run on CI, a failure confined to untouched tests may be run again once through the forge adapter where it can ask for failed jobs to run again. That is built at the merge step, and is not built for a check that fails on CI before review.
 
 ## Build pieces not yet built
 
-Each piece carries a test that walks its step from the failure to the checked outcome in a test home. Turning them into work items is the development manager's. Each is expected inside the project's work item range.
+Each piece carries a test that walks its step from the failure to the checked outcome in a test home. Turning them into work items is the development manager's.
 
-1. **The base commit run** after a second failure confined to untouched tests, with its warning report; then the count across runs and its dashboard entry; later, the same rule for checks on CI.
-2. **How a forge or remote command ended, read by type.** The shared description of how a command ended returns a value `internal/recovery` reads with `errors.As`; the forge and remote callers in `internal/publish` and `internal/gitworktree` carry it on the errors they return; `recovery.Recoverable` answers from it as the table in section 1 says. Tests: a `gh` command and a remote Git command, each killed and each stopped by its time limit, worded by the shared description, are waited out and land once the next try succeeds; a cancelled one stops waiting when the run's context ends; one that could not start is held for the development manager with nothing charged; a check stopped by its time limit is unaffected. Expected 150 to 300 changed lines, so it is combined with the change that brings in the shared description (yoyodyne-4ia), which touches the same callers: that change was refused at review for losing these waits, and cannot land without this piece.
+1. **How a forge or remote command ended, read by type** (yoyodyne-of9si, which earlier revisions called piece 2). The shared description of how a command ended returns a value `internal/recovery` reads with `errors.As`; the forge and remote callers in `internal/publish` and `internal/gitworktree` carry it on the errors they return; `recovery.Recoverable` answers from it as the table in section 1 says; and the shared description's words leave the list of recoverable phrases. Tests: a `gh` command and a remote Git command, each killed and each stopped by its time limit, are waited out and land once the next try succeeds; a cancelled one stops waiting when the run's context ends; one that could not start is held for the development manager with nothing charged; a check stopped by its time limit is unaffected. Expected 150 to 300 changed lines. It stands alone, because the change it was to be combined with (yoyodyne-4ia) has landed.
+2. **The rerun for a check that fails on CI before review,** through the forge adapter, once for each candidate commit and recorded before it is asked for. Expected about 300 changed lines.
 
 ## Rejected
 
 - Running every failed check whole again, rerunning touched tests, more than one rerun, or a list of tests to skip.
 - Making the pauses or windows configurable: they measure how long a connection takes to come back, which is the same for every project.
 - Waiting out a forge or remote command that could not start. Its causes do not pass with time, and two hours of waiting would only delay the development manager's decision.
-- Recognising how a command ended by adding the shared description's words to the recoverable list. It works until somebody rewords a message, and then retries stop with nothing failing to say so.
+- Recognising how a command ended by the shared description's words for good. It works until somebody rewords a message, and then the only thing that says retries stopped is one test beside the list. It is allowed only as the stopgap section 1 limits.
+- Removing that stopgap before the typed value is built. Runs would again be ended by a sleeping machine or a hung connection.
 - Treating a killed or timed-out forge command as one that never reached the forge. The request may have arrived, so it is asked again only through steps that read first or are pinned to a commit.
 
 ## How a reviewer checks it
 
 - No merge is asked twice, and no lease is held through an outage past fifteen minutes.
 - A failure the harness does not recognise is reported and never retried.
-- A killed, timed-out, unreadable or cancelled forge or remote command is waited out by its typed ending, not by its words; one that could not start is held for the development manager; a check's or a provider's ending is not read this way.
+- Once the typed value is built, a killed, timed-out, unreadable or cancelled forge or remote command is waited out by its typed ending, not by its words, and the shared description's words are gone from the list; one that could not start is held for the development manager; a check's or a provider's ending is not read this way.
 - A failure confined to untouched tests is rerun once, on the same commit, recorded before it starts; a restart never grants a second.
 - The merge candidate is still checked in full before it lands.
