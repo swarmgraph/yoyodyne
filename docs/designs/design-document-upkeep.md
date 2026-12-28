@@ -8,22 +8,22 @@ supports:
 covers:
     - internal/doccoverage
     - internal/doccheck
-checked_at: 54e1f852b32f2858c9b7be7848f9ae7ac66ba4b8
+checked_at: 89f1865b1cbd2e724ab3689941d91517a8822ad0
 built: partly built
 parent: documents
 status: active
-revision: 30
+revision: 31
 changed:
     action: amended
     by: architect
-    at: 2026-12-27T05:44:41.197053Z
-    reason: 'Section 5 said a daily-run turn that finds a document still true clears it from the list, and said nothing about a document that contradicts another. Two changes on main now change that: settling a contradiction by an answer (yoyodyne-6q9mw), and refusing a plain ''Still true'' answer as settling one (yoyodyne-ms8ga). A turn on such a document now has three answers. A revision ends the contradiction once it lands. ''They agree:'' settles it at once. ''The other is wrong:'' moves it to the other document. ''Still true:'' leaves it for the architect. Two contradictions are never moved. The rest of the section is unchanged.'
+    at: 2026-12-28T04:25:59.287816Z
+    reason: Section 9 still described the page as three groups of documents that cover code. Since the tree page landed (yoyodyne-e749) the page shows every document in the tree, with a summary and filters. Read at main 89f1865b in internal/dashboard/assets/documents.js and documents.html.
 approved:
     policy: approvals.designs
-    revision: 30
+    revision: 31
     by: harness
-    at: 2026-12-27T05:44:41.197053Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7303, for document-7303.1 under the automatic approval policy
+    at: 2026-12-28T04:25:59.287816Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7465, for document-7465.1 under the automatic approval policy
 ---
 # Design document upkeep
 
@@ -237,12 +237,15 @@ If the harness already has a command group for documents, these join it under it
 
 ## 9. The Design Documents page
 
-The dashboard's main page carries one link, Design Documents, with the number of documents due beside it. The page lists every document that covers code:
+The dashboard's main page carries one link, Design Documents, with the number of documents due beside it. The page shows every document in the document tree, each under its parent, whether or not it covers code. How the tree, its counts and its filters work is decided in [what the documents pass shows, decision 17](documents-pass-what-is-shown.md#17-the-tree-page). This section says only what the page shows from the upkeep records:
 
-- grouped as needs update, then needs review, then current, with current hidden until asked for;
-- each with its title, its state as a word as well as a colour, how late it is (days since the first commit it is behind), what the last check found, the number of commits to its covered paths since it was last checked, a link to the forge's comparison of those commits, and an Open link.
+- a summary at the top of how many documents need an update and how many need a review, and a filter that shows only those needing an update, only those needing a review, or either;
+- on each document that covers code, its state as a word as well as a colour, how many days late it is, the number of commits to its covered paths since it was last checked, what the last check found, a link to the forge's comparison of those commits, and an Open link;
+- on a document that covers no code, the words `covers no code` in place of a state, because there is nothing to check it against.
 
-The Open link opens the document in a copy of main the harness keeps for reading in its state folder, refreshed when main moves, never the project's own checkout, in the editor kind the configuration names, VS Code by default. The page reads only headers, the record of document checks and main's history; it changes nothing and spends nothing.
+The Open link opens the document in a copy of main the harness keeps for reading in its state folder, refreshed when main moves, never the project's own checkout, in the editor kind the configuration names, VS Code by default. The page reads only headers, the record of document checks, main's history and, while epic mode is on, the open epics and the documents kept waiting for them. It changes nothing and spends nothing.
+
+The page first listed documents in three groups, needs update, needs review and current, with current hidden until asked for. The tree replaced those groups, because a reader could not see from them which documents belong together.
 
 ## Who owns it, restarts, and records already in place
 
