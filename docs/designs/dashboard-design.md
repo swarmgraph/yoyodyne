@@ -12,22 +12,22 @@ covers:
     - internal/cli/dashboardacts.go
     - internal/cli/dashboardchild.go
     - internal/maystart/inside.go
-checked_at: c845b15c339fa4cc9b011920663bfabbb21cec72
+checked_at: 63920daee2d2d399df88f9caf704a49fee33cc17
 built: partly built
 parent: dashboard
 status: active
-revision: 6
+revision: 7
 changed:
     action: amended
     by: architect
-    at: 2026-12-28T18:44:56.87123Z
-    reason: 'yoyodyne-8a8zs.6: the rules every dashboard page follows now have one home, the dashboard styles part that landed on December 28, 2026. This section stated several of them a second time: folding, the ten rows a list shows, how a time is written, naming work by its title, and showing a state as a word. It now points to that part for them and keeps the reasons and what is settled for the main page alone. It also says how the coming shared line for empty sections fits the recorded order: no section''s place changes, and the Open epics section gives up its own line once that is built.'
+    at: 2026-12-28T20:16:16.548019Z
+    reason: 'yoyodyne-8a8zs.6: the entry for Open epics still said the section keeps a line of its own when no epic is open, which disagrees with rule 17 of Dashboard styles, where sections with nothing in them share one line at the foot. It now says that, and what the page does until the shared line is built. The section also points to the design for one view of every work item, which will replace two of these sections and the planned work queue page. No section moves.'
 approved:
     policy: approvals.designs
-    revision: 6
+    revision: 7
     by: harness
-    at: 2026-12-28T18:44:56.87123Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7541, for document-7541.1 under the automatic approval policy
+    at: 2026-12-28T20:16:16.548019Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7561, for document-7561.1 under the automatic approval policy
 ---
 # The dashboard
 
@@ -99,7 +99,7 @@ On December 3, 2026, at about 18:40 PST, the operator wrote that the dashboard w
 `internal/dashboard/browser/sections.json` records this order, and the browser tests hold the page to it.
 
 1. **Waiting on you.** Group 1 of the Blocked list, open when the page loads. Each entry shows its step and, where the page can take the decision, Approve, Decline and Ask about it first. The heading carries the count. When the list is empty it says `Nothing waits on you` on one line.
-2. **Open epics,** only while epic mode is on: one card for each open epic, in the order the read model lists them, as the rules on epic cards below say. While no epic is open it says, on one line, the words the read model gives for that. In goal mode the section is not shown.
+2. **Open epics,** only while epic mode is on: one card for each open epic, in the order the read model lists them, as the rules on epic cards below say. While no epic is open, the section is named in the one line at the foot of the page that sections with nothing in them share, as rule 17 of [Dashboard styles](../parts/dashboard-styles.md#rules-that-must-hold) says. Until that line is built (yoyodyne-8a8zs.10), it says so on one line in its own place, in the words the read model gives. In goal mode the section is neither shown nor named.
 3. **Summary,** for today or the last 7 days, without its fourth answer, because section 1 is that answer.
 4. **Running now:** the team at work. Directly below it, under its own heading **Waiting**, comes each run in flight that nothing is working on now, with what it waits on and since when. It is part of section 4 for the numbering in this design, because both list runs in progress; the page shows it as a heading of its own, and `sections.json` lists it as one.
 5. **Where the work stands:** Admitted, Held back by what each waits on, and Startable. Running and landed work are in their own sections.
@@ -115,9 +115,11 @@ On December 3, 2026, at about 18:40 PST, the operator wrote that the dashboard w
 15. **MCP calls,** only where the product has made some.
 16. **Intake messages,** only once a scheduled intake query has run: how many messages the intake has read, counted by how each ended, read through the read model and never showing a message's text, as [scheduled message intake](scheduled-message-intake.md) says.
 
+**This order is due to change.** On December 27, 2026 the operator asked for one view of every work item with its state. [Every work item and its state](every-work-item-and-its-state.md) designs it and says what becomes of each section above. The view replaces sections 4 and 5, and section 6 keeps only entries about no single work item. The view is built first on a page of its own, and the order above stays true until the view takes its place on the main page.
+
 The page header holds the product name, when the page last read the harness, one link reading `Waiting on you: N` that goes to section 1, and links to the backlog, delivery and Design Documents pages. It also holds the one sentence saying which mode the factory is in, in the words the read model gives. The epics themselves are in section 2, not in the header. There is no band of figures at the top.
 
-Further pages sit beside the main page: the backlog page, the delivery page, the Design Documents page that [design document upkeep](design-document-upkeep.md) describes, a page for each document, and, once it is built, the work queue page. Each is linked from the header and links back. They are separate pages so the main page stays one screen of what is happening now.
+Further pages sit beside the main page: the backlog page, the delivery page, the Design Documents page that [design document upkeep](design-document-upkeep.md) describes, a page for each document, and, once it is built, the page showing every work item. That view, shown in the scheduler's order, also takes the place of the work queue page this design planned. Each page is linked from the header and links back. They are separate pages so the main page stays one screen of what is happening now.
 
 ### Rules for the page
 
