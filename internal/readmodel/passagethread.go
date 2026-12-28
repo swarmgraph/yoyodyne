@@ -77,6 +77,9 @@ type PassageAsk struct {
 	Edit    string
 	Change  string
 	Meaning string
+	// To is the role the message goes to, set for an ask for news of an open
+	// edit, and empty for the Lead Product Manager.
+	To domain.AgentRole
 }
 
 // IsEdit reports an ask that submits an edit rather than asking a question.

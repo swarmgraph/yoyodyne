@@ -95,7 +95,10 @@ type Actor interface {
 	Ask(ctx context.Context, decision readmodel.OperatorDecision, question string) (string, error)
 	// AskAboutPassage sends a question about one passage of a document, or an
 	// edit to it, to the Lead Product Manager's conversation as the person's
-	// own message, as `yoyo chat --message` sends one, and decides nothing.
+	// own message, as `yoyo chat --message` sends one, and decides nothing. An
+	// ask that names the role it is To, which is an ask for news of an open
+	// edit, goes to that role's conversation, or to hers where that role
+	// cannot be reached in one.
 	// Nothing writes the document: she writes the revision where it is hers,
 	// or proposes it to its owner. It says where the message went.
 	AskAboutPassage(ctx context.Context, ask readmodel.PassageAsk) (string, error)
@@ -292,6 +295,10 @@ type passageAct struct {
 	Edit    string `json:"edit,omitempty"`
 	Change  string `json:"change,omitempty"`
 	Meaning string `json:"meaning,omitempty"`
+	// NewsOf is the revision whose open edit to this passage the ask wants
+	// news of. The question and the role it goes to are then the server's,
+	// from the document's own record of the edit.
+	NewsOf *int `json:"news_of,omitempty"`
 }
 
 // actAnswer is what an act that was carried out returns.
@@ -413,7 +420,8 @@ func (s *Server) serveAct(writer http.ResponseWriter, request *http.Request, per
 }
 
 // servePassageAsk sends a question about one passage, or an edit to it, to
-// the Lead Product Manager. It is held to the grant to own intent, as asking
+// the Lead Product Manager, and an ask for news of an open edit to the role
+// the document names as moving it next. It is held to the grant to own intent, as asking
 // about a document waiting on the person is, because what the owner asks or
 // edits on a document's page is the first half of changing what it says.
 func (s *Server) servePassageAsk(writer http.ResponseWriter, request *http.Request, person Person, act actRequest) {
@@ -431,6 +439,20 @@ func (s *Server) servePassageAsk(writer http.ResponseWriter, request *http.Reque
 		Address: passage.Address, Identity: passage.Identity, Heading: passage.Heading, Text: passage.Text,
 		Question: act.Question, Draft: passage.Draft, Highlight: passage.Highlight,
 		Edit: passage.Edit, Change: passage.Change, Meaning: passage.Meaning,
+	}
+	if passage.NewsOf != nil {
+		latest, err := s.documents.latest(request.Context())
+		if err != nil {
+			refuseReading(writer, request, err)
+			return
+		}
+		reading, _ := latest.(readmodel.DesignDocuments)
+		edit, open := reading.OpenEditOf(passage.Document, passage.Identity, *passage.NewsOf)
+		if !open {
+			refuse(writer, request, http.StatusConflict, "nothing was sent: the document as last read records no open edit to that passage in that revision, so it has an outcome now; look at it again")
+			return
+		}
+		ask.Question, ask.To = readmodel.NewsQuestion(edit), edit.Next
 	}
 	done, err := s.actor.AskAboutPassage(request.Context(), ask)
 	if err != nil {
@@ -461,6 +483,10 @@ func (a actRequest) passageProblem(path string) string {
 		return "a passage's identity reads like p12.3"
 	case len(passage.Revision) > 32:
 		return "a revision is a number"
+	case passage.NewsOf != nil && (passage.Identity == "" || strings.TrimSpace(a.Question+passage.Edit+passage.Draft+passage.Highlight+passage.Change+passage.Meaning) != ""):
+		return "an ask for news of an open edit names the passage by its identity and the edit by its revision, and carries nothing else to say"
+	case passage.NewsOf != nil:
+		return ""
 	case strings.TrimSpace(passage.Edit) != "" && strings.TrimSpace(a.Question) != "":
 		return "an ask about a passage carries a question or an edit, not both"
 	case strings.TrimSpace(passage.Edit) == "" && strings.TrimSpace(a.Question) == "":

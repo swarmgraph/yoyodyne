@@ -19,6 +19,15 @@ changed:
     by: product-manager
     at: 2026-12-20T10:00:00Z
     reason: sample text for the browser tests
+    outcomes:
+        - passage: p1.1
+          outcome: open
+          names: architect
+open_edits:
+    - revision: 3
+      passage: p1.1
+      next: architect
+      opened: 2026-12-20T10:00:00Z
 ---
 # Sample goals
 

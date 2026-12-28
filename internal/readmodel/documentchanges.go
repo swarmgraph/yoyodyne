@@ -76,6 +76,10 @@ type documentVersion struct {
 	revision int
 	changed  artifact.Revision
 	problem  string
+	// header is what its header records, and headerProblem why that could not
+	// be read, which leaves its text readable.
+	header        artifact.Artifact
+	headerProblem string
 	// now is where each passage stands in the newest version, by index.
 	now map[int]string
 }
@@ -145,7 +149,10 @@ func readVersion(ctx context.Context, commit string, line TreeDocument, read fun
 		version.body = string(content)
 	}
 	version.passages = artifact.ReadPassages(artifact.Kind(line.Kind), version.body)
-	if recorded, err := artifact.ParseDocument(content); err == nil {
+	if recorded, err := artifact.ParseDocument(content); err != nil {
+		version.headerProblem = err.Error()
+	} else {
+		version.header = recorded
 		version.revision = recorded.RevisionNumber()
 		version.changed, _ = recorded.ChangedRevision()
 		plain := make([]artifact.Passage, len(version.passages))

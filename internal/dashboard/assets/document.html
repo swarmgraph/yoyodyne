@@ -135,6 +135,7 @@
         </section>
         <section id="changes" class="record-area" data-state="loading" hidden>
           <p id="changes-since" class="note" role="status" tabindex="0"></p>
+          <div id="changes-open" tabindex="-1"></div>
           <div id="changes-new" tabindex="-1"></div>
           <p><button type="button" id="changes-seen" hidden>Mark these as seen</button></p>
           <p id="changes-kept" class="note" role="status"></p>
@@ -165,11 +166,9 @@
             <p id="impact-kept" class="note" role="status"></p>
           </div>
         </section>
-        <section id="outcome" class="example-area" data-example="outcome" hidden>
-          <h3 class="example-heading">Example, not from your records</h3>
-          <p id="outcome-count" class="note"></p>
+        <section id="outcome" class="record-area" data-state="loading" hidden>
+          <p id="outcome-count" class="note" role="status" tabindex="0"></p>
           <ol id="outcome-entries" class="view-entries"></ol>
-          <p id="outcome-kept" class="note" role="status"></p>
         </section>
         <section id="delivery" class="example-area" data-example="delivery" hidden>
           <h3 class="example-heading">Example, not from your records</h3>
@@ -184,7 +183,7 @@
           <p id="verification-kept" class="note" role="status"></p>
         </section>
         <section id="nothing" hidden>
-          <p class="note">No conversation is open. Click a passage marked Thread to open its conversation, or open the menu on any passage and choose Ask about this.</p>
+          <p class="note" tabindex="0">No conversation is open. Click a passage marked Thread to open its conversation, or open the menu on any passage and choose Ask about this.</p>
         </section>
       </aside>
       </div>

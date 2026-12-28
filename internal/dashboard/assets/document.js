@@ -68,7 +68,12 @@
 // panel, is worked out from records as it is asked
 // (/api/documents/<id>/impact).
 //
-// Four areas are not made from real records yet: the outcome, delivery and
+// What became of each edit to an agreed passage is read from the document's
+// history when its panel is opened (/api/documents/<id>/outcomes). An edit
+// still open is counted above the text, in the tree and in Changes, with the
+// role that moves it next.
+//
+// Three areas are not made from real records yet: the delivery and
 // verification panels beside a selected passage, and the questions and what
 // follows in the impact panel. They are drawn from the example
 // file document-examples.js and from nothing else, each under the
@@ -752,6 +757,10 @@
     if (problems.length > 0) {
       unsettled.push(plural(problems.length, "problem") + " with where it sits in the tree");
     }
+    var openEdits = reading.open_edits || [];
+    if (openEdits.length > 0) {
+      unsettled.push(openEditsSay(openEdits));
+    }
     if (unsettled.length === 0) {
       text("document-unsettled", "Nothing is unsettled in this document.");
     } else {
@@ -1046,6 +1055,9 @@
         said.textContent = "Tree problem: " + problem.says + " Who fixes it: " + problem.fixed_by;
         item.appendChild(said);
       });
+      if (line.open_edits) {
+        item.appendChild(paragraph("tree-open", "Unsettled here: " + openEditsSay(line.open_edits) + "."));
+      }
       if (kids.length > 0) {
         nested = document.createElement("ul");
         nested.hidden = !opened[line.id];
@@ -1959,7 +1971,7 @@
       drawThread();
     } else if (panelKind === "waiting") {
       readWaiting(waitingToken, true);
-    } else if (panelKind === "changes" || panelKind === "conflicts") {
+    } else if (panelKind === "changes" || panelKind === "conflicts" || panelKind === "outcome") {
       panelDrawers[panelKind]();
     }
     if (window.innerWidth < 900) {
@@ -2308,6 +2320,7 @@
     changes = null;
     changesWhole = {};
     showChanges("loading", "Reading this document's history on the main branch.");
+    listOpenEdits();
     fetch(root + "api/document-changes?document=" + encodeURIComponent(id), {
       headers: { Accept: "application/json", Authorization: "Bearer " + waitingToken },
       cache: "no-store"
@@ -2327,6 +2340,7 @@
           changes = body;
           changesOfNewer = !!newer;
           listChanges();
+          listOpenEdits();
         }
       });
     }).catch(function (error) {
@@ -2378,6 +2392,40 @@
     document.getElementById("changes-seen").hidden = fresh.length === 0;
     document.getElementById("changes-earlier-box").hidden = earlier.length === 0;
     text("changes-earlier-summary", "Earlier changes, already seen: " + earlier.length);
+  }
+
+  // listOpenEdits lists, above the changes, each edit to this document with no
+  // outcome yet, with the role that moves it next and how long it has been
+  // open. They come from the document's own reading, not from its history, so
+  // they are listed while that is read and where it cannot be.
+  function listOpenEdits() {
+    var edits = (changesOfNewer && newer ? newer.reading : shown).open_edits || [];
+    var box = document.getElementById("changes-open");
+    clear(box);
+    if (edits.length === 0) {
+      return;
+    }
+    var heading = document.createElement("h4");
+    heading.textContent = "Edits with no outcome yet: " + edits.length;
+    box.appendChild(heading);
+    var list = document.createElement("ol");
+    list.className = "view-entries";
+    edits.slice(0, changesWhole["changes-open"] ? edits.length : changeRows).forEach(function (edit) {
+      var item = document.createElement("li");
+      item.className = "view-entry";
+      item.appendChild(paragraph("view-title", "The edit revision " + edit.revision + " made"));
+      item.appendChild(paragraph("view-line", "Who moves it next: the " + edit.moves + ". It has been " + openFor(edit) + "."));
+      item.appendChild(opening(edit.passage, "Changes", changesOfNewer));
+      list.appendChild(item);
+    });
+    box.appendChild(list);
+    if (!changesWhole["changes-open"] && edits.length > changeRows) {
+      box.appendChild(actionButton("Show all " + edits.length + " open edits", function () {
+        changesWhole["changes-open"] = true;
+        listOpenEdits();
+        box.focus({ preventScroll: true });
+      }));
+    }
   }
 
   // drawLandings draws one of the two lists: each landed change with who wrote
@@ -2931,7 +2979,166 @@
     });
   }
 
-  // ---- the impact, outcome, delivery and verification panels ---------------
+  // ---- what became of a passage's edits, from real records -----------------
+  //
+  // Read from the document's own history when the panel is opened
+  // (/api/documents/<id>/outcomes). Each edit is said in words with its one
+  // outcome; one made before outcomes were kept, and one with none recorded,
+  // are said to be that and never counted as open. Asking for news of an open
+  // edit goes through the ask act to the role that moves it next, and decides
+  // nothing.
+
+  // The outcomes an edit can end with, in words, and what each one names.
+  var outcomeWords = {
+    "already-true": ["Satisfied, with evidence", "Evidence, as the role wrote it and not checked: "],
+    "existing-work": ["Covered by existing work", ""],
+    "new-work": ["New work", ""],
+    replaced: ["Superseded", "Replaced by "],
+    declined: ["Declined, with a reason", "Why it was declined: "],
+    "wording-only": ["Wording only", "The meaning is unchanged, so no work was made. "],
+    open: ["Open, with no outcome yet", "Who moves it next: "]
+  };
+  var outcomeReads = 0;
+
+  // openFor says how long an edit has been open, and since when.
+  function openFor(edit) {
+    return "open for " + pageWords.duration((Date.now() - Date.parse(edit.opened)) / 1000) + ", since " + pageWords.moment(edit.opened);
+  }
+
+  // openEditsSay counts a document's open edits by the role that moves each
+  // next, with how long the one open longest has been.
+  function openEditsSay(edits) {
+    var roles = {};
+    edits.forEach(function (edit) { (roles[edit.moves] = roles[edit.moves] || []).push(edit); });
+    return plural(edits.length, "edit") + " with no outcome yet: " + Object.keys(roles).map(function (role) {
+      var oldest = roles[role].reduce(function (first, edit) { return Date.parse(edit.opened) < Date.parse(first.opened) ? edit : first; });
+      return roles[role].length + " that the " + role + " moves next, " + (roles[role].length > 1 ? "the oldest " : "") + openFor(oldest);
+    }).join(", and ");
+  }
+
+  // showOutcomes empties the panel and says the state it is in, on a line Tab
+  // reaches (document.html), so Escape closes a panel that holds no button.
+  function showOutcomes(state, says) {
+    document.getElementById("outcome").setAttribute("data-state", state);
+    text("outcome-count", says);
+    clear(document.getElementById("outcome-entries"));
+  }
+
+  // drawOutcomes reads what became of each edit to the passage. A reading of
+  // a newer commit than the text shown reads the document again first, as
+  // Changes does, so a news ask carries the text and revision it is about.
+  function drawOutcomes() {
+    outcomeReads += 1;
+    var asked = outcomeReads;
+    var passage = panelFor;
+    showOutcomes("loading", "Reading this document's history on the main branch.");
+    fetch(root + "api/documents/" + encodeURIComponent(id) + "/outcomes?passage=" + encodeURIComponent(passage.id || passage.address), {
+      headers: { Accept: "application/json", Authorization: "Bearer " + waitingToken },
+      cache: "no-store"
+    }).then(function (response) {
+      if (response.status === 401) {
+        tokenRefused(waitingToken);
+      }
+      return response.json().then(function (body) {
+        if (!response.ok) {
+          throw new Error((body && body.error) || (response.status + " " + response.statusText));
+        }
+        return body;
+      });
+    }).then(function (body) {
+      return (body.commit === shown.commit ? Promise.resolve() : readLater(waitingToken)).then(function () {
+        if (asked !== outcomeReads) {
+          return;
+        }
+        if (newer && !passage.id) {
+          throw new Error("the document's text has changed since this page read it, and this passage has no identity to find it by in the new text");
+        }
+        listOutcomes(body, passage);
+      });
+    }).catch(function (error) {
+      if (asked === outcomeReads) {
+        showOutcomes("error", "What became of the edits to this passage could not be read: " + error.message + ". Opening this panel again asks again.");
+      }
+    });
+  }
+
+  function listOutcomes(reading, passage) {
+    if (!reading.agreed) {
+      showOutcomes("ready", "This passage is not agreed. What became of an edit is recorded only for an agreed passage.");
+      return;
+    }
+    function count(holds) { return reading.edits.filter(holds).length; }
+    var open = count(function (edit) { return edit.outcome === "open"; });
+    var before = count(function (edit) { return edit.state === "before-outcomes"; });
+    var missing = count(function (edit) { return edit.state === "not-recorded"; });
+    var unread = reading.unread || [];
+    showOutcomes("ready", (reading.edits.length === 0 ? "No edit to this passage is in the history read." :
+      plural(reading.edits.length, "edit") + " to this passage: " + (reading.edits.length - open - before - missing) + " with an outcome, " + open + " still open" +
+        (before ? ", " + before + " made before outcomes were kept" : "") + (missing ? ", " + missing + " with no outcome recorded" : "") + ".") +
+      (reading.not_read ? " Only the latest 100 commits to this document were read: " + reading.not_read + " older " + (reading.not_read === 1 ? "one was" : "ones were") + " not." : "") +
+      (unread.length ? " Not everything could be read: " + unread.join("; ") + "." : ""));
+    var into = document.getElementById("outcome-entries");
+    reading.edits.forEach(function (edit) { into.appendChild(outcomeEntry(edit, passage)); });
+  }
+
+  function outcomeEntry(edit, passage) {
+    var item = document.createElement("li");
+    item.className = "view-entry";
+    item.appendChild(paragraph("view-when", "Revision " + edit.revision + (edit.at ? ", " + pageWords.moment(edit.at) : "") + (edit.by ? ", written by the " + edit.by : "")));
+    item.appendChild(paragraph("view-title", edit.after || "The passage's words at this edit are not in the history read."));
+    if (edit.before) {
+      item.appendChild(paragraph("view-line", "Before: " + edit.before));
+    }
+    if (edit.why) {
+      item.appendChild(paragraph("view-line", "Why, as it was recorded: " + edit.why));
+    }
+    if (edit.state !== "recorded") {
+      item.appendChild(lineWithState("Outcome: ", edit.state === "before-outcomes" ? "Made before outcomes were kept" : "None recorded"));
+      return item;
+    }
+    var words = outcomeWords[edit.outcome] || ["Not known: this outcome has no words on this page", ""];
+    var names = edit.names || "";
+    item.appendChild(lineWithState("Outcome: ", words[0]));
+    if (edit.outcome === "existing-work" || edit.outcome === "new-work") {
+      item.appendChild(itemCard(names));
+    } else if (edit.outcome === "replaced") {
+      var by = passageAt(names);
+      item.appendChild(paragraph("view-line", words[1] + (by ? "the passage “" + by.text + "”" :
+        /^[0-9]+$/.test(names) ? "revision " + names : "a passage the text shown does not hold (" + names + ")") + "."));
+    } else if (edit.outcome === "open") {
+      item.appendChild(paragraph("view-line", words[1] + "the " + edit.moves + ". It has been " + openFor(edit) + "."));
+      item.appendChild(newsAsk(edit, passage));
+    } else {
+      item.appendChild(paragraph("view-line", words[1] + names));
+    }
+    if (edit.settled_in !== undefined) {
+      item.appendChild(paragraph("view-line", "It was open until revision " + edit.settled_in + " recorded this."));
+    }
+    return item;
+  }
+
+  // newsAsk is the button that asks the role an open edit waits on for news of
+  // it, and the line saying where the ask went.
+  function newsAsk(edit, passage) {
+    var box = document.createDocumentFragment();
+    var said = paragraph("view-line", "");
+    said.setAttribute("role", "status");
+    var button = actionButton("Ask the " + edit.moves + " for news of this edit", function () {
+      button.disabled = true;
+      said.textContent = "Sending.";
+      var about = passageOfAct(passage);
+      about.news_of = edit.revision;
+      postAsk({ passage: about }).then(function (answer) {
+        button.disabled = answer.sent;
+        said.textContent = answer.said;
+      });
+    });
+    box.appendChild(button);
+    box.appendChild(said);
+    return box;
+  }
+
+  // ---- the impact, delivery and verification panels ------------------------
   //
   // Opened from the selected passage, drawn from the example file, and each
   // action in them kept in this browser, for this passage, and said so where
@@ -3061,50 +3268,6 @@
         }));
       });
       item.appendChild(buttons);
-      into.appendChild(item);
-    });
-  }
-
-  // The outcomes an edit can end with (section 4 of the design), in words,
-  // and what each one names.
-  var outcomeWords = {
-    "already-true": ["Satisfied, with evidence", "Evidence: "],
-    "existing-work": ["Covered by existing work", "The work: "],
-    "new-work": ["New work", "The work admitted for it: "],
-    replaced: ["Superseded", "Replaced by "],
-    declined: ["Declined, with a reason", "Why it was declined: "],
-    "wording-only": ["Wording only", "No work: "],
-    open: ["Open, with no outcome yet", "Who moves it next: "]
-  };
-
-  // drawOutcomes lists each edit made to the passage with its one outcome,
-  // and, for an open one, who moves it next. Asking for news of an open edit
-  // is kept in this browser only.
-  function drawOutcomes() {
-    var entries = examples.outcomes || [];
-    var open = entries.filter(function (entry) { return entry.outcome === "open"; }).length;
-    text("outcome-count", plural(entries.length, "edit") + " to this passage: " +
-      (entries.length - open) + " with an outcome, " + open + " still open.");
-    var into = document.getElementById("outcome-entries");
-    clear(into);
-    entries.forEach(function (entry, at) {
-      var words = outcomeWords[entry.outcome] || ["Not known: this outcome has no words on this page", ""];
-      var item = document.createElement("li");
-      item.className = "view-entry";
-      item.appendChild(paragraph("view-when", "Edit made " + pageWords.moment(entry.at)));
-      item.appendChild(paragraph("view-title", entry.edit));
-      item.appendChild(lineWithState("Outcome: ", words[0]));
-      item.appendChild(paragraph("view-line", words[1] + (entry.outcome === "open" ? entry.next : entry.names)));
-      if (entry.outcome === "open") {
-        var name = "example-outcome-asked:" + panelFor.address + ":" + at;
-        var asked = paragraph("view-line", stored(name) ? "You asked for news of it, kept in this browser." : "");
-        item.appendChild(asked);
-        item.appendChild(actionButton("Ask for news of this edit", function () {
-          keep(name, new Date().toISOString());
-          asked.textContent = "You asked for news of it, kept in this browser.";
-          text("outcome-kept", examples.kept);
-        }));
-      }
       into.appendChild(item);
     });
   }
