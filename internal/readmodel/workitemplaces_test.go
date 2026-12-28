@@ -6,7 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -53,12 +55,47 @@ func placingSources(items map[string][]beads.WorkItem, runs ...runstate.State) S
 			going = append(going, run)
 		}
 	}
-	sources.Runs = latestRuns{fakeRuns: fakeRuns{incomplete: going, recorded: runs, prices: map[string]runstate.ItemPrice{}},
-		latest: latestPerItem(runs, func(run runstate.State) bool { return run.WorkItemID != "" })}
+	sources.Runs = &outlinedRuns{latestRuns: latestRuns{fakeRuns: fakeRuns{incomplete: going, recorded: runs, prices: map[string]runstate.ItemPrice{}},
+		latest: latestPerItem(runs, func(run runstate.State) bool { return run.WorkItemID != "" })}}
 	sources.Stoppages = fakeStoppages{runs: runs}
 	sources.Decisions = recordedDecisions{}
 	sources.Remains = survivingExcept{}
 	return sources
+}
+
+// outlinedRuns answers the outline of each run and one run's record as the
+// store does, and notes which records it was asked for.
+type outlinedRuns struct {
+	latestRuns
+	unreadable map[string]string
+	mu         sync.Mutex
+	read       []string
+}
+
+func (o *outlinedRuns) RunOutlines() ([]runstate.RunOutline, error) {
+	var outlines []runstate.RunOutline
+	for _, at := range runstate.NewestFirstOrder(o.recorded) {
+		run := o.recorded[at]
+		outline := runstate.RunOutline{RunID: run.RunID, WorkItemID: run.WorkItemID, StartedAt: run.StartedAt, Unreadable: o.unreadable[run.RunID]}
+		outline.LandedAt, outline.Landed = run.RecordedLanding()
+		if run.Document != nil {
+			outline.Answers = run.Document.AnsweredItems()
+		}
+		outlines = append(outlines, outline)
+	}
+	return outlines, nil
+}
+
+func (o *outlinedRuns) Read(runID string) (runstate.State, error) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.read = append(o.read, runID)
+	for _, run := range o.recorded {
+		if run.RunID == runID {
+			return run, nil
+		}
+	}
+	return runstate.State{}, errors.New("no such run")
 }
 
 func placedRows(t *testing.T, sources Sources) (*WorkItemList, map[string]WorkItemRow) {
@@ -418,6 +455,30 @@ func TestWhatCannotBeReadIsSaidAndNeverLeftOut(t *testing.T) {
 	sources.Tracker = statusTracker{fakeTracker{fail: errors.New("the tracker is locked")}}
 	if list := ReadStanding(context.Background(), sources).WorkItems; list == nil || !strings.Contains(list.Problem, "the tracker is locked") || len(list.Items) != 0 {
 		t.Fatalf("with no tracker the list = %+v, want its problem said", list)
+	}
+}
+
+// A run's record is read only for an unfinished item, so a reading costs what
+// the unfinished work does however long the history; and an item whose latest
+// run will not read says so rather than being placed by an older one.
+func TestOnlyUnfinishedItemsHaveTheirRunsRead(t *testing.T) {
+	t.Parallel()
+	older, latest := placedRun(1, "open", runstate.StatusFailed, runstate.PhaseChecking), placedRun(2, "open", runstate.StatusFailed, runstate.PhaseChecking)
+	latest.StartedAt = older.StartedAt.Add(time.Minute)
+	merged := placedRun(3, "closed", runstate.StatusSucceeded, runstate.PhaseComplete)
+	merged.PullRequest = &runstate.PullRequest{Merged: true, Number: 7}
+	sources := placingSources(map[string][]beads.WorkItem{"open": {{ID: "open", Title: "Open"}}, "closed": {{ID: "closed", Title: "Closed"}}}, older, latest, merged)
+	runs := sources.Runs.(*outlinedRuns)
+	_, rows := placedRows(t, sources)
+	if rows["closed"].State != WorkItemMerged || slices.Contains(runs.read, merged.RunID) {
+		t.Errorf("the closed item is %s, and the records read were %v; want it merged from the outline alone", rows["closed"].State, runs.read)
+	}
+	if count := len(runs.read); count == 0 || count > 2 {
+		t.Errorf("%d records were read for one unfinished item: %v", count, runs.read)
+	}
+	runs.unreadable = map[string]string{latest.RunID: "unexpected EOF"}
+	if _, rows = placedRows(t, sources); rows["open"].Detail != DetailUnreadable || !strings.Contains(rows["open"].Says, "unexpected EOF") {
+		t.Errorf("an item whose latest run will not read = %+v", rows["open"])
 	}
 }
 

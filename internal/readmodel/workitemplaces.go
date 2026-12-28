@@ -5,7 +5,8 @@ package readmodel
 // "The states"). The words are in workitemstates.go.
 //
 // It is worked out at the end of a standing, from what that standing has
-// already read, so it costs no tracker, Git or forge call of its own. The
+// already read and the run index, so it costs no tracker, Git or forge call of
+// its own. The
 // tests are asked in the design's order and the first that holds decides:
 // closed; carried by a run in flight or an approved change in a merge queue;
 // held after a run that stopped; held for any other reason; otherwise ready. An
@@ -71,6 +72,21 @@ func queuePlacesOf(queue backlog.Queue, coverage backlog.Coverage, holds backlog
 // the record says.
 type workLanding struct{ at time.Time }
 
+// runOutlines is what placing the items asks of the runs: the outline of every
+// run from the run index, and the whole record of one, which is read only for
+// an unfinished item. So a reading's cost follows the unfinished work and not
+// the history. It is satisfied by *runstate.Store.
+type runOutlines interface {
+	RunOutlines() ([]runstate.RunOutline, error)
+	Read(runID string) (runstate.State, error)
+}
+
+// runRead is one run's record, or what refused it.
+type runRead struct {
+	run runstate.State
+	err error
+}
+
 // workItemPlacer is everything one reading knows that places an item.
 type workItemPlacer struct {
 	now      time.Time
@@ -81,11 +97,13 @@ type workItemPlacer struct {
 	scope    EpicScope
 	triage   standing
 
-	runs     map[string]runstate.State     // every recorded run, by run
-	latest   map[string]runstate.State     // each item's most recent run
-	carrying map[string]RunningRun         // the run in flight carrying each item
-	starting map[string]DispatchWait       // the start under way for each item
-	queued   map[string]QueueEntryStanding // each merge queue entry, by run
+	records  runOutlines
+	read     map[string]runRead             // each run's record read so far, by run
+	outlines map[string]runstate.RunOutline // every run, by run
+	latest   map[string]runstate.RunOutline // each item's most recent run
+	carrying map[string]RunningRun          // the run in flight carrying each item
+	starting map[string]DispatchWait        // the start under way for each item
+	queued   map[string]QueueEntryStanding  // each merge queue entry, by run
 	unowned  map[string]ClaimedNoRun
 	refused  map[string]Refused
 	landed   map[string]workLanding
@@ -105,18 +123,20 @@ func readWorkItemList(ctx context.Context, sources Sources, standing *Standing, 
 		list.Problem = "the admitted work was not read"
 	case places.err != nil && !errors.As(places.err, new(holdsUnread)):
 		list.Problem = fmt.Sprintf("the admitted work could not be read: %v", places.err)
-	case sources.Runs == nil:
+	}
+	records, wired := sources.Runs.(runOutlines)
+	if list.Problem == "" && !wired {
 		list.Problem = "nothing was wired to read the runs"
 	}
 	if list.Problem != "" {
 		return list
 	}
-	recorded, err := sources.Runs.Recorded()
+	outlines, err := records.RunOutlines()
 	if err != nil {
 		list.Problem = fmt.Sprintf("the run records could not be read: %v", err)
 		return list
 	}
-	placer := newWorkItemPlacer(ctx, sources, standing, places, scope, listed, recorded)
+	placer := newWorkItemPlacer(ctx, sources, standing, places, scope, listed, records, outlines)
 	items := slices.Clone(listed)
 	backlog.Sort(items)
 	counts := map[WorkItemDetailKey]int{}
@@ -148,11 +168,11 @@ func readWorkItemList(ctx context.Context, sources Sources, standing *Standing, 
 	return list
 }
 
-func newWorkItemPlacer(ctx context.Context, sources Sources, standing *Standing, places *queuePlaces, scope EpicScope, listed []beads.WorkItem, recorded []runstate.State) *workItemPlacer {
+func newWorkItemPlacer(ctx context.Context, sources Sources, standing *Standing, places *queuePlaces, scope EpicScope, listed []beads.WorkItem, records runOutlines, outlines []runstate.RunOutline) *workItemPlacer {
 	p := &workItemPlacer{now: standing.ObservedAt, standing: standing, queue: places, scope: scope, triage: standingDecisions(sources.Decisions),
 		items: make(map[string]beads.WorkItem, len(listed)), pieces: map[string][]string{},
-		runs:     make(map[string]runstate.State, len(recorded)),
-		latest:   latestPerItem(recorded, func(run runstate.State) bool { return run.WorkItemID != "" }),
+		records: records, read: map[string]runRead{},
+		outlines: make(map[string]runstate.RunOutline, len(outlines)), latest: map[string]runstate.RunOutline{},
 		carrying: map[string]RunningRun{}, starting: map[string]DispatchWait{}, queued: map[string]QueueEntryStanding{},
 		unowned: map[string]ClaimedNoRun{}, refused: map[string]Refused{}, landed: map[string]workLanding{}}
 	for _, item := range listed {
@@ -161,8 +181,11 @@ func newWorkItemPlacer(ctx context.Context, sources Sources, standing *Standing,
 			p.pieces[parent] = append(p.pieces[parent], item.ID)
 		}
 	}
-	for _, run := range recorded {
-		p.runs[run.RunID] = run
+	for _, run := range outlines {
+		p.outlines[run.RunID] = run
+		if _, newer := p.latest[run.WorkItemID]; !newer && run.WorkItemID != "" {
+			p.latest[run.WorkItemID] = run
+		}
 	}
 	for _, runs := range [][]RunningRun{standing.PausedRuns, standing.Running} {
 		for _, run := range runs {
@@ -187,8 +210,30 @@ func newWorkItemPlacer(ctx context.Context, sources Sources, standing *Standing,
 			queueLandings[run] = at
 		}
 	}
-	p.readLandings(ctx, sources, recorded, queueLandings)
+	p.readLandings(ctx, sources, outlines, queueLandings)
 	return p
+}
+
+// run is one run's record, and false where none is held or it does not read.
+func (p *workItemPlacer) run(runID string) (runstate.State, bool) {
+	run, err := p.recordOf(runID)
+	return run, err == nil
+}
+
+func (p *workItemPlacer) recordOf(runID string) (runstate.State, error) {
+	outline, known := p.outlines[runID]
+	switch {
+	case !known:
+		return runstate.State{}, errors.New("no run is recorded under that identifier")
+	case outline.Unreadable != "":
+		return runstate.State{}, errors.New(outline.Unreadable)
+	}
+	held, already := p.read[runID]
+	if !already {
+		held.run, held.err = p.records.Read(runID)
+		p.read[runID] = held
+	}
+	return held.run, held.err
 }
 
 // readLandings is every item whose work a record says landed: by the merge
@@ -196,7 +241,7 @@ func newWorkItemPlacer(ctx context.Context, sources Sources, standing *Standing,
 // person is recorded as merged, by a landed document that answers it, or by the
 // record that another item's landed change did its work. A close reason is
 // never read, and Git is never asked whether a commit is still on its branch.
-func (p *workItemPlacer) readLandings(ctx context.Context, sources Sources, recorded []runstate.State, queueLandings map[string]time.Time) {
+func (p *workItemPlacer) readLandings(ctx context.Context, sources Sources, outlines []runstate.RunOutline, queueLandings map[string]time.Time) {
 	note := func(id string, at time.Time) {
 		if id = strings.TrimSpace(id); id == "" {
 			return
@@ -205,19 +250,17 @@ func (p *workItemPlacer) readLandings(ctx context.Context, sources Sources, reco
 			p.landed[id] = workLanding{at: at}
 		}
 	}
-	for _, run := range recorded {
+	for _, run := range outlines {
 		at, byQueue := queueLandings[run.RunID]
 		if !byQueue {
-			landed := false
-			if at, landed = recordedLanding(run); !landed {
+			if !run.Landed {
 				continue
 			}
+			at = run.LandedAt
 		}
 		note(run.WorkItemID, at)
-		if run.Document != nil {
-			for _, answered := range run.Document.AnsweredItems() {
-				note(answered, at)
-			}
+		for _, answered := range run.Answers {
+			note(answered, at)
 		}
 	}
 	documents := &epicStandings{ctx: ctx, conversations: epicConversationsOf(sources)}
@@ -241,25 +284,6 @@ func (p *workItemPlacer) readLandings(ctx context.Context, sources Sources, reco
 			}
 		}
 	}
-}
-
-// recordedLanding is whether a run's own record says its change landed, and
-// when. A merge the forge made after the run ended is recorded with no moment.
-func recordedLanding(run runstate.State) (time.Time, bool) {
-	if run.PersonMerge != nil && run.PersonMerge.Merged() {
-		if run.PersonMerge.MergedAt != nil {
-			return *run.PersonMerge.MergedAt, true
-		}
-		return time.Time{}, true
-	}
-	merged := run.PullRequest != nil && run.PullRequest.Merged
-	if !merged && !run.RecordedAsMerged() {
-		return time.Time{}, false
-	}
-	if run.MergeQueue != nil || run.CompletedAt == nil || (run.PullRequest != nil && run.PullRequest.QueuedAt != nil) {
-		return time.Time{}, true
-	}
-	return *run.CompletedAt, true
 }
 
 // placed is one item's state before it is written as a row.
@@ -309,7 +333,14 @@ func (p *workItemPlacer) placeOf(item beads.WorkItem) placed {
 		return placed{state: WorkItemWorkedOn, detail: DetailStarting, says: start.Says(), mover: moverName(ownership.MoverHarness), step: stepWorkedOn}
 	}
 	hold, held := p.queue.holds.Holding(item.ID)
-	latest, ran := p.latest[item.ID]
+	var latest runstate.State
+	outline, ran := p.latest[item.ID]
+	if ran {
+		var err error
+		if latest, err = p.recordOf(outline.RunID); err != nil {
+			return p.unreadable("its latest run " + outline.RunID + " could not be read: " + err.Error())
+		}
+	}
 	if ran && latest.AwaitingMergeQueue() || held && (hold.MergeQueued || hold.MergeQueueHandedBack) {
 		return p.placeQueued(latest, hold)
 	}
@@ -319,7 +350,7 @@ func (p *workItemPlacer) placeOf(item beads.WorkItem) placed {
 	}
 	// 3. Held after a run that stopped.
 	if runID, raised := runstate.RaisedBy(item.Parking.Reason()); raised {
-		run, known := p.runs[runID]
+		run, known := p.run(runID)
 		at := placed{state: WorkItemStopped, detail: DetailCannotBeMet, mover: moverName(ownership.MoverDevelopmentManager), step: p.stepOf(runID)}
 		if known {
 			at.says, at.since = run.EscalationReason(), stoppedAt(run)
@@ -349,7 +380,10 @@ func (p *workItemPlacer) placeOf(item beads.WorkItem) placed {
 
 // placeRun is an item a run in flight carries.
 func (p *workItemPlacer) placeRun(run RunningRun) placed {
-	state := p.runs[run.RunID]
+	state, known := p.run(run.RunID)
+	if !known {
+		return p.unreadable("the record of run " + run.RunID + ", which is carrying it, could not be read")
+	}
 	at := placed{state: WorkItemWorkedOn, mover: moverName(ownership.MoverHarness), step: stepWorkedOn}
 	landing := state.ApprovedAwaitingIntegration()
 	switch state.Phase {
@@ -462,7 +496,7 @@ func (p *workItemPlacer) placeHeld(item beads.WorkItem, hold backlog.Hold) place
 
 // decisionAbout is the decision standing about the stopped run a hold names.
 func (p *workItemPlacer) decisionAbout(workItemID, runID string) (runstate.TriageDecision, bool) {
-	run, known := p.runs[runID]
+	run, known := p.run(runID)
 	if !known {
 		return runstate.TriageDecision{}, false
 	}
@@ -480,7 +514,10 @@ func (p *workItemPlacer) placeClaimed(item beads.WorkItem, latest runstate.State
 	if claim, unowned := p.unowned[item.ID]; unowned {
 		at := placed{state: WorkItemStopped, detail: DetailNeedsDecision, says: "no run is carrying it: " + claim.Says, mover: moverName(claim.Owner.Owner)}
 		if claim.RunID != "" {
-			at.step, at.since = p.stepOf(claim.RunID), stoppedAt(p.runs[claim.RunID])
+			at.step = p.stepOf(claim.RunID)
+			if run, known := p.run(claim.RunID); known {
+				at.since = stoppedAt(run)
+			}
 		}
 		return at
 	}
@@ -526,7 +563,7 @@ func (p *workItemPlacer) unreadable(why string) placed {
 func (p *workItemPlacer) heldBack(detail WorkItemDetailKey, says string, since time.Time, owner ownership.Record, hold backlog.Hold, afterStop bool) placed {
 	at := placed{state: WorkItemHeldBack, detail: detail, says: says, since: since, step: stepHeldBack,
 		mover: moverName(ownership.Resolve(ownership.KindHeldWork, owner).Owner)}
-	if run, known := p.runs[hold.RunID]; afterStop && known && !run.RecordedAsMerged() {
+	if run, known := p.run(hold.RunID); afterStop && known && !run.RecordedAsMerged() {
 		at.step, at.afterStop = p.stepOf(hold.RunID), true
 	}
 	return at
@@ -665,7 +702,7 @@ func (p *workItemPlacer) placeReady(item beads.WorkItem, entry backlog.Entry) pl
 // approved when it stopped, being worked on otherwise, and unknown where no
 // record of the run is held.
 func (p *workItemPlacer) stepOf(runID string) int {
-	run, known := p.runs[runID]
+	run, known := p.run(runID)
 	switch {
 	case !known:
 		return stepUnknown
