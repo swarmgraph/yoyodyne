@@ -9,22 +9,22 @@ covers:
     - internal/runstate/stateroot.go
     - internal/runstate/homemigrate.go
     - internal/runstate/machineidentity.go
-checked_at: 233b1ceb7fc535bf1353322719be0b92d31989d9
+checked_at: cdc49c5b604f62ec32ca8add46ea21cb28b284b6
 built: partly built
 parent: configuration
 status: active
-revision: 22
+revision: 23
 changed:
     action: amended
     by: architect
-    at: 2026-12-25T23:27:21.609289Z
-    reason: 'Carries amendment-4bcf92b3: the one writing function for moving.json gains a fourth condition, that the file still names this supervisor as the one carrying the attempt, so the supervisor that started a move can set stopping and moving and mark the attempt ended; without it piece 1 (yoyodyne-ifd.434.29.2) could not be built as written. The size line is updated for the added condition.'
+    at: 2026-12-28T04:54:56.78426Z
+    reason: 'Report 07a31944 from the developer of the change that stops new work while the state is being moved (yoyodyne-ifd.434.29.2): a move whose undoing failed leaves moving.json saying a move is under way, and yoyo home migrate refuses while it says so, though this design promises the command can finish that move. The refusal gives way where home-move.json shows an interrupted move nobody is carrying out. Read at main 89f1865b, in internal/runstate/homemove.go and internal/cli/home.go.'
 approved:
     policy: approvals.designs
-    revision: 22
+    revision: 23
     by: harness
-    at: 2026-12-25T23:27:21.609289Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7113, for document-7113.1 under the automatic approval policy
+    at: 2026-12-28T04:54:56.78426Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7468, for document-7468.1 under the automatic approval policy
 ---
 # The machine home
 
@@ -564,6 +564,43 @@ a role individually does. It runs the same steps, refuses before touching
 anything while any run is in flight, any session holds the watch lease, any
 conversation has a turn in flight, or the supervisor's move is under way,
 naming each, and finishes a move that `home-move.json` shows was interrupted.
+
+**When both files are there, `home-move.json` decides.** A move whose undoing
+failed leaves `home-move.json` with a step not done and `moving.json` in the
+phase `moving`. The command must be able to finish that move, so there the
+refusal gives way:
+
+- Where `home-move.json` shows a step not done and no process holds the lease
+  on the move, the move was interrupted. `moving.json` in any phase does not
+  stop the command, and neither does one that cannot be read.
+- Where a process holds that lease, the move is being carried out, and the
+  command is refused, naming it.
+- Where there is no `home-move.json`, no step has begun, and `moving.json` in
+  any phase but `ended` refuses the command, as does one that cannot be read.
+
+Every other refusal stands. A supervisor still running is in flight, so the
+command names it, and `yoyo stop` comes first.
+
+The command never writes `moving.json`, which keeps to its three writers. Where
+the command finishes the move, the file stays in the old home, which nothing
+works in any longer. Where the command's own steps fail and are taken back, the
+file still says `moving` and still holds work back, and the next supervisor to
+start mends it: it finds the phase `moving`, no `home-move.json`, and a
+supervisor named that is no longer running, so it takes the attempt on and
+marks it `ended` at once, recording it as one that gave up, because no step of
+that move stands. Work then starts again on the old home.
+
+Rejected: having the command mark the file `ended`, which adds a fourth writer
+for a case the next supervisor start already settles; and leaving the refusal
+as it is, which stops the one command kept for this case.
+
+Not built. It belongs to piece 2 of What is built, the supervisor's move
+(yoyodyne-ifd.434.29.3), because until a supervisor starts moves itself nothing
+leaves the two files together. Its tests: an interrupted move with
+`moving.json` in the phase `moving` is finished by the command; the same with
+the lease held is refused; `moving.json` alone is refused; and after a move
+taken back by the command, a supervisor's start marks the file `ended` and
+starts work.
 
 ### What is built
 
