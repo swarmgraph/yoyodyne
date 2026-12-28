@@ -1576,6 +1576,7 @@ func (w MergeQueueWorker) candidateReviewRequest(ctx context.Context, key runsta
 		Context:          reviewContext + intent,
 		CandidateEntries: reviewCandidateEntries(items),
 		Invariants:       selected.Text(),
+		WholeSuites:      p.wholeSuitesForReview(run),
 		// A queued publication of the architect's own invariant is reviewed as
 		// one here too, said from the run's record.
 		ArchitectInvariant: architectInvariant(run),
