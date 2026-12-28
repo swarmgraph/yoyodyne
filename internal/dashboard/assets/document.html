@@ -47,6 +47,7 @@
         <p id="tree-note" class="note note-problem"></p>
         <ul id="tree" class="reader-tree-list"></ul>
       </section>
+      <div id="tree-width" class="sidebar-width" role="separator" tabindex="0" aria-orientation="vertical" aria-controls="tree-box" aria-label="Width of the document tree" hidden></div>
       <article id="document" class="reading" aria-labelledby="document-heading">
         <h2 id="document-heading"></h2>
         <div id="document-about" class="reading-about">
@@ -55,6 +56,7 @@
           <p id="document-check"></p>
           <p id="document-passages"></p>
           <p id="document-unsettled"></p>
+          <p id="document-threads" hidden></p>
           <ul id="document-problems" class="reading-problems"></ul>
         </div>
         <p class="document-views" role="group" aria-label="What changed and what conflicts">
@@ -85,10 +87,13 @@
         <p id="document-moved" class="reading-notice" role="status" hidden><span id="document-moved-words"></span> <button type="button" id="document-take-new">Show the new text</button> <button type="button" id="document-keep-reading">Keep reading this text</button></p>
         <p id="document-behind" class="reading-notice" role="status" hidden><span id="document-behind-words"></span> <button type="button" id="document-new-token" hidden>Enter the new token</button></p>
       </div>
+      <div class="side-box">
+      <button type="button" id="side-switch" class="tree-switch side-switch" aria-controls="side" aria-describedby="side-news" aria-label="Show the conversation" title="Show the conversation"><svg class="tree-switch-icon" viewBox="0 0 20 16" width="20" height="16" aria-hidden="true"><rect x="1" y="1" width="18" height="14" rx="3"/><path d="M13.5 4.5v7"/></svg><span id="side-news" class="side-news" hidden></span></button>
+      <p id="side-heard" class="side-heard" role="status"></p>
+      <div id="side-width" class="sidebar-width" role="separator" tabindex="0" aria-orientation="vertical" aria-controls="side" aria-label="Width of the conversation" hidden></div>
       <aside id="side" class="reader-side" aria-labelledby="side-heading" hidden>
         <div class="side-head">
           <h2 id="side-heading"></h2>
-          <button type="button" id="side-close">Close, and go back to the passage</button>
         </div>
         <blockquote id="side-quote" class="side-quote"></blockquote>
         <section id="waiting" class="waiting-area" data-state="loading" hidden>
@@ -175,7 +180,11 @@
           <ol id="verification-entries" class="view-entries"></ol>
           <p id="verification-kept" class="note" role="status"></p>
         </section>
+        <section id="nothing" hidden>
+          <p class="note">No conversation is open. Click a passage marked Thread to open its conversation, or open the menu on any passage and choose Ask about this.</p>
+        </section>
       </aside>
+      </div>
     </div>
     <div id="passage-menu" class="passage-menu" role="menu" hidden></div>
   </div>

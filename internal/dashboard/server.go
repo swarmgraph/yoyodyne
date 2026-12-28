@@ -99,6 +99,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/artifact"
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 )
@@ -847,7 +848,8 @@ func (s *Server) serveDocumentPage(writer http.ResponseWriter, request *http.Req
 
 // serveDocument is one document's header and text as JSON, read at the commit
 // the latest documents reading was taken at, so the page for one document and
-// the tree page that links to it name the same commit. An id the reading's
+// the tree page that links to it name the same commit, with which of its
+// passages have a thread. An id the reading's
 // tree does not hold gets the answer for a path the dashboard does not serve.
 func (s *Server) serveDocument(writer http.ResponseWriter, request *http.Request) {
 	id := strings.TrimPrefix(request.URL.Path, "/api/documents/")
@@ -865,6 +867,15 @@ func (s *Server) serveDocument(writer http.ResponseWriter, request *http.Request
 	if errors.Is(err, readmodel.ErrNoSuchDocument) {
 		refuse(writer, request, http.StatusNotFound, "nothing is served at that path")
 		return
+	}
+	if err == nil && s.threads != nil {
+		// Conversations that cannot be read cost the marks on passages, said
+		// in words, and never the document.
+		threads, unread, failure := s.threads.PassagesWithThreads(request.Context(), id, page.Passages)
+		if failure != nil {
+			unread = append(unread, failure.Error())
+		}
+		page.Threads, page.ThreadsUnread = threads, unread
 	}
 	s.serveReading(writer, request, func(context.Context) (any, error) { return page, err })
 }
@@ -902,9 +913,11 @@ const passageThreadPath = "/api/passage-thread"
 // Threads reads the thread beside one passage: what the owner asked about it
 // and the edits he submitted, and the Lead Product Manager's replies, from
 // her conversation (readmodel.ReadPassageThread). It is asked for when the
-// page opens a thread, and again while a reply is awaited.
+// page opens a thread, and again while a reply is awaited. It also names which
+// of a document's passages have a thread, for the document's own reading.
 type Threads interface {
 	PassageThread(ctx context.Context, document, passage, identity string) (readmodel.PassageThread, error)
+	PassagesWithThreads(ctx context.Context, document string, passages []artifact.Passage) ([]readmodel.PassageWithThread, []string, error)
 }
 
 // SetThreads is what reads the threads beside passages. A server with none

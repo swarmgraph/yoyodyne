@@ -34,6 +34,7 @@ import (
 	"sync"
 
 	"github.com/mason-bryant/yoyodyne/internal/amendment"
+	"github.com/mason-bryant/yoyodyne/internal/artifact"
 	"github.com/mason-bryant/yoyodyne/internal/chat"
 	"github.com/mason-bryant/yoyodyne/internal/dashboard"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
@@ -341,7 +342,8 @@ func (a *dashboardActor) AskAboutPassage(ctx context.Context, ask readmodel.Pass
 	return "sent your question to the Lead Product Manager's conversation; it decides nothing. Her answer appears in this thread, and `yoyo chat` reads it there too", nil
 }
 
-// dashboardThreads reads the thread beside a passage out of this product's
+// dashboardThreads reads the thread beside a passage, and which passages of a
+// document have one, out of this product's
 // conversations on each request, so a reply that landed since is in it. Each
 // log is read through the saved reading the conversation store keeps of it, so
 // a request reads only what was added since (readmodel.ReadPassageThread).
@@ -350,19 +352,31 @@ type dashboardThreads struct{ configPath string }
 var _ dashboard.Threads = dashboardThreads{}
 
 func (d dashboardThreads) PassageThread(_ context.Context, document, passage, identity string) (readmodel.PassageThread, error) {
-	resolved, err := loadConfiguration(d.configPath)
-	if err != nil {
-		return readmodel.PassageThread{}, err
-	}
-	stateRoot, err := productStateRoot(resolved)
-	if err != nil {
-		return readmodel.PassageThread{}, err
-	}
-	store, err := runstate.NewConversationStore(stateRoot, resolved.Config.Product.ID)
+	store, err := d.conversations()
 	if err != nil {
 		return readmodel.PassageThread{}, err
 	}
 	return readmodel.ReadPassageThread(store, document, passage, identity)
+}
+
+func (d dashboardThreads) PassagesWithThreads(_ context.Context, document string, passages []artifact.Passage) ([]readmodel.PassageWithThread, []string, error) {
+	store, err := d.conversations()
+	if err != nil {
+		return nil, nil, err
+	}
+	return readmodel.ReadPassagesWithThreads(store, document, passages)
+}
+
+func (d dashboardThreads) conversations() (*runstate.ConversationStore, error) {
+	resolved, err := loadConfiguration(d.configPath)
+	if err != nil {
+		return nil, err
+	}
+	stateRoot, err := productStateRoot(resolved)
+	if err != nil {
+		return nil, err
+	}
+	return runstate.NewConversationStore(stateRoot, resolved.Config.Product.ID)
 }
 
 // askWhom is whose conversation a question goes to: the agent that raised the

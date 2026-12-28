@@ -66,8 +66,8 @@
 // same origin, so a tab this page opens in already has it. The same rules
 // hold as there (dashboard.js): the token goes in the Authorization header of
 // a request to this origin and nowhere else, every value goes into the page
-// as text, and the one style set here is where the passage menu opens, its
-// left and top.
+// as text, and the only styles set here are where the passage menu opens, its
+// left and top, and the widths of the two sidebars.
 
 (function () {
   "use strict";
@@ -210,7 +210,7 @@
   // reader who had moved into the list, by Tab or a click, would otherwise
   // lose their place when the control they were on is replaced, and focus
   // would leave the panel, so Escape would no longer close it. Focus goes to
-  // the same control of the same entry, or to the panel's Close button where
+  // the same control of the same entry, or to the sidebar's own button where
   // that entry has gone, and never to another entry's control, which could
   // approve something the reader was not on.
   function redrawWaitingKeepingFocus(live) {
@@ -227,7 +227,7 @@
       return item.getAttribute("data-identity") === held.getAttribute("data-identity");
     })[0];
     var again = same && same.querySelectorAll(focusable)[place];
-    (again || document.getElementById("side-close")).focus({ preventScroll: true });
+    (again || sideSwitch).focus({ preventScroll: true });
   }
 
   // A refusal marked first_reading_under_way is not a failure: the dashboard
@@ -309,7 +309,7 @@
   // puts him back on the passage he had selected rather than on the one the
   // page's address names.
   function draw(reading, documents, keepPlace) {
-    letGo();
+    letGo(keepPlace);
     tree = documents || {};
     drawHeader(reading);
     text("document-text", reading.text);
@@ -318,11 +318,16 @@
     drawStanding(reading, documents || {});
     drawTree(documents || {});
     passages = formatted ? markPassages(reading) : [];
+    takeAnsweredUpTo(reading);
     setView(wanted(), false);
     keptDrafts();
+    if (!keepPlace && readRecord(sideBar.choice) === "shown") {
+      bringBack(true);
+    }
     if (!keepPlace && !toHeading()) {
       returnToLastRead();
     }
+    tellOfAnswers();
     keepUpToDate();
   }
 
@@ -738,6 +743,9 @@
     } else {
       labelled("document-unsettled", "Unsettled in this document:", " " + unsettled.join("; ") + ".");
     }
+    var unread = reading.threads_unread || [];
+    labelled("document-threads", "Its threads:", " some passages may have a thread and not be marked, because not all of the Lead Product Manager's conversation could be read: " + unread.join("; ") + ".");
+    document.getElementById("document-threads").hidden = unread.length === 0;
     var list = document.getElementById("document-problems");
     clear(list);
     problems.forEach(function (problem) {
@@ -760,44 +768,160 @@
   // ---- the tree, and search -------------------------------------------------
 
   var treeList = document.getElementById("tree");
-  var treeBox = document.getElementById("tree-box");
   var lines = [];
   var opened = {};
 
-  // One button hides the tree and its search, and brings them back; its name
-  // says which it will do. What the reader chose is kept in this browser for
-  // every document's page. With nothing kept, a wide window starts with the
-  // tree beside the text and a narrow one starts with it hidden.
-  var treeSwitch = document.getElementById("tree-switch");
-  var treeChoiceKey = "yoyo-document-tree";
+  // ---- the two sidebars: hidden, brought back, and made wider or narrower --
+  //
+  // The tree's sidebar and the conversation's are hidden, sized and
+  // remembered by this one function. bar names the sidebar's elements (box,
+  // button and handle), what it is called in words (named), the attribute of
+  // the reader that says whether it is shown and its two values (state and
+  // says), the browser records its choice and its width are kept under
+  // (choice and kept), the style property its column reads (column,
+  // dashboard.css), its narrowest, usual and widest width in rem, and which
+  // way its edge is dragged to widen it (widens, 1 for right, -1 for left).
 
-  function treeChoice() {
+  var reader = document.getElementById("reader");
+  var sidebars = [];
+  // textLeast is the narrowest a drag leaves the document's text, in rem, and
+  // columnGap the space between two columns (dashboard.css, .reader).
+  var textLeast = 24;
+  var columnGap = 1.5;
+
+  function readRecord(key) {
     try {
-      return window.localStorage.getItem(treeChoiceKey) || "";
+      return window.localStorage.getItem(key) || "";
     } catch (error) {
       return "";
     }
   }
 
-  function showTree(shown) {
-    treeBox.hidden = !shown;
-    document.getElementById("reader").setAttribute("data-tree", shown ? "shown" : "hidden");
-    var does = shown ? "Hide the document tree" : "Show the document tree";
-    treeSwitch.setAttribute("aria-label", does);
-    treeSwitch.title = does;
+  function writeRecord(key, value) {
+    try {
+      window.localStorage.setItem(key, value);
+    } catch (error) {
+      // Storage refused: nothing is kept past this page load.
+    }
   }
 
-  showTree(treeChoice() ? treeChoice() === "shown" : window.matchMedia("(min-width: 900px)").matches);
+  function sidebar(bar) {
+    var box = document.getElementById(bar.box);
+    var button = document.getElementById(bar.button);
+    var handle = document.getElementById(bar.handle);
+    var dragged = null;
 
-  treeSwitch.addEventListener("click", function () {
-    var shown = treeBox.hidden;
-    showTree(shown);
-    try {
-      window.localStorage.setItem(treeChoiceKey, shown ? "shown" : "hidden");
-    } catch (error) {
-      // Storage refused: the choice lasts for this page load only.
+    function rem() {
+      return parseFloat(window.getComputedStyle(document.documentElement).fontSize);
     }
+
+    // taken is the width the sidebar and the space beside it take now.
+    bar.taken = function () {
+      return box.hidden ? 0 : box.getBoundingClientRect().width + columnGap * rem();
+    };
+
+    // widest is as wide as it can be made now: its own limit, or less where
+    // the text beside it would otherwise be too narrow to read.
+    function widest() {
+      var others = sidebars.reduce(function (sum, other) { return other === bar ? sum : sum + other.taken(); }, 0);
+      return Math.max(bar.least * rem(), Math.min(bar.most * rem(), reader.clientWidth - others - (columnGap + textLeast) * rem()));
+    }
+
+    // describe gives a screen reader the width and its limits as they stand.
+    bar.describe = function () {
+      if (box.hidden || box.getBoundingClientRect().width === 0) {
+        return;
+      }
+      var width = Math.round(box.getBoundingClientRect().width);
+      handle.setAttribute("aria-valuemin", String(Math.round(bar.least * rem())));
+      handle.setAttribute("aria-valuemax", String(Math.round(widest())));
+      handle.setAttribute("aria-valuenow", String(width));
+      handle.setAttribute("aria-valuetext", width + " pixels wide");
+    };
+
+    function resize(width) {
+      var chosen = Math.round(Math.max(bar.least * rem(), Math.min(width, widest())));
+      reader.style.setProperty(bar.column, chosen + "px");
+      describeSidebars();
+      return chosen;
+    }
+
+    // show shows or hides the sidebar, and names the button by what it will
+    // do next. keepIt records it as what the reader chose.
+    bar.show = function (shown, keepIt) {
+      box.hidden = !shown;
+      handle.hidden = !shown;
+      reader.setAttribute(bar.state, bar.says[shown ? 0 : 1]);
+      var does = (shown ? "Hide " : "Show ") + bar.named;
+      button.setAttribute("aria-label", does);
+      button.title = does;
+      if (keepIt) {
+        writeRecord(bar.choice, shown ? "shown" : "hidden");
+      }
+      describeSidebars();
+    };
+
+    button.addEventListener("click", function () {
+      if (bar.press) {
+        bar.press();
+      } else {
+        bar.show(box.hidden, true);
+      }
+    });
+
+    handle.addEventListener("pointerdown", function (event) {
+      if (event.button !== 0) {
+        return;
+      }
+      event.preventDefault();
+      handle.focus({ preventScroll: true });
+      handle.setPointerCapture(event.pointerId);
+      dragged = { from: event.clientX, width: box.getBoundingClientRect().width, chosen: 0 };
+    });
+    handle.addEventListener("pointermove", function (event) {
+      if (dragged) {
+        dragged.chosen = resize(dragged.width + bar.widens * (event.clientX - dragged.from));
+      }
+    });
+    handle.addEventListener("lostpointercapture", function () {
+      if (dragged && dragged.chosen) {
+        writeRecord(bar.kept, String(dragged.chosen));
+      }
+      dragged = null;
+    });
+    handle.addEventListener("keydown", function (event) {
+      var width = box.getBoundingClientRect().width;
+      var to = { ArrowRight: width + bar.widens * rem(), ArrowLeft: width - bar.widens * rem(), Home: 0, End: Infinity }[event.key];
+      if (to !== undefined) {
+        event.preventDefault();
+        writeRecord(bar.kept, String(resize(to)));
+      }
+    });
+
+    var kept = parseFloat(readRecord(bar.kept));
+    if (kept > 0) {
+      reader.style.setProperty(bar.column, Math.max(bar.least * rem(), Math.min(kept, bar.most * rem())) + "px");
+    }
+    handle.setAttribute("aria-valuenow", String(kept > 0 ? kept : bar.usual * rem()));
+    sidebars.push(bar);
+    return bar;
+  }
+
+  function describeSidebars() {
+    sidebars.forEach(function (bar) { bar.describe(); });
+  }
+
+  window.addEventListener("resize", describeSidebars);
+
+  // What the reader chose for the tree is kept for every document's page. With
+  // nothing kept, a wide window starts with the tree beside the text and a
+  // narrow one starts with it hidden.
+  var treeBar = sidebar({
+    box: "tree-box", button: "tree-switch", handle: "tree-width", named: "the document tree",
+    state: "data-tree", says: ["shown", "hidden"], choice: "yoyo-document-tree",
+    kept: "yoyo-document-tree-width", column: "--tree-width", least: 12, usual: 14, most: 26, widens: 1
   });
+  treeBar.show(readRecord(treeBar.choice) ? readRecord(treeBar.choice) === "shown" : window.matchMedia("(min-width: 900px)").matches);
 
   // byTitle orders documents under one parent by the title the tree shows,
   // ignoring case.
@@ -1071,6 +1195,7 @@
     var counts = {};
     var agreed = {};
     var recorded = {};
+    var threads = threadsIn(reading);
     (reading.passages || []).forEach(function (passage) {
       agreed[passage.address] = passage.agreed === true;
       recorded[passage.address] = passage;
@@ -1085,7 +1210,9 @@
       }
       var address = key + "/" + counts[key];
       var known = recorded[address] || {};
+      var thread = threads[address];
       var passage = {
+        threaded: !!thread, repliedAt: repliedAt(thread),
         element: element, address: address, text: words, agreed: agreed[address] === true,
         id: known.id || "", reworded: known.reworded || 0,
         heading: headings.map(function (heading) { return heading.text; }).join(" > "),
@@ -1119,8 +1246,22 @@
     return found;
   }
 
-  // drawMarks puts on a passage the marks its reading gives it, Agreed, its
-  // identity and the revision that reworded it, in place of any it carried,
+  // threadsIn is the passages a reading names as having a thread in the Lead
+  // Product Manager's conversation, by address, and repliedAt when her latest
+  // reply in one was recorded, 0 where she has not replied.
+  function threadsIn(reading) {
+    var threads = {};
+    (reading.threads || []).forEach(function (thread) { threads[thread.address] = thread; });
+    return threads;
+  }
+
+  function repliedAt(thread) {
+    return (thread && Date.parse(thread.replied_at)) || 0;
+  }
+
+  // drawMarks puts on a passage the marks its reading gives it, Agreed, the
+  // word Thread where it has one, its identity and the revision that reworded
+  // it, in place of any it carried,
   // so a later reading of the same text changes the marks and nothing else.
   function drawMarks(passage) {
     var element = passage.element;
@@ -1136,6 +1277,13 @@
       }
     });
     element.classList.toggle("passage-agreed", passage.agreed);
+    element.classList.toggle("passage-threaded", passage.threaded);
+    if (passage.threaded) {
+      var threaded = document.createElement("span");
+      threaded.className = "passage-mark passage-thread-mark";
+      threaded.textContent = "Thread";
+      element.insertBefore(threaded, element.firstChild);
+    }
     if (passage.agreed) {
       var mark = document.createElement("span");
       mark.className = "passage-mark";
@@ -1160,11 +1308,18 @@
   }
 
   // remarkPassages takes the marks of a later reading whose text is the one
-  // drawn, so its passages are the same, at the same addresses.
+  // drawn, so its passages are the same, at the same addresses. A thread never
+  // goes away, so a reading that names none, as when her conversation could
+  // not be read, takes no Thread mark off.
   function remarkPassages(reading) {
     var recorded = {};
+    var threads = threadsIn(reading);
+    takeAnsweredUpTo(reading);
     (reading.passages || []).forEach(function (passage) { recorded[passage.address] = passage; });
     passages.forEach(function (passage) {
+      if (threads[passage.address]) {
+        markThreaded(passage, repliedAt(threads[passage.address]));
+      }
       var known = recorded[passage.address] || {};
       var agreed = known.agreed === true;
       var identity = known.id || "";
@@ -1177,6 +1332,22 @@
       passage.reworded = reworded;
       drawMarks(passage);
     });
+    tellOfAnswers();
+  }
+
+  // takeThreadsByIdentity takes the threads of a later reading whose text is
+  // not the one drawn. An address may name another passage there, so only a
+  // passage with an identity is matched. The reading's other answers are not
+  // counted as told of (takeAnsweredUpTo), so they are once its text is shown.
+  function takeThreadsByIdentity(reading) {
+    var threads = threadsIn(reading);
+    (reading.passages || []).forEach(function (known) {
+      var passage = identityShape.test(known.id || "") && threads[known.address] ? passageAt(known.id) : null;
+      if (passage) {
+        markThreaded(passage, repliedAt(threads[known.address]));
+      }
+    });
+    tellOfAnswers();
   }
 
   // identityShape is a passage's identity as the header records it, such as
@@ -1247,6 +1418,7 @@
     actions.appendChild(button);
     passage.element.appendChild(actions);
     keep("last-read", passage.address);
+    tellOfAnswers();
     if (!quietly) {
       passageNote.textContent = "";
     }
@@ -1268,37 +1440,17 @@
   });
 
   // openItsThread opens the thread beside a passage just clicked, where it
-  // has one. Anything else opened while the thread is being read wins, so the
-  // answer never takes the place of what the owner went on to do. Nor does it
-  // take the place of words he has not sent: that is asked when the answer
-  // arrives, since he may have gone back to typing by then.
-  var threadLook = 0;
-
+  // has one. It never takes the place of words he has not sent.
   function openItsThread(passage) {
-    threadLook += 1;
-    var look = threadLook;
-    function current() {
-      return look === threadLook && selected === passage && !editing;
+    if (!passage.threaded || (!side.hidden && panelKind === "thread" && panelFor === passage)) {
+      return;
     }
-    readThread(passage).then(function (thread) {
-      if (!current() || ((thread.messages || []).length === 0 && !thread.waiting)) {
-        return;
-      }
-      var inThread = !side.hidden && !document.getElementById("thread").hidden;
-      if (inThread && panelFor === passage) {
-        return;
-      }
-      if (unsentInPanel()) {
-        text(inThread ? "thread-kept" : "waiting-outcome", "The passage you clicked has a thread, which was not opened because what you have written here is not sent. " +
-          "Send it or close this panel, then click the passage again.");
-        return;
-      }
-      openPanel("thread");
-    }, function (error) {
-      if (current() && passageNote.textContent === "") {
-        passageNote.textContent = "Whether this passage has a thread could not be read: " + error.message + ".";
-      }
-    });
+    if (unsentInPanel()) {
+      text(panelKind === "thread" ? "thread-kept" : "waiting-outcome", "The passage you clicked has a thread, which was not opened because what you have written here is not sent. " +
+        "Send it or hide this sidebar, then click the passage again.");
+      return;
+    }
+    openPanel("thread");
   }
 
   // ---- the menu of what can be done with a passage --------------------------
@@ -1320,7 +1472,6 @@
   // null to ask about the whole passage.
   function openMenu(passage, x, y, from, words) {
     closeMenu(false);
-    threadLook += 1;
     clear(menu);
     menu.setAttribute("aria-label", "What you can do with " + passage.name);
     [["Ask about this", function () {
@@ -1623,19 +1774,11 @@
   // passage last read, the drafts of edits not yet submitted, and what was
   // done in the areas on example data.
   function stored(name) {
-    try {
-      return window.localStorage.getItem("yoyo-document-" + name + ":" + id) || "";
-    } catch (error) {
-      return "";
-    }
+    return readRecord("yoyo-document-" + name + ":" + id);
   }
 
   function keep(name, value) {
-    try {
-      window.localStorage.setItem("yoyo-document-" + name + ":" + id, value);
-    } catch (error) {
-      // Storage refused: nothing is kept past this page load.
-    }
+    writeRecord("yoyo-document-" + name + ":" + id, value);
   }
 
   var returned = document.getElementById("document-returned");
@@ -1705,9 +1848,12 @@
   // ---- the panels beside the text ------------------------------------------
 
   var examples = window.documentExamples || {};
-  var reader = document.getElementById("reader");
   var side = document.getElementById("side");
+  var sideSwitch = document.getElementById("side-switch");
   var threadBox = document.getElementById("thread-box");
+  // panelKind is the area the sidebar holds, shown or hidden, or "" where
+  // nothing has been opened in it, and panelFor the passage it is about.
+  var panelKind = "";
   var panelFor = null;
   var editing = null;
 
@@ -1720,7 +1866,8 @@
     impact: "What an edit to this passage would affect",
     outcome: "What became of the edits to this passage",
     delivery: "The delivery of this passage",
-    verification: "How this passage is checked"
+    verification: "How this passage is checked",
+    nothing: "The conversation beside a passage"
   };
   var panelDrawers = {
     // The list is drawn anew each time the thread is opened, so the message
@@ -1733,8 +1880,193 @@
     impact: function () { drawImpact(); },
     outcome: function () { drawOutcomes(); },
     delivery: function () { drawDelivery(); },
-    verification: function () { drawVerification(); }
+    verification: function () { drawVerification(); },
+    nothing: function () {}
   };
+
+  // The sidebar's width is one choice for every document's page. Whether it
+  // is hidden is kept for each document, with what it held (beside), because
+  // a conversation belongs to one document. With nothing kept it is hidden.
+  var sideBar = sidebar({
+    box: "side", button: "side-switch", handle: "side-width", named: "the conversation",
+    state: "data-panel", says: ["open", "closed"], choice: "yoyo-document-conversation:" + id,
+    kept: "yoyo-document-conversation-width", column: "--side-width", least: 17, usual: 20, most: 36, widens: -1
+  });
+  sideBar.show(false);
+
+  // Its button hides it and brings back what it held, and keeps the keyboard.
+  // On a narrow window the sidebar stands in place of the text, so hiding it
+  // brings the passage it was about back into view.
+  sideBar.press = function () {
+    if (side.hidden) {
+      bringBack(false);
+      return;
+    }
+    sideBar.show(false, true);
+    if (window.innerWidth < 900 && panelFor) {
+      panelFor.element.scrollIntoView({ block: "center" });
+    }
+  };
+
+  // heldPanel is what the sidebar's button brings back: the area it holds and
+  // the passage it is about, or, where nothing has been opened since the page
+  // loaded, what was last open on this document. With nothing to open it is the
+  // selected passage's thread, or a line saying how to open one.
+  function heldPanel() {
+    if (panelKind !== "" && panelKind !== "nothing") {
+      return { kind: panelKind, passage: panelFor, open: true };
+    }
+    var last = {};
+    try {
+      last = JSON.parse(stored("beside")) || {};
+    } catch (error) {
+      // Nothing kept, or nothing this page can read: nothing was open.
+    }
+    var passage = last.passage ? passageAt(last.passage) : null;
+    if (panelDrawers[last.kind] && (passage || !last.passage)) {
+      return { kind: last.kind, passage: passage };
+    }
+    return { kind: selected ? "thread" : "nothing", passage: selected };
+  }
+
+  // bringBack shows the sidebar as it was hidden: the same area, about the
+  // same passage, with anything written in it still there (heldPanel). quiet
+  // leaves the keyboard and the window where they are.
+  function bringBack(quiet) {
+    var held = heldPanel();
+    if (!held.open) {
+      openPanel(held.kind, null, { passage: held.passage, quiet: quiet });
+      return;
+    }
+    sideBar.show(true, true);
+    tellOfAnswers();
+    if (panelKind === "thread") {
+      threadDrawn = "";
+      drawThread();
+    } else if (panelKind === "waiting") {
+      readWaiting(waitingToken, true);
+    }
+    if (window.innerWidth < 900) {
+      panelIntoView();
+    }
+  }
+
+  // An answer that arrives while the sidebar is hidden is said in words on
+  // its button, and to a screen reader, until the sidebar is shown. What had
+  // been answered when it was last shown is kept in this browser for each
+  // document (answers-seen), so an answer not yet told of is still said after
+  // a reload, and one that came while the page was closed is said too. The
+  // record is upTo, the latest reply in a reading of all the document's
+  // threads, and under threads the passages whose own thread was read further
+  // than that, by identity or address.
+  var news = document.getElementById("side-news");
+  var answersSeen = "";
+  // answeredUpTo is the latest reply any reading of all the threads has named.
+  var answeredUpTo = 0;
+
+  function readAnswersSeen() {
+    try {
+      var seen = JSON.parse(stored("answers-seen") || answersSeen);
+      return seen && typeof seen.upTo === "number" && seen.threads ? seen : null;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function keepAnswersSeen(seen) {
+    var words = JSON.stringify(seen);
+    if (words !== answersSeen || words !== stored("answers-seen")) {
+      answersSeen = words;
+      keep("answers-seen", words);
+    }
+  }
+
+  // takeAnsweredUpTo takes the latest reply a reading of the text shown names.
+  // On a document with nothing kept, every answer there already is counts as
+  // seen. A reading that could not read all of her conversation does not move
+  // it, since an earlier answer may be missing from it, and one that read none
+  // of it says nothing of what there is.
+  function takeAnsweredUpTo(reading) {
+    var threads = reading.threads || [];
+    var whole = (reading.threads_unread || []).length === 0;
+    var first = !readAnswersSeen();
+    if (!whole && !(first && threads.length > 0)) {
+      return;
+    }
+    answeredUpTo = threads.reduce(function (latest, thread) { return Math.max(latest, repliedAt(thread)); }, answeredUpTo);
+    if (first) {
+      keepAnswersSeen({ upTo: answeredUpTo, threads: {} });
+    }
+  }
+
+  // markThreaded takes what a reading says of a passage's thread: that it has
+  // one, and when her latest reply in it was recorded.
+  function markThreaded(passage, replied) {
+    if (!passage.threaded) {
+      passage.threaded = true;
+      drawMarks(passage);
+    }
+    passage.repliedAt = Math.max(passage.repliedAt, replied);
+  }
+
+  // tellOfAnswers says on the button which answers came since the sidebar was
+  // last shown and, while it is shown, takes them all as seen.
+  function tellOfAnswers() {
+    var seen = readAnswersSeen();
+    if (!seen) {
+      sayNews("", "");
+      return;
+    }
+    function key(passage) {
+      return passage.id || passage.address;
+    }
+    var unseen = passages.filter(function (passage) {
+      return passage.repliedAt > Math.max(seen.upTo, seen.threads[key(passage)] || 0);
+    });
+    if (!side.hidden) {
+      var now = { upTo: Math.max(seen.upTo, answeredUpTo), threads: {} };
+      Object.keys(seen.threads).forEach(function (each) {
+        if (seen.threads[each] > now.upTo) {
+          now.threads[each] = seen.threads[each];
+        }
+      });
+      unseen.forEach(function (passage) {
+        if (passage.repliedAt > now.upTo) {
+          now.threads[key(passage)] = passage.repliedAt;
+        }
+      });
+      keepAnswersSeen(now);
+      sayNews("", "");
+      return;
+    }
+    if (unseen.length === 0) {
+      sayNews("", "");
+      return;
+    }
+    var held = heldPanel();
+    var here = held.kind === "thread" && unseen.indexOf(held.passage) !== -1;
+    var elsewhere = unseen.some(function (passage) { return passage !== held.passage; });
+    var words = "New answer about a passage";
+    if (here) {
+      words = elsewhere ? "New answer, and one about another passage" : "New answer";
+    } else if (held.passage && elsewhere) {
+      words = "New answer about another passage";
+    }
+    sayNews(words, "The Lead Product Manager has answered about " +
+      unseen.map(function (passage) { return passage.name; }).join("; and about ") + ".");
+  }
+
+  // sayNews leaves words already there alone, so a screen reader hears them once.
+  function sayNews(words, heard) {
+    if (news.textContent !== words) {
+      news.textContent = words;
+      news.hidden = words === "";
+    }
+    if (document.getElementById("side-heard").textContent !== heard) {
+      text("side-heard", heard);
+    }
+  }
+
   // opener is the button that opened Changes or Conflicts, which gets the
   // focus back where no passage was selected when it opened.
   var opener = null;
@@ -1782,11 +2114,15 @@
   // selected passage; Changes and Conflicts from the buttons above the text,
   // with the selected passage, where there is one, quoted at the top of the
   // panel and given the focus back on closing.
-  function openPanel(kind, from) {
+  // back is set where bringBack opens it, with the passage it is about.
+  function openPanel(kind, from, back) {
     closeMenu(false);
-    threadLook += 1;
     setMessageAside();
-    panelFor = selected;
+    panelKind = kind;
+    panelFor = back ? back.passage : selected;
+    if (kind !== "nothing") {
+      keep("beside", JSON.stringify({ kind: kind, passage: panelFor ? panelFor.id || panelFor.address : "" }));
+    }
     if (kind === "thread" && panelFor) {
       threadFor = panelFor;
       var kept = takeUnsent(threadFor);
@@ -1795,13 +2131,12 @@
     }
     pendingHighlight = "";
     opener = from || null;
-    side.hidden = false;
-    reader.setAttribute("data-panel", "open");
+    sideBar.show(true, true);
+    tellOfAnswers();
     Object.keys(panelHeadings).forEach(function (area) {
       document.getElementById(area).hidden = area !== kind;
     });
     text("side-heading", panelHeadings[kind]);
-    text("side-close", panelFor ? "Close, and go back to the passage" : "Close, and go back to the text");
     text("side-quote", panelFor ? panelFor.text : "");
     document.getElementById("side-quote").hidden = !panelFor;
     Object.keys(panelHeadings).forEach(function (area) {
@@ -1814,9 +2149,12 @@
     // far it was scrolled when it last closed.
     side.scrollTop = 0;
     panelDrawers[kind]();
+    if (back && back.quiet) {
+      return;
+    }
     if (!panelFor) {
       panelIntoView();
-      document.getElementById("side-close").focus({ preventScroll: true });
+      sideSwitch.focus({ preventScroll: true });
       return;
     }
     if (window.innerWidth < 900) {
@@ -1824,10 +2162,10 @@
     } else {
       panelFor.element.scrollIntoView({ block: "nearest" });
     }
-    if (kind === "thread") {
+    if (kind === "thread" && !back) {
       threadBox.focus({ preventScroll: true });
     } else {
-      document.getElementById("side-close").focus({ preventScroll: true });
+      sideSwitch.focus({ preventScroll: true });
     }
   }
 
@@ -1837,17 +2175,15 @@
     (window.innerWidth < 900 && notices.offsetHeight > 0 ? reader : side).scrollIntoView({ block: "start" });
   }
 
-  // closePanel puts the text back, with the passage the panel was opened from
-  // in view and focused, or the button that opened it where there was none.
+  // closePanel hides the sidebar, with the passage it is about in view and
+  // focused, or the button that opened it where there was none. What it held
+  // stays in it, and its thread is still read, so an answer is heard of.
   function closePanel() {
     if (side.hidden) {
       return;
     }
-    side.hidden = true;
-    reader.setAttribute("data-panel", "closed");
-    window.clearTimeout(threadPoll);
-    setMessageAside();
-    var back = panelFor ? (editing && editing.passage === panelFor ? editing.box : panelFor.element) : opener;
+    sideBar.show(false, true);
+    var back = panelFor ? (editing && editing.passage === panelFor ? editing.box : panelFor.element) : opener || sideSwitch;
     if (back) {
       back.scrollIntoView({ block: "center" });
       back.focus({ preventScroll: true });
@@ -1878,8 +2214,7 @@
       text(keptNote, "This document's passages cannot be opened, because its formatted view is not available.");
       return;
     }
-    side.hidden = true;
-    reader.setAttribute("data-panel", "closed");
+    sideBar.show(false, true);
     if (formattedView.hidden) {
       setView("formatted", true);
     }
@@ -2121,8 +2456,7 @@
   // goToPassage follows a link to a passage of this same document: the panel
   // closes and the passage opens where it stands, selected and focused.
   function goToPassage(address) {
-    side.hidden = true;
-    reader.setAttribute("data-panel", "closed");
+    sideBar.show(false, true);
     if (formattedView.hidden) {
       setView("formatted", true);
     }
@@ -2601,8 +2935,7 @@
   // opened from, saying which revision justified the epic; nothing is sent.
   function followBack(revision) {
     var passage = panelFor;
-    side.hidden = true;
-    reader.setAttribute("data-panel", "closed");
+    sideBar.show(false, true);
     passageNote.textContent = "Followed back from the example delivery to " + passage.name +
       ", the passage whose revision " + revision + " justified the epic; nothing was sent or recorded.";
     passage.element.scrollIntoView({ block: "center" });
@@ -2660,9 +2993,9 @@
     });
   }
 
-  document.getElementById("side-close").addEventListener("click", closePanel);
-  side.addEventListener("keydown", function (event) {
-    if (event.key === "Escape") {
+  // Escape hides the sidebar from inside it, and from its own button and edge.
+  side.parentNode.addEventListener("keydown", function (event) {
+    if (event.key === "Escape" && !side.hidden) {
       event.preventDefault();
       closePanel();
     }
@@ -2680,7 +3013,7 @@
   // between, and each part is in the thread as soon as it is recorded. From
   // the moment he sends until her whole answer has ended, the thread shows a
   // moving indicator with words beside it, and is read again every few
-  // seconds for as long as it is open.
+  // seconds for as long as the sidebar holds it, shown or hidden.
 
   var threadPoll = 0;
   var threadPollMs = 4000;
@@ -2831,10 +3164,16 @@
     }
     area.setAttribute("data-for", passage.address);
     readThread(passage).then(function (thread) {
-      if (panelFor !== passage || side.hidden || document.getElementById("thread").hidden) {
+      if (panelFor !== passage || panelKind !== "thread") {
         return;
       }
       var messages = thread.messages || [];
+      if (messages.length > 0) {
+        markThreaded(passage, messages.reduce(function (latest, message) {
+          return message.from === "you" ? latest : Math.max(latest, Date.parse(message.at) || 0);
+        }, 0));
+        tellOfAnswers();
+      }
       // The thread is read again while it is open (keepUpToDate), so the
       // list is drawn again only when what it holds has changed, and a
       // reader scrolled back up it stays where he is until a message comes.
@@ -2992,9 +3331,11 @@
         awaiting = null;
         showAnswering("");
       }
-      if (panelFor === passage && !side.hidden) {
+      if (panelFor === passage && panelKind === "thread") {
         drawThread();
-        threadBox.focus({ preventScroll: true });
+        if (!side.hidden) {
+          threadBox.focus({ preventScroll: true });
+        }
       }
     });
   });
@@ -3083,7 +3424,7 @@
 
   document.getElementById("graph-start").addEventListener("click", function () {
     moveTo("start");
-    document.getElementById("side-close").focus();
+    sideSwitch.focus();
   });
 
   // Editing in place: the selected passage becomes an editor where it stands,
@@ -3390,7 +3731,7 @@
   //
   // Once a document is shown, the page reads again by itself, with no reload:
   // every liveMs, what waits on the owner, so the count on its button and an
-  // open list are current, and the thread beside a passage while it is open;
+  // open list are current, and the thread the sidebar holds, shown or hidden;
   // and every documentEvery of those, the document and the tree. While an
   // answer is awaited the thread has its own, shorter, timer (threadPollMs)
   // and is left to it. A later reading of the same text takes its marks,
@@ -3437,7 +3778,7 @@
     }
     liveTicks += 1;
     readWaiting(waitingToken, true);
-    if (panelFor && !side.hidden && !document.getElementById("thread").hidden &&
+    if (panelFor && panelKind === "thread" &&
         threadReads === 0 && document.getElementById("thread-answering").hidden) {
       drawThread();
     }
@@ -3505,6 +3846,7 @@
         if (reading.text !== setAside) {
           sayMoved(reading);
         }
+        takeThreadsByIdentity(reading);
         return;
       }
       newer = null;
@@ -3538,9 +3880,14 @@
   // letGo closes what is open beside the text and forgets the selected
   // passage, before another reading's text takes its place. A draft edit is
   // kept in this browser and offered against the new text, as any draft is.
-  function letGo() {
+  // taken is set where the owner took a newer text himself, which leaves the
+  // sidebar hidden; otherwise what he had open is opened again (draw).
+  function letGo(taken) {
     closeMenu(false);
-    closePanel();
+    window.clearTimeout(threadPoll);
+    setMessageAside();
+    sideBar.show(false, taken && !side.hidden);
+    panelKind = "";
     stopEdit();
     dropHighlightBar();
     if (actions && actions.parentNode) {
@@ -3586,7 +3933,7 @@
     setAside = newer ? newer.reading.text : null;
     notice(moved, "");
     if (!side.hidden) {
-      (document.getElementById("thread").hidden ? document.getElementById("side-close") : threadBox).focus({ preventScroll: true });
+      (panelKind === "thread" ? threadBox : sideSwitch).focus({ preventScroll: true });
     } else if (selected) {
       selected.element.focus({ preventScroll: true });
     } else {

@@ -179,6 +179,36 @@ async function changedReading(page, id, holder) {
   });
 }
 
+// withThreads is a change to a document's reading that names these passages,
+// by address, as having a thread, each with when her latest reply in it was
+// recorded, or "" where she has not replied.
+function withThreads(threads) {
+  return (reading) => ({ ...reading, threads: Object.entries(threads).map(([address, at]) => (at ? { address, replied_at: at } : { address })) });
+}
+
+// caret is one passage of documents-pass, by its address.
+const caret = "17-the-tree-page/1";
+const passageAt = (page, address) => page.locator(`#document-formatted .passage[data-address="${address}"]`);
+
+// widthOf is how wide an element is drawn.
+const widthOf = (page, id) => page.locator(id).evaluate((element) => element.getBoundingClientRect().width);
+
+// dragEdge drags a sidebar's edge sideways by a number of pixels.
+async function dragEdge(page, id, by) {
+  const at = await page.locator(id).boundingBox();
+  const y = Math.max(at.y, 0) + 40;
+  await page.mouse.move(at.x + at.width / 2, y);
+  await page.mouse.down();
+  await page.mouse.move(at.x + at.width / 2 + by, y, { steps: 6 });
+  await page.mouse.up();
+}
+
+// reloaded reloads the page and waits for its document.
+async function reloaded(page) {
+  await page.reload();
+  await expect(page.locator("#page")).toHaveAttribute("data-state", "ready");
+}
+
 // actionNames are the eight things the menu for a passage offers, in order.
 const actionNames = ["Ask about this", "Suggest an edit", "What it connects to",
   "What an edit would affect", "What became of its edits", "Its delivery", "How it is checked", "Copy link"];
@@ -195,6 +225,13 @@ async function pick(passage) {
 async function choose(page, action) {
   await page.locator(".passage-actions button").click();
   await page.locator("#passage-menu").getByRole("menuitem", { name: action, exact: true }).click();
+}
+
+// hideSide hides the conversation's sidebar by Escape, which puts the
+// keyboard back where the sidebar was opened from.
+async function hideSide(page) {
+  await page.locator("#side-switch").press("Escape");
+  await expect(page.locator("#side")).toBeHidden();
 }
 
 // neighbours is the passages directly above and below one passage, in
@@ -533,7 +570,7 @@ for (const size of sizes) {
         expect(await left()).toBe(alone);
         const boxes = await page.evaluate(() => ["document", "side"].map((id) => document.getElementById(id).getBoundingClientRect()).map((box) => ({ left: box.left, right: box.right, top: box.top })));
         expect(boxes[1].left, "the panel stands beside the text").toBeGreaterThan(boxes[0].right);
-        await page.locator("#side-close").click();
+        await hideSide(page);
       }
 
       // Hidden, then shown, each as it was left after a reload, and on
@@ -844,7 +881,7 @@ for (const size of sizes) {
       await choose(page, "Ask about this");
       await expect(page.locator("#thread-messages li")).toHaveCount(1);
       await expect(page.locator("#thread")).toContainText("This thread updates by itself while it is open");
-      await expect(passage.locator(".passage-mark")).toHaveCount(0);
+      await expect(passage.locator(".passage-mark")).toHaveText("Thread");
 
       // Her reply arrives, a passage is marked Agreed and reworded by a new
       // revision of the same text, and one thing stops waiting on you.
@@ -866,7 +903,7 @@ for (const size of sizes) {
       // read where it stands, hidden or not.
       await expect(page.locator("#open-waiting")).toHaveText("What waits on you: 4");
       await readAgain(page, "/api/documents/documents-pass");
-      await expect(passage.locator(".passage-mark")).toHaveText("Agreed");
+      await expect(passage.locator(".passage-mark")).toHaveText(["Agreed", "Thread"]);
       await expect(passage).toHaveClass(/passage-agreed/);
       await expect(passage).toHaveAttribute("data-identity", "p9.1");
       await expect(passage.locator(".passage-reworded")).toHaveText("Reworded in revision 17");
@@ -1021,7 +1058,7 @@ for (const size of sizes) {
       };
       await readAgain(page, "/api/standing");
       await expect(step).toHaveCount(0);
-      await expect(page.locator("#side-close")).toBeFocused();
+      await expect(page.locator("#side-switch")).toBeFocused();
     });
 
     test("nothing is read while the tab is hidden, an awaited answer included, and reading goes on once it is in view", async ({ page }) => {
@@ -1263,41 +1300,64 @@ for (const size of sizes) {
       }
     });
 
-    test("a click selects a passage and opens its thread only where it has one", async ({ page }) => {
+    test("a passage with a thread says Thread, a left click on it opens the thread, and one on any other passage only selects it", async ({ page }) => {
+      const reading = { change: withThreads({ [caret]: "2026-12-27T18:01:00Z" }) };
+      await changedReading(page, "documents-pass", reading);
+      await routeThread(page, { messages: [{ from: "you", kind: "question", revision: "16", at: "2026-12-27T18:00:00Z", text: "Why a caret?" }], waiting: false });
       await openDocument(page, "documents-pass");
-      const thread = { messages: [], waiting: false };
-      await routeThread(page, thread);
-      const passage = page.locator("p.passage", { hasText: "Every branch opens and closes" });
-      const answered = page.waitForResponse("**/api/passage-thread?*");
-      await passage.click();
-      await expect(passage).toHaveAttribute("data-selected", "true");
-      await (await answered).finished();
+      const passage = passageAt(page, caret);
+      const other = page.locator("li.passage", { hasText: "then its state" });
+
+      // The mark is a word in a box with an edge, on that passage alone.
+      const marks = page.locator("#document-formatted .passage-thread-mark");
+      await expect(marks).toHaveCount(1);
+      await expect(passage.locator(".passage-thread-mark")).toBeVisible();
+      await expect(marks).toHaveText("Thread");
+      expect(await marks.evaluate((mark) => getComputedStyle(mark).borderTopStyle)).toBe("double");
+      expect(await contrast(marks), "the mark's word").toBeGreaterThanOrEqual(4.5);
+
+      await other.click();
+      await expect(other).toHaveAttribute("data-selected", "true");
       await expect(page.locator("#side")).toBeHidden();
-      thread.messages = [{ from: "you", kind: "question", revision: "16", at: "2026-12-27T18:00:00Z", text: "Why a caret?" }];
+      await expect(page.locator("#passage-menu")).toBeHidden();
+      await expect(page.locator("#document-formatted .passage button")).toHaveCount(1);
+
+      // Dragging over a marked passage highlights and opens nothing.
+      expect(await dragHighlight(page, "opens and", "a caret")).toContain("opens and closes");
+      await expect(page.locator("#side")).toBeHidden();
+      await page.evaluate(() => window.getSelection().removeAllRanges());
+
       await passage.click();
       await expect(page.locator("#thread")).toBeVisible();
       await expect(page.locator("#thread-messages li")).toHaveCount(1);
-      await expect(page.locator("#side-quote")).toContainText("Every branch opens and closes with a caret.");
+      await expect(page.locator("#side-quote")).toHaveText("The Design Documents page shows the tree. Every branch opens and closes with a caret.");
+
+      // A conversation that cannot be read is said, and marks nothing.
+      await hideSide(page);
+      reading.change = (body) => ({ ...body, threads_unread: ["no permission"] });
+      await reloaded(page);
+      await expect(marks).toHaveCount(0);
+      await expect(page.locator("#document-threads")).toContainText("not all of the Lead Product Manager's conversation could be read: no permission.");
     });
 
     test("a click never drops or misdirects a message not yet sent, and its words come back with their own passage", async ({ page }) => {
+      const reading = {};
+      await changedReading(page, "documents-pass", reading);
       await openDocument(page, "documents-pass");
-      let hold = null;
+      const first = passageAt(page, caret);
+      const other = page.locator("li.passage", { hasText: "then its state" });
       await page.route("**/api/passage-thread?*", async (route) => {
         const asked = new URL(route.request().url()).searchParams.get("passage");
-        if (hold && asked !== "17-the-tree-page/1") {
-          await hold;
-        }
         await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ document: "documents-pass", passage: asked,
           messages: [{ from: "you", kind: "question", revision: "16", at: "2026-12-27T18:00:00Z", text: "Asked of " + asked }], waiting: false }) });
       });
+      await other.evaluate((element) => element.dataset.address).then((address) => { reading.change = withThreads({ [caret]: "", [address]: "" }); });
+      await reloaded(page);
       const posted = [];
       await page.route("**/api/acts/ask", async (route) => {
         posted.push(JSON.parse(route.request().postData()));
         await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ person: "mason", done: "sent" }) });
       });
-      const first = page.locator("p.passage", { hasText: "Every branch opens and closes" });
-      const other = page.locator("li.passage", { hasText: "then its state" });
       const message = page.locator("#thread-box");
       const quoted = page.locator("#thread-highlight-words");
       await highlightWords(page, "opens and", "a caret");
@@ -1308,22 +1368,13 @@ for (const size of sizes) {
       if (size.width >= 900) {
         // The text is still beside the panel. A click on the same passage
         // leaves the quote and the words as they are.
-        await message.fill("Why a");
-        let answered = page.waitForResponse("**/api/passage-thread?*");
-        await first.click();
-        await (await answered).finished();
-        await expect(quoted).toHaveText("“opens and closes with a caret”");
-        await expect(message).toHaveValue("Why a");
-
-        // Another passage's thread, arriving once he is typing again, does
-        // not take the panel either.
-        let release;
-        hold = new Promise((resolve) => { release = resolve; });
-        answered = page.waitForResponse("**/api/passage-thread?*");
-        await other.click();
         await message.fill("Why a caret?");
-        release();
-        await (await answered).finished();
+        await first.click();
+        await expect(quoted).toHaveText("“opens and closes with a caret”");
+        await expect(message).toHaveValue("Why a caret?");
+
+        // Nor does another passage's thread take the panel.
+        await other.click();
         await expect(page.locator("#thread-kept")).toContainText("was not opened because what you have written here is not sent");
         await expect(page.locator("#side-quote")).toContainText("Every branch opens and closes");
         await expect(message).toHaveValue("Why a caret?");
@@ -1332,7 +1383,7 @@ for (const size of sizes) {
         await message.fill("Why a caret?");
       }
 
-      // Closed, the words wait with their own passage and are not in the
+      // Hidden, the words wait with their own passage and are not in the
       // other one's box.
       await message.press("Escape");
       await other.click();
@@ -1351,34 +1402,301 @@ for (const size of sizes) {
       await expect(message).toHaveValue("");
     });
 
-    test("a message begun after a click, before the clicked passage's thread has been read, keeps its own passage", async ({ page }) => {
-      test.skip(size.width < 900, "below 900 pixels the panel takes the text's place, so no passage can be clicked beside it");
+    test("the conversation's button hides its sidebar and brings back the same thread with an unsent message, by keyboard, and the browser remembers which", async ({ page }) => {
+      await changedReading(page, "documents-pass", { change: withThreads({ [caret]: "2026-12-27T18:01:00Z" }) });
+      await routeThread(page, { messages: [{ from: "you", kind: "question", revision: "16", at: "2026-12-27T18:00:00Z", text: "Why a caret?" }], waiting: false });
       await openDocument(page, "documents-pass");
-      const message = page.locator("#thread-box");
-      let release;
-      const held = new Promise((resolve) => { release = resolve; });
-      await page.route("**/api/passage-thread?*", async (route) => {
-        const asked = new URL(route.request().url()).searchParams.get("passage");
-        if (asked !== "17-the-tree-page/1") {
-          await held;
-        }
-        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ document: "documents-pass", passage: asked,
-          messages: [{ from: "you", kind: "question", revision: "16", at: "2026-12-27T18:00:00Z", text: "Why a caret?" }], waiting: false }) });
-      });
-      const other = page.locator("li.passage", { hasText: "then its state" });
-      await page.locator("p.passage", { hasText: "Every branch opens and closes" }).click();
-      await expect(message).toBeFocused();
-      // The box is empty at the click, so only the arrival can tell.
-      await other.click();
-      await message.fill("And why");
-      release();
-      await expect(page.locator("#thread-kept")).toContainText("was not opened because what you have written here is not sent");
+      const wide = size.width >= 900;
+      const button = page.locator("#side-switch");
+      const passage = passageAt(page, caret);
+      const holds = async (shown) => {
+        await expect(button).toBeInViewport({ ratio: 1 });
+        await expect(button).toHaveAccessibleName(shown ? "Hide the conversation" : "Show the conversation");
+        await expect(page.locator("#side"))[shown ? "toBeVisible" : "toBeHidden"]();
+      };
+      const ends = () => page.evaluate(() => ["document", "reader"].map((id) => document.getElementById(id).getBoundingClientRect().right));
+
+      // With nothing remembered it is hidden, with no column kept for it, and
+      // the button by the right edge, its bar near the icon's right.
+      await holds(false);
+      let [text, all] = await ends();
+      expect(Math.abs(text - all), "no empty column is left").toBeLessThan(1);
+      const drawn = await box(button);
+      expect(all - drawn.right, "from the right edge").toBeLessThan(2);
+      expect(await button.locator("path").evaluate((bar) => bar.getBBox().x)).toBeGreaterThan(10);
+
+      // A click on the marked passage shows it.
+      await passage.click();
+      await holds(true);
+      await expect(page.locator("#thread-messages li")).toHaveCount(1);
+      expect(await box(button).then((b) => box(page.locator("#side-heading")).then((h) => overlap(b, h))), "the button is clear of the heading").toBe(false);
+      await expect(page.locator("#side button").filter({ hasText: "Close" })).toHaveCount(0);
+      await page.locator("#thread-box").fill("Not sent yet");
+
+      // Tab goes from the button into the sidebar, and Enter on it hides it
+      // and keeps the keyboard there.
+      await button.focus();
+      await page.keyboard.press("Enter");
+      await holds(false);
+      await expect(button).toBeFocused();
+      [text, all] = await ends();
+      expect(Math.abs(text - all), "the text takes the room").toBeLessThan(1);
+      await expect(passage).toBeInViewport();
+      await page.keyboard.press("Space");
+      await holds(true);
+      await expect(button).toBeFocused();
       await expect(page.locator("#side-quote")).toContainText("Every branch opens and closes");
-      await expect(message).toHaveValue("And why");
-      // With nothing unsent, the click opens the other thread.
-      await message.fill("");
-      await other.click();
-      await expect(page.locator("#side-quote")).toContainText("then its state");
+      await expect(page.locator("#thread-box")).toHaveValue("Not sent yet");
+      await page.keyboard.press("Tab");
+      await expect(page.locator(wide ? "#side-width" : ".thread-receives summary")).toBeFocused();
+
+      // Escape inside it hides it and goes back to the passage.
+      await page.locator("#thread-box").press("Escape");
+      await holds(false);
+      await expect(passage).toBeFocused();
+
+      // The menu shows it again, the message with it.
+      await choose(page, "Ask about this");
+      await holds(true);
+      await expect(page.locator("#thread-box")).toHaveValue("Not sent yet");
+
+      // After a reload, shown with the same thread, then hidden, as it was
+      // left; and another document's own is hidden still.
+      await reloaded(page);
+      await holds(true);
+      await expect(page.locator("#side-quote")).toContainText("Every branch opens and closes");
+      await expect(page.locator("#thread-messages li")).toHaveCount(1);
+      await button.click();
+      await holds(false);
+      await reloaded(page);
+      await holds(false);
+      await button.click();
+      await holds(true);
+      await expect(page.locator("#side-quote")).toContainText("Every branch opens and closes");
+      await openDocument(page, "sample-goals");
+      await holds(false);
+      await button.click();
+      await holds(true);
+      await expect(page.locator("#nothing")).toContainText("No conversation is open.");
+    });
+
+    test("an answer that arrives while the conversation is hidden is said in words on its button until it is shown", async ({ page }) => {
+      await page.clock.install();
+      const reading = { change: withThreads({ [caret]: "2026-12-27T18:01:00Z" }) };
+      await changedReading(page, "documents-pass", reading);
+      const thread = { messages: [{ from: "you", kind: "question", revision: "16", at: "2026-12-27T18:00:00Z", text: "Why a caret?" },
+        { from: "lead-product-manager", kind: "reply", at: "2026-12-27T18:01:00Z", text: "It is what the tree uses." }], waiting: false };
+      await routeThread(page, thread);
+      await openDocument(page, "documents-pass");
+      const button = page.locator("#side-switch");
+      const news = page.locator("#side-news");
+      await passageAt(page, caret).click();
+      await expect(page.locator("#thread-messages li")).toHaveCount(2);
+      await button.click();
+      await expect(page.locator("#side")).toBeHidden();
+      await readAgain(page, "/api/passage-thread");
+      await expect(news).toBeHidden();
+
+      thread.messages = thread.messages.concat([{ from: "lead-product-manager", kind: "reply", at: "2026-12-27T18:05:00Z", text: "And a button would crowd it." }]);
+      await readAgain(page, "/api/passage-thread");
+      await expect(news).toBeVisible();
+      await expect(news).toHaveText("New answer");
+      await expect(button).toBeInViewport({ ratio: 1 });
+      await expect(button).toHaveAccessibleName("Show the conversation");
+      await expect(button).toHaveAccessibleDescription("New answer");
+      await expect(page.locator("#side-heard")).toContainText("The Lead Product Manager has answered about");
+      await button.click();
+      await expect(news).toBeHidden();
+      await expect(page.locator("#side-heard")).toHaveText("");
+      await expect(page.locator("#thread-messages li").last()).toContainText("And a button would crowd it.");
+      await expect(page.locator("#thread-messages li").last()).toBeInViewport();
+
+      // What was seen in the thread is not announced after a reload, though
+      // the document's own reading named an earlier answer until then.
+      await button.click();
+      reading.change = withThreads({ [caret]: "2026-12-27T18:05:00Z" });
+      await reloaded(page);
+      await expect(news).toBeHidden();
+
+      // After a reload the button brings back the thread last open, so an
+      // answer in it is a new answer, and stays one over another reload.
+      thread.messages = thread.messages.concat([{ from: "lead-product-manager", kind: "reply", at: "2026-12-27T18:09:00Z", text: "One more thing." }]);
+      reading.change = withThreads({ [caret]: "2026-12-27T18:09:00Z" });
+      await readAgain(page, "/api/documents/documents-pass");
+      await expect(news).toHaveText("New answer");
+      await reloaded(page);
+      await expect(news).toHaveText("New answer");
+      await expect(button).toHaveAccessibleDescription("New answer");
+      await button.click();
+      await expect(news).toBeHidden();
+      await expect(page.locator("#side-quote")).toContainText("Every branch opens and closes");
+      await expect(page.locator("#thread-messages li").last()).toContainText("One more thing.");
+      await button.click();
+      await reloaded(page);
+      await expect(news).toBeHidden();
+
+      // An answer that came while the page was closed, about a passage the
+      // sidebar does not hold, then one in the thread it does hold as well.
+      const other = await page.locator("li.passage", { hasText: "then its state" }).getAttribute("data-address");
+      reading.change = withThreads({ [caret]: "2026-12-27T18:09:00Z", [other]: "2026-12-27T18:12:00Z" });
+      await reloaded(page);
+      await expect(news).toHaveText("New answer about another passage");
+      await expect(page.locator("#side-heard")).toContainText("then its state");
+      reading.change = withThreads({ [caret]: "2026-12-27T18:13:00Z", [other]: "2026-12-27T18:12:00Z" });
+      await readAgain(page, "/api/documents/documents-pass");
+      await expect(news).toHaveText("New answer, and one about another passage");
+      await expect(button).toBeInViewport({ ratio: 1 });
+      await button.click();
+      await expect(news).toBeHidden();
+      await button.click();
+      await reloaded(page);
+      await expect(news).toBeHidden();
+    });
+
+    test("answers already there are not announced on a document first opened, and one that is not about what the button brings back is not said to be", async ({ page }) => {
+      await page.clock.install();
+      const reading = { change: (body) => ({ ...body, threads_unread: ["no permission"] }) };
+      await changedReading(page, "documents-pass", reading);
+      await openDocument(page, "documents-pass");
+      const news = page.locator("#side-news");
+      await expect(news).toBeHidden();
+      reading.change = withThreads({ [caret]: "2026-12-27T18:01:00Z" });
+      await readAgain(page, "/api/documents/documents-pass");
+      await expect(passageAt(page, caret).locator(".passage-thread-mark")).toBeVisible();
+      await expect(news).toBeHidden();
+      await reloaded(page);
+      await expect(news).toBeHidden();
+
+      // Nothing has been opened, so the button brings back no passage.
+      reading.change = withThreads({ [caret]: "2026-12-27T18:05:00Z" });
+      await readAgain(page, "/api/documents/documents-pass");
+      await expect(news).toHaveText("New answer about a passage");
+      await expect(page.locator("#side-heard")).toContainText("The Design Documents page shows the tree.");
+    });
+
+    test("while an older text is kept, a passage with an identity still gets its Thread mark and its new answer, and one without waits for the new text", async ({ page }) => {
+      await page.clock.install();
+      // The caret passage has an identity and moves one place down in the new
+      // text; the passage at its old place there is another one.
+      const plain = "17-the-tree-page/2";
+      const identified = (body, address) => ({ ...body, passages: body.passages.filter((each) => each.address !== address)
+        .map((each) => ({ ...each, id: "" })).concat([{ address, agreed: false, id: "p1.1" }]) });
+      const reading = { change: (body) => identified(withThreads({})(body), caret) };
+      await changedReading(page, "documents-pass", reading);
+      await openDocument(page, "documents-pass");
+      const news = page.locator("#side-news");
+      const marks = page.locator("#document-formatted .passage-thread-mark");
+      await expect(marks).toHaveCount(0);
+
+      reading.change = (body) => identified(withThreads({ [caret]: "2026-12-27T18:07:00Z", [plain]: "2026-12-27T18:05:00Z" })(
+        { ...body, text: body.text.replace("The Design Documents page shows the tree.", "A new first passage.\n\nThe Design Documents page shows the tree.") }), plain);
+      await readAgain(page, "/api/documents/documents-pass");
+      await page.locator("#document-moved").getByRole("button", { name: "Keep reading this text" }).click();
+      await expect(marks).toHaveCount(1);
+      await expect(passageAt(page, caret).locator(".passage-thread-mark")).toBeVisible();
+      await expect(news).toHaveText("New answer about a passage");
+      await page.locator("#side-switch").click();
+      await expect(news).toBeHidden();
+      await page.locator("#side-switch").click();
+
+      // The answer that could not be placed is said once the new text is shown.
+      await reloaded(page);
+      await expect(marks).toHaveCount(2);
+      await expect(news).toBeVisible();
+      await expect(page.locator("#side-heard")).toContainText("A new first passage.");
+      await expect(page.locator("#side-heard")).not.toContainText("The Design Documents page shows the tree.");
+    });
+
+    test("each sidebar's width is changed by dragging and by keyboard, within limits, and is remembered, and none applies on a phone", async ({ page }) => {
+      await changedReading(page, "documents-pass", { change: withThreads({ [caret]: "" }) });
+      await routeThread(page, { messages: [{ from: "you", kind: "question", revision: "16", at: "2026-12-27T18:00:00Z", text: "Why a caret?" }], waiting: false });
+      await openDocument(page, "documents-pass");
+      const tree = page.locator("#tree-width");
+      const side = page.locator("#side-width");
+      if (size.width < 900) {
+        await page.locator("#tree-switch").click();
+        const treeWas = await widthOf(page, "#tree-box");
+        await passageAt(page, caret).click();
+        const sideWas = await widthOf(page, "#side");
+        await page.evaluate(() => {
+          window.localStorage.setItem("yoyo-document-tree-width", "250");
+          window.localStorage.setItem("yoyo-document-conversation-width", "290");
+        });
+        await reloaded(page);
+        expect(await widthOf(page, "#side"), "the conversation").toBe(sideWas);
+        await expect(side).toBeHidden();
+        await page.locator("#side-switch").click();
+        expect(await widthOf(page, "#tree-box"), "the tree").toBe(treeWas);
+        await expect(tree).toBeHidden();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "nothing scrolls sideways").toBe(true);
+        return;
+      }
+      await passageAt(page, caret).click();
+      await expect(tree).toHaveRole("separator");
+      await expect(tree).toHaveAccessibleName("Width of the document tree");
+      await expect(side).toHaveAccessibleName("Width of the conversation");
+      const widths = async () => ({ tree: await widthOf(page, "#tree-box"), side: await widthOf(page, "#side"), text: await page.locator("#document").evaluate((element) => {
+        const style = getComputedStyle(element);
+        return element.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      }) });
+      const was = await widths();
+      expect([was.tree, was.side]).toEqual([224, 320]);
+
+      // By dragging, each on its own, away from its own side of the page.
+      await dragEdge(page, "#tree-width", 60);
+      await dragEdge(page, "#side-width", -50);
+      let now = await widths();
+      expect([now.tree, now.side]).toEqual([284, 370]);
+      expect(await page.evaluate(() => window.getSelection().toString()), "a drag highlights nothing").toBe("");
+
+      // By keyboard, and a screen reader is told.
+      await tree.press("ArrowLeft");
+      await side.press("ArrowLeft");
+      now = await widths();
+      expect([now.tree, now.side]).toEqual([268, 386]);
+      await expect(tree).toHaveAttribute("aria-valuenow", "268");
+      await expect(side).toHaveAttribute("aria-valuetext", "386 pixels wide");
+
+      // Kept over a reload, and over hiding and showing.
+      await reloaded(page);
+      now = await widths();
+      expect([now.tree, now.side]).toEqual([268, 386]);
+      for (const button of ["#tree-switch", "#side-switch"]) {
+        await page.locator(button).click();
+        await expect(button === "#tree-switch" ? tree : side).toBeHidden();
+        await page.locator(button).click();
+      }
+      now = await widths();
+      expect([now.tree, now.side]).toEqual([268, 386]);
+
+      // Each stops at a narrowest and a widest, and with both at their widest
+      // the text can still be read and nothing runs off the page.
+      for (const [edge, id, sign] of [["#tree-width", "#tree-box", 1], ["#side-width", "#side", -1]]) {
+        await dragEdge(page, edge, -900 * sign);
+        const least = await widthOf(page, id);
+        expect(least, id + " at its narrowest").toBeGreaterThanOrEqual(190);
+        await page.locator(edge).press("Home");
+        expect(await widthOf(page, id)).toBe(least);
+        expect(await page.locator(id).evaluate((element) => element.scrollWidth - element.clientWidth), id + " fits its narrowest width").toBeLessThanOrEqual(0);
+      }
+      for (const [edge, id, sign] of [["#tree-width", "#tree-box", 1], ["#side-width", "#side", -1]]) {
+        await dragEdge(page, edge, 1200 * sign);
+        const most = await widthOf(page, id);
+        await page.locator(edge).press("End");
+        expect(await widthOf(page, id)).toBe(most);
+        await expect(page.locator(edge)).toHaveAttribute("aria-valuemax", String(most));
+      }
+      now = await widths();
+      expect(now.tree, "the tree at its widest").toBeGreaterThan(268);
+      expect(now.side, "the conversation at its widest").toBeGreaterThan(386);
+      expect(now.text, "the text's own column").toBeGreaterThanOrEqual(320);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "nothing scrolls sideways").toBe(true);
+
+      // A window made smaller takes the room from the sidebars.
+      await page.setViewportSize({ width: 920, height: 850 });
+      now = await widths();
+      expect(now.text, "the text in a smaller window").toBeGreaterThan(270);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "nothing scrolls sideways").toBe(true);
     });
 
     for (const scheme of ["light", "dark"]) {
@@ -1584,7 +1902,7 @@ for (const size of sizes) {
 
       await page.locator("#graph-filter").selectOption("contradicts");
       await expect(links).toHaveCount(1);
-      await page.getByRole("button", { name: "Close, and go back to the passage" }).click();
+      await hideSide(page);
       await expect(page.locator("p.passage", { hasText: "Every branch opens and closes" })).toBeFocused();
     });
 
@@ -1787,8 +2105,8 @@ for (const size of sizes) {
         const button = page.getByRole("button", { name, exact: true });
         await button.focus();
         await page.keyboard.press("Enter");
-        await expect(page.locator("#side-close")).toBeFocused();
-        await expect(page.locator("#side-close")).toHaveText("Close, and go back to the text");
+        await expect(page.locator("#side-switch")).toBeFocused();
+        await expect(page.locator("#side-switch")).toHaveAccessibleName("Hide the conversation");
         await page.keyboard.press("Tab");
         await page.keyboard.press("Escape");
         await expect(page.locator("#side")).toBeHidden();
@@ -1802,7 +2120,7 @@ for (const size of sizes) {
       await page.getByRole("button", { name: "Changes since you last looked" }).click();
       await expect(page.locator("#side-quote")).toContainText("Every branch opens and closes with a caret.");
       await expect(page.locator("#side-quote")).toBeInViewport();
-      await page.getByRole("button", { name: "Close, and go back to the passage" }).click();
+      await hideSide(page);
       await expect(passage).toBeFocused();
       await expect(passage).toBeInViewport();
     });
@@ -1823,7 +2141,7 @@ for (const size of sizes) {
         await expect(area, panel.area).toBeVisible();
         await expect(area.locator(".example-heading")).toHaveText(exampleHeading);
         await expect(page.locator("#side-heading")).toHaveText(panel.heading);
-        await expect(page.locator("#side-close")).toBeFocused();
+        await expect(page.locator("#side-switch")).toBeFocused();
         await expect(page.locator("#side-quote")).toContainText("Every branch opens and closes with a caret.");
         await expect(page.locator("#side-quote")).toBeInViewport();
         if (size.width < 900) {
@@ -2062,7 +2380,7 @@ for (const size of sizes) {
       const open = page.getByRole("button", { name: "What waits on you: 5" });
       await open.focus();
       await page.keyboard.press("Enter");
-      await expect(page.locator("#side-close")).toBeFocused();
+      await expect(page.locator("#side-switch")).toBeFocused();
       await page.keyboard.press("Tab");
       await page.keyboard.press("Escape");
       await expect(page.locator("#side")).toBeHidden();
@@ -2110,7 +2428,7 @@ for (const size of sizes) {
       for (const action of ["What it connects to"].concat(panels.map((panel) => panel.action))) {
         await choose(page, action);
         expect(await unlabelledExamples(page), action).toEqual([]);
-        await page.getByRole("button", { name: "Close, and go back to the passage" }).click();
+        await hideSide(page);
       }
       for (const view of ["Changes since you last looked", "Conflicts"]) {
         await page.getByRole("button", { name: view, exact: true }).click();
@@ -2120,7 +2438,7 @@ for (const size of sizes) {
           await page.locator("#changes-earlier-summary").click();
           expect(await unlabelledExamples(page), view).toEqual([]);
         }
-        await page.getByRole("button", { name: "Close, and go back to the passage" }).click();
+        await hideSide(page);
       }
       // The check itself fails on an example shown without its heading.
       await choose(page, "What an edit would affect");
@@ -2137,7 +2455,7 @@ for (const size of sizes) {
       await expect(page.locator("#thread")).not.toContainText(exampleHeading);
       await expect(page.locator("#thread [data-example], #thread .example-heading")).toHaveCount(0);
       await expect(page.locator("#thread")).not.toHaveAttribute("data-example");
-      await page.getByRole("button", { name: "Close, and go back to the passage" }).click();
+      await hideSide(page);
       await choose(page, "Suggest an edit");
       const editor = page.locator(".passage-editor");
       await expect(editor).toBeVisible();
@@ -2168,16 +2486,16 @@ for (const size of sizes) {
       await page.locator("#impact-questions").getByRole("button", { name: "Answer: go ahead" }).first().click();
       await expect(page.locator("#impact-kept")).toHaveText(kept);
       await expect(page.locator("#impact-questions .view-entry").first()).toContainText("Your answer, kept in this browser: go ahead.");
-      await page.getByRole("button", { name: "Close, and go back to the passage" }).click();
+      await hideSide(page);
       await choose(page, "What became of its edits");
       await page.getByRole("button", { name: "Ask for news of this edit" }).click();
       await expect(page.locator("#outcome-kept")).toHaveText(kept);
-      await page.getByRole("button", { name: "Close, and go back to the passage" }).click();
+      await hideSide(page);
       await choose(page, "How it is checked");
       await page.getByRole("button", { name: "Ask for this check to run again" }).click();
       await expect(page.locator("#verification-kept")).toHaveText(kept);
       await expect(page.locator("#verification-entries")).toContainText("You asked for it to run again, kept in this browser.");
-      await page.getByRole("button", { name: "Close, and go back to the passage" }).click();
+      await hideSide(page);
       await choose(page, "Its delivery");
       await expect(page.locator("#delivery")).toContainText("Following an epic back from here changes nothing");
       await page.getByRole("button", { name: "Back to the passage and revision that justified it" }).click();
@@ -2188,7 +2506,7 @@ for (const size of sizes) {
       await expect(page.locator("#changes-kept")).toHaveText("Kept in this browser only: this area is an example, so nothing was sent and nothing was recorded.");
       await expect(page.locator("#changes-since")).toContainText("nothing has changed since then.");
       await expect(page.locator("#changes-earlier-summary")).toHaveText("Earlier changes, already seen: 3");
-      await page.getByRole("button", { name: "Close, and go back to the passage" }).click();
+      await hideSide(page);
       await page.getByRole("button", { name: "Conflicts", exact: true }).click();
       await expect(page.locator("#conflicts")).toContainText("Opening a passage from here changes nothing: nothing in this example is sent or recorded");
       await page.locator("#conflicts .view-open").first().click();
@@ -2208,7 +2526,7 @@ for (const size of sizes) {
       await pick(page.locator("p.passage", { hasText: "Every branch opens and closes" }));
       await choose(page, "What an edit would affect");
       await expect(page.locator("#impact-questions .view-entry").first()).toContainText("Your answer, kept in this browser: go ahead.");
-      await page.getByRole("button", { name: "Close, and go back to the passage" }).click();
+      await hideSide(page);
 
       // So is when the changes were last seen, and showing them again puts
       // the example's own time back.
@@ -2292,13 +2610,13 @@ for (const size of sizes) {
       expect(await drawn(page.locator("#waiting-says")), "the empty-list line").toEqual(plain);
       const acts = page.locator("#waiting p.note", { hasText: "Approve, Decline and Ask here are your own acts" });
       expect(await drawn(acts), "the note under it").toEqual(plain);
-      await page.locator("#side-close").click();
+      await hideSide(page);
 
       await page.getByRole("button", { name: "Conflicts", exact: true }).click();
       const conflicts = page.locator("#conflicts p.note", { hasText: "Opening a passage from here changes nothing" });
       await expect(conflicts).toBeVisible();
       expect(await drawn(conflicts), "the note in Conflicts").toEqual(plain);
-      await page.locator("#side-close").click();
+      await hideSide(page);
 
       await openDocument(page, "documents-pass", "documents-unreadable");
       await page.getByRole("button", { name: "What waits on you: could not be read" }).click();
