@@ -230,6 +230,10 @@ func NewMovingStore(root string) (*MovingStore, error) {
 	return &MovingStore{root: root, anchor: anchor}, nil
 }
 
+// Moving is the record of the move for the state this store's runs are in. It
+// is at the top of the state, not in the product's folder of runs (Root).
+func (s *Store) Moving() (*MovingStore, error) { return NewMovingStore(s.stateRoot) }
+
 // Path is where the record is, so a refusal can say.
 func (s *MovingStore) Path() string { return filepath.Join(s.root, MovingFileName) }
 

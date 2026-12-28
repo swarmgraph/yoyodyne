@@ -122,7 +122,10 @@ move is under way, naming the supervisor that began it and when, and
 everything under it goes on saying what the state holds. Meanwhile the
 dashboard refuses every act taken from the page, and the command line every
 command that would write state, such as `yoyo pause` or `yoyo triage`, each with
-a message saying the state is being moved and to try again after.
+a message saying the state is being moved and to try again after. A command that
+only reads still answers, but it does not first settle the runs whose process is
+gone, as it would at any other time: it says in one line that they are left until
+after the move.
 
 None of this is reported as a fault. However long the move takes, it is not a
 stall, and once it ends the wait for ready work is counted from its end. A

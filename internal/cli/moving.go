@@ -6,7 +6,8 @@ package cli
 //
 // The refusal is made once, before the command runs, from the table below of
 // the commands that write state: a command that only reads goes on reading what
-// the state holds. `yoyo chat` is not in the table, because a conversation
+// the state holds, and leaves unsettled any run whose process is gone, which it
+// would otherwise settle first (settleRunsWithNoProcess). `yoyo chat` is not in the table, because a conversation
 // refuses a typed message, and a command that writes, itself (chat/moving.go);
 // nor are the commands that start, stop, or move the product's own parts —
 // start, stop, update and home — nor setup, init and the services, because the
