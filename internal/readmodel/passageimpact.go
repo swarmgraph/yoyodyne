@@ -12,6 +12,8 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+
+	"github.com/mason-bryant/yoyodyne/internal/artifact"
 )
 
 // MaxImpactLines is the most a change's list holds; what is left out is
@@ -36,6 +38,11 @@ type PassageImpact struct {
 	Affects []ImpactLine `json:"affects"`
 	LeftOut string       `json:"left_out,omitempty"`
 	Notes   []string     `json:"notes"`
+	// Waiting is the account of each change to the passage still waiting.
+	Waiting []WaitingAccount `json:"waiting"`
+	// WaitingUnread says some of the changes still waiting could not be read,
+	// so Waiting may lack some.
+	WaitingUnread bool `json:"waiting_unread,omitempty"`
 }
 
 // OverlappedWork is one admitted work item a waiting change to a document
@@ -46,11 +53,32 @@ type OverlappedWork struct {
 	Why   string `json:"why"`
 }
 
+// ImpactQuestion is the question a change asks the operator, as a person reads
+// it: Because is its reason in words.
+type ImpactQuestion struct {
+	Asks     string `json:"asks"`
+	Because  string `json:"because"`
+	Unblocks string `json:"unblocks,omitempty"`
+}
+
+func impactQuestion(account *artifact.Impact) *ImpactQuestion {
+	asked := account.Asked()
+	if asked == nil {
+		return nil
+	}
+	return &ImpactQuestion{Asks: asked.Asks, Because: asked.Reason.Says(), Unblocks: asked.Unblocks}
+}
+
 // WaitingOverlaps is how many changes to one document wait to be published, and
-// the admitted work they overlap.
+// the admitted work they overlap. Changes is each of them, and each proposed
+// change to the document not written into it yet, that carries an account, and
+// ChangesProblem why the proposed ones could not be read.
 type WaitingOverlaps struct {
 	Waiting int              `json:"waiting"`
 	Work    []OverlappedWork `json:"work"`
+	Changes []WaitingChange  `json:"changes,omitempty"`
+
+	ChangesProblem string `json:"changes_problem,omitempty"`
 }
 
 // How a passage depends on another, strongest first.
@@ -62,7 +90,7 @@ const (
 
 var dependsWhy = [...]string{
 	dependsBySupport: "It names this passage as what it supports.",
-	dependsByLink:    "It links to this passage.",
+	dependsByLink:    "It links to the section this passage is in.",
 	dependsByPlace:   "It sits under this passage, which leads to its document in the tree.",
 }
 
@@ -80,6 +108,19 @@ func (g *documentGraph) depend(target, source string, how int) {
 	}
 }
 
+// dependentsOf is what depends on the passage key names, each once in the
+// strongest way it does, strongest first.
+func (g *documentGraph) dependentsOf(key string) []passageDependent {
+	dependents := slices.Clone(g.dependents[key])
+	slices.SortStableFunc(dependents, func(a, b passageDependent) int { return cmp.Compare(a.how, b.how) })
+	seen := map[string]bool{}
+	return slices.DeleteFunc(dependents, func(dependent passageDependent) bool {
+		again := seen[dependent.key]
+		seen[dependent.key] = true
+		return again
+	})
+}
+
 // nameWhole records that a document names another as a whole, by its header or
 // by a link to no passage of it.
 func (g *documentGraph) nameWhole(target, source string) {
@@ -94,32 +135,31 @@ func (g *documentGraph) nameWhole(target, source string) {
 
 // ReadPassageImpact is what a change to the passage at address in the document
 // id names would affect. overlaps reads the document's waiting changes and the
-// work they overlap; one that fails costs that work and is said.
+// work they overlap; one that fails costs that work and is said. titles reads
+// the titles of other work an account names.
 func ReadPassageImpact(ctx context.Context, reading DesignDocuments, id, address string,
 	read func(ctx context.Context, commit, path string) ([]byte, error),
-	overlaps func(ctx context.Context, document string) (WaitingOverlaps, error)) (PassageImpact, error) {
+	overlaps func(ctx context.Context, document string) (WaitingOverlaps, error),
+	titles func(ctx context.Context) (*WorkItemTitles, error)) (PassageImpact, error) {
 	graph := graphOf(ctx, reading, read)
 	key := passageKey(id, address)
 	if _, found := graph.nodes[key]; !found {
 		return PassageImpact{}, ErrNoSuchLinkNode
 	}
 	impact := PassageImpact{Commit: reading.Commit, Affects: []ImpactLine{}, Notes: []string{}}
-	dependents := slices.Clone(graph.dependents[key])
-	slices.SortStableFunc(dependents, func(a, b passageDependent) int { return cmp.Compare(a.how, b.how) })
-	listed := map[string]bool{}
-	for _, dependent := range dependents {
-		if !listed[dependent.key] {
-			listed[dependent.key] = true
-			node := graph.nodes[dependent.key]
-			impact.Affects = append(impact.Affects, ImpactLine{Name: "Agreed passage: " + node.Name, Why: dependsWhy[dependent.how], Address: node.Address})
-		}
+	for _, dependent := range graph.dependentsOf(key) {
+		node := graph.nodes[dependent.key]
+		impact.Affects = append(impact.Affects, ImpactLine{Name: "Agreed passage: " + node.Name, Why: dependsWhy[dependent.how], Address: node.Address})
 	}
 	passages := len(impact.Affects)
 
 	waiting, err := overlaps(ctx, id)
+	impact.Waiting = (&impactNames{reading: reading, read: read, work: waiting.Work, titles: titles}).waitingAccounts(ctx, id, address, waiting.Changes)
+	impact.WaitingUnread = waiting.ChangesProblem != "" || (err != nil && waiting.Waiting == 0)
+	listed := map[string]bool{}
 	for _, work := range waiting.Work {
-		if !listed["work:"+work.ID] {
-			listed["work:"+work.ID] = true
+		if !listed[work.ID] {
+			listed[work.ID] = true
 			impact.Affects = append(impact.Affects, ImpactLine{Name: "Work already admitted: " + work.Title + " (" + work.ID + ")",
 				Why: "The change to this document waiting to be published overlaps it: " + work.Why + "."})
 		}
@@ -142,6 +182,9 @@ func ReadPassageImpact(ctx context.Context, reading DesignDocuments, id, address
 		impact.Notes = append(impact.Notes, "No change to this document is waiting to be published, so there is none to compare with admitted work yet.")
 	case work == 0:
 		impact.Notes = append(impact.Notes, "The change to this document waiting to be published overlaps no admitted work.")
+	}
+	if waiting.ChangesProblem != "" {
+		impact.Notes = append(impact.Notes, "The proposed changes to this document could not be read, so an account one gives may be missing: "+waiting.ChangesProblem+".")
 	}
 	if naming := len(graph.wholeNamedBy[documentKey(id)]); naming > 0 {
 		impact.Notes = append(impact.Notes, counted(naming, "other document names", "other documents name")+

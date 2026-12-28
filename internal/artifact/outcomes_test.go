@@ -62,7 +62,7 @@ func asWordingOnly(t *testing.T, store Store, write Write) Write {
 	}
 	write.Outcomes = nil
 	for _, passage := range changedPassages(existing.Kind, existing.Passages, entries, before, after, number) {
-		write.Outcomes = append(write.Outcomes, PassageOutcome{Passage: passage.id, Outcome: OutcomeWordingOnly})
+		write.Outcomes = append(write.Outcomes, PassageOutcome{Passage: passage.ID, Outcome: OutcomeWordingOnly})
 	}
 	return write
 }

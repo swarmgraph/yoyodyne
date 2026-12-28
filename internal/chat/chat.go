@@ -378,6 +378,10 @@ type Options struct {
 	// without them refuses "delivered_by".
 	EpicTies     EpicTies
 	ItemLandings ItemLandings
+	// OverlappedWork is the admitted work a revision being written overlaps,
+	// which its account of what it affects answers for (documentimpact.go). It
+	// is optional, and a conversation without one asks about none.
+	OverlappedWork OverlappedWork
 	// EpicAnswers says which questions about scope the harness filed have since
 	// been answered by a judgment made once more (epicprogress), so the pile marks
 	// them. It is optional, and a conversation without one marks none.

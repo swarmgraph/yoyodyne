@@ -56,7 +56,8 @@ func settling(outcome artifact.Outcome, names string) artifact.Write {
 
 func rewording(outcome artifact.Outcome, names string) artifact.Write {
 	return artifact.Write{Action: artifact.WriteRevise, ID: "lending", Body: strings.Replace(settlingBody, "a fortnight", "ten days", 1), Reason: "reworded",
-		Outcomes: []artifact.PassageOutcome{{Passage: "p0.1", Outcome: outcome, Names: names}}}
+		Outcomes: []artifact.PassageOutcome{{Passage: "p0.1", Outcome: outcome, Names: names}},
+		Impact:   &artifact.Impact{Passages: []artifact.PassageImpact{{Passage: "p0.1"}}}}
 }
 
 // A work item an outcome names must be one the tracker holds, and new work must
@@ -155,6 +156,7 @@ func TestAJoinedRevisionKeepsWhenItsEditsWereMade(t *testing.T) {
 	revise := rewording(artifact.OutcomeWordingOnly, "")
 	revise.Body += "\nLate tools are fetched.\n"
 	revise.Outcomes = append(revise.Outcomes, artifact.PassageOutcome{Passage: "decision/2", Outcome: artifact.OutcomeOpen, Names: "architect"})
+	revise.Impact.Passages = append(revise.Impact.Passages, artifact.PassageImpact{Passage: "decision/2"})
 	writeJoined(t, session, revise)
 	for range 2 {
 		clock.at = clock.at.Add(10 * time.Minute)

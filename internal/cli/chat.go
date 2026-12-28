@@ -23,6 +23,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/evaluation"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/logread"
+	"github.com/mason-bryant/yoyodyne/internal/orchestrator"
 	"github.com/mason-bryant/yoyodyne/internal/protectedpath"
 	"github.com/mason-bryant/yoyodyne/internal/publish"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
@@ -1114,6 +1115,11 @@ func (p preparedChat) open(ctx context.Context, hold *runstate.ConversationHold,
 		// own landed change, as epic status reads it, and records the tie.
 		EpicTies:     conversationEpicTies(parts),
 		ItemLandings: readmodel.ItemLandings{Sources: func() readmodel.Sources { return standingSources(parts.configPath) }},
+		// The open work a revision being written overlaps, which its account of
+		// what it affects answers for.
+		OverlappedWork: func(ctx context.Context, write runstate.PendingWrite) ([]readmodel.OverlappedWork, error) {
+			return orchestrator.OverlappedByWrite(ctx, chatTracker(processRunner, repository), write)
+		},
 		// Feedback on a delivered epic's members, which waits on the Lead Product
 		// Manager and is put in front of each of her turns.
 		EpicFeedback: epicFeedbackOf{parts},

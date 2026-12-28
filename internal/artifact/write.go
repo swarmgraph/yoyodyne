@@ -195,9 +195,9 @@ type Write struct {
 	// the document is confirmed, which can be messages later, so work admitted
 	// in between is work created after the edit.
 	MadeAt time.Time `json:"-"`
-	// Impact is the write's account of what it affects (Impact), which a role's
-	// document block cannot carry yet, so a block that names it is refused.
-	Impact *Impact `json:"-"`
+	// Impact is the write's account of what it affects (Impact), recorded on
+	// the revision beside its outcomes.
+	Impact *Impact `json:"impact,omitempty"`
 }
 
 // SendingHold is what an owning role puts on sending one finished document:
@@ -327,6 +327,7 @@ func (w Write) Validate() error {
 	}
 	problems = append(problems, passageClaimProblems(w.Passages)...)
 	problems = append(problems, writtenOutcomeProblems(w.Outcomes, w.Settle)...)
+	problems = append(problems, w.Impact.WrittenProblems(w.Intent)...)
 	if w.Hold != nil {
 		if err := workItemReference("hold.until_closed", w.Hold.UntilClosed); err != nil {
 			problems = append(problems, err)
@@ -443,6 +444,7 @@ func (w Write) perActionProblems() []error {
 			{"passages", len(w.Passages) > 0},
 			{"outcomes", len(w.Outcomes) > 0},
 			{"settle", w.Action == WriteRetire && len(w.Settle) > 0},
+			{"impact", w.Impact != nil},
 		} {
 			if field.set {
 				carried = append(carried, field.name)
@@ -693,7 +695,7 @@ func decodeWriteDocument(payload string) (writeDocument, error) {
 	decoder := json.NewDecoder(bytes.NewReader([]byte(trimmed)))
 	decoder.DisallowUnknownFields()
 	var decoded writeDocument
-	if err := decoder.Decode(&decoded); err != nil {
+	if err := OneQuestion(decoder.Decode(&decoded)); err != nil {
 		return writeDocument{}, fmt.Errorf("decode artifact writes: %w", err)
 	}
 	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
@@ -759,6 +761,7 @@ func (w Write) Draft() Draft {
 		Intent:    w.Intent,
 		Passages:  w.Passages,
 		Outcomes:  w.Outcomes,
+		Impact:    w.Impact,
 		MadeAt:    w.MadeAt,
 	}
 }
@@ -768,7 +771,7 @@ func (w Write) Draft() Draft {
 // mentions neither keeps both rather than replacing them with nothing.
 func (w Write) Amendment() Amendment {
 	body := strings.TrimSpace(w.Body)
-	amendment := Amendment{Body: &body, Section: strings.TrimSpace(w.Section), Reason: strings.TrimSpace(w.Reason), Intent: w.Intent, Passages: w.Passages, Outcomes: w.Outcomes, Settle: w.Settle, MadeAt: w.MadeAt}
+	amendment := Amendment{Body: &body, Section: strings.TrimSpace(w.Section), Reason: strings.TrimSpace(w.Reason), Intent: w.Intent, Passages: w.Passages, Outcomes: w.Outcomes, Settle: w.Settle, Impact: w.Impact, MadeAt: w.MadeAt}
 	if title := strings.TrimSpace(w.Title); title != "" {
 		amendment.Title = &title
 	}
@@ -827,8 +830,8 @@ func (s Store) CheckWrite(role domain.AgentRole, write Write) error {
 		if write.Action == WriteRetire {
 			return fmt.Errorf("invariant %q is retired in the invariants folder's own form, which this block does not write", strings.TrimSpace(write.ID))
 		}
-		if len(write.Outcomes) > 0 || len(write.Settle) > 0 {
-			return fmt.Errorf("outcomes and settle are refused on invariant %q, whose passages carry no identities", strings.TrimSpace(write.ID))
+		if len(write.Outcomes) > 0 || len(write.Settle) > 0 || write.Impact != nil {
+			return fmt.Errorf("outcomes, settle and impact are refused on invariant %q, whose passages carry no identities", strings.TrimSpace(write.ID))
 		}
 		_, err := s.prepareInvariant(role, write, time.Now())
 		return err
@@ -967,6 +970,48 @@ func (s Store) CheckWrite(role domain.AgentRole, write Write) error {
 	return nil
 }
 
+// WriteEdits is what a revision a role wrote would record of its edits: the
+// agreed passages it changes, each with the outcome the role gave; and its
+// account of what they affect, naming each by its identity. There are none for
+// a write that revises no text, and none on an invariant. body is the text the
+// revision would leave.
+func (s Store) WriteEdits(role domain.AgentRole, write Write) (edits WrittenEdits, err error) {
+	if isInvariant, err := s.writesInvariant(write); err != nil || isInvariant || write.Action != WriteRevise {
+		return WrittenEdits{}, err
+	}
+	id := strings.TrimSpace(write.ID)
+	existing, before, err := s.loadOne(id)
+	if err != nil {
+		return WrittenEdits{}, err
+	}
+	recorded, body, err := s.prepareAmend(role, id, write.Amendment(), time.Now())
+	if err != nil {
+		return WrittenEdits{}, err
+	}
+	latest := recorded.Revisions[len(recorded.Revisions)-1]
+	outcomes := map[string]Outcome{}
+	for _, entry := range latest.Outcomes {
+		outcomes[entry.Passage] = entry.Outcome
+	}
+	edits = WrittenEdits{Recorded: recorded, Body: body, Impact: latest.Impact}
+	for _, passage := range changedPassages(recorded.Kind, existing.Passages, recorded.Passages, before, body, recorded.RevisionNumber()) {
+		if outcomes[passage.ID] != OutcomeWordingOnly {
+			edits.Changed = append(edits.Changed, passage)
+		}
+	}
+	return edits, nil
+}
+
+// WrittenEdits is what WriteEdits found: the document as the revision would
+// leave it, the agreed passages it changes in more than wording, and the
+// role's account of what they affect.
+type WrittenEdits struct {
+	Recorded Artifact
+	Body     string
+	Changed  []ChangedPassage
+	Impact   *Impact
+}
+
 // KindOf is the kind of the recorded document an id names, and whether one
 // is recorded under it. A store that cannot be read names none.
 func (s Store) KindOf(id string) (Kind, bool) {
@@ -1099,6 +1144,16 @@ An architectural invariant is written with the same block: ` + "`" + `{"action":
 `
 }
 
+// impactContract is what a role is told about the account a revision carries of
+// what it affects (impact.go).
+func impactContract() string {
+	return `A revision that changes an agreed passage with any outcome but "wording-only" also says what the change affects, in "impact": ` + "`" + `"impact":{"passages":[{"passage":"p12.3","answers":[{"document":"other-document","passage":"p4.1","why":"it still holds, because..."},{"item":"work-item-id","reason":"dependent-weakened","why":"what it loses"}]}],"follows":["what follows once the change is built"],"question":{"asks":"the one question","reason":"dependent-weakened","unblocks":"what the answer lets go ahead"}}` + "`" + `. "passages" has an entry for each such passage, named as in "outcomes". The harness works out what depends on each: the agreed passages that name it as what they support, link to its section or sit under it, and the admitted work the document overlaps. ` + ImpactReasonsContract + ` Answer for each of them once, under any of the passages, even where several share it. A document that leaves out an entry or an answer is refused back to you naming each one missing and how to name it, so you may write it first and answer what the refusal lists. An account answers for at most ` + fmt.Sprintf("%d", MaxImpactAnswers) + `. Where several passages have more than that between them, split the revision. Where one passage alone has more, answer the first ` + fmt.Sprintf("%d", MaxImpactAnswers) + ` the harness lists and say in "follows" whether any of the four reasons applies to the rest, and why. A creation needs no account, and a retire or a settle carries none.`
+}
+
+// ImpactReasonsContract is the four reasons and the one question, as every
+// account is told them, a document's and a proposed change's alike.
+const ImpactReasonsContract = `Each answer gives one of four words in "reason" where that reason applies, and otherwise leaves "reason" out and says in "why" why none does. "goals-admit": it would change what a goal admits or refuses. "dependent-weakened": it weakens or removes an agreed passage that another agreed passage, or admitted work, depends on. "running-work-changed": it changes a number, limit or exception in a way that would change work already running. "leaves-contradiction": it leaves two agreed passages contradicting each other. Where any reason applies, "question" is required, and the document then waits for the operator's approval whatever its kind's setting says: an approval is go ahead, and a decline comes back to you with the operator's reason. Ask one question, in ordinary words, with its reason and what answering unblocks; a change that raises two decisions is two revisions. A revision with a question is never marked "consistent". Where no reason applies, ask nothing.`
+
 // WriteContract is what a role that owns documents is told about writing one.
 // It is generated from the ownership table and this project's own filing rather
 // than written out per role, so a role is never told it may write a kind it does
@@ -1158,6 +1213,8 @@ A revision replaces what an existing document says: ` + "`" + `{"action":"revise
 The harness gives each agreed passage, a paragraph or list entry under a heading such as Goals, Rules that must hold or Decision, an identity in the header that it keeps when the passage is reworded, so a link to it still opens it; never write the header's "passages" field yourself. When you revise the text, a passage under the same heading that shares at least half its words with one passage before, and with no other, keeps that passage's identity. Where the harness cannot tell, because passages were both added and taken away under a heading, or one was rewritten past half its words, the document is refused back to you in the same message naming each passage left, earlier and new, by its heading and first words; write it again with "passages", a list naming each new passage by its address, the heading's anchor and its place under it as the refusal gives it: ` + "`" + `{"at":"goals/3","continues":"p12.3"}` + "`" + ` where it continues an earlier passage, named by the identity the refusal gives, or ` + "`" + `{"at":"goals/4","new":true}` + "`" + ` where it is new. An earlier passage nothing continues is removed. A passage no agreed heading covers is marked agreed with ` + "`" + `{"at":"some-heading/2","agreed":true}` + "`" + `, and is then matched through later revisions like any other. A claim naming no passage, an identity the header does not hold, or that contradicts a certain match is refused, naming it.
 
 A revision says what became of each agreed passage it changes, adds or removes, in "outcomes", with exactly one entry for each: ` + "`" + `{"passage":"p12.3","outcome":"existing-work","names":"work-item-id"}` + "`" + `. "passage" is the passage's identity, or its address where the revision adds it. "outcome" is one of seven words, and "names", at most ` + fmt.Sprintf("%d", MaxReasonBytes) + ` bytes, is what each one needs: "already-true", the evidence in words; "existing-work", the work item that already covers it; "new-work", a work item created after the edit was made; "replaced", the passage or the revision number of this document that replaces it; "declined", the reason; "wording-only", nothing, where the meaning did not change; and "open", the role that moves it next, where nothing has become of it yet. Work for an edit is usually admitted once the edit is written, so write "open" and settle it later with "new-work"; an item that exists when you write the revision is "existing-work". A creation needs no entries. A document is refused back to you naming each changed passage with no entry, each entry for a passage it did not change, and each name that leads nowhere. An edit left open is listed at the top of your turns until you settle it, or until a later revision changes that passage in more than wording, which settles it as replaced. A document holds at most ` + fmt.Sprintf("%d", MaxOpenEdits) + ` open edits; a revision that would leave more is refused until some are settled.
+
+` + impactContract() + `
 
 To record what became of open edits, write ` + "`" + `{"action":"settle","id":"artifact-id","settle":[{"revision":12,"passage":"p12.3","outcome":"new-work","names":"work-item-id"}],"reason":"why"}` + "`" + `, naming each by the revision that made it and the passage, with any word but "open". It changes no text and needs nobody's approval, and it lands through a reviewed run like any revision. One written while a revision of the same document waits is joined to that revision, and a revision may carry "settle" itself. An edit that is not open, or a document you do not own, is refused.
 

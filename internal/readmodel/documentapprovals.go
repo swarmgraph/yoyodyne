@@ -39,6 +39,9 @@ type DocumentApproval struct {
 	Intent  string   `json:"intent,omitempty"`
 	Section string   `json:"section,omitempty"`
 	Serves  []string `json:"serves,omitempty"`
+	// Question is the one question the document asks the operator, absent on one
+	// that asks none.
+	Question *ImpactQuestion `json:"question,omitempty"`
 	// Before and After are the part of the document a revision changes, read
 	// against the repository when the line is read (beforeAndAfter), and
 	// BeforeUnread why the document as it stands could not be read where it
@@ -250,6 +253,9 @@ func (d DocumentApproval) whose(mover Mover) string {
 	if d.HarnessConfirms {
 		return mover.Possessive() + " — the project's approval setting lets the harness confirm this document itself, which it does at the next message in conversation " + d.ConversationID + ", or once an earlier revision of " + d.Document + " has finished publishing; nobody has to approve it, and it leaves this line once it is sent"
 	}
+	if mover.IsOperator() && d.Question != nil {
+		return mover.Possessive() + " — it asks a question only the operator answers, because " + d.Question.Because + ": " + d.Question.Asks + " " + d.command() + ", and it leaves this line once it is answered"
+	}
 	if mover.IsOperator() {
 		return mover.Possessive() + " — it states the product's intent, and a change to it is his to approve; " + d.command() + ", and it leaves this line once he has"
 	}
@@ -370,6 +376,7 @@ func readDocumentApprovals(sources Sources) ([]Attention, string) {
 				Reason: strings.TrimSpace(write.Reason), Intent: strings.TrimSpace(write.Intent), Section: strings.TrimSpace(write.Section),
 				Serves: servedItems(write), Body: write.Body, ProductIntent: productIntent(conversation.Role, write),
 				DocumentKind:    documentKind(write),
+				Question:        impactQuestion(write.Impact),
 				HarnessConfirms: harness,
 				Turn:            write.Turn, WrittenAt: write.WrittenAt, Digest: write.ShownDigest(),
 				Placement: write.AwaitsPlacement, Waited: waited, Answers: write.Answers, Room: taken,

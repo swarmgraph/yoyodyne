@@ -4,5 +4,24 @@
     "work": [
       { "id": "yoyodyne-ifd.219", "title": "Draw the document tree on the Design Documents page", "why": "the document names this item" }
     ]
+  },
+  "sample-goals": {
+    "waiting": 1,
+    "work": [],
+    "changes": [
+      { "write_id": "document-12.1", "by": "Lead Product Manager", "at": "2026-12-27T18:00:00Z", "impact": {
+        "passages": [
+          { "passage": "p1.1", "answers": [
+            { "document": "sample-goals", "passage": "p2.1", "reason": "dependent-weakened", "why": "A shorter loan ends before the next neighbour is told." },
+            { "item": "yoyodyne-ifd.432.1", "why": "It names no length of loan." }
+          ] }
+        ],
+        "follows": ["The reminder goes out a day sooner."],
+        "question": { "asks": "May a loan be shorter than a week when somebody else is waiting?", "reason": "dependent-weakened", "unblocks": "The Lead Product Manager can revise the fair queue beside this passage." }
+      } },
+      { "by": "architect", "at": "2026-12-26T18:00:00Z", "impact": {
+        "passages": [{ "passage": "goals/1", "answers": [{ "document": "sample-goals", "passage": "p2.1", "why": "It says nothing of the length." }] }]
+      } }
+    ]
   }
 }

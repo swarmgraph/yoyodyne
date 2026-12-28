@@ -298,8 +298,30 @@ carry-back is what repairs a claim the contract did not stop; the contract is
 what stops it where nothing can carry anything back. The artifact ids are what
 `yoyo artifact list` prints.
 
+**A proposal says what its change affects, where it would change an agreed
+passage in more than wording.** It does so in `impact`, in the form a document's
+own revision uses, described with its four reasons and its one question in [what a
+change to an agreed passage
+affects](../documents/writing-a-document.md#what-a-change-to-an-agreed-passage-affects):
+
+```json
+{"proposals":[{"artifact":"v1-design","change":"...","why":"...",
+  "impact":{"passages":[{"passage":"p12.3","answers":[{"item":"work-item-id","why":"it still holds, because..."}]}]}}]}
+```
+
+The harness holds the account to the same checks. A proposal whose account names
+no agreed passage of the document, or leaves out something that depends on one it
+names, is refused like any other the harness cannot keep, naming what is missing.
+Only the proposer knows which passages the change would edit, so a proposal that
+carries no account is still kept, and the owner answers for the change when
+writing it. When the owner writes the change into the document, naming the
+proposal, the revision starts from the proposer's account: its answers, its lines
+on what follows and its question are added to the owner's own and recorded on the
+revision. You are asked the question then, on that revision, and not on the
+proposal.
+
 **Nothing an unapproved proposal contains reaches the document, and neither does
-anything an approved one contains.** A proposal carries what should become true
+anything an approved one contains, except that account.** A proposal carries what should become true
 and why, never replacement prose — the size bound on it is what keeps it an
 argument rather than an edit waiting to be pasted. Approving records that the
 owner's authority came down in favour of the change; the change itself is then
