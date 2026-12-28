@@ -4,7 +4,7 @@ kind: design
 title: 'What became of each edit to an agreed passage: recording the outcome, the open edits, and the outcome panel on real records'
 supports:
     - v1-goals
-built: proposed
+built: partly built
 parent: document-tree-as-the-specification
 passages:
     - id: p1.1
@@ -40,18 +40,18 @@ passages:
       words: The ruling on a new list of waiting
       changed: 1
 status: active
-revision: 1
+revision: 2
 changed:
     action: amended
     by: architect
-    at: 2026-12-28T00:04:40.302696Z
-    reason: 'Splits piece 6a, as agreed with the Lead Product Manager and recorded on the owner page epic (yoyodyne-k6p43): 6a-1 reads and keeps the outcomes, open_edits and settled header fields and ships first, because the header reader in internal/artifact/store.go refuses a field it does not know; 6a-2, the writer, is admitted only once every running service has a build containing 6a-1, as passage identity was. Decides that 6a-1 is not combined with impact piece 7a: combining would hold the outcomes reader behind owner page piece 4 and make a piece of about 650 lines with no reason it cannot be checked alone. Also updates What exists today now that piece 5b has landed, and ruling 7 to name the writer part. Read at main 66ecdf5b.'
+    at: 2026-12-28T03:15:33.797843Z
+    reason: 'Lead Product Manager reports 8c4a22e3 and reviewer report 375efc19: says what piece 6a-2 waits for beyond the running services (runs in flight on an older build count; the installed command, open chat sessions and a service put back on an older build do not, with why), confirms the header limits 6a-1 holds in code, and records 6a-1 as built. Read at main 2e411c6e. Only this section changes.'
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-28T00:04:40.302696Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7415, for document-7415.1 under the automatic approval policy
+    at: 2026-12-28T03:15:33.797843Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7446, for document-7446.1 under the automatic approval policy
 ---
 Part of: overview > dashboard > document-tree-as-the-specification
 
@@ -91,17 +91,46 @@ It was written against main at aa778db3, read on December 27, 2026, and its buil
 
 ## Build pieces
 
-Piece 6 is three parts. Writing and reading can each be checked on their own, and the writing is itself split in two because of the header reader. That reader refuses a field it does not know, so a document whose header carries `outcomes`, `open_edits` or `settled` would be refused by any running copy of the harness built before those fields, for as long as a move onto a new build is held. An older build can do without the fields: ignoring them lets it do nothing its own rules forbid. So the part that reads and keeps the fields ships first, and the part that writes them only once every running service has it, as for passage identity. On main at 66ecdf5b the header reader is the only record this piece touches that refuses an unknown field.
+Piece 6 is three parts. Writing and reading can each be checked on their own, and the writing is itself split in two because of the header reader. That reader refuses a field it does not know, so a document whose header carries `outcomes`, `open_edits` or `settled` would be refused by any running copy of the harness built before those fields. An older build can do without the fields: ignoring them lets it do nothing its own rules forbid. So the part that reads and keeps the fields shipped first, and the part that writes them follows, as for passage identity.
 
-- **6a-1. The header keeps the three fields.** The `outcomes` entries on a revision's `changed` line, and the `open_edits` and `settled` fields, read by the header reader, kept on `Artifact`, and written back unchanged by `render`, by every revision and retire, and when the header is folded into its short form; the document reading returning them. Tests that a header carrying each field is read and written back unchanged through a revision, a retire and the short form. No write carries the fields yet. Follows piece 5b, which has landed. About 200 changed lines.
-- **6a-2. Recording outcomes.** The outcome entries and the `settle` action in the document block, and their description in the write instructions every role is given; writing the three fields at publication; every check in ruling 5 and the bound in ruling 6, each with a test that the document is refused back naming the problem; the briefing line for a role's open edits. Follows 6a-1. About 300 changed lines. It is admitted only after a health observation shows every supervised service running a build that contains 6a-1, which the development manager reads before admitting it.
+- **6a-1. The header keeps the three fields. Built.** It landed on main on December 27, 2026 (yoyodyne-qf41w). The `outcomes` entries on a revision's `changed` line, and the `open_edits` and `settled` fields, are read by the header reader, kept on `Artifact`, and written back unchanged (`internal/artifact/outcomes.go`, `store.go`). No write adds, changes or removes an entry yet.
+- **6a-2. Recording outcomes.** The outcome entries and the `settle` action in the document block, and their description in the write instructions every role is given; writing the three fields at publication; every check in ruling 5 and the limits below, each with a test that the document is refused back naming the problem; the briefing line for a role's open edits. Follows 6a-1. About 300 changed lines. What it waits for is set out below.
 - **6b. The outcome panel on real records.** The history read and its bound, the outcomes address, the open edit counts on the page, in the tree and in Changes, asking for news through the ask act, and removing the example outcomes and their heading. Browser tests at both screen sizes: every outcome is said in words; an open edit names who moves it next; a revision made before outcomes were kept is not counted as open; the panel carries no Example heading. Follows 6a-2 and piece 3. About 400 changed lines.
 
 Where another design says a piece follows 6a, as [impact before work](impact-before-work.md) says of 7b, it follows both parts, and so follows 6a-2.
 
-Part 6a-1 is not combined with impact piece 7a, though both change the header reader and combining them would mean one wait for every service rather than two. 7a cannot start before owner page piece 4, while 6a-1 can start now, so combining would hold the outcomes reader behind piece 4. The combined piece would also be about 650 changed lines, over the top of the project's range, with no reason it could not be checked on its own. The waits overlap in practice: 7b already follows 6a-2.
+### The limits on the three fields
 
-The three parts come to about 900 changed lines, against 850 before the split, because the reader's tests stand on their own. Each is inside the project's range and is checked by its own tests.
+Confirmed on December 27, 2026, as 6a-1 holds them in code. They add to ruling 6 and are not settings:
+
+- `open_edits` holds at most 50 entries;
+- `outcomes` on one revision, and `settled`, each hold at most 1,000 entries. A header holds at most 500 passages, and one revision can remove every one and add as many new ones, each with its own entry, so 1,000 is the most one revision can need;
+- what one entry names is at most 1 KiB.
+
+The existing limit of 512 KiB on a document's whole file still applies. A revision whose entries would take the file past it is refused back to its writer, as one too long is today.
+
+### What 6a-2 waits for
+
+Ruled on December 27, 2026, on the development manager's question, put by the Lead Product Manager, whether a copy of the harness other than a running service could meet the new fields on an older build. The code was read at main 2e411c6e. An older build that meets a header it cannot read leaves that document out of what it loads, names it among its problems, and goes on with the others (`Store.Load` in `internal/artifact/store.go`). It changes nothing in the file. So an older copy is harmful only where work would go on without the document and nobody would know.
+
+**6a-2 is admitted once both of these are true, and the development manager reads both:**
+
+1. A health observation shows every supervised service running a build that contains 6a-1.
+2. No run in flight has a worker, as its run record names it, on a build from before 6a-1. The scheduler hosts the runs it starts, so its own move settles those. A run a person started from a terminal has a process of its own, and this is what finds one.
+
+**These do not hold it back:**
+
+- **The installed `yoyo` command.** The services run the installed command, so once they are on a build with 6a-1 the command is as well.
+- **A chat session left open on an older build.** It leaves the document out, says which one and why, and writes nothing to it. Closing the session and opening it again ends that. Waiting for every open terminal would let one forgotten window hold the work with nobody able to see it.
+- **A service put back on an older build.** Nothing found in the supervisor's code does this by itself; it always moves services forward. Once the first document carries one of the fields, a build from before 6a-1 must not be installed again. If a person does it anyway, the documents carrying the fields are left out and named, no document is lost, and installing a later build ends it. The description of 6a-2's change says this, so whoever thinks of installing an older build can find it.
+
+**Rejected:** raising a version number in every document's header, so an older build refuses by version. The reader already refuses the field and names it, so a version would add a second way of saying the same thing. Also rejected: waiting a fixed number of days, which proves nothing about what is still running.
+
+### Why these parts
+
+Part 6a-1 was not combined with impact piece 7a, though both change the header reader and combining them would have meant one wait for every service rather than two. 7a cannot start before owner page piece 4, while 6a-1 could start at once, so combining would have held the outcomes reader behind piece 4. The combined piece would also have been about 650 changed lines, over the top of the project's range, with no reason it could not be checked on its own. Piece 7a is a new header field too, so the piece that first writes it, 7b, waits for the same two conditions, read for a build containing 7a.
+
+The three parts come to about 900 changed lines, against 850 before the split, because the reader's tests stand on their own. Each is checked by its own tests.
 
 ## Restarts and ownership
 
