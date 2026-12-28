@@ -75,9 +75,10 @@ type Document struct {
 	Parent string `json:"parent,omitempty"`
 	// Supports is the ids of the documents the header says this one supports.
 	Supports []string `json:"supports,omitempty"`
-	// Revised is when the document's last recorded revision was made, the zero
-	// time for one that records none, such as an invariant. A check or a
-	// finding older than it was about text the document no longer holds.
+	// Revised is when the document's last recorded revision was made, an
+	// invariant's included, and the zero time for one that records none. A
+	// check or a finding older than it was about text the document no longer
+	// holds.
 	Revised time.Time `json:"revised,omitzero"`
 	// Answers is the work item the document's latest revision names by the
 	// first word of its reason (runstate.ReasonAnswers), empty where it names
@@ -138,12 +139,17 @@ func Documents(set artifact.Set, invariants invariant.Set) []Document {
 		})
 	}
 	for _, recorded := range invariants.Active {
+		var revised time.Time
+		if count := len(recorded.Revisions); count > 0 {
+			revised = recorded.Revisions[count-1].At
+		}
 		documents = append(documents, Document{
-			ID:     recorded.ID,
-			Title:  recorded.Title,
-			Kind:   KindInvariant,
-			Path:   recorded.Path,
-			Covers: cleaned(recorded.Scope),
+			ID:      recorded.ID,
+			Title:   recorded.Title,
+			Kind:    KindInvariant,
+			Path:    recorded.Path,
+			Covers:  cleaned(recorded.Scope),
+			Revised: revised,
 		})
 	}
 	sort.SliceStable(documents, func(i, j int) bool { return documents[i].ID < documents[j].ID })

@@ -11,7 +11,7 @@ import (
 )
 
 // Every turn opens by counting the documents found contradicting another
-// document in the document tree, naming those covering code
+// document, naming those covering code
 // (docs/designs/documents-pass.md, decision 15).
 func TestEveryTurnOpensWithTheCountOfContradictedDocuments(t *testing.T) {
 	t.Parallel()
@@ -28,7 +28,7 @@ func TestEveryTurnOpensWithTheCountOfContradictedDocuments(t *testing.T) {
 		t.Fatalf("Send() error = %v", err)
 	}
 	prompt := provider.requests[0].Prompt
-	if !strings.Contains(prompt, "Documents contradicting another document in the document tree: 2") || !strings.Contains(prompt, "Those covering code: queue-part (against queue).") {
+	if !strings.Contains(prompt, "Documents contradicting another document: 2") || !strings.Contains(prompt, "Those covering code: queue-part (against queue).") {
 		t.Fatalf("the turn did not open with the count:\n%s", prompt)
 	}
 }

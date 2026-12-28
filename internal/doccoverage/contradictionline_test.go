@@ -23,7 +23,7 @@ func TestTheContradictionLineWithNothingHeld(t *testing.T) {
 		contradictedFor("brief-notes", "brief", nil, false),
 	})
 	for _, want := range []string{
-		"Documents contradicting another document in the document tree: 2, each marked needs update; nothing is refused for them, and the document upkeep run revises them.",
+		"Documents contradicting another document: 2, each marked needs update; nothing is refused for them, and the document upkeep run revises them.",
 		"Those covering code: queue (against overview).",
 	} {
 		if !strings.Contains(line, want) {
@@ -48,7 +48,7 @@ func TestTheContradictionLineNamesHeldDocumentsApart(t *testing.T) {
 		contradictedFor("guide", "lease", nil, true),
 	})
 	for _, want := range []string{
-		"Documents contradicting another document in the document tree: 3, each marked needs update; nothing is refused for them.",
+		"Documents contradicting another document: 3, each marked needs update; nothing is refused for them.",
 		"The document upkeep run revises 1 of them. Those it revises that cover code: queue (against overview).",
 		"2 of them are held until epic mode ends and are not revised until then, because no open epic covers them: lease (against overview); guide (against lease).",
 		"Each is released when the operator runs `yoyo document update <name>` for it, or when an epic covering its code is named or extended.",

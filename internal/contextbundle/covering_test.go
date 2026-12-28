@@ -72,7 +72,7 @@ func TestAssembleNamesACoveringDocumentThatDoesNotFit(t *testing.T) {
 	}
 }
 
-// A covering document found to contradict another document in the tree has
+// A covering document found to contradict another document has
 // both passages quoted under it, and a contradiction about a document not
 // covering this work is not said.
 func TestAssembleQuotesTheContradictionsOfACoveringDocument(t *testing.T) {

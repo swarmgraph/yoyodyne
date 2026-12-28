@@ -221,7 +221,7 @@
       " current. Read at commit " + String(reading.commit).slice(0, 12) + "." +
       (reading.contradicted > 0
         ? " " + plural(reading.contradicted, "document contradicts", "documents contradict") +
-          " another document in the document tree, and needs an update; nothing is refused for it."
+          " another document, and needs an update; nothing is refused for it."
         : "") +
       (reading.uncovered_code > 0
         ? " " + plural(reading.uncovered_code, "code file has", "code files have") +

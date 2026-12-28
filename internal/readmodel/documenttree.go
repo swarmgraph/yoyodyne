@@ -105,6 +105,18 @@ func inTree(document doccoverage.Document) bool {
 	return document.Kind != doccoverage.KindInvariant && !doclink.InHistory(document.Path)
 }
 
+// activeInvariants is what a page needs to name each active invariant, which
+// has no line in the tree and no page of its own, so none has an Address.
+func activeInvariants(documents []doccoverage.Document) []TreeDocument {
+	var invariants []TreeDocument
+	for _, document := range documents {
+		if document.Kind == doccoverage.KindInvariant {
+			invariants = append(invariants, TreeDocument{ID: document.ID, Title: document.Title, Kind: document.Kind, Path: document.Path})
+		}
+	}
+	return invariants
+}
+
 // readTree is every document in the tree, in the order given, with the
 // overview's id. Each size is read at head: from the reading copy in
 // copyFolder where there is one, and otherwise from Git. One that cannot be

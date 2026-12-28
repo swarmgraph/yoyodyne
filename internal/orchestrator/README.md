@@ -589,7 +589,7 @@ run record beside the docket's one listing function, `DocketStore.List`, as
 context bundle come from `internal/contextbundle`. The documents covering the
 code an item names (`itemCovering`) or a change touches (`changeCovering`,
 for `reviewedContext`) are chosen in `coveringdocuments.go`, and so is what
-each was found to contradict in the document tree (`coveringContradictions`),
+each was found to contradict (`coveringContradictions`),
 which a developer's briefing quotes under it.
 
 ## Sibling files these questions lead to

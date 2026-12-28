@@ -1,7 +1,6 @@
 package chat
 
-// The count of documents found contradicting another document in the
-// document tree, at the top of every role's turn
+// The count of documents found contradicting another document, at the top of every role's turn
 // (docs/designs/documents-pass.md, decision 15). It is read afresh each turn
 // from the documents in force and the record of document checks, and names
 // those covering code; nothing a role does is refused for it.
@@ -21,7 +20,7 @@ func (s *Session) renderContradictionLine() string {
 	}
 	found, err := s.options.DocumentContradictions()
 	if err != nil {
-		return "Which documents contradict another document in the document tree could not be read this turn: " + singleLine(err.Error(), maxTrackerFailureBytes) + "\n\n"
+		return "Which documents contradict another document could not be read this turn: " + singleLine(err.Error(), maxTrackerFailureBytes) + "\n\n"
 	}
 	problem := ""
 	if len(found) > 0 {

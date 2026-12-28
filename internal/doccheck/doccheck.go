@@ -89,6 +89,10 @@ type Asker interface {
 type Checker struct {
 	// Git reads the target branch the landings are on.
 	Git doccoverage.Git
+	// Root is the repository's checkout, whose go.mod names the forge address
+	// a document's links to this repository may be written with
+	// (doclink.LinkTargets). Empty reads only links written as paths.
+	Root string
 	// Documents lists the documents in force with their headers, and the
 	// document homes, where a change touching nothing else is a change to
 	// documents only.

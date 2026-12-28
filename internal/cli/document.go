@@ -164,6 +164,19 @@ func documentCommand(ctx context.Context, name string, args []string, positional
 	return answer(ctx, loaded, parsed, *jsonOutput, stdout, stderr)
 }
 
+// documentInvariants is the invariants the document map lists beside the
+// documents, and none where the project files none.
+func documentInvariants(repository string, product config.Product) (invariant.Set, error) {
+	if strings.TrimSpace(product.Invariants) == "" {
+		return invariant.Set{}, nil
+	}
+	set, err := invariant.Store{RepositoryRoot: product.IntentRoot(repository), Directory: product.Invariants}.Load()
+	if err != nil {
+		return invariant.Set{}, fmt.Errorf("read the invariants in %s: %w", product.Invariants, err)
+	}
+	return set, nil
+}
+
 func loadDocumentMap(configPath string) (documentMap, error) {
 	resolved, err := loadConfiguration(configPath)
 	if err != nil {
@@ -178,12 +191,9 @@ func loadDocumentMap(configPath string) (documentMap, error) {
 	if err != nil {
 		return documentMap{}, err
 	}
-	var invariants invariant.Set
-	if strings.TrimSpace(product.Invariants) != "" {
-		invariants, err = invariant.Store{RepositoryRoot: product.IntentRoot(repository), Directory: product.Invariants}.Load()
-		if err != nil {
-			return documentMap{}, fmt.Errorf("read the invariants in %s: %w", product.Invariants, err)
-		}
+	invariants, err := documentInvariants(repository, product)
+	if err != nil {
+		return documentMap{}, err
 	}
 	stateRoot, stateErr := productStateRoot(resolved)
 	checks, err := latestDocumentChecks(resolved, stateRoot, stateErr)

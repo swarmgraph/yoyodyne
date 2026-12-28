@@ -2335,12 +2335,13 @@ for (const size of sizes) {
       await page.getByRole("button", { name: "Conflicts", exact: true }).click();
       const conflicts = page.locator("#conflicts");
       await expect(conflicts.locator("h4")).toHaveText([
-        "Documents that disagree: 1",
+        "Documents that disagree: 2",
         "Agreed passages the product breaks: not checked",
         "Work based on an older revision: not checked",
         "Passages not checked: all of them",
       ]);
-      const entry = conflicts.locator(".view-entry");
+      await expect(conflicts.locator(".view-entry")).toHaveCount(2);
+      const entry = conflicts.locator(".view-entry", { hasText: "Dashboard (part)" });
       await expect(entry).toHaveCount(1);
       await expect(entry).toContainText("This document and Dashboard (part)");
       await expect(entry).toContainText("This document says: “Every branch opens and closes with a caret.”");
@@ -2369,6 +2370,37 @@ for (const size of sizes) {
       await page.getByRole("button", { name: "Conflicts", exact: true }).click();
       await expect(conflicts.locator("h4").first()).toHaveText("Documents that disagree: 0");
       await expect(conflicts).toContainText("No check has recorded this document disagreeing with another.");
+    });
+
+    test("a conflict across branches of the tree says in words how the two documents are joined, from either side", async ({ page }) => {
+      await inDecember2026(page);
+      const joined = "Why the two were compared: One pass over the whole document set (design) names Sample goals (goals) as supporting it.";
+      for (const [id, other] of [["documents-pass", "Sample goals (goals)"], ["sample-goals", "One pass over the whole document set (design)"]]) {
+        await openDocument(page, id);
+        await page.getByRole("button", { name: "Conflicts", exact: true }).click();
+        const entry = page.locator("#conflicts .view-entry", { hasText: "This document and " + other });
+        await expect(entry).toHaveCount(1);
+        await expect(entry).toContainText("This document says: “");
+        await expect(entry).toContainText(other + " says: “");
+        await expect(entry.getByText(joined, { exact: true })).toBeVisible();
+        await expect(entry).toContainText("as the one to update because it names the other as supporting it");
+        if (id === "documents-pass") {
+          await expect(page.locator("#conflicts .view-entry", { hasText: "This document and Dashboard (part)" }))
+            .toContainText("Why the two were compared: One pass over the whole document set (design) and Dashboard (part) sit one above the other in the tree.");
+        }
+      }
+    });
+
+    test("a conflict with an invariant says what it is and where it is filed, with no link to a page", async ({ page }) => {
+      const says = "One owner (invariant) is an active architectural invariant, which has no page of its own here. It is filed at docs/decisions/invariants/one-owner.md.";
+      await changedReading(page, "documents-pass", { change: (body) => ({ ...body,
+        conflicts: [{ ...body.conflicts[0], other: "One owner (invariant)", other_address: "", other_says: says }] }) });
+      await openDocument(page, "documents-pass");
+      await page.getByRole("button", { name: "Conflicts", exact: true }).click();
+      const entry = page.locator("#conflicts .view-entry");
+      await expect(entry).toHaveCount(1);
+      await expect(entry.getByText(says, { exact: true })).toBeVisible();
+      await expect(entry.getByRole("link")).toHaveCount(0);
     });
 
     test("Changes and Conflicts open and close by keyboard, with focus back where they were opened from", async ({ page }) => {

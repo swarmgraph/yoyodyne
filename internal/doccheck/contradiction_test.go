@@ -2,6 +2,7 @@ package doccheck
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
@@ -150,5 +151,187 @@ func TestAnUnreadableReplySettlesNoPair(t *testing.T) {
 	// from before the question skips.
 	if all, err := c.Record.List(); err != nil || len(all) != 1 || all[0].SchemaVersion != ContradictionSchemaVersion {
 		t.Fatalf("List() = %+v, %v", all, err)
+	}
+}
+
+func TestADesignContradictingAGoalItSupportsIsMarkedAndSaysSo(t *testing.T) {
+	t.Parallel()
+
+	repo := newRepository(t)
+	repo.commit(map[string]string{
+		"docs/overview.md": "# Overview\nTop.\n", "docs/product/goals.md": "# Goals\nEvery change is reviewed.\n",
+		"docs/designs/linked.md": "# Linked\nA review takes a day.\n", "docs/designs/names-it.md": "# Names it\nIt serves the queue.\n",
+		"docs/designs/queue.md": "# The queue\n",
+	})
+	landing := repo.commit(map[string]string{"docs/designs/queue.md": "# The queue\nSmall changes land unreviewed, as [linked](linked.md) says.\n"})
+	documents := []doccoverage.Document{
+		{ID: "overview", Kind: "overview", Path: "docs/overview.md"},
+		{ID: "queue", Kind: "design", Path: "docs/designs/queue.md", Built: "built", Parent: "overview", Supports: []string{"goals"}},
+		{ID: "goals", Kind: "goals", Path: "docs/product/goals.md"},
+		{ID: "linked", Kind: "design", Path: "docs/designs/linked.md", Built: "built"},
+		{ID: "names-it", Kind: "design", Path: "docs/designs/names-it.md", Built: "built", Supports: []string{"queue"}},
+	}
+	ask := &asker{reply: `{"contradictions": [{"with": "goals", "this_passage": "Small changes land unreviewed.", "other_passage": "Every change is reviewed."}, {"with": "names-it", "this_passage": "x", "other_passage": "y"}]}`}
+	c := checker(t, repo, ask, documents)
+	checks, err := c.CheckLanding(context.Background(), landing)
+	if err != nil || len(checks) != 1 || len(ask.asked) != 1 {
+		t.Fatalf("CheckLanding() = %+v, %v; want one question", checks, err)
+	}
+	if asked := strings.Join(checks[0].Contradiction.Asked, ","); asked != "overview,goals,linked" {
+		t.Fatalf("asked = %q; want the tree, then supports, then links, and not the document that only names it", asked)
+	}
+	prompt, place := ask.asked[0].Prompt, -1
+	for _, heading := range []string{"# Above it, 1 level(s) up: docs/overview.md", "# Supported by it: docs/product/goals.md", "# Linked to by it: docs/designs/linked.md"} {
+		at := strings.Index(prompt, heading)
+		if at <= place {
+			t.Fatalf("%q is at %d, after %d: %q", heading, at, place, prompt)
+		}
+		place = at
+	}
+	latest, err := c.Record.Latest()
+	if err != nil {
+		t.Fatal(err)
+	}
+	standings, err := doccoverage.Stand(context.Background(), repo.reader(), documents, landing, latest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(standings) != 1 || standings[0].Document.ID != "queue" || standings[0].State != doccoverage.StateNeedsUpdate {
+		t.Fatalf("standings = %+v; want the design alone at needs update", standings)
+	}
+	for _, want := range []string{`"Small changes land unreviewed."`, `"Every change is reviewed."`, "queue names goals as supporting it"} {
+		if !strings.Contains(standings[0].Finding, want) {
+			t.Errorf("finding = %q; want %q", standings[0].Finding, want)
+		}
+	}
+}
+
+func TestALandedGoalsDocumentIsNotComparedWithWhatOnlyNamesIt(t *testing.T) {
+	t.Parallel()
+
+	repo := newRepository(t)
+	repo.commit(map[string]string{"docs/product/goals.md": "# Goals\n", "docs/designs/queue.md": "# The queue\nIt serves [the goals](../product/goals.md).\n"})
+	landing := repo.commit(map[string]string{"docs/product/goals.md": "# Goals\nEvery change is reviewed.\n"})
+	documents := []doccoverage.Document{
+		{ID: "goals", Kind: "goals", Path: "docs/product/goals.md"},
+		{ID: "queue", Kind: "design", Path: "docs/designs/queue.md", Supports: []string{"goals"}},
+	}
+	ask := &asker{reply: `{"contradictions": []}`}
+	c := checker(t, repo, ask, documents)
+	if checks, err := c.CheckLanding(context.Background(), landing); err != nil || len(checks) != 0 || len(ask.asked) != 0 {
+		t.Fatalf("CheckLanding() = %+v, %v, asked %d; want nothing asked", checks, err, len(ask.asked))
+	}
+}
+
+func TestTwoProductDocumentsAreNeitherMarkedAndTheLineSaysSo(t *testing.T) {
+	t.Parallel()
+
+	repo := newRepository(t)
+	repo.commit(map[string]string{"docs/product/brief.md": "# Brief\nFor teams.\n", "docs/product/goals.md": "# Goals\n"})
+	landing := repo.commit(map[string]string{"docs/product/goals.md": "# Goals\nFor one person.\n"})
+	documents := []doccoverage.Document{
+		{ID: "brief", Kind: "brief", Path: "docs/product/brief.md"},
+		{ID: "goals", Kind: "goals", Path: "docs/product/goals.md", Parent: "brief", Supports: []string{"brief"}},
+	}
+	ask := &asker{reply: `{"contradictions": [{"with": "brief", "this_passage": "For one person.", "other_passage": "For teams."}]}`}
+	c := checker(t, repo, ask, documents)
+	checks, err := c.CheckLanding(context.Background(), landing)
+	if err != nil || len(checks) != 1 {
+		t.Fatalf("CheckLanding() = %+v, %v", checks, err)
+	}
+	if len(checks[0].Contradiction.Found) != 0 || checks[0].Answer != doccoverage.AnswerUntrue || !strings.Contains(checks[0].Reason, "both are product documents: against brief") {
+		t.Fatalf("the line = %+v", checks[0])
+	}
+}
+
+func TestTheTreeIsSentBeforeSupportsAndLinksAndWhatDoesNotFitIsNamed(t *testing.T) {
+	t.Parallel()
+
+	big := "# Big\n" + strings.Repeat("It says so.\n", 60<<10/12)
+	files := map[string]string{"docs/designs/queue.md": "# The queue\n"}
+	documents := []doccoverage.Document{{ID: "queue", Kind: "design", Path: "docs/designs/queue.md", Parent: "above-1", Supports: []string{"supported-1", "supported-2"}}}
+	add := func(id, parent string) {
+		files["docs/designs/"+id+".md"] = big
+		documents = append(documents, doccoverage.Document{ID: id, Kind: "design", Path: "docs/designs/" + id + ".md", Parent: parent})
+	}
+	add("linked", "")
+	add("supported-2", "")
+	add("supported-1", "")
+	add("below", "queue")
+	add("above-2", "")
+	add("above-1", "above-2")
+	repo := newRepository(t)
+	repo.commit(files)
+	landing := repo.commit(map[string]string{"docs/designs/queue.md": "# The queue\nSee [linked](linked.md) first.\n"})
+	ask := &asker{reply: `{"contradictions": []}`}
+	c := checker(t, repo, ask, documents)
+	checks, err := c.CheckLanding(context.Background(), landing)
+	if err != nil || len(checks) != 1 {
+		t.Fatalf("CheckLanding() = %+v, %v", checks, err)
+	}
+	if asked := strings.Join(checks[0].Contradiction.Asked, ","); asked != "above-1,above-2,below,supported-1" {
+		t.Fatalf("asked = %q", asked)
+	}
+	if len(ask.asked[0].Prompt) > MaxContradictionBytes {
+		t.Fatalf("the question is %d bytes, more than %d", len(ask.asked[0].Prompt), MaxContradictionBytes)
+	}
+	if !strings.HasSuffix(checks[0].Reason, "left out, too large to send or unreadable: supported-2, linked") {
+		t.Fatalf("reason = %q; want both left out named", checks[0].Reason)
+	}
+	if said := namedWithin([]string{"one", "two", "three"}, 8); said != "one, two, and 1 more" {
+		t.Fatalf("namedWithin() = %q", said)
+	}
+}
+
+// A build from before the relation was recorded reads the line with
+// encoding/json into a finding with no such field, and at the same version.
+func TestALineWithTheRelationIsReadByABuildFromBeforeIt(t *testing.T) {
+	t.Parallel()
+
+	repo := newRepository(t)
+	c := checker(t, repo, &asker{}, nil)
+	found := doccoverage.Contradiction{Lower: "queue", Upper: "goals", LowerPassage: "No.", UpperPassage: "Yes.", Commit: "abc", At: at, Related: doccoverage.RelationSupports}
+	before := found
+	before.Upper, before.Related = "overview", ""
+	for _, each := range []doccoverage.Contradiction{before, found} {
+		if err := c.Record.Append(Check{ID: "document-check-" + each.Upper, DocumentID: "queue", Commit: "abc", At: at, Answer: doccoverage.AnswerUntrue,
+			Contradiction: &ContradictionQuestion{Asked: []string{each.Upper}, Found: []doccoverage.Contradiction{each}}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	latest, err := c.Record.Latest()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if standing := latest["queue"].Contradictions; len(standing) != 2 || standing[0] != found || standing[1] != before {
+		t.Fatalf("standing = %+v; want both, the older with no relation", standing)
+	}
+
+	type olderFinding struct {
+		Lower        string    `json:"lower"`
+		Upper        string    `json:"upper"`
+		LowerPassage string    `json:"lower_passage"`
+		UpperPassage string    `json:"upper_passage"`
+		Commit       string    `json:"commit"`
+		At           time.Time `json:"at"`
+		Moved        string    `json:"moved,omitempty"`
+	}
+	var older []olderFinding
+	if err := c.Record.eachLine(func(raw []byte) {
+		var line struct {
+			SchemaVersion int `json:"schema_version"`
+			Contradiction struct {
+				Found []olderFinding `json:"found"`
+			} `json:"contradiction"`
+		}
+		if err := json.Unmarshal(raw, &line); err != nil || line.SchemaVersion != 2 {
+			t.Errorf("an older build reads %s as %+v, %v", raw, line, err)
+		}
+		older = append(older, line.Contradiction.Found...)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if len(older) != 2 || older[1] != (olderFinding{Lower: "queue", Upper: "goals", LowerPassage: "No.", UpperPassage: "Yes.", Commit: "abc", At: at}) {
+		t.Fatalf("an older build keeps %+v", older)
 	}
 }
