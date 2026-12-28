@@ -303,7 +303,9 @@ that is all that keeps it from being the Lead Product Manager's
 While epic mode is on, `refuseWrites` first refuses a write inside no open
 epic (`refuseOutsideEpics` in `epicdocuments.go`, over
 `maystart.Scope.Inside`), before any check, listing the epics and members the
-role can name; a write inside only through the code it covers keeps the
+role can name, except the document a person's own command asked for and a
+revision that only adds links owed to its children (`addsOnlyChildLinks` in
+`childlinks.go`); a write inside only through the code it covers keeps the
 members it matched as `Covering`, which its handoff carries to the start
 decision. `renderEpicModeLine` opens each turn of a role that writes
 documents with the open epics, and `tieWrites` ties a confirmed document kept
@@ -428,6 +430,7 @@ every role is told about both is `surveyClause`, carried in `itemReadClause`.
 | `helddecisions.go` | a `held_document` decision made while the writer's conversation is mid-turn: kept in a file of the decider's own, `<agent>.held-decisions` beside her conversation record and never on the record itself (`runstate.KeptDocumentDecision`, `ConversationStore.SaveKeptDecisions`, `keepHeldDocumentDecision`), taken up by the writer at the start of `PublishDocuments` (`settleKeptDecisions`, `adoptKeptDecisions`), and reported back to the decider and dropped once the writer's record answers it (`reportKeptDecisions`) |
 | `waitingdocuments.go` | one waiting revision per document, eight waiting documents per role, replacing, withdrawing and listing a role's own, and answering every write; `keepWritesPerMessage`, which refuses a write past `Options.WritesPerMessage` (one, for the architect's document upkeep conversation, `internal/cli/docupkeep.go`), and `Turns` / `WrittenAfter`, which say what one message wrote |
 | `epicdocuments.go` | documents while epic mode is on: the refusal of a write inside no open epic, the line naming the open epics, and `tie` |
+| `childlinks.go` | the links from a parent document down to its children as a role writes one of them: `linksSaid`, what the answer to a write says of each child it does not link to and of a parent that does not link to it, read from the target branch's tree (`Options.DocumentTree`, `readTargetTree`) with the written text in place; and `addsOnlyChildLinks`, the revision epic mode lets through because all it does is add links an open follow-up of the role's asks for (`Options.FollowUps`), kept as `ForChildLinks` on the write and its handoff |
 | `epicchecks.go` | what each check of the whole epic found and the commit it read, given after a read of an epic the operator named (`renderEpicChecks`, read through `Options.EpicChecks`) |
 | `epictie.go` | a close naming `delivered_by`: `closeDeliveredBy` checks the named item's own landed change (`Options.ItemLandings`), writes the tie through `Options.EpicTies`, then closes the member, or records the tie alone on a member already closed |
 | `contradictions.go` | the line at the top of every turn counting the documents found contradicting another document in the document tree (`renderContradictionLine`, read through `Options.DocumentContradictions`) |

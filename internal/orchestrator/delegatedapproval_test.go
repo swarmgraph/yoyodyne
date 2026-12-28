@@ -233,6 +233,23 @@ func TestTheReviewerTestsTheConsistentMarkOnlyWhereItStandsInForTheOperator(t *t
 	}
 }
 
+// The reviewer of a revision let through epic mode for its child links is told
+// why it was and what to refuse, and the reviewer of any other is told nothing.
+func TestTheReviewerIsToldARevisionWasLetThroughForItsChildLinks(t *testing.T) {
+	t.Parallel()
+	document := runstate.DocumentPublication{Candidate: artifact.ConfirmedDocument{Artifact: artifact.Artifact{ID: "queue", Kind: artifact.KindDesign, Path: "docs/designs/queue.md"}}}
+	if said := documentItem(document, 0).Description; strings.Contains(said, "let through") {
+		t.Fatalf("an ordinary revision's reviewer is told %q", said)
+	}
+	document.ForChildLinks = []string{"retry", "expiry"}
+	said := documentItem(document, 0).Description
+	for _, want := range []string{"let through because all it does is add links", "retry, expiry", "Where it adds, changes or removes anything else, refuse it"} {
+		if !strings.Contains(said, want) {
+			t.Errorf("the reviewer is told %q, want it to say %q", said, want)
+		}
+	}
+}
+
 func withApprovals(recorded artifact.Artifact, approvals []artifact.Approval) artifact.Artifact {
 	recorded.Approvals = approvals
 	return recorded

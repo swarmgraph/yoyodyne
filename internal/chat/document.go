@@ -136,6 +136,9 @@ type PendingWrite struct {
 	// ForPerson says a person's own command asked for this write; see
 	// runstate.PendingWrite.ForPerson.
 	ForPerson bool `json:"for_person,omitempty"`
+	// ForChildLinks are the children this revision adds links to, where epic
+	// mode let it through for them; see runstate.PendingWrite.ForChildLinks.
+	ForChildLinks []string `json:"for_child_links,omitempty"`
 	// InMergeQueue and OnEpicMode are what the last offer for publication found
 	// the confirmed document waiting on; see runstate.PendingWrite.InMergeQueue.
 	InMergeQueue bool `json:"in_merge_queue,omitempty"`
@@ -310,7 +313,8 @@ func (s *Session) Writes() []PendingWrite {
 func (s *Session) refuseWrites(ctx context.Context, writes []artifact.Write) error {
 	// What the check below finds in a held document's links is said with the
 	// answer to its write, so nothing found for an earlier block is kept.
-	s.heldLinks = nil
+	// The target branch's document tree is read afresh for each block too.
+	s.heldLinks, s.targetTree = nil, nil
 	if len(writes) == 0 {
 		return nil
 	}
@@ -684,6 +688,7 @@ func (s *Session) recordWritesWithoutToolAudit(writes []artifact.Write) ([]Pendi
 			Write:          write,
 			Covering:       s.epicCovering[strings.TrimSpace(write.ID)],
 			ForPerson:      s.forPersonsCommand(write),
+			ForChildLinks:  s.epicChildLinks[strings.TrimSpace(write.ID)],
 		}}
 		if write.Action == artifact.WriteRevise && s.options.Documents != nil {
 			// A path the store cannot name is left out: the record still names the
@@ -721,6 +726,7 @@ func (s *Session) recordWritesWithoutToolAudit(writes []artifact.Write) ([]Pendi
 		answers.WriteString(s.answerWrite(record, settled, place))
 		answers.WriteString(s.heldLinksSaid(record))
 		answers.WriteString(coveringNotice(record.pending))
+		answers.WriteString(childLinksNotice(record.pending))
 		answered = append(answered, record)
 	}
 	if len(pending) == 0 {
@@ -1301,28 +1307,29 @@ func (p PendingWrite) recordedSummary() map[string]any {
 // be the one the operator was shown in an earlier one.
 func (p PendingWrite) recorded() runstate.PendingWrite {
 	return runstate.PendingWrite{
-		Publication:  p.Publication,
-		Intent:       string(p.Write.Intent),
-		ID:           p.ID,
-		Turn:         p.Turn,
-		WrittenAt:    p.WrittenAt,
-		Action:       string(p.Write.Action),
-		Artifact:     strings.TrimSpace(p.Write.ID),
-		Kind:         string(p.Write.Kind),
-		Title:        strings.TrimSpace(p.Write.Title),
-		Supports:     p.Write.Supports,
-		Covers:       p.Write.Covers,
-		Built:        string(p.Write.Built),
-		Parent:       strings.TrimSpace(p.Write.Parent),
-		Directory:    strings.TrimSpace(p.Write.Directory),
-		Body:         p.Write.Body,
-		Section:      strings.TrimSpace(p.Write.Section),
-		Reason:       strings.TrimSpace(p.Write.Reason),
-		Answers:      p.Write.Answers,
-		Hold:         p.Write.Hold,
-		Covering:     p.Covering,
-		ForPerson:    p.ForPerson,
-		WaitsForRoom: p.WaitsForRoom,
+		Publication:   p.Publication,
+		Intent:        string(p.Write.Intent),
+		ID:            p.ID,
+		Turn:          p.Turn,
+		WrittenAt:     p.WrittenAt,
+		Action:        string(p.Write.Action),
+		Artifact:      strings.TrimSpace(p.Write.ID),
+		Kind:          string(p.Write.Kind),
+		Title:         strings.TrimSpace(p.Write.Title),
+		Supports:      p.Write.Supports,
+		Covers:        p.Write.Covers,
+		Built:         string(p.Write.Built),
+		Parent:        strings.TrimSpace(p.Write.Parent),
+		Directory:     strings.TrimSpace(p.Write.Directory),
+		Body:          p.Write.Body,
+		Section:       strings.TrimSpace(p.Write.Section),
+		Reason:        strings.TrimSpace(p.Write.Reason),
+		Answers:       p.Write.Answers,
+		Hold:          p.Write.Hold,
+		Covering:      p.Covering,
+		ForPerson:     p.ForPerson,
+		ForChildLinks: p.ForChildLinks,
+		WaitsForRoom:  p.WaitsForRoom,
 		// An invariant's own fields, carried so the invariant approved later is
 		// the one written.
 		EstablishedBy: p.Write.EstablishedBy,
@@ -1359,6 +1366,7 @@ func restoredWrite(conversationID string, recorded runstate.PendingWrite) Pendin
 		WaitsForRoom:   recorded.WaitsForRoom,
 		Covering:       recorded.Covering,
 		ForPerson:      recorded.ForPerson,
+		ForChildLinks:  recorded.ForChildLinks,
 
 		ReturnsHold:      recorded.ReturnsHold,
 		ReturnedFindings: recorded.ReturnedFindings,

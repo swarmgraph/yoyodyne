@@ -65,7 +65,7 @@ func (d StartDecision) refuseDocument(document runstate.DocumentPublication) *Ou
 	}
 	written := document.Candidate.Artifact
 	decision := d(maystart.DocumentRun(maystart.PublishDocument, document.EpicItems()...).Of(maystart.Document{
-		ID: written.ID, Title: written.Title, WriteID: document.WriteID, ConfirmedAt: written.ConfirmedAt(), Owner: document.Owner, ForPerson: document.ForPerson,
+		ID: written.ID, Title: written.Title, WriteID: document.WriteID, ConfirmedAt: written.ConfirmedAt(), Owner: document.Owner, ForPerson: document.ForPerson, ForChildLinks: len(document.ForChildLinks) > 0,
 	}))
 	if decision.MayStart() {
 		return nil
@@ -77,10 +77,10 @@ func (d StartDecision) refuseDocument(document runstate.DocumentPublication) *Ou
 // for, before the run's record is made. The harness wires it to the one writer
 // of their progress (cli's components.epicStarts). withdraw takes it back where
 // the record was refused. document names the write a document's run publishes,
-// and is empty for every other run, and forPerson says a person's own command
-// asked for that write (epicprogress.Store.ReserveRunOf). Nil is a caller that
+// and is empty for every other run, and letThrough says epic mode does not
+// hold that write though it may be in no open epic (epicprogress.Store.ReserveRunOf). Nil is a caller that
 // names no epic.
-type EpicStarts func(runID string, items []string, document epicscope.DocumentWrite, forPerson bool) (withdraw func() error, err error)
+type EpicStarts func(runID string, items []string, document epicscope.DocumentWrite, letThrough bool) (withdraw func() error, err error)
 
 // reserve reserves the start of one run. A start that cannot be written down is
 // not made.
@@ -90,16 +90,16 @@ func (e EpicStarts) reserve(state runstate.State) (func() error, error) {
 	}
 	items := []string{state.WorkItemID}
 	var document epicscope.DocumentWrite
-	forPerson := false
+	letThrough := false
 	switch {
 	case state.Document != nil:
 		items = state.Document.EpicItems()
 		document = epicscope.DocumentWrite{DocumentID: state.Document.Candidate.Artifact.ID, WriteID: state.Document.WriteID}
-		forPerson = state.Document.ForPerson
+		letThrough = state.Document.LetThroughEpicMode()
 	case state.OutsideFile != nil:
 		items = []string{state.OutsideFile.For}
 	}
-	withdraw, err := e(state.RunID, items, document, forPerson)
+	withdraw, err := e(state.RunID, items, document, letThrough)
 	if err != nil {
 		refused := &OutsideNamedEpicsError{WorkItemID: state.WorkItemID, Decision: maystart.Decision{Answer: maystart.CouldNotTell,
 			Why: fmt.Sprintf("its start could not be written down in its epic's progress (%v)", err), Clears: "that progress can be written, and the epic is open"}}

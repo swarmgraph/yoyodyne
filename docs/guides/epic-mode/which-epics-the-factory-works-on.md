@@ -111,7 +111,9 @@ past `triage.stuck_merge_age` is listed again.
 A document may be published where the work items it answers include a member of
 an open epic, or the open epic itself. It answers each item its owner listed,
 the one its latest revision names, and the one the approval it recorded names by
-its reason's first word. A refused document stays confirmed and waiting
+its reason's first word. A revision that only adds links its owner was asked for,
+from a document down to its children, may be published too
+([writing a document](../documents/writing-a-document.md)). A refused document stays confirmed and waiting
 with nothing counted against it, and the harness starts it once it is allowed; a
 document run already recorded carries on to its end.
 

@@ -101,6 +101,10 @@ type Document struct {
 	// ForPerson says a person's own command asked for the write
 	// (runstate.DocumentPublication.ForPerson), which epic mode never refuses.
 	ForPerson bool
+	// ForChildLinks says the revision only adds links its owner owes to the
+	// document's children (runstate.DocumentPublication.ForChildLinks), which
+	// epic mode lets through.
+	ForChildLinks bool
 }
 
 // Path is the way it is about to start, and empty for what is on no path.
@@ -389,7 +393,10 @@ func decide(view epicprogress.View, start Start) Decision {
 	case documentRun:
 		// A person's own command is never refused by epic mode
 		// (docs/designs/design-document-upkeep.md, section 7).
-		if start.document.ForPerson {
+		// Nor is a revision that only adds the links to its children its owner
+		// was asked for (docs/designs/missing-child-links-reach-their-owner.md,
+		// decision 4).
+		if start.document.ForPerson || start.document.ForChildLinks {
 			return Decision{Answer: May}
 		}
 		// The operator's answer to let this one write land lifts epic mode's

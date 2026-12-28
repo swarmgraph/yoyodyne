@@ -389,6 +389,13 @@ type Options struct {
 	// against while epic mode is on (epicdocuments.go). It is optional, and a
 	// conversation without one refuses no document for the epics and ties none.
 	EpicDocuments EpicDocuments
+	// DocumentTree reads the document tree on the target branch, and FollowUps
+	// the follow-ups kept, for the links between a parent document and its
+	// children (childlinks.go). Both are optional: without the first an answer to
+	// a write names no missing link, and without either no revision is let
+	// through epic mode for the links it adds.
+	DocumentTree DocumentTree
+	FollowUps    FollowUps
 	// DocumentContradictions reads the documents found, after a landing, to
 	// contradict another document in the document tree, which every turn opens
 	// by counting (contradictions.go). It is optional, and a conversation
@@ -1070,6 +1077,13 @@ type Session struct {
 	// while epic mode is on; such a document is never kept back behind documents
 	// waiting only on epic mode (runstate.WaitingCount). See refuseOutsideEpics.
 	epicInside map[string]bool
+	// epicChildLinks is, for the block being recorded, the children each
+	// document let through epic mode for its child links adds a link to, by
+	// document identifier; see addsOnlyChildLinks.
+	epicChildLinks map[string][]string
+	// targetTree is the document tree on the target branch as read for the block
+	// being recorded, nil until something asks for it; see readTargetTree.
+	targetTree *targetTree
 	// forPerson names the one document a person's own command asked this pass
 	// to revise, and is empty otherwise; see ForPersonsCommand.
 	forPerson string
