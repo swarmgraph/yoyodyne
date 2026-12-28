@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/mason-bryant/yoyodyne/internal/artifacthome"
+	"github.com/mason-bryant/yoyodyne/internal/chat"
 	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
 	"github.com/mason-bryant/yoyodyne/internal/doctree"
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator"
@@ -44,6 +45,17 @@ func childLinkFollowUps(parts components) *orchestrator.ChildLinkFollowUps {
 		return nil
 	}
 	return &orchestrator.ChildLinkFollowUps{FollowUps: store, Tree: documentTreeAt(parts)}
+}
+
+// conversationFollowUps is the product's follow-ups as a conversation reads
+// them, or nil where they cannot be kept, which lets no revision through epic
+// mode for its child links.
+func conversationFollowUps(parts components) chat.FollowUps {
+	store, err := runstate.NewFollowUpStore(parts.stateRoot, parts.config.Product.ID)
+	if err != nil {
+		return nil
+	}
+	return store
 }
 
 // writeChildLinksAtStart writes, as a watch session starts, a follow-up for

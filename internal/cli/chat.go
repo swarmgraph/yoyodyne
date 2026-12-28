@@ -1088,6 +1088,11 @@ func (p preparedChat) open(ctx context.Context, hold *runstate.ConversationHold,
 		// The open epics and their members, which a document written while epic
 		// mode is on has to answer or cover the code of.
 		EpicDocuments: conversationEpicDocuments(parts, chatTracker(processRunner, repository)),
+		// The document tree on the target branch and the follow-ups kept, which
+		// name the child links a written document is missing and let a revision
+		// that only adds the ones owed through epic mode.
+		DocumentTree: documentTreeAt(parts),
+		FollowUps:    conversationFollowUps(parts),
 		// The documents found contradicting another document in the document
 		// tree, which every turn opens by counting.
 		DocumentContradictions: conversationContradictions(repository, cfg.Product, parts.stateRoot),

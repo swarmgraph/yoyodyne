@@ -353,6 +353,7 @@ func TestTheWriteContractStatesTheBoundsItIsHeldTo(t *testing.T) {
 		"A document that has passed review and only waits in the merge queue takes none of those places; if the queue hands it back it counts again",
 		"a document that answers an item of an open epic is never kept back behind documents that wait only because epic mode will not publish them",
 		"name which documents take a place, which only wait in the merge queue, and which only wait on epic mode",
+		EpicModeRule + " One revision needs neither: one that only adds links from the document to its children, each asked for by an open follow-up you own, is let through",
 	} {
 		if !strings.Contains(contract, says) {
 			t.Errorf("the contract does not say %q:\n%s", says, contract)

@@ -8,7 +8,9 @@ package chat
 //   - a write that is not inside is refused when the block arrives, before
 //     anything is recorded or checked, with the epics and members the role can
 //     name, so it writes the document again in the same reply, except the one
-//     document a person's own command asked the pass for (ForPersonsCommand);
+//     document a person's own command asked the pass for (ForPersonsCommand),
+//     and a revision that only adds links to children an open follow-up of the
+//     role's names (addsOnlyChildLinks in childlinks.go);
 //   - every turn of a role that writes documents opens with one line naming the
 //     open epics, so it does not draft one it cannot land;
 //   - a confirmed document kept waiting since before epic mode began, because it
@@ -55,12 +57,18 @@ type documentCovers interface {
 type OutsideEpicsError struct {
 	Documents []string
 	Scope     maystart.Scope
+	// ChildLinks says, for each document owed links to its children, why the
+	// write was not let through as only adding them (addsOnlyChildLinks).
+	ChildLinks []string
 }
 
 func (e *OutsideEpicsError) Error() string {
 	var said strings.Builder
 	fmt.Fprintf(&said, "Epic mode is on, and %s %s no open epic or member of one in \"answers\" and %s no code such a member changes in \"covers\". Write it again in this reply naming one of them.\n\n",
 		strings.Join(e.Documents, " and "), either(len(e.Documents), "names", "name"), either(len(e.Documents), "lists", "list"))
+	for _, why := range e.ChildLinks {
+		said.WriteString(why + "\n\n")
+	}
 	said.WriteString(strings.TrimRight(e.Scope.Members(), "\n"))
 	return said.String()
 }
@@ -137,22 +145,33 @@ func (s *Session) forPersonsCommand(write artifact.Write) bool {
 // refuseOutsideEpics refuses a block writing any document that is inside no open
 // epic, and remembers for the rest of the block the members whose code each
 // document covers, which recordWrites keeps on the write. The document a
-// person's own command asked for is never refused (ForPersonsCommand).
+// person's own command asked for is never refused (ForPersonsCommand), and nor is
+// a revision that only adds links its owner owes (addsOnlyChildLinks).
 func (s *Session) refuseOutsideEpics(ctx context.Context, writes []artifact.Write) error {
-	s.epicCovering, s.epicInside = nil, nil
+	s.epicCovering, s.epicInside, s.epicChildLinks = nil, nil, nil
 	scope, on := s.epicScope(ctx)
 	if !on {
 		return nil
 	}
-	var outside []string
+	var outside, childLinks []string
+	linked := map[string][]string{}
 	covering := map[string][]string{}
 	insideEpics := map[string]bool{}
 	for _, write := range writes {
 		inside, holds := scope.Inside(writeAnswers(write), s.writeCovers(write))
 		if !holds {
-			if !s.forPersonsCommand(write) {
-				outside = append(outside, strings.TrimSpace(write.ID))
+			if s.forPersonsCommand(write) {
+				continue
 			}
+			children, why := s.addsOnlyChildLinks(ctx, write)
+			if len(children) > 0 {
+				linked[strings.TrimSpace(write.ID)] = children
+				continue
+			}
+			if why != "" {
+				childLinks = append(childLinks, why)
+			}
+			outside = append(outside, strings.TrimSpace(write.ID))
 			continue
 		}
 		insideEpics[strings.TrimSpace(write.ID)] = true
@@ -163,9 +182,9 @@ func (s *Session) refuseOutsideEpics(ctx context.Context, writes []artifact.Writ
 		}
 	}
 	if len(outside) > 0 {
-		return &OutsideEpicsError{Documents: outside, Scope: scope}
+		return &OutsideEpicsError{Documents: outside, Scope: scope, ChildLinks: childLinks}
 	}
-	s.epicCovering, s.epicInside = covering, insideEpics
+	s.epicCovering, s.epicInside, s.epicChildLinks = covering, insideEpics, linked
 	return nil
 }
 

@@ -591,6 +591,10 @@ type PendingWrite struct {
 	// this write, so epic mode did not refuse it and does not hold its run; see
 	// DocumentPublication.ForPerson.
 	ForPerson bool `json:"for_person,omitempty"`
+	// ForChildLinks are the children this revision adds links to, where that is
+	// all it does and epic mode let it through for them; see
+	// DocumentPublication.ForChildLinks.
+	ForChildLinks []string `json:"for_child_links,omitempty"`
 	// WaitsForRoom says the harness kept this document, written while the
 	// conversation already had MaxPendingWrites documents waiting, rather than
 	// refusing it, and sends it once one of them is settled. Until then it is

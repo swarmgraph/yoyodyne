@@ -291,6 +291,28 @@ notes are written on them, and its run then starts with the text as it was
 confirmed — no new revision, no new confirmation and no second check of its
 words. A person's own command or edit by hand is never refused for the epics.
 
+One more revision is let through without naming an epic: one that only adds the
+links its document is missing to its children. The writing role has to own an
+open [follow-up](../../designs/missing-child-links-reach-their-owner.md) for
+each child it links to, and, compared line by line with the document's copy on
+the target branch, the revision may only add lines, each holding a link to one
+of those children. The harness's own header and `Part of` line are left out of
+the comparison. Its run is not held for the epics, and its reviewer is told why
+it was let through and to refuse anything more. A revision that also changes,
+moves or removes another line, adds a line with no such link, or sets a
+different title, parent or `covers` is refused as any write naming no epic is,
+and the refusal says what else it does. Such a revision still waits its turn
+where the conversation's places for waiting documents are all taken. The line
+that opens the role's turn and its instructions for writing a document both
+name this exception.
+
+Whether or not epic mode is on, the answer to a write names each child document
+the written text does not link to, by title, id and path, and asks for a line
+for each in this revision or the next. Where the written document's own parent
+does not link to it, the answer names that parent and says its owner will be
+asked for the line once the document lands. Neither refuses the write, and where
+the document tree on the target branch cannot be read the answer says so.
+
 A policy that is not automatic retains operator confirmation. A document of
 the product's intent — anything governed by `approvals.brief` or
 `approvals.goals`, which takes in the non-goals, the operating rules, and every

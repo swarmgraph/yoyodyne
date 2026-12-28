@@ -23,6 +23,15 @@ func TestEveryDocumentIsInsideWhileEpicModeIsOff(t *testing.T) {
 	}
 }
 
+func TestTheLineSaysARevisionOnlyAddingOwedChildLinksIsLetThrough(t *testing.T) {
+	t.Parallel()
+	for name, scope := range map[string]Scope{"an epic is open": insideScope(), "no epic is open": {On: true}} {
+		if line := scope.Line(); !strings.Contains(line, "a revision that only adds links to the document's children that open follow-ups of yours ask for") {
+			t.Errorf("%s: Line() = %q; want it to name the revision that is let through", name, line)
+		}
+	}
+}
+
 func TestADocumentIsInsideByWhatItAnswersOrTheCodeItCovers(t *testing.T) {
 	t.Parallel()
 	scope := insideScope()
