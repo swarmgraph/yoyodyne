@@ -4,7 +4,7 @@ kind: design
 title: 'What became of each edit to an agreed passage: recording the outcome, the open edits, and the outcome panel on real records'
 supports:
     - v1-goals
-built: partly built
+built: built
 parent: document-tree-as-the-specification
 passages:
     - id: p1.1
@@ -40,22 +40,18 @@ passages:
       words: The ruling on a new list of waiting
       changed: 3
 status: active
-revision: 4
+revision: 5
 changed:
     action: amended
     by: architect
-    at: 2026-12-28T12:40:42.437065Z
-    reason: Recording what became of each edit (piece 6a-2, yoyodyne-5hiji.6) landed on main at 19adc8da6 on December 28, 2026, so the design says it is built, and what exists today is brought up to date. Ruling 4 said a settle is never put to the operator; it now states the one exception the code and the guide on writing a document already have, a project where no reviewed run can carry a document. Read against main at 5c6ed3d9. The outcome panel on real records (6b) is still to build.
-    outcomes:
-        - passage: p1.4
-          outcome: already-true
-          names: 'Landed on main at 19adc8da6 (yoyodyne-5hiji.6): PrepareConfirmation in internal/artifact/publication.go confirms a settle whatever the approval setting; confirmDocument in internal/chat/documentpublication.go leaves it waiting where no run can carry it; writeUnblocks in internal/chat/askone.go words the question then put to the operator.'
+    at: 2026-12-28T16:00:48.749753Z
+    reason: 'Carries the approved change from the outcome panel item (yoyodyne-47cq8): piece 6b is built, so what exists today, how the page reads it and the build pieces say so, and the design now says how an edit with no recorded outcome is shown. No ruling changes. Read against the change that built it, 3c529b06.'
 approved:
     policy: approvals.designs
-    revision: 4
+    revision: 5
     by: harness
-    at: 2026-12-28T12:40:42.437065Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7514, for document-7514.1 under the automatic approval policy
+    at: 2026-12-28T16:00:48.749753Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7524, for document-7524.1 under the automatic approval policy
 ---
 Part of: overview > dashboard > document-tree-as-the-specification
 
@@ -65,7 +61,7 @@ This is the child design for piece 6 of [the owner document page design](documen
 
 It serves the v1 goal that the approved document tree is the product's specification, in the words "every substantive edit is tracked to a stated outcome", and the goal of a traceable chain from the brief to verification. It is held to the standing goals of plain language and near autonomy: no outcome is asked of the owner, and every outcome is said in words.
 
-It was written against main at aa778db3, read on December 27, 2026, and its build pieces were revised against main at 66ecdf5b the same day. What exists today and what is built were read again at 5c6ed3d9 on December 28, 2026.
+It was written against main at aa778db3, read on December 27, 2026, and its build pieces were revised against main at 66ecdf5b the same day. What exists today and what is built were read again at 5c6ed3d9 on December 28, 2026, and the outcome panel in the change that built it (yoyodyne-47cq8) the same day.
 
 ## What exists today
 
@@ -73,7 +69,7 @@ It was written against main at aa778db3, read on December 27, 2026, and its buil
 - A revision entry holds what happened, under which role, when, why, what the role says it did to intent, and the outcomes of the agreed passages it changed (`Revision` in `internal/artifact/artifact.go`).
 - A role records outcomes when it writes a revision, and settles open edits later with the `settle` action. The harness checks both and writes them into the header (`internal/artifact/outcomes.go`), and checks the work items they name against the tracker (`internal/chat/editsettling.go`). Each turn of a role that owns documents opens with the edits to them that are still open.
 - The header reader in `internal/artifact/store.go` refuses a field it does not know (`decoder.KnownFields(true)`), so a header carrying a new field is refused by any running copy of the harness built before that field.
-- The page's outcome panel is still drawn from the invented example list in `internal/dashboard/assets/document-examples.js`, under the heading Example, not from your records, with the seven words in `document.js` (`outcomeWords`). Its button to ask for news of an open edit is kept in the browser only.
+- The page's outcome panel is read from the document's Git history (`ReadPassageOutcomes` in `internal/readmodel/documentoutcomes.go`) and served at `/api/documents/<id>/outcomes`. Open edits are counted on the page, in the tree and in Changes, and asking for news of one sends a question to the role the document names as moving it next.
 - [Passage identity](passage-identity.md) (piece 5) has landed: each agreed passage has an identity in the document's header, and each changed passage is matched to the one it continues, or the revision is refused back where the match is not certain.
 
 ## The ruling
@@ -89,20 +85,19 @@ It was written against main at aa778db3, read on December 27, 2026, and its buil
 
 ## How the page reads it
 
-None of this section is built yet; it is piece 6b.
-
 - **The outcome panel on real records.** For the selected passage, the dashboard reads the document's history from Git, newest first, and collects from each commit's header the entries naming that passage's identity, in `changed` and in `settled`. It serves them at `/api/documents/<id>/outcomes`, to the token alone, as the document's text is served. It reads at most the 100 most recent commits that touched the file; where there are more, the panel says how many were not read.
+- **An edit with no recorded outcome.** The history can show that the passage's words changed where no entry says what became of the edit. An edit made before outcomes were kept in that document says so. One made since, such as an edit made by hand, or one whose settling change could not be read, is listed as not recorded. Neither is counted as open: only the header's `open_edits` says an edit is open and who moves it next, and the page guesses neither.
 - **The open edits.** The page's line of what is unsettled in the document, the tree's counts, and the Changes view count each open edit from `open_edits`, each with the role that moves it next and how long it has been open, in local time with the zone named.
-- **Asking for news of an open edit** goes through the ask act, as extended by piece 3, to the role named as moving it next, carrying the document, revision and passage. It decides nothing.
-- **The example data goes.** In the same change, the outcome list and the Example heading leave the outcome panel, and the tests of section 8 of the parent design are kept passing: no real area carries the heading, and the area left on example data keeps it.
+- **Asking for news of an open edit** goes through the ask act, as extended by piece 3, to the role named as moving it next, carrying the document, revision and passage. The server words the question and takes the role from the document's own record, and refuses where the edit is no longer open. Where that role has no conversation to reach, the Lead Product Manager is asked instead and the panel says why. It decides nothing.
+- **The example data is gone.** The outcome list and the Example heading have left the outcome panel, and the tests of section 8 of the parent design still pass: no real area carries the heading, and an area left on example data keeps it.
 
 ## Build pieces
 
-Piece 6 is three parts. Writing and reading can each be checked on their own, and the writing is itself split in two because of the header reader. That reader refuses a field it does not know, so a document whose header carries `outcomes`, `open_edits` or `settled` would be refused by any running copy of the harness built before those fields. An older build can do without the fields: ignoring them lets it do nothing its own rules forbid. So the part that reads and keeps the fields shipped first, and the part that writes them followed, as for passage identity.
+Piece 6 is three parts, all built. Writing and reading can each be checked on their own, and the writing is itself split in two because of the header reader. That reader refuses a field it does not know, so a document whose header carries `outcomes`, `open_edits` or `settled` would be refused by any running copy of the harness built before those fields. An older build can do without the fields: ignoring them lets it do nothing its own rules forbid. So the part that reads and keeps the fields shipped first, and the part that writes them followed, as for passage identity.
 
 - **6a-1. The header keeps the three fields. Built.** It landed on main on December 27, 2026 (yoyodyne-qf41w). The `outcomes` entries on a revision's `changed` line, and the `open_edits` and `settled` fields, are read by the header reader, kept on `Artifact`, and written back unchanged (`internal/artifact/outcomes.go`, `store.go`).
 - **6a-2. Recording outcomes. Built.** It landed on main at 19adc8da6 on December 28, 2026 (yoyodyne-5hiji.6). The outcome entries and the `settle` action in the document block, and their description in the write instructions every role is given; writing the three fields at publication; every check in ruling 5 and the limits below, each refusing the document back and naming the problem; and the briefing line for a role's open edits, which names at most 100 of them in one turn and counts the rest.
-- **6b. The outcome panel on real records. Still to build.** The history read and its bound, the outcomes address, the open edit counts on the page, in the tree and in Changes, asking for news through the ask act, and removing the example outcomes and their heading. Browser tests at both screen sizes: every outcome is said in words; an open edit names who moves it next; a revision made before outcomes were kept is not counted as open; the panel carries no Example heading. Follows 6a-2 and piece 3. About 400 changed lines.
+- **6b. The outcome panel on real records. Built** (yoyodyne-47cq8). The history read and its bound, the outcomes address, the open edit counts on the page, in the tree and in Changes, asking for news through the ask act, and removing the example outcomes and their heading. Browser tests at both screen sizes: every outcome is said in words; an open edit names who moves it next; a revision made before outcomes were kept is not counted as open; the panel carries no Example heading.
 
 Where another design says a piece follows 6a, as [impact before work](impact-before-work.md) says of 7b, it follows both parts, and so follows 6a-2.
 
@@ -137,7 +132,7 @@ Ruled on December 27, 2026, on the development manager's question, put by the Le
 
 ### Why these parts
 
-Part 6a-1 was not combined with impact piece 7a, though both change the header reader and combining them would have meant one wait for every service rather than two. 7a cannot start before owner page piece 4, while 6a-1 could start at once, so combining would have held the outcomes reader behind piece 4. The combined piece would also have been about 650 changed lines, over the top of the project's range, with no reason it could not be checked on its own. Piece 7a is a new header field too, so the piece that first writes it, 7b, waits for the same two conditions, read for a build containing 7a.
+Part 6a-1 was not combined with impact piece 7a, though both change the header reader and combining them would have meant one wait for every service rather than two. 7a could not start before owner page piece 4, while 6a-1 could start at once, so combining would have held the outcomes reader behind piece 4. The combined piece would also have been about 650 changed lines, over the top of the project's range, with no reason it could not be checked on its own. Piece 7a is a new header field too, so the piece that first writes it, 7b, waits for the same two conditions, read for a build containing 7a.
 
 The three parts were estimated at about 900 changed lines, against 850 before the split, because the reader's tests stand on their own. Each is checked by its own tests.
 
@@ -151,6 +146,7 @@ Every fact here is in a document's header in Git, written once by the role that 
 - **A separate yes or no for substantive beside the outcome.** It would ask the role the same question twice, and the two answers could disagree.
 - **Keeping every outcome in the header for good.** The header would grow with every edit; the history in Git already keeps each one, and only the open edits need to be at hand.
 - **Settling an open edit by editing the earlier revision's entry.** Revision entries are the record of what was said when; a later answer is a new revision, as a correction to a work item's notes is a new note.
+- **Counting an edit with no recorded outcome as open.** An open edit names the role that moves it next, and nothing recorded names one for it, so the page would have to guess.
 - **Asking the owner to choose outcomes.** Every outcome is a decision of the role that owns the document; routing it to the owner would spend his attention on decisions the autonomy goal gives to roles.
 - **Writing the fields in one piece with the reader.** Any running copy of the harness on an older build would refuse every document whose header carried them, for as long as a move onto a new build is held.
 - **Combining the reader part with impact piece 7a.** See Build pieces: it would hold the outcomes reader behind owner page piece 4 and make a piece over the project's range.
