@@ -2,6 +2,7 @@ package maincheck_test
 
 import (
 	"context"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -77,5 +78,28 @@ func TestAnEnvironmentsTestThatFailsIsAResult(t *testing.T) {
 	}
 	if ended.Outcome != runstate.MainCheckFailed || ended.Detail != "it failed with exit code 2 and named no failing test" {
 		t.Fatalf("the test ended %+v", ended)
+	}
+}
+
+// Two tests that fail on one commit in the same second each keep their output,
+// masked, in a file of their own that their result names.
+func TestEachFailedEnvironmentTestNamesTheFileItsOutputIsKeptIn(t *testing.T) {
+	f := newFixture(t, t.TempDir())
+	f.check.RedactValues = []string{"held-by-the-harness-7f3a"}
+	seen := map[string]bool{}
+	for range 2 {
+		f.checks.then = [][]checks.Result{{passing("npm install")}, {failing("make dashboard-browser", firstRunOutput)}}
+		ended, _, err := f.check.TestOn(context.Background(), brokenCommit, "test-"+brokenCommit, browserTest)
+		if err != nil || ended.Outcome != runstate.MainCheckFailed {
+			t.Fatalf("the test ended %+v, %v", ended, err)
+		}
+		kept, err := os.ReadFile(ended.OutputFile)
+		if err != nil || !strings.Contains(string(kept), "first run: got 1, want 2") || strings.Contains(string(kept), "held-by-the-harness-7f3a") {
+			t.Fatalf("%q holds %q, %v; want the failure, masked", ended.OutputFile, kept, err)
+		}
+		seen[ended.OutputFile] = true
+	}
+	if len(seen) != 2 {
+		t.Fatalf("the files are %v, want one each", seen)
 	}
 }

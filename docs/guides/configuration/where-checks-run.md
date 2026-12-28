@@ -583,7 +583,8 @@ failing test keeps the end of its output instead. The run's record names the
 file, and so do the critical report and the warning the run files, near their
 start, so work admitted from the report carries the path to whoever fixes it.
 Only the latest 20 runs' files are kept; older ones are removed as each new one
-is written.
+is written. The check of a whole epic keeps the output of the checks it runs
+itself in the same way, in `epic-check-output` beside it.
 
 The schedule is kept in that record, so the supervisor restarting does not
 start a run early: the next run is due an interval after the latest one

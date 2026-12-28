@@ -3,6 +3,7 @@ package maincheck
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -38,7 +39,8 @@ type EnvironmentTest struct {
 // then the test, each through the shared checks runner, so each is held to its
 // own time limit and to the machine's limit on how many of the same heavy
 // command run at once. It answers how the test ended and the end of what it
-// printed, masked. A worktree that cannot be made, or an install step that does
+// printed, masked, and a test that failed names the file its failing tests'
+// output is kept in under OutputRoot. A worktree that cannot be made, or an install step that does
 // not pass, is a test that could not run, saying why. Only the caller's stop is
 // an error.
 func (c *Check) TestOn(ctx context.Context, commit, name string, test EnvironmentTest) (runstate.MainCheckResult, string, error) {
@@ -105,9 +107,11 @@ func (c *Check) TestOn(ctx context.Context, commit, name string, test Environmen
 		}
 	}
 	output = output[:0]
+	startedAt := c.now()
+	captured := newOutputCaptures(c.redactor(), MaxOutputPerCheck)
 	result, _, err := checks.RunEnvironmentCheckWith(ctx, c.Checks, checks.EnvironmentRequest{
 		RunID: runID, Directory: path, Command: test.Command, TimeLimit: test.TimeLimit, Permit: permit,
-	}, sink)
+	}, func(event execution.Event) error { return errors.Join(sink(event), captured.sink(event)) })
 	if ctx.Err() != nil {
 		return runstate.MainCheckResult{}, "", context.Cause(ctx)
 	}
@@ -118,7 +122,11 @@ func (c *Check) TestOn(ctx context.Context, commit, name string, test Environmen
 	if result.Command == "" {
 		result.Command = test.Command
 	}
-	return ending(result), said(), nil
+	ended := []runstate.MainCheckResult{ending(result)}
+	if ended[0].Outcome == runstate.MainCheckFailed {
+		c.keepFor(ctx, commit, startedAt, ended, &failingOutput{checks: []*checkOutput{{command: result.Command, first: captured.result(result)}}})
+	}
+	return ended[0], said(), nil
 }
 
 // endingSays is how a command that did not pass ended, in words: why it could

@@ -947,7 +947,7 @@ func (s *Store) Checked(naming Naming, check Check) (Check, error) {
 			// Something missing owes one correction, for the first rounds only. After
 			// them the Lead Product Manager decides, and nothing is owed.
 			if check.Found == FoundNotMet && entry.Rounds(epic) < MaxRounds {
-				check.Owed = &Correction{Missing: Missing(check), At: check.At}
+				check.Owed = &Correction{Missing: Missing(check), At: check.At, Outputs: check.Outputs}
 			}
 			entry.Checks = append(entry.Checks, check)
 			if check.Passed() {
@@ -1063,7 +1063,7 @@ func (s *Store) EvidenceAnswered(naming Naming, checkID, reportID, reason string
 				check.Asked.Operator, check.Asked.Says = operator, strings.TrimSpace(reason)
 				return nil
 			}
-			check.Owed = &Correction{Missing: strings.TrimSpace(reason), At: s.now().UTC(), Answered: &at}
+			check.Owed = &Correction{Missing: strings.TrimSpace(reason), At: s.now().UTC(), Outputs: check.Outputs, Answered: &at}
 			return nil
 		})
 	})

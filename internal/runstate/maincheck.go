@@ -130,6 +130,12 @@ type MainCheckResult struct {
 	// failed first and passed second fails under load rather than on the
 	// commit.
 	FirstRun *MainCheckFirstRun `json:"first_run,omitempty"`
+	// OutputFile is the file keeping this check's failing tests' output, and
+	// OutputNotKept why there is none. Both are set only on the results the
+	// check of a whole epic reads, because it can take them from more than one
+	// run (internal/epiccheck); a MainCheckRun names its one file itself.
+	OutputFile    string `json:"output_file,omitempty"`
+	OutputNotKept string `json:"output_not_kept,omitempty"`
 }
 
 // MainCheckFirstRun is the first, failed run of a check whose failing tests

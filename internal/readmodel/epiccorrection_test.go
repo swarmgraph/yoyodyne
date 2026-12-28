@@ -26,6 +26,8 @@ func TestEachStepOfACorrectionNamesWhoOwesIt(t *testing.T) {
 	b.check(epicprogress.FoundNotMet, hours(2))
 	b.owe("the second thing: nothing reads it", "")
 	b.wants(EpicWorking, "Waiting on the development manager: write the piece that corrects the check", "naming that check: the second thing: nothing reads it")
+	b.entry.Checks[0].Owed.Outputs = []string{"/state/epic-check-output/kept.txt"}
+	b.wants(EpicWorking, "naming that check (Each failing test's output in the checks it read is kept in /state/epic-check-output/kept.txt): the second thing: nothing reads it")
 	b.owe("the second thing: nothing reads it", statePiece)
 	b.wants(EpicWorking, "Waiting on the reviewer: judge whether the correcting piece "+statePiece+" joins the epic")
 

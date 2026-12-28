@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"os"
 	"slices"
 	"strings"
 	"time"
@@ -321,6 +322,7 @@ func (r EnvironmentRan) says() string {
 		if r.Test.Detail != "" {
 			said += "; " + r.Test.Detail
 		}
+		said += outputSays(r.Test)
 		said += fmt.Sprintf(". This is what the epic lacks: %s does not pass on commit %s. Whatever the description asks that this test shows is not met.\n", test, r.Commit)
 		if tail := lastLines(r.Output, 20); tail != "" {
 			said += "  It ended on:\n" + indent(tail, "    ") + "\n"
@@ -401,7 +403,7 @@ func (c Checker) results(ctx context.Context, naming epicprogress.Naming, id, co
 			}
 			// A forge reading names the forge's checks, not commands run here.
 			if run.From == runstate.MainCheckFromHere && run.Commit == commit && config.CheckSetDigest(commands) == want && !slices.ContainsFunc(run.Checks, couldNotRun) {
-				return Results{Commit: commit, From: fromScheduled + " at " + runstate.LocalStamp(run.StartedAt), Checks: run.Checks}, nil
+				return Results{Commit: commit, From: fromScheduled + " at " + runstate.LocalStamp(run.StartedAt), Checks: withKeptOutput(run)}, nil
 			}
 		}
 	}
@@ -424,6 +426,60 @@ func (c Checker) results(ctx context.Context, naming epicprogress.Naming, id, co
 		return Results{}, fmt.Errorf("read the kept results of the checks on %s: %w", commit, err)
 	}
 	return ran, nil
+}
+
+// withKeptOutput is a scheduled run's results, each check with a failure in it
+// naming the file that run kept its output in, or saying none was kept. A merge
+// queue candidate's results need none of this: they are used only where every
+// check passed.
+func withKeptOutput(run runstate.MainCheckRun) []runstate.MainCheckResult {
+	ended := slices.Clone(run.Checks)
+	for i := range ended {
+		if ended[i].Outcome != runstate.MainCheckFailed && ended[i].FirstRun == nil {
+			continue
+		}
+		if run.OutputFile == "" {
+			ended[i].OutputNotKept = "the scheduled check kept none"
+		} else if _, err := os.Stat(run.OutputFile); err != nil {
+			// Only the latest runs' files are kept, so a record can outlive its file.
+			ended[i].OutputNotKept = "the file the scheduled check kept it in can no longer be read"
+		} else {
+			ended[i].OutputFile = run.OutputFile
+		}
+	}
+	return ended
+}
+
+// keptOutputs is each file holding the output of a check, or of an environment's
+// test, that ended failed, once each. One that passed when its failing tests were
+// run once more is not something the epic lacks, so its file is not named.
+func keptOutputs(results []Results, ran []EnvironmentRan) []string {
+	var ended []runstate.MainCheckResult
+	for _, result := range results {
+		ended = append(ended, result.Checks...)
+	}
+	for _, test := range ran {
+		ended = append(ended, test.Test)
+	}
+	var files []string
+	for _, check := range ended {
+		if check.Outcome == runstate.MainCheckFailed && check.OutputFile != "" && !slices.Contains(files, check.OutputFile) {
+			files = append(files, check.OutputFile)
+		}
+	}
+	return files
+}
+
+// outputSays is where a check's failing tests' output is kept, or that it is
+// not, as a clause for the session, and empty where nothing failed.
+func outputSays(check runstate.MainCheckResult) string {
+	switch {
+	case check.OutputFile != "":
+		return "; each failing test's output is kept in " + check.OutputFile
+	case check.OutputNotKept != "":
+		return "; its failing tests' output was not kept: " + check.OutputNotKept
+	}
+	return ""
 }
 
 // run runs the checks once, and once more for each the machine ended. A failure
@@ -535,6 +591,7 @@ func prompt(given Given, results []Results, environments []givenEnvironment, ran
 			if check.Detail != "" {
 				fmt.Fprintf(&said, "; %s", check.Detail)
 			}
+			said.WriteString(outputSays(check))
 			said.WriteString("\n")
 		}
 		if result.From == fromNone {

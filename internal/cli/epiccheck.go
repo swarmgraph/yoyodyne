@@ -344,14 +344,19 @@ func queuedOf(landing runstate.MergeQueueLanding, generations []runstate.MergeQu
 }
 
 // checkout runs the checks in a worktree of the commit's own under the product's
-// state, with the runner and limits every landing check runs under.
+// state, with the runner and limits every landing check runs under. Each failing
+// test's output is kept in a folder of its own beside it, under the limits and
+// masking of the scheduled check of the target branch (internal/maincheck).
 func (e epicChecks) checkout() *maincheck.Check {
 	cfg := e.parts.config
 	return &maincheck.Check{
 		Repository: e.parts.repository,
 		Remote:     cfg.Execution.Remote,
 		WorkRoot:   filepath.Join(home.ProductDirectory(e.parts.stateRoot, string(cfg.Product.ID)), "epic-check"),
-		Git:        e.parts.runner,
+		OutputRoot: filepath.Join(home.ProductDirectory(e.parts.stateRoot, string(cfg.Product.ID)), "epic-check-output"),
+		// Masked in the kept output, as the checks runner masks them.
+		RedactValues: e.parts.redactValues,
+		Git:          e.parts.runner,
 		Checks: checks.Runner{
 			Process:           e.parts.runner,
 			Timeout:           cfg.Execution.LandingCheckTimeout.Duration(),

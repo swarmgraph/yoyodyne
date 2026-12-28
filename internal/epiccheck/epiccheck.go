@@ -270,7 +270,7 @@ func (c Checker) Check(ctx context.Context, naming epicprogress.Naming, id strin
 	if answer.Session == "" || slices.Contains(Worked(given), answer.Session) {
 		return refuse(fmt.Errorf("the session %q that answered check %s is not one that did none of the epic's work, so its answer is not kept", answer.Session, id))
 	}
-	check, err := c.Progress.Checked(naming, epicprogress.Check{ID: id, Commit: commit, Findings: answer.Findings, Again: given.Again})
+	check, err := c.Progress.Checked(naming, epicprogress.Check{ID: id, Commit: commit, Findings: answer.Findings, Again: given.Again, Outputs: keptOutputs(results, ran)})
 	return check, decision, err
 }
 

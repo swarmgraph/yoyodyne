@@ -604,6 +604,11 @@ type Check struct {
 	// Again is a check made again on the new approved heads after a change handed
 	// over was repaired (Entry.Repaired). It is not a round of correction.
 	Again bool `json:"again,omitempty"`
+	// Outputs are the files keeping the output of each failing test in the
+	// project's checks this check read (internal/maincheck), and empty where none
+	// failed or none was kept. Only the latest runs' files are kept, so an old
+	// check can name one since removed.
+	Outputs []string `json:"outputs,omitempty"`
 }
 
 // RecordKey is the check's identifier (recordjson.Keyed).
@@ -639,6 +644,9 @@ type Correction struct {
 	// evidence it lacked.
 	Missing string    `json:"missing"`
 	At      time.Time `json:"at"`
+	// Outputs are the check's (Check.Outputs), so whoever writes or takes the
+	// piece starts from the failure the check saw.
+	Outputs []string `json:"outputs,omitempty"`
 	// Answered is when the Lead Product Manager's handling that named the evidence
 	// was recorded, for a correction owed for evidence.
 	Answered *time.Time `json:"answered,omitempty"`
@@ -779,6 +787,15 @@ const (
 	maxCheckOwedBytes = 4 << 10
 )
 
+// OutputsSaid names the files keeping failing tests' output, in one sentence
+// with no full stop, and is empty where there are none.
+func OutputsSaid(files []string) string {
+	if len(files) == 0 {
+		return ""
+	}
+	return "Each failing test's output in the checks it read is kept in " + strings.Join(files, " and ")
+}
+
 // ChecksSaid is every check of the whole epic made for the naming, oldest first,
 // one line each: its identifier, when it was made in the operator's local time,
 // the commit it read, and what it found, with what was missing for a check that
@@ -814,6 +831,9 @@ func ChecksSaid(epic epicscope.Epic, entry Entry) string {
 			}
 			line += "found a step the description reserves for a person: " + oneline.Fold(strings.Join(steps, "; "), maxCheckSaidBytes)
 		}
+		if said := OutputsSaid(check.Outputs); said != "" {
+			line += ". " + said
+		}
 		lines = append(lines, line)
 	}
 	return strings.Join(lines, "\n")
@@ -839,9 +859,14 @@ func (s *Store) ChecksOf(epic string) (string, error) {
 }
 
 // CorrectionNote is the note of fixed form written on a correcting piece, for
-// people to read. Nothing reads it to decide anything.
+// people to read, the developer who takes the piece among them, so it names the
+// files the failing tests' output is kept in. Nothing reads it to decide anything.
 func CorrectionNote(epic string, check Check) string {
-	return fmt.Sprintf("Written as the correction owed by the check of the whole epic %s, %s, which read commit %s.", epic, check.ID, check.Commit)
+	note := fmt.Sprintf("Written as the correction owed by the check of the whole epic %s, %s, which read commit %s.", epic, check.ID, check.Commit)
+	if said := OutputsSaid(check.Outputs); said != "" {
+		note += " " + said + "."
+	}
+	return note
 }
 
 // CheckAnswer is the answer a check gives one thing the description asks.
