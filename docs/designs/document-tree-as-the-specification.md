@@ -7,18 +7,18 @@ supports:
 built: proposed
 parent: dashboard
 status: active
-revision: 5
+revision: 6
 changed:
     action: amended
     by: architect
-    at: 2026-12-28T00:18:59.930987Z
-    reason: 'Finishes the missing-link clean-up for this design (yoyodyne-kdknb): pieces 8, 9 and 10 now link their child designs (delivery made real, verification made real, contradictions across branches), which have landed on main. Also, as the Lead Product Manager asked: section 7''s list of actions on a selected passage now names the eight the page shows (internal/dashboard/assets/document.js at 50a9079e), not five; piece 6 now says three parts, 6a-1, 6a-2 and 6b, about 900 changed lines, matching the edit-outcomes revision in the merge queue; piece 7 names 6a-2 as what it follows; the total becomes about 7,500. Rejected: waiting for the edit-outcomes revision to land before correcting piece 6, which would leave this line wrong for another pass when the split is already approved.'
+    at: 2026-12-28T09:01:12.933742Z
+    reason: 'Corrects section 7 to match what the operator asked for on December 27, 2026, as the reviewer of the page change (yoyodyne-xe4my) reported. An unselected passage may also carry the word Thread, and a left click on it opens its thread. The text column''s 60 to 75 characters is now the measure of the page as it opens, with the conversation hidden; once the owner sets a sidebar''s width the limit is that the text''s own column stays at least 320 pixels wide. The two sidebars, their widths, hiding and the words on a hidden conversation''s button are stated as criteria. Also corrects the way actions are reached, one menu opened by a right click or the Actions button, which the right click menu change (yoyodyne-8nr41) put on main. Rejected: holding the text to 60 characters whatever width the owner drags, which would leave a sidebar almost no room to grow on an ordinary laptop screen and refuse what he asked for.'
 approved:
     policy: approvals.designs
-    revision: 5
+    revision: 6
     by: harness
-    at: 2026-12-28T00:18:59.930987Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7420, for document-7420.1 under the automatic approval policy
+    at: 2026-12-28T09:01:12.933742Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7503, for document-7503.1 under the automatic approval policy
 ---
 Part of: overview > dashboard
 
@@ -138,21 +138,31 @@ A surprise that matters to the owner reaches him through his configured channel 
 
 **The page with every panel closed** is a quiet reading page: the title, a one paragraph summary, the current revision and its stage, and one line saying what is unsettled in this document, above the text. Technical details, check logs and full history open only on request.
 
-**Controls appear where the owner is working, not on every paragraph.** An unselected passage shows its text and, where it applies, the Agreed mark and a changed mark, and nothing else. Selecting a passage, by clicking it, tapping it, or moving to it with the keyboard, shows one set of actions beside it, the same eight for every passage: Ask about this, Suggest an edit, What it connects to, What an edit would affect, What became of its edits, Its delivery, How it is checked, and Copy link. Each of the panels the middle five open says in words when it has nothing for that passage. Every passage can be reached with the keyboard, in reading order, and selected with Enter.
+**Controls appear where the owner is working, not on every paragraph.** An unselected passage shows its text and, where each applies, three marks and nothing else: the word Agreed, the word Thread where the passage has a thread in the Lead Product Manager's conversation, and a changed mark. Selecting a passage, by clicking it, tapping it, or moving to it with the keyboard, adds one small Actions button to it. That button, or a right click on any passage, opens one menu, the same eight actions for every passage: Ask about this, Suggest an edit, What it connects to, What an edit would affect, What became of its edits, Its delivery, How it is checked, and Copy link. Each of the panels the middle five open says in words when it has nothing for that passage. Every passage can be reached with the keyboard, in reading order, and selected with Enter.
+
+**A left click on a passage marked Thread also opens its thread.** On any other passage a left click only selects it. Dragging to highlight words opens nothing, and a click never replaces words the owner has written and not sent. Where some of the Lead Product Manager's conversation could not be read, a line above the text says that some threads may not be marked.
+
+**The two sidebars are the owner's to size and to hide.** The document tree is on the left of the text, and the conversation, which also holds the other panels, is on the right. Each has one button that hides it whole and brings it back as it was. On a window at least 900 pixels wide, the line between each sidebar and the text can be dragged, or moved by keyboard, to change that sidebar's width. The browser remembers each width for every document's page, whether the tree is hidden for every document's page, and whether the conversation is hidden for each document apart. Until the owner opens something on a document, its conversation is hidden. An answer that arrives while the conversation is hidden is said in words on its button until it is shown. The operator asked for the widths, the hiding, the Thread mark and the click on December 27, 2026; the page change that brings them is yoyodyne-xe4my.
 
 **Criteria a reviewer checks in the browser tests, at 1366 by 850 and at 390 by 844 pixels:**
 
 - body text at least 18 CSS pixels on the wide screen and at least 16 on the narrow one, line height between 1.5 and 1.7;
-- the text column between 60 and 75 characters wide on a screen 1280 pixels or wider;
+- the text column between 60 and 75 characters wide on a screen 1280 pixels or wider, as the page opens for an owner who has changed nothing: the tree shown at its usual width and the conversation hidden;
+- with the conversation shown, or a sidebar's width changed, the text column may be narrower than 60 characters, but at 1366 by 850 it is never less than 320 pixels wide inside its own margins, even with both sidebars at their widest, and nothing runs off the side of the page;
+- each sidebar stops at a narrowest width at which its own contents still fit, and at a widest; on a window at least 900 pixels wide but too small for both chosen widths, the sidebars give up room before the text does, and the chosen widths are kept for a larger window; below 900 pixels wide the widths do not apply;
+- the line that changes a sidebar's width is reached and moved by keyboard, and has a name and a value a screen reader reads;
 - body text contrast at least 7 to 1 against its background, and secondary text at least 4.5 to 1;
 - headings in at least three visibly different sizes, the largest at least 1.6 times the body size;
 - a binding passage marked by a rule in the left margin and the word Agreed beside it, readable without colour;
+- a passage with a thread marked by the word Thread, told apart from Agreed by its word and its edge, readable without colour;
 - every state written in words, never only by colour or an icon;
-- no passage's address or identity shown as its name, and no row of actions on an unselected passage;
-- every panel reachable and closable by keyboard alone, with focus returned to the passage it was opened from;
+- no passage's address or identity shown as its name, and no actions or button on an unselected passage;
+- every panel reachable and closable by keyboard alone; Escape inside a panel closes it and returns focus to the passage it was opened from, and the sidebar's own button keeps the focus when it is pressed;
 - below 900 pixels wide, a panel replaces the reading pane, keeps the selected passage quoted at its top, and returning shows the same passage;
 - the graph has a list form with the same links, for keyboards and screen readers;
 - nothing is loaded from any address but the dashboard's own, as the page does today.
+
+**Rejected:** holding the text to at least 60 characters whatever width the owner drags. On an ordinary laptop screen it would leave the sidebars almost no room to grow, and refuse what he asked for. The page opens at a comfortable measure; a narrower one is his choice, and 320 pixels keeps it readable.
 
 **What the owner can do on the page:**
 
