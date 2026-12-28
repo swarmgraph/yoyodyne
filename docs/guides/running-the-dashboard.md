@@ -10,15 +10,6 @@ covers:
     - internal/readmodel/delivery.go
     - internal/readmodel/backlogitems.go
     - internal/runstate/trackerlisting.go
-    - internal/dashboard/chartlib.go
-    - internal/dashboard/assets/backlog.js
-    - internal/dashboard/assets/backlog-count.js
-    - internal/dashboard/assets/delivery.js
-    - internal/dashboard/assets/delivery-figures.js
-    - internal/dashboard/assets/documents.js
-    - internal/dashboard/assets/document.js
-    - internal/readmodel/designdocuments.go
-    - internal/readmodel/documenttree.go
     - internal/cli/dashboardchild.go
     - internal/cli/dashboardaccess.go
     - internal/dashboard/readiness.go
@@ -28,22 +19,22 @@ covers:
     - internal/runstate/configreaders.go
     - internal/runstate/tolerantread.go
     - internal/runstate/refusedrecord.go
-checked_at: 66ecdf5b2c7f32c54701e557ecc3badde316deac
+checked_at: 1fd6269a9af0132cf0d0234f97378783ef7a9a8e
 built: built
 parent: dashboard
 status: active
-revision: 5
+revision: 6
 changed:
     action: amended
     by: architect
-    at: 2026-12-27T23:57:58.996008Z
-    reason: 'yoyodyne-kdknb: the section repeated what its child guide now says in its own section on the Design Documents page; it is replaced by a line linking down to that section, as the backlog and delivery sections were.'
+    at: 2026-12-28T00:52:12.910436Z
+    reason: 'yoyodyne-kdknb: the delivery answer carries check_times for each day and week, which this guide did not mention; this describes it. It also takes nine files off the code this guide covers: the page assets, the chart library and the two document readers, which its child guide on the backlog, delivery and Design Documents pages covers and describes. It keeps delivery.go and backlogitems.go, because this guide still describes the /api/delivery and /api/backlog answers they produce. Replaces the revision review refused for saying the delivery answer''s fields were already described here.'
 approved:
     policy: approvals.designs
-    revision: 5
+    revision: 6
     by: harness
-    at: 2026-12-27T23:57:58.996008Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7409, for document-7409.1 under the automatic approval policy
+    at: 2026-12-28T00:52:12.910436Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7426, for document-7426.1 under the automatic approval policy
 ---
 # Running the dashboard: starting it, its token, and what it serves
 
@@ -365,6 +356,16 @@ The backlog page, the delivery page and the Design Documents page each have thei
 ### The delivery page
 
 The delivery page, at `/delivery`, charts how often and how safely changes merge, read from `/api/delivery`. What it shows, its time scales, and how it marks a figure it could not read are in [the delivery page](dashboard-backlog-delivery-and-document-pages.md#the-delivery-page), in the guide to the dashboard's backlog, delivery and Design Documents pages.
+
+Beside the measures [listed above](#watching-from-a-browser-the-dashboard), each day and week in `/api/delivery` carries `check_times`: how long the project's heavy checks took, the ones `execution.heavy_checks` names. It is read from the event log of every run, whether or not its change merged, and a check is counted in the day or week it launched in. For each check, `checks` gives:
+
+- `launches` and `passed`: how many times it launched, and how many of those passed.
+- `passed_ran` and `waited`: how long the launches that passed ran, and how long every launch waited for a free place, each as the median, the 90th percentile, and the spread.
+- `whole_module` and `whole_module_reasons`: how many launches were told to run the whole module, and why.
+- `narrowed`: how many were told to run only the packages the change touches.
+- `scope_not_recorded`: how many launched where no record says which they were told, left out where there are none.
+
+Like the other measures, it names its records under `read_from`, and says under `not_recorded` why it carries no figure, which is also what a project that names no heavy checks gets. `yoyo status --checks` prints the same figures week by week ([how long the heavy checks took](configuration/where-checks-run.md#how-long-the-heavy-checks-took-week-by-week)).
 
 ### The Design Documents page
 
