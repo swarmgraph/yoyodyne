@@ -31,8 +31,8 @@ func TestALeftItemIsHeldToItsContract(t *testing.T) {
 // decodes; one turn past the bound is refused.
 func TestTheLeftContractDecodesAndItsBoundHolds(t *testing.T) {
 	t.Parallel()
-	if !strings.Contains(LeftContract(), `"left"`) || !strings.Contains(LeftContract(), "at most "+maxLeftText) || !strings.Contains(LeftContract(), "no reason given") {
-		t.Errorf("contract = %q, want the field, its bound, and what is written where no reason is given", LeftContract())
+	if !strings.Contains(LeftContract(true), `"left"`) || !strings.Contains(LeftContract(true), "at most "+maxLeftText) || !strings.Contains(LeftContract(true), "no reason given") {
+		t.Errorf("contract = %q, want the field, its bound, and what is written where no reason is given", LeftContract(true))
 	}
 	if maxLeftText != "10" || MaxLeft != 10 {
 		t.Errorf("the contract says %s left items and the code enforces %d", maxLeftText, MaxLeft)

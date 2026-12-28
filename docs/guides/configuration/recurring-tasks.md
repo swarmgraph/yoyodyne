@@ -219,6 +219,9 @@ task's last completed pass. It looks at:
   arrives;
 - the role's documents sent to land, and how each run carrying one stands;
 - the follow-ups the role owns whose deadline has passed;
+- for the Lead Product Manager, the work other roles recorded finished in their
+  own conversations and that waits for her to close it, as soon as it is
+  recorded;
 - for the architect and the Lead Product Manager, the unpublished documents
   that overlap an open work item and are not yet answered;
 - for the development manager, her list of stopped runs; and for her and the

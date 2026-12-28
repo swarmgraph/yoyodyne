@@ -793,14 +793,14 @@ func TestTheClosingContractCarriesWhatTheFirstTurnWasTold(t *testing.T) {
 	t.Parallel()
 
 	plain := closingContract(firing{}, false)
-	if !strings.Contains(plain, sweep.Contract()) || strings.Contains(plain, sweep.AuditContract()) || strings.Contains(plain, sweep.LeftContract()) {
+	if !strings.Contains(plain, sweep.Contract()) || strings.Contains(plain, sweep.AuditContract()) || strings.Contains(plain, sweep.LeftContract(false)) {
 		t.Errorf("a plain follow-up = %q, want the block's contract alone", plain)
 	}
 	instance := closingContract(firing{agent: "technical-health-pm"}, false)
 	if !strings.Contains(instance, sweep.Contract()) || !strings.Contains(instance, sweep.AuditContract()) {
 		t.Errorf("an instance's follow-up = %q, want its audits", instance)
 	}
-	if handed := closingContract(firing{}, true); !strings.Contains(handed, sweep.LeftContract()) {
+	if handed := closingContract(firing{}, true); !strings.Contains(handed, sweep.LeftContract(false)) {
 		t.Errorf("a follow-up handed work = %q, want its \"left\"", handed)
 	}
 }

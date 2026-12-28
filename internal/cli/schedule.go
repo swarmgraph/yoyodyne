@@ -619,10 +619,13 @@ func openCheckRunner(configPath string) (*checkrun.Runner, error) {
 		Commands:    checkrun.Commands{Directory: parts.repository},
 		// The wait an unknown result of carrying a decision out leaves ends
 		// once the run's record reads again.
+		// Work a role finished in its own conversation stops waiting once the
+		// Lead Product Manager closes the item.
 		// A missing link down to a child ends once the parent's line is on the
 		// target branch, or nothing is owed any more.
 		Checks: map[followup.CheckName]checkrun.Evaluator{
 			followup.CheckRunReloaded: runrecover.RunReloaded{Runs: parts.store},
+			followup.CheckItemClosed:  checkrun.ItemClosed{Items: newFinishedWork(parts).tracker},
 			followup.CheckChildLinked: &checkrun.ChildLinked{Tree: documentTreeAt(parts)},
 		},
 		// Whoever waits on a follow-up is told its check passed by a report

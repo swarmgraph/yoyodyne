@@ -8,6 +8,7 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/finishedwork"
 	"github.com/mason-bryant/yoyodyne/internal/followup"
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator"
 	"github.com/mason-bryant/yoyodyne/internal/ownership"
@@ -49,7 +50,7 @@ func (r *passChangeRecords) sources() passChanges {
 
 var allPassChangeKinds = []orchestrator.PassChangeKind{
 	orchestrator.ChangeLanded, orchestrator.ChangeWork, orchestrator.ChangeMessages, orchestrator.ChangeDocuments,
-	orchestrator.ChangeFollowUps, orchestrator.ChangeStops, orchestrator.ChangeHealth,
+	orchestrator.ChangeFollowUps, orchestrator.ChangeStops, orchestrator.ChangeHealth, orchestrator.ChangeFinishedWork,
 }
 
 func passChangeFixture() *passChangeRecords {
@@ -66,6 +67,12 @@ func passChangeFixture() *passChangeRecords {
 		docket:    []triage.Entry{{Key: "run-1", RunID: "run-1"}},
 		now:       now,
 	}
+}
+
+func finishedFixture(id, item string, at time.Time) followup.FollowUp {
+	finished := finishedwork.FollowUp(domain.RoleArchitect, beads.WorkItem{ID: item, Priority: 2}, at)
+	finished.ID = id
+	return finished
 }
 
 // Each reader's digest moves when, and only when, what the development
@@ -102,6 +109,15 @@ func TestEachPassChangeReaderMovesOnlyOnItsOwnRecord(t *testing.T) {
 		{kind: orchestrator.ChangeFollowUps,
 			change:    func(r *passChangeRecords) { r.now = r.now.Add(90 * time.Minute) },
 			unrelated: func(r *passChangeRecords) { r.now = r.now.Add(30 * time.Minute) }},
+		{kind: orchestrator.ChangeFinishedWork,
+			change: func(r *passChangeRecords) {
+				r.followUps = append(r.followUps, finishedFixture("followup-2", "yoyodyne-ifd.2", r.now))
+			},
+			// One whose item is already closed is not on her heading.
+			unrelated: func(r *passChangeRecords) {
+				r.items = append(r.items, beads.WorkItem{ID: "yoyodyne-ifd.3", Status: "closed"})
+				r.followUps = append(r.followUps, finishedFixture("followup-3", "yoyodyne-ifd.3", r.now))
+			}},
 		{kind: orchestrator.ChangeStops,
 			change: func(r *passChangeRecords) { r.docket = append(r.docket, triage.Entry{Key: "run-2", RunID: "run-2"}) }},
 		{kind: orchestrator.ChangeStops,
