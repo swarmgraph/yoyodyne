@@ -22,7 +22,7 @@ passages:
     - id: p1.4
       at: the-ruling/4
       words: Settling an open edit later. The role that
-      changed: 3
+      changed: 4
     - id: p1.5
       at: the-ruling/5
       words: What the harness checks when the role writes,
@@ -40,18 +40,22 @@ passages:
       words: The ruling on a new list of waiting
       changed: 3
 status: active
-revision: 3
+revision: 4
 changed:
     action: amended
     by: architect
-    at: 2026-12-28T05:47:37.944579Z
-    reason: 'Developer''s proposal 3073d323 on recording what became of each edit (yoyodyne-5hiji.6), approved: states that a new document needs no entries, that an item existing when the revision is written is existing-work, that a settle and a waiting revision are joined, and that past 1,000 the oldest settled edits leave the header. Also states that a settle carries no approval, that a revision still waiting when this lands is handed back for its entries, and that a wording-only edit leaves an open edit open. Read against the change at commit 4153422bf. The line saying piece 6a-2 is built follows once it lands, and that revision will name the proposal as carried.'
+    at: 2026-12-28T12:40:42.437065Z
+    reason: Recording what became of each edit (piece 6a-2, yoyodyne-5hiji.6) landed on main at 19adc8da6 on December 28, 2026, so the design says it is built, and what exists today is brought up to date. Ruling 4 said a settle is never put to the operator; it now states the one exception the code and the guide on writing a document already have, a project where no reviewed run can carry a document. Read against main at 5c6ed3d9. The outcome panel on real records (6b) is still to build.
+    outcomes:
+        - passage: p1.4
+          outcome: already-true
+          names: 'Landed on main at 19adc8da6 (yoyodyne-5hiji.6): PrepareConfirmation in internal/artifact/publication.go confirms a settle whatever the approval setting; confirmDocument in internal/chat/documentpublication.go leaves it waiting where no run can carry it; writeUnblocks in internal/chat/askone.go words the question then put to the operator.'
 approved:
     policy: approvals.designs
-    revision: 3
+    revision: 4
     by: harness
-    at: 2026-12-28T05:47:37.944579Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7480, for document-7480.1 under the automatic approval policy
+    at: 2026-12-28T12:40:42.437065Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7514, for document-7514.1 under the automatic approval policy
 ---
 Part of: overview > dashboard > document-tree-as-the-specification
 
@@ -61,14 +65,15 @@ This is the child design for piece 6 of [the owner document page design](documen
 
 It serves the v1 goal that the approved document tree is the product's specification, in the words "every substantive edit is tracked to a stated outcome", and the goal of a traceable chain from the brief to verification. It is held to the standing goals of plain language and near autonomy: no outcome is asked of the owner, and every outcome is said in words.
 
-It was written against main at aa778db3, read on December 27, 2026, and its build pieces were revised against main at 66ecdf5b the same day.
+It was written against main at aa778db3, read on December 27, 2026, and its build pieces were revised against main at 66ecdf5b the same day. What exists today and what is built were read again at 5c6ed3d9 on December 28, 2026.
 
 ## What exists today
 
 - A document's header keeps only its latest revision that said something, its latest amendment and its latest approval (`internal/artifact/header.go`). Every earlier revision is in the file's Git history, in the header of the commit that recorded it.
-- A revision entry holds what happened, under which role, when, why, and what the role says it did to intent (`Revision` in `internal/artifact/artifact.go`).
+- A revision entry holds what happened, under which role, when, why, what the role says it did to intent, and the outcomes of the agreed passages it changed (`Revision` in `internal/artifact/artifact.go`).
+- A role records outcomes when it writes a revision, and settles open edits later with the `settle` action. The harness checks both and writes them into the header (`internal/artifact/outcomes.go`), and checks the work items they name against the tracker (`internal/chat/editsettling.go`). Each turn of a role that owns documents opens with the edits to them that are still open.
 - The header reader in `internal/artifact/store.go` refuses a field it does not know (`decoder.KnownFields(true)`), so a header carrying a new field is refused by any running copy of the harness built before that field.
-- The page's outcome panel is drawn from the invented example list in `internal/dashboard/assets/document-examples.js`, under the heading Example, not from your records, with the seven words in `document.js` (`outcomeWords`). Its button to ask for news of an open edit is kept in the browser only.
+- The page's outcome panel is still drawn from the invented example list in `internal/dashboard/assets/document-examples.js`, under the heading Example, not from your records, with the seven words in `document.js` (`outcomeWords`). Its button to ask for news of an open edit is kept in the browser only.
 - [Passage identity](passage-identity.md) (piece 5) has landed: each agreed passage has an identity in the document's header, and each changed passage is matched to the one it continues, or the revision is refused back where the match is not certain.
 
 ## The ruling
@@ -76,13 +81,15 @@ It was written against main at aa778db3, read on December 27, 2026, and its buil
 1. **Every agreed passage a revision changes gets exactly one entry.** The role writing the revision names, for each agreed passage the revision changes, adds or removes, one of seven words: `already-true`, `existing-work`, `new-work`, `replaced`, `declined`, `wording-only`, or `open`. An edit is substantive exactly when its word is not `wording-only`, so the role's one answer says both whether the meaning changed and what became of it. A passage split in two gets an entry for each part, as section 4 of the parent design says. A new document needs no entries, because creating it edits nothing that was agreed before; an entry it does give is checked and kept like any other.
 2. **What each word names.** `already-true` names its evidence in words, until piece 9 makes evidence records real; until then the panel says the evidence is as the role wrote it and has not been checked. `existing-work` and `new-work` name a work item by its identifier. An item that already exists when the revision is written is `existing-work`. Work for an edit is usually admitted after the edit is written, so the role writes `open` and settles it later with `new-work`. `replaced` names the passage identity or the revision of this document that replaces it. `declined` gives the reason. `wording-only` names nothing. `open` names the role that moves it next.
 3. **Where it is kept.** The entries go in the new revision's own `changed` line in the header, under `outcomes`, each with the passage identity and the word, and what the word names. Edits still open are also listed in the header under `open_edits`, each with the revision number, the passage identity, the role that moves it next and when it was opened. Both are fields added to the header the harness already writes at publication, written only that way; neither is a new store.
-4. **Settling an open edit later.** The role that owns the document records the outcome of an open edit with a new action in the document block, `settle`, naming the document, and for each edit the revision number, the passage identity, the word and what it names. It records a revision that changes no text, like an identity revision: it raises the revision number, moves neither the `changed` nor the amended line nor the count since approval, keeps its entries in the header under `settled`, and removes the edits it settles from `open_edits`. It is sent through the same reviewed run as any revision of the document. It carries no approval and is never put to the operator, whatever the approval setting: what became of an edit is the owning role's to say, and an approval recorded there would read as one of the text. A document keeps one waiting revision, so a settle and a waiting revision of the same document are joined into one, whichever was written first, and neither loses what the other said. Once the waiting revision's run has started, the later one waits behind that run as any other does.
+4. **Settling an open edit later.** The role that owns the document records the outcome of an open edit with a new action in the document block, `settle`, naming the document, and for each edit the revision number, the passage identity, the word and what it names. It records a revision that changes no text, like an identity revision: it raises the revision number, moves neither the `changed` nor the amended line nor the count since approval, keeps its entries in the header under `settled`, and removes the edits it settles from `open_edits`. It is sent through the same reviewed run as any revision of the document. It carries no approval, and no approval setting puts it to the operator: what became of an edit is the owning role's to say, and an approval recorded there would read as one of the text. There is one exception. Where no reviewed run can carry a document, as in a project with no independent reviewer configured, a settle waits until the operator agrees to it being written, because it is then written straight into his checkout; it still records no approval in the document. A document keeps one waiting revision, so a settle and a waiting revision of the same document are joined into one, whichever was written first, and neither loses what the other said. Once the waiting revision's run has started, the later one waits behind that run as any other does.
 5. **What the harness checks when the role writes, refusing the document back with each problem named.** A changed agreed passage with no entry; an entry for a passage the revision did not change; a word that is not one of the seven; `open` with no role, or naming a role that does not exist; `existing-work` or `new-work` naming an item the tracker does not hold; `new-work` naming an item created before the edit was made; `replaced` naming a passage or revision that does not exist; a `settle` naming an edit that is not open, or written by a role that does not own the document. The passage identity design's own refusal of an uncertain match comes first, so an entry always names a passage the harness has matched.
 6. **Bounded.** A document holds at most 50 open edits. A revision that would open more is refused back, telling the role to settle some first. Each entry's text is held to the existing bound on a revision's reason, 1 KiB. The header keeps the latest 1,000 settled edits. Past that the oldest leave the header, so a document can always be settled, and each stays in the file's Git history, in the header of the revision that settled it.
 7. **Records written before this lands.** Revisions recorded before piece 6a-2 lands carry no entries. The panel lists them as made before outcomes were kept, and never counts them as open. A revision written before then and still waiting to be confirmed is not excused: if it changes an agreed passage, it goes back to the role that wrote it, naming each passage that needs an entry, and no run is opened for it. Letting it through would leave an edit with no outcome that nothing lists as open.
 8. **The ruling on a new list of waiting work.** Open edits are a list on a surface that remembers what is still owed, so they need the ruling the invariant on new waiting records requires. None of the four lists fits: an open edit is not a failure of a boundary, not a reason a run stopped, not a check a follow-up waits on, and not a reason a pull passed over ready work. It is a promise in a document that its owning role has not yet answered, and it is kept in that document's own header, beside the promise. It is ended only by the owning role's settle or by a later revision that changes the meaning of the passage or removes it, which records it as replaced by that revision; a later edit that is `wording-only` leaves it open. No schedule checks it again: it is seen on the page, in the Changes view, and as one line per document in the owning role's own briefing.
 
 ## How the page reads it
+
+None of this section is built yet; it is piece 6b.
 
 - **The outcome panel on real records.** For the selected passage, the dashboard reads the document's history from Git, newest first, and collects from each commit's header the entries naming that passage's identity, in `changed` and in `settled`. It serves them at `/api/documents/<id>/outcomes`, to the token alone, as the document's text is served. It reads at most the 100 most recent commits that touched the file; where there are more, the panel says how many were not read.
 - **The open edits.** The page's line of what is unsettled in the document, the tree's counts, and the Changes view count each open edit from `open_edits`, each with the role that moves it next and how long it has been open, in local time with the zone named.
@@ -91,11 +98,11 @@ It was written against main at aa778db3, read on December 27, 2026, and its buil
 
 ## Build pieces
 
-Piece 6 is three parts. Writing and reading can each be checked on their own, and the writing is itself split in two because of the header reader. That reader refuses a field it does not know, so a document whose header carries `outcomes`, `open_edits` or `settled` would be refused by any running copy of the harness built before those fields. An older build can do without the fields: ignoring them lets it do nothing its own rules forbid. So the part that reads and keeps the fields shipped first, and the part that writes them follows, as for passage identity.
+Piece 6 is three parts. Writing and reading can each be checked on their own, and the writing is itself split in two because of the header reader. That reader refuses a field it does not know, so a document whose header carries `outcomes`, `open_edits` or `settled` would be refused by any running copy of the harness built before those fields. An older build can do without the fields: ignoring them lets it do nothing its own rules forbid. So the part that reads and keeps the fields shipped first, and the part that writes them followed, as for passage identity.
 
-- **6a-1. The header keeps the three fields. Built.** It landed on main on December 27, 2026 (yoyodyne-qf41w). The `outcomes` entries on a revision's `changed` line, and the `open_edits` and `settled` fields, are read by the header reader, kept on `Artifact`, and written back unchanged (`internal/artifact/outcomes.go`, `store.go`). No write adds, changes or removes an entry yet.
-- **6a-2. Recording outcomes.** The outcome entries and the `settle` action in the document block, and their description in the write instructions every role is given; writing the three fields at publication; every check in ruling 5 and the limits below, each with a test that the document is refused back naming the problem; the briefing line for a role's open edits. Follows 6a-1. About 300 changed lines. What it waits for is set out below.
-- **6b. The outcome panel on real records.** The history read and its bound, the outcomes address, the open edit counts on the page, in the tree and in Changes, asking for news through the ask act, and removing the example outcomes and their heading. Browser tests at both screen sizes: every outcome is said in words; an open edit names who moves it next; a revision made before outcomes were kept is not counted as open; the panel carries no Example heading. Follows 6a-2 and piece 3. About 400 changed lines.
+- **6a-1. The header keeps the three fields. Built.** It landed on main on December 27, 2026 (yoyodyne-qf41w). The `outcomes` entries on a revision's `changed` line, and the `open_edits` and `settled` fields, are read by the header reader, kept on `Artifact`, and written back unchanged (`internal/artifact/outcomes.go`, `store.go`).
+- **6a-2. Recording outcomes. Built.** It landed on main at 19adc8da6 on December 28, 2026 (yoyodyne-5hiji.6). The outcome entries and the `settle` action in the document block, and their description in the write instructions every role is given; writing the three fields at publication; every check in ruling 5 and the limits below, each refusing the document back and naming the problem; and the briefing line for a role's open edits, which names at most 100 of them in one turn and counts the rest.
+- **6b. The outcome panel on real records. Still to build.** The history read and its bound, the outcomes address, the open edit counts on the page, in the tree and in Changes, asking for news through the ask act, and removing the example outcomes and their heading. Browser tests at both screen sizes: every outcome is said in words; an open edit names who moves it next; a revision made before outcomes were kept is not counted as open; the panel carries no Example heading. Follows 6a-2 and piece 3. About 400 changed lines.
 
 Where another design says a piece follows 6a, as [impact before work](impact-before-work.md) says of 7b, it follows both parts, and so follows 6a-2.
 
@@ -109,20 +116,22 @@ Confirmed on December 27, 2026, as 6a-1 holds them in code. They add to ruling 6
 
 The existing limit of 512 KiB on a document's whole file still applies. A revision whose entries would take the file past it is refused back to its writer, as one too long is today.
 
-### What 6a-2 waits for
+### What 6a-2 waited for
+
+This wait is over, since 6a-2 has landed. It is kept because piece 7b waits for the same two conditions, and because the last point below still holds.
 
 Ruled on December 27, 2026, on the development manager's question, put by the Lead Product Manager, whether a copy of the harness other than a running service could meet the new fields on an older build. The code was read at main 2e411c6e. An older build that meets a header it cannot read leaves that document out of what it loads, names it among its problems, and goes on with the others (`Store.Load` in `internal/artifact/store.go`). It changes nothing in the file. So an older copy is harmful only where work would go on without the document and nobody would know.
 
-**6a-2 is admitted once both of these are true, and the development manager reads both:**
+**6a-2 was to be admitted once both of these were true, read by the development manager:**
 
 1. A health observation shows every supervised service running a build that contains 6a-1.
 2. No run in flight has a worker, as its run record names it, on a build from before 6a-1. The scheduler hosts the runs it starts, so its own move settles those. A run a person started from a terminal has a process of its own, and this is what finds one.
 
-**These do not hold it back:**
+**These did not hold it back:**
 
 - **The installed `yoyo` command.** The services run the installed command, so once they are on a build with 6a-1 the command is as well.
 - **A chat session left open on an older build.** It leaves the document out, says which one and why, and writes nothing to it. Closing the session and opening it again ends that. Waiting for every open terminal would let one forgotten window hold the work with nobody able to see it.
-- **A service put back on an older build.** Nothing found in the supervisor's code does this by itself; it always moves services forward. Once the first document carries one of the fields, a build from before 6a-1 must not be installed again. If a person does it anyway, the documents carrying the fields are left out and named, no document is lost, and installing a later build ends it. The description of 6a-2's change says this, so whoever thinks of installing an older build can find it.
+- **A service put back on an older build.** Nothing found in the supervisor's code does this by itself; it always moves services forward. Once the first document carries one of the fields, a build from before 6a-1 must not be installed again. If a person does it anyway, the documents carrying the fields are left out and named, no document is lost, and installing a later build ends it.
 
 **Rejected:** raising a version number in every document's header, so an older build refuses by version. The reader already refuses the field and names it, so a version would add a second way of saying the same thing. Also rejected: waiting a fixed number of days, which proves nothing about what is still running.
 
@@ -130,11 +139,11 @@ Ruled on December 27, 2026, on the development manager's question, put by the Le
 
 Part 6a-1 was not combined with impact piece 7a, though both change the header reader and combining them would have meant one wait for every service rather than two. 7a cannot start before owner page piece 4, while 6a-1 could start at once, so combining would have held the outcomes reader behind piece 4. The combined piece would also have been about 650 changed lines, over the top of the project's range, with no reason it could not be checked on its own. Piece 7a is a new header field too, so the piece that first writes it, 7b, waits for the same two conditions, read for a build containing 7a.
 
-The three parts come to about 900 changed lines, against 850 before the split, because the reader's tests stand on their own. Each is checked by its own tests.
+The three parts were estimated at about 900 changed lines, against 850 before the split, because the reader's tests stand on their own. Each is checked by its own tests.
 
 ## Restarts and ownership
 
-Every fact here is in a document's header in Git, written once by the role that owns the document, through the reviewed run that publishes every revision. The dashboard holds nothing but what the browser keeps of the owner's last look. A restart onto a new build loses nothing, and a settle sent twice is refused the second time because the edit is no longer open.
+Every fact here is in a document's header in Git, written once by the role that owns the document, through the reviewed run that publishes every revision, or straight into the checkout where no run can carry a document (ruling 4). The dashboard holds nothing but what the browser keeps of the owner's last look. A restart onto a new build loses nothing, and a settle sent twice is refused the second time because the edit is no longer open.
 
 ## What was considered and not chosen
 
