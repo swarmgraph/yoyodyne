@@ -7,22 +7,22 @@ supports:
 covers:
     - internal/doctree
     - internal/artifact
-checked_at: 488e04f450fc74eba8c9d04fde6e7703e528091c
+checked_at: 50a9079ec9baa29bc8e15b316bf456f963b3d1c5
 built: partly built
 parent: documents
 status: active
-revision: 1
+revision: 2
 changed:
     action: amended
     by: architect
-    at: 2026-12-12T07:19:44.640774Z
-    reason: Piece 1, the tree check in yoyo artifact check (yoyodyne-oxa3), landed on December 11, 2026 at d94c118b, so the design is partly built. Its Build pieces section now says which piece is built and which are not. No decision changes. Read from main at 488e04f4.
+    at: 2026-12-28T00:07:35.365024Z
+    reason: 'yoyodyne-r4mva: its design, missing-child-links-reach-their-owner, landed on main at 50a9079e and names this design as its parent, so decision 4 gains the line linking down to it. No decision changes. Read from main at 50a9079e.'
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-12T07:19:44.640774Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5841, for document-5841.1 under the automatic approval policy
+    at: 2026-12-28T00:07:35.365024Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7417, for document-7417.1 under the automatic approval policy
 ---
 # A document tree for every project
 
@@ -97,6 +97,8 @@ A document landing carries one file. A new document and its parent's line linkin
 So the rule that a parent links to each child is reported and never failed, like the `Part of` line. `yoyo document tree` lists each parent missing a line, and the instructions in decision 1 send its owner to add it. This changes decision 14 of the documents pass design for this repository too: `Report.Failing` leaves this rule out everywhere.
 
 Rejected: the harness writing the parent's line itself, because the line says in words what the child covers, and the parent's owner chooses those words. Rejected: letting one document landing carry two files, because one file per landing is what lets each landing be reviewed as one owner's change.
+
+Reporting alone did not get the lines written, so [a parent's missing child links reach its owner](missing-child-links-reach-their-owner.md) adds how the owner is told: the children a parent does not link to are named when the parent is written, and a missing link becomes a follow-up owned by the parent's owner a day after the child lands, which starts that owner's pass. The rule here is unchanged: a missing link still fails nothing.
 
 ### 5. Once an overview exists, a new document names a parent
 
