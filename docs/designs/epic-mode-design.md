@@ -13,22 +13,22 @@ covers:
     - internal/epiccheck
     - internal/epicwake
     - internal/epiccost
-checked_at: 8452f1c5486b65689dd57c6ebf7df923eefda90f
+checked_at: 0f2379828b5e734cb3e5a3ec99607776efc3ae5e
 built: partly built
 parent: epic-mode
 status: active
-revision: 10
+revision: 11
 changed:
     action: amended
     by: architect
-    at: 2026-12-27T23:12:21.663059Z
-    reason: The build piece a member's design names is built (epic_build_piece in internal/chat, the judgment in internal/epicjoin/buildpiece.go, the record in internal/epicprogress/buildpiece.go). The design said nothing in internal/epicjoin or internal/epicprogress took it yet. This moves it from not built to built, drops build piece A, and changes nothing else.
+    at: 2026-12-28T21:42:12.498097Z
+    reason: 'yoyodyne-k6p43: the limit on how many pieces may join an epic is built as twelve or twice the operator''s members, whichever is larger (yoyodyne-gyhky), and this design still said twelve and that nothing raises it. The whole-epic check now keeps each failing test''s output (yoyodyne-kjw0y), a revision that only adds links to a document''s children may be published (yoyodyne-dhzv8), and document checks and rewrites have a rule of their own. Section 10 becomes a pointer to the design that took it over, and the design links down to its children.'
 approved:
     policy: approvals.designs
-    revision: 10
+    revision: 11
     by: harness
-    at: 2026-12-27T23:12:21.663059Z
-    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 136, for document-136.1 under the automatic approval policy
+    at: 2026-12-28T21:42:12.498097Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7584, for document-7584.1 under the automatic approval policy
 ---
 # Epic mode
 
@@ -42,19 +42,24 @@ This design merges seven earlier ones: the first and second parts of the epic mo
 
 The pieces keep their numbers: 1 to 6 for naming, the one decision and status, 7 to 14 for the rest. Each section below names its pieces, so a code comment that cites a piece still finds it here.
 
+The documents below this one:
+
+- [How many pieces may join an epic](../decisions/how-many-pieces-may-join-an-epic.md): the limit on pieces joining without the operator, and what happens to a piece turned away for it.
+- [The scheduler reuses one status picture for epic events until something it reads changes](../decisions/reading-epic-events-between-changes.md): how the scheduler works out the events of section 9 at each pull without rebuilding the whole status picture every time.
+- [The standing epic, and epics the Lead Product Manager chooses](standing-and-chosen-epics.md): keeping two or three epics open at once. Not built.
+
 ## What is built and what is not
 
-Checked against main at cdef496c on December 15, 2026; the operator's step as a report was read again at 5239b95b on December 20, 2026; the reading of configured queries was ruled on December 21, 2026 and checked on December 22, 2026 against the change that builds it (yoyodyne-ifd.435.110), at 49ddbadd; the build piece a member's design names was read again at 8452f1c5 on December 27, 2026.
+Checked against main at cdef496c on December 15, 2026; the operator's step as a report was read again at 5239b95b on December 20, 2026; the reading of configured queries was ruled on December 21, 2026 and checked on December 22, 2026 against the change that builds it (yoyodyne-ifd.435.110), at 49ddbadd; the build piece a member's design names was read again at 8452f1c5 on December 27, 2026; the limit on joining pieces, the rules for documents and the output a failing check keeps were read again at 767137f0 on December 28, 2026.
 
-Built: pieces 1 to 14; taking an item out and keeping one out; the five rules for when a member is done, including members carried in a role's conversation, members whose only work is a check, and the tie to the item that delivered a member's work; the check of the whole epic running the configured checks and an environment's test on the commit it reads; the wake for a landed design that names build pieces; the report that moves an epic's step to the operator (step 3 under section 9, when each role runs); reading a query the operator configured while epic mode is on (rule 10 under section 2), with an intake question waiting on the Lead Product Manager starting her pass; a build piece a member's design names joining without the operator (the fifth act under piece 9).
+Built: pieces 1 to 14; taking an item out and keeping one out; the five rules for when a member is done, including members carried in a role's conversation, members whose only work is a check, and the tie to the item that delivered a member's work; the check of the whole epic running the configured checks and an environment's test on the commit it reads, and keeping each failing test's output; the wake for a landed design that names build pieces; the report that moves an epic's step to the operator (step 3 under section 9, when each role runs); reading a query the operator configured while epic mode is on (rule 10 under section 2), with an intake question waiting on the Lead Product Manager starting her pass; a build piece a member's design names joining without the operator (the fifth act under piece 9); a limit on joining pieces that grows with the members the operator put in (point 4 of section 5).
 
 Not built:
 
 1. **Documents landed with no run, kept in each conversation's record** (under when a member is done). Status still reads every conversation's event log to find such a landing.
-2. **Managing work as epics**: the standing epic, the Lead Product Manager's proposals and choices, the order across epics, and the passes it allows. There is no second record yet.
-3. **A failing test's output kept by the check of the whole epic** (section 6). The checks it runs itself are given no folder for their output, and a result it takes from a landed change carries only the failing tests' names.
+2. **Managing work as epics** (section 10), which is in a design of its own.
 
-Each is a build piece at the end of this design.
+The first is a build piece at the end of this design.
 
 ## 1. The record of named epics: pieces 1 and 8
 
@@ -70,15 +75,17 @@ Only a command the operator runs writes it. Each command is refused to a process
 
 - `yoyo epic start <item>` turns epic mode on where it is off and names the epic, printing every open item below it and recording exactly that list as its members. It refuses an epic whose description is empty, an item another open epic holds or that joined one (naming that epic), and an epic while any item outside it could block a member (under piece 9). It is refused while any path on the closed list is not wired.
 - On an epic that has ended, `start` writes a new entry: a new time, a new copy of the description and of each member's text, and nothing carried over. On an epic still open while epic mode is off, it turns epic mode back on, writes no entry and changes no members, and prints the members and any open item below the epic that is not one, with the add command for each. On an epic still open while epic mode is on, it is refused with the add command. Whenever it turns epic mode on it prints every other open epic now worked on again, with the command that ends each.
-- `yoyo epic add <epic> <item>` puts an item in. It is refused for an epic with no open entry (giving the start command) and while the item reaches an open item outside the epic; the refusal names each such item and gives one add command listing them all, which brings them in as one act of his. An item he adds is never counted toward the twelve and never compared after an edit.
+- `yoyo epic add <epic> <item>` puts an item in. It is refused for an epic with no open entry (giving the start command) and while the item reaches an open item outside the epic; the refusal names each such item and gives one add command listing them all, which brings them in as one act of his. An item he adds is never counted as a piece that joined, and never compared after an edit. As a member it can raise the limit on joining pieces (point 4 of section 5).
 - `yoyo epic remove <epic> <item> --words <text>` takes an item out (below).
 - `yoyo epic end <epic>` ends it and keeps the record. It is refused for an epic with no open entry. `add` and `end` both work while epic mode is off, so he can settle what is open before turning it back on.
 - `yoyo epic budget <epic> <amount>` sets the limit under piece 12.
 - `yoyo epic list` shows the record. `yoyo epic off` returns the factory to goal mode, ends no epic, and prints the epics still open and the command that ends each. Epic mode stays on when the last epic ends; turning it off is a separate act, so ending one epic starts nothing unrelated.
 
+His acts on a document that serves none of the open epics are in [documents in epic mode](documents-in-epic-mode.md).
+
 ### Taking one item out
 
-`yoyo epic remove` writes, in the epic's entry, a list of removed items: the item, when, his words (required and bounded, because the check of the whole epic is given them), and where it was a member, when and by which act it was put in. A member leaves the list of members in the same write. The command writes the removed list and never the progress file. A joined piece is in the epic unless it is on the removed list; one that is there cannot join again and still counts toward the twelve. `yoyo epic add` puts a removed item back, and the earlier removal stays as history.
+`yoyo epic remove` writes, in the epic's entry, a list of removed items: the item, when, his words (required and bounded, because the check of the whole epic is given them), and where it was a member, when and by which act it was put in. A member leaves the list of members in the same write. The command writes the removed list and never the progress file. A joined piece is in the epic unless it is on the removed list; one that is there cannot join again and still counts as a piece that joined. `yoyo epic add` puts a removed item back, and the earlier removal stays as history.
 
 It refuses an epic never named or already ended, empty words, and an item not in the epic, with one exception: an item the harness asked him about under pieces 9 or 11 and that never joined. That removal is recorded as kept out, with his words and the time and no time of being put in. It is his no, it takes the question off every list, and it makes no earlier check of the whole epic out of date. Where the epic's progress cannot be read, a member in his record can still be taken out and any other item is refused with that reason.
 
@@ -95,11 +102,12 @@ The operator's own conversation with a role, and a question one role asks anothe
 3. What is about to start is not said, is on no path in the closed list, or is not what that path starts: could not tell.
 4. A paid session that judges an epic and belongs to no run (a joining judgment, the check of the whole epic, the judgment of a review comment): may only for a naming not ended whose progress can be read; may not where it ended; could not tell where its progress cannot be read. Nothing is kept of such a refusal, and no call is made.
 5. A developer run, repair, continuation or any other run for a work item: only where the item is in an epic not ended. The refusal names the open epics he could add it to. An item in two open epics, which only a file changed by a person can make, starts nothing, and status names both. An epic whose progress cannot be read lets nothing in it start, and other open epics carry on.
-6. A run that publishes a document: only where the items it answers include an open epic or a member of one. A write a person's own command asked for is never refused, and his answer letting one write land lifts the refusal for that write alone.
+6. A run that publishes a document: only where the items it answers include an open epic or a member of one, or it covers code a member touches. Three are let through whatever they answer: a write a person's own command asked for; one write the operator's answer let land, for that write alone; and a revision that only adds links from a document down to its children, each asked for by an open follow-up its owner owns (decision 4 of [the design on missing child links](missing-child-links-reach-their-owner.md)).
 7. A pass of the Lead Product Manager, the development manager or the architect: only for an event of an open epic that the role owes a step for, under piece 13.
 8. A program manager's pass, the architect's pass over items labelled needs-design, and the review of unmet goals: never.
 9. Bringing the target branch up to date with the team's branch: while some named epic is open, because a member's change lands on that branch.
 10. Reading outside messages for a query in the project's intake configuration: may; see below.
+11. The check of a document against the code it covers: may, inside the open epics or outside them. The turn that rewrites a document a check found untrue: only where the document is inside an open epic, as rule 6 judges it. Nothing is kept of a refusal, and the document stays listed with what its check found. [Documents in epic mode](documents-in-epic-mode.md) holds the operator's ruling behind this.
 
 In every path a decision that could not be made is a refusal.
 
@@ -130,7 +138,7 @@ The closed list is `Paths` in `internal/maystart/paths.go`, and every path on it
 | Path | Rule |
 | --- | --- |
 | the scheduler pulling ready work; a run the operator names; the test run that checks whether a hold can lift | 5 |
-| a fresh run or a repair the development manager decides after a stop; finishing an interrupted merge; continuing a silent run or one whose checks ran out of time; picking up a waiting or interrupted run; a repair from pull request feedback | 5 |
+| a fresh run or a repair the development manager decides after a stop; a ready item the development manager decides to start directly; finishing an interrupted merge; continuing a silent run or one whose checks ran out of time; picking up a waiting or interrupted run; a repair from pull request feedback | 5 |
 | the attempt to bring a handed back change up to date; the run that resolves a conflict with the team's branch; the run that brings in a pinned outside file | 5 |
 | bringing a change queued to merge on GitHub, or one waiting for a person to merge it, up to date; taking up the checks of a run stopped because GitHub refused the harness's login | 5 |
 | publishing a document | 6 |
@@ -138,6 +146,7 @@ The closed list is `Paths` in `internal/maystart/paths.go`, and every path on it
 | the review of unmet goals | 8 |
 | reading outside messages for work | 10 |
 | bringing the target branch up to date with the team's branch | 9 |
+| the check of a document against the code it covers; the daily document pass's turn that rewrites a document a check found untrue | 11 |
 | the joining judgment; the check of the whole epic; the judgment of a review comment | 4 |
 | a review of a branch a person asks for with `yoyo review` | always starts, asks nothing, keeps nothing; nothing the harness starts by itself may use it |
 
@@ -177,7 +186,7 @@ One entry per naming, found by the epic and the time it was named. A naming made
 
 Beside the entries, not inside any one, it keeps the ties of members to the items that delivered them, so ending and naming an epic again keeps them.
 
-**What shows an entry once existed.** A third small file lists the namings whose entry has begun. Before the harness first acts on a naming it writes the empty entry, then lists it, then acts. A naming in neither has not begun. An empty entry not listed is what a stop between the writes leaves, and it is listed. A naming listed with no entry, or an entry with content that is not listed, is unreadable: that epic lets nothing start, others carry on, and ending and naming it again mends it. Either file there and unreadable means the decision could not tell. Both files missing read as not begun: joined pieces fall out, the twelve and rounds start again, and a paid call may be repeated. That is accepted, because only a person removing both can cause it, and status says progress is missing where an epic's runs are older than any entry.
+**What shows an entry once existed.** A third small file lists the namings whose entry has begun. Before the harness first acts on a naming it writes the empty entry, then lists it, then acts. A naming in neither has not begun. An empty entry not listed is what a stop between the writes leaves, and it is listed. A naming listed with no entry, or an entry with content that is not listed, is unreadable: that epic lets nothing start, others carry on, and ending and naming it again mends it. Either file there and unreadable means the decision could not tell. Both files missing read as not begun: joined pieces fall out, the count of joined pieces and the rounds start again, and a paid call may be repeated. That is accepted, because only a person removing both can cause it, and status says progress is missing where an epic's runs are older than any entry.
 
 **Every paid call is reserved before it is made**, its identifier written first. A reservation with no answer is looked up before anything is sent again. A result that cannot be known is written beside the reservation, and step 2 of section 9 says what follows.
 
@@ -203,12 +212,12 @@ A member is done in one of three ways, read from the records each time. Only the
 
 1. **Its change is on the target branch.** A commit the harness recorded for that member (its run's approved head, or the merge commit of its pull request as the harness recorded it on confirming the merge) is contained in the target branch at the commit the read model reads. The forge saying it merged is not enough, and the read model asks the forge nothing. A merge not yet confirmed is shown as waiting for that confirmation.
    - **A design or ruling member** has a document as its change. The run that published the write records the items the write answers (those its owner named, and the item its reason names by its first word) and its landing commit. A document landed with no run is tied through the owning conversation's record of the landing.
-   - **Only a first landing counts, for a member no conversation carries.** A revision or a retire finishes no such member, because in epic mode every revision must name an open member to be published at all. For a run in this repository, Git is asked for the oldest commit that is not a merge and first added the file in the history of the commit the run landed. It must be the run's own, and not in the history of where the run started, its review base, or the target as the run found it on landing. A copy or a retire finishes nothing. In a companion intent repository, and for a landing with no run, the harness's record that the write created the document decides. A reading that cannot ask Git finishes nothing, and a Git question that fails makes the reading fail.
+   - **Only a first landing counts, for a member no conversation carries.** A revision or a retire finishes no such member, because a role may name an open member on a revision only so that epic mode lets it be published, which says nothing about whether that member's own work is finished. For a run in this repository, Git is asked for the oldest commit that is not a merge and first added the file in the history of the commit the run landed. It must be the run's own, and not in the history of where the run started, its review base, or the target as the run found it on landing. A copy or a retire finishes nothing. In a companion intent repository, and for a landing with no run, the harness's record that the write created the document decides. A reading that cannot ask Git finishes nothing, and a Git question that fails makes the reading fail.
    - **A member carried in a role's conversation**, whose executor names that role's conversation, is finished by any landed write of that role answering it: a creation, revision, placement or retire. The bare `conversation` executor accepts any management role. The executor is set by the Lead Product Manager at admission, which keeps this apart from the error the first landing rule stops.
    - **A member whose work landed under another item** is finished by a tie. The role closing it gives the close action's `delivered_by`, naming one item. The harness first checks that item exists, is not the member, is closed, is done by its own landed change on the target branch now (not by a tie, its children or a run with no change, so ties never chain), and that the member is in an epic not ended; otherwise it refuses and changes nothing. It writes the tie through the progress store's own function, then closes; on an item already closed it writes the tie and closes nothing. A second tie replaces the first and keeps it as history. Status checks the tied item's change again at every reading, and names a tie that no longer counts. The check of the whole epic is given each tie as that member's change, because whether the other item did this work is the closing role's judgment.
    - Only answering, or a checked tie, counts. A document naming only the epic, or listing the member as code it covers, does not; nothing is read from a document's text or a close reason. A member whose ruling can only be a revision, and which no conversation carries, is finished by a new decision record answering it.
 2. **Its run was approved with no change.** The run ended complete, the reviewer approved it as that item's work, and it recorded no change and no pull request. A member whose whole work is a check is done this way and no other: the reviewer is shown every environment test result recorded on the commit under review, which for an empty change is where the run started. A run the reviewer escalated does not count.
-3. **It is closed and every child it holds is done**, at any depth, by these same ways. The children are not members, start nothing and do not count toward the twelve. The check of the whole epic is given their changes as the member's.
+3. **It is closed and every child it holds is done**, at any depth, by these same ways. The children are not members, start nothing and do not count toward the number that may join. The check of the whole epic is given their changes as the member's.
 
 A member closed with none of these is named as closed without a landed change, with any document on its way beside it, and is the Lead Product Manager's step. A cancelled or given up member, and one whose pull request a person closed, is hers to decide: admit it again, or have the development manager write a piece in its place, which joins as a split. Only the operator can take one out so the epic delivers without it, and he is asked with the command.
 
@@ -219,9 +228,11 @@ A new piece joins an open epic without the operator only when all of these hold:
 1. It was made by one of five acts: the development manager splitting or replacing a member; a correction from the check of the whole epic; a correction asked for in review of a member's change; the Lead Product Manager admitting a finding naming the epic; the Lead Product Manager admitting a build piece a member's landed design names.
 2. Its record names what it came from.
 3. A reviewer session that wrote none of it, and made none of what it came from, was given the copied description, the removed items with his words, the piece's title, description and acceptance criteria, and the text of what it came from, and answered that the piece asks only for what those already ask, and nothing he took out.
-4. Fewer than twelve pieces have joined that naming. Twelve is held in code and nothing raises it; a removed piece still counts; his adds never count.
+4. There is room: fewer pieces have joined that naming than may. The most that may is twelve, or twice the number of members he has put in, whichever is larger, worked out from his record at each reading. A piece that joined is not a member he put in, so joining never raises it, and no setting does. A removed piece still counts as joined; his adds never do. [How many pieces may join an epic](../decisions/how-many-pieces-may-join-an-epic.md) holds the decision and its reasons.
 
-An item that already exists never joins by a role's act or a judgment. Answered outside or cannot tell, or past twelve, a piece does not join, starts nothing, and is a question about scope (piece 11), except a finding or a build piece, which put one question to the operator as the finding's subsection below says. Each judgment is reserved before it is made.
+An item that already exists never joins by a role's act or a judgment. Answered outside or cannot tell, or with no room, a piece does not join, starts nothing, and is a question about scope (piece 11), except a finding or a build piece, which put one question to the operator as the finding's subsection below says. Each judgment is reserved before it is made.
+
+**A piece turned away for the limit alone** is judged once there is room, such as after he adds a member, oldest first, under a new reservation. Judged inside, it joins, and a question already filed about it is recorded as answered by that. Judged otherwise, the question that still stands keeps standing with the new reason, or one is filed where none stands. One he kept out, or made from something no longer in the epic, is not judged. Status says how many have joined and how many may.
 
 ### A piece split from a member
 
@@ -233,17 +244,17 @@ From every member, joined piece and the epic's own item, follow two kinds of tra
 
 - `yoyo epic start` and `yoyo epic add` are refused while one exists, naming each with the member and the link and one command adding them all.
 - While epic mode is on, every path by which the harness writes a link for a role refuses one that would make an item in the epic wait on, or hold, an open item outside it, naming the member, item and link and the add command. A decided proposal carrying such a link is refused whole, whoever decided it. A new piece made by one of the five acts is created with its link and joins or not in that act.
-- A link that stands anyway (from before the rule, written by a person, or an item opened again) is found on every scheduler pass and filed once as a question to the Lead Product Manager with the add command, its identifier written into the progress entry first, and shown on status. It waits on her first, so it is said in its item's thread and never sent to the operator directly. It never joins on its own.
+- A link that stands anyway (from before the rule, written by a person, or an item opened again) is found on every scheduler pass and filed once as a question to the Lead Product Manager with the add command, its identifier written into the progress entry first, and shown on status. No question is filed about a piece while the judgment that may let it join is owed or not yet answered. The question waits on her first, so it is said in its item's thread and never sent to the operator directly. It never joins on its own.
 - The harness never removes a link and never refuses the operator's own commands. Where the links cannot be read, the start, add, link or proposal is refused and the pass files nothing.
 - **Items the harness files for a failing target branch**, recorded as such when filed, start while epic mode is on, outside every epic and ahead of members, join nothing, file no question, and the member's link to them is allowed. An item a role files or links is judged by the rules above whatever it says.
 
 ### A piece edited after it joined
 
-A joined piece starts a developer only on text judged inside. The code that starts each developer session compares the digest of the title, description and acceptance criteria it hands over with every digest judged inside. A new text is judged; inside, it goes on; outside or cannot tell, it waits as a question about scope, and no edit is judged again until the handling of that question is recorded. A text already judged inside makes no call. It keeps its one place among the twelve. An item he added is never compared. Where the item cannot be read, no session starts.
+A joined piece starts a developer only on text judged inside. The code that starts each developer session compares the digest of the title, description and acceptance criteria it hands over with every digest judged inside. A new text is judged; inside, it goes on; outside or cannot tell, it waits as a question about scope, and no edit is judged again until the handling of that question is recorded. A text already judged inside makes no call. However often it is judged, a joined piece counts once toward the limit. An item he added is never compared. Where the item cannot be read, no session starts.
 
 ### A finding admitted while epic mode is on
 
-The Lead Product Manager's create action, admitting a report or a role's finding, may name one open epic in an optional field, refused with epic mode off or the epic not open. The finding is judged against that epic alone, by a session that is neither the finder's nor hers, given the description, each member's copied text, the removed items, the finding and what it came from. Judged inside and under twelve, it joins under the two locks with its digest kept, with no parent link to the epic's item. Otherwise, or where it reaches an open item outside the epic, the harness puts one question to the operator under "Needs your decision", offering the add command built from the identifiers (with any blocking items) and the remove command that keeps it out, its identifier written first. Nothing waits on his answer, so the question is said in the finding's own thread and on the list the Lead Product Manager is handed, where his assistant reads it, and is never sent to him directly. An admission naming no epic is a suggestion and makes no call.
+The Lead Product Manager's create action, admitting a report or a role's finding, may name one open epic in an optional field, refused with epic mode off or the epic not open. The finding is judged against that epic alone, by a session that is neither the finder's nor hers, given the description, each member's copied text, the removed items, the finding and what it came from. Judged inside, and with room under the limit, it joins under the two locks with its digest kept, with no parent link to the epic's item. Otherwise, or where it reaches an open item outside the epic, the harness puts one question to the operator under "Needs your decision", offering the add command built from the identifiers (with any blocking items) and the remove command that keeps it out, its identifier written first. Nothing waits on his answer, so the question is said in the finding's own thread and on the list the Lead Product Manager is handed, where his assistant reads it, and is never sent to him directly. A finding that did not join is not judged again, unless it was turned away for the limit alone and there is room. An admission naming no epic is a suggestion and makes no call.
 
 **When a question is answered.** Once a question this section files is answered, its item's thread says so: the answer, any words given with it, who gave it and when. An add command, a remove command or the command that keeps an item out is recorded as the operator's whether he typed it or his assistant did for him, and the note says that rather than guessing which; the Lead Product Manager's handling of a question about an outside item is said as hers. This is `internal/slack/epicanswers.go`, built by the fix to which questions reach the operator directly (yoyodyne-dx0i5). Only a step that waits on his answer, such as a piece her answer named him for, which starts nothing until he answers, is sent to him directly, and status lists it as waiting on him.
 
@@ -259,7 +270,7 @@ For each thing the description asks it answers met, with where it looked; taken 
 
 **Check results for the commit it reads.** The session never starts without them. Results of the configured checks, run whole on that commit with the digest of the check set, are taken from a merge queue candidate that landed as it or the scheduled check of the target branch. Any missing are run whole on that commit in a checkout of their own, under the usual limits. A failure is given as it is and starts no repair. A check the machine ended is run once more; ended again or unable to start, the session is told and what rests on it is cannot be told.
 
-**What a failing check keeps.** Not built. Today the check keeps only each failing test's name, and the checks it runs itself are given no folder for their output, so the correction to the restart test for stopped-run recovery (yoyodyne-ifd.428.99.44) had to run its failing test again to learn why it failed. Ruled December 25, 2026: the check keeps the end of each failing test's output, under the same limits and the same hiding of secrets as the scheduled check of the target branch. A check it runs itself writes that output into the check's own folder; a result taken from a landed candidate or from the scheduled check carries the output that check kept, or says none was kept. An owed correction names the file holding it, so the developer starts from the error. Build piece G.
+**What a failing check keeps.** Ruled December 25, 2026, because the correction to the restart test for stopped-run recovery (yoyodyne-ifd.428.99.44) had to run its failing test again to learn why it failed. Built. Where a check or an environment's test that the harness runs here fails, the end of each failing test's output is kept in one file for that run, in `epic-check-output` under the product's state folder, under the same limits, the same hiding of secrets and the same count of files kept as the scheduled check of the target branch. A result taken from the scheduled check carries the file that check kept, or says none was kept. A result taken from a merge queue candidate has none, because it is used only where every check passed. An owed correction names the files, and so do the note on the piece that corrects it and the development manager's step, so the developer starts from the error.
 
 **An environment's test, such as the browser test.** For each environment whose test passed in any of the epic's runs (a member's, a removed item's, or a child of either) where no such pass counts for the commit read, because something its test covers changed, the harness runs its install steps and test on that commit, one such test at a time on the machine, at most once per commit. One no run of the epic passed is not run.
 
@@ -283,7 +294,7 @@ Refusing every second piece was rejected: once the only piece written for a corr
 
 An epic's cost is everything attributed to it: its members' runs and reviews, its checks, joining judgments and comment judgments, and the role passes it woke, in provider reported cost. A run reserved for two namings, or a pass woken for several, is shared equally. Cost that cannot be priced is never counted as nothing and never counts toward a limit; it is said beside the figure, as are skipped lines of the cost log where the epic has calls priced from it. Nothing is counted twice, and a removed item's cost stays.
 
-There is no limit unless he sets one. A limit refuses only new starts: ready work, a run he names, a rerun that was decided. A run under way finishes its repairs, review and landing, and an owed check of the whole epic is made, so an epic may end above its limit and status shows by how much. At four fifths status says so.
+There is no limit unless he sets one. A limit refuses only new starts: ready work, a run he names, the test run that checks whether a hold can lift, and a fresh run or a direct start the development manager decides. A run under way finishes its repairs, review and landing, and an owed check of the whole epic is made, so an epic may end above its limit and status shows by how much. At four fifths status says so.
 
 ## 9. When each role runs: pieces 13 and 14
 
@@ -307,34 +318,19 @@ Outside those events, while any epic is open: a critical report waiting on one o
 
 **What a woken role is sent (piece 14).** An event's pass starts in a session of its own with the role's instructions and memory, its previous pass's account, the product intent whole, the epic's description, the event, the members it concerns and the reports that are the event. The rest of the queue and the shipped documentation are read by name.
 
-**Documents under this section:**
-
-- [The scheduler reuses one status picture for epic events until something it reads changes](../decisions/reading-epic-events-between-changes.md): how the scheduler works out these events at each pull without rebuilding the whole status picture every time.
-
 ## 10. Managing work as epics
 
-Not built. Ruled on the operator's direction of November 24, 2026: two or three epics open at once, a standing epic for factory health, and the Lead Product Manager proposing the next epics and choosing among them when he has not answered within 24 hours.
-
-- **Two records.** The operator's record stays his alone and alone says whether epic mode is on. A second record, in a new folder with its own lock, strict reader and test of its writers, holds what the Lead Product Manager decided under that direction, each entry saying so with her conversation turn, time and reason. Its writers are the harness action carrying out her tracker block and his commands. The decision reads his record first and the second only while epic mode is on; with the second unreadable, a member of his epics may still start and nothing else may.
-- **The standing epic.** He names it once with `yoyo epic start --standing <item>`, at most one open. It stays open until he ends it, is never delivered or checked whole, and has no budget unless he gives one. She may join a priority 0 bug, a security fix or a repair of a broken main, saying which kind and why; the harness checks the type and priority, that a security reason is given, and that main's checks record a failure not followed by a pass. She may withdraw what she joined, and may not join what he removed. With no unfinished item it does not count as open.
-- **Proposals and choices.** She proposes at most three epics in order, with the overlap in paths their items name, one proposal at a time. The time it reached him is recorded (Slack accepted the direct message, status printed it whole, or his chat turn showed it); with no such record the wait never ends. After 24 hours with no answer, or sooner for one epic if work has run out, she may choose from it in order until three ordinary epics are open. He names with `yoyo epic start`, declines with `yoyo epic decline`, may end or take over a chosen epic at any time, and `yoyo epic off` stops chosen epics with the rest.
-- **Order.** A freed developer slot takes kept work first, then the standing epic's, then his epics in the order named, then chosen epics in the proposal's order, by the backlog's own order within each and labels first as now. The rank is handed to the one function that orders the backlog. With epic mode off the order is exactly as before.
-- **Waking.** With no epic counting as open, she gets one pass for each of: the last ordinary epic ended; a proposal's wait ended or work ran out; a critical report addressed to her. Each is counted by identifier, so a restart gives no second one.
-- The measured internal week stays in goal mode, because epic mode keeps ready work waiting on purpose.
+Not built. The operator gave the direction on November 24, 2026: two or three epics open at once, a standing epic for factory health, and the Lead Product Manager proposing the next epics and choosing among them when he has not answered within 24 hours. The whole design, with its build pieces and what it rejects, is [the standing epic, and epics the Lead Product Manager chooses](standing-and-chosen-epics.md). It changes nothing in the sections above.
 
 ## Build pieces not yet built
 
-Each is about 300 to 600 changed lines with its tests, and keeps behaviour with no epic named unchanged, unless it says otherwise. The letters are kept from before: piece A, a build piece a member's design names, piece B, the operator's step as a report, and piece F, reading a query the operator configured while epic mode is on, are built and have left this list.
+The letters are kept from before. Piece A, a build piece a member's design names, piece B, the operator's step as a report, piece F, reading a query the operator configured while epic mode is on, and piece G, a failing test's output in the check of the whole epic, are built and have left this list. Piece D, managing work as epics, moved with section 10 to its own design.
 
-C. **Documents landed with no run, in the conversation's record** (about 250 to 400 lines). Each conversation's record (`internal/runstate/conversation.go`) keeps the latest 64 documents it recorded as landed with no run: the write, document, branch, commit, time, whether the write created it, and up to ten items it answers. The session adds the entry in the same save that marks the write decided, so there is no second writer; a record from before fills its list once from its own log and sets a mark. Epic status reads the list and no event log.
-
-D. **Managing work as epics**, in seven pieces in this order: the second record and the decision reading it; the standing epic; the proposal; the choice; the order; waking; what status and the guides show. The first needs nothing; the second and third need the first; the fourth the third; the fifth and sixth need the second and fourth; the seventh the fourth.
+C. **Documents landed with no run, in the conversation's record** (about 250 to 400 lines). Each conversation's record (`internal/runstate/conversation.go`) keeps the latest 64 documents it recorded as landed with no run: the write, document, branch, commit, time, whether the write created it, and up to ten items it answers. The session adds the entry in the same save that marks the write decided, so there is no second writer; a record from before fills its list once from its own log and sets a mark. Epic status reads the list and no event log. Behaviour with no epic named is unchanged.
 
 E. **Code comments that cite the merged designs** are pointed at this design, by section and piece, in the change that next touches each file; until then the piece numbers still lead here.
 
-G. **A failing test's output in the check of the whole epic** (about 200 to 300 lines, below the usual range because it changes only the check's results and its record). The check's own folder for the output of the checks it runs, the output carried with a result taken from a landed candidate or the scheduled check or a note that none was kept, the scheduled check's limits and hiding of secrets, and the file named in the owed correction, as section 6 says. Its test fails a check inside the epic check and finds the output through the owed correction.
-
-None of these needs a further ruling under [the rule on new records of waiting work](../decisions/invariants/new-waiting-records-need-a-ruling.md): each record and question is named here.
+Neither needs a further ruling under [the rule on new records of waiting work](../decisions/invariants/new-waiting-records-need-a-ruling.md): each record and question is named here.
 
 ## Rejected
 
@@ -347,22 +343,24 @@ The main choices rejected, with the constraint that decided each. Every dated ru
 - **Reading a missing or unreadable answer as yes:** a damaged file would turn epic mode off silently.
 - **Letting an item outside the epic join after a judgment:** work he never named would start. Refusing the start and the link instead is what stopped both slots standing idle on November 26.
 - **Judging a piece against the description alone:** every piece of a member he added would ask him again about work he chose.
+- **One fixed limit on joining pieces for every epic:** twelve stopped ordinary splitting in a large epic, and a larger number is too loose for a small one.
 - **Counting any revision, the close reason, or a mark a role sets as finishing a member:** each is a record a role writes and nothing checks.
 - **Reading a role's reply for the command it asks the operator to run:** wording is not a record, and a reply that only quotes a command would move a step to him.
 - **A cost limit that stops work under way:** it would leave paid work unfinished.
 - **Waking roles by the clock while epics are open:** spend would not follow the work.
-- **Her choices written in his record:** the two could no longer be told apart.
 
 ## How a reviewer checks it
 
 - With no record, every existing test passes unchanged and everything may start.
 - His record has only his commands as writers, each refusing a harness process; the progress files have only their store as writer.
-- Each rule of the one decision has a test, each path in the table starts nothing for an item outside the epics and starts once it is in, `yoyo review` always starts, and a refused start spends nothing and is counted as section 2 says, across a restart.
+- Each rule of the one decision has a test, each path in the table that rule 5 judges starts nothing for an item outside the epics and starts once it is in, `yoyo review` always starts, and a refused start spends nothing and is counted as section 2 says, across a restart.
+- A document outside the open epics is checked and is not rewritten; a revision that only adds links its owner owes to a document's children is published.
 - A configured query is read with epic mode on, what it admits starts nothing until it is added to an open epic, and an intake question waiting on the Lead Product Manager starts her pass.
 - Each state of piece 8 applies in its order; a cancelled member or an open question is never shown as delivered.
 - Each way a member is done counts in its case and not otherwise: a revision does not finish a member no conversation carries; a member carried in a conversation is finished by its own role's landed write only; a tie is refused unless its item's own change is on the target branch, and counts for nothing once it is not; an escalated run with no change does not count.
-- A thirteenth piece does not join; an edited piece starts no developer until judged; an existing item never joins by judgment; a link to an open item outside the epic is refused when written and a standing one files one question; the harness's own items for a failing target branch start and join nothing.
-- The check of the whole epic runs missing checks and an environment's test once on its commit, charged to the epic and past its budget; a failure starts no repair.
+- An epic of two members takes twelve joined pieces and no more, and one of twenty takes forty; a piece that joins leaves the limit as it was; one turned away for the limit alone is judged once there is room.
+- An edited piece starts no developer until judged; an existing item never joins by judgment; a link to an open item outside the epic is refused when written and a standing one files one question; the harness's own items for a failing target branch start and join nothing.
+- The check of the whole epic runs missing checks and an environment's test once on its commit, charged to the epic and past its budget; a failure starts no repair, and the correction it owes names the file its output is kept in.
 - A comment read twice is acted on once; a question to the operator offers two answers to one decision and is sent once; a kept out item is recorded as his no.
 - Past its limit an epic starts no member and a run under way still lands; unknown cost is never nothing.
 - A step moves to the operator only from a filed report carrying the command, never from a reply's wording; a newer report that does not name the member, the operator running the command, or the Lead Product Manager's recorded handling each take it back.
