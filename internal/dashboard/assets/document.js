@@ -764,10 +764,45 @@
   var lines = [];
   var opened = {};
 
-  // A wide window shows the tree beside the text; a narrow one folds it away
-  // above the text until it is asked for.
-  if (window.matchMedia && window.matchMedia("(min-width: 900px)").matches) {
-    treeBox.open = true;
+  // One button hides the tree and its search, and brings them back; its name
+  // says which it will do. What the reader chose is kept in this browser for
+  // every document's page. With nothing kept, a wide window starts with the
+  // tree beside the text and a narrow one starts with it hidden.
+  var treeSwitch = document.getElementById("tree-switch");
+  var treeChoiceKey = "yoyo-document-tree";
+
+  function treeChoice() {
+    try {
+      return window.localStorage.getItem(treeChoiceKey) || "";
+    } catch (error) {
+      return "";
+    }
+  }
+
+  function showTree(shown) {
+    treeBox.hidden = !shown;
+    document.getElementById("reader").setAttribute("data-tree", shown ? "shown" : "hidden");
+    var does = shown ? "Hide the document tree" : "Show the document tree";
+    treeSwitch.setAttribute("aria-label", does);
+    treeSwitch.title = does;
+  }
+
+  showTree(treeChoice() ? treeChoice() === "shown" : window.matchMedia("(min-width: 900px)").matches);
+
+  treeSwitch.addEventListener("click", function () {
+    var shown = treeBox.hidden;
+    showTree(shown);
+    try {
+      window.localStorage.setItem(treeChoiceKey, shown ? "shown" : "hidden");
+    } catch (error) {
+      // Storage refused: the choice lasts for this page load only.
+    }
+  });
+
+  // byTitle orders documents under one parent by the title the tree shows,
+  // ignoring case.
+  function byTitle(one, other) {
+    return (one.title || one.id).localeCompare(other.title || other.id, "en", { sensitivity: "accent" });
   }
 
   function caretSays(caret, line) {
@@ -776,10 +811,18 @@
     caret.textContent = opened[line.id] ? "▾" : "▸";
   }
 
+  // noCaret holds the triangle's place on a line with nothing under it, so
+  // every name under one parent starts at the same place.
+  function noCaret() {
+    var place = document.createElement("span");
+    place.className = "tree-caret";
+    return place;
+  }
+
   // drawTree draws the tree folding: the overview at the top, each document
-  // under its parent, the branches leading to this document open, and a last
-  // branch for documents not placed yet; each line says, whether its branch
-  // is open or closed, how many documents are directly under it
+  // under its parent in title order, the branches leading to this document
+  // open, and a last branch for documents not placed yet; each line says,
+  // whether its branch is open or closed, how many documents are directly under it
   // (directly_under_says) and how much is unsettled at it and below
   // (unsettled_below), as the read model counted them, and the problems with
   // its place. The page counts nothing itself
@@ -805,6 +848,10 @@
         unplaced.push(line);
       }
     });
+    Object.keys(children).forEach(function (parent) {
+      children[parent].sort(byTitle);
+    });
+    unplaced.sort(byTitle);
     opened[documents.overview] = true;
     for (var at = byID[id]; at && at.parent && byID[at.parent]; at = byID[at.parent]) {
       opened[at.parent] = true;
@@ -827,7 +874,12 @@
           nested.hidden = !opened[line.id];
         });
         head.appendChild(caret);
+      } else {
+        head.appendChild(noCaret());
       }
+      var says = document.createElement("div");
+      says.className = "tree-entry-says";
+      head.appendChild(says);
       var name = document.createElement("a");
       name.className = "tree-name";
       name.setAttribute("href", pageAddress.under(root, line.address));
@@ -835,7 +887,7 @@
       if (line.id === id) {
         name.setAttribute("aria-current", "page");
       }
-      head.appendChild(name);
+      says.appendChild(name);
       var words = document.createElement("span");
       words.className = "tree-unsettled";
       var reads = line.id === id ? " (you are reading this); " : " ";
@@ -843,12 +895,12 @@
         var under = document.createElement("span");
         under.className = "tree-under";
         under.textContent = reads + line.directly_under_says + ";";
-        head.appendChild(under);
+        says.appendChild(under);
         reads = " ";
       }
       words.textContent = reads +
         (line.unsettled_below ? line.unsettled_below + " unsettled here and below" : "nothing unsettled here or below");
-      head.appendChild(words);
+      says.appendChild(words);
       item.appendChild(head);
       (line.problems || []).forEach(function (problem) {
         var said = document.createElement("p");
@@ -872,9 +924,13 @@
     if (unplaced.length > 0) {
       var stray = document.createElement("li");
       stray.className = "tree-entry";
-      var heading = document.createElement("p");
+      var heading = document.createElement("div");
       heading.className = "tree-entry-head";
-      heading.textContent = "Not placed in the document tree yet";
+      heading.appendChild(noCaret());
+      var headingSays = document.createElement("div");
+      headingSays.className = "tree-entry-says";
+      headingSays.textContent = "Not placed in the document tree yet";
+      heading.appendChild(headingSays);
       stray.appendChild(heading);
       var strays = document.createElement("ul");
       unplaced.forEach(function (line) {

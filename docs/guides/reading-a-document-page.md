@@ -74,11 +74,17 @@ shown as their words with no link, because the dashboard serves nothing else.
 Which paths are documents in the tree comes from `/api/documents/<id>`, whose
 answer lists every one by its path beside the text.
 
-Beside the text, or folded above it on a narrow window, is the tree. Each
-document with others under it says, with its branch open or closed, how many
-are directly under it, such as "24 documents directly under it", in the words
-the Design Documents page uses, and each says how much is unsettled at it and
-below. Above the tree is a search over the title and
+Beside the text, or above it on a narrow window, is a sidebar with the tree.
+The button above it, a small outlined window with a bar near its left edge,
+hides the whole sidebar, search included, and the text takes the room; the
+same button brings it back. This browser remembers which you chose, for every
+document's page. Until you choose, the sidebar is shown on a wide window and
+hidden on one below 900 pixels wide. Each document is indented under its
+parent, and the documents under one parent are in alphabetical order of their
+titles, ignoring case. Each document with others under it says, with its
+branch open or closed, how many are directly under it, such as "24 documents
+directly under it", in the words the Design Documents page uses, and each says
+how much is unsettled at it and below. Above the tree is a search over the title and
 text of every document in the tree, made by the dashboard at
 `/api/document-search` and quoting what it found.
 
