@@ -131,6 +131,21 @@ func (r *PinnedRoot) WriteFile(relative string, content []byte, mode fs.FileMode
 	return errors.Join(writeErr, closeErr)
 }
 
+// ReplaceFile publishes content as a new file in place of the one named, with
+// exactly the given permissions whatever the process's umask is, for a caller
+// keeping the mode the replaced file had.
+func (r *PinnedRoot) ReplaceFile(relative string, content []byte, mode fs.FileMode) error {
+	writer, err := r.FileWriter(relative, mode, false)
+	if err != nil {
+		return err
+	}
+	replacement := writer.(*pinnedReplacementWriter)
+	replacement.writeErr = replacement.file.Chmod(mode.Perm())
+	// Close reports a failed write as well, and publishes nothing after one.
+	_, _ = replacement.Write(content)
+	return replacement.Close()
+}
+
 // CreateFile publishes a complete, synced record only if its name is unused.
 // A reader never sees a partial record, and a competing writer cannot replace
 // one. The temporary file and the final link stay in the held directory.

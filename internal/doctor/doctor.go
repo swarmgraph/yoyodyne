@@ -281,6 +281,7 @@ func Diagnose(ctx context.Context, env Environment) Report {
 	report.Findings = append(report.Findings, diagnosis.checkServices(ctx, resolved)...)
 	report.Findings = append(report.Findings, diagnosis.checkMCPServers(ctx, resolved)...)
 	report.Findings = append(report.Findings, diagnosis.checkKeychainLeftovers(ctx, resolved)...)
+	report.Findings = append(report.Findings, diagnosis.checkSlackEnvFile(ctx, resolved)...)
 	report.Findings = append(report.Findings, diagnosis.checkReviewThreads(resolved)...)
 	report.Findings = append(report.Findings, diagnosis.checkConfigReaders(resolved)...)
 	report.Findings = append(report.Findings, diagnosis.checkChangedSettings(resolved)...)

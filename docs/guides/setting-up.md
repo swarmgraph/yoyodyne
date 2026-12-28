@@ -330,6 +330,14 @@ the file back, deletes the entry only then, and says in its log what it moved.
 A file anybody else can read is refused and counted as not stored, with the
 reason.
 
+**Slack tokens left in `~/.config/yoyo/<product id>/slack.env` are a warning
+too**, under `slack-env-file`. Earlier guides offered that file, which is under
+your home, where a session can likely read it. The supervisor's start moves both tokens into
+`services/secrets/` the same way. Where a file there already holds a different
+token, nothing is moved, and the finding names both files and gives the command
+that stores the one you want
+([storing the two tokens](slack/slack-setup.md#5-store-the-two-tokens-under-this-projects-names)).
+
 **A launchd job outside the product that manages its parts is a warning too**,
 under `maintenance-job`, on macOS: the operator's old
 `com.yoyodyne.maintenance` job, loaded or installed to load at the next login,
