@@ -347,7 +347,13 @@ func (a *dashboardActor) AskAboutPassage(ctx context.Context, ask readmodel.Pass
 	if ask.IsEdit() {
 		return "sent your edit to the Lead Product Manager's conversation as your own message; she writes the revision where the document is hers, or proposes it to its owner, so the usual approval decides it, and nothing was written to the document. Her answer appears in this thread, and `yoyo chat` reads it there too", nil
 	}
-	said := "sent your question to the Lead Product Manager's conversation; it decides nothing. Her answer appears in this thread, and `yoyo chat` reads it there too"
+	// News of an open edit is asked for beside the edit, where no thread is
+	// shown, so the answer says where the thread is.
+	thread := "this thread"
+	if ask.To != "" {
+		thread = "this passage's thread, which Ask about this opens"
+	}
+	said := "sent your question to the Lead Product Manager's conversation; it decides nothing. Her answer appears in " + thread + ", and `yoyo chat` reads it there too"
 	if fallback != "" {
 		said += "; " + fallback
 	}

@@ -1517,6 +1517,24 @@ for (const size of sizes) {
       await expect(page.locator("#nothing")).toContainText("No conversation is open.");
     });
 
+    test("with no conversation open, Tab keeps the keyboard in the panel or on its button, and Escape closes it", async ({ page }) => {
+      await openDocument(page, "sample-goals");
+      const button = page.locator("#side-switch");
+      await button.click();
+      await expect(page.locator("#nothing")).toBeVisible();
+      await expect(button).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(page.locator("#side:focus-within, #side-width:focus, #side-switch:focus")).toHaveCount(1);
+      if (size.width < 900) {
+        // The panel stands in place of the text, so its words take the
+        // keyboard, as the first line of Changes does.
+        await expect(page.locator("#nothing .note")).toBeFocused();
+      }
+      await page.keyboard.press("Escape");
+      await expect(page.locator("#side")).toBeHidden();
+      await expect(button).toBeFocused();
+    });
+
     test("an answer that arrives while the conversation is hidden is said in words on its button until it is shown", async ({ page }) => {
       await page.clock.install();
       const reading = { change: withThreads({ [caret]: "2026-12-27T18:01:00Z" }) };

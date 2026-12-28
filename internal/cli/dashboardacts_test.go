@@ -378,21 +378,27 @@ func TestAnEditFromTheDocumentPageReachesTheLeadProductManagersMainConversation(
 // that role has none here.
 func TestAnAskForNewsReachesTheRoleThatMovesTheEditNext(t *testing.T) {
 	t.Parallel()
-	actor := newDashboardActor(context.Background(), writeConfig(t, validConfig), io.Discard)
-	asked := make(chan string, 1)
-	actor.converse = func(_ context.Context, role domain.AgentRole, request conversationRequest, _ io.Reader, _, _ io.Writer) int {
-		asked <- string(role) + "|" + request.agentName + "|" + request.message
-		return 0
-	}
+	configPath := writeConfig(t, validConfig)
+	const herThread = "Her answer appears in this passage's thread, which Ask about this opens, and `yoyo chat` reads it there too"
 	ask := readmodel.PassageAsk{Document: "documents-pass", Title: "One pass", Revision: "16", Address: "17-the-tree-page/1", Identity: "p12.3",
 		Heading: "17. The tree page", Text: "Every branch opens with a caret.", Question: "What is the news?", To: domain.RoleDeveloper}
 	for _, each := range []struct {
-		to         domain.AgentRole
-		sent, said string
+		to   domain.AgentRole
+		sent string
+		said []string
 	}{
-		{domain.RoleDeveloper, "developer|developer|", "`yoyo agent chat developer`"},
-		{domain.RoleArchitect, "product-manager||", "the architect that moves the edit next cannot be reached in a conversation here, so the Lead Product Manager was asked instead"},
+		{domain.RoleDeveloper, "developer|developer|", []string{"`yoyo agent chat developer`"}},
+		{domain.RoleProductManager, "product-manager||", []string{herThread}},
+		{domain.RoleArchitect, "product-manager||", []string{herThread, "the architect that moves the edit next cannot be reached in a conversation here, so the Lead Product Manager was asked instead"}},
 	} {
+		// Each ask has an actor of its own, since one to a role still being
+		// answered refuses the next.
+		actor := newDashboardActor(context.Background(), configPath, io.Discard)
+		asked := make(chan string, 1)
+		actor.converse = func(_ context.Context, role domain.AgentRole, request conversationRequest, _ io.Reader, _, _ io.Writer) int {
+			asked <- string(role) + "|" + request.agentName + "|" + request.message
+			return 0
+		}
 		ask.Asker, ask.To = "", each.to
 		said, err := actor.AskAboutPassage(context.Background(), ask)
 		if err != nil {
@@ -402,8 +408,10 @@ func TestAnAskForNewsReachesTheRoleThatMovesTheEditNext(t *testing.T) {
 		if got := waitFor(t, asked); got != each.sent+readmodel.PassageMessage(ask) {
 			t.Fatalf("sent %q", got)
 		}
-		if !strings.Contains(said, each.said) {
-			t.Fatalf("AskAboutPassage() said %q", said)
+		for _, want := range each.said {
+			if !strings.Contains(said, want) {
+				t.Fatalf("AskAboutPassage() said %q, without %q", said, want)
+			}
 		}
 	}
 }
