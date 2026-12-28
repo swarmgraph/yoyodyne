@@ -1247,6 +1247,7 @@ func reconcilerFrom(parts components) orchestrator.Reconciler {
 		// for one is answered from the run's record, as the merge queue's is.
 		Tracker:         orchestrator.HarnessRunItems{WorkTracker: parts.tracker(), Runs: parts.store},
 		Children:        parts.tracker(),
+		ChildLinks:      childLinkFollowUps(parts),
 		Worktrees:       parts.worktrees,
 		Checkout:        parts.worktrees,
 		IntentWorktrees: reconcileIntentWorktreesOf(parts),

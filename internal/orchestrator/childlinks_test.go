@@ -2,14 +2,18 @@ package orchestrator
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/doctree"
 	"github.com/mason-bryant/yoyodyne/internal/followup"
+	"github.com/mason-bryant/yoyodyne/internal/orchestrator/orchestratortest"
 	"github.com/mason-bryant/yoyodyne/internal/ownership"
+	"github.com/mason-bryant/yoyodyne/internal/publish"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
@@ -193,5 +197,170 @@ func TestADocumentLandingThroughTheMergeQueueWritesItsFollowUps(t *testing.T) {
 	}
 	if all := kept(t, store); len(all) != 1 || all[0].Check.Arguments[followup.ArgChild] != designMissesChild.Child {
 		t.Fatalf("kept = %+v, want the one follow-up for the missing link", all)
+	}
+}
+
+// meetingTree misses one link at every commit, and answers only once every
+// reader expected has asked, so the writers that read it write together.
+type meetingTree struct{ readers sync.WaitGroup }
+
+func (m *meetingTree) Head(context.Context) (string, error) { return "c1", nil }
+
+func (m *meetingTree) MissingLinks(context.Context, string) ([]doctree.MissingLink, error) {
+	m.readers.Done()
+	m.readers.Wait()
+	return []doctree.MissingLink{designMissesChild}, nil
+}
+
+// Two processes at once, a landing in one and a session start in the other,
+// leave one follow-up for a link. Each has its own writer and its own store
+// over the one state root, so nothing but the store's lock on the disk stands
+// between them.
+func TestALandingAndASessionStartAtOnceLeaveOneFollowUp(t *testing.T) {
+	t.Parallel()
+	for range 10 {
+		root := t.TempDir()
+		tree := &meetingTree{}
+		const pairs = 4
+		tree.readers.Add(2 * pairs)
+		var wait sync.WaitGroup
+		errs := make(chan error, 2*pairs)
+		for i := range 2 * pairs {
+			store, err := runstate.NewFollowUpStore(root, "yoyodyne")
+			if err != nil {
+				t.Fatal(err)
+			}
+			links := &ChildLinkFollowUps{FollowUps: store, Tree: tree, Now: func() time.Time { return childLinksAt }}
+			wait.Add(1)
+			go func() {
+				defer wait.Done()
+				var written ChildLinksWritten
+				var err error
+				if i%2 == 0 {
+					written, err = links.DocumentLanded(context.Background(), landedDocument("c1"))
+				} else {
+					written, err = links.AtStart(context.Background())
+				}
+				if err == nil && len(written.Problems) != 0 {
+					err = errors.New(written.problemsSaid())
+				}
+				errs <- err
+			}()
+		}
+		wait.Wait()
+		close(errs)
+		for err := range errs {
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		store, err := runstate.NewFollowUpStore(root, "yoyodyne")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if all := kept(t, store); len(all) != 1 {
+			t.Fatalf("kept %d follow-ups for one link, want 1", len(all))
+		}
+	}
+}
+
+// anyCommitTree misses one link at every commit, or cannot be read, and keeps
+// which commits it was asked about.
+type anyCommitTree struct {
+	err   error
+	asked []string
+}
+
+func (a *anyCommitTree) Head(context.Context) (string, error) { return "", a.err }
+
+func (a *anyCommitTree) MissingLinks(_ context.Context, commit string) ([]doctree.MissingLink, error) {
+	a.asked = append(a.asked, commit)
+	if a.err != nil {
+		return nil, a.err
+	}
+	return []doctree.MissingLink{designMissesChild}, nil
+}
+
+// refusingLinks is a store that cannot write.
+type refusingLinks struct{}
+
+func (refusingLinks) AddUnanswered([]followup.FollowUp, func(kept, offered followup.FollowUp) bool) ([]followup.FollowUp, error) {
+	return nil, errors.New("the disk is full")
+}
+
+// A document's landing through the merge queue, or found made outside it,
+// stands when the follow-ups cannot be written, and the document's work item
+// says why.
+func TestAQueueLandingNotesTheFollowUpsItCouldNotWrite(t *testing.T) {
+	t.Parallel()
+	landedAt, base := strings.Repeat("c", 40), strings.Repeat("b", 40)
+	record := map[string]func(MergeQueueRunCompletion, runstate.MergeQueueEntry) error{
+		"in the queue": func(c MergeQueueRunCompletion, entry runstate.MergeQueueEntry) error {
+			return c.RecordRun(context.Background(), entry, runstate.MergeQueueCompletion{Path: runstate.MergeQueueLandLocally, TargetBase: base, Landed: landedAt}, nil)
+		},
+		"outside the queue": func(c MergeQueueRunCompletion, entry runstate.MergeQueueEntry) error {
+			return c.RecordOutside(context.Background(), entry, runstate.MergeQueueHandback{TargetBase: landedAt, Reason: "it is already on main"})
+		},
+	}
+	broken := map[string]*ChildLinkFollowUps{
+		"the document tree is unreadable": {FollowUps: refusingLinks{}, Tree: &anyCommitTree{err: errors.New("the document tree is unreadable")}},
+		"the disk is full":                {FollowUps: refusingLinks{}, Tree: &anyCommitTree{}},
+	}
+	for route, land := range record {
+		for problem, links := range broken {
+			t.Run(route+", "+problem, func(t *testing.T) {
+				runID, _ := runstate.NewRunID()
+				run := &recordingRun{admittedRun: &admittedRun{state: runstate.State{RunID: runID, WorkItemID: runID, BaseCommit: base,
+					Status: runstate.StatusSucceeded, Document: &runstate.DocumentPublication{WriteID: "document-1.1"}, DocumentItem: "yoyodyne-pub"}}}
+				tracker := &orchestratortest.Tracker{Item: beads.WorkItem{ID: "yoyodyne-pub", Status: "in_progress"}}
+				entry := runstate.MergeQueueEntry{RunID: runID, WorkItemID: runID, TargetBranch: "main", ApprovedHead: strings.Repeat("a", 40)}
+				if err := land(MergeQueueRunCompletion{Store: run, Tracker: HarnessRunItems{WorkTracker: tracker, Runs: run}, ChildLinks: links}, entry); err != nil {
+					t.Fatalf("the landing failed: %v", err)
+				}
+				if recorded, err := run.Load(runID); err != nil || recorded.Integration == nil || recorded.Integration.TargetCommit != landedAt {
+					t.Fatalf("run = %+v, %v; want its landing recorded", recorded, err)
+				}
+				if notes := tracker.Record().Notes; !strings.Contains(notes, "document-1.1") || !strings.Contains(notes, problem) {
+					t.Fatalf("notes = %q, want them to say %q", notes, problem)
+				}
+			})
+		}
+	}
+}
+
+// A document's run that ended while GitHub held its merge is recorded as landed
+// by the sweep, which writes its follow-ups, once, from the tree at the merge
+// commit GitHub made.
+func TestTheSweepWritesFollowUpsForADocumentMergeGitHubHeld(t *testing.T) {
+	t.Parallel()
+	fixture := newQueuedFixture(t)
+	protectBranch(t, fixture.remote, "main")
+	fixture.forge.SetTargetProtection(publish.BranchProtection{Protected: true, By: "branch protection"})
+	fixture.run(t)
+	held := loadRun(t, fixture.store, pipelineRunID)
+	_, _, _, landed := publishedThroughAFiledItem(t)
+	held.Document = landed.Document
+	saveRecord(t, fixture.store, held)
+	fixture.forge.PerformQueuedMerge(t)
+
+	tree := &anyCommitTree{}
+	links, store := newChildLinks(t, nil)
+	links.Tree = tree
+	reconciler := fixture.reconciler(t)
+	reconciler.ChildLinks = links
+	for range 2 {
+		if _, err := reconciler.Reconcile(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	settled := loadRun(t, fixture.store, pipelineRunID)
+	if settled.PullRequest.MergeQueued || settled.PullRequest.MergeCommit == "" {
+		t.Fatalf("pull request = %+v, want its merge settled", settled.PullRequest)
+	}
+	if len(tree.asked) != 1 || tree.asked[0] != settled.PullRequest.MergeCommit {
+		t.Fatalf("trees read at %v, want only the merge commit %s", tree.asked, settled.PullRequest.MergeCommit)
+	}
+	if all := kept(t, store); len(all) != 1 {
+		t.Fatalf("kept %d follow-ups, want 1", len(all))
 	}
 }

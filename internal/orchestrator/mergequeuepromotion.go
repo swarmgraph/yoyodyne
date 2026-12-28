@@ -2169,9 +2169,9 @@ func (c MergeQueueRunCompletion) RecordRun(ctx context.Context, entry runstate.M
 		return err
 	}
 	// A document's landing writes a follow-up for each child a parent does not
-	// link to. It never stops the landing: a follow-up not written is found by
-	// the next landing's reading of the whole tree (childlinks.go).
-	_, _ = c.ChildLinks.DocumentLanded(ctx, recorded)
+	// link to. It never stops the landing: what could not be written is noted on
+	// the document's work item (childlinks.go).
+	c.ChildLinks.documentLandedNoting(ctx, c.Tracker, recorded)
 	return nil
 }
 

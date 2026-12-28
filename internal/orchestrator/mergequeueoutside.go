@@ -261,7 +261,7 @@ func (c MergeQueueRunCompletion) RecordOutside(ctx context.Context, entry runsta
 			return err
 		}
 		// As RecordRun does for a document landing in the queue (childlinks.go).
-		_, _ = c.ChildLinks.DocumentLanded(ctx, recorded)
+		c.ChildLinks.documentLandedNoting(ctx, c.Tracker, recorded)
 	}
 	item, err := c.Tracker.Show(ctx, entry.WorkItemID)
 	if err != nil {

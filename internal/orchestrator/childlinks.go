@@ -24,16 +24,16 @@ package orchestrator
 // follow-up its owner closed with a reason is not written again at a start, and
 // is again at the next landing that finds it still missing.
 //
-// Nothing here fails a landing or stops a run: a follow-up that could not be
-// written is caught by the next landing's reading of the whole tree, or the
-// next start's.
+// Nothing here fails a landing or stops a run: what could not be written is
+// noted on the landed document's work item, or said on the session's log, and
+// caught by the next landing's reading of the whole tree, or the next start's.
 
 import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/artifact"
@@ -54,8 +54,10 @@ const (
 // ChildLinkStore is where the follow-ups are kept. It is satisfied by
 // *runstate.FollowUpStore.
 type ChildLinkStore interface {
-	Add(followup.FollowUp) (followup.FollowUp, error)
-	List() ([]followup.FollowUp, error)
+	// AddUnanswered records each follow-up offered that no kept one answers,
+	// reading what is kept and writing as one step no other process can come
+	// between, so a landing and a session start at once write one for a link.
+	AddUnanswered(offered []followup.FollowUp, answers func(kept, offered followup.FollowUp) bool) ([]followup.FollowUp, error)
 }
 
 // ChildLinkTree reads the links parents are missing on the target branch. It
@@ -73,12 +75,9 @@ type ChildLinkFollowUps struct {
 	Now func() time.Time
 }
 
-// childLinkWrites keeps two writers in one process from both finding a link
-// with no follow-up and writing one each.
-var childLinkWrites sync.Mutex
-
-// ChildLinksWritten is what one reading wrote: the follow-ups, and each
-// missing link it wrote none for because nobody owns its parent's kind.
+// ChildLinksWritten is what one reading wrote: the follow-ups, each missing
+// link it wrote none for because nobody owns its parent's kind, and what the
+// store could not write.
 type ChildLinksWritten struct {
 	Written  []followup.FollowUp
 	Unowned  []doctree.MissingLink
@@ -93,7 +92,33 @@ func (c *ChildLinkFollowUps) DocumentLanded(ctx context.Context, state runstate.
 	if c == nil || state.Document == nil || state.Integration == nil || state.Status != runstate.StatusSucceeded || state.Repository == runstate.RepositoryIntent {
 		return ChildLinksWritten{}, nil
 	}
-	return c.Landed(ctx, state.Integration.TargetCommit)
+	return c.Landed(ctx, landedTreeCommit(state))
+}
+
+// landedTreeCommit is the commit whose tree is the target branch's as a run
+// landed. A landing GitHub made through the pull request is the merge commit
+// confirmed on the target branch, which holds what landed beside it too; the
+// integration of such a run names the run's own commit.
+func landedTreeCommit(state runstate.State) string {
+	if state.Integration.ThroughPullRequest && state.PullRequest != nil && state.PullRequest.MergeCommit != "" {
+		return state.PullRequest.MergeCommit
+	}
+	return state.Integration.TargetCommit
+}
+
+// documentLandedNoting is DocumentLanded for a caller recording a landing. The
+// landing stands whatever happens here, so what could not be read or written is
+// said in a note on the work item the document's run is recorded against.
+func (c *ChildLinkFollowUps) documentLandedNoting(ctx context.Context, tracker WorkTracker, state runstate.State) {
+	written, err := c.DocumentLanded(ctx, state)
+	problem := written.problemsSaid()
+	if err != nil {
+		problem = "could not read which parents are missing a link to a child: " + err.Error()
+	}
+	if problem == "" {
+		return
+	}
+	recordedDocumentItem(tracker, state).note(ctx, fmt.Sprintf("After run %s landed document %s, Yoyodyne %s. The document stays landed, and the next document landing reads the whole tree again.", state.RunID, state.Document.WriteID, problem))
 }
 
 // Landed writes the follow-ups for the links missing at commit, which a
@@ -132,41 +157,24 @@ func (c *ChildLinkFollowUps) write(ctx context.Context, commit string, counts fu
 	if len(missing) == 0 {
 		return written, nil
 	}
-	childLinkWrites.Lock()
-	defer childLinkWrites.Unlock()
-	kept, err := c.FollowUps.List()
-	if err != nil {
-		// A follow-up that cannot be read might be the one for a link, and
-		// writing past it could write a second; nothing is written.
-		return written, fmt.Errorf("read the follow-ups: %w", err)
-	}
-	answered := map[[2]string]bool{}
-	for _, standing := range kept {
-		if standing.Check.Name == followup.CheckChildLinked && counts(standing) {
-			answered[[2]string{standing.Check.Arguments[followup.ArgParent], standing.Check.Arguments[followup.ArgChild]}] = true
-		}
-	}
 	now := time.Now()
 	if c.Now != nil {
 		now = c.Now()
 	}
+	var offered []followup.FollowUp
 	for _, link := range missing {
-		pair := [2]string{link.Parent, link.Child}
-		if answered[pair] {
-			continue
-		}
 		owner, owned := artifact.Owner(artifact.Kind(link.ParentKind))
 		if !owned {
 			written.Unowned = append(written.Unowned, link)
 			continue
 		}
-		added, err := c.FollowUps.Add(ChildLinkFollowUp(link, ownership.Mover(owner), now))
-		if err != nil {
-			written.Problems = append(written.Problems, fmt.Sprintf("the follow-up for %s's missing link to %s could not be written: %v", link.Parent, link.Child, err))
-			continue
-		}
-		answered[pair] = true
-		written.Written = append(written.Written, added)
+		offered = append(offered, ChildLinkFollowUp(link, ownership.Mover(owner), now))
+	}
+	written.Written, err = c.FollowUps.AddUnanswered(offered, func(kept, offered followup.FollowUp) bool {
+		return kept.Check.Name == offered.Check.Name && maps.Equal(kept.Check.Arguments, offered.Check.Arguments) && counts(kept)
+	})
+	if err != nil {
+		written.Problems = append(written.Problems, fmt.Sprintf("could not write every follow-up for a parent missing a link to a child: %v", err))
 	}
 	return written, nil
 }
