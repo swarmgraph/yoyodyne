@@ -88,6 +88,9 @@ const (
 	// is no role, so its line names no role
 	// (docs/designs/scheduled-message-intake.md, section 3).
 	SpendPhaseMessageReader SpendPhase = "message-reader"
+	// SpendPhaseSandboxCheck is one session of the live checks of a provider's
+	// sandbox (docs/designs/live-sandbox-checks.md), which serves no run.
+	SpendPhaseSandboxCheck SpendPhase = "sandbox-check"
 )
 
 // SpendPhases lists every phase there is, in the order a refusal names them.
@@ -100,6 +103,7 @@ func SpendPhases() []SpendPhase {
 		SpendPhaseExchange,
 		SpendPhaseDocumentUpkeep,
 		SpendPhaseMessageReader,
+		SpendPhaseSandboxCheck,
 	}
 }
 
@@ -234,6 +238,8 @@ type Spend struct {
 	// IntakeReadingID names one reading of an intake message by the message
 	// reader, which the intake record names too (internal/intake).
 	IntakeReadingID string `json:"intake_reading_id,omitempty"`
+	// SandboxCheckID names one round of the live checks of a provider's sandbox.
+	SandboxCheckID string `json:"sandbox_check_id,omitempty"`
 	// Conflict says whether a run's invocation was made for a hand-back of its
 	// change because it no longer merged, and ConflictHandback names the one it
 	// was (conflicthandback.go). Conflict is empty on a line written before this
@@ -476,16 +482,19 @@ func (s Spend) Validate() error {
 // two is a spend that would be counted twice by whoever reads it by either.
 func (s Spend) subjectProblem() error {
 	named := 0
-	for _, id := range []string{s.RunID, s.ConversationID, s.SideStreamID, s.ExchangeID, s.BranchReviewID, s.DocumentCheckID, s.IntakeReadingID} {
+	for _, id := range []string{s.RunID, s.ConversationID, s.SideStreamID, s.ExchangeID, s.BranchReviewID, s.DocumentCheckID, s.IntakeReadingID, s.SandboxCheckID} {
 		if strings.TrimSpace(id) != "" {
 			named++
 		}
 	}
 	if named != 1 {
-		return errors.New("a spend names exactly one of run_id, conversation_id, side_stream_id, exchange_id, branch_review_id, document_check_id, and intake_reading_id")
+		return errors.New("a spend names exactly one of run_id, conversation_id, side_stream_id, exchange_id, branch_review_id, document_check_id, intake_reading_id, and sandbox_check_id")
 	}
 	if (strings.TrimSpace(s.IntakeReadingID) != "") != (s.Phase == SpendPhaseMessageReader) {
 		return errors.New("a reading of an intake message, and nothing else, is spent by the message reader")
+	}
+	if (strings.TrimSpace(s.SandboxCheckID) != "") != (s.Phase == SpendPhaseSandboxCheck) {
+		return errors.New("a live check of a provider's sandbox, and nothing else, is spent as a sandbox check")
 	}
 	// A work item belongs to a run and to nothing else: an invocation with no run
 	// behind it served no assigned work, and saying it did would put money on an

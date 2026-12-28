@@ -437,7 +437,8 @@ step holds while it removes the folder; a merge queue candidate's when nothing
 holds its queue's worker lease; and a check of the main branch's when this
 harness's run of main's checks is not under way and nothing in the folder has
 changed for the age below, since that name does not say which factory on the
-machine ran it. A folder whose run or queue entry this harness has no record
+machine ran it. The throwaway folder of the live sandbox checks is removed by
+that age alone. A folder whose run or queue entry this harness has no record
 of, which may be another factory's, or whose record cannot be read, is left,
 with the reason. In the harness's temporary folder and in Claude Code's session
 temporary folder (`/tmp/claude-<user id>`), each Go build folder (`go-build`

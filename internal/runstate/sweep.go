@@ -912,6 +912,10 @@ type SweepStep struct {
 	// published release, and nil on every other step and on a release step
 	// that did not read them (releasetags.go).
 	ReleaseTags *ReleaseTagReading `json:"release_tags,omitempty"`
+	// SandboxReading is what the live checks of a provider's sandbox came to,
+	// and nil on every other step and wherever none was taken
+	// (sandboxreading.go).
+	SandboxReading *SandboxReading `json:"sandbox_reading,omitempty"`
 }
 
 // Validate refuses a step with no name, an outcome this harness does not name,
@@ -932,6 +936,11 @@ func (s SweepStep) Validate() error {
 	}
 	if s.ReleaseTags != nil {
 		if err := s.ReleaseTags.Validate(); err != nil {
+			problems = append(problems, err)
+		}
+	}
+	if s.SandboxReading != nil {
+		if err := s.SandboxReading.Validate(); err != nil {
 			problems = append(problems, err)
 		}
 	}

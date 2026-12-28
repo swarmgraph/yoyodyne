@@ -373,7 +373,8 @@ race: cachecheck
 # instead: each entry is a package and the -run pattern naming its tests, as in
 # DOCUMENT_TESTS. MACOS_TESTS also holds the two tests, in internal/beads and
 # internal/backend/claudecode, that reproduce the developer sandbox under
-# sandbox-exec. internal/composition finds every such test in the source and
+# sandbox-exec, and the one in internal/backend/claudecode that judges the live
+# sandbox checks, whose mktemp check is taken only on macOS. internal/composition finds every such test in the source and
 # fails, naming the package and the test, when neither list covers it, or when
 # a name in MACOS_TESTS matches no test in its package.
 MACOS_TEST_PACKAGES = ./internal/checks ./internal/console ./internal/mcpcredential ./internal/maintenancejob ./internal/supervise ./internal/execution ./internal/gitworktree ./internal/runstate \
@@ -381,7 +382,7 @@ MACOS_TEST_PACKAGES = ./internal/checks ./internal/console ./internal/mcpcredent
 
 MACOS_TESTS = \
 	./internal/beads='^(TestTheOperatingSystemProbeTriesTheConnectionUnderTheDeveloperSandbox)$$' \
-	./internal/backend/claudecode='^(TestAServerOnAPortTheSystemChoosesAnswersUnderADevelopersSettings)$$' \
+	./internal/backend/claudecode='^(TestAServerOnAPortTheSystemChoosesAnswersUnderADevelopersSettings|TestEachSandboxCheckIsJudgedByWhatTheSessionDid)$$' \
 	./internal/orchestrator='^(TestADeveloperEnvironmentsCheckRunsUnderTheDevelopersRestrictions|TestADeclaredAndroidEmulatorRefusedByTheDevelopersRestrictionsSaysWhy|TestADeveloperEnvironmentsCheckIsGivenTheServicesTheProjectsSettingsAdd)$$'
 
 test-macos: cachecheck

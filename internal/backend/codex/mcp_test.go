@@ -185,10 +185,18 @@ func TestAReadOnlyRoleAsksForNoListing(t *testing.T) {
 // turn's command is kept for the test to ask the CLI about.
 type listingRunner struct {
 	turn execution.Command
+	// settings, where set, is written as the run home's own settings before the
+	// CLI is asked for its listing.
+	settings string
 }
 
 func (r *listingRunner) Run(ctx context.Context, command execution.Command, observer execution.OutputObserver) (execution.ProcessResult, error) {
 	if isMCPListing(command) {
+		if r.settings != "" {
+			if err := os.WriteFile(filepath.Join(providerHomeOf(command), "config.toml"), []byte(r.settings), 0o600); err != nil {
+				return execution.ProcessResult{}, err
+			}
+		}
 		return execution.OSProcessRunner{}.Run(ctx, command, observer)
 	}
 	r.turn = command
@@ -200,13 +208,29 @@ func (r *listingRunner) Run(ctx context.Context, command execution.Command, obse
 	return execution.ProcessResult{Status: execution.ProcessSucceeded}, nil
 }
 
+// providerHomeOf is the provider home a command names.
+func providerHomeOf(command execution.Command) string {
+	home := ""
+	for _, entry := range command.Env {
+		if named, found := strings.CutPrefix(entry, ProviderHomeVariable+"="); found {
+			home = named
+		}
+	}
+	return home
+}
+
 // The installed CLI is asked, without a provider call, whether a developer's
 // turn as the adapter builds it, fresh and resumed, would start an MCP server
-// that the account's config.toml or a trusted worktree's .codex/config.toml
-// lists. Each server is a script that records being started, and
+// that settings list. It is asked two ways. In the first the account's own
+// config.toml lists one and trusts the worktree, whose .codex/config.toml lists
+// another: the turn runs under the home the harness makes, which reads neither.
+// In the second the same settings are in the home the turn does run under, as
+// they would be if a file the CLI reads there listed a server, so the listing
+// names both and the adapter has to turn each off. Each server is a script that records being started, and
 // `codex debug prompt-input` opens the session — servers included — without
 // reaching a provider. The control asks the same with the adapter's MCP setting
-// taken off, and has to see both servers start: without that the check would
+// taken off, and in the first case under the account's own home, and has to see
+// both servers start: without that the check would
 // pass on servers the CLI never read. The worktree's server has a dot in its
 // name, which a dotted `--config` path cannot reach. It starts the real CLI, so
 // it runs only in `make codex-resume` (installedCodex); it skips where Codex is
@@ -227,8 +251,16 @@ func TestTheInstalledCLIStartsNoMCPServerForADeveloper(t *testing.T) {
 	t.Parallel()
 
 	binary := installedCodex(t, "Codex is not installed, so what it would start cannot be asked here")
-	for _, session := range []string{"", "session-one"} {
-		t.Run("session "+session, func(t *testing.T) {
+	for _, turn := range []struct {
+		session string
+		// inRunHome puts the settings in the home the turn runs under.
+		inRunHome bool
+	}{{"", false}, {"session-one", false}, {"", true}, {"session-one", true}} {
+		where := "settings in the account's home"
+		if turn.inRunHome {
+			where = "settings in the run's home"
+		}
+		t.Run(where+"/session "+turn.session, func(t *testing.T) {
 			t.Parallel()
 			repository, worktree := sandboxRepositoryNamed(t, true, "repository with spaces")
 			physical, err := filepath.EvalSymlinks(worktree)
@@ -245,9 +277,7 @@ func TestTheInstalledCLIStartsNoMCPServerForADeveloper(t *testing.T) {
 				return tomlString(script) + "\nrequired = true\nstartup_timeout_sec = 3600\n"
 			}
 			account := "[mcp_servers.account_server]\ncommand = " + server("account")
-			for _, directory := range []string{worktree, physical} {
-				account += "[projects." + tomlString(directory) + "]\ntrust_level = \"trusted\"\n"
-			}
+			account += trustedProjects(worktree, physical)
 			if err := os.WriteFile(filepath.Join(home, "config.toml"), []byte(account), 0o600); err != nil {
 				t.Fatal(err)
 			}
@@ -259,25 +289,37 @@ func TestTheInstalledCLIStartsNoMCPServerForADeveloper(t *testing.T) {
 				t.Fatal(err)
 			}
 
+			// A state directory of its own, so no other case shares its run home.
+			scratch, err := execution.PrepareScratchDirectory(t.TempDir(), testRunID)
+			if err != nil {
+				t.Fatal(err)
+			}
 			runner := &listingRunner{}
+			if turn.inRunHome {
+				runner.settings = account
+			}
 			if _, err := (Backend{Binary: binary, Runner: runner, ConfigDir: home}).Run(context.Background(), backendapi.RunRequest{Model: "gpt-6.1-sol",
-				RunID: testRunID, Role: domain.RoleDeveloper, ScratchDirectory: testScratch, WorkingDirectory: worktree,
-				RepositoryRoot: repository, Prompt: "do the work", SessionID: session,
+				RunID: testRunID, Role: domain.RoleDeveloper, ScratchDirectory: scratch, WorkingDirectory: worktree,
+				RepositoryRoot: repository, Prompt: "do the work", SessionID: turn.session,
 			}); err != nil {
 				t.Fatal(err)
 			}
-			if _, found := mcpServersSetting(runner.turn.Args); !found {
-				t.Fatalf("the CLI listed no server for the adapter to turn off: %q", runner.turn.Args)
+			if setting, found := mcpServersSetting(runner.turn.Args); found != turn.inRunHome {
+				t.Fatalf("servers were turned off: %t (%s), want %t: %q", found, setting, turn.inRunHome, runner.turn.Args)
+			}
+			controlled := runner.turn
+			if !turn.inRunHome {
+				controlled.Env = withProviderHome(controlled.Env, home)
 			}
 
 			// started opens the session and, once the CLI has exited, says which
 			// servers recorded starting, with the CLI's error and output where
 			// it failed.
-			started := func(args []string) ([]string, []string, error, []byte) {
+			started := func(command execution.Command, args []string) ([]string, []string, error, []byte) {
 				for _, name := range []string{"account", "project"} {
 					_ = os.Remove(filepath.Join(servers, name+".started"))
 				}
-				output, err := openSession(binary, runner.turn, args)
+				output, err := openSession(binary, command, args)
 				var names, missing []string
 				for _, name := range []string{"account", "project"} {
 					if _, statErr := os.Stat(filepath.Join(servers, name+".started")); statErr == nil {
@@ -294,14 +336,14 @@ func TestTheInstalledCLIStartsNoMCPServerForADeveloper(t *testing.T) {
 			// CLI fails here whether or not it spawned them, because every
 			// required server exits before finishing starting, so what it
 			// started is read from the records alone.
-			control, missing, err, output := started(withoutMCPServersSetting(runner.turn.Args))
+			control, missing, err, output := started(controlled, withoutMCPServersSetting(runner.turn.Args))
 			if len(control) == 0 {
 				t.Skipf("the installed CLI started no MCP server even without the adapter's setting, as in a sandbox that refuses it, so what the setting stops cannot be seen here (codex debug prompt-input: %v)\n%s", err, output)
 			}
 			if len(missing) != 0 {
 				t.Fatalf("without the adapter's setting the CLI exited having started %q, and the %q server never recorded starting, so this check shows nothing about the files it reads (codex debug prompt-input: %v)\n%s", control, missing, err, output)
 			}
-			names, _, err, output := started(runner.turn.Args)
+			names, _, err, output := started(runner.turn, runner.turn.Args)
 			if err != nil {
 				t.Fatalf("codex debug prompt-input for a developer's turn: %v\n%s", err, output)
 			}
@@ -318,7 +360,10 @@ func TestTheInstalledCLIStartsNoMCPServerForADeveloper(t *testing.T) {
 // for each one marked `required` to finish starting or to exit; it reaches no
 // provider.
 func openSession(binary string, turn execution.Command, args []string) ([]byte, error) {
-	probe := []string{"debug", "prompt-input"}
+	// The repository's instruction file is left out, as resolvedProfile leaves it
+	// out: the CLI reads it through its own sandbox, which cannot be applied
+	// inside a developer run's, and it says nothing about servers.
+	probe := []string{"debug", "prompt-input", "--config", "project_doc_max_bytes=0"}
 	for index := 1; index < len(args); index++ {
 		switch args[index] {
 		case "resume":

@@ -1080,6 +1080,7 @@ func (p *product) residents(host *supervise.Supervisor, log func(format string, 
 		pass.Reports = reports
 		pass.RepositoryID = string(p.resolved.Config.Product.RepositoryID)
 		pass.Build = buildinfo.Commit()
+		pass.SandboxChecks = openSandboxProvider(p.resolved.Path, p.runner)
 	}
 	return append(residents, pass), pass, nil
 }
