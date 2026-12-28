@@ -1,0 +1,270 @@
+---
+id: dashboard-styles
+kind: part
+title: 'Dashboard styles: the rules, colours, sizes, state words and parts every page is built from'
+supports:
+    - dashboard-design
+built: partly built
+parent: dashboard
+passages:
+    - id: p0.1
+      at: rules-that-must-hold/1
+      words: A state is a word. Colour and edge
+      changed: 0
+    - id: p0.2
+      at: rules-that-must-hold/2
+      words: Nothing claims more than was read. A total
+      changed: 0
+    - id: p0.3
+      at: rules-that-must-hold/3
+      words: 'A list folds one way: its heading is'
+      changed: 0
+    - id: p0.4
+      at: rules-that-must-hold/4
+      words: 'A time is written one way: the reader''s'
+      changed: 0
+    - id: p0.5
+      at: rules-that-must-hold/5
+      words: Work is named by its title. The number
+      changed: 0
+    - id: p0.6
+      at: rules-that-must-hold/6
+      words: Movement only means waiting, and stops for a
+      changed: 0
+    - id: p0.7
+      at: rules-that-must-hold/7
+      words: A panel is always in one of four
+      changed: 0
+    - id: p0.8
+      at: rules-that-must-hold/8
+      words: A colour is one of the named ones,
+      changed: 0
+    - id: p0.9
+      at: rules-that-must-hold/9
+      words: A page works at 390 pixels wide with
+      changed: 0
+    - id: p0.10
+      at: rules-that-must-hold/10
+      words: A solid button is only for the one
+      changed: 0
+    - id: p0.11
+      at: rules-that-must-hold/11
+      words: Anything to tap is at least 24 pixels
+      changed: 0
+    - id: p0.12
+      at: rules-that-must-hold/12
+      words: Every button has a hover, a pressed and
+      changed: 0
+    - id: p0.13
+      at: rules-that-must-hold/13
+      words: A state word has one shape, in blue,
+      changed: 0
+    - id: p0.14
+      at: rules-that-must-hold/14
+      words: 'A card''s left edge has one meaning: double'
+      changed: 0
+    - id: p0.15
+      at: rules-that-must-hold/15
+      words: Type and gaps come from six named sizes
+      changed: 0
+    - id: p0.16
+      at: rules-that-must-hold/16
+      words: Small labels are in ordinary letters, not spaced
+      changed: 0
+    - id: p0.17
+      at: rules-that-must-hold/17
+      words: On the front page, sections with nothing in
+      changed: 0
+    - id: p0.18
+      at: rules-that-must-hold/18
+      words: What a change is held to. A new
+      changed: 0
+status: active
+revision: 0
+changed:
+    action: created
+    by: architect
+    at: 2026-12-28T18:12:34.491488Z
+    reason: 'yoyodyne-8a8zs.6: the operator asked on December 28, 2026 for the dashboard''s style guide to be a document in the tree that every new or changed page element follows. This states its 17 rules and settles the six type sizes, the six gaps, the state words with their colours and the left edges. It lists no code yet: the harness hands a run only the closest part description for a file, so covering the page files now would push out the dashboard part and its rules on tokens and access.'
+approved:
+    policy: approvals.designs
+    revision: 0
+    by: harness
+    at: 2026-12-28T18:12:34.491488Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7536, for document-7536.1 under the automatic approval policy
+---
+# Dashboard styles
+
+Part of: overview > dashboard
+
+## What the part does
+
+Every page the dashboard serves is built from the parts, colours and sizes listed here. A new or changed page element uses the part that already does its job. Where none does, the change adds the new part to the table below and says why no present one would do.
+
+The operator asked on December 28, 2026 for this to be a document in the tree, so that every new or changed element follows it. It was written that day from the dashboard's style file and page scripts at main f20e01e0c81f. The reasons behind the rules stay in [the dashboard design](../designs/dashboard-design.md#rules-for-the-page) and [the document page's design](../designs/document-tree-as-the-specification.md#7-the-document-page).
+
+It is for the page files in `internal/dashboard/assets`, new ones included, and those of the page across factories in `internal/machinedash/assets`. It names neither in its header yet. A developer or a reviewer is handed only the part description that covers a file most closely, so naming them now would take away [the dashboard part](dashboard.md), which holds the rules on tokens and access. They are added once the harness hands over both. Until then, the work items that build these rules name this document.
+
+### Colours
+
+Each name has a light and a dark value at the top of the style file, and a page uses the name.
+
+| Name | Used for |
+|---|---|
+| `ink`, `ink-soft`, `muted` | text; supporting text; notes and small labels |
+| `paper`, `panel`, `panel-inset` | the page; panels, fields and menus; cards and boxes inside a panel |
+| `rule`, `rule-strong` | dividers and panel edges; edges of fields and quiet buttons |
+| `accent`, `accent-ink`, `accent-paper` | blue: the main button, work in hand and the focus ring; links and titles; chosen or selected |
+| `held`, `held-paper` | amber: waiting, slowed, example data |
+| `attention`, `attention-paper` | red: wrong, or waiting on the operator |
+| `landed`, `landed-paper` | green: landed, done, current |
+
+Chart lines have colours of their own, in the backlog and delivery scripts. Each line also has its own dash and point shape, and every chart has its figures in a table under it.
+
+### The six type sizes
+
+Each is written in rem, so it follows the size the reader chose. The name says its pixels at the usual setting.
+
+| Name | For | Present sizes that become it |
+|---|---|---|
+| `--size-13` | small labels, state words, identifiers | 0.78, 0.8 and 0.82rem |
+| `--size-14` | notes, details, tables, the lines about a document | 0.85, 0.86, 0.88, 0.9 and 0.92rem; the 0.8em and 0.84em on the document page |
+| `--size-16` | ordinary text, card titles, the document's text on a narrow window | 0.95, 0.98 and 1rem |
+| `--size-18` | section headings, the document's text on a wide window, its third headings | 1.05, 1.1 and 1.125rem; 1.15em |
+| `--size-22` | the page's name, a document's second headings | 1.35rem; 1.4em |
+| `--size-28` | large figures, a document's title | 1.8rem; 1.8em |
+
+Each present size goes to the nearest, with two exceptions. 1.05rem goes up, so that a section's heading stays larger than a card's title. The lines about a document go down, so that they stay smaller than its text. Code inside a sentence takes the size of the text around it.
+
+### The six gaps
+
+| Name | Present gaps that become it |
+|---|---|
+| `--gap-2` | 0.1 and 0.15rem |
+| `--gap-4` | 0.25, 0.3 and 0.35rem |
+| `--gap-8` | 0.4, 0.5 and 0.6rem |
+| `--gap-12` | 0.75rem |
+| `--gap-16` | 1 and 1.25rem |
+| `--gap-24` | 1.5rem |
+
+### State words
+
+A state word is one box: the page's ordinary typeface at `--size-13`, in ordinary letters and semibold, with a solid edge 1 pixel wide and corners of 4 pixels. The edge and the word are in the state's colour, on its paper colour. A long one wraps inside its box. The style name is `state-word`, with one more name for the colour.
+
+| Colour | What it means | States that get it |
+|---|---|---|
+| Blue | being worked on, and moving | every stage of a run in hand; a turn in flight; an item being worked on; an approved change on its way to landing; a program manager or an epic that is working |
+| Amber | waiting or slowed, with nothing wrong | a run nothing is working on now, or held for a limit; waiting on a decision by anyone but the operator; slowed; a program manager blocked on its own questions; an epic blocked outside the factory; a document that needs review, is kept waiting, or is held until epic mode ends; partly met; not settled; an edit with no outcome yet |
+| Red | wrong or stopped, or waiting on the operator | not working; stalled; stopped; a run with no process behind it; a run that is blocked rather than asleep; a wait GitHub has decided that nothing has taken up; a program manager behind on its passes; an epic out of budget; a document that needs update; not met; anything that could not be read; anything of the operator's |
+| Green | landed, done or current | finished; merged; delivered; a current document; verified; satisfied, with evidence |
+| Grey | says nothing good or bad | not started, ready or held back; deferred; closed with no merge recorded; cancelled; cleanup after finished work; a document that covers no code; proposed, partly built and built; not checked; checked as a description only; the other outcomes of an edit; the word Agreed beside a passage |
+
+Where two rows fit, what waits on the operator is red, and otherwise the state's own words decide. A new state is added here in the change that adds it.
+
+### Left edges of cards
+
+| Edge | Means |
+|---|---|
+| Double | waits on the operator, and nothing else |
+| Dotted | waits on anything other than the operator |
+| Solid | everything else |
+
+The edge takes the colour of the card's first state word. So a role's conversation loses its double edge, a program manager behind on its passes becomes solid red, and the dashed left edges go: each becomes solid or dotted by the table. The thin neutral lines beside a quotation, an agreed passage, a message and a branch of the tree are not card edges. They stay neutral and state nothing.
+
+### Type, corners and widths
+
+- The computer's own typeface is for almost everything. The one whose letters are all the same width is for identifiers, paths and commands. Georgia is only for the lines about a document.
+- Corners: 10 pixels for panels, menus and messages (`--radius`); 8 for cards inside a panel; 6 for buttons and fields; 4 for boxed words.
+- Widths: main pages 76rem, the document page 96rem, a list 48rem, a window over the page 46rem, an epic card 75 characters, a document's text 66 characters.
+
+### The parts
+
+This list was made from the page files. It has not been compared with the table the operator was shown on December 28, 2026, which could not be read when this was written, and the agreed wording for common phrases is missing for the same reason.
+
+| Part | Style names |
+|---|---|
+| Panel, with its heading and note | `panel`, `panel-head`, `panel-note` |
+| The four states of a panel | `section-loading`, `section-error`, `section-empty`, `section-ready` |
+| Reading mark | `waiting`, `pulse` |
+| Error: what happened, then what to do | `problem`, `remedy` |
+| A source that could not be read | `degraded` |
+| Strip above the sections | `stale`, `banner` |
+| Folding list and its Show all | `fold`, `list-head`, `show-all` |
+| Card for work in hand | `card`, `card-head`, `card-title`, `card-meta` |
+| Card for an entry that is held or a problem | `held`, `held-head`, `held-title`, `held-remedy` |
+| Card for an epic | `epic-card`, `epic-bar`, `epic-list` |
+| Label and value | `figure-row`, `card-field` |
+| Window over the page | `popup`, `popup-card`, `popup-close` |
+| Main, quiet and other buttons | the plain `button`; `decide-quiet` |
+| Text that opens something | `item-open`, `grouping-open`, `page-link` |
+| Entry and lines of the document tree | `document-entry`, `tree-line`, `tree-entry-head`, `tree-caret` |
+| Lines about a document | `reading-about` |
+| Passage, its mark and its menu | `passage`, `passage-mark`, `passage-menu` |
+| Thread and its messages | `thread-area`, `thread-messages` |
+| Example data | `example-area`, `example-heading` |
+
+## Rules that must hold
+
+1. A state is a word. Colour and edge repeat the word and never stand in for it.
+2. Nothing claims more than was read. A total with a gap says "at least". A figure nobody could read says so, and is never zero.
+3. A list folds one way: its heading is the button and carries the count. A list over ten rows shows ten, then Show all.
+4. A time is written one way: the reader's own zone, named, with no seconds, and the day only when it is not today.
+5. Work is named by its title. The number follows, smaller, and never stands alone.
+6. Movement only means waiting, and stops for a reader who asked for less motion.
+7. A panel is always in one of four states: reading, could not be read, nothing to show, or its content. It is never blank. An error says what happened, then what to do.
+8. A colour is one of the named ones, so that light and dark both work. Text has a contrast of at least 4.5 to 1 in both. Chart lines, and the colours a reader's own system forces, are the only others.
+9. A page works at 390 pixels wide with no sideways scroll, and from the keyboard, with a focus ring that can be seen.
+10. A solid button is only for the one act a panel is for. Every other button is outlined or underlined text, and a button with no style of its own comes out quiet.
+11. Anything to tap is at least 24 pixels tall on a phone.
+12. Every button has a hover, a pressed and a focus look.
+13. A state word has one shape, in blue, amber, red, green or grey, and its colour agrees with the edge of its card.
+14. A card's left edge has one meaning: double only for what waits on the operator, dotted only for other waiting, and solid for everything else.
+15. Type and gaps come from six named sizes each, with nothing under 13 pixels. A gap is the space between the things in a row, a column or a grid. A margin or padding that a change adds uses the same six where one fits.
+16. Small labels are in ordinary letters, not spaced capitals.
+17. On the front page, sections with nothing in them share one line at the foot, which names them. "Waiting on you" keeps its place. So does a section still being read, one that could not be read, and one with a control that chooses what it shows, such as the summary's period or a filter. A section the product does not have is not named. When a section has something to show, it returns to its place in the recorded order.
+
+**What a change is held to.** A new or changed element follows every rule whose styles exist, and one that breaks such a rule is a major problem in review. An element the change does not touch is not reported. A rule on the list of [rules not built yet](#rules-not-built-yet) holds for a new element only as far as the styles it needs are there. The page across factories uses none of the named colours or sizes today: a change to it follows these rules from now on, and restyling the rest of it is not asked for.
+
+## What it connects to
+
+- [The dashboard part](dashboard.md) says what the server does, and holds the rules on access, tokens and acts. A change to a page file is held to both.
+- [The dashboard design](../designs/dashboard-design.md) sets the front page's sections, their order and the reasons for its rules. [Every work item and its state](../designs/every-work-item-and-its-state.md) sets the order once the view of work items is on the front page. Rule 17 changes neither order. It takes an empty section out of view and puts the one line after the last section. The view of work items has a filter, so it keeps its place.
+- [The document tree as the specification](../designs/document-tree-as-the-specification.md) sets what the document page shows.
+
+## Where its code is
+
+The styles are in `internal/dashboard/assets/dashboard.css`, which every dashboard page uses. The words for stored values are in `internal/dashboard/assets/page-words.js`. The page across factories has its own small style file in `internal/machinedash/assets`.
+
+### Rules not built yet
+
+The change that builds a rule takes its line off this list, and brings the tables above up to date with what it built.
+
+| Rules | Built by |
+|---|---|
+| 13, 14, 15 and 16 | the shared shape for state words, the edges, sizes and labels (yoyodyne-8a8zs.8) |
+| 10, 11 and 12 | the dashboard's buttons (yoyodyne-8a8zs.7) |
+| 17 | one line for the front page's empty sections (yoyodyne-8a8zs.10) |
+
+The short counts in the document tree, and the one line that opens to the lines about a document, are built by the document page item (yoyodyne-8a8zs.9). It lists them among the parts.
+
+## How to test it
+
+`make test` runs the page tests under Node, and `make dashboard-browser` runs the browser tests at both window sizes. What a test can hold:
+
+| Rules | The test |
+|---|---|
+| 3, 4 and 9 | tests exist for folding and ten rows, for moments without a zone, and for nothing running off the page |
+| 8 and 15 | read the style file: no colour, type size or gap outside the named ones; work out the contrast of each pair of text and background in both schemes |
+| 13 and 14 | every value in the page's table of words has one of the five colours; a card's edge has the colour of its first state word; only an entry of the operator's has a double edge |
+| 16 | no style turns a label into capitals or spaces its letters |
+| 6, 10, 11, 12 and 17 | browser tests: no movement when less motion is asked for; a button with no style is quiet and a panel has at most one solid one; heights at 390 pixels; the three looks; the line at the foot |
+
+Rules 1, 2, 5 and 7 are judged by the reviewer, helped by the saved copies of the page in its tests.
+
+## Known traps
+
+- The space beside each sidebar on the document page is also the strip it is dragged by. Both are 1.5rem, so a change to one changes the other.
+- The width of an epic card is worked out from the gap between cards. A change to that gap changes the sum.
+- The shade behind a window over the page is a colour with no name today. The change that adds the test for colours gives it one.
+- The backlog chart uses two colours for more and fewer beside its lines' colours. They are chart colours too, so the test allows them.
+- The box that says Thread beside a passage is not a state. It opens something, and keeps its double box so that it is told from Agreed without colour.
