@@ -94,7 +94,7 @@ func TestATicketLeftByADeadCallIsPassedAndAHeldOneIsWaitedFor(t *testing.T) {
 	if err := os.MkdirAll(turns, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	dead := filepath.Join(turns, turnName(time.Now().Add(-time.Minute), 1, 1))
+	dead := filepath.Join(turns, turnName(time.Now().Add(-time.Minute), 1, 1, turnOrdinary))
 	if err := os.WriteFile(dead, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -107,7 +107,7 @@ func TestATicketLeftByADeadCallIsPassedAndAHeldOneIsWaitedFor(t *testing.T) {
 		t.Errorf("the dead call's ticket is still there (%v)", err)
 	}
 
-	held, err := os.OpenFile(filepath.Join(turns, turnName(time.Now().Add(-time.Minute), 2, 1)), os.O_CREATE|os.O_WRONLY, 0o600)
+	held, err := os.OpenFile(filepath.Join(turns, turnName(time.Now().Add(-time.Minute), 2, 1, turnOrdinary)), os.O_CREATE|os.O_WRONLY, 0o600)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -149,7 +149,7 @@ func TestASecondListingJoinsTheLineWhileTheFirstWaitsForItsTurn(t *testing.T) {
 	if err := os.MkdirAll(turns, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	held, err := os.OpenFile(filepath.Join(turns, turnName(time.Now().Add(-time.Minute), 2, 1)), os.O_CREATE|os.O_WRONLY, 0o600)
+	held, err := os.OpenFile(filepath.Join(turns, turnName(time.Now().Add(-time.Minute), 2, 1, turnOrdinary)), os.O_CREATE|os.O_WRONLY, 0o600)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -228,7 +228,7 @@ func TestACallWhoseTurnNeverCameIsUnansweredAndLogged(t *testing.T) {
 	if err := os.MkdirAll(turns, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	held, err := os.OpenFile(filepath.Join(turns, turnName(time.Now().Add(-time.Minute), 2, 1)), os.O_CREATE|os.O_WRONLY, 0o600)
+	held, err := os.OpenFile(filepath.Join(turns, turnName(time.Now().Add(-time.Minute), 2, 1, turnOrdinary)), os.O_CREATE|os.O_WRONLY, 0o600)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -299,7 +299,7 @@ func TestATicketIsTakenUnderTheTakingLock(t *testing.T) {
 	client := Client{Runner: &verbRunner{}, Binary: "bd-test", Dir: dir}
 	turned := make(chan error, 1)
 	go func() {
-		end, err := client.takeTurn(context.Background())
+		end, err := client.takeTurn(context.Background(), turnOrdinary)
 		if err == nil {
 			end()
 		}

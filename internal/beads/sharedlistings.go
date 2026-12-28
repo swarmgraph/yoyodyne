@@ -71,6 +71,9 @@ type sharedListingRead struct {
 	// caller gave up says nothing about the tracker, so a waiter that has not
 	// given up reads again rather than inheriting it.
 	asked context.Context
+	// kind is what the read is for. A caller waits for it only where it is
+	// answered no later than the caller's own read would be (turnkind.go).
+	kind turnKind
 }
 
 var (
@@ -102,6 +105,7 @@ func (c Client) sharedListingData(ctx context.Context, name string, read func(Cl
 	if !shares {
 		return nil, false, nil
 	}
+	kind := c.kindOf(ctx, "list")
 	for {
 		sharedListingsMu.Lock()
 		generation := sharedListingGenerations[key.store]
@@ -116,7 +120,7 @@ func (c Client) sharedListingData(ctx context.Context, name string, read func(Cl
 			sharedListingsMu.Unlock()
 			return data, true, nil
 		}
-		if reading := entry.reading; reading != nil && reading.generation == generation {
+		if reading := entry.reading; reading != nil && reading.generation == generation && reading.kind >= kind {
 			sharedListingsMu.Unlock()
 			select {
 			case <-reading.done:
@@ -128,7 +132,7 @@ func (c Client) sharedListingData(ctx context.Context, name string, read func(Cl
 			}
 			return reading.data, true, reading.err
 		}
-		reading := &sharedListingRead{done: make(chan struct{}), generation: generation, asked: ctx}
+		reading := &sharedListingRead{done: make(chan struct{}), generation: generation, asked: ctx, kind: kind}
 		entry.reading = reading
 		sharedListingsMu.Unlock()
 

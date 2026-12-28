@@ -6,8 +6,6 @@ package chat
 // those covering code; nothing a role does is refused for it.
 
 import (
-	"context"
-
 	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
 )
 
@@ -41,7 +39,7 @@ func (s *Session) markHeld(found []doccoverage.ContradictedDocument) string {
 	if s.options.EpicDocuments == nil {
 		return ""
 	}
-	scope, err := s.options.EpicDocuments.DocumentScope(context.Background(), s.state.Role, true)
+	scope, err := s.options.EpicDocuments.DocumentScope(s.turnContext(), s.state.Role, true)
 	if err != nil {
 		return " Which of them are " + doccoverage.HeldLabel + " could not be read: " + singleLine(err.Error(), maxTrackerFailureBytes)
 	}

@@ -53,7 +53,7 @@ func (s *Session) epicAnswers() (map[string]string, string) {
 // nothing, and the add that would put it in the epic. It is satisfied by the
 // harness from the read model (readmodel.EpicFeedbackWaiting).
 type EpicFeedback interface {
-	FeedbackAfterDelivery() ([]string, error)
+	FeedbackAfterDelivery(ctx context.Context) ([]string, error)
 }
 
 // epicFeedbackHeading names the section wherever it is rendered.
@@ -66,7 +66,7 @@ func (s *Session) renderEpicFeedback() string {
 	if s.options.EpicFeedback == nil || !s.handlesPile() {
 		return ""
 	}
-	lines, err := s.options.EpicFeedback.FeedbackAfterDelivery()
+	lines, err := s.options.EpicFeedback.FeedbackAfterDelivery(s.turnContext())
 	if err != nil {
 		return epicFeedbackHeading + "\nWhether feedback on a delivered epic waits on you could not be read, so this turn does not say: " + singleLine(err.Error(), maxTrackerFailureBytes) + "\n\n"
 	}

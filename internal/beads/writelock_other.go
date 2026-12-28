@@ -26,4 +26,6 @@ func lockStoreFile(context.Context, *os.File, bool) error { return nil }
 // ticket with, so each runs as it did before there was a line (turns.go).
 const turnsSupported = false
 
+func tryLockWriteFile(*os.File) (bool, error) { return true, nil }
+
 func turnHeld(string) (bool, error) { return false, nil }

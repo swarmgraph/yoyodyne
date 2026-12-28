@@ -353,9 +353,25 @@ func converseWith(ctx context.Context, prepared preparedChat, request conversati
 // written here: a slash means the same thing in a single message as it does at
 // the prompt.
 func runChatMessage(ctx context.Context, session *chat.Session, role domain.AgentRole, message string, jsonOutput bool, stdout, stderr io.Writer) int {
-	// A command that only reads is still answered while the state is being
-	// moved, and publishing records, so the documents wait until after it.
-	if !session.StateMoving() {
+	// A message a person typed at this command line is one of the operator's
+	// messages, and is recorded as one; the same verb run by an agent's process
+	// or the harness's own schedule is the system talking to itself.
+	if personAtCommandLine() {
+		session.FromPerson(viaCommandLine)
+	}
+	said := !chat.IsCommand(message)
+	if said {
+		ctx = beads.ForPersonsTurn(ctx)
+	}
+	if said && !session.MayDecide(message) {
+		// Whoever sent it sees it in the conversation from here, before anything
+		// slow is read for its turn. Send offers the waiting documents itself.
+		if err := session.RecordMessage(message); err != nil {
+			return reportChatFailure(stdout, stderr, jsonOutput, role, nil, err)
+		}
+	} else if !session.StateMoving() {
+		// A command that only reads is still answered while the state is being
+		// moved, and publishing records, so the documents wait until after it.
 		if err := session.PublishDocuments(ctx); err != nil {
 			fmt.Fprintln(stderr, err)
 			return 1
@@ -364,7 +380,7 @@ func runChatMessage(ctx context.Context, session *chat.Session, role domain.Agen
 	// Without this the command would be said to the agent, which has no way to
 	// carry one out and every reason to be confused by one — and the operator
 	// would pay for the turn.
-	if chat.IsCommand(message) {
+	if !said {
 		return runChatCommand(ctx, session, message, jsonOutput, stdout, stderr)
 	}
 	// An answer to a proposal this conversation is still waiting on decides it
@@ -384,17 +400,15 @@ func runChatMessage(ctx context.Context, session *chat.Session, role domain.Agen
 	if outcomes, decided, err := session.DecideWrites(message); decided {
 		return reportChatWriteDecisions(ctx, stdout, stderr, jsonOutput, role, session, outcomes, err)
 	}
+	// What turned out to decide nothing is a message like any other.
+	if err := session.RecordMessage(message); err != nil {
+		return reportChatFailure(stdout, stderr, jsonOutput, role, nil, err)
+	}
 	// A one-shot message resumes the same recorded conversation an interactive
 	// one does, and carries the same risk of answering from a picture taken hours
 	// ago. It is said on stderr because stdout is the reply and, with --json, a
 	// document.
 	fmt.Fprintln(stderr, session.Freshness(ctx))
-	// A message a person typed at this command line is one of the operator's
-	// messages, and is recorded as one; the same verb run by an agent's process
-	// or the harness's own schedule is the system talking to itself.
-	if personAtCommandLine() {
-		session.FromPerson(viaCommandLine)
-	}
 	reply, err := session.Send(ctx, message)
 	if err != nil {
 		// The answer travels with the failure. A turn that produced one is worth

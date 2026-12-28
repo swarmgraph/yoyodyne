@@ -37,6 +37,9 @@ type listingFlight struct {
 	// because that caller gave up says nothing about the tracker, so a waiter
 	// that has not given up reads again rather than inheriting it.
 	asked context.Context
+	// kind is what the read is for. A caller waits for it only where it is
+	// answered no later than the caller's own read would be (turnkind.go).
+	kind turnKind
 }
 
 var (
@@ -77,18 +80,22 @@ func (c Client) runListing(ctx context.Context, args ...string) ([]byte, error) 
 	if !shared {
 		return c.runLocked(ctx, args...)
 	}
+	kind := c.kindOf(ctx, args[0])
 	for {
 		listingFlightsMu.Lock()
 		flight, reading := listingFlights[key]
+		reading = reading && flight.kind >= kind
 		if !reading {
-			flight = &listingFlight{done: make(chan struct{}), asked: ctx}
+			flight = &listingFlight{done: make(chan struct{}), asked: ctx, kind: kind}
 			listingFlights[key] = flight
 		}
 		listingFlightsMu.Unlock()
 		if !reading {
 			flight.data, flight.err = c.runLocked(ctx, args...)
 			listingFlightsMu.Lock()
-			delete(listingFlights, key)
+			if listingFlights[key] == flight {
+				delete(listingFlights, key)
+			}
 			listingFlightsMu.Unlock()
 			close(flight.done)
 			return flight.data, flight.err

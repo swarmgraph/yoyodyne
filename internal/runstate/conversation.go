@@ -366,6 +366,9 @@ type Conversation struct {
 	// HandedBack are the latest revisions of this role's documents a reviewed
 	// run handed back without landing; see HandedBackDocument.
 	HandedBack []HandedBackDocument `json:"handed_back,omitempty"`
+	// UnansweredMessage is the last message a person sent, while its answer is
+	// not finished.
+	UnansweredMessage *UnansweredMessage `json:"unanswered_message,omitempty"`
 	// PendingNotices is the account of harness activity the agent has not been
 	// told about yet, and PendingNoticesDropped says older activity was cut to
 	// keep it bounded. They are durable for the same reason the tracker results
@@ -1313,8 +1316,34 @@ func NewConversationID() (string, error) {
 	return "chat-" + hex.EncodeToString(bytes), nil
 }
 
+// UnansweredMessage names a person's message that is on the conversation's log
+// and whose answer is not finished, so that the same message sent again is known
+// to be recorded already.
+type UnansweredMessage struct {
+	// Sequence is its operator.message event, and AfterTurn the turn that event
+	// says it followed.
+	Sequence  uint64 `json:"sequence"`
+	AfterTurn int    `json:"after_turn"`
+	// Digest is the SHA-256 of its text as recorded, before any cut.
+	Digest string `json:"digest"`
+	// MessageSince says another message to the role was recorded after it.
+	MessageSince bool `json:"message_since,omitempty"`
+}
+
+func (m UnansweredMessage) validate(lastSequence uint64) error {
+	if m.Sequence == 0 || m.Sequence > lastSequence || m.AfterTurn < 0 || len(m.Digest) != 64 {
+		return errors.New("unanswered_message does not name a recorded message")
+	}
+	return nil
+}
+
 func (c Conversation) Validate() error {
 	var problems []error
+	if c.UnansweredMessage != nil {
+		if err := c.UnansweredMessage.validate(c.LastSequence); err != nil {
+			problems = append(problems, err)
+		}
+	}
 	if c.SchemaVersion != ConversationSchemaVersion {
 		problems = append(problems, fmt.Errorf("schema_version must be %d", ConversationSchemaVersion))
 	}
