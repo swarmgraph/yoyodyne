@@ -51,21 +51,21 @@ passages:
       at: the-ruling/11
       words: Records written before this lands. Revisions without an
       changed: 1
-open_edits:
+settled:
     - revision: 1
       passage: p1.2
-      next: product-manager
-      opened: 2026-12-28T13:48:29.494133Z
+      outcome: new-work
+      names: yoyodyne-daaaq
     - revision: 1
       passage: p1.7
-      next: product-manager
-      opened: 2026-12-28T13:48:29.494133Z
+      outcome: new-work
+      names: yoyodyne-daaaq
     - revision: 1
       passage: p1.8
-      next: product-manager
-      opened: 2026-12-28T13:48:29.494133Z
+      outcome: new-work
+      names: yoyodyne-daaaq
 status: active
-revision: 1
+revision: 2
 changed:
     action: amended
     by: architect
