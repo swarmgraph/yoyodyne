@@ -30,8 +30,9 @@
 // every document in the tree, which the dashboard works out
 // (/api/document-search). In the formatted view each paragraph and list entry is
 // a passage, reached by Tab in reading order and selected by a click or Enter;
-// only the selected passage shows its actions, a passage in an agreed section
-// is marked Agreed, and a passage is named in words, never by its address,
+// a right click on a passage, or the one small button the selected passage
+// shows, opens a menu of what can be done with it, a passage in an agreed
+// section is marked Agreed, and a passage is named in words, never by its address,
 // which is its heading and its place under it and is used only in links. The
 // passage last read is kept in this browser and returned to.
 //
@@ -65,7 +66,8 @@
 // same origin, so a tab this page opens in already has it. The same rules
 // hold as there (dashboard.js): the token goes in the Authorization header of
 // a request to this origin and nowhere else, every value goes into the page
-// as text, and nothing here sets a style.
+// as text, and the one style set here is where the passage menu opens, its
+// left and top.
 
 (function () {
   "use strict";
@@ -353,7 +355,7 @@
       line.removeChild(line.firstChild);
     }
     if (parent.address) {
-      line.appendChild(document.createTextNode("Part of: "));
+      labelled("document-parent", "Part of:", " ");
       var a = document.createElement("a");
       a.setAttribute("href", pageAddress.under(root, parent.address));
       a.textContent = parent.title || parent.id;
@@ -676,6 +678,17 @@
     return null;
   }
 
+  // labelled writes one line about the document, its label in bold in an
+  // element of its own and the rest after it.
+  function labelled(lineID, label, words) {
+    var line = document.getElementById(lineID);
+    clear(line);
+    var strong = document.createElement("strong");
+    strong.textContent = label;
+    line.appendChild(strong);
+    line.appendChild(document.createTextNode(words));
+  }
+
   // drawStanding writes, above the text, the document's stage, its check
   // against the code, and one line saying what is unsettled in it, all in
   // words, and the tree's problems with who fixes each. The stage is the read
@@ -686,23 +699,28 @@
   function drawStanding(reading, documents) {
     var revision = revisionOf(reading);
     var stage = reading.stage || {};
-    text("document-stage", (stage.stage ? "Stage: " + stage.stage + ". " : "") +
-      (stage.says || "Stage: not known, because the dashboard's reading does not say.") +
-      (revision ? " The target branch holds revision " + revision + "." : ""));
+    var holds = revision ? " The target branch holds revision " + revision + "." : "";
+    if (stage.stage || !stage.says) {
+      labelled("document-stage", "Stage:", (stage.stage ? " " + stage.stage + "." : "") +
+        " " + (stage.says || "not known, because the dashboard's reading does not say.") + holds);
+    } else {
+      text("document-stage", stage.says + holds);
+    }
     document.getElementById("document-stage").setAttribute("data-stage", stage.stage || "not known");
     var standing = standingOf(documents, reading.id);
     var check;
     if (documents.problem) {
-      check = "Checked against the code: not known, because the documents reading could not be read (" + documents.problem + ").";
+      check = "not known, because the documents reading could not be read (" + documents.problem + ").";
     } else if (!standing) {
-      check = "Checked against the code: it covers no code, so it is not checked against the code.";
+      check = "it covers no code, so it is not checked against the code.";
     } else if (standing.state === "current") {
-      check = "Checked against the code: current against the code as of " + pageWords.moment(documents.observed_at) +
+      check = "current against the code as of " + pageWords.moment(documents.observed_at) +
         (standing.finding ? "; the last check found it " + standing.finding : "") + ".";
     } else {
-      check = "Checked against the code: " + standing.state + (standing.finding ? ", because " + standing.finding : "") + ".";
+      check = standing.state + (standing.finding ? ", because " + standing.finding : "") + ".";
     }
-    text("document-check", check + " Its passages: never verified, because no test, check or review has been named against any passage yet.");
+    labelled("document-check", "Checked against the code:", " " + check);
+    labelled("document-passages", "Its passages:", " never verified, because no test, check or review has been named against any passage yet.");
     var unsettled = [];
     if (standing && standing.state !== "current") {
       unsettled.push("it " + (standing.state === "needs update" ? "needs an update" : "needs a review"));
@@ -715,9 +733,11 @@
     if (problems.length > 0) {
       unsettled.push(plural(problems.length, "problem") + " with where it sits in the tree");
     }
-    text("document-unsettled", unsettled.length === 0
-      ? "Nothing is unsettled in this document."
-      : "Unsettled in this document: " + unsettled.join("; ") + ".");
+    if (unsettled.length === 0) {
+      text("document-unsettled", "Nothing is unsettled in this document.");
+    } else {
+      labelled("document-unsettled", "Unsettled in this document:", " " + unsettled.join("; ") + ".");
+    }
     var list = document.getElementById("document-problems");
     clear(list);
     problems.forEach(function (problem) {
@@ -758,10 +778,12 @@
 
   // drawTree draws the tree folding: the overview at the top, each document
   // under its parent, the branches leading to this document open, and a last
-  // branch for documents not placed yet; each line says how much is
-  // unsettled at it and below, as the read model counted it
-  // (unsettled_below), and the problems with its place. The page counts
-  // nothing itself (docs/designs/documents-pass-what-is-shown.md).
+  // branch for documents not placed yet; each line says, whether its branch
+  // is open or closed, how many documents are directly under it
+  // (directly_under_says) and how much is unsettled at it and below
+  // (unsettled_below), as the read model counted them, and the problems with
+  // its place. The page counts nothing itself
+  // (docs/designs/documents-pass-what-is-shown.md).
   function drawTree(documents) {
     lines = documents.tree || [];
     clear(treeList);
@@ -816,7 +838,15 @@
       head.appendChild(name);
       var words = document.createElement("span");
       words.className = "tree-unsettled";
-      words.textContent = (line.id === id ? " (you are reading this); " : " ") +
+      var reads = line.id === id ? " (you are reading this); " : " ";
+      if (line.directly_under_says) {
+        var under = document.createElement("span");
+        under.className = "tree-under";
+        under.textContent = reads + line.directly_under_says + ";";
+        head.appendChild(under);
+        reads = " ";
+      }
+      words.textContent = reads +
         (line.unsettled_below ? line.unsettled_below + " unsettled here and below" : "nothing unsettled here or below");
       head.appendChild(words);
       item.appendChild(head);
@@ -1121,8 +1151,9 @@
   var actions = null;
   var passageNote = document.getElementById("passage-note");
 
-  // select shows the one set of actions beside the passage and nowhere else,
-  // and keeps it in this browser as the passage last read.
+  // select puts the one small button that opens the menu of actions at the
+  // end of the passage and nowhere else, and keeps the passage in this
+  // browser as the one last read.
   function select(passage, quietly) {
     if (selected === passage) {
       return;
@@ -1138,29 +1169,27 @@
     }
     selected = passage;
     passage.element.setAttribute("data-selected", "true");
-    actions = document.createElement("div");
+    actions = document.createElement("span");
     actions.className = "passage-actions";
-    actions.setAttribute("role", "group");
-    actions.setAttribute("aria-label", "What you can do with " + passage.name);
-    [["Ask about this", function () { openPanel("thread"); }],
-      ["Suggest an edit", startEdit],
-      ["What it connects to", function () { openPanel("graph"); }],
-      ["What an edit would affect", function () { openPanel("impact"); }],
-      ["What became of its edits", function () { openPanel("outcome"); }],
-      ["Its delivery", function () { openPanel("delivery"); }],
-      ["How it is checked", function () { openPanel("verification"); }],
-      ["Copy link", copyLink]].forEach(function (pair) {
-      var button = document.createElement("button");
-      button.type = "button";
-      button.textContent = pair[0];
-      button.addEventListener("click", pair[1]);
-      actions.appendChild(button);
+    var button = document.createElement("button");
+    button.type = "button";
+    button.textContent = "Actions";
+    button.setAttribute("aria-label", "Actions for " + passage.name);
+    button.setAttribute("aria-haspopup", "menu");
+    button.setAttribute("aria-expanded", "false");
+    // Pressing it keeps a highlight, so the menu can ask about those words.
+    button.addEventListener("mousedown", function (event) { event.preventDefault(); });
+    button.addEventListener("click", function () {
+      if (menuOpener === button) {
+        closeMenu(true);
+        return;
+      }
+      settleHighlight();
+      var at = button.getBoundingClientRect();
+      openMenu(passage, at.left, at.bottom + 4, button, reaching(highlight, passage));
     });
-    if (passage.element.tagName === "LI") {
-      passage.element.appendChild(actions);
-    } else {
-      passage.element.parentNode.insertBefore(actions, passage.element.nextSibling);
-    }
+    actions.appendChild(button);
+    passage.element.appendChild(actions);
     keep("last-read", passage.address);
     if (!quietly) {
       passageNote.textContent = "";
@@ -1178,8 +1207,144 @@
     var passage = passageOf(event.target.closest(".passage"));
     if (passage) {
       select(passage);
+      openItsThread(passage);
     }
   });
+
+  // openItsThread opens the thread beside a passage just clicked, where it
+  // has one. Anything else opened while the thread is being read wins, so the
+  // answer never takes the place of what the owner went on to do. Nor does it
+  // take the place of words he has not sent: that is asked when the answer
+  // arrives, since he may have gone back to typing by then.
+  var threadLook = 0;
+
+  function openItsThread(passage) {
+    threadLook += 1;
+    var look = threadLook;
+    function current() {
+      return look === threadLook && selected === passage && !editing;
+    }
+    readThread(passage).then(function (thread) {
+      if (!current() || ((thread.messages || []).length === 0 && !thread.waiting)) {
+        return;
+      }
+      var inThread = !side.hidden && !document.getElementById("thread").hidden;
+      if (inThread && panelFor === passage) {
+        return;
+      }
+      if (unsentInPanel()) {
+        text(inThread ? "thread-kept" : "waiting-outcome", "The passage you clicked has a thread, which was not opened because what you have written here is not sent. " +
+          "Send it or close this panel, then click the passage again.");
+        return;
+      }
+      openPanel("thread");
+    }, function (error) {
+      if (current() && passageNote.textContent === "") {
+        passageNote.textContent = "Whether this passage has a thread could not be read: " + error.message + ".";
+      }
+    });
+  }
+
+  // ---- the menu of what can be done with a passage --------------------------
+  //
+  // One menu, opened at the pointer by a right click on a passage, or under
+  // the selected passage's small button for a keyboard or a touch screen. The
+  // page's security policy refuses styles written in the page's text or in a
+  // style attribute, and allows a script to set single style properties, which
+  // is how the menu is placed. It lies in the page rather than the window, so
+  // it stays by its passage when the page scrolls.
+
+  var menu = document.getElementById("passage-menu");
+  // menuOpener is what gets the focus back when the menu closes: the small
+  // button, or the passage that was right-clicked. It is null while closed.
+  var menuOpener = null;
+
+  // openMenu opens the menu for a passage at a point in the window, kept
+  // wholly inside it. words is the highlight its Ask about this carries, or
+  // null to ask about the whole passage.
+  function openMenu(passage, x, y, from, words) {
+    closeMenu(false);
+    threadLook += 1;
+    clear(menu);
+    menu.setAttribute("aria-label", "What you can do with " + passage.name);
+    [["Ask about this", function () {
+      if (words) {
+        askAboutHighlight(words);
+      } else {
+        openPanel("thread");
+      }
+    }],
+      ["Suggest an edit", startEdit],
+      ["What it connects to", function () { openPanel("graph"); }],
+      ["What an edit would affect", function () { openPanel("impact"); }],
+      ["What became of its edits", function () { openPanel("outcome"); }],
+      ["Its delivery", function () { openPanel("delivery"); }],
+      ["How it is checked", function () { openPanel("verification"); }],
+      ["Copy link", copyLink]].forEach(function (pair) {
+      var item = document.createElement("button");
+      item.type = "button";
+      item.setAttribute("role", "menuitem");
+      item.setAttribute("tabindex", "-1");
+      item.textContent = pair[0];
+      item.addEventListener("click", function () {
+        closeMenu(true);
+        pair[1]();
+      });
+      menu.appendChild(item);
+    });
+    menu.hidden = false;
+    menuOpener = from;
+    if (from.hasAttribute("aria-expanded")) {
+      from.setAttribute("aria-expanded", "true");
+    }
+    menu.style.left = "0px";
+    menu.style.top = "0px";
+    var drawn = menu.getBoundingClientRect();
+    var width = document.documentElement.clientWidth;
+    menu.style.left = Math.max(8, Math.min(x, width - drawn.width - 8)) - drawn.left + "px";
+    menu.style.top = Math.max(8, Math.min(y, window.innerHeight - drawn.height - 8)) - drawn.top + "px";
+    menu.firstChild.focus({ preventScroll: true });
+  }
+
+  function closeMenu(giveFocusBack) {
+    if (!menuOpener) {
+      return;
+    }
+    var from = menuOpener;
+    menuOpener = null;
+    menu.hidden = true;
+    if (from.hasAttribute("aria-expanded")) {
+      from.setAttribute("aria-expanded", "false");
+    }
+    if (giveFocusBack) {
+      from.focus({ preventScroll: true });
+    }
+  }
+
+  // Pressing the menu keeps the highlight its Ask about this carries.
+  menu.addEventListener("mousedown", function (event) { event.preventDefault(); });
+
+  menu.addEventListener("keydown", function (event) {
+    var items = Array.prototype.slice.call(menu.children);
+    var at = items.indexOf(document.activeElement);
+    var to = { ArrowDown: (at + 1) % items.length, ArrowUp: (at + items.length - 1) % items.length, Home: 0, End: items.length - 1 }[event.key];
+    if (to !== undefined) {
+      event.preventDefault();
+      items[to].focus();
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      closeMenu(true);
+    } else if (event.key === "Tab") {
+      // Tab leaves the menu and goes on from where it was opened.
+      closeMenu(true);
+    }
+  });
+
+  document.addEventListener("pointerdown", function (event) {
+    if (menuOpener && !menu.contains(event.target) && !(menuOpener !== selected.element && menuOpener.contains(event.target))) {
+      closeMenu(false);
+    }
+  }, true);
 
   formattedView.addEventListener("keydown", function (event) {
     if (event.key !== "Enter" || !event.target.classList.contains("passage")) {
@@ -1194,13 +1359,11 @@
 
   // ---- asking about highlighted words --------------------------------------
   //
-  // Words highlighted in the formatted text can be asked about two ways: a
-  // right click on them, which replaces the browser's own menu only while
-  // something is highlighted and never on a link, and a small Ask about this
-  // button put in the text straight after the passage the highlight starts
-  // in, so Tab reaches it from that passage, for a keyboard or a touch
-  // screen. The page sets no style, so nothing can be placed at the pointer:
-  // a right click puts the focus on that button instead. Choosing it selects
+  // Words highlighted in the formatted text can be asked about two ways: by
+  // Ask about this in the passage menu, opened on a passage the highlight
+  // runs over, and by a small Ask about this button put in the text straight
+  // after the passage the highlight starts in, so Tab reaches it from that
+  // passage, for a keyboard or a touch screen. Either way, asking selects
   // the passage the highlight starts in, which the ask is addressed to, and
   // opens the thread with the highlighted words, whole however many passages
   // they run over, quoted above the message box; the thread section sends
@@ -1249,6 +1412,11 @@
       }
     }
     return above || passages[0] || null;
+  }
+
+  // reaching is a highlight where it runs over the passage, and otherwise null.
+  function reaching(found, passage) {
+    return found && found.range.intersectsNode(passage.element) ? found : null;
   }
 
   function sameRange(a, b) {
@@ -1309,7 +1477,7 @@
     bar.appendChild(says);
     // Pressing the button keeps the highlight, so it is the words asked about.
     bar.addEventListener("mousedown", function (event) { event.preventDefault(); });
-    button.addEventListener("click", askAboutHighlight);
+    button.addEventListener("click", function () { askAboutHighlight(highlight); });
     if (passage.element.tagName === "LI") {
       passage.element.appendChild(bar);
     } else {
@@ -1320,8 +1488,7 @@
 
   // askAboutHighlight opens the thread beside the passage the highlight
   // starts in, with the words quoted above the message box.
-  function askAboutHighlight() {
-    var asked = highlight;
+  function askAboutHighlight(asked) {
     if (!asked) {
       return;
     }
@@ -1351,9 +1518,12 @@
   // waits for it to be let go rather than moving the text under it.
   document.addEventListener("pointerdown", function (event) {
     pointerHeld = true;
-    if (event.button === 2) {
+    // On a Mac, a click with Ctrl held is a right click.
+    if (event.button === 2 || (event.button === 0 && event.ctrlKey)) {
       settleHighlight();
       rightClick = { highlight: highlight };
+    } else {
+      rightClick = null;
     }
   }, true);
   ["pointerup", "pointercancel"].forEach(function (kind) {
@@ -1364,27 +1534,33 @@
     }, true);
   });
 
-  // A right click offers the ask only where words were highlighted when it
-  // was pressed, and never on a link: otherwise the browser's own menu opens.
-  // The highlight is the one before the press, because a right click may
-  // highlight the word under it by itself.
+  // A right click on a passage opens the menu for it. The browser's own menu
+  // is kept on a link, outside any passage, with Shift held, and for a long
+  // press on a touch screen, which is how words are highlighted there. The
+  // highlight is the one before the press, because a right click may highlight
+  // the word under it by itself; Ask about this carries it where it runs over
+  // the passage clicked.
   formattedView.addEventListener("contextmenu", function (event) {
     var pressed = rightClick;
     rightClick = null;
-    if (event.target.closest("a") || (pressed && !pressed.highlight)) {
-      return;
-    }
-    settleHighlight();
-    var offered = highlight;
-    if (!offered) {
+    var passage = passageOf(event.target.closest(".passage"));
+    if (!passage || event.shiftKey || event.pointerType === "touch" || event.target.closest("a")) {
       return;
     }
     event.preventDefault();
-    offered.bar.setAttribute("data-opened-by", "right-click");
-    offered.button.focus({ preventScroll: true });
-    if (!inWindow(offered.bar)) {
-      offered.bar.scrollIntoView({ block: "nearest" });
+    if (!pressed) {
+      settleHighlight();
     }
+    var words = reaching(pressed ? pressed.highlight : highlight, passage);
+    var chosen = window.getSelection();
+    if (!words) {
+      chosen.removeAllRanges();
+    } else if (chosen.rangeCount === 0 || !sameRange(chosen.getRangeAt(0), words.range)) {
+      chosen.removeAllRanges();
+      chosen.addRange(words.range.cloneRange());
+    }
+    select(passage);
+    openMenu(passage, event.clientX, event.clientY, passage.element, words);
   });
 
   // stored and keep are this browser's own record for this document: the
@@ -1507,14 +1683,60 @@
   // focus back where no passage was selected when it opened.
   var opener = null;
 
+  // The message box belongs to one passage at a time, threadFor. Words not
+  // sent are set aside under their own passage, with the highlighted words
+  // they are about, whenever the thread closes or gives way to another, and
+  // are put back when that passage's thread opens again, so they are never
+  // sent about another. They last until the page is loaded again.
+  var threadFor = null;
+  var unsent = [];
+
+  // takeUnsent takes out what was set aside for a passage, found by its
+  // identity where it has one and otherwise by its place.
+  function takeUnsent(passage) {
+    for (var i = 0; i < unsent.length; i += 1) {
+      var kept = unsent[i].passage;
+      if (kept.id && passage.id ? kept.id === passage.id : kept.address === passage.address) {
+        return unsent.splice(i, 1)[0];
+      }
+    }
+    return null;
+  }
+
+  function setMessageAside() {
+    if (threadFor && threadBox.value.trim() !== "") {
+      takeUnsent(threadFor);
+      unsent.push({ passage: threadFor, words: threadBox.value, highlight: highlightAsked });
+    }
+    threadFor = null;
+    threadBox.value = "";
+    highlightAsked = "";
+  }
+
+  // unsentInPanel is whether the open panel holds words he has written and
+  // not sent, or highlighted words he is about to ask about.
+  function unsentInPanel() {
+    return !side.hidden && (highlightAsked !== "" || Array.prototype.some.call(side.querySelectorAll("textarea"), function (box) {
+      return box.offsetParent !== null && box.value.trim() !== "";
+    }));
+  }
+
   // openPanel shows one area beside the text on a wide window, and in place
   // of the text on a narrow one. The thread and the graph are opened from the
   // selected passage; Changes and Conflicts from the buttons above the text,
   // with the selected passage, where there is one, quoted at the top of the
   // panel and given the focus back on closing.
   function openPanel(kind, from) {
+    closeMenu(false);
+    threadLook += 1;
+    setMessageAside();
     panelFor = selected;
-    highlightAsked = kind === "thread" ? pendingHighlight : "";
+    if (kind === "thread" && panelFor) {
+      threadFor = panelFor;
+      var kept = takeUnsent(threadFor);
+      threadBox.value = kept ? kept.words : "";
+      highlightAsked = pendingHighlight || (kept ? kept.highlight : "");
+    }
     pendingHighlight = "";
     opener = from || null;
     side.hidden = false;
@@ -1568,7 +1790,7 @@
     side.hidden = true;
     reader.setAttribute("data-panel", "closed");
     window.clearTimeout(threadPoll);
-    highlightAsked = "";
+    setMessageAside();
     var back = panelFor ? (editing && editing.passage === panelFor ? editing.box : panelFor.element) : opener;
     if (back) {
       back.scrollIntoView({ block: "center" });
@@ -2695,9 +2917,20 @@
     postAsk(body).then(function (outcome) {
       text("thread-kept", outcome.said);
       if (outcome.sent) {
-        threadBox.value = "";
-        if (highlightAsked === highlighted) {
-          highlightAsked = "";
+        if (threadFor !== passage) {
+          // Another passage's thread is open by now, so what was sent is
+          // cleared from what was set aside and that box is left alone.
+          var aside = takeUnsent(passage);
+          if (aside && aside.words.trim() !== words) {
+            unsent.push(aside);
+          }
+        } else {
+          if (threadBox.value.trim() === words) {
+            threadBox.value = "";
+          }
+          if (highlightAsked === highlighted) {
+            highlightAsked = "";
+          }
         }
       } else {
         awaiting = null;
@@ -3008,7 +3241,6 @@
     }
     drawChange();
     passage.element.hidden = true;
-    actions.hidden = true;
     passage.element.parentNode.insertBefore(editor, passage.element.nextSibling);
     editing = { passage: passage, editor: editor, box: box };
     focus.focus();
@@ -3021,9 +3253,6 @@
     var passage = editing.passage;
     editing.editor.parentNode.removeChild(editing.editor);
     passage.element.hidden = false;
-    if (actions) {
-      actions.hidden = false;
-    }
     editing = null;
     passage.element.focus();
   }
@@ -3254,6 +3483,7 @@
   // passage, before another reading's text takes its place. A draft edit is
   // kept in this browser and offered against the new text, as any draft is.
   function letGo() {
+    closeMenu(false);
     closePanel();
     stopEdit();
     dropHighlightBar();

@@ -151,6 +151,9 @@ type DesignDocuments struct {
 	// UnplacedHeld is how many held documents sit in the tree's branch of
 	// documents not placed yet; each tree line carries its own (HeldBelow).
 	UnplacedHeld int `json:"unplaced_held"`
+	// UnplacedUnderSays is how many documents sit directly under that branch,
+	// in the words each tree line's DirectlyUnderSays has.
+	UnplacedUnderSays string `json:"unplaced_under_says,omitempty"`
 	// texts is each tree document's text below its header at Commit, by id,
 	// kept in memory with the reading so search looks through every document
 	// without reading Git again (SearchDocuments). It is never served whole.
@@ -349,6 +352,7 @@ func ReadDesignDocuments(ctx context.Context, sources DesignDocumentSources) (De
 		}
 	}
 	countUnsettledBelow(reading.Tree, reading.Overview, due)
+	reading.UnplacedUnderSays = countDirectlyUnder(reading.Tree, reading.Overview)
 	if reading.WaitingForEpics > 0 {
 		reading.HeldRelease = doccoverage.HeldReleaseAny
 	}

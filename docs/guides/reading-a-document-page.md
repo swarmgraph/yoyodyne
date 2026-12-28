@@ -34,7 +34,9 @@ problem with its place in the tree as the tree check finds it and who fixes it,
 then its text. The stage is draft, waiting for approval, approved and not
 landed, in the merge queue, or merged, read from the revisions the roles'
 conversations keep waiting, and any but merged says the revision is not what
-the main branch says. The commit and the header are under *Technical details*. It reads the file from Git, never
+the main branch says. The lines about the document sit in a bordered box above its text, in a
+smaller typeface of their own with each label in bold, so they are not taken
+for the text. The commit and the header are under *Technical details*. It reads the file from Git, never
 from your checkout, through `/api/documents/<id>`, and the tree from
 `/api/documents`, each needing the token; a new tab already has it. An id that
 names no document in the tree is answered as any path the dashboard does not
@@ -72,13 +74,27 @@ shown as their words with no link, because the dashboard serves nothing else.
 Which paths are documents in the tree comes from `/api/documents/<id>`, whose
 answer lists every one by its path beside the text.
 
-Beside the text, or folded above it on a narrow window, is the tree, each
-branch saying how much is unsettled under it, with a search over the title and
+Beside the text, or folded above it on a narrow window, is the tree. Each
+document with others under it says, with its branch open or closed, how many
+are directly under it, such as "24 documents directly under it", in the words
+the Design Documents page uses, and each says how much is unsettled at it and
+below. Above the tree is a search over the title and
 text of every document in the tree, made by the dashboard at
-`/api/document-search` and quoting what it found. In the formatted view each paragraph and list entry is a
-passage: Tab reaches each, and a click or Enter selects one and shows its
-actions, Ask about this, Suggest an edit, What it connects to, and Copy link. A
-passage under a goals document's Goals, a part's Rules that must hold or a
+`/api/document-search` and quoting what it found.
+
+In the formatted view each paragraph and list entry is a passage: Tab reaches
+each, and a click or Enter selects one. A click also opens the passage's thread
+where it has one. What you can do with a passage is in one menu of eight
+actions: Ask about this, Suggest an edit, What it connects to, What an edit
+would affect, What became of its edits, Its delivery, How it is checked, and
+Copy link. A right click on a passage selects it and opens the menu at the
+pointer. For a keyboard or a touch screen, the selected passage ends in one
+small **Actions** button that opens the same menu. The arrow keys move in it,
+Enter takes an action, and Escape or a press outside it closes it. The browser's
+own menu still opens on a link, outside any passage, with Shift held, and for a
+long press on a touch screen, which highlights words there.
+
+A passage under a goals document's Goals, a part's Rules that must hold or a
 design's Decision, among others, is marked Agreed. Which passages are agreed
 is decided by the harness, not the page: `/api/documents/<id>` lists the
 text's passages in reading order, each by its address (the heading above it
@@ -142,12 +158,12 @@ said under the box, the ring goes, and nothing is sent.
 You can also ask about words you highlight in the formatted text. With words
 highlighted, a small **Ask about this** button appears in the text straight
 after the passage the highlight starts in; Tab reaches it from that passage,
-and a tap or a click works on it too. A right click on the highlighted words
-offers the same choice in place of the browser's own menu, by moving the
-cursor to that button; the page cannot draw a menu at the pointer, because
-its security policy lets the script set no style. A right click with nothing
-highlighted, or on a link, opens the browser's own menu as usual. Choosing it
-selects the passage the highlight starts in and opens its thread with the
+and a tap or a click works on it too. **Ask about this** in the menu carries
+the highlighted words too, when the menu is opened on a passage the highlight
+runs over; on any other passage it asks about that whole passage. The page's
+security policy refuses styles written in the page's text or in a style
+attribute, and allows the script to set single style properties, which is how
+the menu is placed at the pointer. Asking about highlighted words selects the passage the highlight starts in and opens its thread with the
 highlighted words quoted above the message box and the cursor in it. A
 highlight that runs over several passages is quoted whole and sent about the
 passage it starts in. **Send** carries the exact words with your question,
@@ -156,6 +172,13 @@ your question and her answer beside that passage. Asking about the whole
 passage afterwards sends no highlight. Up to about 8,000 letters of
 highlighted words can be sent; the page says so when there are more. The raw
 view has no passages, so highlighting there offers nothing.
+
+Words you have written and not sent stay with the passage they are about.
+Clicking another passage that has a thread, while a message or a reason you
+have begun is still in the panel, leaves the panel as it is and says so there.
+Closing the thread, or opening another one from the menu, puts your words aside
+with the highlighted words they are about, and opening that passage's thread
+again brings them back. They last until the page is reloaded.
 
 **Suggest an edit** turns the passage into an editor where it stands; the
 passages above and below stay on the page, and **Ask about this edit** opens
@@ -176,7 +199,7 @@ it with the new text**, which makes it an edit of the text as it reads now, and
 
 ## The panels beside a selected passage
 
-Between What it connects to and Copy link, a selected passage's actions offer
+Between What it connects to and Copy link, a passage's menu offers
 four more panels, each opened beside the text on a wide window and in place of
 it below 900 pixels wide, with the passage quoted at the top, and each closed
 by its Close button or by Escape, which puts you back on the passage:

@@ -419,8 +419,11 @@
       head.appendChild(make("span", "tree-caret", ""));
     }
     var body = line.document ? entry(line) : make("p", "tree-branch", line.label);
-    if (line.children.length > 0) {
-      body.appendChild(make("p", "tree-count", plural(line.children.length, "document", "documents") + " directly under it" +
+    // How many documents are directly under it is the read model's, in its
+    // words, as the tree on a document's own page says it too.
+    var underSays = line.document ? line.document.directly_under_says : reading.unplaced_under_says;
+    if (underSays) {
+      body.appendChild(make("p", "tree-count", underSays +
         (line.due > 0 ? "; " + line.due + " here and below " + (line.due === 1 ? "needs" : "need") + " work" +
           (line.held > 0 ? ", of which " + line.held + " " + (line.held === 1 ? "is" : "are") + " held until epic mode ends." : ".") : ".")));
     }
