@@ -218,7 +218,9 @@ field holds X" questions are answered in `internal/runstate/state.go`.
     `moving.json`), a pull starts nothing at all, read through
     `movingUnderway` in `moving.go` ahead of every step that starts a run,
     re-run, pass, merge queue pass, delivery or wakeup, and records the move
-    as a rule keeping work out of its free slots; no recurring pass is
+    as a rule keeping work out of its free slots; a merge queue pass that
+    ends waiting reads the same record before it goes round again
+    (`mergeQueuePasses.work`) and ends instead; no recurring pass is
     started between the pull's steps meanwhile, and `Trigger.Start`, `Trigger.Summon` and
     `Corrector.Start` refuse on their own (`RecurringStart.Moving`,
     `CorrectionStart.Moving`).

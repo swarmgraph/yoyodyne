@@ -3191,7 +3191,7 @@ pulling:
 			// A session stopping its passes for a restart starts none, and a
 			// queue with work and no pass going that it turns away is work held
 			// back for the move like any other.
-			if s.startQueuePasses(&schedule, pull.MergeQueues, queuePasses) {
+			if s.startQueuePasses(&schedule, pull.MergeQueues, queuePasses, pull.Moving) {
 				drain.paused(s.now(), runstate.DrainHoldPassNotStarted)
 			}
 		}

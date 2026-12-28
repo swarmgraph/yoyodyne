@@ -286,3 +286,87 @@ func TestWhileTheStateIsBeingMovedTheClaimsOnTheRemoteAreStillLookedAfter(t *tes
 		})
 	}
 }
+
+// movedUnderQueues is a queue whose first pass ends waiting on a merge the forge
+// holds. The move begins, and the forge makes that merge, before the pass has
+// ended, so any pass made while the move stands is one that went round again.
+type movedUnderQueues struct {
+	mergingQueues
+	moving *movingSwitch
+	during int
+}
+
+func (q *movedUnderQueues) Pass(ctx context.Context, key runstate.MergeQueueKey) runstate.MergeQueuePass {
+	_, underway, _ := q.moving.Underway()
+	pass := q.mergingQueues.Pass(ctx, key)
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if underway {
+		q.during++
+	}
+	if q.passes == 1 {
+		q.moving.set(true)
+		close(q.merged)
+	}
+	return pass
+}
+
+// A merge queue pass that is waiting when the move begins starts no further pass
+// while the move stands, though the forge has merged what it waited on; once the
+// move has ended the queue is worked again and its next entry's check starts.
+func TestAWaitingQueuePassDoesNotGoRoundAgainWhileTheStateIsBeingMoved(t *testing.T) {
+	t.Parallel()
+
+	harness := newScheduleHarness()
+	moving := &movingSwitch{}
+	queues := &movedUnderQueues{mergingQueues: mergingQueues{merged: make(chan struct{}), nextStarted: make(chan struct{})}, moving: moving}
+	open := func(ctx context.Context) (Pull, error) {
+		pull, err := whileMoving(harness, moving)(ctx)
+		pull.MergeQueues = queues
+		return pull, err
+	}
+	// Each poll of the session takes a moment of real time, many of the queue's
+	// own intervals, so a pass that went on going round would do so here.
+	held := 0
+	harness.onSleep = func(_ *scheduleHarness, sleeps int) bool {
+		time.Sleep(5 * time.Millisecond)
+		select {
+		case <-queues.nextStarted:
+			return false
+		default:
+		}
+		if _, underway, _ := moving.Underway(); underway {
+			if held++; held == 10 {
+				moving.set(false)
+			}
+		}
+		return sleeps < 2000
+	}
+	scheduler := Scheduler{Open: open, Watching: true, Sleep: harness.sleep, Now: harness.clock, MergeQueueAgain: time.Millisecond}
+	if _, err := scheduler.Schedule(context.Background()); err != nil {
+		t.Fatalf("Schedule() error = %v", err)
+	}
+	if held < 10 || queues.during != 0 {
+		t.Fatalf("%d pass(es) started over the %d polls of the move, want none over 10", queues.during, held)
+	}
+	select {
+	case <-queues.nextStarted:
+	default:
+		t.Fatalf("the next entry's check never started after the move ended, over %d pass(es)", queues.passes)
+	}
+}
+
+// A record that cannot be read ends a waiting queue pass as the move does.
+func TestAWaitingQueuePassDoesNotGoRoundAgainOverAnUnreadableRecordOfTheMove(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	queues := &mergingQueues{merged: make(chan struct{}), nextStarted: make(chan struct{})}
+	passes := newMergeQueuePasses(ctx)
+	passes.again = time.Millisecond
+	pass := passes.work(ctx, queues, queueKey, unreadableMoving{})
+	if ctx.Err() != nil || queues.passes != 1 || pass.Outcome != runstate.MergeQueuePassWaiting {
+		t.Fatalf("work() = %#v after %d pass(es), %v; want the one waiting pass it had", pass, queues.passes, ctx.Err())
+	}
+}
