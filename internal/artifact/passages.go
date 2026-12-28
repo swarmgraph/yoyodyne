@@ -75,11 +75,32 @@ type Passage struct {
 }
 
 // passageText is a passage with its words and the heading it sits under, in
-// words, which the match reads and a refusal names.
+// words, which the match reads and a refusal names, and its Markdown as
+// written, code blocks left out.
 type passageText struct {
 	Passage
 	words   string
 	heading string
+	source  string
+}
+
+// PassageReading is a passage with its words as the page draws them, the
+// heading it sits under in words, empty above every heading, and its Markdown
+// as written, code blocks left out, which its links are read from.
+type PassageReading struct {
+	Passage
+	Words   string
+	Heading string
+	Source  string
+}
+
+// ReadPassages is Passages with what each passage says and where it sits.
+func ReadPassages(kind Kind, text string) []PassageReading {
+	found := []PassageReading{}
+	for _, each := range passageTexts(kind, text) {
+		found = append(found, PassageReading{Passage: each.Passage, Words: each.words, Heading: each.heading, Source: each.source})
+	}
+	return found
 }
 
 // agreedHeadings are the headings whose passages are agreed, by the kind of
@@ -133,7 +154,7 @@ func passageTexts(kind Kind, text string) []passageText {
 		used   = map[string]int{}
 		counts = map[string]int{}
 	)
-	take := func(words string) {
+	take := func(words, source string) {
 		key, under := "top", ""
 		if len(above) > 0 {
 			key, under = above[len(above)-1].anchor, above[len(above)-1].text
@@ -142,7 +163,7 @@ func passageTexts(kind Kind, text string) []passageText {
 		if strings.TrimSpace(words) == "" {
 			return
 		}
-		passage := passageText{Passage: Passage{Address: key + "/" + strconv.Itoa(counts[key])}, words: strings.Join(strings.Fields(words), " "), heading: under}
+		passage := passageText{Passage: Passage{Address: key + "/" + strconv.Itoa(counts[key])}, words: strings.Join(strings.Fields(words), " "), heading: under, source: source}
 		for _, each := range above {
 			if AgreedHeading(kind, each.text) {
 				passage.Agreed, passage.AgreedBy = true, "heading"
@@ -168,11 +189,15 @@ func passageTexts(kind Kind, text string) []passageText {
 			}
 			above = append(above, heading{level: token.heading, text: strings.TrimSpace(words), anchor: anchor})
 		case token.kind == "paragraph" && token.level == 0:
-			take(inlineText(token.content, state.references))
+			take(inlineText(token.content, state.references), token.content)
 		case token.kind == "item" && token.nesting == 1 && token.level == 1:
-			var words strings.Builder
+			var words, source strings.Builder
 			for index++; index < len(tokens) && !(tokens[index].kind == "item" && tokens[index].nesting == -1 && tokens[index].level == 1); index++ {
 				inner := tokens[index]
+				switch inner.kind {
+				case "heading", "paragraph", "cell":
+					source.WriteString(inner.content + "\n\n")
+				}
 				switch inner.kind {
 				case "heading":
 					headingAnchor(inlineText(inner.content, state.references), used)
@@ -183,7 +208,7 @@ func passageTexts(kind Kind, text string) []passageText {
 					words.WriteString(inner.content)
 				}
 			}
-			take(words.String())
+			take(words.String(), source.String())
 		}
 	}
 	return found

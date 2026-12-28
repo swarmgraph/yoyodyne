@@ -14,6 +14,7 @@ import (
 	"errors"
 	"io/fs"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
@@ -266,6 +267,36 @@ func TestSearchesEveryDocumentsTextToTheTokenAlone(t *testing.T) {
 	}
 }
 
+// What a passage connects to is read to the token alone, and a key naming
+// nothing the reading holds is refused without naming it back.
+func TestWhatAPassageConnectsToIsReadBehindTheToken(t *testing.T) {
+	t.Parallel()
+	reading := documentsFixture()
+	w := serve(t, stubReader{standing: standingWith("title"), documents: reading, texts: map[string]string{
+		reading.Commit + ":docs/overview.md":            "---\nid: overview\nkind: overview\n---\n# Yoyodyne\n\nSee [the queue](designs/merge-queue.md).\n",
+		reading.Commit + ":docs/designs/merge-queue.md": "---\nid: merge-queue\nkind: design\n---\n# The merge queue\n\nOne promotion holds the lease.\n",
+	}})
+	address := passageLinksPath + "?at=" + url.QueryEscape("passage:overview#yoyodyne/1")
+	if response, body := w.get(address, nil); response.StatusCode != http.StatusUnauthorized || strings.Contains(body, "queue") {
+		t.Fatalf("without the token: %d %s", response.StatusCode, body)
+	}
+	response, body := w.get(address, bearer(w.server.Token()))
+	if response.StatusCode != http.StatusOK || !strings.Contains(body, `"commit":"`+reading.Commit+`"`) ||
+		!strings.Contains(body, `"name":"The merge queue (design), the whole document","address":"/documents/merge-queue"`) {
+		t.Fatalf("with the token: %d %s", response.StatusCode, body)
+	}
+	for at, want := range map[string]int{"": http.StatusBadRequest, strings.Repeat("a", maxLinkKeyBytes+1): http.StatusBadRequest,
+		"passage:overview#yoyodyne/9": http.StatusNotFound, "document:%3Cb%3E": http.StatusNotFound} {
+		if response, body := w.get(passageLinksPath+"?at="+url.QueryEscape(at), bearer(w.server.Token())); response.StatusCode != want || strings.Contains(body, "yoyodyne/9") {
+			t.Fatalf("%.40q: %d %s, want %d", at, response.StatusCode, body, want)
+		}
+	}
+	broken := serve(t, stubReader{failure: errors.New("the target branch could not be read")})
+	if response, _ := broken.get(address, bearer(broken.server.Token())); response.StatusCode != http.StatusServiceUnavailable {
+		t.Fatalf("an unreadable repository: %d", response.StatusCode)
+	}
+}
+
 func TestThePageForOneDocumentLoadsNothingFromAnywhereElse(t *testing.T) {
 	t.Parallel()
 	w := serve(t, stubReader{standing: standingWith("title")})
@@ -283,7 +314,8 @@ func TestThePageForOneDocumentLoadsNothingFromAnywhereElse(t *testing.T) {
 	}
 	// It reads the one document, the tree it sits in, the search of every
 	// document's text, the standing that lists what waits on the owner, a work
-	// item that list names, and the thread beside a passage, from this origin,
+	// item that list names, the thread beside a passage, and what a passage
+	// connects to, from this origin,
 	// and posts the owner's acts from that list, the thread and the editor and
 	// from nowhere else: the areas drawn from the example file send nothing
 	// (docs/designs/document-tree-as-the-specification.md, sections 7 and 8).
@@ -292,7 +324,8 @@ func TestThePageForOneDocumentLoadsNothingFromAnywhereElse(t *testing.T) {
 		case `root + "api/documents/" + encodeURIComponent(id)`, `root + "api/documents"`,
 			`root + "api/document-search?words=" + encodeURIComponent(words)`, `root + "api/standing"`,
 			`root + "api/items/" + encodeURIComponent(item)`, `root + "api/acts/" + act`, `root + "api/acts/ask"`,
-			`root + "api/passage-thread?document=" + encodeURIComponent(shown.id) + "&passage=" + encodeURIComponent(passage.address) + byIdentity`:
+			`root + "api/passage-thread?document=" + encodeURIComponent(shown.id) + "&passage=" + encodeURIComponent(passage.address) + byIdentity`,
+			`root + "api/passage-links?at=" + encodeURIComponent(key)`:
 		default:
 			t.Fatalf("document.js fetches %s, not this origin's reading of one document, the tree, the search, the standing or a work item, or an act", fetched[1])
 		}

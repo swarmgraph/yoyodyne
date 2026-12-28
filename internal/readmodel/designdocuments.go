@@ -158,6 +158,9 @@ type DesignDocuments struct {
 	// kept in memory with the reading so search looks through every document
 	// without reading Git again (SearchDocuments). It is never served whole.
 	texts map[string]string
+	// graph is what the documents connect to, worked out from texts the first
+	// time a page asks and kept with the reading (documentlinks.go).
+	graph *keptGraph
 }
 
 // DesignDocument is one document on the page.
@@ -277,6 +280,7 @@ func ReadDesignDocuments(ctx context.Context, sources DesignDocumentSources) (De
 			}
 		}
 		reading.Tree, reading.Overview, reading.texts = readTree(ctx, sources.Git, documents, head, readable)
+		reading.graph = &keptGraph{}
 		Step(ctx, "reading each document's stage from the conversations' waiting revisions")
 		stageTree(reading.Tree, head, sources.Conversations, sources.Landed)
 	}

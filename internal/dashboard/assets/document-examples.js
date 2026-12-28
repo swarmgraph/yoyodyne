@@ -1,11 +1,10 @@
 // The example data the page for one document draws its areas from where they
 // are not yet made from real records
-// (docs/designs/document-tree-as-the-specification.md, section 8): what a
-// passage connects to, what changed since the owner last looked, the
+// (docs/designs/document-tree-as-the-specification.md, section 8): what changed since the owner last looked, the
 // conflicts and the passages nothing has checked, and the impact, outcome,
 // delivery and verification panels beside a selected passage. The thread
-// beside a passage and editing in place are made from real records, and
-// have nothing here. Every name in
+// beside a passage, editing in place and the graph of what a passage
+// connects to are made from real records, and have nothing here. Every name in
 // it is invented, for a made-up garden
 // allotment service, and shaped like none of this product's own documents or
 // work items. It is the only place the page's examples come from, it is kept
@@ -20,32 +19,6 @@
 var documentExamples = {
   heading: "Example, not from your records",
   kept: "Kept in this browser only: this area is an example, so nothing was sent and nothing was recorded.",
-
-  // What the selected passage connects to. "start" stands for the passage the
-  // owner selected; every other node is invented. Each link is from one node
-  // to another with what the first is to the second, in words.
-  graph: {
-    nodes: {
-      start: { name: "The passage you selected" },
-      goal: { name: "Allotment goals: “Every household on the list is offered a plot within a year”" },
-      rule: { name: "Allotment rules: “A plot left untended for a season is offered again”" },
-      design: { name: "Waiting list design: “Offers go out in the order households joined”" },
-      work: { name: "Send the yearly renewal letter (work item 12)" },
-      check: { name: "The offer order check" },
-      sharing: { name: "Allotment rules: “A shared plot counts once”" }
-    },
-    links: [
-      { from: "start", to: "goal", says: "supports" },
-      { from: "start", to: "rule", says: "constrains" },
-      { from: "design", to: "start", says: "implements" },
-      { from: "start", to: "check", says: "is checked by" },
-      { from: "work", to: "start", says: "implements", suggested: true },
-      { from: "sharing", to: "start", says: "contradicts" },
-      { from: "design", to: "goal", says: "supports" },
-      { from: "rule", to: "goal", says: "is part of" },
-      { from: "design", to: "check", says: "is checked by" }
-    ]
-  },
 
   // Changes since the owner last looked, newest first. "place" is the
   // passage of the document being read that the entry opens, counted in
