@@ -2,19 +2,29 @@
 id: overview
 kind: overview
 title: 'Yoyodyne: what it is, who it serves, and its parts'
+passages:
+    - id: p6.1
+      at: who-does-what/7
+      words: To own a document is to decide what
+      changed: 6
+      marked: true
 status: active
-revision: 5
+revision: 6
 changed:
     action: amended
     by: architect
-    at: 2026-12-25T22:01:12.379602Z
-    reason: 'yoyodyne-kh1qe: the independent review line said the reviewer is ''started with no tools that only reads'', which reads as if it had no tools; the code gives it tools that only read and none that write. Only that line changes.'
+    at: 2026-12-28T21:05:09.450768Z
+    reason: 'yoyodyne-w1tcv: answers the operator''s question of December 28, 2026, asked on the passage who-does-what/2 of this page: what it means for a role to own a document. Adds the definition in the words he approved, and one sentence telling it apart from the part called Ownership. Takes out the sentence saying that a role that does not own a document proposes a change to it, because the definition says the same and names the exception. Nothing else on the page changes.'
+    outcomes:
+        - passage: p6.1
+          outcome: already-true
+          names: 'Read on main at 71cb650a: Authorize in internal/artifact/ownership.go refuses every role but the owner; docs/guides/README.md lets a developer correct any section of a guide in the same change; rule 4 of docs/parts/documents.md lets a developer correct every section of a part description but its rules; and docs/decisions/who-approves-a-change-to-intent.md keeps a change of intent with the operator.'
 approved:
     policy: approvals.designs
-    revision: 5
+    revision: 6
     by: harness
-    at: 2026-12-25T22:01:12.379602Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7103, for document-7103.1 under the automatic approval policy
+    at: 2026-12-28T21:05:09.450768Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7582, for document-7582.1 under the automatic approval policy
 ---
 # Yoyodyne
 
@@ -32,7 +42,11 @@ A person states what they want, approves the brief and the goals, and answers wh
 - A developer writes one change in a working copy of its own; a reviewer that did not write it judges it; the harness lands it.
 - Program managers each watch one area of the work.
 
-No agent pushes or merges: the harness does both on the roles' behalf. A role that does not own a document proposes a change to it rather than making one. The standing rules the operator gave are in [the operating rules](product/operating-rules.md), and the rules that bind all the code are [the architectural invariants](decisions/invariants/README.md).
+To own a document is to decide what it says and to answer for keeping it true. The owner writes it. Any other role proposes a change, and the owner accepts it or declines it with a reason. There is one exception: a developer may correct a guide, or any section of a part description except its rules, in the same change as the code it describes. Owning a document does not give the last word on what the product is for: a change to what the goals admit or refuse is always the operator's to approve.
+
+This is different from the part called [Ownership](parts/ownership.md), which is about who has to act next on something that is waiting.
+
+No agent pushes or merges: the harness does both on the roles' behalf. The standing rules the operator gave are in [the operating rules](product/operating-rules.md), and the rules that bind all the code are [the architectural invariants](decisions/invariants/README.md).
 
 How these roles, the records they keep and the boundaries between them were designed as a whole for the first version is in [the v1 harness design](designs/v1-harness-design.md). Where it and a part description below disagree, the part description says how the code works now.
 
