@@ -60,6 +60,12 @@ type CertificateRecord interface {
 	Cleared() error
 }
 
+// Moving is the record of the state being moved to the new home. It is
+// satisfied by *runstate.MovingStore, and only read here.
+type Moving interface {
+	Underway() (runstate.Moving, bool, error)
+}
+
 // Check is the forge check as a resident of the supervisor.
 type Check struct {
 	// Every is the interval, from execution.forge_check_interval.
@@ -81,6 +87,10 @@ type Check struct {
 	// SupervisorPID as the supervisor that ran it. Nil records nothing.
 	Certificates  CertificateRecord
 	SupervisorPID int
+	// Moving, where wired, is read before each check is started, because
+	// `yoyo forge-check` refuses while the state is being moved to the new home.
+	// A check not started for it is no failed check.
+	Moving Moving
 
 	// certificateSince is when the failure on the certificate store began, as
 	// this resident saw it, and zero while no check is failing that way.
@@ -162,6 +172,17 @@ func (c *Check) Look(ctx context.Context, now time.Time) {
 		return
 	}
 	c.nextDue = now.Add(c.every())
+	if c.Moving != nil {
+		moving, underway, err := c.Moving.Underway()
+		if err != nil {
+			c.log("the forge check was not started, because whether the state is being moved to the new home could not be read: %v", err)
+			return
+		}
+		if underway {
+			c.log("the forge check was not started, because %s", moving.Says())
+			return
+		}
+	}
 	c.checks++
 	started := &check{started: now, read: make(chan struct{}), done: make(chan Result, 1)}
 	c.reading = started

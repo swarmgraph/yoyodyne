@@ -11,7 +11,9 @@ package cli
 // done for it by the dispatcher (settleBeforeCommand) and says so on standard
 // error, so its own output is unchanged. The tracker export a commit's hook runs
 // is the exception: it runs inside a commit and writes nothing
-// (subcommandsNeverSettling). Everything else the sweep does — the
+// (subcommandsNeverSettling). While the state is being moved to the new home
+// nothing is settled either, as `yoyo reconcile` is refused then (moving.go):
+// the command says so and answers. Everything else the sweep does — the
 // forge, the docket build, convergence — is still the sweep's.
 
 import (
@@ -43,7 +45,9 @@ type processGoneSettlement struct {
 
 // settleRunsWithNoProcess finds the runs whose process is gone and settles them.
 // It never fails the status: a run it could not settle is said, and the listing
-// below still reads every run as it stands.
+// below still reads every run as it stands. While the state is being moved to
+// the new home, or where whether it is cannot be read, it settles nothing and
+// says so, because a settlement writes the run's record and its work item.
 func settleRunsWithNoProcess(ctx context.Context, configPath string, store *runstate.Store, now time.Time) ([]processGoneSettlement, string) {
 	gone, err := orchestrator.ProcessGoneRuns(store, now)
 	if err != nil {
@@ -51,6 +55,9 @@ func settleRunsWithNoProcess(ctx context.Context, configPath string, store *runs
 	}
 	if len(gone) == 0 {
 		return nil, ""
+	}
+	if held := settlingHeldForTheMove(store); held != "" {
+		return nil, fmt.Sprintf("%d run(s) have no process behind them and are left as they stand until after the move to the new home: %s", len(gone), held)
 	}
 	reconciler, err := statusReconciler(configPath)
 	if err != nil {
@@ -76,6 +83,24 @@ func settleRunsWithNoProcess(ctx context.Context, configPath string, store *runs
 		return settlements, fmt.Sprintf("settling the runs whose process is gone did not finish: %v", err)
 	}
 	return settlements, ""
+}
+
+// settlingHeldForTheMove is why no run may be settled now, and empty where one
+// may: the state store is in is being moved to the new home, or whether it is
+// cannot be read.
+func settlingHeldForTheMove(store *runstate.Store) string {
+	moving, err := store.Moving()
+	if err != nil {
+		return fmt.Sprintf("whether the state is being moved could not be read: %v", err)
+	}
+	record, underway, err := moving.Underway()
+	switch {
+	case err != nil:
+		return fmt.Sprintf("whether the state is being moved could not be read: %v", err)
+	case underway:
+		return record.Says()
+	}
+	return ""
 }
 
 // commandsSettlingFirst are the commands, besides `yoyo status`, that read runs

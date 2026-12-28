@@ -97,6 +97,9 @@ func TestAnEarlierHomeMovesIntoTheMachineHome(t *testing.T) {
 	writeFile(t, filepath.Join(from, AccountsDirectoryName, "default", "settings.json"), "{}\n")
 	writeFile(t, filepath.Join(from, LogsDirectoryName, "harness.log"), "line\n")
 	writeFile(t, filepath.Join(from, "dashboard-restart.log"), "the operator's own\n")
+	// The record of an earlier attempt to move, and the lock its writer leaves.
+	writeFile(t, filepath.Join(from, MovingFileName), "{}\n")
+	writeFile(t, filepath.Join(from, MovingLockFileName), "")
 	machine, err := MachineIdentity(from)
 	if err != nil {
 		t.Fatal(err)
@@ -166,6 +169,9 @@ func TestAnEarlierHomeMovesIntoTheMachineHome(t *testing.T) {
 	stray := false
 	for _, left := range migration.LeftBehind {
 		stray = stray || (left.What == "dashboard-restart.log" && !left.Failed)
+		if left.What == MovingFileName || left.What == MovingLockFileName {
+			t.Errorf("left behind = %+v, want the harness's own %s not said to be the operator's", left, left.What)
+		}
 	}
 	if !stray {
 		t.Errorf("left behind = %+v, want the operator's own file named and left", migration.LeftBehind)

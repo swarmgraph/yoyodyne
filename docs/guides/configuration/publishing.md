@@ -283,7 +283,8 @@ How often the forge is checked is `execution.forge_check_interval`, five
 minutes by default and at least a minute; setting it is the development
 manager's decision. The check runs on its own schedule, not inside the
 maintenance pass, so a slow or failing maintenance step never delays it, and it
-runs only for a project whose `approvals.publishing` is `automatic`. Each check
+runs only for a project whose `approvals.publishing` is `automatic`. None is
+started while the state is being moved to the new home. Each check
 reads the pull requests waiting for a person to merge them, the reviews and
 comments on them, and how far the target branch has moved past each. The reads
 GitHub can answer conditionally are asked that way, carrying the answer kept

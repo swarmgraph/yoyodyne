@@ -274,6 +274,9 @@ type Server struct {
 	// threads reads the thread beside one passage out of the Lead Product
 	// Manager's conversation, fixed before Serve; see SetThreads.
 	threads Threads
+	// moving says whether the state is being moved to the new home, fixed
+	// before Serve; see SetMoving.
+	moving MovingReading
 	// hideSummary leaves the owner summary out of the page, as
 	// services.dashboard.hide_summary says; fixed before Serve (HideSummary).
 	hideSummary bool

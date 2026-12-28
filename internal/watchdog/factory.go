@@ -57,6 +57,9 @@ type FactoryWatch struct {
 	Runs   Runs
 	Passes Passes
 	Holds  readmodel.OperatorHolds
+	// Moving is the record of the state being moved to the new home, during
+	// which nothing starts on purpose. Nil reads as no move.
+	Moving readmodel.Moving
 	Stalls *runstate.FactoryStallStore
 	// Reports is where the stall and its recovery are filed, under Attribution's
 	// product, repository, and build.
@@ -124,14 +127,20 @@ func (w *FactoryWatch) Check(ctx context.Context, now time.Time) (FactoryReading
 	if err != nil {
 		return FactoryReading{}, fmt.Errorf("read the operator's pause: %w", err)
 	}
-	stall, stalled := readmodel.FactoryStallOf(runs, passes, paused, w.Limit, now)
+	moving := false
+	if w.Moving != nil {
+		if _, moving, err = w.Moving.Underway(); err != nil {
+			return FactoryReading{}, fmt.Errorf("read whether the state is being moved to the new home: %w", err)
+		}
+	}
+	stall, stalled := readmodel.FactoryStallOf(runs, passes, paused || moving, w.Limit, now)
 	observation := runstate.FactoryStallObservation{Stalled: stalled, At: now}
 	if stalled {
 		observation.Since, observation.Says = stall.Since, stall.Says()
 	} else {
 		// A reading that finds no stall closes a standing one only where the
 		// factory actually moved after it began: a pull, or a pass that
-		// succeeded. The operator's pause, a longer limit, or a sweep log that no
+		// succeeded. The operator's pause, the move to the new home, a longer limit, or a sweep log that no
 		// longer holds the failures each stop the reading calling it a stall
 		// without anything having recovered, and closing on one of them would
 		// file a recovery that did not happen and, once it lifted, a second

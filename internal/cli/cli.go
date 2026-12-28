@@ -33,6 +33,12 @@ func RunContext(ctx context.Context, args []string, stdout, stderr io.Writer, ve
 		printUsage(stdout)
 		return 0
 	}
+	// A command that would write state is refused while the state is being
+	// moved to the new home, before it or anything below touches it
+	// (moving.go).
+	if refuseWhileMoving(args, commandMoving(), stderr) {
+		return 1
+	}
 	// A command that reads runs finds them settled where their process is gone,
 	// as `yoyo reconcile` would settle them, so a project with no watch running
 	// does not go on reading a dead run as running (statusprocessgone.go).
@@ -170,6 +176,23 @@ func RunContext(ctx context.Context, args []string, stdout, stderr io.Writer, ve
 		printUsage(stderr)
 		return 2
 	}
+}
+
+// commandMoving is the record of the move at the top of the home this process
+// resolves, read before a command that would write state. It only reads, so it
+// resolves the home without agreeing it with the checkout's marker: a command
+// whose checkout names another home is refused by that agreement when it opens
+// the home itself.
+func commandMoving() movingRecords {
+	root, err := runstate.ResolveRoot(os.Getenv, os.UserHomeDir, runtime.GOOS)
+	if err != nil {
+		return nil
+	}
+	store, err := runstate.NewMovingStore(root.Path)
+	if err != nil {
+		return nil
+	}
+	return store
 }
 
 func runVersion(args []string, stdout, stderr io.Writer, version string) int {

@@ -637,7 +637,10 @@ tracker, and a process that held the tracker's write lock while it committed
 would have its own hook wait on it until the commit was refused, so the export
 only reads and the next command outside a commit settles what it would have.
 The harness's own commits run with Git's hooks turned off, so they never run
-the export at all. A run whose worker can be shown neither alive nor
+the export at all. While the harness's state is being moved to the new home, or
+where the record of that move cannot be read, no command settles a run: it says
+in one line on standard error that those runs are left until after the move, and
+answers; `yoyo status --json` carries that line as `process_gone_error`. The first such command after the move settles them. A run whose worker can be shown neither alive nor
 gone, or whose program is still running with nothing holding the run, is left
 to the sweep.
 

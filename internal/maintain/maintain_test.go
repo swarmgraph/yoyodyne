@@ -2,6 +2,7 @@ package maintain
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"sync"
 	"testing"
@@ -586,5 +587,100 @@ func TestAReleaseCutRunsBesideThePassesAndHoldsATakeUpBack(t *testing.T) {
 	cut.mu.Unlock()
 	if calls != 1 {
 		t.Errorf("the cut was started %d times across two passes, want once while it was under way", calls)
+	}
+}
+
+// movingRecord is the record of the move to the new home as a test sets it.
+type movingRecord struct {
+	underway bool
+	err      error
+}
+
+func (m movingRecord) Underway() (runstate.Moving, bool, error) {
+	if m.err != nil || !m.underway {
+		return runstate.Moving{}, false, m.err
+	}
+	return runstate.Moving{Phase: runstate.MovingDraining, CreatedBy: runstate.MovingSupervisor{ProductID: "calc", Process: 42}, CreatedAt: time.Date(2026, 9, 29, 16, 0, 0, 0, time.UTC), DrainLimit: 2 * time.Hour}, true, nil
+}
+
+// While the state is being moved to the new home `yoyo reconcile` refuses, so
+// the pass does not run it: the step is skipped for the move and the pass has
+// not failed. Once the move has ended the next pass runs it.
+func TestAPassDuringTheMoveSkipsReconcileAndHasNotFailed(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	f.pass.Moving = movingRecord{underway: true}
+
+	recorded := f.pass1(t)
+	step := stepNamed(t, recorded, StepReconcile)
+	if step.Outcome != runstate.StepSkipped || !strings.Contains(step.Detail, runstate.MovingReason) {
+		t.Fatalf("reconcile step = %+v, want it skipped for the move", step)
+	}
+	if recorded.Problem != "" || recorded.Failed || len(f.runner.ran()) != 0 {
+		t.Fatalf("problem = %q, failed = %t, ran %v; want a pass that did not fail and ran nothing", recorded.Problem, recorded.Failed, f.runner.ran())
+	}
+
+	f.pass.Moving = movingRecord{}
+	f.now = f.now.Add(10 * time.Minute)
+	if step := stepNamed(t, f.pass1(t), StepReconcile); step.Outcome != runstate.StepRan {
+		t.Fatalf("reconcile step after the move = %+v, want it run", step)
+	}
+	f.pass.Moving = movingRecord{err: errors.New("permission denied")}
+	f.now = f.now.Add(10 * time.Minute)
+	if step := stepNamed(t, f.pass1(t), StepReconcile); step.Outcome != runstate.StepFailed || !strings.Contains(step.Detail, "permission denied") {
+		t.Fatalf("reconcile step over an unreadable record = %+v, want it failed saying why", step)
+	}
+}
+
+// goesOnDuringTheMove is each step of the pass that looks after the machine and
+// the product's own parts, and starts no work, so it is taken during the move.
+// Every other step starts work, and has to be skipped for the move.
+var goesOnDuringTheMove = map[string]bool{
+	StepProvider: true, StepRunIndex: true, StepOldScratch: true, StepLeftovers: true, StepTemporaryFolders: true,
+	StepBuildCache: true, StepDisk: true, StepLaunchAgent: true, StepTrackerCleanup: true, StepTrackerMeasure: true,
+	StepTrackerStoreRebuild: true, StepTrackerLimits: true, StepTrackerSecrets: true, StepRebuild: true,
+	StepRestartRequests: true, StepRedeploy: true, StepSlack: true,
+}
+
+// While the state is being moved, or whether it is cannot be read, a pass takes
+// no live check of the provider's sandbox, which is paid model calls, and starts
+// no release cut; the first pass after the move does both. A step added to the
+// pass that is neither skipped for the move nor listed above fails here.
+func TestAPassDuringTheMoveTakesNoSandboxCheckAndStartsNoReleaseCut(t *testing.T) {
+	t.Parallel()
+	f, sandbox := newFixture(t), &checkedSandbox{version: "2.1.358"}
+	withSandbox(t, f, sandbox)
+	cut := &gatedRelease{release: make(chan struct{}), said: runstate.SweepStep{Name: StepRelease, Outcome: runstate.StepRan, Detail: "pushed v0.6.0"}}
+	close(cut.release)
+	f.pass.Release = cut
+
+	f.pass.Moving = movingRecord{underway: true}
+	for _, step := range f.pass1(t).Steps {
+		if !goesOnDuringTheMove[step.Name] && (step.Outcome != runstate.StepSkipped || !strings.Contains(step.Detail, runstate.MovingReason)) {
+			t.Errorf("step during the move = %+v, want it skipped for the move", step)
+		}
+	}
+	f.now = f.now.Add(11 * time.Minute)
+	f.pass.Moving = movingRecord{err: errors.New("permission denied")}
+	recorded := f.pass1(t)
+	for _, name := range []string{StepSandboxChecks, StepRelease} {
+		if step := stepNamed(t, recorded, name); step.Outcome != runstate.StepFailed || !strings.Contains(step.Detail, "permission denied") {
+			t.Errorf("step over an unreadable record = %+v, want it failed saying why", step)
+		}
+	}
+	if sandbox.rounds != 0 || cut.calls != 0 {
+		t.Fatalf("%d round(s) and %d cut(s) started during the move, want none", sandbox.rounds, cut.calls)
+	}
+
+	f.now = f.now.Add(11 * time.Minute)
+	f.pass.Moving = movingRecord{}
+	recorded = f.pass1(t)
+	for _, name := range []string{StepSandboxChecks, StepRelease} {
+		if step := stepNamed(t, recorded, name); step.Outcome != runstate.StepRan {
+			t.Errorf("step after the move = %+v, want it run", step)
+		}
+	}
+	if sandbox.rounds != 1 || cut.calls != 1 {
+		t.Fatalf("%d round(s) and %d cut(s) after the move, want one of each", sandbox.rounds, cut.calls)
 	}
 }

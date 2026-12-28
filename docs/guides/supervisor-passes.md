@@ -83,7 +83,9 @@ Each pass takes twenty steps, in this order, and each is recorded:
   [stall reading](why-work-is-not-starting.md#when-nothing-happened-at-all). The pull requests waiting
   for a person to merge them are not read here but by
   [the forge check](#the-supervisors-forge-check). It runs beside the
-  supervisor's looks at the parts rather than holding them up, and is marked
+  supervisor's looks at the parts rather than holding them up. While the
+  state is being moved to the new home it is not run, and the step is skipped
+  saying so. It is marked
   as the pass's so it is not [counted as a hand step](steps-only-you-can-take.md#counting-your-hand-steps).
   A clean-up of one finished run — settling what it left, removing its
   checkout folder or branch, or telling its item that its escalation ended —
@@ -389,7 +391,8 @@ Each pass takes twenty steps, in this order, and each is recorded:
   recorded, when the installed version changes, and once the last are a day old;
   otherwise the step is skipped, saying when they are next due. While spending is
   paused it is skipped too, and a round that could not be taken, such as one
-  where nobody is logged in, is a failed step tried again an hour later. A
+  where nobody is logged in, is a failed step tried again an hour later. While
+  the state is being moved to the new home the step is skipped, saying so. A
   failing check stops no run, and is reported to the development manager once for
   each version and set of failing checks. To read the last result, `yoyo status`
   says on the maintenance line when the checks were last taken, on which version
@@ -427,7 +430,9 @@ Each pass takes twenty steps, in this order, and each is recorded:
   Its checks take the better part of an hour, so the cut runs beside the passes
   rather than inside one: a pass starts it, the passes taken meanwhile say it
   is under way, and the pass that finds it finished records what it came to.
-  While one is under way the supervisor takes up no deployed build.
+  While one is under way the supervisor takes up no deployed build. None is
+  started while the state is being moved to the new home; the step is skipped,
+  saying so, and the first pass after the move starts one.
 
 The pass changes a work item's status in one case only. `yoyo reconcile` writes
 settlements, each one recorded with a note on its item. The release step reads
@@ -589,7 +594,9 @@ that fails again, a failure whose output names no test, or a second run that
 could not be made, files a critical report saying which happened, naming the commit, both runs' failing tests, the last commit that passed
 on its first try and the commits between. Either way the next run waits for the branch to move. A run that could not run files a
 warning and is tried again ten minutes later. While a run is under way, the supervisor
-waits for it to finish before it moves onto a new build.
+waits for it to finish before it moves onto a new build. While the state is
+being moved to the new home, no run starts and the forge's result is not read;
+both stay due and start once the move has ended.
 For a project that lists `main_forge_checks`, the supervisor also reads the
 forge's result for those checks on the branch's head every ten minutes instead
 of running them here, and `yoyo status` shows a line for each source in use

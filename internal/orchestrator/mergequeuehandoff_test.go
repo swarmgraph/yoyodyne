@@ -150,7 +150,7 @@ func TestAQueuePassWaitingOnTheForgeEndsWhenTheSessionSettles(t *testing.T) {
 	passes := newMergeQueuePasses(context.Background())
 	passes.again = time.Hour
 	result := make(chan runstate.MergeQueuePass, 1)
-	go func() { result <- passes.work(passes.ctx, queues, queueKey) }()
+	go func() { result <- passes.work(passes.ctx, queues, queueKey, nil) }()
 	time.Sleep(20 * time.Millisecond)
 	passes.settle()
 	passes.settle()

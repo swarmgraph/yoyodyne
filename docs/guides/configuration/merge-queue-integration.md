@@ -571,7 +571,9 @@ nothing can move, when what is left waits on the operator, a provider or the
 forge, or when it stops on something that needs a look. A pass that ends
 waiting goes round again by itself a minute later, without waiting for the
 session's next pull, so a merge the forge makes is noticed within a few minutes
-however long the session's pulls take while the tracker is slow. Recording a
+however long the session's pulls take while the tracker is slow. While the
+state is being moved to the new home it does not go round again, and the
+session's first pull after the move works the queue. Recording a
 landing on its work item may take at most a minute; where the tracker has not
 answered by then, the queue goes on to the next entry and records the work item
 at a later pass, so a slow tracker never holds the next candidate. Each time a

@@ -137,7 +137,8 @@ pass closes it and files a note saying what cleared it. While it stands,
 `yoyo status` names it on the attention line as the harness's move.
 
 A pass counts as successful when it took a turn and the role gave an account
-of it. The operator's pause is never a stall, and neither is a product whose
+of it. The operator's pause is never a stall, nor is the move of the state to
+the new home, and neither is a product whose
 recurring tasks are switched off over an empty queue: with no pass attempted
 there is nothing failing to report. The harness's own passes, the maintenance
 pass and the build cache trim, wake no role and are not counted as attempts.

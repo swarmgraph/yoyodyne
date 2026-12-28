@@ -151,7 +151,12 @@ type Check struct {
 	ForgeChecks    []string
 	ForgeWaitLimit time.Duration
 	Forge          Forge
+	// Moving, where wired, is read before a run or a reading of the forge
+	// starts: while the state is being moved to the new home, or whether it is
+	// cannot be read, neither starts and both stay due until the move has ended.
+	Moving runstate.MovingReader
 
+	held    runstate.MovingHold
 	nextDue time.Time
 	running *underway
 	// forgeNextDue and forgeRunning are the forge reading's own schedule and
@@ -228,6 +233,9 @@ func (c *Check) Look(ctx context.Context, now time.Time) {
 		c.nextDue = c.dueFromRecord()
 	}
 	if !c.nextDue.IsZero() && now.Before(c.nextDue) {
+		return
+	}
+	if c.held.Holds(c.Moving, "a run of the checks on main was", c.log) {
 		return
 	}
 	c.nextDue = now.Add(c.every())

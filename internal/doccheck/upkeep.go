@@ -60,6 +60,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/budget"
 	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
 	"github.com/mason-bryant/yoyodyne/internal/maystart"
+	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
 const (
@@ -1290,8 +1291,13 @@ type PassWatch struct {
 	Pass func() (UpkeepPass, error)
 	// Record is read for when the pass last settled a document.
 	Record *Record
+	// Moving, where wired, is read before a pass starts: while the state is
+	// being moved to the new home, or whether it is cannot be read, no pass
+	// starts, and the one due stays due until the move has ended.
+	Moving runstate.MovingReader
 	Log    func(format string, args ...any)
 
+	held    runstate.MovingHold
 	mu      sync.Mutex
 	last    time.Time
 	read    bool
@@ -1331,6 +1337,9 @@ func (w *PassWatch) Look(ctx context.Context, now time.Time) {
 			return
 		}
 	} else if !w.last.IsZero() && now.Sub(w.last) < every {
+		return
+	}
+	if w.held.Holds(w.Moving, "the pass was", w.log) {
 		return
 	}
 	w.retryAt = time.Time{}

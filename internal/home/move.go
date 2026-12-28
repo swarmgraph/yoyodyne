@@ -32,10 +32,13 @@ import (
 const MoveRecordName = "home-move.json"
 
 // MovingFileName is the supervisor's notice, at the top of the home the state
-// is leaving, that it has stopped starting new work so the state can move. The
-// steps of the move never write it; undoing a move removes it, so work starts
-// again on the earlier home.
+// is leaving, that it has stopped starting new work so the state can move.
+// Neither the steps of the move nor undoing them write or remove it: run
+// state's MovingStore is its one writer, and it keeps the attempts that gave up.
 const MovingFileName = "moving.json"
+
+// MovingLockFileName is the lock that writer holds, beside it.
+const MovingLockFileName = "moving.lock"
 
 // MoveLeaseName is the lease whoever carries the steps out holds for as long as
 // it does, beside the record, so two movers never carry them out at once.
@@ -224,7 +227,7 @@ type MoveOutcome struct {
 	// Finished is every step done and the record removed.
 	Finished bool `json:"finished"`
 	// Undone is a step that failed once past its last try, and every step done
-	// before it taken back, with the record and moving.json removed.
+	// before it taken back, with the record removed.
 	Undone bool `json:"undone,omitempty"`
 	// UndoFailed is the undoing failing too, which leaves the record in place.
 	UndoFailed bool   `json:"undo_failed,omitempty"`
@@ -471,8 +474,9 @@ func sleep(ctx context.Context, wait time.Duration) error {
 }
 
 // undoMove takes back every step that made anything, the latest first, and then
-// removes the record, the lease, moving.json, and the directories the move made
-// that are empty again. It removes no file that was there before the move.
+// removes the record, the lease, and the directories the move made that are
+// empty again. It removes no file that was there before the move, moving.json
+// among them.
 func undoMove(record *MoveRecord, options CarryOutOptions, save func() error, migration *Migration) MoveOutcome {
 	record.Undoing = true
 	outcome := MoveOutcome{}
@@ -541,11 +545,6 @@ func undoMove(record *MoveRecord, options CarryOutOptions, save func() error, mi
 		return fail(err)
 	}
 	removeEmptyBelow(toRoot, ProjectsDirectoryName)
-	if fromRoot, err := repowrite.NewRoot(record.From); err == nil {
-		if _, err := fromRoot.RemoveFile(MovingFileName); err != nil {
-			return fail(err)
-		}
-	}
 	if _, err := toRoot.RemoveFile(MoveRecordName); err != nil {
 		return fail(err)
 	}
