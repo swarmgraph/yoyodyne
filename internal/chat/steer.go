@@ -270,6 +270,9 @@ func (s *Session) dispatch(ctx context.Context, line string, out io.Writer) (boo
 	// message refuses and what the conversation carries out are decisions about
 	// the same command rather than about two readings of one line.
 	name, argument := splitCommand(line)
+	if err := s.commandMovingRefusal(name); err != nil {
+		return false, err
+	}
 	switch name {
 	case "/exit", "/quit":
 		return true, nil

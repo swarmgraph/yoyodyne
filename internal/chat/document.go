@@ -1160,6 +1160,9 @@ func (s *Session) decideWrites(ctx context.Context, writes []PendingWrite, scree
 	// that puts it above the composing region, and anywhere else it is the stream
 	// it always was.
 	var out io.Writer = screen
+	if s.leaveForTheMove(out) {
+		return nil
+	}
 	role := RoleTitle(s.state.Role)
 	publishing := false
 	// An approved document's reviewed run starts as soon as the asking stops
@@ -1190,6 +1193,11 @@ func (s *Session) decideWrites(ctx context.Context, writes []PendingWrite, scree
 		}
 		if err != nil {
 			return fmt.Errorf("read document decision: %w", err)
+		}
+		// The move may have begun while the prompt waited for its answer. A
+		// document approved before it is published after it (putWaiting).
+		if s.leaveForTheMove(out) {
+			return nil
 		}
 		answer := readOneAnswer(line)
 		switch answer.kind {

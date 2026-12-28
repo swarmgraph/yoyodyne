@@ -266,9 +266,10 @@ func converse(ctx context.Context, role domain.AgentRole, request conversationRe
 func converseWith(ctx context.Context, prepared preparedChat, request conversationRequest, stdin io.Reader, stdout, stderr io.Writer) int {
 	role := prepared.identity.Role
 	// While the state is being moved to the new home, a message sent from the
-	// command line is refused with one line, before any conversation is held;
-	// a command the harness carries out itself is still taken.
-	if request.message != "" && !chat.IsCommand(request.message) {
+	// command line is refused with one line, before any conversation is held.
+	// A command goes on to the conversation, which refuses the ones that start
+	// work or record something; on a side thread it is a message like any other.
+	if request.message != "" && (request.sideThread != "" || !chat.IsCommand(request.message)) {
 		if refused := chat.MovingRefusal(prepared.parts.moving); refused != "" {
 			fmt.Fprintln(stderr, refused)
 			return 1
@@ -352,9 +353,13 @@ func converseWith(ctx context.Context, prepared preparedChat, request conversati
 // written here: a slash means the same thing in a single message as it does at
 // the prompt.
 func runChatMessage(ctx context.Context, session *chat.Session, role domain.AgentRole, message string, jsonOutput bool, stdout, stderr io.Writer) int {
-	if err := session.PublishDocuments(ctx); err != nil {
-		fmt.Fprintln(stderr, err)
-		return 1
+	// A command that only reads is still answered while the state is being
+	// moved, and publishing records, so the documents wait until after it.
+	if !session.StateMoving() {
+		if err := session.PublishDocuments(ctx); err != nil {
+			fmt.Fprintln(stderr, err)
+			return 1
+		}
 	}
 	// Without this the command would be said to the agent, which has no way to
 	// carry one out and every reason to be confused by one — and the operator
@@ -1055,7 +1060,8 @@ func (p preparedChat) open(ctx context.Context, hold *runstate.ConversationHold,
 		// the work steered from it.
 		Holds: parts.holds,
 		// While the state is being moved to the new home, a message typed at the
-		// console is refused with one line and the console stays open.
+		// console, and a command that starts work or records something, is
+		// refused with one line and the console stays open.
 		Moving: parts.moving,
 		// Where a provider refusing this conversation for want of capacity is
 		// written down. It is the same log every other process outside a run

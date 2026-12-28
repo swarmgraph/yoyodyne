@@ -7,7 +7,7 @@ package cli
 // The refusal is made once, before the command runs, from the table below of
 // the commands that write state: a command that only reads goes on reading what
 // the state holds. `yoyo chat` is not in the table, because a conversation
-// refuses a typed message itself and still takes a command (chat.MovingRefusal);
+// refuses a typed message, and a command that writes, itself (chat/moving.go);
 // nor are the commands that start, stop, or move the product's own parts —
 // start, stop, update and home — nor setup, init and the services, because the
 // supervisor and `yoyo home migrate` are what carry out the move.
@@ -54,7 +54,7 @@ var writingCommands = map[string][]string{
 	"amendment":    {"approve", "decline"},
 	"artifact":     {"approve", "identify"},
 	"invariant":    {"create", "amend", "retire"},
-	"goals":        {"witness", "reattribute"},
+	"goals":        {"witness", "reattribute", "origins"},
 	"intake":       {"answer"},
 	"agent":        {"pass"},
 	"role":         {"activate"},
@@ -67,7 +67,7 @@ var writingCommands = map[string][]string{
 	"project":      {"bind", "rename"},
 	"pull-request": {"track", "untrack"},
 	"tracker":      {"unassign"},
-	"document":     {"update"},
+	"document":     {"check", "update"},
 }
 
 // writingFlags is the commands that write state only when given a flag, with
