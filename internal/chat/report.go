@@ -902,11 +902,11 @@ const workItemTitlesTimeout = beads.DefaultTimeout
 // for the references of text being recorded. It is nil where this conversation
 // has no tracker, and the unreadable reading where the tracker could not be
 // listed in time, so every item is still shown marked rather than bare.
-func (s *Session) workItemTitles() *readmodel.WorkItemTitles {
+func (s *Session) workItemTitles(ctx context.Context) *readmodel.WorkItemTitles {
 	if s.options.Tracker == nil {
 		return nil
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), workItemTitlesTimeout)
+	ctx, cancel := context.WithTimeout(ctx, workItemTitlesTimeout)
 	defer cancel()
 	items, err := s.options.Tracker.List(ctx, "")
 	if err != nil {
@@ -924,7 +924,7 @@ func (s *Session) referencesFinder() func(text string) []workref.Reference {
 	if s.options.Tracker == nil {
 		return nil
 	}
-	titles := s.workItemTitles()
+	titles := s.workItemTitles(s.turnContext())
 	if !titles.Readable() {
 		return nil
 	}

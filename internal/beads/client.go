@@ -657,6 +657,11 @@ type Client struct {
 	// tests whose stand-in store has to be asked by many callers at once; the
 	// harness never sets it.
 	UnorderedCalls bool
+	// RefreshesPages says this client's readings only refresh a page or a status
+	// picture, so a reading for a person's turn goes ahead of them in the line,
+	// for a time (turnkind.go). A context that says what a call is for decides
+	// instead.
+	RefreshesPages bool
 	// unshared makes this client read the open and ready listings afresh rather
 	// than from the ones this process shares (sharedlistings.go). It is set on the
 	// client a write reads through (live).
@@ -2388,7 +2393,7 @@ func (c Client) runWithInput(ctx context.Context, limit time.Duration, input io.
 		binary = "bd"
 	}
 	asked := waitingSince(ctx)
-	environment, leave, err := c.enterStore(ctx)
+	environment, leave, err := c.enterStore(ctx, c.kindOf(ctx, args[0]))
 	if err != nil {
 		if errors.Is(err, ErrUnanswered) {
 			c.logUnmade(ctx, args, asked)

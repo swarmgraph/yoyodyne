@@ -233,7 +233,7 @@ func (b serverBusy) Is(target error) bool { return target == ErrUnanswered }
 // turn, and the way it reaches the store, as the environment bd is run with. It
 // waits out a server that cannot be told running or stopped, as the comment at
 // the top of this file says.
-func (c Client) enterStore(ctx context.Context) (environment []string, leave func(), err error) {
+func (c Client) enterStore(ctx context.Context, kind turnKind) (environment []string, leave func(), err error) {
 	waiting, cancel := context.WithTimeout(ctx, c.timeout())
 	defer cancel()
 	for {
@@ -241,7 +241,7 @@ func (c Client) enterStore(ctx context.Context) (environment []string, leave fun
 		if err != nil {
 			return nil, nil, err
 		}
-		endTurn, err := c.takeTurn(ctx)
+		endTurn, err := c.takeTurn(ctx, kind)
 		if err != nil {
 			unlockStore()
 			return nil, nil, err

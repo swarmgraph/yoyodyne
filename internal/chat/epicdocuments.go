@@ -217,7 +217,7 @@ func (s *Session) renderEpicModeLine() string {
 	if len(artifact.Owned(s.state.Role)) == 0 || s.options.EpicDocuments == nil {
 		return ""
 	}
-	scope, err := s.options.EpicDocuments.DocumentScope(context.Background(), s.state.Role, false)
+	scope, err := s.options.EpicDocuments.DocumentScope(s.turnContext(), s.state.Role, false)
 	if err != nil {
 		return "Whether epic mode is on could not be read this turn, so a document you write is checked against the open epics only before its run starts: " + singleLine(err.Error(), maxTrackerFailureBytes) + "\n\n"
 	}

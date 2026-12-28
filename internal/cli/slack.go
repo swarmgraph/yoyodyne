@@ -438,8 +438,8 @@ func buildSlackSink(configPath string, poll, heartbeat time.Duration, version st
 	}
 	// One tracker for the two questions the sink asks it, neither of which is on
 	// the path of anything: how much work is ready, and what an item nothing named
-	// is called.
-	tracker := beads.Client{Runner: execution.OSProcessRunner{}, Dir: repository}
+	// is called. A person's turn goes ahead of both.
+	tracker := beads.Client{Runner: execution.OSProcessRunner{}, Dir: repository, RefreshesPages: true}
 	// The four lines, from the same derivation `yoyo status` prints them from,
 	// assembled once and read by both halves of the sink: the heartbeat says them
 	// while the line is stopped, and the inbound half says them to whoever asks
@@ -839,6 +839,8 @@ func refuseCommand(said string) (slack.Answer, bool) {
 // Where the two clients differ is the command, and that is settled before this
 // is reached — by refuseCommand, before a conversation is opened at all.
 func sayToConversation(ctx context.Context, session *chat.Session, said string, log func(format string, args ...any)) (slack.Answer, error) {
+	// Somebody waits in the channel for what is read for this message.
+	ctx = beads.ForPersonsTurn(ctx)
 	evidence := session.Evidence()
 	answer := slack.Answer{ConversationID: evidence.ConversationID, Turns: evidence.Turns}
 	if decided, settled, err := session.Decide(ctx, said); settled {
@@ -851,14 +853,18 @@ func sayToConversation(ctx context.Context, session *chat.Session, said string, 
 		answer.Turns = session.Evidence().Turns
 		return answer, err
 	}
+	// Whoever wrote in the channel is a person, so the message is one of the
+	// operator's messages and is recorded as one, before anything slow is read
+	// for its turn.
+	session.FromPerson("Slack")
+	if err := session.RecordMessage(said); err != nil {
+		return answer, err
+	}
 	// How old the conversation's picture of the product is. It is said in the log
 	// rather than in the channel: it is a caveat on the answer for whoever is
 	// watching this process, and a thread carrying one every time would bury the
 	// answer somebody asked for.
 	log("%s", session.Freshness(ctx))
-	// Whoever wrote in the channel is a person, so the message is one of the
-	// operator's messages and is recorded as one.
-	session.FromPerson("Slack")
 	reply, err := session.Send(ctx, said)
 	// And what the harness did about that age, where it did anything: a re-read
 	// it made unasked goes to the same log the caveat did. A reply whose picture

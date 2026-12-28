@@ -44,7 +44,8 @@ message from the command line, and every recurring role pass
    `retakeHold`, `Resumed`, `TurnCostUSD`, `Evidence`, `requestedModel`,
    `servedByAlternate`.
 7. **`Send`** — one message, start to finish (see below). `send` and its
-   steps: `openMessage`, `resetMessageAccounts`, `statePictureAge`,
+   steps: `openMessage` (records a person's message first, through
+   `recordAhead` in `messagerecord.go`), `resetMessageAccounts`, `statePictureAge`,
    `messageRounds` (what a message keeps across rounds) and `messageSpent`,
    `nextRound`, `settleTurn`, `closeMessage`; then one round's steps,
    `replyRound`, `carryOutRound`, `judgeReply`, `judgeTrackerBlock`,
@@ -61,7 +62,7 @@ message from the command line, and every recurring role pass
    `rebuildAfterWait`, `keepFailureOutput`, `settleInvocation`,
    `recordServedTurn`, `settleDelivered`. `recordOperatorMessage` (marks a
    message typed at the console prompt), `typedMessages` (reads those back
-   from the event log for up to recall at the prompt).
+   from the event log for up to recall at the prompt), `messagePayload`.
 9. **Splitting a reply.** `parsedReply`, `splitReply`, `collectReply`,
    `appendProblem`, `appendProse`, `carryResults`.
 10. **Proposals and concerns.** `Proposals`, `Concerns`, `Answer`,
@@ -108,8 +109,9 @@ message from the command line, and every recurring role pass
 ## Questions developer runs keep asking
 
 ### Where is the turn loop?
-`Session.Send`, whose body is `send`. It validates the message
-(`openMessage`), measures the picture
+`Session.Send`, whose body is `send`. It validates the message, records a
+person's at once unless the caller already has with `RecordMessage`, and offers
+waiting documents (`openMessage`), measures the picture
 (`measurePicture`, `freshness.go`, which also gathers the picture a first turn
 or a recurring turn's fresh session carries, through `openingBriefing`, and
 re-reads rather than hands a recurring turn's fresh session a re-read an
@@ -172,8 +174,8 @@ and on `Reply.Stopped`.
 (`hold.go`), which reads the operator's
 pause and asks `budget.Permission.Attempt`; `assembleTurnPrompt` builds the
 system prompt with `SystemPrompt` + `WithRemit` (`role.go`) and the user
-prompt with `renderMemories`; `recordTurnOpening` records the operator's
-message and asks `compactionWithSave`, which checks `compactionDue` and, if
+prompt with `renderMemories`; `recordTurnOpening` records the
+message where nothing recorded it ahead of the turn, and asks `compactionWithSave`, which checks `compactionDue` and, if
 due and the role keeps memory, runs `saveBeforeCompaction` and builds the
 prompt again after it; `takeTurn` then runs `compact` (`compact.go`) where
 one is due and records
@@ -222,7 +224,7 @@ in `internal/cli/recurring.go`). If another process holds it,
 `runstate.ErrConversationHeld` comes back, and `Trigger.run` in
 `internal/orchestrator/recurring.go` records a miss
 (`runstate.MissConversationHeld`) instead of a failure. A recurring pass is
-marked with `ForPass` (`lanereport.go`); `openMessage` uses `s.pass` to
+marked with `ForPass` (`lanereport.go`); `readMessage` uses `s.pass` to
 pick the message size limit.
 
 ### How does a pass that forgot its closing report get asked again?
@@ -438,6 +440,7 @@ every role is told about both is `surveyClause`, carried in `itemReadClause`.
 | `sendinghold.go` | a hold on sending one document, lifted when its named work item closes, and its links checked against the target branch then; the notes a document leaves on the items it answers |
 | `compact.go`, `memory.go` | session compaction and the role's own memory |
 | `passcontext.go` | what a recurring turn starts from: a provider session of its own, the product intent with other documents left out, the briefing's unchanging opening sent after the instructions so the provider's cache serves it, and its second part marked as a cached block of the message, bounded to a third of the window, the previous turn's account carried forward, the conversation's session set aside and put back (`EndPass`), and compactions the provider reports |
+| `messagerecord.go` | recording a person's message ahead of its turn, saying why it was not answered, and one tried again |
 | `usagelimit.go`, `providerwait.go`, `provideroutage.go`, `hold.go` | provider refusals, waits that put the conversation down, the operator hold |
 | `moving.go` | a message typed at the console, or sent with `yoyo chat --message`, refused with one line while the state is being moved to the new home (`MovingRefusal`, read through `Options.Moving`); a command refused in `dispatch` unless `carriedOutWhileMoving` names it as one that records nothing; waiting questions, proposals and documents left waiting (`leaveForTheMove`) and put once the move has ended (`putWaiting` in `chat.go`) |
 | `readingguard.go` | a turn the adapter did not start because the guard in front of its reads was not in force: the product's one hold and one report, `ErrReadingGuardOff`, and lifting the hold when a turn reading its checkout is served |

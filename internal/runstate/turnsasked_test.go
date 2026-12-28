@@ -151,7 +151,7 @@ func askTurns(t *testing.T, kept *keptReadings, log *turnsLog, saved string) int
 func turnsReadingOf(kept *keptReadings, path string) *keptEventReading {
 	kept.mu.Lock()
 	defer kept.mu.Unlock()
-	return kept.readings[path+"\x00turns asked: test page"]
+	return kept.readings[path+"\x00turns asked 2: test page"]
 }
 
 // A reading of turns asked for again reads only what was appended since, with
@@ -320,6 +320,11 @@ func TestAReadingOfTurnsKeepsEveryTurnOfAnAnswerAndMarksWhereItEnds(t *testing.T
 	log.add(execution.EventOperatorMessage, "a pass's own message")
 	log.add(execution.EventAgentMessage, "not the page's")
 	log.add(execution.EventRunCompleted, "")
+	// The page's message tried again: the answer after it is the page's.
+	log.add(execution.EventMessageTriedAgain, "PAGE question")
+	log.add(execution.EventAgentMessage, "answered at last")
+	log.add(execution.EventRunCompleted, "")
+	log.add(execution.EventOperatorMessage, "another pass's")
 	askTurns(t, kept, log, "")
 	events, _, err := kept.turnsAsked(log.path, "", log.id, "test page", fromTestPage)
 	if err != nil {
@@ -333,6 +338,7 @@ func TestAReadingOfTurnsKeepsEveryTurnOfAnAnswerAndMarksWhereItEnds(t *testing.T
 		`operator.message {"text":"PAGE question"}`, `agent.message {"text":"first part"}`, "run.completed ",
 		`agent.message {"text":"second part"}`, "run.completed ", `agent.message {"text":"third part"}`, "run.completed ",
 		"operator.message ",
+		`operator.message {"text":"PAGE question"}`, `agent.message {"text":"answered at last"}`, "run.completed ", "operator.message ",
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("the reading keeps\n%q\nwant\n%q", got, want)

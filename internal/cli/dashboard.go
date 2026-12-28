@@ -583,6 +583,7 @@ func (r dashboardReader) ready() error {
 // line, exactly as the terminal says it; what refuses the whole answer is the
 // state being unreadable at all.
 func (r dashboardReader) Standing(ctx context.Context) (readmodel.Standing, error) {
+	ctx = beads.ForPageRefresh(ctx)
 	if err := r.ready(); err != nil {
 		return readmodel.Standing{}, err
 	}
@@ -612,6 +613,7 @@ var (
 // opened: the page never reads the tracker, and this is the projection it reads
 // instead.
 func (r dashboardReader) WorkItem(ctx context.Context, id string) (readmodel.WorkItem, error) {
+	ctx = beads.ForPageRefresh(ctx)
 	if err := r.ready(); err != nil {
 		return readmodel.WorkItem{}, err
 	}
@@ -639,6 +641,7 @@ func (r dashboardReader) ProgramManagerReport(ctx context.Context, agent string)
 // queue derivation the standing's not-startable line is worded from, so the page
 // and `yoyo status` cannot disagree about whether an item is ready.
 func (r dashboardReader) Backlog(ctx context.Context) (readmodel.Backlog, error) {
+	ctx = beads.ForPageRefresh(ctx)
 	if err := r.ready(); err != nil {
 		return readmodel.Backlog{}, err
 	}
@@ -723,6 +726,7 @@ func (r dashboardReader) DocumentLandings(ctx context.Context, commit, path stri
 // a role's pass is handed (orchestrator.AllDocumentOverlaps). The tracker is
 // listed only where a change waits.
 func (r dashboardReader) WaitingOverlaps(ctx context.Context, document string) (readmodel.WaitingOverlaps, error) {
+	ctx = beads.ForPageRefresh(ctx)
 	resolved, err := loadConfiguration(r.configPath)
 	if err != nil {
 		return readmodel.WaitingOverlaps{}, err
@@ -819,6 +823,7 @@ func workItemSources(configPath string) (readmodel.WorkItemSources, error) {
 // classifies each run by runstate.State.Outcome, the word `yoyo status` prints
 // for it. So a figure on the page is a figure the terminal prints.
 func (r dashboardReader) Throughput(ctx context.Context) (readmodel.Throughput, error) {
+	ctx = beads.ForPageRefresh(ctx)
 	if err := r.ready(); err != nil {
 		return readmodel.Throughput{}, err
 	}
@@ -861,6 +866,7 @@ func (r dashboardReader) Spend(ctx context.Context) (readmodel.Spend, error) {
 // stores (accomplishmentSources), so the page and the terminal cannot disagree
 // about what a pass led to.
 func (r dashboardReader) Accomplishment(ctx context.Context) (readmodel.Accomplishment, error) {
+	ctx = beads.ForPageRefresh(ctx)
 	if err := r.ready(); err != nil {
 		return readmodel.Accomplishment{}, err
 	}
@@ -876,6 +882,7 @@ func (r dashboardReader) Accomplishment(ctx context.Context) (readmodel.Accompli
 // throughput counts a landing, and the hand steps per change by
 // readmodel.CountInterventions, the count `yoyo intervention` prints.
 func (r dashboardReader) Delivery(ctx context.Context) (readmodel.Delivery, error) {
+	ctx = beads.ForPageRefresh(ctx)
 	if err := r.ready(); err != nil {
 		return readmodel.Delivery{}, err
 	}
