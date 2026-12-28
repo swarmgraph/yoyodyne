@@ -10,15 +10,6 @@ covers:
     - internal/readmodel/delivery.go
     - internal/readmodel/backlogitems.go
     - internal/runstate/trackerlisting.go
-    - internal/dashboard/chartlib.go
-    - internal/dashboard/assets/backlog.js
-    - internal/dashboard/assets/backlog-count.js
-    - internal/dashboard/assets/delivery.js
-    - internal/dashboard/assets/delivery-figures.js
-    - internal/dashboard/assets/documents.js
-    - internal/dashboard/assets/document.js
-    - internal/readmodel/designdocuments.go
-    - internal/readmodel/documenttree.go
     - internal/cli/dashboardchild.go
     - internal/cli/dashboardaccess.go
     - internal/dashboard/readiness.go
@@ -28,22 +19,22 @@ covers:
     - internal/runstate/configreaders.go
     - internal/runstate/tolerantread.go
     - internal/runstate/refusedrecord.go
-checked_at: 66ecdf5b2c7f32c54701e557ecc3badde316deac
+checked_at: ecb76cf153de8cd3f082501d0088eedd8cc8e7f0
 built: built
 parent: dashboard
 status: active
-revision: 5
+revision: 6
 changed:
     action: amended
     by: architect
-    at: 2026-12-27T23:57:58.996008Z
-    reason: 'yoyodyne-kdknb: the section repeated what its child guide now says in its own section on the Design Documents page; it is replaced by a line linking down to that section, as the backlog and delivery sections were.'
+    at: 2026-12-28T00:47:17.454196Z
+    reason: 'yoyodyne-kdknb: the backlog, delivery and Design Documents pages are now described in the child guide, which covers their code. This takes the nine files only that guide describes off this guide''s list. It keeps internal/readmodel/delivery.go and internal/readmodel/backlogitems.go, because this guide still describes every field of the delivery and backlog answers those files make, and the delivery section now points to that description. Checked against main ecb76cf1.'
 approved:
     policy: approvals.designs
-    revision: 5
+    revision: 6
     by: harness
-    at: 2026-12-27T23:57:58.996008Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7409, for document-7409.1 under the automatic approval policy
+    at: 2026-12-28T00:47:17.454196Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7423, for document-7423.1 under the automatic approval policy
 ---
 # Running the dashboard: starting it, its token, and what it serves
 
@@ -364,7 +355,7 @@ The backlog page, the delivery page and the Design Documents page each have thei
 
 ### The delivery page
 
-The delivery page, at `/delivery`, charts how often and how safely changes merge, read from `/api/delivery`. What it shows, its time scales, and how it marks a figure it could not read are in [the delivery page](dashboard-backlog-delivery-and-document-pages.md#the-delivery-page), in the guide to the dashboard's backlog, delivery and Design Documents pages.
+The delivery page, at `/delivery`, charts how often and how safely changes merge, read from `/api/delivery`, whose fields are described [above](#watching-from-a-browser-the-dashboard). What the page shows, its time scales, and how it marks a figure it could not read are in [the delivery page](dashboard-backlog-delivery-and-document-pages.md#the-delivery-page), in the guide to the dashboard's backlog, delivery and Design Documents pages.
 
 ### The Design Documents page
 
