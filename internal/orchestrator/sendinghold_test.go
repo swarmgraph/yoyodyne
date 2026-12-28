@@ -220,7 +220,7 @@ func TestAPassRecordsHeldItemsApartFromRuledOnes(t *testing.T) {
 		t.Errorf("consideration = %+v, want the item read as held for sending", considered)
 	}
 	// The account's held list is what a role is told to use.
-	if !strings.Contains(sweep.LeftContract(), `"held":["beads-id"]`) {
+	if !strings.Contains(sweep.LeftContract(false), `"held":["beads-id"]`) {
 		t.Error("the pass is not told how to list held items")
 	}
 }

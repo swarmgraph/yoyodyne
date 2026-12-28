@@ -98,6 +98,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
+	"github.com/mason-bryant/yoyodyne/internal/finishedwork"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 	"github.com/mason-bryant/yoyodyne/internal/report"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
@@ -671,6 +672,13 @@ type Trigger struct {
 	// past seven days is one her account must act on or explain. Optional: a
 	// trigger wired without it hands her none of it. See overdue.go.
 	WaitingWork RecurringWaitingWork
+	// FinishedWork is where a pass's word that its role finished an item
+	// carried in its own conversation is recorded, and where every such item
+	// still waiting to be closed is read for the first turn of every pass of a
+	// recurring task of the Lead Product Manager's. Optional: a trigger wired
+	// without it records nothing finished and hands her no such heading. See
+	// finishedwork.go.
+	FinishedWork RecurringFinishedWork
 	// Unpublished and OpenWork are the documents written and not yet published
 	// and the tracker's items, from which every pass of the architect's and of the
 	// Lead Product Manager's is handed the overlaps nobody has answered. Optional:
@@ -1515,6 +1523,17 @@ func (t Trigger) run(ctx context.Context, f firing) Fired {
 		}
 		message = section + "\n" + message
 	}
+	// The work other roles finished in their own conversations, waiting for her
+	// to close or send back, under a heading of its own.
+	if wide && t.FinishedWork != nil && task.Role == domain.RoleProductManager && f.agent == "" {
+		section, problem := t.finishedWorkSection(ctx)
+		if problem != "" {
+			problems = append(problems, problem)
+		}
+		if section != "" {
+			message = section + "\n" + message
+		}
+	}
 	// The unpublished documents that overlap an open item, for the architect and
 	// the Lead Product Manager, in the first turn's message for the same reason.
 	if wide && documentOverlapRoles(task.Role, f.agent) {
@@ -1541,7 +1560,7 @@ func (t Trigger) run(ctx context.Context, f firing) Fired {
 	var actedOn []string
 	if !wide && len(f.namedFirst) > 0 {
 		delivered, deliveredRead = boundedDelivery(f.namedFirst), true
-		message += "\n\n" + sweep.LeftContract()
+		message += "\n\n" + sweep.LeftContract(finishedwork.MayRecord(task.Role))
 	}
 	var heldForSending map[string]string
 	// The open child items of each item the latest reading listed, which says
@@ -1553,6 +1572,8 @@ func (t Trigger) run(ctx context.Context, f firing) Fired {
 	// whether this one is told to decide it or ask (repeatleave.go). A pass sent
 	// back to do that is given one turn past the task's bound where it needs it.
 	var streak *leaveStreak
+	// The items this pass has recorded finished so far (finishedwork.go).
+	var finishes passFinishes
 	// The items whose ruling stands are left out of every turn's reading of the
 	// waiting work (standingrulings.go).
 	keepsRulings := wide && t.ConversationWork != nil && f.agent == "" && KeepsStandingRulings(task.Role)
@@ -1619,10 +1640,10 @@ func (t Trigger) run(ctx context.Context, f firing) Fired {
 				delivered = boundedDelivery(work.Items)
 				recorded.RulingsStanding = boundedRulingIDs(work.Standing)
 				if len(delivered) > 0 {
-					message += "\n\n" + sweep.LeftContract()
+					message += "\n\n" + sweep.LeftContract(finishedwork.MayRecord(task.Role))
 				}
 				streak = streakFor(earlier, delivered)
-				if said := streak.message(); said != "" {
+				if said := streak.message(task.Role); said != "" {
 					message += "\n\n" + said
 				}
 				if said := droppedWaitsSaid(earlier); said != "" {
@@ -1844,7 +1865,7 @@ func (t Trigger) run(ctx context.Context, f firing) Fired {
 				problems = append(problems, problem)
 			}
 			if len(standing) == 0 {
-				if back := streak.sendBack(actedOn, heldForSending, merged); back != "" {
+				if back := t.sendBackLeft(ctx, pass, task.Role, streak, &finishes, actedOn, heldForSending, merged); back != "" {
 					limit = max(limit, turn+2)
 					problems = append(problems, sentBackProblem(name, turn+1, streak.item))
 					message = back
@@ -1876,7 +1897,7 @@ func (t Trigger) run(ctx context.Context, f firing) Fired {
 			continue
 		}
 		if turn+1 >= limit {
-			if back := streak.sendBack(actedOn, heldForSending, merged); back != "" {
+			if back := t.sendBackLeft(ctx, pass, task.Role, streak, &finishes, actedOn, heldForSending, merged); back != "" {
 				limit++
 				problems = append(problems, sentBackProblem(name, turn+1, streak.item))
 				message = back
@@ -1980,6 +2001,9 @@ func (t Trigger) run(ctx context.Context, f firing) Fired {
 	// first in its order where it did not take that one.
 	recorded.Delivered = judgeDelivered(delivered, actedOn, heldForSending, merged)
 	recorded.Delivered = keepWaitsOnChildren(recorded.Delivered, merged, pass, openChildren, toldDropped)
+	var finishedProblems []string
+	recorded.Delivered, finishedProblems = t.recordFinished(ctx, pass, task.Role, merged, recorded.Delivered, &finishes)
+	problems = append(problems, finishedProblems...)
 	problems = append(problems, streak.record(&recorded, name))
 	problems = append(problems, overdue.record(name, actedOn, merged))
 	problems = append(problems, t.notePassedOver(ctx, pass, task.Role, &recorded, earlier))
@@ -2884,7 +2908,7 @@ func closingContract(f firing, handedWork bool) string {
 		sweep.Contract() + f.batch.contract(),
 	}
 	if handedWork {
-		lines = append(lines, "", sweep.LeftContract())
+		lines = append(lines, "", sweep.LeftContract(finishedwork.MayRecord(f.task.Role)))
 	}
 	if len(f.addressed.ids()) > 0 {
 		lines = append(lines, "", sweep.ReportsContract())

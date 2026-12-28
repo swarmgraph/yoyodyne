@@ -418,12 +418,18 @@ type Left struct {
 	// its own open child items, and empty otherwise. The harness keeps the word
 	// only for an item with an open child, and then lists the item apart from
 	// the work to take until its last open child closes
-	// (docs/designs/waiting-apart-in-a-pass.md).
+	// (docs/designs/waiting-apart-in-a-pass.md). It is LeftWaitsOnClose where
+	// the role says it finished the item and it waits only for the Lead Product
+	// Manager to close it, and the reason is then why it is finished
+	// (docs/designs/finished-conversation-work.md).
 	WaitsOn string `json:"waits_on,omitempty"`
 }
 
-// LeftWaitsOnChildren is the one value a "left" entry's waits_on may take.
-const LeftWaitsOnChildren = "children"
+// The values a "left" entry's waits_on may take.
+const (
+	LeftWaitsOnChildren = "children"
+	LeftWaitsOnClose    = "close"
+)
 
 // Validate reports every contract violation in the entry at once.
 func (l Left) Validate() error {
@@ -440,8 +446,8 @@ func (l Left) Validate() error {
 	case len(reason) > maxLeftBytes:
 		problems = append(problems, fmt.Errorf("reason is %d bytes, limit is %d", len(reason), maxLeftBytes))
 	}
-	if waits := strings.TrimSpace(l.WaitsOn); waits != "" && waits != LeftWaitsOnChildren {
-		problems = append(problems, fmt.Errorf("waits_on is %q, and the only value it takes is %q", waits, LeftWaitsOnChildren))
+	if waits := strings.TrimSpace(l.WaitsOn); waits != "" && waits != LeftWaitsOnChildren && waits != LeftWaitsOnClose {
+		problems = append(problems, fmt.Errorf("waits_on is %q, and the only values it takes are %q and %q", waits, LeftWaitsOnChildren, LeftWaitsOnClose))
 	}
 	if err := errors.Join(problems...); err != nil {
 		return fmt.Errorf("invalid left item: %w", err)
@@ -462,6 +468,26 @@ func (r Result) LeftReason(item string) (string, bool) {
 func (r Result) LeftWaitingOnChildren(item string) bool {
 	left, found := r.leftEntry(item)
 	return found && strings.TrimSpace(left.WaitsOn) == LeftWaitsOnChildren
+}
+
+// LeftFinished is every item the account's "left" entries say the role
+// finished and waits only for the Lead Product Manager to close, with the
+// reason each gives, in the order the entries name them, read as LeftReason
+// reads the reason.
+func (r Result) LeftFinished() []Left {
+	var finished []Left
+	seen := map[string]bool{}
+	for _, left := range r.Left {
+		item := strings.TrimSpace(left.Item)
+		if seen[item] {
+			continue
+		}
+		seen[item] = true
+		if latest, found := r.leftEntry(item); found && strings.TrimSpace(latest.WaitsOn) == LeftWaitsOnClose {
+			finished = append(finished, latest)
+		}
+	}
+	return finished
 }
 
 func (r Result) leftEntry(item string) (Left, bool) {
@@ -1126,26 +1152,42 @@ func AuditContract() string {
 // What the role says here is read for one thing. Where the item first in the
 // order it was handed is one it did not take, the harness writes a note on that
 // item naming the pass, and the reason given here is the reason that note says.
-func LeftContract() string {
-	return strings.Join([]string{
+//
+// mayFinish is whether the role may record its own conversation's work as
+// finished (finishedwork.MayRecord); a role that may not is not offered it.
+func LeftContract(mayFinish bool) string {
+	lines := []string{
 		`Your block also carries "left": one entry for each item of the work waiting in your conversation that this pass did not take, starting with the first item in the order you were handed, at most ` + maxLeftText + ` in one turn:`,
 		"",
 		`"left":[{"item":"beads-id","reason":"why you did not take it on this pass, in a sentence"}]`,
 		"",
 		`Where you leave an item because it waits only on its own open child items, such as a coordinating item whose pieces are still being built, add "waits_on":"children" to its entry. The harness keeps that only for an item with at least one open child item, and then lists the item apart from your work to take, naming its open children, until the last of them closes; it comes back to your work to take on the next pass after that. Items listed apart need no entry here.`,
 		"",
+	}
+	if mayFinish {
+		lines = append(lines,
+			`Where you finished an item carried in your own conversation and only the Lead Product Manager's closing it is left, add "waits_on":"close" to its entry and say in "reason" why it is finished. Only she closes work: the harness writes a note on the item and hands it to her next sweep to close or send back, and lists it apart from your work to take while it waits. It refuses an item not carried in your own conversation, a closed item, and one already recorded finished.`,
+			"",
+		)
+	}
+	return strings.Join(append(lines,
 		`The harness judges which items you took from the tracker actions you took on them and from this block. Where the first item in the order is not taken, the harness writes a note on that item naming this pass and the time, with your reason or, where you gave none, "no reason given". A person reads that note, so write the reason for them.`,
 		"",
 		`Where you finished an item's design or ruling and its document is held for sending, list the item under "held" rather than calling it ruled: "held":["beads-id"]. A hold delays only the sending, so an item whose design is unfinished is never held and never ruled; take it and finish the design. The harness checks each held item against the documents your conversation keeps held, naming the item in their "answers", and an item listed here with no such document is recorded as not taken.`,
-	}, "\n")
+	), "\n")
 }
 
 // SettleContract is what a pass is told about an item its role's passes have
 // left the given number of times in a row with nothing outside the role
 // holding it, beside the contract above. The reasons are what those passes
 // gave, oldest first. It is said plainly and once, at the head of the pass,
-// and again in SentBack where the pass leaves the item anyway.
-func SettleContract(item string, times int, reasons []string) string {
+// and again in SentBack where the pass leaves the item anyway. mayFinish is as
+// for LeftContract.
+func SettleContract(item string, times int, reasons []string, mayFinish bool) string {
+	choices, kept := "two", `say which in your block's "settled":`
+	if mayFinish {
+		choices, kept = "three", `say which in your block, the first two in "settled":`
+	}
 	lines := []string{
 		fmt.Sprintf("Your passes have left %s, first in your order, %d times in a row, and nothing outside your role holds it: it has no unfinished dependency, it is not parked, and the tracker records no wait on another item or person. The reasons they gave:", item, times),
 	}
@@ -1157,12 +1199,19 @@ func SettleContract(item string, times int, reasons []string) string {
 	}
 	lines = append(lines,
 		"",
-		"This pass does not leave it again. Do one of two things with it, and say which in your block's \"settled\":",
+		"This pass does not leave it again. Do one of "+choices+" things with it, and "+kept,
 		"",
 		`- decide it, writing down at least one assumption your decision makes — what you took to be true where an open point is not settled anywhere; a decision with no assumptions is refused: "settled":[{"item":"`+item+`","decision":"what you decided, in a sentence or two","assumptions":["what you took to be true, one per entry, at most `+maxAssumptionsText+`"]}]`,
 		`- or put one question to whoever can answer it, and nothing else: another role, asked the way you ask any role, or the operator only where the decision is a change of what the product is for or something only a person can do, in your block's "questions": "settled":[{"item":"`+item+`","question":"the one question","asked_of":"who you put it to"}]`,
+	)
+	if mayFinish {
+		lines = append(lines,
+			`- or, where the item is carried in your own conversation, you have finished it and only closing it is left, say so in "left", with why it is finished: "left":[{"item":"`+item+`","reason":"why it is finished","waits_on":"close"}]. The harness then hands it to the Lead Product Manager to close, and it does not count as left. If the harness cannot record it finished, it still counts as left.`,
+		)
+	}
+	lines = append(lines,
 		"",
-		"Do the decision's own work as you would any item's, in the tracker and the documents it needs. The harness writes on the item which of the two you did. A pass that ends having left it again is sent back once to decide or ask, with everything else it did kept; if it still leaves the item, that is written on the item and the development manager is told.",
+		"Do the decision's own work as you would any item's, in the tracker and the documents it needs. The harness writes on the item which of the "+choices+" you did. A pass that ends having left it again is sent back once to do one of them, with everything else it did kept; if it still leaves the item, that is written on the item and the development manager is told.",
 	)
 	return strings.Join(lines, "\n")
 }
@@ -1170,10 +1219,14 @@ func SettleContract(item string, times int, reasons []string) string {
 // SentBack is what a pass is told when it ended having left the item it was
 // told to settle. Everything else the pass did stands; this turn is for the one
 // item.
-func SentBack(item string, times int) string {
+func SentBack(item string, times int, mayFinish bool) string {
+	finished := ""
+	if mayFinish {
+		finished = ` Where you have finished it and only closing it is left, give your block again with it in "left" carrying "waits_on":"close" and why it is finished.`
+	}
 	return strings.Join([]string{
 		fmt.Sprintf("This pass is ending having left %s again, and it was told at its start not to: your passes have already left it %d times in a row with nothing outside your role holding it. Everything else this pass did stands and is recorded as you gave it.", item, times),
 		"",
-		fmt.Sprintf(`Decide %s now, writing down at least one assumption you made in "assumptions" (a decision with none is refused), or put one question about it to whoever can answer, and give your block again with that entry in "settled". Nothing else is asked of this turn. If you leave it again, that is written on the item, and the development manager is told at that role's next pass.`, item),
+		fmt.Sprintf(`Decide %s now, writing down at least one assumption you made in "assumptions" (a decision with none is refused), or put one question about it to whoever can answer, and give your block again with that entry in "settled".%s Nothing else is asked of this turn. If you leave it again, that is written on the item, and the development manager is told at that role's next pass.`, item, finished),
 	}, "\n")
 }

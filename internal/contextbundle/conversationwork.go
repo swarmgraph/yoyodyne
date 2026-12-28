@@ -77,8 +77,8 @@ func writeApart(rendered *strings.Builder, apart []WaitingApart) {
 	if len(apart) == 0 {
 		return
 	}
-	rendered.WriteString("\n### Waiting on their own child items or on the harness\n\n")
-	rendered.WriteString("These items are not in your work to take. Each waits only on its own open child items, as your role said on an earlier pass, or on the harness sending its finished document. They need no \"left\" entry and are not counted as left; each comes back to your work to take once what it waits on ends.\n\n")
+	rendered.WriteString("\n### Waiting on their own child items, the harness, or the Lead Product Manager\n\n")
+	rendered.WriteString("These items are not in your work to take. Each waits only on its own open child items, as your role said on an earlier pass, on the harness sending its finished document, or, where your role recorded it finished, on the Lead Product Manager closing it. They need no \"left\" entry and are not counted as left. One waiting on its child items or its document comes back to your work to take once that wait ends; one recorded finished comes back only if the Lead Product Manager sends it back.\n\n")
 	listed := ConversationWorkApartListed(apart)
 	for _, waiting := range listed {
 		fmt.Fprintf(rendered, "- %s (%s): %s\n", singleLine(waiting.Item.Title, maxWorkItemTitleBytes), waiting.Item.ID, singleLine(waiting.WaitsOn, maxWaitingApartBytes))
