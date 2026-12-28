@@ -185,9 +185,16 @@ type Joined struct {
 // RecordKey is the piece that joined (recordjson.Keyed).
 func (j Joined) RecordKey() string { return j.WorkItemID }
 
-// MaxJoined is how many pieces may join one naming. Nothing raises it. A piece the
-// operator took out still counts, and an item the operator added does not.
-const MaxJoined = 12
+// LeastMayJoin is how many pieces may join any naming, however few members it has.
+const LeastMayJoin = 12
+
+// MayJoin is how many pieces may join a naming: LeastMayJoin, or twice the members
+// the operator has in it now, whichever is larger. It is worked out from his record
+// at each reading, so only his own acts change it: a piece that joined is not a
+// member, and no setting raises it. A piece he took out still counts as joined, and
+// an item he added does not. Where it falls below what has joined, those pieces
+// stay. docs/decisions/how-many-pieces-may-join-an-epic.md states the rule.
+func MayJoin(epic epicscope.Epic) int { return max(LeastMayJoin, 2*len(epic.Members)) }
 
 // Piece is one made by an act that may let it join, and whether it did. Judgment
 // is the reservation of its latest judgment, and Outcome is nil until it is
@@ -217,9 +224,10 @@ type Piece struct {
 	// WithSource is that the latest judgment was given the text of what the piece
 	// came from beside the epic's description. A judgment made before that was not.
 	WithSource bool `json:"with_source,omitempty"`
-	// Reread is the question about scope the latest judgment answers, where it is
-	// the one judgment made once more, with that text, of a piece judged outside or
-	// cannot tell before that text was given and whose question had no handling.
+	// Reread is the question the latest judgment answers, where it is one made once
+	// more: with that text, of a piece judged outside or cannot tell before that
+	// text was given and whose question had no handling; or, once there was room, of
+	// a piece turned away for the limit alone that a question was filed about.
 	Reread *Reread `json:"reread,omitempty"`
 	// Finding is the report a finding the Lead Product Manager admitted naming this
 	// epic was admitted from (finding.go). Its question, where its first judgment
@@ -248,6 +256,12 @@ type Reread struct {
 // handling: it is judged once more with that text.
 func (p Piece) MayReread() bool {
 	return !p.WithSource && p.Reread == nil && p.Outcome != nil && p.Outcome.Answer.Asks() && p.Question != "" && p.Answered == nil
+}
+
+// turnedAwayBefore reports a piece an earlier judgment of which was not made
+// because the limit was reached.
+func (p Piece) turnedAwayBefore() bool {
+	return slices.ContainsFunc(p.Earlier, func(earlier EarlierJudgment) bool { return earlier.Outcome.Answer == AnswerLimit })
 }
 
 // ScopeAnswer is what the Lead Product Manager's handling of a question about
@@ -460,12 +474,44 @@ func (e Entry) piece(item string) int {
 	return slices.IndexFunc(e.Pieces, func(piece Piece) bool { return piece.WorkItemID == item })
 }
 
-// Full is why no further piece may join, and empty while one may.
-func (e Entry) Full() string {
-	if len(e.Joined) < MaxJoined {
+// Full is why no further piece may join the naming, and empty while one may.
+func (e Entry) Full(epic epicscope.Epic) string {
+	if len(e.Joined) < MayJoin(epic) {
 		return ""
 	}
-	return fmt.Sprintf("%d pieces have joined, which is the most that may", len(e.Joined))
+	return fmt.Sprintf("%d pieces have joined the epic without the operator, and %d is the most that may", len(e.Joined), MayJoin(epic))
+}
+
+// madeInside reports a piece whose record still names something it may join from:
+// an item in the epic, a correction owed, or the report a finding came from.
+func (e Entry) madeInside(items []string, piece Piece) bool {
+	return piece.Finding != "" || slices.Contains(items, piece.From) || e.correctsFrom(piece.WorkItemID, piece.From)
+}
+
+// HasRoomAgain reports a piece turned away for the limit alone that may be judged
+// now, because there is room in the open epic. One the operator kept out or put in,
+// and one made from something no longer in the epic, is not.
+func (v View) HasRoomAgain(epic epicscope.Epic, piece Piece) bool {
+	entry, _ := v.Entry(Of(epic))
+	return piece.Outcome != nil && piece.Outcome.Answer == AnswerLimit && entry.Full(epic) == "" && !entry.Has(piece.WorkItemID) &&
+		!epic.TakenOut(piece.WorkItemID) && len(v.Holders(piece.WorkItemID)) == 0 && entry.madeInside(v.Items(epic), piece)
+}
+
+// WhyNotJoined is why a piece did not join as things stand now. For one turned
+// away for the limit that is worked out again, because both numbers may have
+// changed since it was turned away.
+func (v View) WhyNotJoined(epic epicscope.Epic, piece Piece) string {
+	if piece.Outcome == nil || piece.Outcome.Answer != AnswerLimit {
+		return piece.WhyNotJoined()
+	}
+	entry, _ := v.Entry(Of(epic))
+	switch full := entry.Full(epic); {
+	case full != "":
+		return full
+	case !entry.madeInside(v.Items(epic), piece):
+		return piece.From + ", which it was made from, is no longer in the epic"
+	}
+	return "it was turned away for the limit alone, and there is room for it to be judged now"
 }
 
 // Reservation is the one kept under an identifier, where one is.
@@ -1444,7 +1490,10 @@ func (v View) AskedOperator(epic epicscope.Epic, item string) bool {
 	if !asked || entry.Has(item) {
 		return false
 	}
-	return entry.AsksOperator(piece) && piece.Question != "" || piece.Answered != nil && piece.Answered.Operator != ""
+	// While a piece turned away for the limit is judged again, its question is kept
+	// in Reread, and the operator may still answer it.
+	judging := piece.Admitted() && piece.Outcome == nil && piece.Reread != nil
+	return entry.AsksOperator(piece) && piece.Question != "" || judging || piece.Answered != nil && piece.Answered.Operator != ""
 }
 
 // Holders is every open epic the item is in, as a member or as a piece that
@@ -1462,7 +1511,9 @@ func (v View) Holders(item string) []epicscope.Epic {
 
 // AnsweredByRereading is, by report identifier, why each question about scope
 // that the one judgment made once more answered needs nothing more: the piece was
-// judged inside with the text of what it came from and joined. The Lead Product
+// judged inside with the text of what it came from and joined. That covers a piece
+// turned away for the limit and judged once there was room, and the question about
+// it as an outside item that could block a member. The Lead Product
 // Manager's pass is shown it beside the report, so she can record that nothing
 // more is needed (the design's "A piece split from a member", point 5). A question
 // whose judgment made once more was outside again is not one.
@@ -1470,11 +1521,21 @@ func (v View) AnsweredByRereading() map[string]string {
 	answered := map[string]string{}
 	for _, entry := range v.progress.Entries {
 		for _, piece := range entry.Pieces {
-			if piece.Reread == nil || !piece.Reread.Answered || !entry.Has(piece.WorkItemID) {
+			if !entry.Has(piece.WorkItemID) {
 				continue
 			}
-			answered[piece.Reread.Question] = fmt.Sprintf("This question about scope is already answered: %s was judged once more, given the text of %s, which it was made from, found inside epic %s, and joined it. Nothing more is needed; record that with a \"handle\" action naming this report.",
+			var questions []string
+			if piece.Reread != nil && piece.Reread.Answered {
+				questions = append(questions, piece.Reread.Question)
+			}
+			if blocker, asked := entry.Blocker(piece.WorkItemID); asked && piece.turnedAwayBefore() {
+				questions = append(questions, blocker.Report)
+			}
+			says := fmt.Sprintf("This question about scope is already answered: %s was judged once more, given the text of %s, which it was made from, found inside epic %s, and joined it. Nothing more is needed; record that with a \"handle\" action naming this report.",
 				piece.WorkItemID, piece.From, entry.WorkItemID)
+			for _, question := range questions {
+				answered[question] = says
+			}
 		}
 	}
 	return answered

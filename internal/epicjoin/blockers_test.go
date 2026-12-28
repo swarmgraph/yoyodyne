@@ -225,17 +225,17 @@ func TestASplitPieceUnderAMemberThatAsksForMoreIsAQuestionAboutScope(t *testing.
 	}
 }
 
-// A piece past the twelve that may join is judged by nobody and has no question of
+// A piece past the limit on what may join is judged by nobody and has no question of
 // its own, so the question about what could block its member is how it reaches the
 // Lead Product Manager.
 func TestASplitPieceOverTheLimitIsAskedAboutAsWhatCouldBlockItsMember(t *testing.T) {
 	t.Parallel()
 	b := newBench(t)
 	b.items = append(b.items, beads.WorkItem{ID: member, Title: "The member", Status: "open"})
-	for at := range epicprogress.MaxJoined + 1 {
+	for at := range epicprogress.LeastMayJoin + 1 {
 		b.splitBeneath(fmt.Sprintf("%s.%d", member, at+1), member)
 	}
-	last := fmt.Sprintf("%s.%d", member, epicprogress.MaxJoined+1)
+	last := fmt.Sprintf("%s.%d", member, epicprogress.LeastMayJoin+1)
 	reports := &fakeReports{}
 	b.must(b.asking(reports).Round(context.Background()))
 	b.wants(last, epicprogress.AnswerLimit, false)

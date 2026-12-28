@@ -242,7 +242,7 @@ func TestTheThirteenthPieceDoesNotJoinAndARemovedOneStillCounts(t *testing.T) {
 	}
 	_, err = b.operator().Add(epic, "yoyodyne-ep.1.13", b.now)
 	b.must(err)
-	if !b.starts("yoyodyne-ep.1.13") || len(b.entry().Joined) != epicprogress.MaxJoined {
+	if !b.starts("yoyodyne-ep.1.13") || len(b.entry().Joined) != epicprogress.LeastMayJoin {
 		t.Error("the operator's own act was refused or counted")
 	}
 }

@@ -1,6 +1,7 @@
 package readmodel
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -9,7 +10,7 @@ import (
 )
 
 // Status shows for each epic which items joined without the operator, by which
-// act and from what, the reviewer's reason and how many of the twelve are used;
+// act and from what, the reviewer's reason and how many have joined and how many may;
 // and each finding admitted naming it that did not join, as the operator's own
 // decision under "Needs your decision", which nothing in the epic waits on.
 func TestStatusShowsWhatJoinedAnEpicAndTheFindingsItAsksTheOperatorAbout(t *testing.T) {
@@ -134,5 +135,50 @@ func TestStatusShowsABuildPieceThatJoinedAndOneItAsksTheOperatorAbout(t *testing
 	at := slices.IndexFunc(standing.NeedsHuman, func(waiting Attention) bool { return waiting.WorkItemID == stateOther })
 	if at < 0 || !standing.NeedsHuman[at].Mover.IsOperator() || !strings.Contains(standing.NeedsHuman[at].OperatorAction.FoundBy, "build piece") {
 		t.Fatalf("what needs the operator is %+v", standing.NeedsHuman)
+	}
+}
+
+// How many have joined and how many may are said for the epic as it stands: beside
+// what joined, and in the question about a finding turned away for the limit, which
+// is not asked while there is room for the finding to be judged.
+func TestStatusSaysHowManyMayJoinTheEpicAsItStands(t *testing.T) {
+	t.Parallel()
+	const found, question = "report-3f2ac1904e6b48d0b5e7c2a10d9f4a77", "report-0000000000000000000000000000000a"
+	b := newStateBench(t)
+	b.status(stateOther, "open")
+	add := func(from, to int) {
+		for at := from; at < to; at++ {
+			_, err := operatorOf(t, b.root).Add(stateEpic, fmt.Sprintf("yoyodyne-more.%d", at), hours(1))
+			b.must(err)
+		}
+	}
+	join := func(count int) {
+		for at := len(b.entry.Joined); at < count; at++ {
+			b.entry.Joined = append(b.entry.Joined, epicprogress.Joined{WorkItemID: fmt.Sprintf("yoyodyne-ep.1.%d", at+1), From: stateOne, Judgment: "judgment: it is asked for", Session: "session", At: hours(1)})
+		}
+	}
+	join(12)
+	b.entry.Pieces = []epicprogress.Piece{{WorkItemID: stateOther, From: epicprogress.FromFinding(found), Finding: found, Judgment: "judgment-3", At: hours(1), WithSource: true, Question: question,
+		Outcome: &epicprogress.Outcome{At: hours(1), Answer: epicprogress.AnswerLimit, Why: "12 pieces have joined, which is the most that may"}}}
+	asked := func() (string, bool) {
+		for _, waiting := range b.standing().NeedsHuman {
+			if waiting.WorkItemID == stateOther {
+				return waiting.OperatorAction.Step.Question, true
+			}
+		}
+		return "", false
+	}
+	wantSaid(t, b.standing().Epics.Open[0].EpicStanding.render(), "Joined without you: 12 of the 12 that may")
+	if says, found := asked(); !found || !strings.Contains(says, "12 pieces have joined the epic without the operator, and 12 is the most that may") {
+		t.Errorf("he is asked %q", says)
+	}
+	add(2, 8)
+	wantSaid(t, b.standing().Epics.Open[0].EpicStanding.render(), "Joined without you: 12 of the 16 that may", "waits to be judged")
+	if says, found := asked(); found {
+		t.Errorf("he is asked %q while there is room", says)
+	}
+	join(16)
+	if says, found := asked(); !found || !strings.Contains(says, "16 pieces have joined the epic without the operator, and 16 is the most that may") {
+		t.Errorf("once that room is taken he is asked %q", says)
 	}
 }

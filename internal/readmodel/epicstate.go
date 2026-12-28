@@ -144,11 +144,12 @@ type EpicStanding struct {
 	// Manager asks the operator whether to add it.
 	Feedback []EpicFeedback `json:"feedback,omitempty"`
 	// Joined is each item that joined without the operator, by any of the five
-	// acts, counted against the twelve that may (epicjoined.go). Findings is each
-	// finding or build piece admitted naming the epic that did not join, which he
-	// was asked about.
-	Joined   []EpicJoined          `json:"joined,omitempty"`
-	Findings []EpicFindingQuestion `json:"findings,omitempty"`
+	// acts (epicjoined.go), and JoinedMay how many may (epicprogress.MayJoin),
+	// carried where any has. Findings is each finding or build piece admitted
+	// naming the epic that did not join, which he was asked about.
+	Joined    []EpicJoined          `json:"joined,omitempty"`
+	JoinedMay int                   `json:"joined_may,omitempty"`
+	Findings  []EpicFindingQuestion `json:"findings,omitempty"`
 	// Landed is each closed member counted done because a commit recorded for
 	// one of its runs is on its target branch, or because a document answering
 	// it landed (epicdocuments.go), naming that commit, so a member whose change
@@ -598,6 +599,9 @@ func (s *epicStandings) of(epic epicscope.Epic) EpicStanding {
 	if entry, _ := s.view.Entry(epicprogress.Of(epic)); epic.Open() && s.view.Unreadable(epicprogress.Of(epic)) == "" {
 		standing.Feedback = feedbackAfterDelivery(epic, entry, s.items)
 		standing.Joined, standing.Findings = s.joinedOf(epic, entry)
+		if len(standing.Joined) > 0 {
+			standing.JoinedMay = epicprogress.MayJoin(epic)
+		}
 	}
 	return standing
 }
@@ -1691,7 +1695,7 @@ func (s *epicStandings) piecesAsked(epic epicscope.Epic, entry epicprogress.Entr
 		id := piece.WorkItemID
 		// A finding that did not join is the operator's question, and nothing
 		// waits on it (epicjoined.go).
-		if s.done(id) || s.gone(id) || epic.TakenOut(id) || entry.AsksOperator(piece) {
+		if s.done(id) || s.gone(id) || epic.TakenOut(id) || entry.AsksOperator(piece) && !s.view.HasRoomAgain(epic, piece) {
 			continue
 		}
 		// A piece that joined starts no developer on a text no judgment found inside.
@@ -1720,8 +1724,14 @@ func (s *epicStandings) piecesAsked(epic epicscope.Epic, entry epicprogress.Entr
 		owner, says, step, asking := MoverOf(domain.RoleReviewer), "has not been judged yet", "", ""
 		reserved, _ := entry.Reservation(piece.Judgment)
 		switch {
+		case s.view.HasRoomAgain(epic, piece):
+			says = "waits to be judged: " + s.view.WhyNotJoined(epic, piece)
 		case piece.Outcome != nil:
-			owner, says, asking = MoverProductManager, "is a question about scope and does not start: "+scopeQuestion(*piece.Outcome)+askedIn(piece.Question), piece.Question
+			outcome := *piece.Outcome
+			if outcome.Answer == epicprogress.AnswerLimit {
+				outcome.Why = s.view.WhyNotJoined(epic, piece)
+			}
+			owner, says, asking = MoverProductManager, "is a question about scope and does not start: "+scopeQuestion(outcome)+askedIn(piece.Question), piece.Question
 			if answered, said, ok := s.scopeStep(epic, piece, entry.Has(id)); ok {
 				owner, says, asking = answered, "does not start: it "+said, ""
 			}

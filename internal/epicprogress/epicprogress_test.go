@@ -513,11 +513,53 @@ func TestNoMorePiecesJoinThanTheLimit(t *testing.T) {
 	t.Parallel()
 	root, _, _ := twoNamed(t)
 	store := storeAt(t, root)
-	for at := range MaxJoined {
+	for at := range LeastMayJoin {
 		must(t, store.Join(epicA, joins(fmt.Sprintf("yoyodyne-piece.%d", at))))
 	}
 	wantError(t, store.Join(epicA, joins(piece)), "12 pieces have joined")
 	must(t, store.Join(epicB, joins(piece)))
+}
+
+// The limit is twelve, or twice the members the operator put in where that is
+// more. A piece that joins leaves it as it was, and it falls when he takes members
+// out, which takes no joined piece out.
+func TestHowManyMayJoinGrowsWithTheMembersTheOperatorPutIn(t *testing.T) {
+	t.Parallel()
+	for members, want := range map[int]int{2: 12, 20: 40} {
+		t.Run(fmt.Sprintf("%d members", members), func(t *testing.T) {
+			t.Parallel()
+			root := t.TempDir()
+			var named []string
+			for at := range members {
+				named = append(named, fmt.Sprintf("yoyodyne-member.%d", at))
+			}
+			naming := name(t, root, epicA, namedAt, named...)
+			may := func() int {
+				epic, _ := view(t, root).Record.Named(epicA)
+				return MayJoin(epic)
+			}
+			store := storeAt(t, root)
+			for at := range want {
+				must(t, store.Join(epicA, joins(fmt.Sprintf("yoyodyne-piece.%d", at))))
+				if may() != want {
+					t.Fatalf("with %d joined, %d may join, want %d", at+1, may(), want)
+				}
+			}
+			wantError(t, store.Join(epicA, joins(piece)), fmt.Sprintf("%d pieces have joined the epic without the operator, and %d is the most that may", want, want))
+			if members == 2 {
+				return
+			}
+			for _, member := range named[:4] {
+				_, err := operatorAt(t, root).Remove(epicA, member, "not needed", namedAt.Add(time.Hour))
+				must(t, err)
+			}
+			epic, _ := view(t, root).Record.Named(epicA)
+			if items := view(t, root).Items(epic); may() != 32 || len(entry(t, root, naming).Joined) != want || len(items) != 16+want {
+				t.Errorf("after he took four members out %d may join, and %d items are in the epic", may(), len(items))
+			}
+			wantError(t, store.Join(epicA, joins(piece)), "40 pieces have joined the epic without the operator, and 32 is the most that may")
+		})
+	}
 }
 
 // A check that passed is owed again once a head handed over moves past it, and

@@ -91,7 +91,7 @@ worked out from the tracker afterwards.
   anybody adding them. A reviewer session that did not write the piece judges
   whether it asks only for what the epic's description or its member already
   asks; if it does, the piece joins and starts. At most twelve pieces join one
-  naming. Do not add these yourself.
+  naming, or twice the number of members the operator put in where that is more. Do not add these yourself.
 - **Anything else filed under a member, or under the epic, after it was named**
   does not join and does not start: an item a person or another role filed, an
   item moved below a member, an item made a prerequisite of a member. Children a

@@ -174,7 +174,7 @@ func TestAQuestionKeptButNotFiledIsFiledOnceAfterARestart(t *testing.T) {
 func TestAFindingOverTheLimitAsksTheOperatorWithoutACall(t *testing.T) {
 	t.Parallel()
 	b := newBench(t)
-	for at := range epicprogress.MaxJoined {
+	for at := range epicprogress.LeastMayJoin {
 		b.split(fmt.Sprintf("yoyodyne-ep.1.%d", at+1), member)
 	}
 	b.round()
@@ -182,7 +182,7 @@ func TestAFindingOverTheLimitAsksTheOperatorWithoutACall(t *testing.T) {
 	b.admit(finding)
 	b.round()
 	b.wants(finding, epicprogress.AnswerLimit, false)
-	if len(b.requests) != calls || len(b.findingQuestions()) != 1 || !strings.Contains(b.findingQuestions()[0].Message, "12 pieces have already joined") {
+	if len(b.requests) != calls || len(b.findingQuestions()) != 1 || !strings.Contains(b.findingQuestions()[0].Message, "12 pieces have joined the epic without the operator, and 12 is the most that may") {
 		t.Errorf("made %d calls past the limit and asked %+v", len(b.requests)-calls, b.findingQuestions())
 	}
 }

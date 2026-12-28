@@ -60,8 +60,6 @@ func (o Outcome) why(who string) string {
 	switch {
 	case len(o.Blocking) > 0:
 		return "it waits on open work outside the epic: " + why
-	case o.Answer == AnswerLimit:
-		return fmt.Sprintf("%d pieces have already joined the epic without the operator, which is the most that may", MaxJoined)
 	case o.Answer == AnswerCannotTell:
 		return who + " could not tell whether the epic asks for it: " + why
 	case o.Answer == AnswerOutside:
