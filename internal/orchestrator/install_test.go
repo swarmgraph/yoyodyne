@@ -202,6 +202,15 @@ func TestAnNpmProjectsDeveloperFindsItsPackagesInstalledOnItsFirstCheck(t *testi
 // than waiting, which fails this test naming the npm step.
 const npmOffline = "--offline --no-update-notifier --fetch-retries=0 --fetch-timeout=10000 --no-audit --no-fund"
 
+// npmNoCompileCache is set for every npm command in these tests so that npm
+// exits once its work is done. npm turns on Node's compile cache, which Node
+// writes under TMPDIR as the process exits, after npm has printed that it
+// finished: hundreds of files, each renamed into place. A check's TMPDIR is a
+// new empty folder, so an install step writes the whole of it every time, and
+// where renames are slow that outlasts the install many times over and runs
+// into the step's time limit. It has nothing to do with what is installed.
+const npmNoCompileCache = "NODE_DISABLE_COMPILE_CACHE=1"
+
 // The same project, installed by npm itself, offline, from a package the
 // project carries: what the operator's own projects declare. It needs npm, so
 // a machine without it skips it; the test above holds the harness's side of it
@@ -236,6 +245,7 @@ func TestAnNpmCiStepInstallsBeforeTheDeveloperStarts(t *testing.T) {
 	defer cancel()
 	lock := exec.CommandContext(lockContext, npm, append([]string{"install", "--package-lock-only", "--cache", filepath.Join(scratch, "cache")}, strings.Fields(npmOffline)...)...)
 	lock.Dir = project
+	lock.Env = append(os.Environ(), npmNoCompileCache)
 	if output, err := lock.CombinedOutput(); lockContext.Err() != nil {
 		t.Fatalf("npm install --package-lock-only did not finish within a minute offline; it should need no network: %s", output)
 	} else if err != nil {
@@ -251,7 +261,7 @@ func TestAnNpmCiStepInstallsBeforeTheDeveloperStarts(t *testing.T) {
 	var firstCheck string
 	var firstCheckErr error
 	provider := orchestratortest.RoleBackend(developerRunsItsFirstCheck(&firstCheck, &firstCheckErr), approveVerdict)
-	pipeline, store := npmProjectPipeline(t, repository, tracker, provider, `npm ci --cache "$YOYODYNE_INSTALL_CACHE" `+npmOffline)
+	pipeline, store := npmProjectPipeline(t, repository, tracker, provider, npmNoCompileCache+` npm ci --cache "$YOYODYNE_INSTALL_CACHE" `+npmOffline)
 	// The step's own limit is five minutes, which is the operator's figure for a
 	// real install; an offline install of one carried package takes well under a
 	// second, so this one is held to a minute.
