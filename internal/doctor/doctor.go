@@ -16,11 +16,15 @@
 // creates is the state root, which every other command creates too and which
 // existing is the whole of what "created" means for it.
 //
-// Nothing here reads a credential. Whether a secret is present is asked of the
-// store that holds it in the form that answers without producing the value, and
-// what a running sink says about its own tokens is a namespace name and a
-// workspace id -- addressing, not secrets. A diagnostic that helpfully printed a
-// token would put it in a terminal, a scrollback, and whatever collects them.
+// Nothing here prints a credential, and one case alone reads one. Whether a
+// secret is present is asked of the store that holds it in the form that answers
+// without producing the value, and what a running sink says about its own tokens
+// is a namespace name and a workspace id -- addressing, not secrets. The
+// exception is the slack.env an earlier guide had an operator keep: it is read to
+// see whether it still assigns a Slack token, and where it assigns both, the two
+// services files are read to compare them with it (checkSlackEnvFile). A
+// diagnostic that helpfully printed a token would put it in a terminal, a
+// scrollback, and whatever collects them.
 package doctor
 
 import (
