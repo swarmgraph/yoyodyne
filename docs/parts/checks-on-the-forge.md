@@ -4,21 +4,60 @@ kind: part
 title: 'Checks on the forge: a developer run waits for the forge''s required checks instead of running them here'
 supports:
     - design-document-upkeep
+covers:
+    - internal/config/cichecks.go
+    - internal/config/cichecks_test.go
+    - internal/publish/cichecks.go
+    - internal/publish/cichecks_test.go
+    - internal/orchestrator/cichecks.go
+    - internal/orchestrator/cichecks_test.go
+    - internal/orchestrator/ciconflict.go
+    - internal/orchestrator/ciconflict_test.go
+checked_at: 66ecdf5b2c7f32c54701e557ecc3badde316deac
 built: built
 parent: checks
+passages:
+    - id: p2.1
+      at: rules-that-must-hold/1
+      words: The run takes this flow only when the
+      changed: 2
+    - id: p2.2
+      at: rules-that-must-hold/2
+      words: Review starts only once every required check has
+      changed: 2
+    - id: p2.3
+      at: rules-that-must-hold/3
+      words: Where the wait ends any other way, because
+      changed: 2
+    - id: p2.4
+      at: rules-that-must-hold/4
+      words: A required check that failed on the forge
+      changed: 2
+    - id: p2.5
+      at: rules-that-must-hold/5
+      words: After the full checks ran here instead, the
+      changed: 2
+    - id: p2.6
+      at: rules-that-must-hold/6
+      words: Every look at a waiting run first asks
+      changed: 2
+    - id: p2.7
+      at: rules-that-must-hold/7
+      words: The setting chooses where checks run and grants
+      changed: 2
 status: active
-revision: 1
+revision: 2
 changed:
     action: amended
     by: architect
-    at: 2026-12-27T22:37:24.841235Z
-    reason: Adds the missing link from the checks-on-the-forge part to the decision keeping-when-the-forge-answered, which names this part as its parent (yoyodyne-kdknb). Checked at commit 23301193. One line is added at the end of the section, and every other line is unchanged.
+    at: 2026-12-28T00:00:23.546354Z
+    reason: Finishes moving the forge-checks code from the checks part to this one (yoyodyne-kdknb). The checks part now lists these files only through patterns (landed at main 64823133), so this part names the eight files exactly, which takes them over. The paragraph saying the move was still to come is replaced. Checked at main 66ecdf5b.
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-27T22:37:24.841235Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7395, for document-7395.1 under the automatic approval policy
+    at: 2026-12-28T00:00:23.546354Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7413, for document-7413.1 under the automatic approval policy
 ---
 # Checks on the forge: a developer run waits for the forge's required checks instead of running them here
 
@@ -52,7 +91,7 @@ The runner every list of checks goes through, and the run of checks on the head 
 
 The setting and its refusals are `internal/config/cichecks.go`; what the flow asks of GitHub is `internal/publish/cichecks.go`; the wait is `internal/orchestrator/cichecks.go`, and a conflict during it is `internal/orchestrator/ciconflict.go`. These rules were written from those four files' comments and function lists at main e2734190, not from their function bodies. Each file has a test file beside it.
 
-Until the checks part's next revision, those four files stay in that part's code list and this part lists none, because a file is covered by one part description only. That revision moves them here.
+This part's code list names those four files and their test files one by one. The checks part's code list names them only through file patterns, and a file named exactly beats a pattern, so these eight files are covered here and nowhere else.
 
 ## How to test it
 
