@@ -13,22 +13,22 @@ covers:
     - internal/epiccheck
     - internal/epicwake
     - internal/epiccost
-checked_at: 8452f1c5486b65689dd57c6ebf7df923eefda90f
+checked_at: 68d33d2b1a53d1d8ec79e18f44aebe5c396e5318
 built: partly built
 parent: epic-mode
 status: active
-revision: 10
+revision: 11
 changed:
     action: amended
     by: architect
-    at: 2026-12-27T23:12:21.663059Z
-    reason: The build piece a member's design names is built (epic_build_piece in internal/chat, the judgment in internal/epicjoin/buildpiece.go, the record in internal/epicprogress/buildpiece.go). The design said nothing in internal/epicjoin or internal/epicprogress took it yet. This moves it from not built to built, drops build piece A, and changes nothing else.
+    at: 2026-12-28T04:50:19.060089Z
+    reason: 'Report 9e42db97 from the developer of the change that lets split pieces join on their own (yoyodyne-xr97r): twelve pieces have joined the epic on working from the document tree (yoyodyne-k6p43), so every later piece needs the operator''s add even where it asks for nothing new. The limit becomes twelve or twice the members he put in, whichever is larger, and a piece turned away for the limit alone is judged once there is room. Marked not built, as build piece H. Every other rule in the section is unchanged. Read at main 89f1865b.'
 approved:
     policy: approvals.designs
-    revision: 10
+    revision: 11
     by: harness
-    at: 2026-12-27T23:12:21.663059Z
-    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 136, for document-136.1 under the automatic approval policy
+    at: 2026-12-28T04:50:19.060089Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7467, for document-7467.1 under the automatic approval policy
 ---
 # Epic mode
 
@@ -219,9 +219,21 @@ A new piece joins an open epic without the operator only when all of these hold:
 1. It was made by one of five acts: the development manager splitting or replacing a member; a correction from the check of the whole epic; a correction asked for in review of a member's change; the Lead Product Manager admitting a finding naming the epic; the Lead Product Manager admitting a build piece a member's landed design names.
 2. Its record names what it came from.
 3. A reviewer session that wrote none of it, and made none of what it came from, was given the copied description, the removed items with his words, the piece's title, description and acceptance criteria, and the text of what it came from, and answered that the piece asks only for what those already ask, and nothing he took out.
-4. Fewer than twelve pieces have joined that naming. Twelve is held in code and nothing raises it; a removed piece still counts; his adds never count.
+4. Fewer pieces have joined that naming than may: twelve, or twice the number of members he has put in it, whichever is larger. The rule is held in code and no setting changes it; a removed piece still counts; his adds never count as joined. Where this design says "the twelve", it means this limit.
 
-An item that already exists never joins by a role's act or a judgment. Answered outside or cannot tell, or past twelve, a piece does not join, starts nothing, and is a question about scope (piece 11), except a finding or a build piece, which put one question to the operator as the finding's subsection below says. Each judgment is reserved before it is made.
+An item that already exists never joins by a role's act or a judgment, except one turned away for the limit alone, as the next subsection says. Answered outside or cannot tell, or past the limit, a piece does not join, starts nothing, and is a question about scope (piece 11), except a finding or a build piece, which put one question to the operator as the finding's subsection below says. Each judgment is reserved before it is made.
+
+### How many pieces may join
+
+Not built; the code still holds twelve for every epic (`MaxJoined` in `internal/epicprogress`). Ruled December 27, 2026, after twelve pieces had joined the epic on working from the document tree (yoyodyne-k6p43) and the next was turned away unread. The limit is there so that judgments that are each a little generous cannot add up to an epic he did not name. A fixed twelve does that for a small epic, but in a large one it stops ordinary splitting, and every later piece then waits for his approval though a reviewer would find it asks for nothing new. Twice the members lets each be split in two or three, and only his own acts raise it.
+
+The number is worked out from his record at each reading: the members in that naming now. A removal that lowers it below what has joined takes nothing out. Status says how many have joined and how many may.
+
+A piece turned away for the limit alone is judged once there is room, oldest first, under a new reservation. Judged inside, it joins, and any question filed about it is recorded as answered by that. Judged otherwise, that question stands with the new reason, or one is filed where none was. A piece he kept out is not judged.
+
+Rejected: a larger fixed number, which is too loose for a small epic and stops a larger one later; no limit; and a setting, which would let configuration widen what he authorized.
+
+This is build piece H, about 300 changed lines with its tests: the limit from his record, the words on status and in the question, and the judging of pieces turned away. Its tests hold an epic of two members at twelve and one of twenty at forty, and show a piece turned away joining after he adds a member.
 
 ### A piece split from a member
 
