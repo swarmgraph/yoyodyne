@@ -7505,6 +7505,7 @@ func keptChange(ctx context.Context, pull Pull, now func() time.Time) (func(Carr
 		run, known := runs[runID]
 		return run, known
 	}
+	look := readmodel.Looking(ctx, pull.Remains, now)
 	kept := func(task CarryOutTask) bool {
 		switch task.Decision {
 		case DecisionContinueChecks, DecisionContinueStall, DecisionFinishMerge, DecisionResumeIntegration:
@@ -7517,7 +7518,7 @@ func keptChange(ctx context.Context, pull Pull, now func() time.Time) (func(Carr
 		if !known {
 			return false
 		}
-		found := readmodel.Looking(ctx, pull.Remains, now)(run)
+		found := look(run)
 		if found.Unknown {
 			return false
 		}

@@ -422,6 +422,10 @@ func (h conversationHolds) HeldForAPerson(ctx context.Context) (backlog.Holds, e
 	return readmodel.HeldForAPerson(ctx, h.store, h.store.Triage(), h.remains, h.tracker)
 }
 
+func (h conversationHolds) ItemHeldForAPerson(ctx context.Context, workItemID string) (backlog.Holds, error) {
+	return readmodel.ItemHeldForAPerson(ctx, h.store, h.store.Triage(), h.remains, h.tracker, workItemID)
+}
+
 // conversationDocketEntries wires the docket itself for the role that decides
 // about what is on it, and for no other. It is the same log the docket in that
 // role's context was built from, so a decision recorded in the conversation and

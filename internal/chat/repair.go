@@ -41,6 +41,9 @@ import (
 // every item, which is the safe reading and the one the queue already takes.
 type HeldWork interface {
 	HeldForAPerson(ctx context.Context) (backlog.Holds, error)
+	// ItemHeldForAPerson is the same answer for one item, read as it stands now
+	// without reading every other item's. It says nothing about any other item.
+	ItemHeldForAPerson(ctx context.Context, workItemID string) (backlog.Holds, error)
 }
 
 // maxStaleStateListed bounds how many stale entries a survey lists per section.
@@ -220,7 +223,8 @@ func (s *Session) repairRecords(ctx context.Context, action TrackerAction, item 
 	if s.options.Held == nil {
 		return backlogrepair.Records{}, errors.New("this conversation cannot read what the harness is holding back after stopped runs, so it cannot tell a stale status from a stoppage somebody has to decide about; nothing was corrected")
 	}
-	held, err := s.options.Held.HeldForAPerson(ctx)
+	// Read now for this item, never from the reading the round shares (roundholds.go).
+	held, err := s.options.Held.ItemHeldForAPerson(ctx, item.ID)
 	if err != nil {
 		return backlogrepair.Records{}, fmt.Errorf("read what the harness is holding back after stopped runs: %w", err)
 	}
@@ -393,7 +397,7 @@ func (s *Session) surveyRecords(ctx context.Context, open []beads.WorkItem) (bac
 	if s.options.Held == nil {
 		return backlogrepair.Records{}, errors.New("this conversation cannot read what the harness is holding back after stopped runs")
 	}
-	held, err := s.options.Held.HeldForAPerson(ctx)
+	held, err := s.roundHolds(ctx)
 	if err != nil {
 		return backlogrepair.Records{}, fmt.Errorf("read what the harness is holding back after stopped runs: %w", err)
 	}

@@ -19,15 +19,29 @@ import (
 // the question a way the others do not.
 type Look func(run runstate.State) triage.Found
 
-// Looking is the look one reading makes. A run that recorded neither a branch
-// nor a worktree has nothing to look for and is answered without asking.
+// Looking is the look one reading makes, over however many runs it asks about.
+// Every run's branch is answered from one listing of the branches, made the
+// first time a run is looked at (ListedOnce), so a reading makes its own look
+// rather than keeping one, and reads its run records first. One run looked for
+// alone is LookAt's.
+func Looking(ctx context.Context, remains Remains, now func() time.Time) Look {
+	return lookingIn(ctx, ListedOnce(remains), now)
+}
+
+// LookAt is the look for one run alone, with its branch asked of Git by name.
+func LookAt(ctx context.Context, remains Remains, now func() time.Time, run runstate.State) triage.Found {
+	return lookingIn(ctx, remains, now)(run)
+}
+
+// lookingIn is the look itself. A run that recorded neither a branch nor a
+// worktree has nothing to look for and is answered without asking.
 //
 // remains may be nil, for a reading wired without a repository. It then answers
 // from what the run's record says survived, and says in the answer that nothing
 // looked, so no surface can pass a record off as a check. A look that fails
 // answers nothing and says why, and triage.Found.Holds treats that as a change
 // that may still be there.
-func Looking(ctx context.Context, remains Remains, now func() time.Time) Look {
+func lookingIn(ctx context.Context, remains Remains, now func() time.Time) Look {
 	if now == nil {
 		now = time.Now
 	}
@@ -70,9 +84,9 @@ func Looking(ctx context.Context, remains Remains, now func() time.Time) Look {
 	}
 }
 
-// LookFor is Looking for one run.
+// LookFor is LookAt now.
 func LookFor(ctx context.Context, remains Remains, run runstate.State) triage.Found {
-	return Looking(ctx, remains, nil)(run)
+	return LookAt(ctx, remains, nil, run)
 }
 
 // Recorded is the durable run state a listing looks the runs up in. It is
@@ -277,12 +291,21 @@ func (l *oneLook) Survives(ctx context.Context, worktree gitworktree.Worktree) (
 	return l.BranchListing.SurvivesAmong(worktree, l.branches)
 }
 
-// lookingOnce is the sources with the repository answering one reading's looks
-// from one listing of its branches (oneLook). A repository that cannot list
-// them is used as it is.
-func (s Sources) lookingOnce() Sources {
-	if listing, ok := s.Remains.(BranchListing); ok {
-		s.Remains = &oneLook{BranchListing: listing}
+// ListedOnce is the repository answering one reading's looks from one listing
+// of its branches (oneLook). One that already does is kept, so a reading made
+// of several shares the listing, and one that cannot list them is used as it is.
+func ListedOnce(remains Remains) Remains {
+	if _, already := remains.(*oneLook); already {
+		return remains
 	}
+	if listing, ok := remains.(BranchListing); ok {
+		return &oneLook{BranchListing: listing}
+	}
+	return remains
+}
+
+// lookingOnce is the sources with the repository listed once (ListedOnce).
+func (s Sources) lookingOnce() Sources {
+	s.Remains = ListedOnce(s.Remains)
 	return s
 }

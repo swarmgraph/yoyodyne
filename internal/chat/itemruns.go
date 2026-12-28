@@ -95,7 +95,7 @@ func (s *Session) itemHold(ctx context.Context, workItemID string) (string, stri
 	if s.options.Held == nil {
 		return "", "held: what the harness is holding back after stopped runs cannot be read from this conversation, so whether a stoppage holds this item is unknown.\n"
 	}
-	holds, err := s.options.Held.HeldForAPerson(ctx)
+	holds, err := s.itemHolds(ctx, workItemID)
 	if err != nil {
 		return "", fmt.Sprintf("held: what the harness is holding back after stopped runs could not be read, so whether a stoppage holds this item is unknown: %s\n",
 			singleLine(err.Error(), maxTrackerFailureBytes))

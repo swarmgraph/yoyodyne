@@ -62,6 +62,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -153,7 +154,11 @@ func HeldForAPerson(ctx context.Context, stoppages Stoppages, decisions Decision
 	if err != nil {
 		return backlog.Holds{}, fmt.Errorf("read the escalated stoppages: %w", err)
 	}
-	decided := standingDecisions(decisions)
+	return readHolds(ctx, stoppages, runs, escalated, standingDecisions(decisions), remains, waited)
+}
+
+// readHolds is the holds over the runs and escalations given.
+func readHolds(ctx context.Context, stoppages Stoppages, runs []runstate.State, escalated []runstate.Escalation, decided standing, remains Remains, waited WaitedOn) (backlog.Holds, error) {
 	reasons := heldReasons(runs, escalated, decided, standingStops(decided), Looking(ctx, remains, nil))
 	holdHandedBack(stoppages, reasons, runs, decided)
 	endWaits(ctx, reasons, waited)
@@ -161,6 +166,53 @@ func HeldForAPerson(ctx context.Context, stoppages Stoppages, decisions Decision
 		return backlog.Holds{}, err
 	}
 	return holdsOf(reasons, runs), nil
+}
+
+// ItemStoppages is Stoppages that can also list the runs of one work item
+// without reading every run kept. It is satisfied by *runstate.Store.
+type ItemStoppages interface {
+	Stoppages
+	Runs(workItemID string) ([]runstate.State, error)
+}
+
+// ItemHeldForAPerson is what HeldForAPerson says of one work item, read now
+// from that item's own runs and escalations. It is for an act on one item,
+// which has to be judged on the hold as it stands. The holds handed back answer
+// for that item alone.
+//
+// Every rule over the holds asks only about an item's own runs, but for a
+// decision naming a run that is not one of them, whose account needs that run's
+// record; such an item is answered from the whole reading.
+func ItemHeldForAPerson(ctx context.Context, stoppages ItemStoppages, decisions Decisions, remains Remains, waited WaitedOn, workItemID string) (backlog.Holds, error) {
+	workItemID = strings.TrimSpace(workItemID)
+	runs, err := stoppages.Runs(workItemID)
+	if err != nil {
+		return backlog.Holds{}, fmt.Errorf("read the recorded runs of %s: %w", workItemID, err)
+	}
+	decided := standingDecisions(decisions)
+	if counters, _ := decided(workItemID); decidesElsewhere(counters, runs) {
+		return HeldForAPerson(ctx, stoppages, decisions, remains, waited)
+	}
+	escalated, err := stoppages.Escalated()
+	if err != nil {
+		return backlog.Holds{}, fmt.Errorf("read the escalated stoppages: %w", err)
+	}
+	var own []runstate.Escalation
+	for _, escalation := range escalated {
+		if escalation.WorkItemID == workItemID {
+			own = append(own, escalation)
+		}
+	}
+	return readHolds(ctx, stoppages, runs, own, decided, remains, waited)
+}
+
+// decidesElsewhere reports a triage record keeping a decision about a run that
+// is not among runs.
+func decidesElsewhere(counters runstate.TriageCounters, runs []runstate.State) bool {
+	return slices.ContainsFunc(counters.Decisions, func(decision runstate.TriageDecision) bool {
+		id := strings.TrimSpace(decision.RunID)
+		return id != "" && !slices.ContainsFunc(runs, func(run runstate.State) bool { return run.RunID == id })
+	})
 }
 
 // MergeHolds is the items held because two machines' versions of them cannot be
