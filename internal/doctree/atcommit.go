@@ -15,6 +15,7 @@ package doctree
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path"
 	"strings"
@@ -50,8 +51,10 @@ func (a AtCommit) Head(ctx context.Context) (string, error) {
 }
 
 // Tree is the tree commit holds: every document in force in the folders and
-// files named, outside the history folder. A Markdown file whose header does
-// not read as a document, such as a directory index, is not one. A commit
+// files named, outside the history folder. A Markdown file with no header, such
+// as a directory index, is not one. A file whose header this build cannot read
+// is named in the tree's Unread, so one such file stops nothing said of the
+// others and is never taken for a document that is gone. A commit
 // that cannot be read is an error, never an empty tree, because an empty tree
 // would read as every link owed having been added.
 func (a AtCommit) Tree(ctx context.Context, commit string) (Tree, error) {
@@ -73,17 +76,27 @@ func (a AtCommit) Tree(ctx context.Context, commit string) (Tree, error) {
 		return Tree{}, fmt.Errorf("read the documents at %s: %w", commit, err)
 	}
 	var sources []Source
+	var unread []UnreadFile
 	for _, file := range wanted {
 		content, found := contents[file]
 		if !found {
+			unread = append(unread, UnreadFile{Path: file, Problem: "Git lists it and did not return it"})
 			continue
 		}
 		recorded, err := artifact.ParseDocument(content)
-		if err != nil || !recorded.InForce() {
+		if errors.Is(err, artifact.ErrNoHeader) {
+			continue
+		}
+		if err != nil {
+			unread = append(unread, unreadFile(file, content, err))
+			continue
+		}
+		if !recorded.InForce() {
 			continue
 		}
 		body, err := artifact.DocumentBody(content)
 		if err != nil {
+			unread = append(unread, unreadFile(file, content, err))
 			continue
 		}
 		sources = append(sources, Source{
@@ -91,7 +104,40 @@ func (a AtCommit) Tree(ctx context.Context, commit string) (Tree, error) {
 			Parent: recorded.Parent, Built: string(recorded.Built), Covers: recorded.Covers, Body: body,
 		})
 	}
-	return FromSources(a.Root, sources), nil
+	tree := FromSources(a.Root, sources)
+	tree.Unread = unread
+	return tree, nil
+}
+
+// UnreadFile is a file that could not be read as a document and may be one.
+type UnreadFile struct {
+	Path string
+	// ID is the document it may be: the id its header names, or the file's name
+	// where the header names none. Empty where neither could be told, and it may
+	// then be any document.
+	ID      string
+	Problem string
+}
+
+func unreadFile(file string, content []byte, problem error) UnreadFile {
+	unread := UnreadFile{Path: file, Problem: problem.Error()}
+	if id, err := artifact.HeaderID(content); err == nil {
+		if unread.ID = id; id == "" {
+			unread.ID = strings.TrimSuffix(path.Base(file), ".md")
+		}
+	}
+	return unread
+}
+
+// MayBe is the unread file that may be the document id, where there is one: a
+// document the tree does not hold is known to be gone only where there is none.
+func (t Tree) MayBe(id string) (UnreadFile, bool) {
+	for _, unread := range t.Unread {
+		if unread.ID == "" || unread.ID == id {
+			return unread, true
+		}
+	}
+	return UnreadFile{}, false
 }
 
 // MissingLinks is every link a parent is missing at commit.

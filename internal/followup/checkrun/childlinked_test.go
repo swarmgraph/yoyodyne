@@ -21,6 +21,7 @@ type branch struct {
 	head    string
 	headErr error
 	trees   map[string][]doctree.Source
+	unread  []doctree.UnreadFile
 	reads   int
 }
 
@@ -38,7 +39,9 @@ func (b *branch) Tree(_ context.Context, commit string) (doctree.Tree, error) {
 	if !found {
 		return doctree.Tree{}, errors.New("no such commit")
 	}
-	return doctree.FromSources(b.root, sources), nil
+	tree := doctree.FromSources(b.root, sources)
+	tree.Unread = b.unread
+	return tree, nil
 }
 
 func (b *branch) moveTo(commit string) {
@@ -114,6 +117,60 @@ func TestTheChildLinkedCheckReadsTheTreeOnceForEachCommit(t *testing.T) {
 	}
 }
 
+// A child still on the target branch under a header this build cannot read is
+// not gone: the check could not be run, and the follow-up stays open. So is a
+// parent's. A child is still said to be gone where the unread file is known to
+// be another document.
+func TestADocumentWhoseHeaderCannotBeReadIsNotTakenForGone(t *testing.T) {
+	t.Parallel()
+	unlinked := "# Tree\n\nNo line for its child.\n"
+	orphan := []doctree.Source{{ID: "overview", Kind: "overview", Path: "docs/overview.md", Body: "# Overview\n"}, linksChild}
+	cases := map[string]struct {
+		sources  []doctree.Source
+		unreadID string
+		open     bool
+	}{
+		"the child's header":  {documents(unlinked, doctree.Source{}), "links", true},
+		"the parent's header": {orphan, "tree", true},
+		"no id to be read":    {documents(unlinked, doctree.Source{}), "", true},
+		"another document's":  {documents(unlinked, doctree.Source{}), "other", false},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			store := newStore(t)
+			target := &branch{root: t.TempDir(), head: "c1", trees: map[string][]doctree.Source{"c1": c.sources},
+				unread: []doctree.UnreadFile{{Path: "docs/designs/unread.md", ID: c.unreadID, Problem: "field added_later not found"}}}
+			written, err := store.Add(openLinkFollowUp())
+			if err != nil {
+				t.Fatal(err)
+			}
+			runner := &Runner{Store: store, Checks: map[followup.CheckName]Evaluator{followup.CheckChildLinked: &ChildLinked{Tree: target}},
+				Tell: &Teller{Reports: &filedReports{}, ProductID: "yoyodyne"}}
+			runner.Round(context.Background(), start)
+			stored, err := store.Load(written.ID)
+			if err != nil || (stored.State == followup.StateOpen) != c.open {
+				t.Fatalf("Load() = %+v, %v, want open %v", stored, err, c.open)
+			}
+			found := (&ChildLinked{Tree: target}).Evaluate(context.Background(), childLinkedCheck())
+			if c.open && (found.Passed || !strings.Contains(found.CouldNotRun, "docs/designs/unread.md")) {
+				t.Fatalf("Evaluate() = %+v, want a check that could not be run, naming the file", found)
+			}
+		})
+	}
+}
+
+// openLinkFollowUp is the follow-up the harness writes for the link from tree
+// to links.
+func openLinkFollowUp() followup.FollowUp {
+	return followup.FollowUp{
+		SchemaVersion: followup.SchemaVersion, Waits: ownership.MoverHarness, Owner: ownership.MoverArchitect,
+		About: []followup.Subject{{Kind: followup.SubjectDocument, ID: "tree"}, {Kind: followup.SubjectDocument, ID: "links"}},
+		Check: childLinkedCheck(), BackToOwnerAt: start.Add(24 * time.Hour), ToManagerAt: start.Add(72 * time.Hour),
+		Origin: followup.Origin{Kind: followup.OriginHarness}, CreatedAt: start, State: followup.StateOpen,
+	}
+}
+
 // The parent's line landing on the target branch passes the check at the
 // runner's next round, which closes the follow-up and tells nobody, because the
 // harness is who waits.
@@ -127,12 +184,7 @@ func TestTheParentsLineLandingClosesTheFollowUp(t *testing.T) {
 	reports := &filedReports{}
 	runner := &Runner{Store: store, Checks: map[followup.CheckName]Evaluator{followup.CheckChildLinked: &ChildLinked{Tree: target}},
 		Tell: &Teller{Reports: reports, ProductID: "yoyodyne"}}
-	written, err := store.Add(followup.FollowUp{
-		SchemaVersion: followup.SchemaVersion, Waits: ownership.MoverHarness, Owner: ownership.MoverArchitect,
-		About: []followup.Subject{{Kind: followup.SubjectDocument, ID: "tree"}, {Kind: followup.SubjectDocument, ID: "links"}},
-		Check: childLinkedCheck(), BackToOwnerAt: start.Add(24 * time.Hour), ToManagerAt: start.Add(72 * time.Hour),
-		Origin: followup.Origin{Kind: followup.OriginHarness}, CreatedAt: start, State: followup.StateOpen,
-	})
+	written, err := store.Add(openLinkFollowUp())
 	if err != nil {
 		t.Fatalf("Add() error = %v", err)
 	}

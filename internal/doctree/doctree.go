@@ -71,7 +71,11 @@ type Tree struct {
 	Nodes []Node
 	// Overview is the overview's id, empty where none is recorded.
 	Overview string
-	byID     map[string]int
+	// Unread is the files that open with a header this build could not read, so
+	// whether each is a document in force, and under which parent, is not known.
+	// Only the tree read at a commit fills it (AtCommit.Tree).
+	Unread []UnreadFile
+	byID   map[string]int
 	// outside is the ids the set records that are not in the tree: documents
 	// that stopped applying.
 	outside map[string]bool

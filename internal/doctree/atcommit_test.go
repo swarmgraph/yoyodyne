@@ -3,6 +3,7 @@ package doctree
 import (
 	"context"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
@@ -103,5 +104,61 @@ func TestACommitThatCannotBeReadIsAnError(t *testing.T) {
 	gitRepository(t, f.root)
 	if _, err := treeAt(f).MissingLinks(context.Background(), "0123456789abcdef0123456789abcdef01234567"); err == nil {
 		t.Fatal("MissingLinks() of a commit the repository does not hold returned no error")
+	}
+}
+
+// A child saved with Windows line endings is read as any other: its parent is
+// said to miss it, and every other document is still read.
+func TestADocumentWithWindowsLineEndingsIsInTheTree(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	run := gitRepository(t, f.root)
+	f.files["docs/designs/README.md"] = "# Designs\r\n\r\nThe designs are filed here.\r\n"
+	f.put("docs/designs/second.md", "second", "design", "merge-queue", nil, "Another decision.\n")
+	f.files["docs/designs/second.md"] = strings.ReplaceAll(f.files["docs/designs/second.md"], "\n", "\r\n")
+	missing, err := treeAt(f).MissingLinks(context.Background(), commitFixture(t, f, run))
+	if err != nil || len(missing) != 1 || missing[0].Parent != "merge-queue" || missing[0].Child != "second" {
+		t.Fatalf("MissingLinks() = %+v, %v, want the parent's link to second", missing, err)
+	}
+}
+
+// A file whose header this build cannot read is named, not taken for a document
+// that is gone, and what is missing elsewhere is still found. A file with no
+// header is no document.
+func TestAFileWhoseHeaderCannotBeReadIsNamed(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	run := gitRepository(t, f.root)
+	f.files["docs/designs/README.md"] = "# Designs\n"
+	f.put("docs/designs/second.md", "second", "design", "merge-queue", nil, "Another decision.\n")
+	f.put("docs/designs/newer.md", "newer-id", "design", "merge-queue", nil, "A decision.\n")
+	f.files["docs/designs/newer.md"] = strings.Replace(f.files["docs/designs/newer.md"], "---\n", "---\nadded_by_a_newer_build: yes\n", 1)
+	f.files["docs/designs/unnamed.md"] = "---\nlayout: page\n---\nWords.\n"
+	tree, err := treeAt(f).Tree(context.Background(), commitFixture(t, f, run))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if missing := tree.MissingLinks(); len(missing) != 1 || missing[0].Child != "second" {
+		t.Fatalf("MissingLinks() = %+v, want only the one to second", missing)
+	}
+	if len(tree.Unread) != 2 {
+		t.Fatalf("Unread = %+v, want the two files whose headers could not be read", tree.Unread)
+	}
+	for id, file := range map[string]string{"newer-id": "docs/designs/newer.md", "unnamed": "docs/designs/unnamed.md"} {
+		if unread, may := tree.MayBe(id); !may || unread.Path != file || unread.Problem == "" {
+			t.Fatalf("MayBe(%s) = %+v, %v, want %s", id, unread, may, file)
+		}
+	}
+	if unread, may := tree.MayBe("retired-long-ago"); may {
+		t.Fatalf("MayBe(retired-long-ago) = %+v, want none: both files are known to be other documents", unread)
+	}
+
+	f.files["docs/designs/broken.md"] = "---\nid: [\n---\nWords.\n"
+	tree, err = treeAt(f).Tree(context.Background(), commitFixture(t, f, run))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if unread, may := tree.MayBe("retired-long-ago"); !may || unread.Path != "docs/designs/broken.md" {
+		t.Fatalf("MayBe() = %+v, %v, want the file that may be any document", unread, may)
 	}
 }

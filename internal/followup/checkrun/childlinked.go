@@ -23,7 +23,9 @@ type DocumentTree interface {
 // nothing is owed any more: the child names another parent, or is no longer in
 // the tree because it was retired or removed. A parent the tree no longer holds
 // while the child still names it has not passed, because the child still has
-// to be placed under a parent that is there.
+// to be placed under a parent that is there. Where the parent or the child is
+// not in the tree and may be a file whose header this build cannot read, the
+// check could not be run.
 //
 // The tree is read once for each commit the target branch is at and kept for
 // the next follow-up asking about the same commit, so a round over many open
@@ -47,6 +49,9 @@ func (c *ChildLinked) Evaluate(ctx context.Context, check followup.Check) Findin
 	at := shortCommit(commit)
 	child, found := tree.Find(childID)
 	if !found {
+		if unread, may := tree.MayBe(childID); may {
+			return couldNotTell(childID, at, unread)
+		}
 		return Finding{Passed: true, Detail: fmt.Sprintf("%s is no longer in the document tree at %s, so %s owes it no link", childID, at, parentID)}
 	}
 	if child.Parent != parentID {
@@ -54,12 +59,21 @@ func (c *ChildLinked) Evaluate(ctx context.Context, check followup.Check) Findin
 	}
 	parent, found := tree.Find(parentID)
 	if !found {
+		if unread, may := tree.MayBe(parentID); may {
+			return couldNotTell(parentID, at, unread)
+		}
 		return Finding{Detail: fmt.Sprintf("%s still names %s as its parent at %s, and %s is not in the document tree there", childID, parentID, at, parentID)}
 	}
 	if parent.LinksTo(child.Path) {
 		return Finding{Passed: true, Detail: fmt.Sprintf("%s links to %s at %s at %s", parentID, childID, child.Path, at)}
 	}
 	return Finding{Detail: fmt.Sprintf("%s does not link to its child %s at %s at %s", parentID, childID, child.Path, at)}
+}
+
+// couldNotTell is the finding where a document the tree does not hold may be a
+// file on the target branch that could not be read.
+func couldNotTell(id, at string, unread doctree.UnreadFile) Finding {
+	return Finding{CouldNotRun: fmt.Sprintf("whether %s is still a document at %s could not be told, because the header of %s could not be read: %s", id, at, unread.Path, unread.Problem)}
 }
 
 // current is the target branch's commit and the tree it holds, read again only

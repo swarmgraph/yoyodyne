@@ -1,6 +1,7 @@
 package doccoverage
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -92,11 +93,25 @@ type Commit struct {
 var errNotFound = errors.New("not found")
 
 func (g Git) run(ctx context.Context, args ...string) (string, error) {
-	return g.runWith(ctx, nil, args...)
+	return g.runWith(ctx, nil, nil, args...)
 }
 
-// runWith is run with input on the command's standard input.
-func (g Git) runWith(ctx context.Context, input io.Reader, args ...string) (string, error) {
+// exactOutput keeps what a command wrote, byte for byte, up to the bound every
+// answer is held to.
+type exactOutput struct{ bytes.Buffer }
+
+func (o *exactOutput) Write(data []byte) (int, error) {
+	if o.Len()+len(data) > maxGitOutput {
+		return 0, fmt.Errorf("git answered with more than %d bytes", maxGitOutput)
+	}
+	return o.Buffer.Write(data)
+}
+
+// runWith is run with input on the command's standard input and, where exact is
+// given, its output written there byte for byte and none returned. The output
+// returned otherwise is read a line at a time, which drops the carriage return
+// a file with Windows line endings ends each line with.
+func (g Git) runWith(ctx context.Context, input io.Reader, exact io.Writer, args ...string) (string, error) {
 	if g.Process == nil {
 		return "", errors.New("the map has no way to run Git")
 	}
@@ -110,6 +125,7 @@ func (g Git) runWith(ctx context.Context, input io.Reader, args ...string) (stri
 		Dir:            g.Directory,
 		Env:            execution.GitEnvironment(nil),
 		Stdin:          input,
+		RawStdout:      exact,
 		Timeout:        timeout,
 		MaxOutputBytes: maxGitOutput,
 	}, nil)
@@ -433,10 +449,12 @@ func (g Git) ShowAll(ctx context.Context, commit string, paths []string) (map[st
 	if len(asked) == 0 {
 		return files, nil
 	}
-	out, err := g.runWith(ctx, strings.NewReader(input.String()), "cat-file", "--batch")
-	if err != nil {
+	// Git says how many bytes each file is, so the answer is read exactly.
+	var answer exactOutput
+	if _, err := g.runWith(ctx, strings.NewReader(input.String()), &answer, "cat-file", "--batch"); err != nil {
 		return nil, err
 	}
+	out := answer.String()
 	for _, file := range asked {
 		line, rest, found := strings.Cut(out, "\n")
 		if !found {
