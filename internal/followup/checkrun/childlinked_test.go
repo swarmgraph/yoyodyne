@@ -22,13 +22,24 @@ type branch struct {
 	headErr error
 	trees   map[string][]doctree.Source
 	unread  []doctree.UnreadFile
+	behind  map[string]bool
 	reads   int
 }
 
-func (b *branch) Head(context.Context) (string, error) {
+func (b *branch) BranchCommit(_ context.Context, name string) (string, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	if name != "main" {
+		return "", errors.New("no such branch")
+	}
 	return b.head, b.headErr
+}
+
+// Holds says every commit holds the landing but the ones behind it.
+func (b *branch) Holds(_ context.Context, commit, _ string) (bool, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return !b.behind[commit], nil
 }
 
 func (b *branch) Tree(_ context.Context, commit string) (doctree.Tree, error) {
@@ -90,7 +101,7 @@ func TestTheChildLinkedCheckPassesOnlyWhenNothingIsOwed(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			target := &branch{root: t.TempDir(), head: "c1", trees: map[string][]doctree.Source{"c1": c.sources}}
-			found := (&ChildLinked{Tree: target}).Evaluate(context.Background(), childLinkedCheck())
+			found := (&ChildLinked{Tree: target}).Evaluate(context.Background(), openLinkFollowUp())
 			if found.Passed != c.passed || found.CouldNotRun != "" || !strings.Contains(found.Detail, c.says) {
 				t.Fatalf("Evaluate() = %+v, want passed %v saying %q", found, c.passed, c.says)
 			}
@@ -105,13 +116,13 @@ func TestTheChildLinkedCheckReadsTheTreeOnceForEachCommit(t *testing.T) {
 	target := &branch{root: t.TempDir(), head: "c1", trees: map[string][]doctree.Source{"c1": documents("# Tree\n", linksChild)}}
 	check := &ChildLinked{Tree: target}
 	for range 3 {
-		check.Evaluate(context.Background(), childLinkedCheck())
+		check.Evaluate(context.Background(), openLinkFollowUp())
 	}
 	if target.reads != 1 {
 		t.Fatalf("the tree was read %d times for one commit, want once", target.reads)
 	}
 	target.headErr = errors.New("git rev-parse failed")
-	found := check.Evaluate(context.Background(), childLinkedCheck())
+	found := check.Evaluate(context.Background(), openLinkFollowUp())
 	if found.Passed || !strings.Contains(found.CouldNotRun, "git rev-parse failed") {
 		t.Fatalf("Evaluate() with an unreadable branch = %+v, want a check that could not be run", found)
 	}
@@ -152,7 +163,7 @@ func TestADocumentWhoseHeaderCannotBeReadIsNotTakenForGone(t *testing.T) {
 			if err != nil || (stored.State == followup.StateOpen) != c.open {
 				t.Fatalf("Load() = %+v, %v, want open %v", stored, err, c.open)
 			}
-			found := (&ChildLinked{Tree: target}).Evaluate(context.Background(), childLinkedCheck())
+			found := (&ChildLinked{Tree: target}).Evaluate(context.Background(), openLinkFollowUp())
 			if c.open && (found.Passed || !strings.Contains(found.CouldNotRun, "docs/designs/unread.md")) {
 				t.Fatalf("Evaluate() = %+v, want a check that could not be run, naming the file", found)
 			}
@@ -166,7 +177,7 @@ func openLinkFollowUp() followup.FollowUp {
 	return followup.FollowUp{
 		SchemaVersion: followup.SchemaVersion, Waits: ownership.MoverHarness, Owner: ownership.MoverArchitect,
 		About: []followup.Subject{{Kind: followup.SubjectDocument, ID: "tree"}, {Kind: followup.SubjectDocument, ID: "links"}},
-		Check: childLinkedCheck(), BackToOwnerAt: start.Add(24 * time.Hour), ToManagerAt: start.Add(72 * time.Hour),
+		Check: childLinkedCheck(), ReadFrom: &followup.BranchReading{Branch: "main", Commit: "c1"}, BackToOwnerAt: start.Add(24 * time.Hour), ToManagerAt: start.Add(72 * time.Hour),
 		Origin: followup.Origin{Kind: followup.OriginHarness}, CreatedAt: start, State: followup.StateOpen,
 	}
 }
@@ -202,5 +213,32 @@ func TestTheParentsLineLandingClosesTheFollowUp(t *testing.T) {
 	}
 	if len(reports.filed) != 0 {
 		t.Fatalf("reports = %+v, want none: the harness waits on it", reports.filed)
+	}
+}
+
+// Nothing is judged from a target branch that does not hold the landing the
+// link was found missing at, whether its tree lacks the child, places it under
+// another parent, or links to it.
+func TestTheChildLinkedCheckJudgesNothingFromABranchBehindTheLanding(t *testing.T) {
+	t.Parallel()
+	moved := linksChild
+	moved.Parent = "overview"
+	for name, sources := range map[string][]doctree.Source{
+		"no child yet":              documents("# Tree\n", doctree.Source{}),
+		"the child's former parent": documents("# Tree\n", moved),
+		"a link since dropped":      documents("# Tree\n\n[The links design](links.md) says.\n", linksChild),
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			target := &branch{root: t.TempDir(), head: "c0", trees: map[string][]doctree.Source{"c0": sources, "c1": documents("# Tree\n", linksChild)}, behind: map[string]bool{"c0": true}}
+			check := &ChildLinked{Tree: target}
+			if found := check.Evaluate(context.Background(), openLinkFollowUp()); found.Passed || !strings.Contains(found.CouldNotRun, "main in the main checkout is at c0, which does not hold c1") {
+				t.Fatalf("Evaluate() = %+v, want a check that could not be run", found)
+			}
+			target.moveTo("c1")
+			if found := check.Evaluate(context.Background(), openLinkFollowUp()); found.Passed || found.CouldNotRun != "" {
+				t.Fatalf("Evaluate() once caught up = %+v, want the link still missing", found)
+			}
+		})
 	}
 }

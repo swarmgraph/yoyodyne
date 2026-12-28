@@ -26,7 +26,9 @@ type linkTree struct {
 	missing map[string][]doctree.MissingLink
 }
 
-func (l *linkTree) Head(context.Context) (string, error) {
+func (l *linkTree) CurrentBranch(context.Context) (string, error) { return "main", nil }
+
+func (l *linkTree) BranchCommit(context.Context, string) (string, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return l.head, nil
@@ -91,6 +93,9 @@ func TestAChildLandingUnderAParentThatDoesNotLinkToItWritesOneFollowUp(t *testin
 	if got.Check.Name != followup.CheckChildLinked || got.Check.Arguments[followup.ArgParent] != designMissesChild.Parent || got.Check.Arguments[followup.ArgChild] != designMissesChild.Child {
 		t.Fatalf("check = %+v, want child-linked naming the parent and the child", got.Check)
 	}
+	if got.ReadFrom == nil || *got.ReadFrom != (followup.BranchReading{Branch: "main", Commit: "c1"}) {
+		t.Fatalf("read from %+v, want main at the landed commit c1", got.ReadFrom)
+	}
 	if !got.BackToOwnerAt.Equal(childLinksAt.Add(24*time.Hour)) || !got.ToManagerAt.Equal(childLinksAt.Add(72*time.Hour)) {
 		t.Fatalf("deadlines = %s and %s, want a day and three days after %s", got.BackToOwnerAt, got.ToManagerAt, childLinksAt)
 	}
@@ -139,7 +144,7 @@ func TestALinkTheBriefMissesIsTheLeadProductManagers(t *testing.T) {
 	t.Parallel()
 	tree := &linkTree{missing: map[string][]doctree.MissingLink{"c1": {briefMissesChild}}}
 	links, store := newChildLinks(t, tree)
-	if _, err := links.Landed(context.Background(), "c1"); err != nil {
+	if _, err := links.Landed(context.Background(), followup.BranchReading{Branch: "main", Commit: "c1"}); err != nil {
 		t.Fatal(err)
 	}
 	all := kept(t, store)
@@ -175,7 +180,7 @@ func TestTheStartPassWritesOneFollowUpForEachLinkMissing(t *testing.T) {
 	if again, err := links.AtStart(context.Background()); err != nil || len(again.Written) != 0 {
 		t.Fatalf("a second start = %+v, %v, want nothing written", again, err)
 	}
-	landed, err := links.Landed(context.Background(), "c1")
+	landed, err := links.Landed(context.Background(), followup.BranchReading{Branch: "main", Commit: "c1"})
 	if err != nil || len(landed.Written) != 1 || landed.Written[0].Check.Arguments[followup.ArgChild] != closed.Check.Arguments[followup.ArgChild] {
 		t.Fatalf("a landing still finding the closed link missing = %+v, %v, want it written again", landed, err)
 	}
@@ -204,7 +209,9 @@ func TestADocumentLandingThroughTheMergeQueueWritesItsFollowUps(t *testing.T) {
 // reader expected has asked, so the writers that read it write together.
 type meetingTree struct{ readers sync.WaitGroup }
 
-func (m *meetingTree) Head(context.Context) (string, error) { return "c1", nil }
+func (m *meetingTree) CurrentBranch(context.Context) (string, error) { return "main", nil }
+
+func (m *meetingTree) BranchCommit(context.Context, string) (string, error) { return "c1", nil }
 
 func (m *meetingTree) MissingLinks(context.Context, string) ([]doctree.MissingLink, error) {
 	m.readers.Done()
@@ -271,7 +278,9 @@ type anyCommitTree struct {
 	asked []string
 }
 
-func (a *anyCommitTree) Head(context.Context) (string, error) { return "", a.err }
+func (a *anyCommitTree) CurrentBranch(context.Context) (string, error) { return "", a.err }
+
+func (a *anyCommitTree) BranchCommit(context.Context, string) (string, error) { return "", a.err }
 
 func (a *anyCommitTree) MissingLinks(_ context.Context, commit string) ([]doctree.MissingLink, error) {
 	a.asked = append(a.asked, commit)

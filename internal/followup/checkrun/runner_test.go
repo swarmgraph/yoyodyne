@@ -155,7 +155,7 @@ type counting struct {
 	calls   int
 }
 
-func (c *counting) Evaluate(context.Context, followup.Check) Finding {
+func (c *counting) Evaluate(context.Context, followup.FollowUp) Finding {
 	c.mu.Lock()
 	c.running++
 	c.calls++
@@ -238,7 +238,7 @@ func TestTheEnvironmentChecks(t *testing.T) {
 		if err := c.check.Validate(); err != nil {
 			t.Fatalf("%v is not a valid check: %v", c.check, err)
 		}
-		found := environment.Evaluate(context.Background(), c.check)
+		found := environment.Evaluate(context.Background(), followup.FollowUp{Check: c.check})
 		if found.Passed != c.passed || (c.couldNotRun == "") != (found.CouldNotRun == "") || !strings.Contains(found.CouldNotRun, c.couldNotRun) {
 			t.Errorf("%v found %+v, want passed %t and could-not-run %q", c.check.Arguments, found, c.passed, c.couldNotRun)
 		}
@@ -285,7 +285,7 @@ func TestOnlyTheHarnesssOwnHoldsAreLiftedByIt(t *testing.T) {
 func TestADeclaredCommandCheck(t *testing.T) {
 	t.Parallel()
 	check := followup.Check{Name: followup.CheckCommand, Arguments: map[string]string{followup.ArgName: "simulator-booted"}}
-	if found := (Commands{}).Evaluate(context.Background(), check); found.Passed || !strings.Contains(found.CouldNotRun, "declares no command check") {
+	if found := (Commands{}).Evaluate(context.Background(), followup.FollowUp{Check: check}); found.Passed || !strings.Contains(found.CouldNotRun, "declares no command check") {
 		t.Fatalf("an undeclared check found %+v", found)
 	}
 	commands := Commands{Declared: map[string]DeclaredCommand{"simulator-booted": {Command: "xcrun simctl list | grep Booted"}},
@@ -295,7 +295,7 @@ func TestADeclaredCommandCheck(t *testing.T) {
 			}
 			return "", nil
 		}}
-	if found := commands.Evaluate(context.Background(), check); !found.Passed {
+	if found := commands.Evaluate(context.Background(), followup.FollowUp{Check: check}); !found.Passed {
 		t.Fatalf("the declared check found %+v, want it passed", found)
 	}
 }

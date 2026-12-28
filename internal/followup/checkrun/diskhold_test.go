@@ -37,13 +37,13 @@ func TestTheDiskSpaceCheckPassesOnlyAtTheWarningLevel(t *testing.T) {
 		{90 << 30, true},
 	} {
 		environment := Environment{DiskFolders: folders, DiskLevel: 40 << 30, DiskFree: diskReading(test.free)}
-		found := environment.Evaluate(context.Background(), check)
+		found := environment.Evaluate(context.Background(), followup.FollowUp{Check: check})
 		if found.Passed != test.passed || found.CouldNotRun != "" || !strings.Contains(found.Detail, "the state directory") {
 			t.Errorf("with %d GiB free: %+v, want passed %t with the folder named", test.free>>30, found, test.passed)
 		}
 	}
 	unknown := Environment{DiskFolders: folders, DiskLevel: 40 << 30, DiskFree: diskReading(90 << 30)}.
-		Evaluate(context.Background(), EnvironmentCheck(followup.EnvironmentDiskSpaceFree, "elsewhere"))
+		Evaluate(context.Background(), followup.FollowUp{Check: EnvironmentCheck(followup.EnvironmentDiskSpaceFree, "elsewhere")})
 	if unknown.Passed || unknown.CouldNotRun == "" {
 		t.Errorf("a folder the harness does not read = %+v, want a check that could not run", unknown)
 	}

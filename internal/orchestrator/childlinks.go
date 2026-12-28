@@ -24,6 +24,10 @@ package orchestrator
 // follow-up its owner closed with a reason is not written again at a start, and
 // is again at the next landing that finds it still missing.
 //
+// Each names the branch and commit the link was found missing at, because the
+// check reads that branch in the main checkout, which can be behind the landing
+// or on another branch.
+//
 // Nothing here fails a landing or stops a run: what could not be written is
 // noted on the landed document's work item, or said on the session's log, and
 // caught by the next landing's reading of the whole tree, or the next start's.
@@ -63,7 +67,8 @@ type ChildLinkStore interface {
 // ChildLinkTree reads the links parents are missing on the target branch. It
 // is satisfied by doctree.AtCommit.
 type ChildLinkTree interface {
-	Head(ctx context.Context) (string, error)
+	CurrentBranch(ctx context.Context) (string, error)
+	BranchCommit(ctx context.Context, branch string) (string, error)
 	MissingLinks(ctx context.Context, commit string) ([]doctree.MissingLink, error)
 }
 
@@ -92,7 +97,7 @@ func (c *ChildLinkFollowUps) DocumentLanded(ctx context.Context, state runstate.
 	if c == nil || state.Document == nil || state.Integration == nil || state.Status != runstate.StatusSucceeded || state.Repository == runstate.RepositoryIntent {
 		return ChildLinksWritten{}, nil
 	}
-	return c.Landed(ctx, landedTreeCommit(state))
+	return c.Landed(ctx, followup.BranchReading{Branch: state.Integration.TargetBranch, Commit: landedTreeCommit(state)})
 }
 
 // landedTreeCommit is the commit whose tree is the target branch's as a run
@@ -121,10 +126,10 @@ func (c *ChildLinkFollowUps) documentLandedNoting(ctx context.Context, tracker W
 	recordedDocumentItem(tracker, state).note(ctx, fmt.Sprintf("After run %s landed document %s, Yoyodyne %s. The document stays landed, and the next document landing reads the whole tree again.", state.RunID, state.Document.WriteID, problem))
 }
 
-// Landed writes the follow-ups for the links missing at commit, which a
-// document landed at, for each that has no open one.
-func (c *ChildLinkFollowUps) Landed(ctx context.Context, commit string) (ChildLinksWritten, error) {
-	return c.write(ctx, commit, func(standing followup.FollowUp) bool { return standing.State == followup.StateOpen })
+// Landed writes the follow-ups for the links missing at the commit a document
+// landed at on its target branch, for each that has no open one.
+func (c *ChildLinkFollowUps) Landed(ctx context.Context, from followup.BranchReading) (ChildLinksWritten, error) {
+	return c.write(ctx, from, func(standing followup.FollowUp) bool { return standing.State == followup.StateOpen })
 }
 
 // AtStart writes the follow-ups for the links missing at the target branch's
@@ -133,16 +138,20 @@ func (c *ChildLinkFollowUps) AtStart(ctx context.Context) (ChildLinksWritten, er
 	if c == nil {
 		return ChildLinksWritten{}, nil
 	}
-	commit, err := c.Tree.Head(ctx)
+	branch, err := c.Tree.CurrentBranch(ctx)
+	if err != nil {
+		return ChildLinksWritten{}, fmt.Errorf("read which branch is the target: %w", err)
+	}
+	commit, err := c.Tree.BranchCommit(ctx, branch)
 	if err != nil {
 		return ChildLinksWritten{}, fmt.Errorf("read the target branch's commit: %w", err)
 	}
-	return c.write(ctx, commit, func(followup.FollowUp) bool { return true })
+	return c.write(ctx, followup.BranchReading{Branch: branch, Commit: commit}, func(followup.FollowUp) bool { return true })
 }
 
-// write reads the links missing at commit and writes a follow-up for each that
+// write reads the links missing where from says and writes a follow-up for each that
 // no follow-up kept answers, where counts says which kept ones answer a link.
-func (c *ChildLinkFollowUps) write(ctx context.Context, commit string, counts func(followup.FollowUp) bool) (ChildLinksWritten, error) {
+func (c *ChildLinkFollowUps) write(ctx context.Context, from followup.BranchReading, counts func(followup.FollowUp) bool) (ChildLinksWritten, error) {
 	var written ChildLinksWritten
 	if c == nil {
 		return written, nil
@@ -150,9 +159,9 @@ func (c *ChildLinkFollowUps) write(ctx context.Context, commit string, counts fu
 	if c.FollowUps == nil || c.Tree == nil {
 		return written, errors.New("this harness was given no way to keep follow-ups or read the document tree")
 	}
-	missing, err := c.Tree.MissingLinks(ctx, commit)
+	missing, err := c.Tree.MissingLinks(ctx, from.Commit)
 	if err != nil {
-		return written, fmt.Errorf("read the document tree at %s: %w", commit, err)
+		return written, fmt.Errorf("read the document tree at %s: %w", from.Commit, err)
 	}
 	if len(missing) == 0 {
 		return written, nil
@@ -168,7 +177,7 @@ func (c *ChildLinkFollowUps) write(ctx context.Context, commit string, counts fu
 			written.Unowned = append(written.Unowned, link)
 			continue
 		}
-		offered = append(offered, ChildLinkFollowUp(link, ownership.Mover(owner), now))
+		offered = append(offered, ChildLinkFollowUp(link, from, ownership.Mover(owner), now))
 	}
 	written.Written, err = c.FollowUps.AddUnanswered(offered, func(kept, offered followup.FollowUp) bool {
 		return kept.Check.Name == offered.Check.Name && maps.Equal(kept.Check.Arguments, offered.Check.Arguments) && counts(kept)
@@ -179,9 +188,9 @@ func (c *ChildLinkFollowUps) write(ctx context.Context, commit string, counts fu
 	return written, nil
 }
 
-// ChildLinkFollowUp is the follow-up for one missing link, owned by owner,
-// written at now.
-func ChildLinkFollowUp(link doctree.MissingLink, owner ownership.Mover, now time.Time) followup.FollowUp {
+// ChildLinkFollowUp is the follow-up for one link missing where from says,
+// owned by owner, written at now.
+func ChildLinkFollowUp(link doctree.MissingLink, from followup.BranchReading, owner ownership.Mover, now time.Time) followup.FollowUp {
 	return followup.FollowUp{
 		SchemaVersion: followup.SchemaVersion,
 		Waits:         ownership.MoverHarness,
@@ -190,6 +199,7 @@ func ChildLinkFollowUp(link doctree.MissingLink, owner ownership.Mover, now time
 		Check: followup.Check{Name: followup.CheckChildLinked, Arguments: map[string]string{
 			followup.ArgParent: link.Parent, followup.ArgChild: link.Child,
 		}},
+		ReadFrom:      &from,
 		BackToOwnerAt: now.Add(childLinkBackToOwnerAfter),
 		ToManagerAt:   now.Add(childLinkToManagerAfter),
 		Origin:        followup.Origin{Kind: followup.OriginHarness},

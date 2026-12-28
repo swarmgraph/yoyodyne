@@ -65,9 +65,27 @@ func TestMissingLinksAreReadAtTheCommitNamed(t *testing.T) {
 	if !reflect.DeepEqual(missing, want) {
 		t.Fatalf("MissingLinks(%s) = %+v, want %+v", unlinked, missing, want)
 	}
-	head, err := at.Head(ctx)
-	if err != nil || head != unlinked {
-		t.Fatalf("Head() = %q, %v, want %q", head, err, unlinked)
+	run("checkout", "-q", "-b", "elsewhere", linked)
+	if commit, err := at.BranchCommit(ctx, "main"); err != nil || commit != unlinked {
+		t.Fatalf("BranchCommit(main) from another branch = %q, %v, want %q", commit, err, unlinked)
+	}
+	if branch, err := at.CurrentBranch(ctx); err != nil || branch != "elsewhere" {
+		t.Fatalf("CurrentBranch() = %q, %v, want elsewhere", branch, err)
+	}
+	if _, err := at.BranchCommit(ctx, "gone"); err == nil {
+		t.Fatal("BranchCommit() of a branch the repository does not have returned no error")
+	}
+	run("checkout", "-q", "--detach")
+	if branch, err := at.CurrentBranch(ctx); err == nil {
+		t.Fatalf("CurrentBranch() on no branch = %q, want an error", branch)
+	}
+	for landed, want := range map[string]bool{linked: true, "0123456789abcdef0123456789abcdef01234567": false} {
+		if holds, err := at.Holds(ctx, unlinked, landed); err != nil || holds != want {
+			t.Fatalf("Holds(%s, %s) = %v, %v, want %v", unlinked, landed, holds, err, want)
+		}
+	}
+	if holds, err := at.Holds(ctx, linked, unlinked); err != nil || holds {
+		t.Fatalf("Holds() of a later landing = %v, %v, want false", holds, err)
 	}
 }
 

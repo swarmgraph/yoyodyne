@@ -159,6 +159,33 @@ func (g Git) Head(ctx context.Context) (string, error) {
 	return strings.TrimSpace(out), nil
 }
 
+// CurrentBranch is the branch the checkout is on, which is the target branch
+// of what the harness starts from the primary checkout. A checkout on no branch
+// is an error rather than a guess.
+func (g Git) CurrentBranch(ctx context.Context) (string, error) {
+	out, err := g.run(ctx, "symbolic-ref", "--quiet", "--short", "HEAD")
+	if errors.Is(err, errNotFound) {
+		return "", errors.New("the checkout is on no branch")
+	}
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(out), nil
+}
+
+// BranchCommit is the full id of the commit a local branch is at, whichever
+// branch the checkout is on.
+func (g Git) BranchCommit(ctx context.Context, branch string) (string, error) {
+	out, err := g.run(ctx, "rev-parse", "--verify", "--quiet", "refs/heads/"+branch+"^{commit}")
+	if errors.Is(err, errNotFound) {
+		return "", fmt.Errorf("this repository has no branch %s", branch)
+	}
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(out), nil
+}
+
 // TrackedFiles lists every file the commit holds, by repository path.
 func (g Git) TrackedFiles(ctx context.Context, commit string) ([]string, error) {
 	out, err := g.run(ctx, "ls-tree", "-r", "--name-only", "-z", commit)

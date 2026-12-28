@@ -75,7 +75,8 @@ const (
 	// configuration. Argument: name, the declared name and never the command.
 	CheckCommand CheckName = "command"
 	// CheckChildLinked is a parent document linking down to one of its
-	// children, on the target branch at its current commit, or nothing being
+	// children, on the target branch the follow-up names (FollowUp.ReadFrom) at
+	// its current commit, or nothing being
 	// owed any more because the child no longer names that parent or is no
 	// longer in the tree (docs/designs/missing-child-links-reach-their-owner.md,
 	// decision 2). Arguments: parent and child, both document ids.

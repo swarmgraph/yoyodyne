@@ -27,9 +27,12 @@ import (
 // CommitFiles is how a commit's files are read. It is satisfied by
 // doccoverage.Git.
 type CommitFiles interface {
-	// Head is the commit the checkout's HEAD names, which is the target
-	// branch's in the primary checkout.
-	Head(ctx context.Context) (string, error)
+	// CurrentBranch is the branch the primary checkout is on, BranchCommit the
+	// commit a branch is at wherever the checkout is, and OnBranch whether head
+	// holds commit.
+	CurrentBranch(ctx context.Context) (string, error)
+	BranchCommit(ctx context.Context, branch string) (string, error)
+	OnBranch(ctx context.Context, commit, head string) (bool, error)
 	TrackedFiles(ctx context.Context, commit string) ([]string, error)
 	ShowAll(ctx context.Context, commit string, paths []string) (map[string][]byte, error)
 }
@@ -45,9 +48,21 @@ type AtCommit struct {
 	Files   []string
 }
 
-// Head is the commit the checkout's HEAD names.
-func (a AtCommit) Head(ctx context.Context) (string, error) {
-	return a.Git.Head(ctx)
+// CurrentBranch is the target branch of what the harness starts now, by name:
+// the branch the primary checkout is on.
+func (a AtCommit) CurrentBranch(ctx context.Context) (string, error) {
+	return a.Git.CurrentBranch(ctx)
+}
+
+// BranchCommit is the commit the named branch is at.
+func (a AtCommit) BranchCommit(ctx context.Context, branch string) (string, error) {
+	return a.Git.BranchCommit(ctx, branch)
+}
+
+// Holds reports whether commit's history holds landed. A landed commit this
+// repository does not have yet is not held.
+func (a AtCommit) Holds(ctx context.Context, commit, landed string) (bool, error) {
+	return a.Git.OnBranch(ctx, landed, commit)
 }
 
 // Tree is the tree commit holds: every document in force in the folders and

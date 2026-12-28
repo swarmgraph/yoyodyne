@@ -49,8 +49,29 @@ func TestTheHarnessWaitsOnAFollowUpItWrote(t *testing.T) {
 	waiting.Waits, waiting.Owner = ownership.MoverHarness, ownership.MoverArchitect
 	waiting.Blocks = Blocks{}
 	waiting.Check = Check{Name: CheckChildLinked, Arguments: map[string]string{ArgParent: "overview", ArgChild: "checks"}}
+	waiting.ReadFrom = &BranchReading{Branch: "team/main", Commit: "0123456789abcdef0123456789abcdef01234567"}
 	if err := waiting.Validate(); err != nil {
 		t.Fatalf("Validate() = %v", err)
+	}
+	// It says which branch and commit the link was found missing at.
+	for name, from := range map[string]*BranchReading{
+		"nothing read":          nil,
+		"no branch":             {Commit: "0123456"},
+		"a branch as an option": {Branch: "--all", Commit: "0123456"},
+		"a revision":            {Branch: "main~1", Commit: "0123456"},
+		"no commit":             {Branch: "main"},
+		"a commit as an option": {Branch: "main", Commit: "--all"},
+	} {
+		refused := waiting
+		refused.ReadFrom = from
+		if err := refused.Validate(); err == nil {
+			t.Errorf("%s: a missing link's follow-up was accepted", name)
+		}
+	}
+	other := open()
+	other.ReadFrom = &BranchReading{Branch: "main", Commit: "0123456"}
+	if err := other.Validate(); err == nil {
+		t.Error("a follow-up for something else was accepted with where a link was read from")
 	}
 }
 

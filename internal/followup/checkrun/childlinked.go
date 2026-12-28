@@ -12,7 +12,8 @@ import (
 // DocumentTree is how the child-linked check reads the document tree on the
 // target branch. It is satisfied by doctree.AtCommit.
 type DocumentTree interface {
-	Head(ctx context.Context) (string, error)
+	BranchCommit(ctx context.Context, branch string) (string, error)
+	Holds(ctx context.Context, commit, landed string) (bool, error)
 	Tree(ctx context.Context, commit string) (doctree.Tree, error)
 }
 
@@ -27,6 +28,11 @@ type DocumentTree interface {
 // not in the tree and may be a file whose header this build cannot read, the
 // check could not be run.
 //
+// The branch is the one the follow-up names, whatever branch the main checkout
+// is on. Where that branch does not hold the commit the link was found missing
+// at, the check could not be run: the main checkout is not yet caught up with
+// what landed, so what its tree lacks says nothing about the child.
+//
 // The tree is read once for each commit the target branch is at and kept for
 // the next follow-up asking about the same commit, so a round over many open
 // link follow-ups reads Git once, and a round after the branch has not moved
@@ -37,16 +43,25 @@ type ChildLinked struct {
 	mu     sync.Mutex
 	commit string
 	read   doctree.Tree
+	// held is the landed commits the commit is known to hold.
+	held map[string]bool
 }
 
 // Evaluate runs one child-linked check.
-func (c *ChildLinked) Evaluate(ctx context.Context, check followup.Check) Finding {
-	parentID, childID := check.Arguments[followup.ArgParent], check.Arguments[followup.ArgChild]
-	commit, tree, err := c.current(ctx)
+func (c *ChildLinked) Evaluate(ctx context.Context, standing followup.FollowUp) Finding {
+	parentID, childID := standing.Check.Arguments[followup.ArgParent], standing.Check.Arguments[followup.ArgChild]
+	if standing.ReadFrom == nil {
+		return Finding{CouldNotRun: "the follow-up does not say which branch the link was found missing on"}
+	}
+	from := *standing.ReadFrom
+	commit, tree, holds, err := c.current(ctx, from)
 	if err != nil {
-		return Finding{CouldNotRun: fmt.Sprintf("the document tree on the target branch could not be read: %v", err)}
+		return Finding{CouldNotRun: fmt.Sprintf("the document tree on %s could not be read: %v", from.Branch, err)}
 	}
 	at := shortCommit(commit)
+	if !holds {
+		return Finding{CouldNotRun: fmt.Sprintf("%s in the main checkout is at %s, which does not hold %s, where the link was found missing; it has to catch up first", from.Branch, at, shortCommit(from.Commit))}
+	}
 	child, found := tree.Find(childID)
 	if !found {
 		if unread, may := tree.MayBe(childID); may {
@@ -76,27 +91,34 @@ func couldNotTell(id, at string, unread doctree.UnreadFile) Finding {
 	return Finding{CouldNotRun: fmt.Sprintf("whether %s is still a document at %s could not be told, because the header of %s could not be read: %s", id, at, unread.Path, unread.Problem)}
 }
 
-// current is the target branch's commit and the tree it holds, read again only
-// when the commit has moved.
-func (c *ChildLinked) current(ctx context.Context) (string, doctree.Tree, error) {
+// current is the commit the branch the link was read from is at, the tree it
+// holds, and whether it holds the commit the link was found missing at. The
+// tree is read again only when the commit differs from the last one read.
+func (c *ChildLinked) current(ctx context.Context, from followup.BranchReading) (string, doctree.Tree, bool, error) {
 	if c.Tree == nil {
-		return "", doctree.Tree{}, fmt.Errorf("this session was given no way to read the document tree")
+		return "", doctree.Tree{}, false, fmt.Errorf("this session was given no way to read the document tree")
 	}
-	commit, err := c.Tree.Head(ctx)
+	commit, err := c.Tree.BranchCommit(ctx, from.Branch)
 	if err != nil {
-		return "", doctree.Tree{}, err
+		return "", doctree.Tree{}, false, err
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.commit == commit {
-		return commit, c.read, nil
+	if c.commit != commit || !c.held[from.Commit] {
+		holds, err := c.Tree.Holds(ctx, commit, from.Commit)
+		if err != nil || !holds {
+			return commit, doctree.Tree{}, false, err
+		}
 	}
-	tree, err := c.Tree.Tree(ctx, commit)
-	if err != nil {
-		return "", doctree.Tree{}, err
+	if c.commit != commit {
+		tree, err := c.Tree.Tree(ctx, commit)
+		if err != nil {
+			return "", doctree.Tree{}, false, err
+		}
+		c.commit, c.read, c.held = commit, tree, map[string]bool{}
 	}
-	c.commit, c.read = commit, tree
-	return commit, tree, nil
+	c.held[from.Commit] = true
+	return commit, c.read, true, nil
 }
 
 func parentSays(parent string) string {

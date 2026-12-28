@@ -51,6 +51,11 @@ type FollowUp struct {
 	KeepsStopListed bool `json:"keeps_stop_listed,omitempty"`
 	// Check is the one check whose passing ends it.
 	Check Check `json:"check"`
+	// ReadFrom is, on a missing link's follow-up and no other, where the link
+	// was found missing. The check reads that branch, and judges nothing from a
+	// commit that does not hold the one named here: a branch that has not caught
+	// up with a landing lacks the child for a reason other than its being gone.
+	ReadFrom *BranchReading `json:"read_from,omitempty"`
 	// BackToOwnerAt is when it goes back to its owner, and ToManagerAt when it
 	// goes to the owner's manager.
 	BackToOwnerAt time.Time `json:"back_to_owner_at"`
@@ -116,6 +121,23 @@ func (r CheckResult) validate() error {
 	}
 	if err := validText("reason it could not be run", r.CouldNotRun, false); err != nil {
 		problems = append(problems, err)
+	}
+	return errors.Join(problems...)
+}
+
+// BranchReading is a target branch, by name, and the commit of it that was read.
+type BranchReading struct {
+	Branch string `json:"branch"`
+	Commit string `json:"commit"`
+}
+
+func (r BranchReading) validate() error {
+	var problems []error
+	if r.Branch == "" || len(r.Branch) > MaxReferenceBytes || strings.HasPrefix(r.Branch, "-") || strings.ContainsAny(r.Branch, " \t\r\n\x00~^:?*[\\") {
+		problems = append(problems, fmt.Errorf("the branch it was read from, %q, is not a branch's name", r.Branch))
+	}
+	if err := validReference(r.Commit); err != nil {
+		problems = append(problems, fmt.Errorf("the commit it was read from: %w", err))
 	}
 	return errors.Join(problems...)
 }
@@ -345,6 +367,16 @@ func (f FollowUp) Validate() error {
 	}
 	if err := f.Check.Validate(); err != nil {
 		problems = append(problems, err)
+	}
+	switch {
+	case f.Check.Name == CheckChildLinked && f.ReadFrom == nil:
+		problems = append(problems, errors.New("a follow-up for a missing link records the branch and commit the link was found missing at"))
+	case f.Check.Name != CheckChildLinked && f.ReadFrom != nil:
+		problems = append(problems, fmt.Errorf("only a follow-up for a missing link records where it was read from, and this one's check is %q", f.Check.Name))
+	case f.ReadFrom != nil:
+		if err := f.ReadFrom.validate(); err != nil {
+			problems = append(problems, err)
+		}
 	}
 	if f.CreatedAt.IsZero() {
 		problems = append(problems, errors.New("a follow-up records when it was written"))

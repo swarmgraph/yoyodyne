@@ -37,6 +37,9 @@ func TestAWatchSessionsStartWritesAFollowUpForALinkMissingOnTheTargetBranch(t *t
 		got.Check.Arguments[followup.ArgParent] != "brief" || got.Check.Arguments[followup.ArgChild] != "queue" {
 		t.Fatalf("follow-up = %+v, want the Lead Product Manager's, for the brief's link to the design", got)
 	}
+	if from := kept[0].ReadFrom; from == nil || from.Branch != "main" || len(from.Commit) != 40 {
+		t.Fatalf("read from %+v, want main at its commit", from)
+	}
 	if !strings.Contains(log.String(), "wrote 1 follow-up") {
 		t.Fatalf("log = %q, want what was written", log.String())
 	}
