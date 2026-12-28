@@ -196,10 +196,10 @@ func RelatedTo(documents []Document, document Document, links []string) []Relate
 	return related
 }
 
-// authority ranks a kind where a link alone joins two documents, the highest
+// kindRank ranks a kind where a link alone joins two documents, the highest
 // first at zero. The overview ranks with the guides because it restates what
 // the documents under it decide.
-func authority(kind string) int {
+func kindRank(kind string) int {
 	switch artifact.Kind(kind) {
 	case artifact.KindBrief, artifact.KindGoals, artifact.KindNonGoals, artifact.KindRules:
 		return 0
@@ -233,7 +233,7 @@ func Place(landed Document, with Related) (marked, other Document, relation Rela
 	case RelationSupportedBy:
 		swap = true
 	case RelationLinks:
-		swap = authority(landed.Kind) < authority(with.Document.Kind)
+		swap = kindRank(landed.Kind) < kindRank(with.Document.Kind)
 	}
 	if swap {
 		marked, other, relation = other, marked, relation.Turned()
