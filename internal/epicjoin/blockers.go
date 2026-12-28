@@ -21,6 +21,12 @@ import (
 // Each scheduler pass follows the links from every open epic, and each such item
 // is one question about scope to the Lead Product Manager, naming the add that
 // would bring it in. It never joins and starts nothing.
+//
+// A piece whose joining judgment is not made yet is not such an item. A split
+// piece is a child of the member it came from, so it could block that member from
+// the moment it is created, and the question would say it does not join on its own
+// just before it did. It is asked about here only once it was judged and did not
+// join.
 // docs/designs/epic-mode-design.md, section 5, "An item outside the epic that
 // could block a member", states the rule.
 
@@ -32,7 +38,9 @@ type outsideBlocker struct {
 }
 
 // outsideBlockers is every open item outside an open epic that could block one of
-// its members, its joined pieces or its own item, read from the tracker now. An
+// its members, its joined pieces or its own item, read from the tracker now. A
+// piece still to be judged is left out, and so is what is reached only through it,
+// which is looked at once that piece is decided. An
 // epic whose progress cannot be read is passed over, as it is by every other step.
 func (j Joiner) outsideBlockers(ctx context.Context) ([]outsideBlocker, error) {
 	view, err := j.read()
@@ -51,7 +59,8 @@ func (j Joiner) outsideBlockers(ctx context.Context) ([]outsideBlocker, error) {
 		}
 		entry, _ := view.Entry(naming)
 		inside := append([]string{epic.WorkItemID}, view.Items(epic)...)
-		for _, blocker := range beads.OutsideBlockers(inside, func(id string) bool { return slices.Contains(inside, id) }, items) {
+		undecided := j.undecided(view, epic, entry, items)
+		for _, blocker := range beads.OutsideBlockers(inside, func(id string) bool { return undecided[id] || slices.Contains(inside, id) }, items) {
 			found = append(found, outsideBlocker{naming, entry, blocker})
 		}
 	}
