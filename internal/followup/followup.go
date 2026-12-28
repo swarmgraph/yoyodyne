@@ -60,9 +60,12 @@ type FollowUp struct {
 	// goes to the owner's manager.
 	BackToOwnerAt time.Time `json:"back_to_owner_at"`
 	ToManagerAt   time.Time `json:"to_manager_at"`
-	Origin        Origin    `json:"origin"`
-	CreatedAt     time.Time `json:"created_at"`
-	State         State     `json:"state"`
+	// OwnerWokenAt is, on a missing link's follow-up and no other, when the last
+	// pass its owner was woken for it completed, which paces the next.
+	OwnerWokenAt *time.Time `json:"owner_woken_at,omitempty"`
+	Origin       Origin     `json:"origin"`
+	CreatedAt    time.Time  `json:"created_at"`
+	State        State      `json:"state"`
 	// Passed is set once the check passed, and Closed once somebody closed or
 	// withdrew it; never both.
 	Passed *Passed `json:"passed,omitempty"`
@@ -378,6 +381,14 @@ func (f FollowUp) Validate() error {
 			problems = append(problems, err)
 		}
 	}
+	if f.OwnerWokenAt != nil {
+		if f.Check.Name != CheckChildLinked {
+			problems = append(problems, fmt.Errorf("only a follow-up for a missing link records when its owner was woken for it, and this one's check is %q", f.Check.Name))
+		}
+		if f.OwnerWokenAt.IsZero() {
+			problems = append(problems, errors.New("a follow-up whose owner was woken for it records when"))
+		}
+	}
 	if f.CreatedAt.IsZero() {
 		problems = append(problems, errors.New("a follow-up records when it was written"))
 	}
@@ -471,6 +482,17 @@ func validText(name, text string, required bool) error {
 
 // ErrNotOpen is a follow-up asked to end that has already ended.
 var ErrNotOpen = errors.New("the follow-up is not open")
+
+// OwnerWoken is the follow-up with a pass its owner was woken for it recorded
+// as completed at a time. It ends nothing: the check still does.
+func (f FollowUp) OwnerWoken(at time.Time) (FollowUp, error) {
+	if f.State != StateOpen {
+		return FollowUp{}, fmt.Errorf("%w: it is %s", ErrNotOpen, f.State)
+	}
+	at = at.UTC()
+	f.OwnerWokenAt = &at
+	return f, f.Validate()
+}
 
 // Pass is the follow-up ended by its check passing, at a time, with what the
 // check found.

@@ -115,7 +115,7 @@ func (a AtCommit) Tree(ctx context.Context, commit string) (Tree, error) {
 			continue
 		}
 		sources = append(sources, Source{
-			ID: recorded.ID, Kind: string(recorded.Kind), Path: file,
+			ID: recorded.ID, Title: recorded.Title, Kind: string(recorded.Kind), Path: file,
 			Parent: recorded.Parent, Built: string(recorded.Built), Covers: recorded.Covers, Body: body,
 		})
 	}
@@ -189,6 +189,7 @@ type MissingLink struct {
 	ParentKind string `json:"parent_kind"`
 	ParentPath string `json:"parent_path"`
 	Child      string `json:"child"`
+	ChildTitle string `json:"child_title,omitempty"`
 	ChildPath  string `json:"child_path"`
 }
 
@@ -200,7 +201,7 @@ func (t Tree) MissingLinks() []MissingLink {
 	for _, parent := range t.Nodes {
 		for _, child := range t.Children(parent.ID) {
 			if missesLink(parent, child) {
-				missing = append(missing, MissingLink{Parent: parent.ID, ParentKind: parent.Kind, ParentPath: parent.Path, Child: child.ID, ChildPath: child.Path})
+				missing = append(missing, MissingLink{Parent: parent.ID, ParentKind: parent.Kind, ParentPath: parent.Path, Child: child.ID, ChildTitle: child.Title, ChildPath: child.Path})
 			}
 		}
 	}

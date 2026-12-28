@@ -386,9 +386,31 @@ func (t Trigger) candidates(ctx context.Context, outage runstate.ProviderOutage,
 			candidates = append(candidates, t.designLandingCandidate(name, task, pending, due))
 		}
 	}
+	replaced := map[string]bool{delivering: true}
+	// A link a parent has been missing for a day is put to the parent's owner the
+	// same way, unless one of the deliveries above already takes her firing
+	// (childlinkwake.go).
+	if !away {
+		wakes, err := t.childLinksOverdue()
+		if err != nil {
+			problems = append(problems, err)
+		}
+		for _, wake := range wakes {
+			if replaced[wake.name] {
+				continue
+			}
+			replaced[wake.name] = true
+			if taskDue, dueKnown := dues[wake.name]; dueKnown && taskDue.Before(wake.due) {
+				wake.due = taskDue
+			}
+			next := t.childLinkCandidate(wake)
+			next.owed = owed[wake.name]
+			candidates = append(candidates, next)
+		}
+	}
 	for _, name := range t.names() {
 		task := t.Tasks[name]
-		if !task.Enabled || name == delivering {
+		if !task.Enabled || replaced[name] {
 			continue
 		}
 		name, task := name, task

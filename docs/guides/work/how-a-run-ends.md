@@ -430,6 +430,22 @@ put to her once; one that did not leaves them waiting, and the next try comes no
 sooner than five minutes after her task last fired. Only document runs started
 in the last seven days count.
 
+### A parent that does not link to a child
+
+Every parent document links down to each of its children. When a document lands
+and the harness finds a parent missing such a link, it records that the parent's
+owner owes it. A day later, if the line is still not there, the harness starts
+that owner's next pass, in place of its recurring task's own firing and whether
+or not epic mode is on: the Lead Product Manager's for the brief and the goals
+documents, the architect's for a design, a decision record, a part description,
+a guide or the overview. The pass is told each parent, each child it does not
+link to by title, id and path, and how long the link has been missing, in your
+local time. One pass is given at most twenty parents, and the rest wait for the
+next. After a pass that completed, the same link starts no other for 24 hours;
+after one that did not, the next try comes no sooner than five minutes after the
+task last fired. It ends when the line is on the target branch, or when the
+child is retired or moved to another parent.
+
 ## A decision about work in flight
 
 The Lead Product Manager decides what is admitted, and sometimes she decides it

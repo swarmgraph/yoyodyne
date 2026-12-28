@@ -158,7 +158,8 @@ that names an item of an open epic (one waiting on a program manager that does
 goes to the Lead Product Manager), a critical report waiting on it, a question about an intake message
 waiting on the Lead Product Manager, for her, an
 architect's design or ruling that landed naming build pieces, for the Lead Product
-Manager, feedback left after an epic was delivered, for the Lead Product
+Manager, a link to a child document missing for a day, for the role that owns the
+parent document, feedback left after an epic was delivered, for the Lead Product
 Manager, while another epic is still being worked, an item of an open epic the
 Lead Product Manager named first for the development manager's or the architect's
 next pass, for that role, or a document revision held for the development
