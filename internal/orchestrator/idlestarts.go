@@ -39,14 +39,13 @@ type ScheduleRunHistory interface {
 // holds no slot whether or not the session has collected the ending, which is
 // the rule the health check reads the slots by, and a run that paused comes
 // back paused, which neither the brake nor the failure count reads. The
-// session collects one ending at each wait and none after a pull that started
-// work, so on a slow tracker a run that paused on GitHub's checks could wait
-// several pulls, minutes each, to be collected, and its slot stood empty for
-// all of them while the health check read it free.
+// session collects endings at the top of a look and in its waits, so a run that
+// pauses on GitHub's checks part-way through a look, which on a slow tracker
+// takes minutes, is not collected before that look counts its slots.
 //
 // Any other ending handed back stays counted, and so does a start the brake
 // made under its hold (Started.Probe), whatever its run recorded: the session
-// settles it at its next wait, which is at most a poll away, and settling such
+// settles it at the top of its next look or in a wait before that, and settling such
 // an ending before the next start is what the brake and the failure count are
 // read from. The rest of this is for a run's process that is still going after
 // its run stopped working, which nothing collects until it returns. Such a
