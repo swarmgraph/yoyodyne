@@ -209,8 +209,11 @@ with the same remedies, so anything automating a repair reads them structurally
 rather than parsing this output.
 
 It changes nothing. Nothing here installs, authenticates, restarts, or edits a
-configuration, and no credential is read: whether a secret is stored is asked in
-the form that answers without producing the value.
+configuration, and no credential is printed: whether a secret is stored is asked
+in the form that answers without producing the value. The one exception is
+~/.config/yoyo/<product id>/slack.env, which is read to see whether it still
+assigns a Slack token; where it assigns both, the two Slack token files in the
+services folder are read to compare them with it.
 
 Beside the report, on standard error, it says one line where the template this
 project was generated from has since improved a value nobody here edited. That is

@@ -99,7 +99,8 @@ type product struct {
 	children func() ([]supervise.Child, []supervise.NotYet, []config.ServiceName, error)
 	now      func() time.Time
 	// machine is where the operator's maintenance launchd job is looked for
-	// and retired from, and runner what the supervisor's rebuild runs Git and
+	// and retired from, its home is where slack.env is looked for
+	// (moveSlackEnv), and runner what the supervisor's rebuild runs Git and
 	// the build with. Both are empty in a product assembled by a test that is
 	// not about them, and an empty machine finds no job.
 	machine maintenancejob.Machine
@@ -487,6 +488,16 @@ func (p *product) moveKeychainSecrets(ctx context.Context, log func(string, ...a
 	}
 }
 
+// moveSlackEnv moves the Slack tokens out of the environment file under the
+// operator's home (harnesssecrets.MoveSlackEnv). It runs after the keychain
+// move, because where the two hold different tokens the keychain's is the one
+// the harness's own sink was reading.
+func (p *product) moveSlackEnv(ctx context.Context, log func(string, ...any)) {
+	for _, line := range harnesssecrets.MoveSlackEnv(ctx, p.machine.Home, p.stateRoot, p.resolved.Config.Product.ID) {
+		log("%s", line)
+	}
+}
+
 // supervise is the foreground form: this process is the supervisor, until it
 // is asked to stop. It is what `yoyo start` detaches, and what the launch agent
 // runs.
@@ -518,6 +529,7 @@ func (p *product) supervise(ctx context.Context, stdout, stderr io.Writer) int {
 	// Before any part starts, so the parts read their secrets from the files
 	// this moves them into.
 	p.moveKeychainSecrets(ctx, log)
+	p.moveSlackEnv(ctx, log)
 	hold, err := p.restartHold()
 	if err != nil {
 		fmt.Fprintf(stderr, "start failed: %v\n", err)

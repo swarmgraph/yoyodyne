@@ -40,13 +40,13 @@ package doctor
 import (
 	"context"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/harnesssecrets"
 	"github.com/mason-bryant/yoyodyne/internal/slack"
 )
 
@@ -82,15 +82,10 @@ func (d *diagnosis) checkSlack(ctx context.Context, resolved config.Resolved, in
 
 // checkSlackSecrets asks whether this product's own token pair is stored under
 // the namespaced names, and asks it without ever printing a token: each token's
-// file in the services folder is read as the sink's start reads it, and the
-// environment file is read for which names it assigns rather than for what it
-// assigns them.
+// file in the services folder is held to the checks the sink's start makes and
+// never opened.
 func (d *diagnosis) checkSlackSecrets(ctx context.Context, productID domain.ProductID) Finding {
 	bot, app := slack.BotSecret(productID), slack.AppSecret(productID)
-
-	if file, found := d.namespacedEnvFile(productID); found {
-		return d.checkSlackEnvFile(file, productID)
-	}
 
 	missing := d.missingSecrets(ctx, bot, app)
 	if len(missing) == 0 {
@@ -112,57 +107,50 @@ func (d *diagnosis) checkSlackSecrets(ctx context.Context, productID domain.Prod
 	}
 }
 
-// checkSlackEnvFile asks the environment file the question the sink will ask it:
-// does it assign the two variables the sink reads its tokens from. The reading
-// is the slack package's own, because `yoyo setup` asks the same file the same
-// question, and a second reading here is how the two surfaces come to tell an
-// operator different things about one file. Existence is
-// not that question and must not stand in for it -- the documented way to make
-// this file installs an empty one and then opens an editor, so an operator who
-// left the editor without saving has a file every check about the file passes
-// and a sink that refuses to start saying SLACK_BOT_TOKEN is not set. A
-// diagnosis that certifies what the sink then dies of is worse than no check,
-// because it sends somebody looking anywhere but here.
-//
-// Values are compared against emptiness and against nothing else, and none of
-// them reaches a finding: this output goes to a terminal, a scrollback, and
-// whatever collects them, which is the same reason the keychain is asked for its
-// items rather than for its passwords.
-func (d *diagnosis) checkSlackEnvFile(file string, productID domain.ProductID) Finding {
-	contents, err := os.ReadFile(file)
+// checkSlackEnvFile names an environment file under the home that still assigns
+// a Slack token. It is asked whether or not reporting is on, because the token
+// is readable there either way. The services files are opened here, and only
+// where that file assigns both tokens, because whether two files disagree
+// cannot be told without reading them; no value reaches the finding.
+func (d *diagnosis) checkSlackEnvFile(ctx context.Context, resolved config.Resolved) []Finding {
+	home, err := d.homeDir()
 	if err != nil {
-		return Finding{
-			Check:   "slack-secrets",
-			Status:  StatusWarning,
-			Summary: "this project's Slack secrets file could not be read, so whether the secrets are stored is unknown",
-			Detail:  err.Error(),
-			Remedy:  fmt.Sprintf("ls -l %s", shellQuote(file)),
+		return nil
+	}
+	root, err := d.stateRootPath()
+	if err != nil {
+		return nil
+	}
+	report, found, err := harnesssecrets.InspectSlackEnv(ctx, home, root, resolved.Config.Product.ID)
+	if !found {
+		return nil
+	}
+	finding := Finding{Check: "slack-env-file", Status: StatusWarning}
+	edit := "${EDITOR:-vi} " + shellQuote(report.File)
+	const readable = "any session the harness starts can likely read that file, and the harness reads its tokens only from the services folder"
+	switch {
+	case err != nil:
+		finding.Summary = fmt.Sprintf("%s could not be read, so whether it still holds a Slack token is unknown", report.File)
+		finding.Detail = fmt.Sprintf("%v; %s, so a token in it has to be moved out by hand", err, readable)
+		finding.Remedy = "ls -l " + shellQuote(report.File)
+	case len(report.Disagreeing) > 0:
+		files := make([]string, 0, len(report.Disagreeing))
+		for _, name := range report.Disagreeing {
+			files = append(files, d.secretFile(name))
 		}
+		finding.Summary = fmt.Sprintf("%s and %s disagree: they hold different Slack tokens", report.File, strings.Join(files, " and "))
+		finding.Detail = readable + "; nothing is moved while they disagree, so store the token you want, then delete the token lines from " + report.File
+		finding.Remedy = d.secretFileStoreCommand(report.Disagreeing) + " && " + edit
+	case report.Blocked != "":
+		finding.Summary = fmt.Sprintf("%s still assigns %s, and the next start will not move it", report.File, strings.Join(report.Assigned, " and "))
+		finding.Detail = report.Blocked + "; " + readable
+		finding.Remedy = edit
+	default:
+		finding.Summary = fmt.Sprintf("%s still assigns %s, to be moved into the services folder at the next start", report.File, strings.Join(report.Assigned, " and "))
+		finding.Detail = readable + "; the next start writes each token to its file there, reads both back, and only then takes them out of this one"
+		finding.Remedy = "yoyo start"
 	}
-	if missing := slack.UnassignedTokenVariables(contents); len(missing) > 0 {
-		return Finding{
-			Check:   "slack-secrets",
-			Status:  StatusWarning,
-			Summary: fmt.Sprintf("this project's Slack secrets file assigns no %s", strings.Join(missing, " and no ")),
-			Detail:  fmt.Sprintf("%s is there, and a sink launched from it refuses to start for want of the names it does not assign", file),
-			Remedy:  fmt.Sprintf("${EDITOR:-vi} %s", shellQuote(file)),
-		}
-	}
-	if info, err := os.Stat(file); err == nil && info.Mode().Perm()&0o077 != 0 {
-		return Finding{
-			Check:   "slack-secrets",
-			Status:  StatusWarning,
-			Summary: "this project's Slack secrets are readable by other users on this machine",
-			Detail:  fmt.Sprintf("%s is mode %04o", file, info.Mode().Perm()),
-			Remedy:  fmt.Sprintf("chmod 600 %s", shellQuote(file)),
-		}
-	}
-	return Finding{
-		Check:   "slack-secrets",
-		Status:  StatusOK,
-		Summary: fmt.Sprintf("this project's Slack secrets are stored for %s", productID),
-		Detail:  file,
-	}
+	return []Finding{finding}
 }
 
 // checkSlackSink asks what is actually reporting for this product. The lease
@@ -453,59 +441,16 @@ func (d *diagnosis) sinkIsRunning(store *slack.Store) (bool, error) {
 	return store.Running()
 }
 
-// namespacedEnvFile is the other place this project's secrets are kept: a file
-// only the sink's own launch reads, named for the product for the same reason
-// the keychain items are.
-func (d *diagnosis) namespacedEnvFile(productID domain.ProductID) (string, bool) {
-	path, err := d.namespacedEnvFilePath(productID)
-	if err != nil {
-		return "", false
-	}
-	if _, err := os.Stat(path); err != nil {
-		return path, false
-	}
-	return path, true
-}
-
-// namespacedEnvFilePath is one path and deliberately not two. Honoring
-// XDG_CONFIG_HOME as well would mean an operator who followed the documented
-// path exactly is told their secrets are not stored, by a check reading a
-// directory the document never named -- and the failure would only appear on
-// the machines that set it. The documented path is the checked path.
-func (d *diagnosis) namespacedEnvFilePath(productID domain.ProductID) (string, error) {
-	home, err := d.homeDir()
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(home, ".config", "yoyo", string(productID), "slack.env"), nil
-}
-
 // startCommand is how this project's sink is started with this project's
 // secrets: the launcher, written out. It is long because it is the whole of the
 // arrangement -- the tokens are read into exactly one process's environment and
 // the namespace says which project they were read for -- and an operator who
 // pastes it gets a correct sink rather than an approximation of one.
 func (d *diagnosis) startCommand(productID domain.ProductID) string {
-	if _, found := d.namespacedEnvFile(productID); !found {
-		return fmt.Sprintf(
-			`SLACK_BOT_TOKEN="$(cat %s)" SLACK_APP_TOKEN="$(cat %s)" %s=%s yoyo slack`,
-			shellQuote(d.secretFile(slack.BotSecret(productID))), shellQuote(d.secretFile(slack.AppSecret(productID))),
-			slack.SecretNamespaceVariable, productID)
-	}
-	_, file := d.envFileRemedyPaths(productID)
-	return fmt.Sprintf("(set -a; . %s; %s=%s exec yoyo slack)", file, slack.SecretNamespaceVariable, productID)
-}
-
-// envFileRemedyPaths spells the environment file the way a remedy has to. Home
-// is resolved where this machine will say what it is, and left to the shell to
-// expand where it will not: a command the operator can still run beats a path
-// nobody can act on, which is what an unresolved home would otherwise produce.
-func (d *diagnosis) envFileRemedyPaths(productID domain.ProductID) (directory, file string) {
-	if path, err := d.namespacedEnvFilePath(productID); err == nil {
-		return shellQuote(filepath.Dir(path)), shellQuote(path)
-	}
-	base := `"$HOME/.config/yoyo/` + string(productID)
-	return base + `"`, base + `/slack.env"`
+	return fmt.Sprintf(
+		`SLACK_BOT_TOKEN="$(cat %s)" SLACK_APP_TOKEN="$(cat %s)" %s=%s yoyo slack`,
+		shellQuote(d.secretFile(slack.BotSecret(productID))), shellQuote(d.secretFile(slack.AppSecret(productID))),
+		slack.SecretNamespaceVariable, productID)
 }
 
 // restartCommand stops the sink that is running and starts the right one. It

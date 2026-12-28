@@ -42,7 +42,7 @@ const SecretNamespaceVariable = "YOYO_SLACK_SECRET_NAMESPACE"
 
 // BotSecret and AppSecret name this product's two Slack tokens in whatever
 // store holds them: a file in the services folder (runstate.HarnessSecrets),
-// an environment file, a password manager entry somebody copies by hand.
+// a password manager entry somebody copies by hand.
 //
 // They are namespaced by product because the generic pair is indistinguishable
 // between projects, and indistinguishable is how a sink ends up posting a second

@@ -330,6 +330,14 @@ the file back, deletes the entry only then, and says in its log what it moved.
 A file anybody else can read is refused and counted as not stored, with the
 reason.
 
+**Slack tokens left in `~/.config/yoyo/<product id>/slack.env` are a warning
+too**, under `slack-env-file`. Earlier guides offered that file, which is under
+your home, where a session can likely read it. The supervisor's start moves both tokens into
+`services/secrets/` the same way. Where a file there already holds a different
+token, nothing is moved, and the finding names both files and gives the command
+that stores the one you want
+([storing the two tokens](slack/slack-setup.md#5-store-the-two-tokens-under-this-projects-names)).
+
 **A launchd job outside the product that manages its parts is a warning too**,
 under `maintenance-job`, on macOS: the operator's old
 `com.yoyodyne.maintenance` job, loaded or installed to load at the next login,
@@ -438,10 +446,12 @@ whose confirmation failed is compared when a later sweep confirms its
 publication.
 
 It changes nothing. Nothing here installs, authenticates, restarts, or edits a
-configuration, and no credential is ever read: whether a secret is stored is
+configuration, and no credential is ever printed. Whether a secret is stored is
 asked by looking at its file and its folders, held to the checks the part that
 uses it makes, without opening the file; the keychain is asked only whether an
-entry is there.
+entry is there. The one exception is `~/.config/yoyo/<product id>/slack.env`: it
+is read to see whether it still assigns a Slack token, and where it assigns both,
+the two Slack token files in `services/secrets/` are read to compare them with it.
 
 The two checks worth calling out are the ones that catch an installation that
 was working and stopped. **A long-running sink is started from a binary that
