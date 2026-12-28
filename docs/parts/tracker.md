@@ -6,21 +6,70 @@ supports:
     - design-document-upkeep
 covers:
     - internal/beads
-checked_at: cab2d8c3bfaac7f6c2a0907ca9bc9eaba6e50637
+checked_at: 95e941f12d33b4e13ed4b67434684a6f43f3e002
 parent: overview
+passages:
+    - id: p6.1
+      at: rules-that-must-hold/1
+      words: Every call to the tracker goes through one
+      changed: 6
+    - id: p6.2
+      at: rules-that-must-hold/2
+      words: A listing that was cut short is refused,
+      changed: 6
+    - id: p6.3
+      at: rules-that-must-hold/3
+      words: The harness's own calls on one store are
+      changed: 6
+    - id: p6.4
+      at: rules-that-must-hold/4
+      words: Writes to the same item wait for one
+      changed: 6
+    - id: p6.5
+      at: rules-that-must-hold/5
+      words: A rebuild of the store holds the store
+      changed: 6
+    - id: p6.6
+      at: rules-that-must-hold/6
+      words: A shared listing is handed out for at
+      changed: 6
+    - id: p6.7
+      at: rules-that-must-hold/7
+      words: A busy tracker is told apart from a
+      changed: 6
+    - id: p6.8
+      at: rules-that-must-hold/8
+      words: Values written are read back. A price is
+      changed: 6
+    - id: p6.9
+      at: rules-that-must-hold/9
+      words: Closing an item ends its place first in
+      changed: 6
+    - id: p6.10
+      at: rules-that-must-hold/10
+      words: Writes are checked before they reach the tracker.
+      changed: 6
+    - id: p6.11
+      at: rules-that-must-hold/11
+      words: A fresh export is always taken before a
+      changed: 6
 status: active
-revision: 5
+revision: 6
 changed:
     action: amended
     by: architect
-    at: 2026-12-27T21:48:09.175925Z
-    reason: 'Adding missing links from parents to their children (yoyodyne-kdknb): the tracker part did not link to the design bd-inside-the-turn, which names it as parent, read at main cab2d8c3. Adds that one line to the list of documents under the part; every other line in the section is unchanged.'
+    at: 2026-12-28T23:31:47.82033Z
+    reason: Rule 3 said every tracker call is served in the order it asked. The change recording a person's message before any slow reading (yoyodyne-77pir) lets a reading for a person's turn go ahead of page readings. This writes the approved change c9d79d3e, checked against internal/beads/turns.go and turnkind.go at 44ea6bca22db, and adds that the readings of one page share the 30 seconds, as the code does. The other ten rules are unchanged.
+    outcomes:
+        - passage: p6.3
+          outcome: existing-work
+          names: yoyodyne-77pir
 approved:
     policy: approvals.designs
-    revision: 5
+    revision: 6
     by: harness
-    at: 2026-12-27T21:48:09.175925Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7370, for document-7370.1 under the automatic approval policy
+    at: 2026-12-28T23:31:47.82033Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7614, for document-7614.1 under the automatic approval policy
 ---
 # The tracker and how the harness reads and writes it
 
@@ -42,7 +91,7 @@ It does five things:
 
 1. Every call to the tracker goes through one path. That path waits its turn for the store; drops any copy it holds of an item the call may change; clears the shared listings of unfinished and ready items before and after any call that writes; keeps up to 256 MiB of output; and records the call.
 2. A listing that was cut short is refused, naming how many whole items it did read. A partial listing is never taken for the whole.
-3. The harness's own calls on one store are served in the order they asked. Each takes a ticket in a line kept inside the store's folder and shared by every harness process, and starts only when no older ticket is still held. The store rebuild, a tracker running as a server, and clients set to skip the line make their calls without a ticket.
+3. The harness's own calls on one store are served in the order they asked, except that a reading for a person's turn goes ahead of waiting readings that only refresh a page. It never goes ahead of a write or of a call that does not say what it is for. Once the readings of one page have been passed over for 30 seconds between them, they keep their places. Each call takes a ticket in a line kept inside the store's folder and shared by every harness process, and holds one running lock while it runs, so no two run at once. The store rebuild, a tracker running as a server, and clients set to skip the line make their calls without a ticket.
 4. Writes to the same item wait for one another, across processes, on a lock kept inside the store. The store is found the same way the tracker's own command finds it, so two routes to one store share one lock.
 5. A rebuild of the store holds the store lock exclusively and every other call holds it shared. New calls queue behind a waiting rebuild, so a rebuild cannot be kept waiting forever.
 6. A shared listing is handed out for at most 30 seconds, and any write from the same process clears it. Nothing the harness decides on the way to a write comes from a shared listing. A listing that was being read while a write ran, or that failed, is not kept.

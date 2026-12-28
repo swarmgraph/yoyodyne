@@ -10,22 +10,22 @@ covers:
     - internal/readmodel/factorystall.go
     - internal/dashboard/assets/dashboard.js
     - internal/dashboard/assets/shell.html
-checked_at: 8d2ddd7c92ed8d558c85dff7382bcbaccb76026f
+checked_at: 0951d001bc628de6d19180ffd1f8b77aa5866b9a
 built: proposed
 parent: dashboard-design
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
-    at: 2026-12-28T22:34:45.488521Z
+    at: 2026-12-28T22:57:37.310499Z
     reason: 'yoyodyne-8a8zs.1: on December 28, 2026 the operator decided that the five small bars under each item''s state in the prototype stay and are labelled. This design did not mention them. Adds what the bars show, the words beside them, and what a stopped, held, closed or unreadable item shows. A row now gives its state by name with no number, as the Lead Product Manager decided, because Approved is state 5 and step 4 and both numbers on one row would contradict each other.'
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-28T22:34:45.488521Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7600, for document-7600.1 under the automatic approval policy
+    at: 2026-12-28T22:57:37.310499Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7601, for document-7601.1 under the automatic approval policy
 ---
 Part of: overview > dashboard > dashboard-design
 
@@ -110,7 +110,7 @@ Stopped is not a step, because a run can stop at more than one of them. The word
 - **A step is not a share of the work done.** What the states mean names the five steps, with one sentence for each, and says this. The first build piece opens that link on the list of states, details and steps in words; the second adds the diagram and the moves.
 - **The read model gives the step** with the state, in the same reading, so the page's script works out neither.
 
-The last recorded decision left open what a held item shows when an earlier run of it had got further. Keeping the step that run reached is the architect's choice, on the Lead Product Manager's advice: one filled bar would hide that there is kept work.
+The recorded decision left open what a held item shows when an earlier run of it had got further. Keeping the step that run reached is the architect's choice, on the Lead Product Manager's advice: one filled bar would hide that there is kept work.
 
 Tests cover the bars and the words for an item at each of the five steps, for each of the other rows of the second table, and for a run stopped while its change stood approved. One test shows that no row carries a state's number.
 
