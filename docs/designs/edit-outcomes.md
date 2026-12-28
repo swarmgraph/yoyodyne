@@ -10,11 +10,11 @@ passages:
     - id: p1.1
       at: the-ruling/1
       words: Every agreed passage a revision changes gets exactly
-      changed: 1
+      changed: 3
     - id: p1.2
       at: the-ruling/2
       words: What each word names. already-true names its evidence
-      changed: 1
+      changed: 3
     - id: p1.3
       at: the-ruling/3
       words: Where it is kept. The entries go in
@@ -22,7 +22,7 @@ passages:
     - id: p1.4
       at: the-ruling/4
       words: Settling an open edit later. The role that
-      changed: 1
+      changed: 3
     - id: p1.5
       at: the-ruling/5
       words: What the harness checks when the role writes,
@@ -30,28 +30,28 @@ passages:
     - id: p1.6
       at: the-ruling/6
       words: Bounded. A document holds at most 50 open
-      changed: 1
+      changed: 3
     - id: p1.7
       at: the-ruling/7
       words: Records written before this lands. Revisions recorded before
-      changed: 1
+      changed: 3
     - id: p1.8
       at: the-ruling/8
       words: The ruling on a new list of waiting
-      changed: 1
+      changed: 3
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
-    at: 2026-12-28T03:15:33.797843Z
-    reason: 'Lead Product Manager reports 8c4a22e3 and reviewer report 375efc19: says what piece 6a-2 waits for beyond the running services (runs in flight on an older build count; the installed command, open chat sessions and a service put back on an older build do not, with why), confirms the header limits 6a-1 holds in code, and records 6a-1 as built. Read at main 2e411c6e. Only this section changes.'
+    at: 2026-12-28T05:47:37.944579Z
+    reason: 'Developer''s proposal 3073d323 on recording what became of each edit (yoyodyne-5hiji.6), approved: states that a new document needs no entries, that an item existing when the revision is written is existing-work, that a settle and a waiting revision are joined, and that past 1,000 the oldest settled edits leave the header. Also states that a settle carries no approval, that a revision still waiting when this lands is handed back for its entries, and that a wording-only edit leaves an open edit open. Read against the change at commit 4153422bf. The line saying piece 6a-2 is built follows once it lands, and that revision will name the proposal as carried.'
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-28T03:15:33.797843Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7446, for document-7446.1 under the automatic approval policy
+    at: 2026-12-28T05:47:37.944579Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7480, for document-7480.1 under the automatic approval policy
 ---
 Part of: overview > dashboard > document-tree-as-the-specification
 
@@ -73,14 +73,14 @@ It was written against main at aa778db3, read on December 27, 2026, and its buil
 
 ## The ruling
 
-1. **Every agreed passage a revision changes gets exactly one entry.** The role writing the revision names, for each agreed passage the revision changes, adds or removes, one of seven words: `already-true`, `existing-work`, `new-work`, `replaced`, `declined`, `wording-only`, or `open`. An edit is substantive exactly when its word is not `wording-only`, so the role's one answer says both whether the meaning changed and what became of it. A passage split in two gets an entry for each part, as section 4 of the parent design says.
-2. **What each word names.** `already-true` names its evidence in words, until piece 9 makes evidence records real; until then the panel says the evidence is as the role wrote it and has not been checked. `existing-work` and `new-work` name a work item by its identifier. `replaced` names the passage identity or the revision of this document that replaces it. `declined` gives the reason. `wording-only` names nothing. `open` names the role that moves it next.
+1. **Every agreed passage a revision changes gets exactly one entry.** The role writing the revision names, for each agreed passage the revision changes, adds or removes, one of seven words: `already-true`, `existing-work`, `new-work`, `replaced`, `declined`, `wording-only`, or `open`. An edit is substantive exactly when its word is not `wording-only`, so the role's one answer says both whether the meaning changed and what became of it. A passage split in two gets an entry for each part, as section 4 of the parent design says. A new document needs no entries, because creating it edits nothing that was agreed before; an entry it does give is checked and kept like any other.
+2. **What each word names.** `already-true` names its evidence in words, until piece 9 makes evidence records real; until then the panel says the evidence is as the role wrote it and has not been checked. `existing-work` and `new-work` name a work item by its identifier. An item that already exists when the revision is written is `existing-work`. Work for an edit is usually admitted after the edit is written, so the role writes `open` and settles it later with `new-work`. `replaced` names the passage identity or the revision of this document that replaces it. `declined` gives the reason. `wording-only` names nothing. `open` names the role that moves it next.
 3. **Where it is kept.** The entries go in the new revision's own `changed` line in the header, under `outcomes`, each with the passage identity and the word, and what the word names. Edits still open are also listed in the header under `open_edits`, each with the revision number, the passage identity, the role that moves it next and when it was opened. Both are fields added to the header the harness already writes at publication, written only that way; neither is a new store.
-4. **Settling an open edit later.** The role that owns the document records the outcome of an open edit with a new action in the document block, `settle`, naming the document, and for each edit the revision number, the passage identity, the word and what it names. It records a revision that changes no text, like an identity revision: it raises the revision number, moves neither the `changed` nor the amended line nor the count since approval, keeps its entries in the header under `settled`, and removes the edits it settles from `open_edits`. It is sent through the same reviewed run as any revision of the document, and a settle written while a revision of the same document is waiting joins that waiting revision rather than opening a run of its own, under the existing rule that a document keeps one waiting revision.
+4. **Settling an open edit later.** The role that owns the document records the outcome of an open edit with a new action in the document block, `settle`, naming the document, and for each edit the revision number, the passage identity, the word and what it names. It records a revision that changes no text, like an identity revision: it raises the revision number, moves neither the `changed` nor the amended line nor the count since approval, keeps its entries in the header under `settled`, and removes the edits it settles from `open_edits`. It is sent through the same reviewed run as any revision of the document. It carries no approval and is never put to the operator, whatever the approval setting: what became of an edit is the owning role's to say, and an approval recorded there would read as one of the text. A document keeps one waiting revision, so a settle and a waiting revision of the same document are joined into one, whichever was written first, and neither loses what the other said. Once the waiting revision's run has started, the later one waits behind that run as any other does.
 5. **What the harness checks when the role writes, refusing the document back with each problem named.** A changed agreed passage with no entry; an entry for a passage the revision did not change; a word that is not one of the seven; `open` with no role, or naming a role that does not exist; `existing-work` or `new-work` naming an item the tracker does not hold; `new-work` naming an item created before the edit was made; `replaced` naming a passage or revision that does not exist; a `settle` naming an edit that is not open, or written by a role that does not own the document. The passage identity design's own refusal of an uncertain match comes first, so an entry always names a passage the harness has matched.
-6. **Bounded.** A document holds at most 50 open edits. A revision that would open more is refused back, telling the role to settle some first. Each entry's text is held to the existing bound on a revision's reason, 1 KiB.
-7. **Records written before this lands.** Revisions recorded before piece 6a-2 lands carry no entries. The panel lists them as made before outcomes were kept, and never counts them as open.
-8. **The ruling on a new list of waiting work.** Open edits are a list on a surface that remembers what is still owed, so they need the ruling the invariant on new waiting records requires. None of the four lists fits: an open edit is not a failure of a boundary, not a reason a run stopped, not a check a follow-up waits on, and not a reason a pull passed over ready work. It is a promise in a document that its owning role has not yet answered, and it is kept in that document's own header, beside the promise. It is ended only by the owning role's settle or by a later revision that replaces the passage. No schedule checks it again: it is seen on the page, in the Changes view, and as one line per document in the owning role's own briefing.
+6. **Bounded.** A document holds at most 50 open edits. A revision that would open more is refused back, telling the role to settle some first. Each entry's text is held to the existing bound on a revision's reason, 1 KiB. The header keeps the latest 1,000 settled edits. Past that the oldest leave the header, so a document can always be settled, and each stays in the file's Git history, in the header of the revision that settled it.
+7. **Records written before this lands.** Revisions recorded before piece 6a-2 lands carry no entries. The panel lists them as made before outcomes were kept, and never counts them as open. A revision written before then and still waiting to be confirmed is not excused: if it changes an agreed passage, it goes back to the role that wrote it, naming each passage that needs an entry, and no run is opened for it. Letting it through would leave an edit with no outcome that nothing lists as open.
+8. **The ruling on a new list of waiting work.** Open edits are a list on a surface that remembers what is still owed, so they need the ruling the invariant on new waiting records requires. None of the four lists fits: an open edit is not a failure of a boundary, not a reason a run stopped, not a check a follow-up waits on, and not a reason a pull passed over ready work. It is a promise in a document that its owning role has not yet answered, and it is kept in that document's own header, beside the promise. It is ended only by the owning role's settle or by a later revision that changes the meaning of the passage or removes it, which records it as replaced by that revision; a later edit that is `wording-only` leaves it open. No schedule checks it again: it is seen on the page, in the Changes view, and as one line per document in the owning role's own briefing.
 
 ## How the page reads it
 
