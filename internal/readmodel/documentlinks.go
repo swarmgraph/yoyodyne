@@ -225,7 +225,7 @@ func buildGraph(ctx context.Context, reading DesignDocuments, read func(ctx cont
 				continue
 			}
 			g.add(quotedIn(lower, found.LowerPassage), LinkContradicts, quotedIn(upper, found.UpperPassage), false,
-				"A check of the documents recorded that “"+quoteAround(found.LowerPassage, 0)+"” contradicts “"+quoteAround(found.UpperPassage, 0)+"”.")
+				"A check of the documents recorded that “"+quoteAround(found.LowerPassage, 0)+"” contradicts “"+quoteAround(found.UpperPassage, 0)+"”. They were compared because "+found.Related.Says(shortTitle(lower.line), shortTitle(upper.line))+".")
 		}
 	}
 	for _, document := range documents {

@@ -766,7 +766,7 @@ func (p UpkeepPass) write(ctx context.Context, permit budget.Permission, head st
 // left: one already moved here by a turn on the other document, so the two
 // are never sent to and fro between turns; and one whose other document is a
 // product document (product), which the product manager owns and which no
-// contradiction is marked on (doccoverage.LowerOf).
+// contradiction is marked on (doccoverage.Place).
 func settleContradictions(id string, document doccoverage.Document, head string, at time.Time, against []doccoverage.Contradiction, product map[string]bool, written Written) (settled *Check, left []string) {
 	if len(against) == 0 || written.WriteID != "" {
 		return nil, nil
@@ -797,6 +797,7 @@ func settleContradictions(id string, document doccoverage.Document, head string,
 				Lower: contradiction.Upper, Upper: contradiction.Lower,
 				LowerPassage: contradiction.UpperPassage, UpperPassage: contradiction.LowerPassage,
 				Commit: contradiction.Commit, At: at, Moved: bound(reason, maxReasonBytes/2),
+				Related: contradiction.Related.Turned(),
 			})
 		}
 		question.Asked = append(question.Asked, contradiction.Upper)

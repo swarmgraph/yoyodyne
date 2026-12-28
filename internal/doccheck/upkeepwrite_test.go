@@ -458,7 +458,7 @@ func contradictedQueue(t *testing.T) (repository, string, []doccoverage.Document
 	pass := upkeepPass(t, repo, &asker{reply: `{"answer": "still true", "why": "the code agrees"}`}, documents, Budget{Unlimited: true})
 	write := &writer{free: 8}
 	pass.Writer = write
-	found := doccoverage.Contradiction{Lower: "queue", Upper: "overview", LowerPassage: "No queue.", UpperPassage: "Every run is queued.", Commit: head, At: at.Add(-time.Minute)}
+	found := doccoverage.Contradiction{Lower: "queue", Upper: "overview", LowerPassage: "No queue.", UpperPassage: "Every run is queued.", Commit: head, At: at.Add(-time.Minute), Related: doccoverage.RelationAbove}
 	if err := pass.Record.Append(Check{ID: "document-check-1", DocumentID: "overview", Commit: head, At: found.At, Answer: doccoverage.AnswerUntrue,
 		Contradiction: &ContradictionQuestion{Asked: []string{"queue"}, Found: []doccoverage.Contradiction{found}}}); err != nil {
 		t.Fatal(err)
@@ -588,6 +588,9 @@ func TestAnAnswerThatTheOtherDocumentIsWrongMovesTheContradictionToIt(t *testing
 		t.Fatalf("overview stands %+v (listed %v); want it at needs update with the contradiction", overview, listed)
 	}
 	moved := overview.Contradictions[0]
+	if moved.Related != doccoverage.RelationBelow {
+		t.Fatalf("the moved contradiction is joined %q; want it said of overview", moved.Related)
+	}
 	if moved.Lower != "overview" || moved.Upper != "queue" || moved.LowerPassage != "Every run is queued." || moved.UpperPassage != "No queue." ||
 		!strings.Contains(moved.Moved, "names the queue that was removed") || !strings.Contains(overview.Finding, "names the queue that was removed") {
 		t.Fatalf("the moved contradiction is %+v, finding %q; want it against overview with the turn's reason", moved, overview.Finding)

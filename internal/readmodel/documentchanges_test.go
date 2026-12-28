@@ -159,5 +159,22 @@ func TestTheDocumentPageCarriesItsConflicts(t *testing.T) {
 			!strings.Contains(conflict.Unknown[1], "the check marks Queue (design)") || conflict.Next != "The architect, who owns Queue (design), which is marked as needing an update." {
 			t.Errorf("what is said of it: %+v", conflict)
 		}
+		// One recorded before the relation was is read as a pair in the tree.
+		if conflict.Related != "Queue (design) and Lending (part) sit one above the other in the tree" || !strings.Contains(conflict.Unknown[1], "by where it sits in the tree") {
+			t.Errorf("how the two are joined: %+v", conflict)
+		}
+	}
+
+	// The relation is said with both named, the same from either side.
+	for _, listed := range reading.Documents {
+		for at := range listed.Contradictions {
+			listed.Contradictions[at].Related = doccoverage.RelationSupports
+		}
+	}
+	for _, id := range []string{"queue", "lending"} {
+		conflict := conflictsOf(id)[0]
+		if conflict.Related != "Queue (design) names Lending (part) as supporting it" || !strings.Contains(conflict.Unknown[1], "because it names the other as supporting it") {
+			t.Errorf("from %s: %+v", id, conflict)
+		}
 	}
 }

@@ -34,6 +34,9 @@ type DocumentConflict struct {
 	Commit string    `json:"commit"`
 	At     time.Time `json:"at"`
 	Moved  string    `json:"moved,omitempty"`
+	// Related says in words how the two documents are joined, which is why
+	// they were compared.
+	Related string `json:"related"`
 	// Unknown is what is still not known, and Next who moves it next, in words.
 	Unknown []string `json:"unknown"`
 	Next    string   `json:"next"`
@@ -97,12 +100,33 @@ func documentConflict(ctx context.Context, reading DesignDocuments, line TreeDoc
 	if found.Lower != line.ID {
 		marked, markedTitle = other, conflict.Other
 	}
+	otherTitle := conflict.Other
+	if marked.ID != line.ID {
+		otherTitle = shortTitle(line)
+	}
+	conflict.Related = found.Related.Says(markedTitle, otherTitle)
 	conflict.Unknown = append(conflict.Unknown,
-		fmt.Sprintf("Which of the two is meant: the check marks %s as the one to update by where it sits in the tree, and nobody has settled it yet.", markedTitle),
+		fmt.Sprintf("Which of the two is meant: the check marks %s as the one to update %s, and nobody has settled it yet.", markedTitle, markedBecause(found)),
 		"What the product does: no test, check or review is named against either passage.")
 	conflict.Next = fmt.Sprintf("The owner of %s, which is marked as needing an update.", markedTitle)
 	if owner, owned := artifact.Owner(artifact.Kind(marked.Kind)); owned {
 		conflict.Next = fmt.Sprintf("The %s, who owns %s, which is marked as needing an update.", owner.Title(), markedTitle)
 	}
 	return conflict
+}
+
+// markedBecause says why the marked document is the one marked, by the rule
+// for how the two are joined (doccoverage.Place), or that it was moved there.
+func markedBecause(found doccoverage.Contradiction) string {
+	switch {
+	case found.Moved != "":
+		return "because the document upkeep turn on the other found this one wrong"
+	case found.Related.InTree():
+		return "by where it sits in the tree"
+	case found.Related == doccoverage.RelationSupports:
+		return "because it names the other as supporting it"
+	case found.Related == doccoverage.RelationSupportedBy:
+		return "because the other is a product document, which is never marked"
+	}
+	return "by what kind of document each is and which links to the other"
 }

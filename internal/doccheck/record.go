@@ -82,9 +82,8 @@ type Check struct {
 	// writes it into the header (headers.go).
 	Built string `json:"built,omitempty"`
 	// Contradiction says the line records the question asked after the
-	// document landed, whether it contradicts a document above it or a
-	// document directly below it contradicts it, rather than a check against
-	// the code. Answer is then untrue where a contradiction was found and still
+	// document landed, whether it and a document it is joined to contradict
+	// each other, rather than a check against the code. Answer is then untrue where a contradiction was found and still
 	// true where none was.
 	Contradiction *ContradictionQuestion `json:"contradiction,omitempty"`
 	// Part is the part a document checked section by section was found untrue
@@ -284,7 +283,7 @@ func (r *Record) Latest() (map[string]doccoverage.CheckResult, error) {
 // question asked after a document landed (contradiction.go) is not a check
 // against the code: it settles, for each pair of documents it compared, the
 // latest word on whether they contradict each other, and each contradiction
-// still standing is put on the result of the lower of the two, which may then
+// still standing is put on the result of the one it marks, which may then
 // hold no answer at all.
 //
 // A check that sent nothing leaves the document's starting point where it

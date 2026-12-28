@@ -2487,6 +2487,7 @@
       item.appendChild(paragraph("view-title", "This document and " + conflict.other));
       item.appendChild(paragraph("view-line", "This document says: “" + conflict.here + "”"));
       item.appendChild(paragraph("view-line", conflict.other + " says: “" + conflict.there + "”"));
+      item.appendChild(paragraph("view-line", "Why the two were compared: " + conflict.related + "."));
       item.appendChild(listOf("Evidence", ["A check of the documents on " + pageWords.moment(conflict.at) + " read both at commit " +
         String(conflict.commit).slice(0, 12) + " and found that they contradict each other."].concat(conflict.moved ? ["It was then placed on the document marked now, because: " + conflict.moved] : [])));
       item.appendChild(listOf("Not known yet", conflict.unknown || []));
