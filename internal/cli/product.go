@@ -1852,6 +1852,15 @@ func (p *product) keepSummaries(log func(string, ...any)) {
 			conversations = store
 		}
 		failures := readmodel.KeepSummaries(calls, ledger, conversations, started)
+		// The words of the operator's messages, which his intervention time is
+		// estimated from.
+		if log, err := runstate.NewInterventionStore(p.stateRoot, p.resolved.Config.Product.ID); err == nil {
+			if store, err := runstate.NewConversationStore(p.stateRoot, p.resolved.Config.Product.ID); err == nil {
+				if err := readmodel.KeepOwnerMessageLogs(log, store, started); err != nil {
+					failures = append(failures, err)
+				}
+			}
+		}
 		if store, err := runstate.NewStore(p.stateRoot, p.resolved.Config.Product.ID); err == nil {
 			if err := readmodel.KeepSavedRuns(store); err != nil {
 				failures = append(failures, err)
