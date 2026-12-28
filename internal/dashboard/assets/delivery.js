@@ -218,7 +218,7 @@
     show("ready");
     var observedAt = Date.parse(reading.observed_at);
     var observed = document.getElementById("observed-at");
-    observed.textContent = new Date(observedAt).toLocaleString("en-US", { timeZone: reading.zone || undefined, timeZoneName: "short" });
+    observed.textContent = pageWords.moment(reading.observed_at);
     observed.setAttribute("datetime", reading.observed_at);
 
     var zone = reading.zone || "";

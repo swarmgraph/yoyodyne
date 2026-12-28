@@ -199,7 +199,7 @@
   function draw() {
     show("ready");
     setHidden(document.getElementById("documents-stale"), true);
-    text("observed-at", new Date(reading.observed_at).toLocaleString());
+    text("observed-at", pageWords.moment(reading.observed_at));
     var due = reading.needs_update + reading.needs_review;
     var summary = due === 0
       ? "No document needs work"
