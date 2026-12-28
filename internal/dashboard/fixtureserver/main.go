@@ -33,10 +33,13 @@ import (
 	"os/signal"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/dashboard"
+	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 )
 
@@ -234,16 +237,46 @@ func (r fixtureReader) DesignDocuments(ctx context.Context) (readmodel.DesignDoc
 	return answer, nil
 }
 
-// DocumentText answers one document's file from the fixtures' documents
-// folder by its file name, whatever the commit, and a file with none is Git
-// holding nothing at that path.
-func (r fixtureReader) DocumentText(ctx context.Context, _, path string) ([]byte, error) {
+// historyFolder is where the fixtures hold a document's landed changes: the
+// document's file as each left it, named <seconds since 1970>-<commit>.md.
+func (r fixtureReader) historyFolder(path string) string {
+	return filepath.Join(r.dir, "documents", "history", strings.TrimSuffix(filepath.Base(path), ".md"))
+}
+
+// DocumentLandings answers a document's landed changes from its history
+// folder, newest first. A document with none has no landed change.
+func (r fixtureReader) DocumentLandings(ctx context.Context, _, path string, limit int) ([]doccoverage.Commit, error) {
+	entries, err := os.ReadDir(r.historyFolder(path))
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return nil, err
+	}
+	commits := []doccoverage.Commit{}
+	for _, entry := range entries {
+		seconds, commit, _ := strings.Cut(strings.TrimSuffix(entry.Name(), ".md"), "-")
+		at, err := strconv.ParseInt(seconds, 10, 64)
+		if err != nil {
+			return nil, fmt.Errorf("the landed change %s: %w", entry.Name(), err)
+		}
+		commits = append(commits, doccoverage.Commit{ID: commit, At: time.Unix(at, 0).UTC()})
+	}
+	sort.Slice(commits, func(i, j int) bool { return commits[i].At.After(commits[j].At) })
+	return commits[:min(limit, len(commits))], ctx.Err()
+}
+
+// DocumentText answers one document's file as its history folder holds it at an
+// earlier commit, and otherwise from the fixtures' documents folder by its file
+// name, whatever the commit. A file with none is Git holding nothing at that
+// path.
+func (r fixtureReader) DocumentText(ctx context.Context, commit, path string) ([]byte, error) {
 	if r.pending {
 		<-ctx.Done()
 		return nil, ctx.Err()
 	}
 	if r.refused != nil {
 		return nil, r.refused
+	}
+	if held, err := filepath.Glob(filepath.Join(r.historyFolder(path), "*-"+commit+".md")); err == nil && len(held) == 1 {
+		return os.ReadFile(held[0])
 	}
 	return os.ReadFile(filepath.Join(r.dir, "documents", filepath.Base(path)))
 }

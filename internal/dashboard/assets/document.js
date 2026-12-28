@@ -56,10 +56,16 @@
 // The graph of what a passage connects to, and the same links as a list, are
 // read from the documents' own records at /api/passage-links.
 //
-// Six areas are not made from real records yet: the impact, outcome, delivery
-// and verification panels beside a selected passage, and the Changes and
-// Conflicts views opened from the buttons above the text, each of whose entries
-// opens a passage of this document in place. They are drawn from the example
+// Changes and Conflicts, opened from the buttons above the text, are drawn from
+// records too, and each entry opens its passage in place. Changes is what
+// landed in this document since the owner last looked, from its history on the
+// target branch (/api/document-changes); when he last looked is kept in this
+// browser. Conflicts is the contradictions with other documents the document's
+// own reading carries, and says in words which kinds of conflict nothing
+// checks yet.
+//
+// Four areas are not made from real records yet: the impact, outcome, delivery
+// and verification panels beside a selected passage. They are drawn from the example
 // file document-examples.js and from nothing else, each under the
 // heading "Example, not from your records", and what is done in them is kept
 // in this browser only and sends nothing (section 8).
@@ -1948,6 +1954,8 @@
       drawThread();
     } else if (panelKind === "waiting") {
       readWaiting(waitingToken, true);
+    } else if (panelKind === "changes" || panelKind === "conflicts") {
+      panelDrawers[panelKind]();
     }
     if (window.innerWidth < 900) {
       panelIntoView();
@@ -2197,28 +2205,28 @@
     }
   }
 
-  // ---- Changes and Conflicts, from the example file -------------------------
+  // ---- Changes and Conflicts, from the documents' records -------------------
 
   var openChanges = document.getElementById("open-changes");
   var openConflicts = document.getElementById("open-conflicts");
   openChanges.addEventListener("click", function () { openPanel("changes", openChanges); });
   openConflicts.addEventListener("click", function () { openPanel("conflicts", openConflicts); });
 
-  // placed is the passage an example entry opens: the one at its place in
-  // reading order, counted round again in a document with fewer passages.
-  function placed(place) {
-    if (passages.length === 0) {
-      return null;
+  // openPassage closes the panel and opens an entry's passage where it stands
+  // in the text: selected, in view, and focused. at is its identity or its
+  // address, list the view it was opened from, and ofNewer is set where the
+  // entry is about a newer text than the one shown, which is then shown first.
+  function openPassage(at, list, ofNewer) {
+    if (ofNewer) {
+      takeNewText();
     }
-    return passages[(Math.max(1, place) - 1) % passages.length];
-  }
-
-  // openPassage closes the panel and opens the entry's passage where it
-  // stands in the text: selected, in view, and focused.
-  function openPassage(place, keptNote) {
-    var passage = placed(place);
+    var passage = passageAt(at);
     if (!passage) {
-      text(keptNote, "This document's passages cannot be opened, because its formatted view is not available.");
+      passageNote.textContent = "The passage could not be opened from the " + list + " list, because " +
+        (formatted ? "the text shown no longer has it." : "the formatted view is not available.");
+      sideBar.show(false, true);
+      passageNote.setAttribute("tabindex", "-1");
+      passageNote.focus();
       return;
     }
     sideBar.show(false, true);
@@ -2226,21 +2234,17 @@
       setView("formatted", true);
     }
     select(passage, true);
-    passageNote.textContent = "Opened " + passage.name + " from the example " +
-      (keptNote === "changes-kept" ? "Changes" : "Conflicts") + " list; nothing was sent or recorded.";
+    passageNote.textContent = "Opened " + passage.name + " from the " + list + " list.";
     passage.element.scrollIntoView({ block: "center" });
     passage.element.focus({ preventScroll: true });
   }
 
-  // opening is the button, under an entry, that opens its passage, named in
-  // words by what it does and the passage's name.
-  function opening(words, place, keptNote) {
-    var passage = placed(place);
-    var button = document.createElement("button");
-    button.type = "button";
+  // opening is the button, under an entry, that opens its passage.
+  function opening(at, list, ofNewer) {
+    var passage = ofNewer ? null : passageAt(at);
+    var button = actionButton(ofNewer ? "Show the new text and open the passage" :
+      "Open the passage" + (passage ? ": " + passage.name : ""), function () { openPassage(at, list, ofNewer); });
     button.className = "view-open";
-    button.textContent = words + (passage ? passage.name : "a passage of this document");
-    button.addEventListener("click", function () { openPassage(place, keptNote); });
     return button;
   }
 
@@ -2267,105 +2271,243 @@
     return box;
   }
 
-  // lastLooked is when the owner last looked, as this browser keeps it, or
-  // the example's own time until it keeps one.
+  // changes is the latest reading of what changed in this document, and
+  // changesOfNewer whether it was read at a newer text than the one shown.
+  // changesWhole is which of the two lists were asked for whole.
+  var changes = null;
+  var changesOfNewer = false;
+  var changesWhole = {};
+  var changesReads = 0;
+  // changeRows is how many changed passages a list shows before "Show all".
+  var changeRows = 10;
+
+  // lastLooked is what this browser keeps of when the owner last marked this
+  // document's changes as seen: the time, and the latest change there was
+  // then with the time it landed. It is null where nothing is kept.
   function lastLooked() {
-    return stored("changes-last-looked") || ((examples.changes || {}).lastLooked || "");
+    try {
+      var looked = JSON.parse(stored("changes-looked"));
+      return looked && looked.at && looked.commit ? looked : null;
+    } catch (error) {
+      return null;
+    }
   }
 
-  // drawChanges lists what changed since the owner last looked, newest
-  // first, each with its words before and after and what it set in motion,
-  // and the earlier ones folded under them.
+  // drawChanges reads what changed in this document and lists it. The reading
+  // may be of a newer commit than the text shown, so the document is read
+  // again first where it is, and an entry about a text that has since changed
+  // offers the new text with its passage.
   function drawChanges() {
-    var since = lastLooked();
-    var entries = (examples.changes || {}).entries || [];
-    var fresh = entries.filter(function (change) { return Date.parse(change.at) > Date.parse(since); });
-    var earlier = entries.filter(function (change) { return Date.parse(change.at) <= Date.parse(since); });
-    text("changes-since", "You last looked at " + pageWords.moment(since) + ", as this browser keeps it: " +
-      (fresh.length === 0 ? "nothing has changed since then." : plural(fresh.length, "change") + " since then."));
-    function draw(listID, list, isNew) {
-      var into = document.getElementById(listID);
-      clear(into);
-      list.forEach(function (change) {
-        var item = document.createElement("li");
-        item.className = "view-entry";
-        item.appendChild(paragraph("view-when", (isNew ? "New since you last looked: " : "Seen before: ") + pageWords.moment(change.at)));
-        item.appendChild(paragraph("view-title", change.summary));
-        item.appendChild(paragraph("view-line", "Before: " + change.before));
-        item.appendChild(paragraph("view-line", "After: " + change.after));
-        item.appendChild(listOf("What it set in motion", change.setInMotion || []));
-        item.appendChild(opening("Open the passage it changed: ", change.place, "changes-kept"));
-        into.appendChild(item);
+    changesReads += 1;
+    var asked = changesReads;
+    changes = null;
+    changesWhole = {};
+    showChanges("loading", "Reading this document's history on the main branch.");
+    fetch(root + "api/document-changes?document=" + encodeURIComponent(id), {
+      headers: { Accept: "application/json", Authorization: "Bearer " + waitingToken },
+      cache: "no-store"
+    }).then(function (response) {
+      if (response.status === 401) {
+        tokenRefused(waitingToken);
+      }
+      return response.json().then(function (body) {
+        if (!response.ok) {
+          throw new Error((body && body.error) || (response.status + " " + response.statusText));
+        }
+        return body;
       });
+    }).then(function (body) {
+      return (body.commit === shown.commit ? Promise.resolve() : readLater(waitingToken)).then(function () {
+        if (asked === changesReads) {
+          changes = body;
+          changesOfNewer = !!newer;
+          listChanges();
+        }
+      });
+    }).catch(function (error) {
+      if (asked === changesReads) {
+        showChanges("error", "What changed could not be read: " + error.message + ". Opening this list again asks again.");
+      }
+    });
+  }
+
+  // showChanges empties the view and says the state it is in. The line
+  // saying it can be reached by Tab (document.html), and is never replaced, so
+  // a reader who tabs into the view before it holds any button stays inside
+  // the panel, where Escape closes it.
+  function showChanges(state, says) {
+    document.getElementById("changes").setAttribute("data-state", state);
+    text("changes-since", says);
+    text("changes-kept", "");
+    clear(document.getElementById("changes-new"));
+    clear(document.getElementById("changes-earlier"));
+    document.getElementById("changes-seen").hidden = true;
+    document.getElementById("changes-earlier-box").hidden = true;
+  }
+
+  // listChanges lists the changes that landed since the owner last looked,
+  // newest first, and the earlier ones folded under them. The change that was
+  // the latest when he looked divides them; where the reading no longer
+  // reaches it, the time it landed does.
+  function listChanges() {
+    var looked = lastLooked();
+    var landings = changes.landings;
+    var count = landings.length;
+    if (looked) {
+      count = 0;
+      while (count < landings.length && landings[count].commit !== looked.commit &&
+          Date.parse(landings[count].at) >= Date.parse(looked.landed)) {
+        count += 1;
+      }
     }
-    draw("changes-new", fresh, true);
-    draw("changes-earlier", earlier, false);
-    text("changes-seen", fresh.length > 0 ? "Mark these as seen" : "Show the example changes again");
+    var fresh = landings.slice(0, count);
+    var earlier = landings.slice(count);
+    showChanges("ready", (landings.length === 0 ? "No change to this document's text is recorded in the history read." :
+      looked ? "You last looked at " + pageWords.moment(looked.at) + ", as this browser keeps it: " +
+        (fresh.length === 0 ? "nothing has changed since then." : plural(fresh.length, "change") + " landed since then.") :
+        "This browser keeps no time you last looked at this document, so every change read is listed: " + landings.length + ".") +
+      (changes.earlier ? " Only the document's latest 20 landed changes are read, and it has older ones." : "") +
+      (changesOfNewer ? " The text has changed since this page read it, so these are about the new text." : ""));
+    drawLandings("changes-new", fresh, looked ? "New since you last looked: " : "Landed: ");
+    drawLandings("changes-earlier", earlier, "Seen before: ");
+    document.getElementById("changes-seen").hidden = fresh.length === 0;
     document.getElementById("changes-earlier-box").hidden = earlier.length === 0;
     text("changes-earlier-summary", "Earlier changes, already seen: " + earlier.length);
   }
 
-  // Marking the changes as seen, or showing them again, is kept in this
-  // browser only, and the view says so beside the button.
-  document.getElementById("changes-seen").addEventListener("click", function () {
-    var entries = (examples.changes || {}).entries || [];
-    var anyNew = entries.some(function (change) { return Date.parse(change.at) > Date.parse(lastLooked()); });
-    keep("changes-last-looked", anyNew ? new Date().toISOString() : "");
-    drawChanges();
-    text("changes-kept", examples.kept);
-  });
-
-  var conflictKinds = [
-    ["breaks", "Agreed passages the product breaks", "An agreed passage the product breaks"],
-    ["disagree", "Documents that disagree", "Two documents disagree"],
-    ["older", "Work based on an older revision", "Work based on an older revision"]
-  ];
-
-  // drawConflicts lists the three kinds of conflict apart, each with its
-  // evidence, what is not known yet, and who moves it next, and then the
-  // passages nothing has checked, on their own.
-  function drawConflicts() {
-    var all = examples.conflicts || {};
-    var into = document.getElementById("conflicts-groups");
-    clear(into);
-    conflictKinds.forEach(function (kind) {
-      var entries = all[kind[0]] || [];
-      var heading = document.createElement("h4");
-      heading.textContent = kind[1] + ": " + entries.length;
-      into.appendChild(heading);
-      var list = document.createElement("ol");
-      list.className = "view-entries";
-      entries.forEach(function (conflict) {
-        var item = document.createElement("li");
-        item.className = "view-entry";
-        item.appendChild(paragraph("view-when", "Conflict: " + kind[2]));
-        item.appendChild(paragraph("view-title", conflict.title));
-        if (conflict.against) {
-          item.appendChild(paragraph("view-line", "Against, in another document: " + conflict.against));
-        }
-        item.appendChild(listOf("Evidence", conflict.evidence || []));
-        item.appendChild(listOf("Not known yet", conflict.unknown || [], "Not known: "));
-        item.appendChild(paragraph("view-line", "Who moves it next: " + conflict.next));
-        item.appendChild(opening("Open the passage: ", conflict.place, "conflicts-kept"));
-        list.appendChild(item);
-      });
-      into.appendChild(list);
-    });
-    var unchecked = all.unchecked || [];
-    var apart = document.createElement("h4");
-    apart.textContent = "Passages not checked, listed on their own: " + unchecked.length;
-    into.appendChild(apart);
+  // drawLandings draws one of the two lists: each landed change with who wrote
+  // it and why, and under it each passage it changed. Past changeRows changed
+  // passages, a button shows the rest.
+  function drawLandings(boxID, landings, label) {
+    var box = document.getElementById(boxID);
+    clear(box);
+    function rowsOf(landing) { return Math.max(1, landing.passages.length); }
+    var total = landings.reduce(function (sum, landing) { return sum + rowsOf(landing); }, 0);
+    var room = changesWhole[boxID] ? total : changeRows;
     var list = document.createElement("ol");
     list.className = "view-entries";
-    unchecked.forEach(function (entry) {
+    landings.forEach(function (landing) {
+      if (room <= 0) {
+        return;
+      }
       var item = document.createElement("li");
       item.className = "view-entry";
-      item.appendChild(paragraph("view-when", "Not checked"));
-      item.appendChild(paragraph("view-line", entry.why));
-      item.appendChild(opening("Open the passage: ", entry.place, "conflicts-kept"));
+      item.appendChild(paragraph("view-when", label + pageWords.moment(landing.at)));
+      item.appendChild(paragraph("view-title", "Revision " + landing.revision + (landing.by ? ", written by the " + landing.by : "")));
+      item.appendChild(paragraph("view-line", landing.why ? "Why, as it was recorded: " + landing.why :
+        "The document's header does not say who made this change or why."));
+      if (landing.problem) {
+        item.appendChild(paragraph("view-line", "Which passages it changed is not known: " + landing.problem + "."));
+      } else if (landing.first) {
+        item.appendChild(paragraph("view-line", "The document first appears here in the history read, so all of it was new."));
+      } else if (landing.passages.length === 0) {
+        item.appendChild(paragraph("view-line", "No passage's words changed: a heading, a table, a code block or where a link leads did."));
+      }
+      landing.passages.slice(0, room).forEach(function (change) { item.appendChild(changedPassage(change)); });
+      room -= rowsOf(landing);
+      list.appendChild(item);
+    });
+    box.appendChild(list);
+    if (!changesWhole[boxID] && total > changeRows) {
+      box.appendChild(actionButton("Show all " + total + " changed passages", function () {
+        changesWhole[boxID] = true;
+        drawLandings(boxID, landings, label);
+        box.focus({ preventScroll: true });
+      }));
+    }
+  }
+
+  // changedPassage is one passage a landed change reworded, added or removed,
+  // with its words, and the button that opens it where it stands now.
+  function changedPassage(change) {
+    var box = document.createElement("div");
+    box.className = "view-change";
+    var says = { reworded: "A passage was reworded", added: "A passage was added", removed: "A passage was removed" };
+    box.appendChild(paragraph("view-line view-what", says[change.what] + (change.heading ? ", under “" + change.heading + "”" : "") + "."));
+    if (change.before) {
+      box.appendChild(paragraph("view-line", (change.what === "removed" ? "It read: " : "Before: ") + change.before));
+    }
+    if (change.after) {
+      box.appendChild(paragraph("view-line", (change.what === "added" ? "It reads: " : "After: ") + change.after));
+    }
+    if (change.passage) {
+      box.appendChild(opening(change.passage, "Changes", changesOfNewer));
+    } else {
+      box.appendChild(paragraph("view-line", (change.what === "removed" ? "It" : "It was removed later, and") + " is no longer in the document, so there is no passage to open."));
+    }
+    return box;
+  }
+
+  // Marking the changes as seen is kept in this browser only. The focus stays
+  // in the panel, on the line saying so, as the button goes.
+  document.getElementById("changes-seen").addEventListener("click", function () {
+    keep("changes-looked", JSON.stringify({ at: new Date().toISOString(), commit: changes.landings[0].commit, landed: changes.landings[0].at }));
+    listChanges();
+    text("changes-kept", "Kept in this browser only: nothing was sent.");
+    document.getElementById("changes-since").focus({ preventScroll: true });
+    side.scrollTop = 0;
+  });
+
+  // The kinds of conflict nothing records yet, and why each is not checked.
+  var conflictsNotChecked = [
+    ["Agreed passages the product breaks", "No test, check or review is named against a passage yet, so a failing one cannot be traced to the passage it breaks."],
+    ["Work based on an older revision", "Work items do not yet record which passage, at which revision, they were admitted for."]
+  ];
+
+  // drawConflicts lists the contradictions recorded between this document and
+  // another, each with both passages, what is not known and who moves it next;
+  // then the kinds of conflict nothing checks yet, and the passages nothing
+  // has checked, each with the reason. The line above them can be reached by
+  // Tab (document.html), as the one in Changes can, because a document with no
+  // contradiction has no button here.
+  function drawConflicts() {
+    var into = document.getElementById("conflicts-groups");
+    clear(into);
+    function heading(words) {
+      var h = document.createElement("h4");
+      h.textContent = words;
+      into.appendChild(h);
+    }
+    var conflicts = shown.conflicts || [];
+    heading("Documents that disagree: " + conflicts.length);
+    if (conflicts.length === 0) {
+      into.appendChild(paragraph("view-line", "No check has recorded this document disagreeing with another."));
+    }
+    var list = document.createElement("ol");
+    list.className = "view-entries";
+    conflicts.forEach(function (conflict) {
+      var item = document.createElement("li");
+      item.className = "view-entry";
+      item.appendChild(paragraph("view-when", "Conflict: two documents disagree"));
+      item.appendChild(paragraph("view-title", "This document and " + conflict.other));
+      item.appendChild(paragraph("view-line", "This document says: “" + conflict.here + "”"));
+      item.appendChild(paragraph("view-line", conflict.other + " says: “" + conflict.there + "”"));
+      item.appendChild(listOf("Evidence", ["A check of the documents on " + pageWords.moment(conflict.at) + " read both at commit " +
+        String(conflict.commit).slice(0, 12) + " and found that they contradict each other."].concat(conflict.moved ? ["It was then placed on the document marked now, because: " + conflict.moved] : [])));
+      item.appendChild(listOf("Not known yet", conflict.unknown || []));
+      item.appendChild(paragraph("view-line", "Who moves it next: " + conflict.next));
+      if (conflict.passage) {
+        item.appendChild(opening(conflict.passage, "Conflicts", false));
+      }
+      if (conflict.other_address) {
+        var there = document.createElement("a");
+        there.setAttribute("href", pageAddress.under(root, conflict.other_address));
+        there.textContent = "Read the other passage in " + conflict.other;
+        var line = paragraph("view-line", "");
+        line.appendChild(there);
+        item.appendChild(line);
+      }
       list.appendChild(item);
     });
     into.appendChild(list);
+    conflictsNotChecked.forEach(function (kind) {
+      heading(kind[0] + ": not checked");
+      into.appendChild(paragraph("view-line", kind[1]));
+    });
+    var agreed = (shown.passages || []).filter(function (passage) { return passage.agreed; }).length;
+    heading("Passages not checked: all of them");
+    into.appendChild(paragraph("view-line", "No test, check or review is named against any passage yet, so whether the product does what this document says is not known for any of its " +
+      plural((shown.passages || []).length, "passage") + ", " + agreed + " of them agreed."));
   }
 
   // ---- what waits on the owner, from real records --------------------------

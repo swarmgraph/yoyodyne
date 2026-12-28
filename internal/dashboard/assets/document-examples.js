@@ -1,10 +1,9 @@
 // The example data the page for one document draws its areas from where they
 // are not yet made from real records
-// (docs/designs/document-tree-as-the-specification.md, section 8): what changed since the owner last looked, the
-// conflicts and the passages nothing has checked, and the impact, outcome,
-// delivery and verification panels beside a selected passage. The thread
-// beside a passage, editing in place and the graph of what a passage
-// connects to are made from real records, and have nothing here. Every name in
+// (docs/designs/document-tree-as-the-specification.md, section 8): the impact, outcome, delivery
+// and verification panels beside a selected passage. The thread beside a
+// passage, editing in place, the graph of what a passage connects to, Changes
+// and Conflicts are made from real records, and have nothing here. Every name in
 // it is invented, for a made-up garden
 // allotment service, and shaped like none of this product's own documents or
 // work items. It is the only place the page's examples come from, it is kept
@@ -19,44 +18,6 @@
 var documentExamples = {
   heading: "Example, not from your records",
   kept: "Kept in this browser only: this area is an example, so nothing was sent and nothing was recorded.",
-
-  // Changes since the owner last looked, newest first. "place" is the
-  // passage of the document being read that the entry opens, counted in
-  // reading order from 1 (and counted round again in a shorter document);
-  // everything else in an entry is invented. lastLooked is when the owner is
-  // taken to have last looked until this browser keeps a later time.
-  changes: {
-    lastLooked: "2026-11-20T17:00:00Z",
-    entries: [
-      {
-        at: "2026-11-24T10:15:00Z", place: 2,
-        summary: "A rewording was approved: a plot is offered again after one untended season rather than two.",
-        before: "A plot left untended for two seasons is offered to the next household on the list.",
-        after: "A plot left untended for one season is offered to the next household on the list.",
-        setInMotion: [
-          "One piece of work was admitted: Shorten the untended plot notice.",
-          "The waiting list design was marked as needing a review against the new wording."
-        ]
-      },
-      {
-        at: "2026-11-22T14:40:00Z", place: 4,
-        summary: "A sentence was added saying a plot shared by two households counts once.",
-        before: "Each household may hold one plot at a time.",
-        after: "Each household may hold one plot at a time. A plot shared by two households counts once against the waiting list.",
-        setInMotion: [
-          "Nothing was admitted: the Lead Product Manager judged it to say what the service already does.",
-          "The offer order check was asked to cover shared plots; whether it does is not known yet."
-        ]
-      },
-      {
-        at: "2026-11-12T09:05:00Z", place: 6,
-        summary: "The yearly fee was named in pounds rather than as a share of the cost of water.",
-        before: "The yearly fee covers a share of the cost of water for the site.",
-        after: "The yearly fee is forty pounds and covers the cost of water for the site.",
-        setInMotion: ["Nothing to build: the renewal letter already names the fee in pounds."]
-      }
-    ]
-  },
 
   // The impact panel beside a selected passage: what a change to it would
   // affect, the questions that need the owner's answer before work starts,
@@ -148,57 +109,6 @@ var documentExamples = {
       { state: "description", what: "The document check against the code",
         says: "The description was checked against the code at commit 4f1c09ab and found true; a description checked is never counted as verified.",
         at: "2026-11-24T22:00:00Z", of: "a branch" }
-    ]
-  },
-
-  // Conflicts, told apart by kind, and the passages nothing has checked,
-  // listed on their own. "place" is as in changes.
-  conflicts: {
-    breaks: [
-      {
-        place: 3,
-        title: "Renewal letters go out after the plot has already been offered again",
-        evidence: [
-          "The offer order check failed for 3 of 40 plots in its run of the week before.",
-          "The passage says a household is written to before its plot is offered to anyone else."
-        ],
-        unknown: [
-          "Whether any real household was affected is not known: the check runs on invented households only."
-        ],
-        next: "The development manager, under Send the yearly renewal letter."
-      }
-    ],
-    disagree: [
-      {
-        place: 5,
-        title: "Is a plot held for a whole year whatever its state?",
-        against: "Allotment rules: “A plot is held for the full year once its fee is paid”",
-        evidence: [
-          "This passage offers an untended plot again after one season.",
-          "The allotment rules hold a paid plot for the whole year."
-        ],
-        unknown: [
-          "Which of the two is meant is not known until the owners of both documents settle it."
-        ],
-        next: "The owners of the two documents; a change of what the goals admit would come to you."
-      }
-    ],
-    older: [
-      {
-        place: 1,
-        title: "Shorten the untended plot notice was planned against an earlier wording",
-        evidence: [
-          "The work was planned when this passage said two seasons; it now says one."
-        ],
-        unknown: [
-          "Whether the work already built the earlier meaning is not known: its change has not landed yet."
-        ],
-        next: "The architect, who is checking the plan against the new wording."
-      }
-    ],
-    unchecked: [
-      { place: 7, why: "No test, check or review is named against this passage, so whether the service does what it says is not known." },
-      { place: 2, why: "Its last check did not run, because the offer order check was not answering, so it is shown as not checked." }
     ]
   }
 };

@@ -62,6 +62,11 @@ module.exports = defineConfig({
     screenshot: "only-on-failure",
     trace: "off",
     launchOptions,
+    // The page writes times in the reader's zone, so every test reads them in
+    // this one wherever the machine is. It is set here and not in one test,
+    // because a test with a zone of its own gets a new page, which closes a
+    // browser running as one process.
+    timezoneId: "America/Los_Angeles",
     // Playwright's own name for the setting, which it does not document.
     ...(oneProcess ? { _optionContextReuseMode: "when-possible" } : {}),
   },

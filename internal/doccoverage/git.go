@@ -418,6 +418,22 @@ func (g Git) changesSince(ctx context.Context, from, to string, paths []string) 
 	if err != nil {
 		return nil, err
 	}
+	return listedCommits(out)
+}
+
+// Landings lists the commits on to's first-parent line that changed path,
+// newest first, at most limit of them: each is a change as it landed on the
+// branch, at the time it landed.
+func (g Git) Landings(ctx context.Context, to, path string, limit int) ([]Commit, error) {
+	out, err := g.run(ctx, "log", "--first-parent", "--format=%H %ct", "--max-count="+strconv.Itoa(limit), to, "--", path)
+	if err != nil {
+		return nil, err
+	}
+	return listedCommits(out)
+}
+
+// listedCommits reads git log's lines of a commit and its time.
+func listedCommits(out string) ([]Commit, error) {
 	var commits []Commit
 	for _, line := range strings.Split(strings.TrimSpace(out), "\n") {
 		id, seconds, found := strings.Cut(strings.TrimSpace(line), " ")
