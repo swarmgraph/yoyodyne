@@ -6,22 +6,22 @@ supports:
     - v1-goals
 covers:
     - internal/doccheck
-checked_at: 0834fed9a7a5cb74dafb7ea7ff49857dcc9ae27a
+checked_at: 767137f0981870b55459ae2bf183756d9170f3ab
 built: partly built
 parent: design-document-upkeep
 status: active
-revision: 1
+revision: 2
 changed:
     action: amended
     by: architect
-    at: 2026-12-28T09:39:04.364807Z
-    reason: 'yoyodyne-r4mva: carries amendment-d04981bef34d06b957c14c9912325a3b. The list of what epic mode never refuses gains the revision that only adds links from a document to its children, each asked for by an open follow-up the writing role owns, as decision 4 of the missing child links design says. The architect''s instructions gain the sentence that says so, in the words yoyodyne-dhzv8 adds to the instructions for writing a document, and the design says the two persona files do not carry it yet.'
+    at: 2026-12-28T21:27:29.730026Z
+    reason: 'yoyodyne-k6p43: read again at main 767137f0. Checking every document in epic mode is built, with separate entries for a check and for a writing turn, and the design still described the one shared entry as today''s code. A new section says what is built and names the open item for each part that is not. The list of documents kept waiting was said to hold only documents written before refusal began; three ways one can still join it are now stated. The reviewer''s list gains the revision that only adds links to a document''s children. No decision changes.'
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-28T09:39:04.364807Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7493, for document-7493.1 under the automatic approval policy
+    at: 2026-12-28T21:27:29.730026Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7588, for document-7588.1 under the automatic approval policy
 ---
 # Documents in epic mode
 
@@ -30,6 +30,18 @@ Part of: overview > documents > design-document-upkeep
 This design holds what used to be section 7 of [the document upkeep design](design-document-upkeep.md), together with the correction the operator ruled on December 25, 2026. Section 7 is moved here because the corrected section made the upkeep design larger than its level allows. Where the upkeep design's section 7 still says anything different, this design is the one that holds. Section numbers below, such as section 4, are sections of the upkeep design.
 
 It serves the goal of a traceable chain from the brief through goals, designs, work, code changes and verification: a document nobody checks while epic mode is on drifts away from the code without anyone being told. It is held to the goal that spend is visible and to the standing goals of plain language and near autonomy.
+
+## What is built and what is not
+
+Read against main at 767137f0 on December 28, 2026.
+
+Built: checking every document, inside the open epics or outside them; the separate entries for a check and for a writing turn in the decision on what may start; refusing a write outside the epics; letting through a revision that only adds links to a document's children; showing a document kept waiting, waking its writer and asking the operator; `tie`; and carrying out the operator's answer.
+
+Not built, each with an open work item:
+
+- Asking once which code a document describes, where its header names none (yoyodyne-wk3ma.4). The section Documents that name no code describes it.
+- `yoyo epic allow`, and the line in the refusal that names it (yoyodyne-qt3ml). The section Letting in a document the operator asked for describes it.
+- The last sentence of the entry in the two architect persona files (yoyodyne-atol4). The section What the architect's instructions say gives it.
 
 ## The operator's ruling of December 25
 
@@ -45,15 +57,17 @@ Checking is not decided by this test. Every document is checked, inside or outsi
 
 ## Checking every document
 
-- **What is checked.** Every document is checked, inside or outside the open epics. That covers the quick check after a landing (section 4), the questions about contradictions a landing asks, a person's `yoyo document check` (section 8), and the daily pass's checking (section 5). They run under the same order, limits and weekly budget as when epic mode is off. The design for document checks that keep up, written for yoyodyne-topm4, sets that order and those limits, and they are the same in and out of epic mode.
+- **What is checked.** Every document is checked, inside or outside the open epics. That covers the quick check after a landing (section 4), the questions about contradictions a landing asks, a person's `yoyo document check` (section 8), and the daily pass's checking (section 5). They run under the same order, limits and weekly budget as when epic mode is off. [Document checks that keep up](document-checks-that-keep-up.md) sets that order and those limits, and they are the same in and out of epic mode.
 - **The daily pass runs in epic mode.** Its clock starts whether or not epic mode is on. While epic mode is on, it checks every document due and starts writing turns only for documents inside, as below.
 - **What is recorded.** Each answer is recorded against its commit, as section 4 says. A document outside found still true is current. One found untrue is needs update, with the check's reason. One whose check cannot tell is needs review. While epic mode is on, neither of the last two is rewritten when it is outside, and status counts each among the documents due like any other.
 - **The weekly header landing** moves the checked commit in the header of every document checked, inside or outside. It records a check and changes nothing a document says. It is a document landing, as section 5 says, and takes no code's turn.
 - **When a document outside is written.** A document outside that a check finds untrue waits at needs update until one of three things happens: epic mode ends, an epic covering its code is named or extended, or a person runs `yoyo document update` for it. It is then rewritten from the check already recorded. Section 5 takes such a document straight to a writing turn when its covered code has not changed since.
 - **When epic mode ends,** nothing is made up all at once, because no check was skipped.
-- **Asked like any other start.** The harness asks its one decision on what may start for each check, as it does for everything else it starts. That way, the tests that hold every way of starting work to the decision hold here too. The list of things that may start (`internal/maystart/paths.go`) gets a separate entry for the upkeep's writing turn, beside the entry for document checks. With epic mode on, a document check may start for every document. A writing turn may start only for a document inside. Today the two share one entry (`decideDocumentCheck` in `internal/maystart/maystart.go`, read through `insideOf` in `internal/doccheck/doccheck.go`), so they can only be allowed or refused together. A person's own command (section 8) is not something the harness starts, and epic mode never refuses it.
+- **Asked like any other start.** The harness asks its one decision on what may start for each kind of upkeep work, as it does for everything else it starts, so the tests that hold every way of starting work to that decision hold here too. The list of things that may start (`internal/maystart/paths.go`) has one entry for a document check and another for the daily pass's writing turn. With epic mode on, a document check may start for every document. It is refused only where the record of named epics cannot be read, and then nothing is checked and every document due stays listed. A writing turn may start only for a document inside, which `insideOf` in `internal/doccheck/doccheck.go` asks of each document before any turn starts. A person's own command (section 8) is not something the harness starts, and epic mode never refuses it.
 
 ## Documents that name no code
+
+Not built (yoyodyne-wk3ma.4).
 
 Section 1 says a document that describes code names it in `covers`, and that a document describing no code, such as a decision about process, leaves the field out and is never listed as behind. Nothing catches a document that describes code but names none, so a landing can never make it untrue on the record, in either mode.
 
@@ -69,17 +83,17 @@ Rejected: requiring every document to name covered code, because many describe n
 
 ## Writing a document while epic mode is on
 
-- **Refused when written, not kept waiting.** A document write from any role, of any kind, that is not inside is refused when the harness receives the block. That happens before anything is recorded or confirmed and before any check runs. The refusal comes back in the same message, as a word check refusal does, so the text is still in the writer's reply and can be written again there with a member named. Nothing is kept for a refused write.
-- **What the refusal lists.** The open epics, each by title and identifier, and up to 20 of their open members, each by title and identifier. The members waiting on the writer's role come first: for the architect, items carrying the needs-design label, and for any role, items whose executor is that role's conversation. The rest follow in backlog order. The refusal says how many members were left out, and that `answers` may name an epic itself. It ends with one line saying that where the operator asked for this document themselves, they can let it in with `yoyo epic allow`, naming the document and the role (below), and the role then writes it again.
+- **Refused when written, not kept waiting.** A document write from any role, of any kind, that is not inside is refused when the harness receives the block. That happens before anything is recorded or confirmed and before any check runs. The refusal comes back in the same message, as a word check refusal does, so the text is still in the writer's reply and can be written again there with a member named. Nothing is kept for a refused write. Where the open epics cannot be read at that moment, the write is not refused and the role is told so; the decision on what may start still judges the document before its publishing run.
+- **What the refusal lists.** The open epics, each by title and identifier, and up to 20 of their open members, each by title and identifier. The members waiting on the writer's role come first: for the architect, items carrying the needs-design label, and for any role, items whose executor is that role's conversation. The rest follow in backlog order. The refusal says how many members were left out, and that `answers` may name an epic itself. Where the document is owed links to its children, it also says why this revision was not let through as one that only adds them. Once `yoyo epic allow` is built, it ends with one line saying that where the operator asked for this document themselves, they can let it in with that command, naming the document and the role (below), and the role then writes it again.
 - **`answers` is not made a required field.** A write whose `covers` reaches code a member touches is inside without it. The write's result names the member the covered code matched, so the link from the document to the member is still recorded.
 - **Which covers are tested.** A revision that gives `covers` is tested against what it gives. A revision that leaves `covers` out is tested against the covers the document's header already names, because section 1 keeps those, and they are what the document will cover once it lands. A model never has to type a document's covers again for its revision to pass.
 - **Told before drafting.** While epic mode is on, every turn of a role that writes documents opens with one line naming the open epics and how many open members each has, so the role does not spend drafting on a document it cannot land. The line also names the revision that only adds links to children, below.
-- **Never refused.** A person's own command (section 8) or edit by hand. A write that `yoyo document update` makes for a person is that person's command. A write the operator let in with `yoyo epic allow` (below) is treated the same way. So is a revision that only adds links from a document down to its children, each asked for by an open follow-up the writing role owns; decision 4 of [the design on missing child links](missing-child-links-reach-their-owner.md) says exactly what such a revision may hold, and one that changes anything else is judged as any write is.
-- **The scheduled run** checks every document due, as above. Before it starts any writing turn, it decides which of those documents are inside, by the same test the refusal uses. It starts no writing turn for a document outside, so nothing is spent drafting one; that document stays on the list with what its check found. Each writing turn it starts is handed the member that made its document inside. Its write names that member in `answers`, unless the document's covers already reach that member's code. If such a write is still refused, the document stays due with the refusal recorded as what was found and gets no second turn that day. The refusal is reported to the architect as a fault in this choosing, not left to wait until the code changes. The scheduled run never reads what the operator let in: its choosing and its refusals are exactly as above.
+- **Never refused.** A person's own command (section 8) or edit by hand. A write that `yoyo document update` makes for a person is that person's command. A write the operator let in with `yoyo epic allow` (below) is to be treated the same way. So is a revision that only adds links from a document down to its children, each asked for by an open follow-up the writing role owns; decision 4 of [the design on missing child links](missing-child-links-reach-their-owner.md) says exactly what such a revision may hold, and one that changes anything else is judged as any write is.
+- **The scheduled run** checks every document due, as above. Before it starts any writing turn, it decides which of those documents are inside, by the same test the refusal uses. It starts no writing turn for a document outside, so nothing is spent drafting one; that document stays on the list with what its check found. Each writing turn it starts is handed the member that made its document inside. Its write names that member in `answers`, unless the document's covers already reach that member's code. If such a write is still refused, the document stays due with the refusal recorded as what was found and gets no second turn that day. The refusal is reported to the architect as a fault in this choosing, not left to wait until the code changes. The scheduled run never reads what the operator let in with `yoyo epic allow`: its choosing and its refusals are exactly as above.
 
 ### Letting in a document the operator asked for
 
-Added on December 24, 2026 (yoyodyne-qt3ml). On December 21 the operator asked the Lead Product Manager to draft the goals document for the director goal. That write was refused because it served none of the open epics, and the operator had no way to let it in. `yoyo epic land` takes only a confirmed write already kept waiting, and a refused write is never kept, so there was nothing for it to name. The only exception, a person's own `yoyo document update`, runs through the architect's document upkeep conversation and cannot carry a new document from another role.
+Not built (yoyodyne-qt3ml). Ruled on December 24, 2026. On December 21 the operator asked the Lead Product Manager to draft the goals document for the director goal. That write was refused because it served none of the open epics, and the operator had no way to let it in. `yoyo epic land` takes only a confirmed write already kept waiting, and a refused write is never kept, so there was nothing for it to name. The only exception, a person's own `yoyo document update`, runs through the architect's document upkeep conversation and cannot carry a new document from another role.
 
 - **The act.** `yoyo epic allow <document-id> --role <role> --words "why"`. It is a person's act. It is refused to every process the harness launched for a role or started itself, by the same check `yoyo epic add` and `yoyo epic land` use. The operator may run it themselves or have their own assistant run it for them, as for the other epic commands. It is refused while epic mode is off, for a role that owns no kind of document, and with `--words` empty. The document identifier may name a document that does not exist yet, because the refusal names the write by the identifier the role gave it, which is how a new document is let in.
 - **What it lets in.** Every write of that one document by that one role, in any conversation of that role except the scheduled document run, is not refused for being outside the open epics. Its waiting record is marked as a person's write, using the mark `yoyo document update` already sets (`runstate.DocumentPublication.ForPerson`), so the decision on what may start does not hold its publishing run for the epics either. Nothing else about the write changes. It is still checked for who owns the kind, where it is filed, its shape, its words and its links. It is still confirmed under its kind's approval setting, so a goals document that adds a goal still waits for the operator's approval, and it lands through its own reviewed run. It lets in no other document, no other role's write of the same document, and no work item.
@@ -97,18 +111,24 @@ The shipped architect persona, in its How to work list, carries this entry, exac
 
 The harness's own instructions for writing a document carry the same rule and the `tie` action in the same words. This repository's own architect persona, the persona file its configuration names for the architect, carries the same entry in the same place. That file is not one of the role definitions no run may write: a work item may grant it, and the item that added the entry (yoyodyne-vlzr) carried a grant for that one file.
 
-The last sentence of the entry, beginning "One revision needs neither", is newer than the rest. The harness's instructions for writing a document carry it, and the two persona files do not yet; one work item adds it to both files, with a grant for this repository's own.
+The last sentence of the entry, beginning "One revision needs neither", is newer than the rest. The harness's instructions for writing a document carry it, and the two persona files do not yet; one work item adds it to both files, with a grant for this repository's own (yoyodyne-atol4).
 
 ## A document already confirmed and kept waiting
 
-Documents confirmed before epic mode began, or before refusal at writing was built, that are not inside, are still kept waiting until epic mode ends. Each one is:
+A document that is confirmed, is not inside, and is not one of those never refused is kept waiting until epic mode ends. Because a write outside the epics is refused when it is made, few documents come here. There are three ways one does:
+
+- It was confirmed before epic mode began, or before refusal at writing was built.
+- The open epics could not be read when it was written, so it was not refused then.
+- It was inside when it was written, and the epic it served ended, or the member it served was taken out, before its publishing run started.
+
+A revision that only adds links to a document's children is let through and is never kept here. The list empties as its documents land or are withdrawn.
+
+Each one is:
 
 - **Shown.** Status carries a line, Documents kept waiting for the epics, listing up to ten, each with its title, the role that wrote it, the day it was confirmed, and who has to act next; past ten it gives the count. Who has to act next is the role that wrote it, such as the architect, until that role's first pass after the wake below ends, and after that it reads waiting on you. Once the operator has answered keep it, the line reads kept until epic mode ends, by your answer, and names nobody to act. The Design Documents page shows the same list as its own group above needs update, every state a word. To do so the page reads the harness's record of waiting documents and its record of the operator's answers (below) beside the headers and main's history; it still changes nothing and spends nothing.
 - **Its writer woken once.** The first time the harness finds a document kept waiting, it wakes the role that wrote it, naming the document by identifier and title and listing the members as the refusal does. The wake is recorded on the document's waiting record, so a restart never repeats it. The role then ties it, withdraws it, or leaves it.
 - **Put to the operator once.** If the writer's first pass after the wake ends with the document still waiting, the operator is asked one question, put the way the epic mode design puts its question about an item that did not join: the title, who wrote it and when, that it serves none of the open epics, and whether to let it land now or keep it until epic mode ends. Epic mode is a hold the operator placed, so lifting it for one document is theirs; nothing else about the document is put to them.
 - **Where the question appears.** The question waits on the operator and holds a document back, so it is never left in the durable record alone. In Slack it is posted to the channel as a message of its own, in a thread of its own for that document, because it names no work item, and it is sent to the operators directly once, as the other questions epic mode puts to them are. The same holds for every report the harness marks to be sent to the operators directly: being so marked means it is posted in the channel whether or not it names a work item, and the direct message goes with that post. A report that names no work item is never kept to the record for that reason alone. When the operator answers, the answer is said in the same thread. Rejected: leaving the question to status alone, which the operator reads only when they choose to look; and putting it in the Lead Product Manager's thread, which would have that role pass on a decision that is the operator's.
-
-Because writes outside the epics are refused, this list only ever holds documents written before, and it empties as they land or are withdrawn.
 
 ### Carrying out the operator's answer
 
@@ -130,18 +150,19 @@ The document block has a `tie` entry beside `list` and `withdraw`, for example `
 
 ## Build pieces
 
-Pieces 1 to 5 were named in the upkeep design's section 7 and are carried here unchanged: refusing a write outside the epics and tying a waiting document (yoyodyne-72un); showing a waiting document, one wake and one question (yoyodyne-xi5w); the sentence in both architect personas (yoyodyne-vlzr); carrying out the operator's answer (yoyodyne-p2cp); and `yoyo epic allow` (yoyodyne-qt3ml). The operator's ruling of December 25 adds two. The development manager breaks them into work items under the epic for checked and current document trees (yoyodyne-wk3ma).
+Pieces 1 to 5 were named in the upkeep design's section 7 and are carried here unchanged. Four are built: refusing a write outside the epics and tying a waiting document (yoyodyne-72un); showing a waiting document, one wake and one question (yoyodyne-xi5w); the entry in both architect personas, without its last sentence (yoyodyne-vlzr); and carrying out the operator's answer (yoyodyne-p2cp). The fifth, `yoyo epic allow` (yoyodyne-qt3ml), is not. The operator's ruling of December 25 added two, under the epic for checked and current document trees (yoyodyne-wk3ma).
 
-6. **Every document is checked in epic mode.** A separate entry for the upkeep's writing turn in `internal/maystart/paths.go`, beside the entry for document checks. `decideDocumentCheck` in `internal/maystart/maystart.go` lets every document check start while epic mode is on, and the new rule for a writing turn lets one start only for a document inside, read through `insideOf` in `internal/doccheck/doccheck.go`. The quick check after a landing and the questions about contradictions stop skipping documents outside. The daily pass's clock starts while epic mode is on, and the pass chooses writing turns only for documents inside. The tests that hold every way of starting work to the one decision name the new entry. About 450 changed lines with tests. It needs nothing else first.
-7. **Documents that name no code are asked once.** Choosing the documents, the question to the lightest configured model with its answer checked against paths that exist, recording each of the three answers, asking again only after a revision, and spending under the weekly budget. The code it changes is in `internal/doccheck` and in the upkeep's writing turn in `internal/chat/epicdocuments.go`, which writes `covers` from a recorded answer. About 300 changed lines with tests. It needs piece 6, because it runs on the daily pass in both modes.
+6. **Every document is checked in epic mode.** Built (yoyodyne-wk3ma.2): the separate entry for the writing turn, checks after a landing and questions about contradictions for every document, and the daily pass starting on its clock in epic mode and choosing writing turns only for documents inside.
+7. **Documents that name no code are asked once.** Not built (yoyodyne-wk3ma.4). Choosing the documents, the question to the lightest configured model with its answer checked against paths that exist, recording each of the three answers, asking again only after a revision, and spending under the weekly budget. The code it changes is in `internal/doccheck` and in the upkeep's writing turn, which writes `covers` from a recorded answer. About 300 changed lines with tests. Piece 6, which it needed first, is on main.
 
 ## What a reviewer can check
 
 - With epic mode on, a landing that changes code covered by a document outside the open epics starts a quick check of that document, recorded against its commit, and a document found untrue gets no writing turn.
 - With epic mode on, the daily pass starts on its clock, checks documents inside and outside, and starts writing turns only for documents inside.
 - The decision on what may start has separate entries for a document check and a writing turn, and a test shows one allowed and the other refused for the same document outside.
-- A design with no `covers` is asked once; an answer naming code records needs update with only paths that exist, an answer of none records current, and neither is asked again until the document is revised.
-- With epic mode on, a write answering no epic or member and covering no member's code is refused in the same message, nothing is recorded, and the refusal lists epics and at most 20 members, the writer's own first.
+- Once piece 7 is built, a design with no `covers` is asked once; an answer naming code records needs update with only paths that exist, an answer of none records current, and neither is asked again until the document is revised.
+- With epic mode on, a write answering no epic or member and covering no member's code is refused in the same message, nothing is recorded, and the refusal lists epics and at most 20 members, the writer's own first. A person's write and a revision that only adds links to the document's children are the exceptions, as the next lines say.
+- With epic mode on, a revision that answers no epic and only adds lines linking to children, each named by an open follow-up the writing role owns, is recorded and its publishing run starts. The same revision with any other line changed, or with a header field changed, is refused, and the refusal says what else it did.
 - A write naming a member in `answers`, or naming an epic, is accepted; so is one whose `covers` reaches a member's code, and its result names that member.
 - A person's command is never refused.
 - A document kept waiting appears on status and on the Design Documents page with who has to act next, its writer is woken exactly once across a restart, and the operator is asked once only after that role's next pass leaves it waiting.
