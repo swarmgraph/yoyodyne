@@ -26,7 +26,7 @@
   },
   "reports_says": "34 unhandled, 1 of them critical (development manager 27, Lead Product Manager 4, no role named 3); no pass reads those for the Lead Product Manager or those naming no role; read them with yoyo reports",
   "owner_interventions": {
-    "day": { "since": "2026-09-12T14:05:09Z", "until": "2026-09-19T14:05:09Z", "asks": 2, "messages": 3, "hand_steps": 1, "person_only": 1, "not_person_only": 4, "not_said": 1, "label": "last 24 hours", "says": "1 ask, 1 message, no hand steps" },
+    "day": { "since": "2026-09-12T14:05:09Z", "until": "2026-09-19T14:05:09Z", "asks": 2, "messages": 3, "hand_steps": 1, "person_only": 1, "not_person_only": 4, "not_said": 1, "took_seconds": 1200, "estimated_seconds": 300, "total_seconds": 1500, "timed": 1, "estimated": 2, "untimed": 0, "label": "last 24 hours", "says": "3 — 1 ask, 1 message, 1 hand step; 1 only a person could take, 1 the harness should have taken, 1 not said; recorded time 20m, estimated time 5m, total time 25m" },
     "weeks": [
       { "since": "2026-09-12T14:05:09Z", "until": "2026-09-19T14:05:09Z", "asks": 2, "messages": 3, "hand_steps": 1, "person_only": 1, "not_person_only": 4, "not_said": 1, "label": "last 7 days", "says": "2 asks, 3 messages, 1 hand step" },
       { "since": "2026-09-12T14:05:09Z", "until": "2026-09-19T14:05:09Z", "asks": 2, "messages": 3, "hand_steps": 1, "person_only": 1, "not_person_only": 4, "not_said": 1, "label": "the week before", "says": "nothing recorded" },

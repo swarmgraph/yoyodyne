@@ -319,12 +319,16 @@ func listInterventions(args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
-// ownerInterventionSources is the report handlings and the record of hand steps,
-// which are what the count of the operator's interventions reads.
+// ownerInterventionSources is the report handlings, the record of hand steps, and
+// the conversations' logs, which are what the count of the operator's
+// interventions and the time they took are read from.
 func ownerInterventionSources(stateRoot string, productID domain.ProductID, interventions *runstate.InterventionStore) readmodel.Sources {
 	sources := readmodel.Sources{Interventions: interventions}
 	if store, err := runstate.NewReportStore(stateRoot, productID); err == nil {
 		sources.Reports = store
+	}
+	if store, err := runstate.NewConversationStore(stateRoot, productID); err == nil {
+		sources.Conversations = store
 	}
 	return sources
 }
@@ -378,11 +382,12 @@ recorded as it is sent, as a step of kind message.
 
 "list" shows every recorded step, how many named each merged change, and the
 operator's interventions over the last day and each of the last four weeks:
-the asks put to him, his messages, and the hand steps, with the time they took
-where it was recorded. Every count is a floor: a step nobody recorded is not in
-it. A step written down with "record" always says how long it took; one the
-harness recorded as it carried it out does not, because the harness sees only
-the moment it arrived, so the time is a floor too.
+the asks put to him, his messages, and the hand steps, with the time they took.
+Every count is a floor: a step nobody recorded is not in it. Recorded time is
+what the steps written down with "record" say they took. Estimated time is
+worked out for the rest, because the harness sees only the moment each arrived:
+from the words read and written for an ask or a message, and one minute for a
+step the harness carried out. An ask not yet answered is counted with no time.
 
 "backfill" records the operator's messages sent before each was recorded as it
 was sent, read back from the conversations' logs from the moment --since names.
