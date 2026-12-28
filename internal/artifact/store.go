@@ -737,6 +737,8 @@ func render(recorded Artifact, body string) (string, error) {
 		Built:     short.Built,
 		Parent:    short.Parent,
 		Passages:  short.Passages,
+		OpenEdits: short.OpenEdits,
+		Settled:   short.Settled,
 		Status:    short.Status,
 	}
 	if summary := short.Base; summary != nil {
@@ -928,7 +930,11 @@ type frontmatter struct {
 	Parent    string   `yaml:"parent,omitempty"`
 	// Passages is kept as read and written back unchanged (passages.go).
 	Passages []PassageEntry `yaml:"passages,omitempty"`
-	Status   Status         `yaml:"status"`
+	// OpenEdits and Settled are kept as read and written back unchanged
+	// (outcomes.go).
+	OpenEdits []OpenEdit    `yaml:"open_edits,omitempty"`
+	Settled   []SettledEdit `yaml:"settled,omitempty"`
+	Status    Status        `yaml:"status"`
 	// The short form.
 	Revision *int      `yaml:"revision,omitempty"`
 	Changed  *Revision `yaml:"changed,omitempty"`
@@ -964,6 +970,8 @@ func parse(content string) (Artifact, error) {
 		Built:     Built(strings.TrimSpace(string(decoded.Built))),
 		Parent:    strings.TrimSpace(decoded.Parent),
 		Passages:  decoded.Passages,
+		OpenEdits: decoded.OpenEdits,
+		Settled:   decoded.Settled,
 		Status:    decoded.Status,
 		Revisions: decoded.Revisions,
 		Approvals: decoded.Approvals,
