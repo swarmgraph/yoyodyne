@@ -669,7 +669,10 @@ found:
   the code in words; search; a copied link and the return to the passage last
   read; the thread, the graph with its list form, and editing in place, each
   opened and closed by keyboard; asking about highlighted words, by the
-  button Tab reaches and from the menu, and a highlight over several
+  button Tab reaches and from the menu; each sidebar's width, by drag and by
+  keyboard, its limits and that it is remembered; the button that hides the
+  conversation, and an answer said on it; passages marked Thread and opened by a
+  click; and a highlight over several
   passages sent whole about the passage it starts in; that a click never drops
   or misdirects unsent words; an answer in three parts, each
   shown as it arrives, with the indicator on from sending until the whole

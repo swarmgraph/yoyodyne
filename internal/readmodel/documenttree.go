@@ -244,6 +244,11 @@ type DocumentPage struct {
 	// for passages (artifact.Passages). The page marks Agreed from them and
 	// holds no list of agreed headings of its own.
 	Passages []artifact.Passage `json:"passages"`
+	// Threads are the passages with a thread in the Lead Product Manager's
+	// conversation (ReadPassagesWithThreads), which the page marks, and
+	// ThreadsUnread is what of her conversation could not be read for it.
+	Threads       []PassageWithThread `json:"threads,omitempty"`
+	ThreadsUnread []string            `json:"threads_unread,omitempty"`
 	// Revision is the revision the header records, zero where it cannot be
 	// read. A link naming a passage's identity that no passage here carries
 	// names a passage that was removed, and the page says so with it.
