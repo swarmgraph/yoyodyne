@@ -18,7 +18,7 @@ passages:
     - id: p0.3
       at: rules-that-must-hold/3
       words: 'A list folds one way: its heading is'
-      changed: 0
+      changed: 3
     - id: p0.4
       at: rules-that-must-hold/4
       words: 'A time is written one way: the reader''s'
@@ -80,18 +80,22 @@ passages:
       words: What a change is held to. A new
       changed: 0
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
-    at: 2026-12-28T20:10:04.458812Z
-    reason: 'yoyodyne-8a8zs.6: adds the operator''s own tables, which could not be read when this was first written: the light and dark value of each colour, the use of each part, about 30 style names, and the agreed wording. All were compared with the page files at main 63920daee2d2. The explanations around the tables are shorter so that the document stays one part description within its size limit. Rejected: splitting it in two, because a run would then have to be handed two documents to follow one set of rules. No rule changes.'
+    at: 2026-12-28T20:34:33.39709Z
+    reason: 'Rule 3 allowed no exception to showing ten rows, while the dashboard design and the design for every work item and its state both say that the view of every work item shows 100 rows at a time. The developer who builds that view (yoyodyne-8a8zs.1) is told to follow this document, so the two instructions contradicted each other. Rule 3 now names the one exception. Rejected: dropping the limit of ten for every list, because it is what keeps the other pages short. No other rule changes.'
+    outcomes:
+        - passage: p0.3
+          outcome: existing-work
+          names: yoyodyne-8a8zs.1
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-28T20:10:04.458812Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7560, for document-7560.1 under the automatic approval policy
+    at: 2026-12-28T20:34:33.39709Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7567, for document-7567.1 under the automatic approval policy
 ---
 # Dashboard styles
 
@@ -235,7 +239,7 @@ Say who acts next and what happens then. Never show a stored value as it is stor
 
 1. A state is a word. Colour and edge repeat the word and never stand in for it.
 2. Nothing claims more than was read. A total with a gap says "at least". A figure nobody could read says so, and is never zero.
-3. A list folds one way: its heading is the button and carries the count. A list over ten rows shows ten, then Show all.
+3. A list folds one way: its heading is the button and carries the count. A list over ten rows shows ten, then Show all. The one exception is the view of every work item, once built: it shows 100 rows at a time, with a button for the next 100.
 4. A time is written one way: the reader's own zone, named, with no seconds, and the day only when it is not today.
 5. Work is named by its title. The number follows, smaller, and never stands alone.
 6. Movement only means waiting, and stops for a reader who asked for less motion.
