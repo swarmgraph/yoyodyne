@@ -13,6 +13,7 @@ import (
 // taken at, is one.
 type Source struct {
 	ID     string
+	Title  string
 	Kind   string
 	Path   string
 	Parent string
@@ -36,7 +37,7 @@ func FromSources(root string, sources []Source) Tree {
 			continue
 		}
 		node := Node{
-			ID: source.ID, Kind: source.Kind, Path: source.Path,
+			ID: source.ID, Title: source.Title, Kind: source.Kind, Path: source.Path,
 			Parent: strings.TrimSpace(source.Parent), Built: source.Built, Covers: source.Covers,
 		}
 		if !source.Unread {

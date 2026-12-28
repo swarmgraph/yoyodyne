@@ -75,6 +75,33 @@ func TestTheHarnessWaitsOnAFollowUpItWrote(t *testing.T) {
 	}
 }
 
+// A missing link's follow-up records when its owner was woken for it and stays
+// open; no other follow-up does, and one that has ended is not marked.
+func TestAMissingLinksOwnerIsRecordedAsWoken(t *testing.T) {
+	t.Parallel()
+	link := open()
+	link.Check = Check{Name: CheckChildLinked, Arguments: map[string]string{ArgParent: "overview", ArgChild: "checks"}}
+	link.ReadFrom = &BranchReading{Branch: "main", Commit: "0123456"}
+	at := written.Add(25 * time.Hour)
+	woken, err := link.OwnerWoken(at)
+	if err != nil || woken.State != StateOpen || woken.OwnerWokenAt == nil || !woken.OwnerWokenAt.Equal(at) {
+		t.Fatalf("OwnerWoken() = %+v, %v, want it open and marked at %s", woken, err, at)
+	}
+	if _, err := link.OwnerWoken(time.Time{}); err == nil {
+		t.Error("a wake with no time was recorded")
+	}
+	if _, err := open().OwnerWoken(at); err == nil {
+		t.Error("a follow-up for something else was marked")
+	}
+	ended, err := link.Close(ClosedByOwner, "not needed", at)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ended.OwnerWoken(at); !errors.Is(err, ErrNotOpen) {
+		t.Errorf("OwnerWoken() on a closed follow-up = %v, want ErrNotOpen", err)
+	}
+}
+
 // Every field the design names is required, and each refusal says which.
 func TestAFollowUpMissingAFieldIsRefused(t *testing.T) {
 	t.Parallel()

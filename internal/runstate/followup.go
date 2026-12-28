@@ -149,6 +149,14 @@ func (s *FollowUpStore) Pass(id string, at time.Time, result string) (followup.F
 	})
 }
 
+// OwnerWoken records on an open follow-up that a pass its owner was woken for
+// it completed at a time.
+func (s *FollowUpStore) OwnerWoken(id string, at time.Time) (followup.FollowUp, error) {
+	return s.change(id, func(standing followup.FollowUp) (followup.FollowUp, error) {
+		return standing.OwnerWoken(at)
+	})
+}
+
 // Record keeps what the check runner found of an open follow-up's check, and
 // reports whether anything was written: a finding that says what the last one
 // said writes nothing.

@@ -717,6 +717,13 @@ type Trigger struct {
 	// pieces are matched against. Optional: a trigger wired without it wakes her
 	// for no landing. See designlandingwake.go.
 	DesignLandings DesignLandingRuns
+	// LinkFollowUps is the follow-ups for missing child links, each of which
+	// wakes the parent's owner once it is past its first deadline, whether or not
+	// epic mode is on, and LinkTree is where the children's titles and paths are
+	// read. Optional: a trigger wired without the follow-ups wakes nobody for
+	// one. See childlinkwake.go.
+	LinkFollowUps ChildLinkWakeStore
+	LinkTree      ChildLinkTree
 }
 
 // RecurringBreakage is the report pile as a missed cadence files into it. It is
