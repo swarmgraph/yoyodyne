@@ -6,19 +6,68 @@ supports:
     - v1-goals
 built: proposed
 parent: document-tree-as-the-specification
+passages:
+    - id: p1.1
+      at: the-ruling/1
+      words: Evidence is named in the document's header by
+      changed: 1
+    - id: p1.2
+      at: the-ruling/2
+      words: The three kinds, and what each names.check, for
+      changed: 1
+    - id: p1.3
+      at: the-ruling/3
+      words: Where each result comes from, and nothing is
+      changed: 1
+    - id: p1.4
+      at: the-ruling/4
+      words: A result older than the wording does not
+      changed: 1
+    - id: p1.5
+      at: the-ruling/5
+      words: The four states, worked out on every read.
+      changed: 1
+    - id: p1.6
+      at: the-ruling/6
+      words: The already-true outcome names its evidence. From this
+      changed: 1
+    - id: p1.7
+      at: the-ruling/7
+      words: The five kinds of difference, each from records
+      changed: 1
+    - id: p1.8
+      at: the-ruling/8
+      words: Repeats are grouped and nothing is stored to
+      changed: 1
+    - id: p1.9
+      at: the-ruling/9
+      words: What reaches the owner. A broken passage reaches
+      changed: 1
+    - id: p1.10
+      at: the-ruling/10
+      words: The ruling on new waiting records. The report
+      changed: 1
+    - id: p1.11
+      at: the-ruling/11
+      words: What the harness checks when a role writes,
+      changed: 1
+    - id: p1.12
+      at: the-ruling/12
+      words: Records written before this lands. Passages without entries
+      changed: 1
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-27T16:06:01.751148Z
-    reason: 'The child design piece 9 of the owner document page needs before it is admitted (yoyodyne-fx0ry). The owning role names evidence in the document header, of three kinds. Results come from records that already exist: the checks on main, the reviewer''s approval, the owner''s own judgment and a role''s recorded read. The four states are worked out on every read, and a result older than the wording does not count. Each of the five kinds of difference comes from an existing record, with one new report for a missed passage. The work is split in three because the reader has to ship before the writer. Rejected: results per test, markers in code, branch results, copies, a second report on breakage, and counting the document check as verification. Resent after the first send was refused for two hyphenated compounds.'
+    at: 2026-12-28T13:06:16.122848Z
+    reason: 'Carries the developer''s proposal 4b1e8584 and answers the reviewer''s report f2f9c0c6, both from Changes and Conflicts made real (yoyodyne-5hiji.4.2). That work already takes the conflicts example data and heading away and shows recorded contradictions, so what exists today, how the page reads Conflicts, the rule on the example data, and piece 9c are corrected: 9c now adds the remaining kinds of conflict. The file of example data is removed by whichever piece takes the last area out of it. No ruling changes. Read on that work''s branch at 6f1b0e48f.'
 approved:
     policy: approvals.designs
-    revision: 0
+    revision: 1
     by: harness
-    at: 2026-12-27T16:06:01.751148Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7347, for document-7347.1 under the automatic approval policy
+    at: 2026-12-28T13:06:16.122848Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7510, for document-7510.1 under the automatic approval policy
 ---
 Part of: overview > dashboard > document-tree-as-the-specification
 
@@ -28,7 +77,7 @@ This is the child design for piece 9 of [the owner document page design](documen
 
 It serves the v1 goal that the approved document tree is the product's specification, in the words "see, passage by passage, where the product agrees, disagrees or has not been checked" and "a difference between the documents and the product is reported to the owner as missed work, a stale description, an unapproved side effect or a conflict between documents, with its evidence and what is still unknown". It also serves the goal of a traceable chain from the brief to verification. It is held to the standing goals of plain language and near autonomy: every state is said in words, nothing is shown as verified without evidence, and no step here is asked of the owner except a judgment he chooses to give.
 
-It was written against main at 6441337e, read on December 27, 2026. The design for piece 8, delivery made real (`docs/designs/delivery-made-real.md`), was read from its pull request, #6160, which had not landed.
+It was written against main at 6441337e, read on December 27, 2026. The design for piece 8, delivery made real (`docs/designs/delivery-made-real.md`), was read from its pull request, #6160, which had not landed. What it says of the Conflicts view was corrected on December 28, 2026, from the change that made Changes and Conflicts real (piece 4b, yoyodyne-5hiji.4.2).
 
 ## What exists today
 
@@ -38,7 +87,8 @@ It was written against main at 6441337e, read on December 27, 2026. The design f
 - [What became of each edit](edit-outcomes.md) records an outcome for each changed agreed passage. Its word `already-true` names its evidence in words until this piece.
 - [Impact before work](impact-before-work.md) lists, for a change, any check named against a passage, and says until this piece that whether the running product already does what a new wording says is not known.
 - The piece 8 design links each passage to the work serving it, flags work based on an older revision, and shows one line in the delivery panel saying no check is yet recorded against the passage.
-- The verification panel and the Conflicts view are drawn from invented example data under `verification` and `conflicts` in `internal/dashboard/assets/document-examples.js`.
+- The Conflicts view already shows one kind of conflict from real records: each recorded contradiction with this document on either side, with both passages, when it was found, what is still not known, and who moves it next (`internal/readmodel/documentconflicts.go`). It has no example data and no Example heading. It says itself which other kinds nothing checks yet.
+- The verification panel is still drawn from invented example data, under `verification` in `internal/dashboard/assets/document-examples.js`.
 
 ## The ruling
 
@@ -73,17 +123,17 @@ It was written against main at 6441337e, read on December 27, 2026. The design f
 - **The verification panel on real records.** Served at `/api/documents/<id>/verification`, to the token alone, as the document's text is served. For the selected passage: its state in words, and each entry with its kind, what it names, its result or the reason it is not checked, when, of which branch, and from which source. A description checked is said as checked against the code and never as verified. A possible conflict is said as possible.
 - **The delivery panel.** Its line saying no check is recorded yet is replaced by the passage's state and a link to the verification panel.
 - **The impact panel and the lines under the editor.** The line saying it is not known whether the running product already does what the new wording says is replaced, where the passage has entries, by their state.
-- **Conflicts on real records.** Agreed passages the product breaks, from rule 7's fourth kind. Documents that disagree, from the contradiction record. Work based on an older revision, from piece 8. Passages not checked, listed on their own with their reasons. Each entry has its evidence, what is still unknown and who moves it next, and opens its passage in place.
+- **The remaining kinds in Conflicts.** The view already shows documents that disagree, from the contradiction record. This piece adds three kinds beside it: agreed passages the product breaks, from ruling 7's fourth kind; work based on an older revision, from piece 8; and passages not checked, listed on their own with their reasons. Each entry has its evidence, what is still unknown and who moves it next, and opens its passage in place. The view stops saying that nothing checks a kind once it shows that kind. Its line on a contradiction, that no test, check or review is named against either passage, is replaced, where a passage has entries, by the state of each.
 - **The owner's judgment.** Beside a judgment entry, the page offers the judge act: holds or does not, and his words. It is recorded as his own act, exactly as `yoyo document judge` records it.
-- **The example data goes.** In the same change, `verification` and `conflicts` leave the example file and their areas lose the Example heading, and the tests of section 8 of the parent design keep passing. With piece 4's Changes, piece 6's outcomes, piece 7's impact and piece 8's delivery already real, the example file is then empty and is removed, as section 8 of the parent design says.
+- **The example data goes.** `verification` is the only area this piece takes out of the example file. It leaves in the change that makes the panel real, the panel loses its Example heading in the same change, and the tests of section 8 of the parent design keep passing. Outcomes, impact and delivery leave with pieces 6, 7 and 8. Whichever change takes the last area out removes the file, as section 8 of the parent design says.
 
 ## Build pieces, and the order they ship in
 
 The header reader refuses a field it does not know, so a revision carrying `evidence` would be refused by any running copy of the harness built before it. The reader ships first, and the writer only once it is everywhere, as for passage identity and impact.
 
-- **9a. Evidence kept, and states real.** The `evidence` field read, kept and written back unchanged in the header and the waiting write. Results read from the main check record and the document check record, the rule on results older than the wording, and the four states, each with a test over fixture records. The verification address and the panel on real records, the delivery and impact lines replaced, and the verification example data and its heading removed. No write carries the field yet, so every passage shows as not checked with its reason. Browser tests at both screen sizes: every state and reason is said in words; nothing without a passed result is said as verified; a description is never said as verified; the panel carries no Example heading. Follows piece 5a and piece 8b. About 500 changed lines.
+- **9a. Evidence kept, and states real.** The `evidence` field read, kept and written back unchanged in the header and the waiting write. Results read from the main check record and the document check record, the rule on results older than the wording, and the four states, each with a test over fixture records. The verification address and the panel on real records, the delivery and impact lines replaced, and the verification example data and its heading removed, with the example file where nothing else is left in it. No write carries the field yet, so every passage shows as not checked with its reason. Browser tests at both screen sizes: every state and reason is said in words; nothing without a passed result is said as verified; a description is never said as verified; the panel carries no Example heading. Follows piece 5a and piece 8b. About 500 changed lines.
 - **9b. Evidence named, judged and observed.** The `evidence` field on the document write and its description in the write instructions every role is given. The `already-true` rule. The `observed` tracker action and the judge act with `yoyo document judge`, both writing the new kind of line in the document check record. The reviewer's approval read as a judgment. Every check of ruling 11, each with a test that the write is refused back naming the problem. Follows 9a. It is admitted only after a health observation shows every supervised service running a build that contains 9a, which the development manager reads before admitting it. About 550 changed lines.
-- **9c. Differences reported, and Conflicts real.** The main check report naming the passages a failing check is evidence for. The report of a missed passage, with its grouping. Conflicts on real records, the conflicts example data and heading removed, and the example file removed. Browser tests at both screen sizes: each entry says its evidence, what is unknown and who moves it next; passages not checked are listed apart with their reasons; no area carries the Example heading. Follows 9b and piece 4. About 450 changed lines.
+- **9c. Differences reported, and the remaining kinds in Conflicts.** The main check report naming the passages a failing check is evidence for. The report of a missed passage, with its grouping. In Conflicts, beside the recorded contradictions it already shows: agreed passages the product breaks, work based on an older revision, and passages not checked. Its words saying that nothing checks those kinds are removed, and its line on a contradiction gives each passage's state. No example data or heading is left there to remove. Browser tests at both screen sizes: each entry says its evidence, what is unknown and who moves it next; passages not checked are listed apart with their reasons; recorded contradictions are still shown as before. Follows 9b. About 400 changed lines.
 
 All three are inside the project's range and each is checked by its own tests. The parent design's estimate of about 600 lines for piece 9 was too small, because naming evidence needs a writer and a reader shipped apart.
 
@@ -93,7 +143,7 @@ All three are inside the project's range and each is checked by its own tests. T
 - Nothing is said as verified without a passed result recorded after the passage's current wording was published.
 - A check that stops passing names the agreed passages it was evidence for in the report the failure already files.
 - An agreed passage whose work has all closed without evidence that it holds is reported once to the Lead Product Manager.
-- The verification panel and Conflicts show only real records, and the example file is gone.
+- The verification panel and Conflicts show only real records, and the example file is gone once pieces 6, 7 and 8 are also real.
 
 ## Restarts and ownership
 
