@@ -4,24 +4,29 @@ kind: design
 title: 'Every work item and its state: one view on the front page, and one reason for each item that has not started'
 supports:
     - v1-goals
+covers:
+    - internal/readmodel/stall.go
+    - internal/readmodel/stalllines.go
+    - internal/readmodel/factorystall.go
+    - internal/dashboard/assets/dashboard.js
+    - internal/dashboard/assets/shell.html
+checked_at: 9c9dce5406a50f087bb6d28c195747980ebb8485
 built: proposed
 parent: dashboard-design
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-28T02:38:24.827274Z
-    reason: Designs the front page as one view of all work items with their states, a filter menu and the state diagram (yoyodyne-nznjq), together with the one source for why a ready item has not started and what counts as a stall (yoyodyne-s1x5e), because both need the same states and reasons. States come from records and never from wording; the view replaces four sections of the page and the planned work queue page; a stall is said only where no current reason is recorded. Read at main bd36f0f4.
+    at: 2026-12-28T04:10:43.305634Z
+    reason: 'The operator answered on the prototype on December 27, 2026: it is the basis for the design, and the state diagram must be updated when the states or how items move change. Puts the allowed moves in the same list as the states, checks the picture against them both ways, and says how an unlisted move is noticed. Corrects the moves and the order of the state tests from the code, adds the detail for a change GitHub''s checks have answered and nothing has taken up, gives an item whose record cannot be read a row on first load, makes priority the first order, and puts the view first among the build pieces.'
 approved:
     policy: approvals.designs
-    revision: 0
+    revision: 1
     by: harness
-    at: 2026-12-28T02:38:24.827274Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7438, for document-7438.1 under the automatic approval policy
+    at: 2026-12-28T04:10:43.305634Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7460, for document-7460.1 under the automatic approval policy
 ---
-# Every work item and its state
-
 Part of: overview > dashboard > dashboard-design
 
 ## What this is for
@@ -30,9 +35,11 @@ On December 27, 2026, at about 17:27 PST, the operator looked at the dashboard a
 
 He then asked for this, in his own words: "I think instead of the "Running now" panel (and probably some others), I'd like a view of all work items in the system, with their states. It should have a pop up filter menu which, by default, hides items in 1,2, and 6. [...] It should have a link at the top with that state diagram for users to get an explanation."
 
-This design answers the front page item (yoyodyne-nznjq) and the item on false stalls (yoyodyne-s1x5e) together, because both need the same states and the same reasons. It serves the goals that the harness's surfaces read clearly and that the operator can see what the system does on their behalf. It sits under [the dashboard design](dashboard-design.md), whose rules hold here except where this design names one it changes. It was written from the code on main at bd36f0f4.
+His assistant made a prototype, and that evening his answer on it was passed on: "Please send that prototype for a design. The state diagram should be updated if there are changes in available states or how they move." So the prototype is the basis of this design, and the second sentence is a standing requirement, met in the section on keeping the diagram true.
 
-Only the quoted words are the operator's. The prototype his assistant made is the assistant's, and no answer from the operator on it had been received when this was written. The section on where this differs from the prototype is there so he can be shown the differences before any piece is admitted.
+This design answers the front page item (yoyodyne-nznjq) and the item on false stalls (yoyodyne-s1x5e) together, because both need the same states and the same reasons. It serves the goals that the harness's surfaces read clearly and that the operator can see what the system does on their behalf. It sits under [the dashboard design](dashboard-design.md), whose rules hold here except where this design names one it changes. It was written from the code on main at bd36f0f4, and the states and moves were read again at 2e411c6e and 9c9dce54.
+
+The operator was told the main differences between this design and the prototype. He did not object to them, and he did not rule on them one by one.
 
 ## The view
 
@@ -46,8 +53,8 @@ Waiting on you (1)
 
 Work items                                                  What the states mean
 No developer is working right now. 2 pieces are at GitHub's checks and 1 is landing.
-[Filter]  [Search        ]  Order: longest in its state first
-Showing 8 of 4,107. The filter hides 4,099: 390 not started and held back, 12 ready, ...  Show all
+[Filter]  [Search        ]  Order: priority
+Showing 10 of 4,107. The filter hides 4,097 in states 1, 2, 6 and closed.  Show all
 
 P1  Owner document page: talk with a role          3 Being worked on
     yoyodyne-vccte                                 in GitHub's checks, since 17:12 PST (32 minutes)
@@ -62,8 +69,9 @@ The rows and counts in the sketch are examples. On a phone each item is the same
 - **Every work item appears once,** in exactly one state. The rule that no list shows more than 10 rows on load does not apply to this view. It shows 100 rows at a time, with a button for the next 100.
 - **Each row gives** the priority, the title with the identifier after it in smaller type, the main state by number and name, the detail within that state, when it entered that state and how long ago, and who moves it next or which item it comes after, by title. An item the Lead Product Manager placed first says so. Choosing a row opens the item's card.
 - **The Filter button opens a menu** with a checkbox and a count for each main state, each detail within a state, and each priority. On first load, states 1, 2 and 6 are hidden, as the operator asked, and so is Closed with no merge recorded, since such work is over. The browser keeps the reader's choice; one button returns to the first setting.
+- **One detail of state 1 is shown on first load: cannot be read.** This is an exception to the operator's words, which hide state 1. Such an item might be in any state, being worked on included, and the harness does not know which. Hidden, it would be one of hundreds in a count, and a fault in the records would look like an item nobody is ready for. It has its own row, with the reason it could not be read.
 - **A line above the rows always says how many items are hidden** and in which states. A search looks at title and identifier over every item. Where it matches only hidden items it says so and offers to show them.
-- **Four orders:** longest in its state first, which is the first setting; priority; the order the scheduler pulls work, from the same function the scheduler calls; and most recently changed.
+- **Four orders:** priority, which is the first setting; longest in its state first; the order the scheduler pulls work, from the same function the scheduler calls; and most recently changed. Within one priority, the first setting keeps the backlog's own order.
 - **What needs the operator stays above the view,** in Waiting on you, whatever the filter hides.
 - **It works at phone size and in both colour schemes,** and every difference is in words, never in colour alone.
 
@@ -73,11 +81,13 @@ The read model works out each item's state once, in one new reading, and every s
 
 1. Closed in the tracker: state 6, or Closed with no merge recorded.
 2. Carried by a run that has not ended, or by an approved change in a merge queue: state 3 or 5.
-3. Held after a run that stopped, and not parked for another reason: state 4.
+3. Held after a run that stopped: state 4, with two exceptions. An item parked for a reason of its own is in state 1. So is an item the development manager decided to split, while any of its smaller pieces is open.
 4. Held for any other reason: state 1.
 5. Otherwise: state 2.
 
 An item no test can place, because a record could not be read, is shown in state 1 as cannot be read, with the reason, and is never left out.
+
+The second exception in test 3 is needed because a decision to split leaves the stopped run holding its item for as long as its kept change exists. Without it, a split item would read as stopped although its pieces carry the work and nobody owes a decision. An item with open pieces whose stop nobody has decided stays in state 4, because a decision is owed. When the last piece closes and the stop still holds the item, it returns to state 4.
 
 ### Which record says each state, since when, and who moves it
 
@@ -86,26 +96,28 @@ An item no test can place, because a record could not be read, is shown in state
 | 1 Parked | the parking on the item | when it was parked, on the item | the Lead Product Manager |
 | 1 Needs a design | the needs-design label | when the harness first saw the label | the architect |
 | 1 Comes after another item | the item's link, and the reason the scheduler kept | the date on that reason | the item it comes after |
-| 1 Covered by its own smaller pieces | the open child items | not recorded; the row gives when it was filed | the open pieces |
+| 1 Covered by its own smaller pieces | the open child items | when the split was decided, where a decision made it; otherwise not recorded, and the row gives when it was filed | the open pieces |
 | 1 Done in a role's conversation | the item's marker | not recorded; the row gives when it was filed | that role |
 | 1 Needs a step only the operator can take | the step declared on the item | not recorded; the row gives when it was filed | the operator |
 | 1 Paused by an instruction | the unresolved directive | when the directive was given | the Lead Product Manager |
 | 1 Outside the open epics, or the epic's budget is spent | the record of named epics | the date on the scheduler's reason where it kept one | the operator, by adding it or raising the budget |
 | 1 Waits on another factory, or on something the repository lacks | the reason the scheduler kept | the date on that reason | as the reason says |
+| 1 Cannot be read | the record that failed to read, named with its error | not recorded; the row gives when the page read it | the harness |
 | 2 Comes after work that changes the same files | the reason the scheduler kept | the date on that reason | the item it comes after |
 | 2 Left for another slot, tried and waiting to be tried again, or waiting on a usage limit | the reason the scheduler kept | the date on that reason | as the reason says |
 | 2 No free slot | the scheduler's account that every slot is taken | the date on that account | the harness |
 | 2 New work is stopped for everything | the hold, limit or outage that is stopping it | when it began | as that record says |
-| 2 Nothing is starting | no current reason, as the next section says | when the wait began | the harness |
+| 2 Nothing is starting | no current reason, as the section on reasons says | when the wait began | the harness |
 | 3 Starting, being developed, back for repair, in review | the run's phase, and its count of repair rounds | the new field below | the harness |
 | 3 In checks here | the run's check stage | when the stage started | the harness |
-| 3 In GitHub's checks | the run's wait on the forge | when the commit was pushed | GitHub |
+| 3 In GitHub's checks | the run's wait on the forge, with no answer recorded | when the commit was pushed | GitHub |
+| 3 GitHub's checks have answered, and nothing has taken the change up yet | the answer recorded on that wait, while the run has not taken a developer slot back | when the harness first read the answer | the harness |
 | 3 Paused for something outside it | the run's own record of its wait | when that wait began, where it says | as the wait says |
 | 4 Needs a decision, or failed, timed out or cancelled | the stopped run and the hold on the item | when it came to be held | the development manager |
 | 4 Decided, and waiting for the harness to act | the recorded decision | when it was decided | the harness |
 | 4 Waiting on other work, by decision | the decision naming that work | when it was decided | the item it waits on |
 | 4 Cannot be met as written | the developer's raise | when it was raised | the development manager |
-| 4 Needs a design first | the stopped run that raised the question | when that run ended | the architect |
+| 4 Needs a design first | the label, and the stopped run that raised the question | when that run ended | the architect |
 | 5 In the merge queue | the approved change's entry | when it was admitted | the harness |
 | 5 Checked and reviewed again on latest main, or landing | the queue's current step | when the step began | the harness |
 | 5 Handed back | the queue's record of handing it back | when it was handed back | the development manager |
@@ -113,6 +125,8 @@ An item no test can place, because a record could not be read, is shown in state
 | Closed with no merge recorded | the tracker | when it was closed | nobody |
 
 Where no moment is recorded, the row says `since: not recorded`, followed by when the item was filed. It never shows the filing time as the time it entered the state.
+
+**A change GitHub has answered about is a detail of its own** because GitHub no longer moves it. The answer may be that every check passed, that one failed, or that the wait ran past its limit, and the row says which, in the words the run record keeps. Shown as still in GitHub's checks, it would send a reader to GitHub, where everything is finished, while the change sits. It is due to be continued ahead of new work, so `yoyo status` already lists it as a problem, and that does not change. Where the scheduler recorded why it has not continued the run, the row gives that reason and since when.
 
 A run whose process is gone stays in state 3 as paused, with the words the page already has for it. An item the tracker marks in progress that no run carries is in state 4 as needs a decision, saying that no run is carrying it. An item parked because a developer raised that it cannot be met as written is in state 4, because its run stopped and somebody owes a decision on it.
 
@@ -124,7 +138,64 @@ The wording of a close reason is never read. A closed item with none of these re
 
 ### What has to be recorded that is not today
 
-One field on the run record: when the run entered its current phase, written by the save that changes the phase. A run started before the field exists says not recorded until its next phase. It is a field on an existing record with the same writer, so it needs no ruling under [the rule on new waiting records](../decisions/invariants/new-waiting-records-need-a-ruling.md). Nothing else is added. The scheduler already dates every reason it keeps on an item, and its account of the slots is dated as well.
+One field on the run record: when the run entered its current phase, written by the save that changes the phase. A run started before the field exists says not recorded until its next phase. It is a field on an existing record with the same writer, so it needs no ruling under [the rule on new waiting records](../decisions/invariants/new-waiting-records-need-a-ruling.md). The scheduler already dates every reason it keeps on an item, its account of the slots is dated, and the run record already dates GitHub's answer. The only other thing kept is the small file of last states described under keeping the diagram true.
+
+## How items move
+
+The allowed moves are part of the same list as the states and their details. Each move has the state it leaves, the state it reaches, and one sentence saying what causes it. These are the moves between main states:
+
+| From | To | What causes it |
+|---|---|---|
+| created | 1 or 2 | the item is filed, held or not |
+| 1 | 2 | what held it ends |
+| 2 | 1 | something holds it |
+| 1 | 3 | a person names it for a run although it is held |
+| 1 | 4 | it is unparked, or its last smaller piece closes, and its stopped run still needs an answer |
+| 2 | 3 | a developer slot takes it |
+| 3 | 2 | a start that did not take hold is given back, to be tried again |
+| 3 | 4 | the run stops |
+| 4 | 3 | the harness carries the run on, or runs the item again |
+| 4 | 1 | it is parked or split, or something else holds it once the stop is settled |
+| 4 | 2 | the stop is settled and nothing else holds it: its design lands, its raise is retired, or the cause of a failed start has cleared |
+| 3 | 5 | the reviewer approves the change |
+| 3 | 6 | the change lands in a project with no merge queue |
+| 5 | 3 | the change is handed back and repaired |
+| 5 | 4 | the approved change cannot land, and its run stops |
+| 5 | 1 | the change lands but does not finish the item, which is parked or waits for the rest |
+| 5 | 6 | the change lands and finishes the item |
+| 1, 2 or 4 | 6 | another item's landed change, or a landed document, did its work |
+| any but 6 | Closed with no merge recorded | it is retired, or done with no merge on record |
+| 6, or Closed with no merge recorded | 1 or 2 | somebody opens it again |
+
+Within state 3 the moves are:
+
+- starting, to being developed, to in checks here, to in review;
+- being developed or in checks here, to in GitHub's checks;
+- in GitHub's checks, to answered with nothing having taken it up, and from there to in review or back for repair;
+- in checks here or in review, to back for repair, and from repair to checks;
+- any step to paused, and back to that step.
+
+Within state 5 they are from the merge queue to checked and reviewed again or landing, and from there to handed back.
+
+## The state diagram, and keeping it true
+
+`What the states mean` opens a page of the dashboard with the diagram. Below it is the list of every state and detail with one sentence for each, and then every move with its sentence, so a reader without graphics loses nothing.
+
+The diagram has one box for each main state, holding its details, and one for Closed with no merge recorded. In checks is one box that stands for three details: here, at GitHub, and answered by GitHub with nothing having taken the change up yet. The box names all three, and the filter offers them apart.
+
+The usual moves are arrows. A less common move may be a line of words under the picture instead, under the heading Less common moves, where an arrow for it would make the picture hard to read. The picture the operator's assistant drew on December 27 does this for three rows of the table: 5 to 1; 1, 2 or 4 to 6; and 6 or closed back to 1 or 2. The words `Any state but 6 can end here` in the Closed box stand for every move that ends there. That picture is the starting point, with the third detail of In checks added.
+
+It is one picture kept in the dashboard's files, with no script library. When [the drawing component](workflow-diagrams.md) is built, the picture may be drawn by it instead.
+
+Three things keep it true:
+
+1. **The picture against the list.** Every box in the picture is marked with the states or details it shows. Every arrow, every line under Less common moves, and the words in the Closed box are marked with the moves they show. A test compares those marks with the list both ways: a state, detail or move missing from the picture fails, and so does one the list does not have. The filter, the rows and the sentences are drawn from the list itself.
+2. **The list against the code.** Beside the list is a table that gives, for each step a run can be at, each way the code can end a run, each decision on a stop, each outcome a landing can have, each way the merge queue hands a change back, and each kind of hold, the state or move it leads to. A test reads those kinds from the code's own lists of them and fails where one is missing from the table. So a change that adds a new way for an item to move cannot pass until the list has it, and then the first test asks for the picture.
+3. **The list against what happens.** The supervisor's maintenance pass works out the states with the same reading, and compares each unfinished item, and each item closed or opened since, with the state it had at the pass before. Items move more than once between passes. So where run or queue records dated in between show the item passed through other states, the moves through those states are the ones checked. A move the list does not have is filed as one report addressed to the architect, naming the two states, an example item and the time. While that report is unhandled the same pair is not reported again. The item is shown in its new state as usual; nothing is held or refused.
+
+The third needs the states from the pass before. They are kept in one small file in the harness's state folder, written only by that pass: each unfinished item's identifier, state and the time it was read. It holds no waiting work, and nothing reads it but the pass. A lost or unreadable file costs one comparison, and the pass starts again from what it reads.
+
+**Rejected:** comparing states each time the dashboard builds its reading, because the dashboard keeps nothing on disk and files nothing, so a restart would lose what it saw. Also rejected: refusing a move that is not listed, because the list describes what the harness does, and a gap in a description must not stop work.
 
 ## One reason for each ready item not started
 
@@ -153,7 +224,7 @@ A stall is said only where all of these hold: at least one ready item has no cur
 
 ### What the running line says
 
-With a developer working, it says what it says today. With none, it says so and then counts what is under way elsewhere, such as `No developer is working right now; 2 pieces are at GitHub's checks and 1 is landing`. It never says `no run yet` while such work exists. The page shows the same sentence above the view.
+With a developer working, it says what it says today. With none, it says so and then counts what is under way elsewhere, such as `No developer is working right now; 2 pieces are at GitHub's checks and 1 is landing`. A change GitHub has answered about and nothing has taken up is counted apart from those at GitHub's checks. The line never says `no run yet` while such work exists. The page shows the same sentence above the view.
 
 ## What becomes of each section of the front page
 
@@ -173,24 +244,6 @@ So the order is: Waiting on you, Open epics, Summary, Work items, Roles at work,
 
 **The planned work queue page is not built.** This view in the scheduler's order, with state 2 shown, is that page (yoyodyne-ifd.432.56). Its two acts, starting a run on an item and releasing a hold the operator placed, move to the item's card, under the rules the dashboard design gives them: the grant to direct work, one confirmation, and the command line's own code.
 
-## The state diagram
-
-`What the states mean` opens a page of the dashboard with the diagram and, below it, the list of every state and detail with one sentence for each, so a reader without graphics loses nothing.
-
-The diagram has one box for each main state, holding its details, and one for Closed with no merge recorded. In checks is one box, although the filter offers its two details apart. The arrows are:
-
-- created, to 1 or 2;
-- 1 to 2 when what held it ends, and 2 to 1 when something holds it;
-- 2 to 3 when a developer slot takes it;
-- within 3: starting, being developed, in checks, in review, and from checks or review back for repair;
-- 3 to 4 when the run stops, and 4 to 3 when the harness carries it on or runs it again;
-- 4 to 1 when it is parked;
-- 3 to 5 when the reviewer approves, and 5 to 3 when it is handed back and repaired;
-- 5 to 6 when it lands;
-- any state but 6 to Closed with no merge recorded.
-
-It is one picture kept in the dashboard's files, with no script library. The states, details and sentences are one list in the read model, and the filter, the rows and the list below the diagram are all drawn from it. A test compares the names in the picture with that list, both ways, so neither can change alone. When [the drawing component](workflow-diagrams.md) is built, the picture may be drawn by it instead.
-
 ## Staying quick with over 4,000 items
 
 - The reading is built with the page's other readings, from the one tracker listing and the run records the dashboard already keeps. It makes no tracker call, Git call or forge call of its own.
@@ -198,32 +251,36 @@ It is one picture kept in the dashboard's files, with no script library. The sta
 - Only the rows shown are drawn.
 - A test with 5,000 items, 500 of them unfinished, holds the first answer to 512 KiB and checks that building it makes one tracker listing.
 
-The view is served at `/api/work-items` under the dashboard's existing token rules. It keeps nothing on disk, so a restart loses nothing.
+The view is served at `/api/work-items` under the dashboard's existing token rules. The dashboard keeps nothing of it on disk, so a restart loses nothing.
 
 ## Where this differs from the prototype
 
-1. **A stopped run that waits on other work, by the development manager's decision, is in state 4 and is shown.** The prototype puts it in state 1, which the filter hides. Its run has stopped and its change is kept, so it is under way in the sense the operator asked to see. The first view will therefore show more rows than the prototype's 8.
-2. **Merged comes from records.** The prototype reads the close reason's wording, so its counts of merged and closed items will differ from these.
-3. **Closed without merging reads Closed with no merge recorded,** because for old items that is all that is known.
-4. **Times are filled in** for checks on this machine, approved changes, no free slot, and items that come after another. The prototype could not show them.
-5. **Documents being published** have a short list of their own.
-6. **Rows open the item's card,** which later carries the two acts.
+1. **A stopped run that waits on other work, by the development manager's decision, is in state 4 and is shown.** The prototype first put it in state 1, which the filter hides. Its run has stopped and its change is kept, so it is under way in the sense the operator asked to see. With this, the first view at 17:44 PST on December 27 holds 10 items rather than 8.
+2. **An item that cannot be read has a row on first load,** although it is in state 1.
+3. **A change GitHub's checks have answered about is told apart** from one still at GitHub's checks.
+4. **Merged comes from records.** The prototype reads the close reason's wording, so its counts of merged and closed items will differ from these.
+5. **Closed without merging reads Closed with no merge recorded,** because for old items that is all that is known.
+6. **Times are filled in** for checks on this machine, approved changes, no free slot, and items that come after another. The prototype could not show them.
+7. **Documents being published** have a short list of their own.
+8. **Rows open the item's card,** which later carries the two acts.
+9. **Every move is listed in words** below the diagram.
 
 ## Build pieces
 
-In this order. Each can be used when it lands.
+The view comes first, on what the records already give, as the operator asked for the document pages and his assistant suggested here. It needs no sample data, because its rows are real from the start: anything not worked out yet says so in the row. Each piece can be used when it lands. They belong to the dashboard epic the operator asked for (yoyodyne-8a8zs).
 
-1. **One reason for each ready item, and what counts as a stall (yoyodyne-s1x5e).** The function above, used by status, its lists, the dashboard, the line about empty slots and the stall alarm; the running line; and the exceptions it replaces removed. Its tests are in the next section. About 600 changed lines.
-2. **Every item's state, on the command line.** The list of states and sentences, the reading, the new field on the run record, and `yoyo status --items`, which prints the unfinished items by state, or every item with `--all`, and gives the reading whole with `--json`. Follows piece 1. About 600 changed lines.
-3. **The view and the diagram on a page of their own,** linked from the page header, with the filter, search, orders and Documents being published. The front page keeps its sections, so the operator can use the view and say what he wants changed before anything is taken away. Follows piece 2. About 600 changed lines.
-4. **The view on the front page.** It takes its place there, the replaced sections go, Roles at work is added, the run's details move to the card, and the recorded order of sections changes with it. Follows piece 3. About 500 changed lines.
-5. **The two acts on the item's card.** Follows piece 4. About 400 changed lines.
+1. **The view on a page of its own,** linked from the page header. The list of states, details and sentences; the reading, with its five tests; and the page with its rows, filter, search, priority order and count of hidden items. A ready item gives the reason the scheduler kept on it, or says `reason not worked out yet`. A run's step says `since: not recorded` where nothing dates it. The front page keeps its sections, so the operator can use the view and say what he wants changed before anything is taken away. The piece also copies the prototype's page and picture into `prototypes/work-item-view`, from the folder its work item names, with a small invented sample in place of the snapshot of the real tracker, which stays out of the repository. About 650 changed lines without the copied files, because the page cannot be checked without the reading, nor the reading seen without the page.
+2. **The moves, the diagram and what keeps it true.** The moves in the list, the diagram's page, the two tests, and the comparison in the maintenance pass with its report. Follows piece 1. About 550 changed lines.
+3. **One reason for each ready item, and what counts as a stall (yoyodyne-s1x5e).** The function above, used by status, its lists, the dashboard, the line about empty slots and the stall alarm; the running line; and the exceptions it replaces removed. It needs neither piece 1 nor piece 2 and may be built beside them. Whichever of this and piece 1 lands second makes the view use the function. About 600 changed lines.
+4. **The times, the other orders and the command line.** The new field on the run record; the three other orders; Documents being published; and `yoyo status --items`, which prints the unfinished items by state, or every item with `--all`, and gives the reading whole with `--json`. Follows pieces 1 and 3. About 500 changed lines.
+5. **The view on the front page.** It takes its place there, the replaced sections go, Roles at work is added, the run's details move to the card, and the recorded order of sections changes with it. Follows piece 4. About 500 changed lines.
+6. **The two acts on the item's card.** Follows piece 5. About 400 changed lines.
 
-The architect revises the dashboard design's list of sections, its 10-row rule and its work queue page to point here, so that until piece 4 lands it says both what the page does now and what replaces it.
+The architect revises the dashboard design's list of sections, its 10-row rule and its work queue page to point here, so that until piece 5 lands it says both what the page does now and what replaces it.
 
 ## What a reviewer can check
 
-For piece 1:
+For the reasons and the stall, piece 3:
 
 - Free slots, two pieces at GitHub's checks, one landing, and three ready items that change the same files as one of them: no surface says stall or no run yet, and each names the pieces under way and what the three items come after.
 - At the limit on open pull requests, every surface names the limit, the count, and that landing them is the harness's move.
@@ -231,14 +288,25 @@ For piece 1:
 - A free slot and an item that could start, with no recorded reason for ten minutes, is called a stall by every surface. So is the same case with a recorded reason and a scheduler whose latest look began more than ten minutes ago.
 - The tests of the earlier single fixes still pass.
 
-For the rest:
+For the states and the view:
 
 - Every item in the tracker is in exactly one state, and the counts in the filter add up to the number of items.
+- An item whose stopped run the development manager decided to split is in state 1 while a piece is open, and in state 4 once the last piece closes with the stop still holding it. The same item with no decision on its stop is in state 4 throughout.
+- An item whose run raised that it needs a design is in state 4 while it carries the label, and in state 2 once the design lands and nothing else holds it.
+- A run waiting on GitHub's checks says GitHub moves it next. Once the answer is on its record and before it takes a slot, it says the harness does, with the answer and when it was read, whether the checks passed, failed or ran past the limit.
+- An item whose record cannot be read has a row on first load with the reason.
 - Changing the wording of a close reason changes no item's state.
 - An item whose time is not recorded says so.
 - With the first filter setting, an item that waits on the operator is still shown in Waiting on you.
 - The page, `yoyo status` and `yoyo status --items` give the same state and reason for the same item.
-- The browser tests cover the view at both window sizes: the hidden count, a search that matches only hidden items, and the filter by keyboard.
+- The browser tests cover the view at both window sizes: the first order, the hidden count, a search that matches only hidden items, and the filter by keyboard.
+
+For the diagram:
+
+- Taking an arrow or a line of Less common moves out of the picture, or adding one the list does not have, fails a test. So does the same with a state or a detail.
+- Adding a new way for a run to end, or a new decision on a stop, without saying which move it makes fails a test.
+- An item that changes state in a way the list does not have is reported once to the architect, and a second item making the same move adds no second report while the first is unhandled.
+- An item that passes through several states between two maintenance passes, each by a listed move, is not reported.
 
 ## What was considered and not chosen
 
@@ -247,3 +315,4 @@ For the rest:
 - **Working out states in the page's script.** The page and `yoyo status` would then disagree, which is the fault this ends.
 - **Reading merged from the close reason for old items only.** Two rules for one word would leave nobody able to say what a count means.
 - **Building the view on the front page at once.** The sections it replaces would go before the operator had used what replaces them.
+- **Building the reasons and the whole reading before any page.** The operator would wait for two pieces before seeing anything.
