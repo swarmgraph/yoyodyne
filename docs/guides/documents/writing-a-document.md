@@ -39,6 +39,20 @@ for the goals or the architect for a design, and what comes back is prose you
 read plus a typed action carrying the document. The harness checks ownership
 and the document's home before confirming anything.
 
+A revision that changes an agreed passage, such as a goal, a rule or a
+decision, also says what became of each one it changed: it was already true,
+existing or new work covers it, something else in the document replaces it, it
+was declined, only its wording changed, or it is still open and names the role
+that moves it next. A document that leaves one out, or names work the tracker
+does not hold, goes back to its writer in the same message. The role is told of
+its own open edits at the top of every turn and records what became of one with
+a settle, which changes no text. You are not asked about a settle; it lands
+through a reviewed run like the documents below. Only where no run can carry a
+document, as in a project with no independent reviewer configured, does a
+settle wait for your approval, and it is then written into your checkout. A
+document holds at most 50 open edits. The fields these are kept in are described in
+[the artifact settings](../configuration/artifacts.md).
+
 With an automatic policy, such as `approvals.designs: automatic`, the harness
 confirms the saved document without asking you. Before it does, it holds the
 document to the checks its landing run would fail it on that can be told from
@@ -299,8 +313,8 @@ the target branch, the revision may only add lines, each holding a link to one
 of those children. The harness's own header and `Part of` line are left out of
 the comparison. Its run is not held for the epics, and its reviewer is told why
 it was let through and to refuse anything more. A revision that also changes,
-moves or removes another line, adds a line with no such link, or sets a
-different title, parent or `covers` is refused as any write naming no epic is,
+moves or removes another line, adds a line with no such link, settles an open
+edit, or sets a different title, parent or `covers` is refused as any write naming no epic is,
 and the refusal says what else it does. Such a revision still waits its turn
 where the conversation's places for waiting documents are all taken. The line
 that opens the role's turn and its instructions for writing a document both
@@ -311,7 +325,8 @@ the written text does not link to, by title, id and path, and asks for a line
 for each in this revision or the next. Where the written document's own parent
 does not link to it, the answer names that parent and says its owner will be
 asked for the line once the document lands. Neither refuses the write, and where
-the document tree on the target branch cannot be read the answer says so.
+the document tree on the target branch cannot be read the answer says so. The
+answer to a settle says none of this, because it changes no text.
 
 A policy that is not automatic retains operator confirmation. A document of
 the product's intent — anything governed by `approvals.brief` or
@@ -503,7 +518,8 @@ the owning conversation is told which documents changed and when, in your local
 time. The owner writes the document again, revised where it no longer agrees, or
 with its text as it is and a reason saying it still agrees; that is confirmed
 afterwards and published. Nothing counts toward the limit of three returned
-runs, because no run judged the document. A retry the development manager
+runs, because no run judged the document. A settle is not compared this way,
+because it changes no text. A retry the development manager
 decided has no conversation holding it, so the owning conversation is told
 directly. An approval given on the command line that waited for a document
 landing and met a revised linked document opens no run either: every

@@ -88,6 +88,13 @@ var structuredStrings = map[string]string{
 	"document.candidate.artifact.base.approved.by":     "validated publication identity, policy, or author attribution",
 
 	// What became of each edit to an agreed passage.
+	"document.candidate.settle.revision.action":                   "validated publication identity, policy, or author attribution",
+	"document.candidate.settle.revision.by":                       "validated publication identity, policy, or author attribution",
+	"document.candidate.settle.revision.intent":                   "validated publication identity, policy, or author attribution",
+	"document.candidate.settle.revision.outcomes[].passage":       "validated passage identity, checked by artifact.Validate",
+	"document.candidate.settle.revision.outcomes[].outcome":       "one of seven fixed words, checked by artifact.Validate",
+	"document.candidate.settle.edits[].passage":                   "validated passage identity, checked by artifact.ConfirmedDocument.Validate",
+	"document.candidate.settle.edits[].outcome":                   "one of seven fixed words, checked by artifact.ConfirmedDocument.Validate",
 	"document.candidate.artifact.open_edits[].passage":            "validated passage identity, checked by artifact.Validate",
 	"document.candidate.artifact.open_edits[].next":               "validated role identifier, checked by artifact.Validate",
 	"document.candidate.artifact.settled[].passage":               "validated passage identity, checked by artifact.Validate",

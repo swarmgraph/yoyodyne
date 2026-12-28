@@ -37,6 +37,12 @@ func documentReply(action, id, kind, directory, body string) string {
 	return "Here is the document.\n\n" + artifact.WriteFence + "\n" + block + "\n```\n"
 }
 
+// withOutcome is a documentReply whose document says the passage named changed
+// in wording only.
+func withOutcome(reply, passage string) string {
+	return strings.Replace(reply, `"reason":`, `"outcomes":[{"passage":"`+passage+`","outcome":"wording-only"}],"reason":`, 1)
+}
+
 // documentOptions is a conversation with an artifact store behind it, over a
 // repository that has the homes a generated project has.
 func documentOptions(t *testing.T, provider Backend) (Options, string) {
@@ -565,7 +571,7 @@ func TestARevisionReplacesTheDocumentAndRecordsAFurtherApproval(t *testing.T) {
 		{SessionID: "s", ResolvedModel: "claude-opus-5",
 			FinalText: documentReply("create", "v2-goals", "goals", "docs/product", "# Goals\\n\\n- Ship the thing.")},
 		{SessionID: "s", ResolvedModel: "claude-opus-5",
-			FinalText: documentReply("revise", "v2-goals", "", "", "# Goals\\n\\n- Ship the thing twice.")},
+			FinalText: withOutcome(documentReply("revise", "v2-goals", "", "", "# Goals\\n\\n- Ship the thing twice."), "p0.1")},
 	}}
 	options, _ := documentOptions(t, provider)
 	session := openTestSession(t, options)
@@ -876,6 +882,9 @@ func TestASavedWriteComesBackWithEveryFieldItWasWrittenWith(t *testing.T) {
 		EstablishedBy: []string{"yoyodyne-z"}, Scope: &scope,
 		Carries:  []string{"amendment-0123456789abcdef0123456789abcdef"},
 		Passages: []artifact.PassageClaim{{At: "scope/1", Continues: "p2.1"}},
+		Outcomes: []artifact.PassageOutcome{{Passage: "p2.1", Outcome: artifact.OutcomeOpen, Names: "architect"}},
+		Settle:   []artifact.SettledEdit{{Revision: 1, Passage: "p1.1", Outcome: artifact.OutcomeDeclined, Names: "not wanted"}},
+		MadeAt:   fixedClock{}.Now(),
 	}
 	fields := reflect.ValueOf(write)
 	for index := range fields.NumField() {
@@ -883,7 +892,7 @@ func TestASavedWriteComesBackWithEveryFieldItWasWrittenWith(t *testing.T) {
 			t.Fatalf("artifact.Write.%s is not set here; set it, and keep it in runstate.PendingWrite", fields.Type().Field(index).Name)
 		}
 	}
-	encoded, err := json.Marshal(PendingWrite{ID: "document-3.1", Turn: 3, Write: write}.recorded())
+	encoded, err := json.Marshal(PendingWrite{ID: "document-3.1", Turn: 3, WrittenAt: write.MadeAt, Write: write}.recorded())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1040,7 +1049,7 @@ func TestAWrittenRevisionsRecordKeepsWhatItNamesAndRevises(t *testing.T) {
 		{SessionID: "s", ResolvedModel: "claude-opus-5",
 			FinalText: documentReply("create", "v2-goals", "goals", "docs/product", "# Goals\\n\\n- Ship the thing.")},
 		{SessionID: "s", ResolvedModel: "claude-opus-5",
-			FinalText: documentReply("revise", "v2-goals", "", "", "# Goals\\n\\n- Ship the thing.\\n\\nAnswers yoyodyne-ifd.78.9 and the plain-language goal.")},
+			FinalText: withOutcome(documentReply("revise", "v2-goals", "", "", "# Goals\\n\\n- Ship the thing.\\n\\nAnswers yoyodyne-ifd.78.9 and the plain-language goal."), "goals/2")},
 	}}
 	options, _ := documentOptions(t, provider)
 	options.Store = newTestStore(t, root)

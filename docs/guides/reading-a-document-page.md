@@ -112,8 +112,9 @@ and its place under that heading) and whether it is agreed, and the page marks
 Agreed from that list. Where the document's header records them, the answer
 also carries `outcomes`, what became of each edit its latest revision made to
 an agreed passage, `open_edits`, the edits with no outcome yet, and `settled`,
-the outcomes recorded later; nothing writes these yet, and the page does not
-show them. Coming back returns you to
+the outcomes recorded later. The harness writes these when the role that owns
+the document [says what became of each edit](documents/writing-a-document.md);
+the page does not show them yet. Coming back returns you to
 the passage last read.
 
 Once a document's owner has revised its text, each agreed passage has an

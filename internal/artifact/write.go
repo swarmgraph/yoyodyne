@@ -82,10 +82,13 @@ const (
 	// covers and its parent and recording the reason. It carries an id and a
 	// reason and nothing of the document, which is kept as it was.
 	WriteRetire WriteAction = "retire"
+	// WriteSettle records what became of edits still open, changing no text
+	// (outcomes.go). It carries an id, the edits and a reason.
+	WriteSettle WriteAction = "settle"
 )
 
 func (a WriteAction) Valid() bool {
-	return a == WriteCreate || a == WriteRevise || a == WriteRetire
+	return a == WriteCreate || a == WriteRevise || a == WriteRetire || a == WriteSettle
 }
 
 // Write is one document exactly as its owning role wrote it: what the document
@@ -180,6 +183,18 @@ type Write struct {
 	// is new, or that one no agreed heading covers is agreed. Left out, every
 	// certain match keeps its identity and nothing is marked.
 	Passages []PassageClaim `json:"passages,omitempty"`
+	// Outcomes is what became of each agreed passage a revision changes, adds
+	// or removes, exactly one entry for each, naming the passage by its
+	// identity or, for one it adds, by its address (outcomes.go).
+	Outcomes []PassageOutcome `json:"outcomes,omitempty"`
+	// Settle is the outcomes of edits still open: all a settle carries, and
+	// on a revision, what it records beside its text.
+	Settle []SettledEdit `json:"settle,omitempty"`
+	// MadeAt is when the harness took the write from its role, never the
+	// role's to give. An edit with no outcome yet opens then rather than when
+	// the document is confirmed, which can be messages later, so work admitted
+	// in between is work created after the edit.
+	MadeAt time.Time `json:"-"`
 }
 
 // SendingHold is what an owning role puts on sending one finished document:
@@ -219,16 +234,16 @@ func (w Write) Validate() error {
 		problems = append(problems, fmt.Errorf("intent %q must be %q or %q, or left out", w.Intent, IntentConsistent, IntentFundamental))
 	}
 	if !w.Action.Valid() {
-		problems = append(problems, fmt.Errorf("action %q must be %q, %q or %q", w.Action, WriteCreate, WriteRevise, WriteRetire))
+		problems = append(problems, fmt.Errorf("action %q must be %q, %q, %q or %q", w.Action, WriteCreate, WriteRevise, WriteRetire, WriteSettle))
 	}
 	if err := domain.ValidateIdentifier("id", strings.TrimSpace(w.ID)); err != nil {
 		problems = append(problems, err)
 	}
 	problems = append(problems, w.perActionProblems()...)
 	switch body := strings.TrimSpace(w.Body); {
-	case w.Action == WriteRetire:
-		// A retire keeps the document exactly as it was; its refusal of a body
-		// is perActionProblems'.
+	case w.Action == WriteRetire || w.Action == WriteSettle:
+		// Both keep the document's text exactly as it was; the refusal of a
+		// body is perActionProblems'.
 	case body == "":
 		problems = append(problems, errors.New("body is required; an artifact is an identity attached to a document, and there is nothing to identify without one"))
 	case len(body) > MaxWriteBodyBytes:
@@ -291,6 +306,9 @@ func (w Write) Validate() error {
 	if w.Action == WriteCreate && len(w.Carries) > 0 {
 		problems = append(problems, errors.New("carries is refused on a creation; a proposed change names a document that already exists, and only a revision or a retire of it carries the change"))
 	}
+	if w.Action == WriteSettle && len(w.Carries) > 0 {
+		problems = append(problems, errors.New("carries is refused on a settle, which changes no text"))
+	}
 	carried := map[string]bool{}
 	for index, id := range w.Carries {
 		switch trimmed := strings.TrimSpace(id); {
@@ -305,6 +323,7 @@ func (w Write) Validate() error {
 		}
 	}
 	problems = append(problems, passageClaimProblems(w.Passages)...)
+	problems = append(problems, writtenOutcomeProblems(w.Outcomes, w.Settle)...)
 	if w.Hold != nil {
 		if err := workItemReference("hold.until_closed", w.Hold.UntilClosed); err != nil {
 			problems = append(problems, err)
@@ -361,6 +380,9 @@ func (w Write) perActionProblems() []error {
 		if strings.TrimSpace(w.Section) != "" {
 			problems = append(problems, errors.New("section is refused on a creation; a new document is written whole"))
 		}
+		if len(w.Settle) > 0 {
+			problems = append(problems, errors.New("settle is refused on a creation; a new document has no edit still open"))
+		}
 		if w.Kind == KindInvariant {
 			if len(w.EstablishedBy) == 0 {
 				problems = append(problems, errors.New("established_by is required on an invariant, naming the work items or designs the constraint came from"))
@@ -387,7 +409,13 @@ func (w Write) perActionProblems() []error {
 		case strings.ContainsAny(section, "\r\n"):
 			problems = append(problems, errors.New("section names one heading, on one line"))
 		}
-	case WriteRetire:
+	case WriteRetire, WriteSettle:
+		if w.Action == WriteSettle && len(w.Settle) == 0 {
+			problems = append(problems, errors.New("settle names no edit; list each one's revision, passage, outcome and what it names"))
+		}
+		// A settle keeps the document's text and everything else its header
+		// says, so it refuses what a retire does.
+		//
 		// A retire names the document and why, and the harness does the rest:
 		// it moves the file, clears what it covers and its parent, and keeps
 		// every word of it. Anything else would be a revision made on the way
@@ -409,13 +437,20 @@ func (w Write) perActionProblems() []error {
 			{"section", strings.TrimSpace(w.Section) != ""},
 			{"established_by", len(w.EstablishedBy) > 0},
 			{"scope", w.Scope != nil},
+			{"passages", len(w.Passages) > 0},
+			{"outcomes", len(w.Outcomes) > 0},
+			{"settle", w.Action == WriteRetire && len(w.Settle) > 0},
 		} {
 			if field.set {
 				carried = append(carried, field.name)
 			}
 		}
 		if len(carried) > 0 {
-			problems = append(problems, fmt.Errorf("a retire carries only the id and the reason, and refuses %s: the document is kept exactly as it was", strings.Join(carried, ", ")))
+			carries := "the id and the reason"
+			if w.Action == WriteSettle {
+				carries = "the id, the edits it settles and the reason"
+			}
+			problems = append(problems, fmt.Errorf("a %s carries only %s, and refuses %s: the document is kept exactly as it was", w.Action, carries, strings.Join(carried, ", ")))
 		}
 	}
 	return problems
@@ -695,6 +730,8 @@ func (w Write) Describe() string {
 		return fmt.Sprintf("create %s (%s) in %s", strings.TrimSpace(w.ID), w.Kind, strings.TrimSpace(w.Directory))
 	case WriteRetire:
 		return "retire " + strings.TrimSpace(w.ID) + " into the history folder"
+	case WriteSettle:
+		return fmt.Sprintf("record what became of %d open edit(s) of %s", len(w.Settle), strings.TrimSpace(w.ID))
 	default:
 		if section := strings.TrimSpace(w.Section); section != "" {
 			return fmt.Sprintf("revise %s, replacing the section %q", strings.TrimSpace(w.ID), section)
@@ -718,6 +755,8 @@ func (w Write) Draft() Draft {
 		Reason:    strings.TrimSpace(w.Reason),
 		Intent:    w.Intent,
 		Passages:  w.Passages,
+		Outcomes:  w.Outcomes,
+		MadeAt:    w.MadeAt,
 	}
 }
 
@@ -726,7 +765,7 @@ func (w Write) Draft() Draft {
 // mentions neither keeps both rather than replacing them with nothing.
 func (w Write) Amendment() Amendment {
 	body := strings.TrimSpace(w.Body)
-	amendment := Amendment{Body: &body, Section: strings.TrimSpace(w.Section), Reason: strings.TrimSpace(w.Reason), Intent: w.Intent, Passages: w.Passages}
+	amendment := Amendment{Body: &body, Section: strings.TrimSpace(w.Section), Reason: strings.TrimSpace(w.Reason), Intent: w.Intent, Passages: w.Passages, Outcomes: w.Outcomes, Settle: w.Settle, MadeAt: w.MadeAt}
 	if title := strings.TrimSpace(w.Title); title != "" {
 		amendment.Title = &title
 	}
@@ -785,6 +824,9 @@ func (s Store) CheckWrite(role domain.AgentRole, write Write) error {
 		if write.Action == WriteRetire {
 			return fmt.Errorf("invariant %q is retired in the invariants folder's own form, which this block does not write", strings.TrimSpace(write.ID))
 		}
+		if len(write.Outcomes) > 0 || len(write.Settle) > 0 {
+			return fmt.Errorf("outcomes and settle are refused on invariant %q, whose passages carry no identities", strings.TrimSpace(write.ID))
+		}
 		_, err := s.prepareInvariant(role, write, time.Now())
 		return err
 	}
@@ -835,10 +877,14 @@ func (s Store) CheckWrite(role domain.AgentRole, write Write) error {
 		if err := checkParent(set, Artifact{ID: id, Parent: write.Parent}); err != nil {
 			return err
 		}
-		// The passages are matched here, as when the creation is recorded, so
-		// a claim naming nothing is refused in the same message.
-		created := Artifact{ID: id, Kind: write.Kind, Parent: strings.TrimSpace(write.Parent)}
-		_, err := MatchPassages(id, write.Kind, nil, "", PlacePartOf(write.Body, ParentChain(set, created)), write.Passages, 0)
+		// The document is prepared here as when it is recorded, so a passage
+		// claim or an outcome naming nothing, and a file past its limit, are
+		// refused in the same message.
+		created, body, err := s.prepareCreate(role, write.Draft(), time.Now())
+		if err != nil {
+			return err
+		}
+		_, err = s.renderCandidate(created, body, "")
 		return err
 	}
 	if !exists {
@@ -853,6 +899,14 @@ func (s Store) CheckWrite(role domain.AgentRole, write Write) error {
 		// in the history folder, the overview, and files still linking to it —
 		// is one that will not change by being asked again.
 		_, _, _, err := s.prepareRetire(role, id, write.Reason, time.Now())
+		return err
+	}
+	if write.Action == WriteSettle {
+		settled, body, err := s.prepareSettle(role, id, write.Settle, write.Reason, time.Now())
+		if err != nil {
+			return err
+		}
+		_, err = s.renderCandidate(settled, body, "")
 		return err
 	}
 	if len(write.EstablishedBy) > 0 || write.Scope != nil {
@@ -894,15 +948,16 @@ func (s Store) CheckWrite(role domain.AgentRole, write Write) error {
 		if err := checkBody(found.Kind, body); err != nil {
 			return fmt.Errorf("artifact %q: %w", id, err)
 		}
-		// Whether the agreed passages can be matched is the same answer
-		// whenever it is asked, so an uncertain match is refused back to the
-		// role here, in the same message (passagematch.go). It is matched
-		// again on the text the revision records.
-		placed := found
-		if parent := strings.TrimSpace(write.Parent); parent != "" {
-			placed.Parent = parent
+		// Whether the agreed passages can be matched, whether each one changed
+		// has its outcome, and whether the file fits its limit are the same
+		// answers whenever they are asked, so the revision is prepared here as
+		// it is when recorded and refused back to the role in the same message
+		// (passagematch.go, outcomes.go).
+		amended, text, err := s.prepareAmend(role, id, write.Amendment(), time.Now())
+		if err != nil {
+			return err
 		}
-		if _, err := MatchPassages(id, found.Kind, found.Passages, current, PlacePartOf(body, ParentChain(set, placed)), write.Passages, found.RevisionNumber()+1); err != nil {
+		if _, err := s.renderCandidate(amended, text, ""); err != nil {
 			return err
 		}
 	}
@@ -1098,6 +1153,10 @@ To write one, end your reply with exactly one block of this shape:
 A revision replaces what an existing document says: ` + "`" + `{"action":"revise","id":"artifact-id","body":"the whole document","reason":"why it is changing"}` + "`" + `.` + intentField + ` It carries the document whole rather than the part that changed, and it takes "title" and "supports" only where those change too. A design, specification or decision that describes code names it in "covers": a list of repository paths, each a file, a folder, or a pattern, such as ` + "`" + `"covers":["internal/publish","cmd/yoyo/main.go","internal/orchestrator/mergequeue*.go"]` + "`" + `. A pattern is a folder followed by a file name holding *, and names the files directly in that folder that match it; one that matches no file is refused. Where two part descriptions both cover a file, the more specific entry decides: a file beats a pattern, a pattern beats a folder, and a deeper folder beats a shallower one. A revision that leaves "covers" out keeps what the document already covers, and "covers":[] removes it. A design, specification, decision, part description or guide says how much of it the code does in "built": "proposed", "partly built" or "built", and no other value; a revision that leaves it out keeps it. "parent" names the id of the one existing document this one sits under; a revision that leaves it out keeps it. Where the project has an overview, a creation naming no parent is refused, the overview itself and an invariant aside, and the refusal names the parent its kind usually takes; a revision of an older document with no parent is not refused. The harness writes the chain of parents under the title as a "Part of" line, so never write that line yourself. The header keeps the latest revision that said something, the latest amendment, the latest approval and the count since it; earlier ones are in the file's Git history. The harness records the commit the document was checked against when it publishes it; never write one. A document longer than you can read whole is revised one section at a time: add "section":"the heading, as the document writes it", and the body is then the new text under that heading, its subsections included, without the heading line itself. The rest of the document is left exactly as it is; a heading the document does not have, or has twice, is refused. "kind" and "directory" are refused on a revision — the kind decides who owns the document, and the file has already been referred to by where it is.
 
 The harness gives each agreed passage, a paragraph or list entry under a heading such as Goals, Rules that must hold or Decision, an identity in the header that it keeps when the passage is reworded, so a link to it still opens it; never write the header's "passages" field yourself. When you revise the text, a passage under the same heading that shares at least half its words with one passage before, and with no other, keeps that passage's identity. Where the harness cannot tell, because passages were both added and taken away under a heading, or one was rewritten past half its words, the document is refused back to you in the same message naming each passage left, earlier and new, by its heading and first words; write it again with "passages", a list naming each new passage by its address, the heading's anchor and its place under it as the refusal gives it: ` + "`" + `{"at":"goals/3","continues":"p12.3"}` + "`" + ` where it continues an earlier passage, named by the identity the refusal gives, or ` + "`" + `{"at":"goals/4","new":true}` + "`" + ` where it is new. An earlier passage nothing continues is removed. A passage no agreed heading covers is marked agreed with ` + "`" + `{"at":"some-heading/2","agreed":true}` + "`" + `, and is then matched through later revisions like any other. A claim naming no passage, an identity the header does not hold, or that contradicts a certain match is refused, naming it.
+
+A revision says what became of each agreed passage it changes, adds or removes, in "outcomes", with exactly one entry for each: ` + "`" + `{"passage":"p12.3","outcome":"existing-work","names":"work-item-id"}` + "`" + `. "passage" is the passage's identity, or its address where the revision adds it. "outcome" is one of seven words, and "names", at most ` + fmt.Sprintf("%d", MaxReasonBytes) + ` bytes, is what each one needs: "already-true", the evidence in words; "existing-work", the work item that already covers it; "new-work", a work item created after the edit was made; "replaced", the passage or the revision number of this document that replaces it; "declined", the reason; "wording-only", nothing, where the meaning did not change; and "open", the role that moves it next, where nothing has become of it yet. Work for an edit is usually admitted once the edit is written, so write "open" and settle it later with "new-work"; an item that exists when you write the revision is "existing-work". A creation needs no entries. A document is refused back to you naming each changed passage with no entry, each entry for a passage it did not change, and each name that leads nowhere. An edit left open is listed at the top of your turns until you settle it, or until a later revision changes that passage in more than wording, which settles it as replaced. A document holds at most ` + fmt.Sprintf("%d", MaxOpenEdits) + ` open edits; a revision that would leave more is refused until some are settled.
+
+To record what became of open edits, write ` + "`" + `{"action":"settle","id":"artifact-id","settle":[{"revision":12,"passage":"p12.3","outcome":"new-work","names":"work-item-id"}],"reason":"why"}` + "`" + `, naming each by the revision that made it and the passage, with any word but "open". It changes no text and needs nobody's approval, and it lands through a reviewed run like any revision. One written while a revision of the same document waits is joined to that revision, and a revision may carry "settle" itself. An edit that is not open, or a document you do not own, is refused.
 
 A document that has stopped applying is retired rather than revised: ` + "`" + `{"action":"retire","id":"artifact-id","reason":"why it stopped applying, and what replaces it"}` + "`" + `, with nothing else. The harness moves its file into the history folder, under the folder of its kind, clears what it covers and its parent, and records your reason; it is never revised again, and its id still answers for whatever names it. A retire is refused while any file outside the history folder links to the document, and the refusal names each one: point them at what replaces it first, in their own revisions.
 

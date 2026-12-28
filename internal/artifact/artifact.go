@@ -202,11 +202,15 @@ const (
 	// neither the changed nor the amended line nor the count since approval.
 	// The store decides it when it records a revision (placement.go).
 	ActionPlaced Action = "placed"
+	// ActionSettled only recorded what became of edits still open: no text
+	// changed, so like an identity revision it raises the revision number and
+	// moves nothing else a short header keeps of the revisions (outcomes.go).
+	ActionSettled Action = "settled"
 )
 
 func (a Action) Valid() bool {
 	switch a {
-	case ActionCreated, ActionAmended, ActionSuperseded, ActionRetired, ActionIdentified, ActionPlaced:
+	case ActionCreated, ActionAmended, ActionSuperseded, ActionRetired, ActionIdentified, ActionPlaced, ActionSettled:
 		return true
 	default:
 		return false
@@ -246,7 +250,7 @@ type Revision struct {
 	// See rewording.go for what it decides.
 	Intent Intent `yaml:"intent,omitempty" json:"intent,omitempty"`
 	// Outcomes is what became of this revision's edit to each agreed passage
-	// it changed, kept as read (outcomes.go).
+	// it changed (outcomes.go).
 	Outcomes []PassageOutcome `yaml:"outcomes,omitempty" json:"outcomes,omitempty"`
 }
 
@@ -293,8 +297,8 @@ type Artifact struct {
 	// one itself (passages.go).
 	Passages []PassageEntry `yaml:"passages,omitempty" json:"passages,omitempty"`
 	// OpenEdits are the edits to agreed passages with no outcome yet, and
-	// Settled the outcomes recorded later for edits that were open. Every
-	// write keeps both as read (outcomes.go).
+	// Settled the outcomes recorded later for edits that were open. A write
+	// that says nothing of either keeps both as read (outcomes.go).
 	OpenEdits []OpenEdit    `yaml:"open_edits,omitempty" json:"open_edits,omitempty"`
 	Settled   []SettledEdit `yaml:"settled,omitempty" json:"settled,omitempty"`
 	Status    Status        `yaml:"status" json:"status"`
@@ -508,8 +512,8 @@ var commitID = regexp.MustCompile(`^(?:[0-9a-f]{40}|[0-9a-f]{64})$`)
 func (r Revision) Validate() error {
 	var problems []error
 	if !r.Action.Valid() {
-		problems = append(problems, fmt.Errorf("action %q must be %q, %q, %q, %q, %q, or %q",
-			r.Action, ActionCreated, ActionAmended, ActionSuperseded, ActionRetired, ActionIdentified, ActionPlaced))
+		problems = append(problems, fmt.Errorf("action %q must be %q, %q, %q, %q, %q, %q, or %q",
+			r.Action, ActionCreated, ActionAmended, ActionSuperseded, ActionRetired, ActionIdentified, ActionPlaced, ActionSettled))
 	}
 	switch {
 	case r.Intent != "" && !r.Intent.Valid():

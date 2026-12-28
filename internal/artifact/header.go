@@ -57,6 +57,8 @@ func (s Summary) validate() []error {
 	switch s.Changed.Action {
 	case ActionIdentified:
 		problems = append(problems, errors.New("changed records a revision that only gave goals their identifiers; it names the latest revision that said something"))
+	case ActionSettled:
+		problems = append(problems, errors.New("changed records a revision that only settled open edits; it names the latest revision that said something"))
 	case ActionPlaced:
 		problems = append(problems, errors.New("changed records a revision that only placed the document in the tree; it names the latest revision that said something"))
 	}

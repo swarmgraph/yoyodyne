@@ -4,6 +4,8 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+
+	"github.com/mason-bryant/yoyodyne/internal/artifact"
 )
 
 // ShownDigest is a digest of what a waiting document would do, over exactly
@@ -38,11 +40,15 @@ func (w PendingWrite) ShownDigest() string {
 		Answers       []string  `json:"answers,omitempty"`
 		EstablishedBy []string  `json:"established_by,omitempty"`
 		Scope         *[]string `json:"scope,omitempty"`
+
+		Outcomes []artifact.PassageOutcome `json:"outcomes,omitempty"`
+		Settle   []artifact.SettledEdit    `json:"settle,omitempty"`
 	}{
 		Action: w.Action, Artifact: w.Artifact, Kind: w.Kind, Title: w.Title,
 		Supports: w.Supports, Covers: w.Covers, Built: w.Built, Parent: w.Parent,
 		Directory: w.Directory, Body: w.Body, Section: w.Section, Reason: w.Reason,
 		Intent: w.Intent, Answers: w.Answers, EstablishedBy: w.EstablishedBy, Scope: w.Scope,
+		Outcomes: w.Outcomes, Settle: w.Settle,
 	}
 	// Marshalling a struct of strings, slices of strings and pointers to them
 	// cannot fail.

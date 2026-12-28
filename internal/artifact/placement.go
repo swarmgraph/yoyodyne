@@ -10,7 +10,8 @@ package artifact
 //
 // The store decides this itself from what it is about to write, whatever the
 // owner called the write: nothing a role says makes a revision a placement,
-// and nothing it says stops one being one.
+// and one thing it says stops one being one: what became of a passage it marks
+// agreed, which only an amendment's line can carry (outcomes.go).
 
 import (
 	"slices"
@@ -19,9 +20,9 @@ import (
 
 // saysNothing reports the revisions that raise the revision number and move
 // none of what a short header keeps of what a document says: an identity
-// revision and a placement.
+// revision, a placement, and one that only settles open edits.
 func saysNothing(action Action) bool {
-	return action == ActionIdentified || action == ActionPlaced
+	return action == ActionIdentified || action == ActionPlaced || action == ActionSettled
 }
 
 // carriesIntent reports the revisions an intent may be recorded on. A

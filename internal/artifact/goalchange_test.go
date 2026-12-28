@@ -127,20 +127,20 @@ func TestAConsistentRevisionThatAddsOrRemovesAGoalWaitsForTheOperator(t *testing
 				"a goal removed":              {revise(strings.Replace(twoGoals, "- [spend-follows-the-work] Spend follows the work.\n  *Supports: the operator can see.*\n", "", 1), ""), `removes the goal "[spend-follows-the-work] Spend follows the work."`},
 				"a goal added in its section": {inSection, `adds the goal "Ship on Fridays."`},
 			} {
-				if _, approved, err := store.PrepareConfirmation(domain.RoleProductManager, test.write, policy, "confirmed under policy", moment().Add(time.Hour)); err != nil || approved {
+				if _, approved, err := store.PrepareConfirmation(domain.RoleProductManager, asWordingOnly(t, store, test.write), policy, "confirmed under policy", moment().Add(time.Hour)); err != nil || approved {
 					t.Fatalf("%s: approved without the operator: %v, %v", name, approved, err)
 				}
-				why, err := store.ConsistentMarkOverruled(domain.RoleProductManager, test.write, moment().Add(time.Hour))
+				why, err := store.ConsistentMarkOverruled(domain.RoleProductManager, asWordingOnly(t, store, test.write), moment().Add(time.Hour))
 				if err != nil || !strings.Contains(why, test.names) || !strings.Contains(why, "operator's to approve whatever it is marked") {
 					t.Fatalf("%s: ConsistentMarkOverruled() = %q, %v", name, why, err)
 				}
 			}
 			reworded := revise(strings.Replace(twoGoals, "and say so", "and say plainly", 1), "")
-			candidate, approved, err := store.PrepareConfirmation(domain.RoleProductManager, reworded, policy, "confirmed under policy", moment().Add(time.Hour))
+			candidate, approved, err := store.PrepareConfirmation(domain.RoleProductManager, asWordingOnly(t, store, reworded), policy, "confirmed under policy", moment().Add(time.Hour))
 			if err != nil || !approved || !candidate.ProductManagerApproved() {
 				t.Fatalf("a consistent rewording of a goal: %v, %v, %+v", approved, err, candidate.Artifact.Approvals)
 			}
-			if why, err := store.ConsistentMarkOverruled(domain.RoleProductManager, reworded, moment().Add(time.Hour)); err != nil || why != "" {
+			if why, err := store.ConsistentMarkOverruled(domain.RoleProductManager, asWordingOnly(t, store, reworded), moment().Add(time.Hour)); err != nil || why != "" {
 				t.Fatalf("a rewording: ConsistentMarkOverruled() = %q, %v", why, err)
 			}
 			// It lands approved as it stands, the operator's approval standing
@@ -193,7 +193,7 @@ func TestAConsistentRevisionIsHersOnlyWhereTheGoalsStoodApproved(t *testing.T) {
 				if _, err := store.Approve("the-goals", "approved by the operator in conversation", moment().Add(time.Minute)); err != nil {
 					t.Fatal(err)
 				}
-				candidate, approved, err := store.PrepareConfirmation(domain.RoleProductManager, reworded, policy, "confirmed under policy", moment().Add(time.Hour))
+				candidate, approved, err := store.PrepareConfirmation(domain.RoleProductManager, asWordingOnly(t, store, reworded), policy, "confirmed under policy", moment().Add(time.Hour))
 				if err != nil || !approved || !candidate.ProductManagerApproved() {
 					t.Fatalf("a rewording of approved goals: %v, %v", approved, err)
 				}
@@ -202,7 +202,7 @@ func TestAConsistentRevisionIsHersOnlyWhereTheGoalsStoodApproved(t *testing.T) {
 				}
 				again := reworded
 				again.Body = strings.Replace(reworded.Body, "say plainly", "say it plainly", 1)
-				if _, approved, err := store.PrepareConfirmation(domain.RoleProductManager, again, policy, "confirmed under policy", moment().Add(2*time.Hour)); err != nil || !approved {
+				if _, approved, err := store.PrepareConfirmation(domain.RoleProductManager, asWordingOnly(t, store, again), policy, "confirmed under policy", moment().Add(2*time.Hour)); err != nil || !approved {
 					t.Fatalf("a second rewording after one she approved: %v, %v", approved, err)
 				}
 
@@ -211,15 +211,15 @@ func TestAConsistentRevisionIsHersOnlyWhereTheGoalsStoodApproved(t *testing.T) {
 				if _, err := store.Create(domain.RoleProductManager, Draft{ID: "the-goals", Kind: kind, Title: "Goals", Directory: productHome, Body: twoGoals, Reason: "created by owner"}, moment()); err != nil {
 					t.Fatal(err)
 				}
-				if _, approved, err := store.PrepareConfirmation(domain.RoleProductManager, reworded, policy, "confirmed under policy", moment().Add(time.Hour)); err != nil || approved {
+				if _, approved, err := store.PrepareConfirmation(domain.RoleProductManager, asWordingOnly(t, store, reworded), policy, "confirmed under policy", moment().Add(time.Hour)); err != nil || approved {
 					t.Fatalf("a rewording of goals never approved was approved without the operator: %v, %v", approved, err)
 				}
-				why, err := store.ConsistentMarkOverruled(domain.RoleProductManager, reworded, moment().Add(time.Hour))
+				why, err := store.ConsistentMarkOverruled(domain.RoleProductManager, asWordingOnly(t, store, reworded), moment().Add(time.Hour))
 				if err != nil || !strings.Contains(why, "as it stood before it was not approved") || !strings.Contains(why, "operator's to approve whatever it is marked") {
 					t.Fatalf("ConsistentMarkOverruled() = %q, %v", why, err)
 				}
 				// Recorded by hand all the same, it leaves the document unapproved.
-				if _, err := store.Amend(domain.RoleProductManager, "the-goals", reworded.Amendment(), moment().Add(time.Hour)); err != nil {
+				if _, err := store.Amend(domain.RoleProductManager, "the-goals", asWordingOnly(t, store, reworded).Amendment(), moment().Add(time.Hour)); err != nil {
 					t.Fatal(err)
 				}
 				set, err := store.Load()
@@ -246,14 +246,14 @@ func TestAConsistentRevisionIsHersOnlyWhereTheGoalsStoodApproved(t *testing.T) {
 					t.Fatal(err)
 				}
 				unseen := strings.Replace(twoGoals, "Keep the boundary", "Hold the boundary", 1)
-				if _, err := store.Amend(domain.RoleProductManager, "the-goals", Amendment{Body: &unseen, Reason: "yoyodyne-ifd.501 - a change he has not seen", Intent: IntentFundamental}, moment().Add(2*time.Minute)); err != nil {
+				if _, err := store.Amend(domain.RoleProductManager, "the-goals", asWordingOnly(t, store, Write{ID: "the-goals", Body: unseen, Reason: "yoyodyne-ifd.501 - a change he has not seen", Intent: IntentFundamental}).Amendment(), moment().Add(2*time.Minute)); err != nil {
 					t.Fatal(err)
 				}
 				reworded.Body = strings.Replace(reworded.Body, "Keep the boundary", "Hold the boundary", 1)
-				if _, approved, err := store.PrepareConfirmation(domain.RoleProductManager, reworded, policy, "confirmed under policy", moment().Add(time.Hour)); err != nil || approved {
+				if _, approved, err := store.PrepareConfirmation(domain.RoleProductManager, asWordingOnly(t, store, reworded), policy, "confirmed under policy", moment().Add(time.Hour)); err != nil || approved {
 					t.Fatalf("a rewording of goals amended since approval was approved without the operator: %v, %v", approved, err)
 				}
-				if _, err := store.Amend(domain.RoleProductManager, "the-goals", reworded.Amendment(), moment().Add(time.Hour)); err != nil {
+				if _, err := store.Amend(domain.RoleProductManager, "the-goals", asWordingOnly(t, store, reworded).Amendment(), moment().Add(time.Hour)); err != nil {
 					t.Fatal(err)
 				}
 				set, err = store.Load()
@@ -302,7 +302,7 @@ func TestADigitFreeDirectingItemIsJudgedAsAnyOther(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			store := approvedStore(t, true)
-			candidate, approved, err := store.PrepareConfirmation(domain.RoleProductManager, write, policy, "confirmed under policy", moment().Add(time.Hour))
+			candidate, approved, err := store.PrepareConfirmation(domain.RoleProductManager, asWordingOnly(t, store, write), policy, "confirmed under policy", moment().Add(time.Hour))
 			if err != nil || !approved || !candidate.ProductManagerApproved() {
 				t.Fatalf("PrepareConfirmation() = %v, %v, approvals %+v", approved, err, candidate.Artifact.Approvals)
 			}
@@ -333,10 +333,10 @@ func TestADigitFreeDirectingItemIsJudgedAsAnyOther(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			store := approvedStore(t, test.approve)
-			if _, approved, err := store.PrepareConfirmation(domain.RoleProductManager, test.write, policy, "confirmed under policy", moment().Add(time.Hour)); err != nil || approved {
+			if _, approved, err := store.PrepareConfirmation(domain.RoleProductManager, asWordingOnly(t, store, test.write), policy, "confirmed under policy", moment().Add(time.Hour)); err != nil || approved {
 				t.Fatalf("approved without the operator: %v, %v", approved, err)
 			}
-			if why, err := store.ConsistentMarkOverruled(domain.RoleProductManager, test.write, moment().Add(time.Hour)); err != nil || !strings.Contains(why, test.says) {
+			if why, err := store.ConsistentMarkOverruled(domain.RoleProductManager, asWordingOnly(t, store, test.write), moment().Add(time.Hour)); err != nil || !strings.Contains(why, test.says) {
 				t.Fatalf("ConsistentMarkOverruled() = %q, %v", why, err)
 			}
 		})
@@ -367,25 +367,25 @@ func TestARecordShortOfADirectingItemIsNotTheOperatorsToDecide(t *testing.T) {
 		t.Fatal(err)
 	}
 	reworded := Write{Action: WriteRevise, ID: "the-goals", Body: strings.Replace(twoGoals, "and say so", "and say plainly", 1), Reason: "reworded for clarity", Intent: IntentConsistent}
-	if _, approved, err := store.PrepareConfirmation(domain.RoleProductManager, reworded, Policy{Goals: domain.ApprovalHuman, SpecificationsHome: productHome}, "confirmed under policy", moment().Add(time.Hour)); err != nil || approved {
+	if _, approved, err := store.PrepareConfirmation(domain.RoleProductManager, asWordingOnly(t, store, reworded), Policy{Goals: domain.ApprovalHuman, SpecificationsHome: productHome}, "confirmed under policy", moment().Add(time.Hour)); err != nil || approved {
 		t.Fatalf("a rewording naming no work item was approved as hers: %v, %v", approved, err)
 	}
-	if why, err := store.ConsistentMarkOverruled(domain.RoleProductManager, reworded, moment().Add(time.Hour)); err != nil || why != "" {
+	if why, err := store.ConsistentMarkOverruled(domain.RoleProductManager, asWordingOnly(t, store, reworded), moment().Add(time.Hour)); err != nil || why != "" {
 		t.Fatalf("ConsistentMarkOverruled() = %q, %v, want nothing for a gap in her own record", why, err)
 	}
 	// The same rewording that also adds a goal is the operator's however its
 	// record reads.
 	widened := reworded
 	widened.Body = strings.Replace(reworded.Body, "## Non-goals", "- Ship on Fridays.\n\n## Non-goals", 1)
-	if why, err := store.ConsistentMarkOverruled(domain.RoleProductManager, widened, moment().Add(time.Hour)); err != nil || !strings.Contains(why, `adds the goal "Ship on Fridays."`) {
+	if why, err := store.ConsistentMarkOverruled(domain.RoleProductManager, asWordingOnly(t, store, widened), moment().Add(time.Hour)); err != nil || !strings.Contains(why, `adds the goal "Ship on Fridays."`) {
 		t.Fatalf("ConsistentMarkOverruled() = %q, %v", why, err)
 	}
 	// So the short record is handed back to her, saying what it lacks, and the
 	// widened one is not: it waits for the operator whatever its reason says.
-	if why, err := store.UnnamedConsistentMark(domain.RoleProductManager, reworded, moment().Add(time.Hour)); err != nil || !strings.Contains(why, "must open with the identifier of the work item that directed it") {
+	if why, err := store.UnnamedConsistentMark(domain.RoleProductManager, asWordingOnly(t, store, reworded), moment().Add(time.Hour)); err != nil || !strings.Contains(why, "must open with the identifier of the work item that directed it") {
 		t.Fatalf("UnnamedConsistentMark() = %q, %v", why, err)
 	}
-	if why, err := store.UnnamedConsistentMark(domain.RoleProductManager, widened, moment().Add(time.Hour)); err != nil || why != "" {
+	if why, err := store.UnnamedConsistentMark(domain.RoleProductManager, asWordingOnly(t, store, widened), moment().Add(time.Hour)); err != nil || why != "" {
 		t.Fatalf("UnnamedConsistentMark() of a revision adding a goal = %q, %v, want nothing", why, err)
 	}
 }
@@ -411,7 +411,7 @@ func TestOnlyAConsistentMarkShortOfItsItemIsHandedBack(t *testing.T) {
 		"fundamental, no item":   {Write{Action: WriteRevise, ID: "the-goals", Body: body, Reason: "reworded for clarity", Intent: IntentFundamental}, false},
 		"unmarked, no item":      {Write{Action: WriteRevise, ID: "the-goals", Body: body, Reason: "reworded for clarity"}, false},
 	} {
-		why, err := store.UnnamedConsistentMark(domain.RoleProductManager, test.write, moment().Add(time.Hour))
+		why, err := store.UnnamedConsistentMark(domain.RoleProductManager, asWordingOnly(t, store, test.write), moment().Add(time.Hour))
 		if err != nil || (why != "") != test.returned {
 			t.Errorf("%s: UnnamedConsistentMark() = %q, %v, want handed back %v", name, why, err, test.returned)
 		}
