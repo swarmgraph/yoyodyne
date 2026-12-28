@@ -92,6 +92,11 @@ func documentKey(id string) string         { return "document:" + id }
 func passageKey(id, address string) string { return "passage:" + id + "#" + address }
 func codeKey(entry string) string          { return "code:" + entry }
 
+// passageAddress is where a passage is read: its document's page, opened at it.
+func passageAddress(line TreeDocument, address string) string {
+	return line.Address + "#" + (&url.URL{Fragment: address}).EscapedFragment()
+}
+
 // ReadPassageLinks is what the thing key names connects to. The graph is built
 // from the texts the reading kept, and read reads one it did not keep, at the
 // reading's commit.
@@ -188,7 +193,7 @@ func buildGraph(ctx context.Context, reading DesignDocuments, read func(ctx cont
 				under = ", under “" + passage.Heading + "”"
 			}
 			g.nodes[key] = LinkNode{Key: key, Name: title + under + ": “" + openingWords(passage.Words) + "”",
-				Address: line.Address + "#" + (&url.URL{Fragment: passage.Address}).EscapedFragment()}
+				Address: passageAddress(line, passage.Address)}
 		}
 		documents = append(documents, document)
 		byID[line.ID], byPath[line.Path] = document, document
@@ -385,13 +390,22 @@ const shortestQuoted = 24
 // quotedIn is the passage of a document a recorded quotation comes from, or
 // the whole document where its text no longer holds the words.
 func quotedIn(document *graphDocument, quoted string) string {
-	wanted := plainWords(quoted)
-	for _, passage := range document.passages {
-		if held := plainWords(passage.Words); wanted != "" && (strings.Contains(held, wanted) || len(held) >= shortestQuoted && strings.Contains(wanted, held)) {
-			return passageKey(document.line.ID, passage.Address)
-		}
+	if passage, found := passageQuoted(document.passages, quoted); found {
+		return passageKey(document.line.ID, passage.Address)
 	}
 	return documentKey(document.line.ID)
+}
+
+// passageQuoted is the first of passages a recorded quotation comes from, and
+// false where none holds the words any more.
+func passageQuoted(passages []artifact.PassageReading, quoted string) (artifact.PassageReading, bool) {
+	wanted := plainWords(quoted)
+	for _, passage := range passages {
+		if held := plainWords(passage.Words); wanted != "" && (strings.Contains(held, wanted) || len(held) >= shortestQuoted && strings.Contains(wanted, held)) {
+			return passage, true
+		}
+	}
+	return artifact.PassageReading{}, false
 }
 
 // plainWords is text for comparing: lower case, with Markdown's marks and

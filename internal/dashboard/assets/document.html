@@ -133,22 +133,20 @@
           <h4>The same links, as a list</h4>
           <ul id="graph-list" class="graph-list"></ul>
         </section>
-        <section id="changes" class="example-area" data-example="changes" hidden>
-          <h3 class="example-heading">Example, not from your records</h3>
-          <p id="changes-since" class="note"></p>
-          <ol id="changes-new" class="view-entries"></ol>
-          <p><button type="button" id="changes-seen"></button></p>
+        <section id="changes" class="record-area" data-state="loading" hidden>
+          <p id="changes-since" class="note" role="status" tabindex="0"></p>
+          <div id="changes-new" tabindex="-1"></div>
+          <p><button type="button" id="changes-seen" hidden>Mark these as seen</button></p>
           <p id="changes-kept" class="note" role="status"></p>
-          <details id="changes-earlier-box">
+          <details id="changes-earlier-box" hidden>
             <summary id="changes-earlier-summary"></summary>
-            <ol id="changes-earlier" class="view-entries"></ol>
+            <div id="changes-earlier" tabindex="-1"></div>
           </details>
+          <p class="note">These are the changes to this document that landed on the main branch. What each set in motion, such as the work admitted for it, is not shown here yet.</p>
         </section>
-        <section id="conflicts" class="example-area" data-example="conflicts" hidden>
-          <h3 class="example-heading">Example, not from your records</h3>
-          <p class="note">Opening a passage from here changes nothing: nothing in this example is sent or recorded, and the passage you open is kept in this browser as the one you last read.</p>
+        <section id="conflicts" class="record-area" hidden>
+          <p id="conflicts-compared" class="note" tabindex="0">A document is compared only with those above it and directly below it in the tree, when one of them lands.</p>
           <div id="conflicts-groups"></div>
-          <p id="conflicts-kept" class="note" role="status"></p>
         </section>
         <section id="impact" class="example-area" data-example="impact" hidden>
           <h3 class="example-heading">Example, not from your records</h3>

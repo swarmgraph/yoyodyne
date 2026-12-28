@@ -677,8 +677,11 @@ found:
   or misdirects unsent words; an answer in three parts, each
   shown as it arrives, with the indicator on from sending until the whole
   answer has ended; Changes and Conflicts, opened and closed by
-  keyboard, their kinds in words, and each entry opening its passage in place,
-  selected and in view; the impact, outcome, delivery and verification panels,
+  keyboard, Changes also while its history is still being read and Conflicts
+  also where none is recorded, drawn from the sample's records and never headed
+  as an example, each entry with a passage opening it in place, selected and in
+  view, what was marked as seen kept over a reload, and the kinds of conflict
+  nothing checks said as not checked; the impact, outcome, delivery and verification panels,
   each opened and closed by keyboard beside the passage it quotes, every
   outcome and state in its own words, and nothing but passing evidence called
   verified; that every area drawn from the example file
