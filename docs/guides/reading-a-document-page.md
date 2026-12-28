@@ -124,10 +124,16 @@ revision, the passage's address, its identity where it has one, and the
 headings above it. A message carrying the identity stays in the passage's
 thread wherever the passage moves; one sent before the passage had an
 identity is found by its address, and says it may now point elsewhere. She gets it in her
-conversation, as from `yoyo chat`, and it decides nothing. Until her turn
-ends the thread says her answer is still to come, and reads itself again
-every 15 seconds while open. A refusal, such as from the shared token, is
-said under the box and nothing is sent.
+conversation, as from `yoyo chat`, and it decides nothing. From the moment
+you press Send, a turning ring under the thread, with words beside it, says
+your message is on its way and then that she is answering. She may answer in
+several parts, reading the repository or the tracker between them; each part
+appears in the thread as it arrives, in order, and the thread reads itself
+again every 4 seconds while open. The ring goes only when her whole answer has
+ended, which is when her conversation is no longer held for your message. A
+message that has not reached her conversation after 15 minutes stops the
+waiting, and the thread says so. A refusal, such as from the shared token, is
+said under the box, the ring goes, and nothing is sent.
 
 You can also ask about words you highlight in the formatted text. With words
 highlighted, a small **Ask about this** button appears in the text straight
