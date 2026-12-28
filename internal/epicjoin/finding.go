@@ -20,7 +20,8 @@ import (
 // finding's text and the report it was admitted from. Where it does not join,
 // the harness asks the operator itself, once, offering the add built from the
 // identifiers, which is yes, and the remove, which is no and keeps it out; nothing
-// waits on his answer, and the finding is judged no more.
+// waits on his answer, and the finding is judged no more, unless
+// it was turned away for the limit alone and there is room again.
 // docs/designs/epic-mode-design.md, section 5, "A finding admitted while epic
 // mode is on", states the rule.
 
