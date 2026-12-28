@@ -17,6 +17,13 @@ package slack
 // waiting: a message is carried straight to the conversation only when nothing
 // is queued and the sink's own turn is free, and both are decided together.
 //
+// While the state is being moved to the new home (runstate/moving.go), every
+// message is queued, whether or not the conversation is free, and nothing is
+// delivered from the queue until the move has ended: its thread is told so, and
+// the answer comes after the move. The queue is the one that already keeps a
+// message until its conversation can take it, so the move needs no record of
+// its own for these messages.
+//
 // Nothing is dropped without a word. A message the conversation keeps refusing
 // for some reason other than being busy is tried maxDeliveryFailures times and
 // then taken off the queue with the reason said once in its thread. Being busy
@@ -50,11 +57,15 @@ const (
 const (
 	// conversationQueued is said the moment a message is queued. ahead is how
 	// many were queued before it, which is said only where there are any.
-	conversationQueued = "The Lead Product Manager is in the middle of another turn — this app answering something else, a `yoyo chat` answering at a terminal, or the harness delivering something to it — so your message is queued rather than sent now. It is passed on as soon as that turn ends, and the answer comes here; it stays queued if this app restarts in the meantime."
-	queuedAhead        = " %d queued message(s) ahead of it go first."
+	conversationMovingQueued = "The harness's state is being moved to the new home, so nothing new starts until the move ends. Your message is queued rather than sent now; it is passed to the Lead Product Manager once the move is done, the answer comes here, and it stays queued if this app restarts in the meantime."
+	conversationQueued       = "The Lead Product Manager is in the middle of another turn — this app answering something else, a `yoyo chat` answering at a terminal, or the harness delivering something to it — so your message is queued rather than sent now. It is passed on as soon as that turn ends, and the answer comes here; it stays queued if this app restarts in the meantime."
+	queuedAhead              = " %d queued message(s) ahead of it go first."
 	// conversationDelivered is said once a queued message has reached the
 	// conversation, just before the answer it got.
 	conversationDelivered = "The turn ahead of your queued message has ended, and the message has now been passed to the Lead Product Manager, %s after you sent it. The answer follows."
+	// conversationMovedDelivered is said in its place for a message that was
+	// queued because the state was being moved to the new home.
+	conversationMovedDelivered = "The move to the new home has ended, and your queued message has now been passed to the Lead Product Manager, %s after you sent it. The answer follows."
 	// conversationUndeliverable is said once, when a queued message is given up
 	// on, with the reason the conversation last gave.
 	conversationUndeliverable = "Your queued message could not be passed to the Lead Product Manager after %d tries, so it has been taken off the queue rather than tried again: %s. Nothing was said to the Lead Product Manager; say it again, or carry on at `yoyo chat`."
@@ -63,7 +74,17 @@ const (
 	// the reason, because it is the one case where saying it again is the only
 	// thing left to do.
 	conversationUnqueued = "The Lead Product Manager is in the middle of another turn, and your message could not be queued to follow it, so nothing was said to the Lead Product Manager: %v. Say it again once that turn ends, or carry on at `yoyo chat`."
+	// conversationMovingUnqueued is said in its place while the state is being
+	// moved to the new home. `yoyo chat` is not offered, because it refuses a
+	// message during the move too.
+	conversationMovingUnqueued = "The harness's state is being moved to the new home, and your message could not be kept until the move ends, so nothing was said to the Lead Product Manager: %v. Send it again after the move."
 )
+
+// Moving is the record of the move to the new home, which the sink reads and
+// never writes. It is satisfied by *runstate.MovingStore.
+type Moving interface {
+	Underway() (runstate.Moving, bool, error)
+}
 
 // Queued is one message waiting for the conversation, with everything needed
 // to answer it in its own thread after a restart.
@@ -84,6 +105,9 @@ type Queued struct {
 	// QueuedAt is when it was queued, which is how long it waited when it is
 	// delivered.
 	QueuedAt time.Time `json:"queued_at"`
+	// ForMove is set on a message queued because the state was being moved to
+	// the new home, which is what its thread is told ended when it is delivered.
+	ForMove bool `json:"for_move,omitempty"`
 	// Failures counts refusals other than the conversation being busy, and
 	// LastFailure is the most recent one's reason.
 	Failures    int    `json:"failures,omitempty"`
@@ -150,11 +174,13 @@ func (s *Store) SaveQueue(queue Queue) error {
 // that finds the conversation held elsewhere is queued by the call that found
 // it, at the front, because nothing queued after it can have been sent first.
 func (s *steering) send(ctx context.Context, message inboundMessage, said string) {
+	moving := s.movingUnderway()
 	s.queueMu.Lock()
 	queue, err := s.sink.store.LoadQueue()
 	// A queue that cannot be read cannot be kept in order either, so a message
-	// that finds the conversation free is still carried straight to it.
-	if (err != nil || len(queue.Waiting) == 0) && s.begin() {
+	// that finds the conversation free is still carried straight to it. While
+	// the state is being moved, nothing is carried straight to it.
+	if !moving && (err != nil || len(queue.Waiting) == 0) && s.begin() {
 		s.queueMu.Unlock()
 		if err != nil {
 			s.sink.log("the queue of messages waiting for the Lead Product Manager could not be read, so %s's message is carried straight to the conversation: %v", message.user, err)
@@ -163,18 +189,44 @@ func (s *steering) send(ctx context.Context, message inboundMessage, said string
 		return
 	}
 	if err == nil {
-		queue.Waiting = append(queue.Waiting, queuedFrom(message, said, s.sink.clock()))
+		kept := queuedFrom(message, said, s.sink.clock())
+		kept.ForMove = moving
+		queue.Waiting = append(queue.Waiting, kept)
 		err = s.sink.store.SaveQueue(queue)
 	}
 	ahead := len(queue.Waiting) - 1
 	s.queueMu.Unlock()
 	if err != nil {
-		s.answerOnce(ctx, message, fmt.Sprintf(conversationUnqueued, err), "why it could not be queued")
+		unqueued := conversationUnqueued
+		if moving {
+			unqueued = conversationMovingUnqueued
+		}
+		s.answerOnce(ctx, message, fmt.Sprintf(unqueued, err), "why it could not be queued")
 		s.markIn(ctx, s.sink.conversationOf(message), message.ts, notify.ReceiptRefused)
 		return
 	}
 	s.markIn(ctx, s.sink.conversationOf(message), message.ts, notify.ReceiptUnderConsideration)
+	if moving {
+		s.answerOnce(ctx, message, conversationMovingQueued, "the message being queued for the move")
+		return
+	}
 	s.toldQueued(ctx, message, ahead)
+}
+
+// movingUnderway reports whether the state is being moved to the new home. A
+// record that cannot be read is read as a move under way, so a message is kept
+// rather than carried into work the record was there to hold back; the log
+// says why.
+func (s *steering) movingUnderway() bool {
+	if s.moving == nil {
+		return false
+	}
+	_, underway, err := s.moving.Underway()
+	if err != nil {
+		s.sink.log("whether the state is being moved to the new home could not be read, so messages to the Lead Product Manager stay queued: %v", err)
+		return true
+	}
+	return underway
 }
 
 // requeue puts back at the front of the queue a message that was carried
@@ -242,7 +294,7 @@ func (s *steering) drain(ctx context.Context) {
 // deliverNext offers the oldest queued message to the conversation, and reports
 // whether it left the queue so the next one may be tried at once.
 func (s *steering) deliverNext(ctx context.Context) bool {
-	if s.conversation == nil || !s.begin() {
+	if s.conversation == nil || s.movingUnderway() || !s.begin() {
 		return false
 	}
 	s.queueMu.Lock()
@@ -294,7 +346,11 @@ func (s *steering) deliverNext(ctx context.Context) bool {
 		// as having been passed on.
 		if !came.answer.Harness {
 			waited := s.sink.clock().Sub(next.QueuedAt).Round(time.Second)
-			s.answerOnce(ctx, message, fmt.Sprintf(conversationDelivered, waited), "its queued message being delivered")
+			delivered := conversationDelivered
+			if next.ForMove {
+				delivered = conversationMovedDelivered
+			}
+			s.answerOnce(ctx, message, fmt.Sprintf(delivered, waited), "its queued message being delivered")
 		}
 		s.came(ctx, message, bounded, came)
 		return true

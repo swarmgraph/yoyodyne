@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -170,7 +171,8 @@ func TestTheEarlierMachineFileIsReadUntilTheMigrationMovesIt(t *testing.T) {
 }
 
 // `yoyo home migrate` refuses, before touching anything, while the
-// supervisor's move is under way, naming it. A move home-move.json shows was
+// supervisor's move is under way, naming it, or while the record of one cannot
+// be read; a record in the phase ended refuses nothing. A move home-move.json shows was
 // interrupted stops every other command in both homes, and the migration
 // finishes it from the record, in the homes it began with.
 func TestHomeMigrateRefusesDuringTheSupervisorsMoveAndFinishesAnInterruptedOne(t *testing.T) {
@@ -190,8 +192,17 @@ func TestHomeMigrateRefusesDuringTheSupervisorsMoveAndFinishesAnInterruptedOne(t
 	machineHome := filepath.Join(user, home.DirectoryName)
 
 	moving := filepath.Join(earlier, home.MovingFileName)
-	if err := os.WriteFile(moving, []byte("{}\n"), 0o600); err != nil {
+	store, err := runstate.NewMovingStore(earlier)
+	if err != nil {
 		t.Fatal(err)
+	}
+	supervisor := runstate.MovingSupervisor{ProductID: "yoyodyne", Process: 4242}
+	if _, wrote, err := store.Write(context.Background(), runstate.MovingAbsentOrEnded(), func(current runstate.Moving, _ bool) runstate.Moving {
+		current.Phase, current.CreatedBy = runstate.MovingDraining, supervisor
+		current.CreatedAt, current.DrainLimit = time.Date(2026, 12, 25, 18, 0, 0, 0, time.UTC), 2*time.Hour
+		return current
+	}); err != nil || !wrote {
+		t.Fatalf("begin the supervisor's move: %v, %v", wrote, err)
 	}
 	if _, stderr, code := runCLI(t, "home", "migrate", "--config", configPath); code == 0 || !strings.Contains(stderr, "moved nothing") || !strings.Contains(stderr, moving) {
 		t.Fatalf("migrate during the supervisor's move: code = %d, stderr = %q; want it refused naming %s", code, stderr, moving)
@@ -199,8 +210,25 @@ func TestHomeMigrateRefusesDuringTheSupervisorsMoveAndFinishesAnInterruptedOne(t
 	if _, err := os.Stat(machineHome); !os.IsNotExist(err) || !home.EarlierLayout(earlier) {
 		t.Fatalf("the refused migration moved something (machine home: %v)", err)
 	}
-	if err := os.Remove(moving); err != nil {
+	draining, err := os.ReadFile(moving)
+	if err != nil {
 		t.Fatal(err)
+	}
+	if err := os.WriteFile(moving, []byte("{}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, stderr, code := runCLI(t, "home", "migrate", "--config", configPath); code == 0 || !strings.Contains(stderr, "moved nothing") || !strings.Contains(stderr, "could not be read") {
+		t.Fatalf("migrate with an unreadable moving.json: code = %d, stderr = %q; want it refused with the reason", code, stderr)
+	}
+	if err := os.WriteFile(moving, draining, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// The attempt gives up. Its record is kept, and from here on refuses nothing.
+	if _, wrote, err := store.Write(context.Background(), runstate.MovingStillCarriedBy(supervisor), func(current runstate.Moving, _ bool) runstate.Moving {
+		current.Phase = runstate.MovingEnded
+		return current
+	}); err != nil || !wrote {
+		t.Fatalf("end the supervisor's move: %v, %v", wrote, err)
 	}
 
 	steps := home.CarryOutOptions{MigrateOptions: home.MigrateOptions{From: earlier, To: machineHome}}
@@ -215,6 +243,9 @@ func TestHomeMigrateRefusesDuringTheSupervisorsMoveAndFinishesAnInterruptedOne(t
 	stdout, stderr, code := runCLI(t, "home", "migrate", "--config", configPath)
 	if code != 0 || !strings.Contains(stderr, "finishing the move") {
 		t.Fatalf("migrate of an interrupted move code = %d, stdout = %q, stderr = %q", code, stdout, stderr)
+	}
+	if strings.Contains(stdout, "moving.") {
+		t.Fatalf("migrate said the record of the supervisor's move or its lock is the operator's: %q", stdout)
 	}
 	if _, found, err := home.ReadMoveRecord(machineHome); found || err != nil {
 		t.Fatalf("home-move.json after the move was finished: found %v, %v", found, err)

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
+	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
 // Name is what the supervisor calls the watch among its residents.
@@ -48,8 +49,14 @@ type Watch struct {
 	// Kept keeps the last landing finished with. Nil keeps it in memory only,
 	// so a restart starts from where the target branch stands.
 	Kept Landings
-	Log  func(format string, args ...any)
+	// Moving, where wired, is read before each look: while the state is being
+	// moved to the new home, or whether it is cannot be read, no round starts
+	// and the last landing seen stays where it was, so the first look after the
+	// move takes every landing made during it.
+	Moving runstate.MovingReader
+	Log    func(format string, args ...any)
 
+	held     runstate.MovingHold
 	mu       sync.Mutex
 	seen     string
 	started  bool
@@ -74,6 +81,9 @@ func (w *Watch) Look(ctx context.Context, now time.Time) {
 		return
 	}
 	w.looked = now
+	if w.held.Holds(w.Moving, "a round of checks was", w.log) {
+		return
+	}
 	head, err := w.Git.Head(ctx)
 	if err != nil {
 		w.log("could not read where the target branch stands: %v", err)

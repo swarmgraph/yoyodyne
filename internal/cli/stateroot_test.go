@@ -236,7 +236,7 @@ func TestNothingOpensTheStateRootUnguarded(t *testing.T) {
 
 	allowed := map[string]bool{
 		"internal/cli/run.go":          true, // productStateRoot, the guarded path
-		"internal/cli/cli.go":          true, // config show: reports, records nothing
+		"internal/cli/cli.go":          true, // config show, and the record of the move read before a command that writes: report, record nothing
 		"internal/doctor/doctor.go":    true, // doctor: reports, reads the marker only
 		"internal/cli/stateroot.go":    true, // state-root rebind: replaces only a marker whose root is gone
 		"internal/cli/project.go":      true, // project list and rename: act on the home, in no one repository

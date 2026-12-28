@@ -263,7 +263,9 @@ look after it starts. Each round that finishes writes down the commit it was
 made at in the record of document checks, so a supervisor that restarts, as it
 does when it moves onto a new build, asks about contradictions for every
 landing since. A supervisor starting with nothing written down starts from
-where the target branch stands. Every document behind the code is checked
+where the target branch stands. No round is made while the state is being moved
+to the new home; the first one after the move takes everything that landed
+meanwhile. Every document behind the code is checked
 whether or not epic mode is on, inside the open epics or outside them, and so
 is the question about contradictions below. Only where the record of the named
 epics cannot be read is no document checked. A document a round did not check
@@ -490,7 +492,9 @@ One pass makes at most 40 calls for checks and takes at most 20 writing
 turns, each bound counted on its own: a check is one call on the lightest
 model and costs little, while a writing turn runs on the standard model and
 costs more. A document checked section by section makes one call for each
-part. What a bound leaves waits for the next pass. It runs once a day whether or
+part. What a bound leaves waits for the next pass. No pass starts while the
+state is being moved to the new home; the day's pass starts once the move has
+ended. It runs once a day whether or
 not epic mode is on, and checks every document due, inside the open epics or
 outside them. While epic mode is on it starts a writing turn only for a
 document inside an open epic, by the same test a document written then is held

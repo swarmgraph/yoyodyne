@@ -111,6 +111,30 @@ problem for how long it has stood: it lasts as long as the work it names, and
 that work is where a problem shows. The JSON reading carries the same items as
 `scheduling_waits` and the problems among them as `scheduling_wait_problems`.
 
+While the harness's state is being moved to the new home, every pull starts
+nothing: no run, re-run, recurring pass, merge queue pass or delivery, and no
+role is woken. The pull records why its free slots are empty as a rule keeping
+work out, in the words "the state is being moved to the new home", and the
+harness moves it: the slots are filled at the first pull after the move ends.
+Every product whose state is in the same home holds back the same way. The
+banner above the four lines on `yoyo status`, the dashboard and Slack says the
+move is under way, naming the supervisor that began it and when, and
+everything under it goes on saying what the state holds. Meanwhile the
+dashboard refuses every act taken from the page, and the command line every
+command that would write state, such as `yoyo pause` or `yoyo triage`, each with
+a message saying the state is being moved and to try again after.
+
+None of this is reported as a fault. However long the move takes, it is not a
+stall, and once it ends the wait for ready work is counted from its end. A
+recurring pass that fell due while it stood is recorded in `yoyo sweeps` as
+missed because of the move, with no report filed. The supervisor's own schedules
+start nothing either: its maintenance pass leaves out `yoyo reconcile`, the live
+sandbox checks and the release cut, and its forge check, checks on main, document
+checks and daily document upkeep pass wait, each saying why rather than recording
+a failure. What was due is done once the move has ended. `yoyo work
+--watch` is the one command among these that still starts: its pulls start
+nothing until the move has ended.
+
 ## When nothing happened at all
 
 Under the four lines, `yoyo status` reads back every stretch in which this

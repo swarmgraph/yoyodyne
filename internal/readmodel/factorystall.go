@@ -121,11 +121,13 @@ func PassSucceeded(pass runstate.Sweep) bool {
 // passes are failing from one whose recurring tasks are simply switched off
 // over an empty queue: the second is a rest, and a report every few hours about
 // it is one nobody would keep reading. Where nothing has ever succeeded, the
-// first attempt is what the stall is measured from. The operator's pause is
-// never a stall: it is a stop somebody placed on purpose, and nothing fires
-// under it.
-func FactoryStallOf(runs []runstate.State, passes []runstate.Sweep, paused bool, limit time.Duration, now time.Time) (FactoryStall, bool) {
-	if paused {
+// first attempt is what the stall is measured from. A stop placed on purpose —
+// the operator's pause, or the move of the state to the new home — is never a
+// stall, and nothing fires under it: held says one stands, and a pass recorded
+// as missed for one is no failed attempt and starts the count again from when
+// the harness could fire once more.
+func FactoryStallOf(runs []runstate.State, passes []runstate.Sweep, held bool, limit time.Duration, now time.Time) (FactoryStall, bool) {
+	if held {
 		return FactoryStall{}, false
 	}
 	if limit <= 0 {
@@ -146,6 +148,11 @@ func FactoryStallOf(runs []runstate.State, passes []runstate.Sweep, paused bool,
 	if stall.LastPass.After(stall.Since) {
 		stall.Since = stall.LastPass
 	}
+	for _, pass := range passes {
+		if heldMiss(pass) && pass.EndedAt.After(stall.Since) {
+			stall.Since = pass.EndedAt
+		}
+	}
 	byTask := map[string]*PassFailure{}
 	var earliest time.Time
 	for _, pass := range passes {
@@ -154,7 +161,7 @@ func FactoryStallOf(runs []runstate.State, passes []runstate.Sweep, paused bool,
 		// pass or a build cache trim, takes no turn whatever it came to, so it
 		// says nothing about whether the factory is working; its failures are
 		// raised as their own finding (runstate.PassFailuresOf).
-		if PassSucceeded(pass) || pass.IsSkip() || pass.HarnessPass() || pass.StartedAt.Before(stall.Since) {
+		if PassSucceeded(pass) || pass.IsSkip() || heldMiss(pass) || pass.HarnessPass() || pass.StartedAt.Before(stall.Since) {
 			continue
 		}
 		if earliest.IsZero() || pass.StartedAt.Before(earliest) {
@@ -186,6 +193,9 @@ func FactoryStallOf(runs []runstate.State, passes []runstate.Sweep, paused bool,
 	return stall, true
 }
 
+// heldMiss is a pass missed because of a stop placed on purpose.
+func heldMiss(pass runstate.Sweep) bool { return pass.Missed != nil && pass.Missed.Held }
+
 // passProblem is what an unsuccessful pass's record says stopped it, in the
 // record's own words where it has any.
 func passProblem(pass runstate.Sweep) string {
@@ -203,8 +213,8 @@ func passProblem(pass runstate.Sweep) string {
 	return "the pass recorded no turn and no reason"
 }
 
-// ReadFactoryStall reads the run records, the sweep log, and the operator's
-// pause, and derives the stall from them. A reading missing either record says
+// ReadFactoryStall reads the run records, the sweep log, the operator's pause,
+// and the move to the new home, and derives the stall from them. A reading missing either record says
 // nothing rather than deciding over what it could not read; one that could not
 // read them says so.
 func ReadFactoryStall(sources Sources) (*FactoryStall, string) {
@@ -219,13 +229,18 @@ func ReadFactoryStall(sources Sources) (*FactoryStall, string) {
 	if err != nil && len(passes) == 0 {
 		return nil, fmt.Sprintf("the recurring passes could not be read to say whether the factory has stalled: %v", err)
 	}
-	paused := false
+	stopped := false
 	if sources.OperatorHolds != nil {
 		if _, held, err := sources.OperatorHolds.Held(); err == nil {
-			paused = held
+			stopped = held
 		}
 	}
-	stall, stalled := FactoryStallOf(runs, passes, paused, sources.FactoryStallAfter, sources.now())
+	if sources.Moving != nil {
+		if _, underway, err := sources.Moving.Underway(); err == nil {
+			stopped = stopped || underway
+		}
+	}
+	stall, stalled := FactoryStallOf(runs, passes, stopped, sources.FactoryStallAfter, sources.now())
 	if !stalled {
 		return nil, ""
 	}

@@ -70,8 +70,13 @@ func (p *product) documentUpkeep(log func(format string, args ...any)) (*docchec
 	if err != nil {
 		return nil, false
 	}
+	moving, err := runstate.NewMovingStore(p.stateRoot)
+	if err != nil {
+		return nil, false
+	}
 	return &doccheck.PassWatch{
 		Record: record,
+		Moving: moving,
 		Pass:   func() (doccheck.UpkeepPass, error) { return documentUpkeepPass(configPath) },
 		Log:    log,
 	}, true
@@ -117,7 +122,7 @@ func documentUpkeepPass(configPath string) (doccheck.UpkeepPass, error) {
 		Budget:    upkeepBudget(parts.spend, cfg.Documents),
 		MayStart:  documentCheckMayStart(parts),
 		Scope:     documentCheckScope(parts),
-		Headers:   headerLander{pipeline: pipelineFrom(parts), runs: parts.store, decider: documentDecider(parts)},
+		Headers:   headerLander{pipeline: pipelineFrom(parts), runs: parts.store, decider: documentDecider(parts), moving: movingFrom(parts.moving)},
 		ReportRefused: func(refused doccheck.RefusedWrite) error {
 			if parts.reports == nil {
 				return errors.New("no record of reports is open")
@@ -562,9 +567,21 @@ type headerLander struct {
 	// decider retires an earlier week's stopped landing through the same steps
 	// as the development manager's retirement.
 	decider orchestrator.DocumentDecider
+	// moving is read before the landing's run is started or continued, because
+	// a pass already going as the move to the new home begins may reach this
+	// step after it has. The landing then waits, as it does for a free document
+	// landing, and the next pass of the week tries again.
+	moving movingRecords
 }
 
 func (l headerLander) LandDocumentHeaders(ctx context.Context, landing runstate.HeaderLanding) (runstate.State, bool, error) {
+	if l.moving != nil {
+		if _, underway, err := l.moving.Underway(); err != nil {
+			return runstate.State{}, false, fmt.Errorf("the weekly header landing was not started: %w", err)
+		} else if underway {
+			return runstate.State{}, false, nil
+		}
+	}
 	return l.pipeline.LandDocumentHeaders(ctx, landing)
 }
 

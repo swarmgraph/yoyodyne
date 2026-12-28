@@ -121,6 +121,9 @@ func (p *Pass) checkSandbox(ctx context.Context, newest *runstate.SandboxReading
 		step.Outcome, step.Detail = runstate.StepSkipped, "no provider is wired, so the live checks of its sandbox are not taken"
 		return step
 	}
+	if held, step := p.heldForMove(StepSandboxChecks, "the live checks of the provider's sandbox were not taken"); held {
+		return step
+	}
 	if unread != nil {
 		step.Outcome, step.Detail = runstate.StepFailed, fmt.Sprintf("the earlier sandbox checks could not be read, so whether they are due cannot be told and none was taken: %v", unread)
 		return step

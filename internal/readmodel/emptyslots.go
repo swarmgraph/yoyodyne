@@ -228,7 +228,12 @@ func ReadyWaitingSince(sessions []runstate.WatchTransition, pulled time.Time) ti
 			latest = transition.EmptySlots
 		}
 	}
-	if latest != nil && !latest.Cleared {
+	// An account kept by the move to the new home leaves nothing waiting: the
+	// wait begins at the first pull after the move that leaves a slot empty.
+	if latest != nil && latest.ForTheMove() && latest.At.After(started) {
+		started = latest.At
+	}
+	if latest != nil && !latest.Cleared && !latest.ForTheMove() {
 		return emptySince(sessions, newest, *latest)
 	}
 	if pulled.After(started) {
@@ -239,8 +244,9 @@ func ReadyWaitingSince(sessions []runstate.WatchTransition, pulled time.Time) ti
 
 // emptySince is when the session's current stretch of leaving a slot empty
 // beside ready work began: its first account that left one empty after the
-// last that left none. Reasons that change within the stretch do not restart
-// it, because ready work has been waiting throughout. It is the account's own
+// last that left none, or that left them for the move to the new home. Other
+// reasons that change within the stretch do not restart it, because ready work
+// has been waiting throughout. It is the account's own
 // Since where the log holds nothing earlier.
 func emptySince(sessions []runstate.WatchTransition, session string, account runstate.EmptySlots) time.Time {
 	ordered := make([]runstate.EmptySlots, 0)
@@ -253,7 +259,7 @@ func emptySince(sessions []runstate.WatchTransition, session string, account run
 	var since time.Time
 	for _, recorded := range ordered {
 		switch {
-		case recorded.Cleared:
+		case recorded.Cleared || recorded.ForTheMove():
 			since = time.Time{}
 		case since.IsZero():
 			since = recorded.Since

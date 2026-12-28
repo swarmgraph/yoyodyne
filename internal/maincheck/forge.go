@@ -73,6 +73,9 @@ func (c *Check) lookForge(ctx context.Context, now time.Time) {
 	if !c.forgeNextDue.IsZero() && now.Before(c.forgeNextDue) {
 		return
 	}
+	if c.held.Holds(c.Moving, "a reading of the forge's checks on main was", c.log) {
+		return
+	}
 	c.forgeNextDue = now.Add(forgeLookEvery)
 	if c.Forge == nil || c.Git == nil || c.Runs == nil {
 		c.log("the checks on main from the forge have no forge, Git or record wired, so nothing is read")

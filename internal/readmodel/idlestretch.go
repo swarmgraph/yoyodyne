@@ -53,7 +53,7 @@ func idleAccount(account runstate.EmptySlots) bool {
 	if account.Cleared {
 		return account.Ended == runstate.EmptySlotsNoReadyWork
 	}
-	return account.Cause != ownership.EmptySlotStillCounted
+	return account.Cause != ownership.EmptySlotStillCounted && !account.ForTheMove()
 }
 
 // CurrentIdleStretch is the stretch of idleness the watch log says stands now,
