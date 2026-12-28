@@ -21,7 +21,7 @@ changed:
 Part of: overview > dashboard
 
 This guide is for an owner reading one document on the dashboard, at `/documents/<id>`. It answers what the page shows above the text, how it links to the document's parent, how the formatted and raw views differ and which links lead where, how passages are selected and marked Agreed, how you ask the Lead Product
-Manager about a passage or about words you highlight in it, and submit an edit to it, what the panels beside a selected passage show: what an edit would affect, what became of its edits, its delivery, and how it is checked; and what the list of what waits on you shows and where each entry leads. Starting the dashboard and its token are in [running the dashboard](running-the-dashboard.md), and the Design Documents page that links here is in [the dashboard's backlog, delivery and Design Documents pages](dashboard-backlog-delivery-and-document-pages.md#the-design-documents-page).
+Manager about a passage or about words you highlight in it, and submit an edit to it, what the panels beside a selected passage show: what an edit would affect, what became of its edits, its delivery, and how it is checked; and what the list of what waits on you shows and where each entry leads; and how the page keeps itself up to date while it is open. Starting the dashboard and its token are in [running the dashboard](running-the-dashboard.md), and the Design Documents page that links here is in [the dashboard's backlog, delivery and Design Documents pages](dashboard-backlog-delivery-and-document-pages.md#the-design-documents-page).
 
 ## The page for one document
 
@@ -255,5 +255,61 @@ Then each entry says where it comes from:
   item's title, status, priority and description under the entry, read from
   `/api/items/<id>` as the main page's card on an item is.
 
-The list is read when the page opens, each time it is opened, and after each
-act taken from it.
+The list is read when the page opens, each time it is opened, after each
+act taken from it, and again by itself every 10 seconds, as [the next
+section](#the-page-keeps-itself-up-to-date) says.
+
+## The page keeps itself up to date
+
+The thread reads as a text message exchange. Your messages sit on the right,
+tinted, with a rule down their right edge; the Lead Product Manager's sit on
+the left, untinted, with a rule down their left edge. Each opens with who said
+it, such as "You asked" or "The Lead Product Manager replied", so sent and
+received differ by side, by rule and in words, and stay apart where colour is
+turned off or forced.
+
+Once a document is shown, the page reads again by itself, with no reload, while
+its tab is in view; nothing is read while the tab is hidden. Every 10 seconds
+it reads what waits on you, so the count on **What waits on you** and the
+list, when it is open, are current. Only the entries that changed are drawn
+again, so a work item you opened stays open, and an entry you are writing a
+reason or a question in is left alone until you send it. In the same 10
+seconds it reads the thread beside a passage while that is open, or every 4
+seconds while an answer is awaited. The thread is drawn again only when it
+holds something new, so a place you scrolled back to in it stays put until a
+message comes.
+
+Every 30 seconds it reads the document again from the target branch. Where the
+text is the one shown, the page takes the new reading's marks onto the
+passages where they stand, Agreed, a passage's identity and "Reworded in
+revision", and its stage and check above the text, and moves nothing. Where
+the text has changed, the page leaves the text you are reading as it is and
+says so in a notice: that the document has changed on the main branch since
+the page read it, the revision and commit the target branch now holds, and
+that what you are reading has not moved. The notice lies over the foot of the
+text, or, with a panel open on a window below 900 pixels wide, at the top of
+the window, and never over the message box as the notice appears. **Show the
+new text** draws the new text, closes what was open beside the old one, and
+puts you back on the passage you had selected, by its identity where it has
+one and otherwise by its place; a draft edit stays in this browser and is
+offered against the new text, as above. **Keep reading this text** puts the
+notice away until the text changes again; reloading the page shows the newest
+text.
+
+A reading that fails takes nothing off the page, and the page asks again by
+itself:
+
+- where what waits on you could not be read, the button keeps the last count
+  and adds "when last read; the latest reading failed", and an open list stays
+  and says why it failed;
+- where the thread could not be read, its messages stay and the line above
+  them says so;
+- where the document could not be read, a notice says that a change to its
+  text would not show yet, until a reading succeeds.
+
+Where there is no earlier reading to keep, the list or the thread says only
+that it could not be read. Where the dashboard refuses the page's token, as
+after it is started again with a new one, a notice says that the page has
+stopped updating itself. **Enter the new token** takes the new one and brings
+you back to the passage you last read; a new token entered in another tab of
+the same browser is picked up without asking.

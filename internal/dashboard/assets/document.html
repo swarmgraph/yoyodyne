@@ -78,6 +78,10 @@
         <div id="document-formatted" class="document-formatted" hidden></div>
         <pre id="document-text" class="document-source"></pre>
       </article>
+      <div id="document-notices" class="reading-notices">
+        <p id="document-moved" class="reading-notice" role="status" hidden><span id="document-moved-words"></span> <button type="button" id="document-take-new">Show the new text</button> <button type="button" id="document-keep-reading">Keep reading this text</button></p>
+        <p id="document-behind" class="reading-notice" role="status" hidden><span id="document-behind-words"></span> <button type="button" id="document-new-token" hidden>Enter the new token</button></p>
+      </div>
       <aside id="side" class="reader-side" aria-labelledby="side-heading" hidden>
         <div class="side-head">
           <h2 id="side-heading"></h2>
@@ -108,6 +112,7 @@
             <button type="submit">Send</button>
             <p id="thread-kept" class="note" role="status"></p>
           </form>
+          <p class="note thread-live">This thread updates by itself while it is open: her replies appear above as they are recorded, with no need to reload.</p>
         </section>
         <section id="graph" class="example-area" data-example="graph" hidden>
           <h3 class="example-heading">Example, not from your records</h3>
