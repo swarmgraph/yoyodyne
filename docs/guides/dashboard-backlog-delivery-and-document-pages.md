@@ -2,21 +2,34 @@
 id: dashboard-backlog-delivery-and-document-pages
 kind: guide
 title: The dashboard's backlog, delivery and Design Documents pages
+covers:
+    - internal/dashboard/assets/backlog.js
+    - internal/dashboard/assets/backlog-count.js
+    - internal/dashboard/assets/delivery.js
+    - internal/dashboard/assets/delivery-figures.js
+    - internal/dashboard/assets/documents.js
+    - internal/dashboard/assets/document.js
+    - internal/dashboard/chartlib.go
+    - internal/readmodel/designdocuments.go
+    - internal/readmodel/documenttree.go
+    - internal/readmodel/backlogitems.go
+    - internal/readmodel/delivery.go
+checked_at: 7dac102dda8c5629249c64320926f1e85f5d78d4
 built: built
 parent: running-the-dashboard
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-27T11:31:59.074985Z
-    reason: 'The running-the-dashboard guide has about 230 bytes left under its size limit, and the owner document page work (epic yoyodyne-k6p43) has to add to its Design Documents page section. This child guide takes the guide''s backlog page, delivery page and Design Documents page sections word for word, with their headings raised one level, so that work has room. One correction: the markdown-it paragraph said the chart library was described below, but it is described above, on the backlog page, so it now says that. It covers no code for now; the parent''s next revision drops the moved sections, links down to this guide, and moves the page assets and document readers it covers to it.'
+    at: 2026-12-27T23:29:45.990964Z
+    reason: 'yoyodyne-kdknb: this guide took the running-the-dashboard guide''s backlog, delivery and Design Documents page sections, and its creation said the page assets and document readers it describes would move to it. This revision names those eleven files as the code it covers, all inside what its parent covers; the delivery page section is resent unchanged to carry it. The parent''s next revision takes them off its own list.'
 approved:
     policy: approvals.designs
-    revision: 0
+    revision: 1
     by: harness
-    at: 2026-12-27T11:31:59.074985Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7328, for document-7328.1 under the automatic approval policy
+    at: 2026-12-27T23:29:45.990964Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7410, for document-7410.1 under the automatic approval policy
 ---
 Part of: overview > dashboard > running-the-dashboard
 
