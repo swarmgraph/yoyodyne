@@ -22,9 +22,11 @@ type UsageWindowReading struct {
 	// replaces an older one by.
 	Provider domain.Backend `json:"provider"`
 	Account  string         `json:"account"`
-	// Window is the provider's own name for the window, carried as it said it:
+	// Window is Claude Code's own name for the window, carried as it said it:
 	// "five_hour", "seven_day", or a window of one model's own such as
-	// "seven_day_opus". See SevenDayModel for how the last is read.
+	// "seven_day_opus". See SevenDayModel for how the last is read. Codex names
+	// its windows only by their length, and its adapter gives those of the same
+	// length the same names.
 	Window string `json:"window"`
 	// Utilization is the fraction of the window used, 0 to 1, as the provider
 	// reported it. It is a pointer because a window the provider named without
@@ -46,7 +48,8 @@ type UsageWindowReading struct {
 	// by then) and its provider session.
 	Model   string `json:"model,omitempty"`
 	Session string `json:"session,omitempty"`
-	// At is when the reading arrived.
+	// At is when the reading arrived or, where the provider's own record of it
+	// carries a time, that time.
 	At time.Time `json:"at"`
 }
 
@@ -56,7 +59,7 @@ func (r UsageWindowReading) Key() string {
 	return strings.Join([]string{string(r.Provider), strings.TrimSpace(r.Account), strings.TrimSpace(r.Window)}, "\x00")
 }
 
-// Usage window names the harness reads, in the provider's own spelling.
+// Usage window names the harness reads, in Claude Code's own spelling.
 const (
 	UsageWindowFiveHour = "five_hour"
 	UsageWindowSevenDay = "seven_day"

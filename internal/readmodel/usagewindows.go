@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/backend"
+	"github.com/mason-bryant/yoyodyne/internal/domain"
 )
 
 // UsageWindowRecord is the durable record of the provider's latest reading of
@@ -35,7 +36,30 @@ const DefaultUsageWindowDegradedPercent = 90
 // is said under.
 const unnamedAccount = "an account no invocation named"
 
-// UsageWindows is every account's reading, in account order.
+// UsageAccount is one account under one provider. The two are named together
+// because one alias can be signed in to both Claude Code and Codex, whose
+// limits have nothing to do with each other.
+type UsageAccount struct {
+	Provider domain.Backend
+	Account  string
+}
+
+// said is the account as every surface names it: the alias alone on Claude
+// Code, which is the default provider, and with the provider beside it on any
+// other.
+func (a UsageAccount) said() string {
+	switch a.Provider {
+	case domain.BackendClaudeCode:
+		return a.Account
+	case domain.BackendCodex:
+		return a.Account + " on Codex"
+	default:
+		return a.Account + " on " + string(a.Provider)
+	}
+}
+
+// UsageWindows is every account's reading, in account order and then provider
+// order.
 type UsageWindows struct {
 	Accounts []AccountUsage `json:"accounts"`
 	// DegradedPercent is the threshold the degraded windows below were read
@@ -46,9 +70,11 @@ type UsageWindows struct {
 	Problem string `json:"problem,omitempty"`
 }
 
-// AccountUsage is one account's windows as the provider last reported them.
+// AccountUsage is one account's windows under one provider, as that provider
+// last reported them.
 type AccountUsage struct {
-	Account string `json:"account"`
+	Provider domain.Backend `json:"provider"`
+	Account  string         `json:"account"`
 	// SevenDay and FiveHour are the account's own windows, and Models the
 	// seven-day windows the provider keeps for one model family alone — Fable's
 	// among them where the readings carry one. Each is absent where no reading
@@ -72,8 +98,12 @@ type UsageWindowShown struct {
 	// Reset says the window's reset time has passed since it was read, so the
 	// figure is what was used before the reset rather than what is used now.
 	Reset bool `json:"reset,omitempty"`
-	// Degraded says the window is past the configured threshold and has not
-	// reset since.
+	// Stale says the window the reading was taken in is over: it has reset
+	// since, or the reading is older than the window is long. The figure is
+	// then said as stale with its age.
+	Stale bool `json:"stale,omitempty"`
+	// Degraded says the window is past the configured threshold and the reading
+	// is not stale.
 	Degraded bool `json:"degraded,omitempty"`
 }
 
@@ -81,7 +111,7 @@ type UsageWindowShown struct {
 // every one of which is said whether or not it has a reading. An account the
 // record holds that the caller did not name is said as well: a reading that
 // arrived is a fact about the account whatever the configuration says now.
-func ReadUsageWindows(record UsageWindowRecord, accounts []string, degradedPercent int, now time.Time) UsageWindows {
+func ReadUsageWindows(record UsageWindowRecord, accounts []UsageAccount, degradedPercent int, now time.Time) UsageWindows {
 	if degradedPercent <= 0 {
 		degradedPercent = DefaultUsageWindowDegradedPercent
 	}
@@ -95,47 +125,76 @@ func ReadUsageWindows(record UsageWindowRecord, accounts []string, degradedPerce
 	if err != nil {
 		windows.Problem = err.Error()
 	}
-	byAccount := map[string][]backend.UsageWindowReading{}
+	byAccount := map[UsageAccount][]backend.UsageWindowReading{}
 	for _, reading := range readings {
-		account := reading.Account
-		if account == "" {
-			account = unnamedAccount
+		account := usageAccount(reading.Provider, reading.Account)
+		if account.Account == "" {
+			account.Account = unnamedAccount
 		}
 		byAccount[account] = append(byAccount[account], reading)
 	}
-	names := map[string]struct{}{}
-	for _, account := range accounts {
-		if account = strings.TrimSpace(account); account != "" {
+	names := map[UsageAccount]struct{}{}
+	for _, named := range accounts {
+		if account := usageAccount(named.Provider, named.Account); account.Account != "" {
 			names[account] = struct{}{}
 		}
 	}
 	for account := range byAccount {
 		names[account] = struct{}{}
 	}
-	ordered := make([]string, 0, len(names))
+	ordered := make([]UsageAccount, 0, len(names))
 	for account := range names {
 		ordered = append(ordered, account)
 	}
-	sort.Strings(ordered)
+	sort.Slice(ordered, func(i, j int) bool {
+		if ordered[i].Account != ordered[j].Account {
+			return ordered[i].Account < ordered[j].Account
+		}
+		return ordered[i].Provider < ordered[j].Provider
+	})
 	for _, account := range ordered {
 		windows.Accounts = append(windows.Accounts, accountUsage(account, byAccount[account], degradedPercent, windows.Problem != "", now))
 	}
 	return windows
 }
 
-func accountUsage(account string, readings []backend.UsageWindowReading, degradedPercent int, unread bool, now time.Time) AccountUsage {
-	usage := AccountUsage{Account: account}
+// usageAccount is the account a reading or a caller names. One naming no
+// provider is Claude Code's, which reported windows before any other did.
+func usageAccount(provider domain.Backend, account string) UsageAccount {
+	if provider == "" {
+		provider = domain.BackendClaudeCode
+	}
+	return UsageAccount{Provider: provider, Account: strings.TrimSpace(account)}
+}
+
+// windowLength is how long a window lasts, and zero for one whose name does not
+// say.
+func windowLength(reading backend.UsageWindowReading) time.Duration {
+	switch {
+	case reading.Window == backend.UsageWindowFiveHour:
+		return 5 * time.Hour
+	case strings.HasPrefix(reading.Window, backend.UsageWindowSevenDay):
+		return 7 * 24 * time.Hour
+	default:
+		return 0
+	}
+}
+
+func accountUsage(account UsageAccount, readings []backend.UsageWindowReading, degradedPercent int, unread bool, now time.Time) AccountUsage {
+	usage := AccountUsage{Provider: account.Provider, Account: account.Account}
 	for _, reading := range readings {
 		shown := UsageWindowShown{UsageWindowReading: reading, Age: now.Sub(reading.At)}
 		shown.Reset = reading.ResetsAt != nil && !reading.ResetsAt.After(now)
-		if percent, reported := reading.Percent(); reported && !shown.Reset {
+		length := windowLength(reading)
+		shown.Stale = shown.Reset || (length > 0 && shown.Age >= length)
+		if percent, reported := reading.Percent(); reported && !shown.Stale {
 			shown.Degraded = percent >= degradedPercent
 		}
 		switch family := reading.SevenDayModel(); {
 		case reading.Window == backend.UsageWindowSevenDay:
-			usage.SevenDay = keepLater(usage.SevenDay, shown)
+			usage.SevenDay = &shown
 		case reading.Window == backend.UsageWindowFiveHour:
-			usage.FiveHour = keepLater(usage.FiveHour, shown)
+			usage.FiveHour = &shown
 		case family != "":
 			shown.Family = family
 			usage.Models = append(usage.Models, shown)
@@ -146,25 +205,16 @@ func accountUsage(account string, readings []backend.UsageWindowReading, degrade
 	return usage
 }
 
-// keepLater keeps the later of two readings of one window. The record keeps one
-// per provider and account, so two arise only where one alias was served by two
-// providers that both report windows.
-func keepLater(held *UsageWindowShown, shown UsageWindowShown) *UsageWindowShown {
-	if held != nil && !shown.At.After(held.At) {
-		return held
-	}
-	return &shown
-}
-
 // says is the account's reading as a sentence: the week first, with each
 // model's own week beside it, then the five hours, each with when it resets,
 // and then how old the reading is.
 func (u AccountUsage) says(unread bool) string {
+	name := UsageAccount{Provider: u.Provider, Account: u.Account}.said()
 	if u.SevenDay == nil && u.FiveHour == nil && len(u.Models) == 0 {
 		if unread {
-			return u.Account + ": the readings could not be read"
+			return name + ": the readings could not be read"
 		}
-		return u.Account + ": no reading yet"
+		return name + ": no reading yet"
 	}
 	var parts []string
 	var shown []UsageWindowShown
@@ -198,7 +248,17 @@ func (u AccountUsage) says(unread bool) string {
 		parts = append(parts, "five hours "+percentSaid(*u.FiveHour)+resetSaid(*u.FiveHour))
 		shown = append(shown, *u.FiveHour)
 	}
-	return u.Account + ": " + strings.Join(parts, "; ") + "; " + readSaid(shown)
+	// A stale window has said its own age beside its figure.
+	current := shown[:0]
+	for _, window := range shown {
+		if !window.Stale {
+			current = append(current, window)
+		}
+	}
+	if len(current) > 0 {
+		parts = append(parts, readSaid(current))
+	}
+	return name + ": " + strings.Join(parts, "; ")
 }
 
 func percentSaid(shown UsageWindowShown) string {
@@ -210,13 +270,15 @@ func percentSaid(shown UsageWindowShown) string {
 }
 
 // resetSaid is when a window resets, in the machine's local zone with the zone
-// named, or that it has reset since it was read.
+// named, or, for a stale reading, that it is stale, how old it is, and why.
 func resetSaid(shown UsageWindowShown) string {
 	switch {
+	case shown.Reset:
+		return ", stale: read " + agoSaid(shown.Age) + ", before the limit reset at " + localMoment(*shown.ResetsAt)
+	case shown.Stale:
+		return ", stale: read " + agoSaid(shown.Age) + ", longer ago than the limit takes to reset"
 	case shown.ResetsAt == nil:
 		return ", no reset time reported"
-	case shown.Reset:
-		return ", reset at " + localMoment(*shown.ResetsAt) + " since it was read"
 	default:
 		return ", resets " + localMoment(*shown.ResetsAt)
 	}
@@ -247,8 +309,8 @@ func readSaid(shown []UsageWindowShown) string {
 	return "read between " + strings.TrimSuffix(agoSaid(newest), " ago") + " and " + agoSaid(oldest)
 }
 
-// Degraded is every window past the threshold that has not reset since it was
-// read, one attention entry each, for the factory problems.
+// Degraded is every window past the threshold whose reading is not stale, one
+// attention entry each, for the factory problems.
 func (w UsageWindows) Degraded() []Attention {
 	var entries []Attention
 	for _, account := range w.Accounts {
@@ -263,7 +325,7 @@ func (w UsageWindows) Degraded() []Attention {
 			if !window.Degraded {
 				continue
 			}
-			degraded := DegradedCapacity{Account: account.Account, Window: window, Threshold: w.DegradedPercent}
+			degraded := DegradedCapacity{Provider: account.Provider, Account: account.Account, Window: window, Threshold: w.DegradedPercent}
 			entries = append(entries, degradedCapacityAttention(degraded))
 		}
 	}
@@ -272,13 +334,21 @@ func (w UsageWindows) Degraded() []Attention {
 
 // DegradedCapacity is one window past the configured threshold.
 type DegradedCapacity struct {
+	Provider  domain.Backend   `json:"provider,omitempty"`
 	Account   string           `json:"account"`
 	Window    UsageWindowShown `json:"window"`
 	Threshold int              `json:"threshold_percent"`
 }
 
-// ID names the account and window.
-func (d DegradedCapacity) ID() string { return d.Account + ":" + d.Window.Window }
+// ID names the account and window, with the provider ahead of them on any but
+// Claude Code, so one alias on two providers is two entries.
+func (d DegradedCapacity) ID() string {
+	id := d.Account + ":" + d.Window.Window
+	if account := usageAccount(d.Provider, d.Account); account.Provider != domain.BackendClaudeCode {
+		id = string(account.Provider) + ":" + id
+	}
+	return id
+}
 
 // Says is the window in a sentence.
 func (d DegradedCapacity) Says() string {
@@ -290,7 +360,7 @@ func (d DegradedCapacity) Says() string {
 		name = d.Window.Window
 	}
 	return fmt.Sprintf("the %s usage limit on account %s is %s used, past the %d%% threshold%s; read %s",
-		name, d.Account, percentSaid(d.Window), d.Threshold, resetSaid(d.Window), agoSaid(d.Window.Age))
+		name, usageAccount(d.Provider, d.Account).said(), percentSaid(d.Window), d.Threshold, resetSaid(d.Window), agoSaid(d.Window.Age))
 }
 
 func degradedCapacityAttention(degraded DegradedCapacity) Attention {

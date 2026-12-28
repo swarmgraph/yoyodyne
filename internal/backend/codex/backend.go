@@ -226,6 +226,10 @@ type Backend struct {
 	// into the settings file every run's home carries; nothing in the account's
 	// own settings is read for it.
 	ModelProvider *backend.CodexModelProvider
+	// UsageWindows is where the usage limits each invocation's session record
+	// carries are recorded, under the request's account (usagelimits.go). Nil
+	// records nothing beyond the event log.
+	UsageWindows backend.UsageWindowRecorder
 }
 
 // ProviderHomeVariable is how Codex is told which provider home to read. It is
@@ -758,6 +762,7 @@ func (b Backend) Run(ctx context.Context, request backend.RunRequest) (returned 
 			return backend.RunResult{}, err
 		}
 	}
+	started := clock.Now()
 	processResult, err := b.Runner.Run(ctx, execution.Command{
 		Name: b.binary(),
 		Args: args,
@@ -827,6 +832,14 @@ func (b Backend) Run(ctx context.Context, request backend.RunRequest) (returned 
 			parseErrors = append(parseErrors, sinkErr)
 		}
 	})
+	// The session record is read once the process has ended and before the
+	// result is assembled, so the event it adds is in the log on every path the
+	// provider was reached, whichever way the turn went.
+	if limitsErr := parser.recordUsageLimits(b.UsageWindows, backend.UsageWindowReading{
+		Provider: b.provider(), Account: request.AccountAlias, Model: request.Model,
+	}, prepared, started); limitsErr != nil {
+		parseErrors = append(parseErrors, limitsErr)
+	}
 	// The result is assembled the same way on every path that ends after the
 	// process ran, so a failure found once the provider has already written its
 	// terminal -- an event that could not be recorded, an account of the wait

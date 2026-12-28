@@ -87,9 +87,19 @@ is used. Codex's own session record keeps one beside every usage count, in the
 with `used_percent`, `window_minutes` (10080 for the weekly window) and
 `resets_at` in Unix seconds, and a `secondary` window where there is one. A
 redacted sample from one of the harness's own sessions is in
-`internal/backend/codex/testdata/sessions/README.md`. Yoyo does not read it yet,
-so the weekly reading is not displayed, and no weekly reading is inferred from
-token counts.
+`internal/backend/codex/testdata/sessions/README.md`. When a Codex process ends,
+yoyo reads the last such line that turn wrote, in the
+`sessions/<year>/<month>/<day>/rollout-<time>-<session id>.jsonl` file under the
+home the turn ran in, whose `sessions` folder is the account's own. The percent
+used and the reset time go on the turn's or run's event log and into the
+product's usage record, and `yoyo status` and the dashboard
+[show them](../what-waits-on-you.md#what-is-printed-above-and-under-the-four-lines)
+beside Claude Code's. Only the account's own limits (`limit_id` `codex`) are
+read. A turn whose session record carries no reading records none, and none is
+inferred from token counts. Codex compresses older session records
+(`.jsonl.zst`), and yoyo does not read a compressed one: if a turn's record is
+already compressed when the turn ends, its event log says the limits could not
+be read.
 
 A project can declare a provider of its own in its configuration, without forking
 this repository or rebuilding the binary. **What a declaration supplies is the
