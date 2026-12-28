@@ -428,6 +428,9 @@ func (d Docketer) Build() (DocketBuild, error) {
 	if err != nil {
 		return DocketBuild{}, fmt.Errorf("read the recorded runs to build the triage docket: %w", err)
 	}
+	// One build looks at every stopped run on the docket, so all its looks are
+	// answered from one listing of the branches, made after the records are read.
+	d.Remains = readmodel.ListedOnce(d.Remains)
 	// What is already docketed is read once rather than once per candidate. The
 	// store refuses a repeated key anyway; this is what stops a build over a long
 	// history from re-reading the whole docket for every run in it.
@@ -662,9 +665,10 @@ func (d Docketer) joinWhatTheRecordCannotSay(entry *triage.Entry, state runstate
 	}
 }
 
-// look is what the repository holds of one run's change, asked now.
+// look is what the repository holds of one run's change, asked now, or as one
+// build of the docket listed the branches (Build).
 func (d Docketer) look(state runstate.State) triage.Found {
-	return readmodel.Looking(context.Background(), d.Remains, d.now)(state)
+	return readmodel.LookAt(context.Background(), d.Remains, d.now, state)
 }
 
 // listableDocket is every entry the docket might list, and how many it will

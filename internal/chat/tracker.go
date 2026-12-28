@@ -2088,6 +2088,7 @@ func (s *Session) performTrackerActions(ctx context.Context, actions []TrackerAc
 		outcomes = append(outcomes, outcome)
 	}
 	admitted := map[string]string{}
+	ctx, shared := sharingRoundHolds(ctx)
 	for i, action := range actions {
 		position := action.position
 		if position == 0 {
@@ -2147,6 +2148,7 @@ func (s *Session) performTrackerActions(ctx context.Context, actions []TrackerAc
 		if auditErr != nil && outcome.Failure == "" {
 			outcome.Failure = auditErr.Error()
 		}
+		shared.noteAct(outcome)
 		if action.Action == actionCreate && outcome.Applied && outcome.WorkItemID != "" {
 			admitted[strings.TrimSpace(action.Title)] = outcome.WorkItemID
 		}

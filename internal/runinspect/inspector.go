@@ -173,7 +173,7 @@ func (i Inspector) Inspect(ctx context.Context, runID string) Inspection {
 	}
 	inspection.Status, inspection.Phase = state.Status, state.Phase
 	inspection.Worker = i.Runs.Worker(state, now)
-	found := readmodel.Looking(ctx, i.Remains, func() time.Time { return now })(state)
+	found := readmodel.LookAt(ctx, i.Remains, func() time.Time { return now }, state)
 	inspection.Remains = &found
 	inspection.Reservation = reservationOf(state)
 	inspection.Wait = WaitOf(state)
