@@ -132,6 +132,9 @@ func (p Pipeline) PublishDocument(ctx context.Context, document runstate.Documen
 	if document.Candidate.ProductManagerApproved() {
 		confirmed = "approved by the " + domain.RoleProductManager.Title() + " as consistent with intent"
 	}
+	if document.Candidate.Settle != nil {
+		confirmed = "recorded by the " + document.Owner.Title() + ", whose it is to say what became of its document's open edits"
+	}
 	if !document.Candidate.Decided() {
 		policy := artifact.Policy{Brief: p.Config.Approvals.Brief, Goals: p.Config.Approvals.Goals, Designs: p.Config.Approvals.Designs, SpecificationsHome: p.Config.Product.Specifications}
 		name, mode, governed := policy.SettingFor(document.Candidate.Artifact)
@@ -222,7 +225,7 @@ func (p Pipeline) PublishDocument(ctx context.Context, document runstate.Documen
 			return runstate.DocumentDelivery{}, fmt.Errorf("check the documents %s links to for revisions since it was confirmed: %w", document.Candidate.Artifact.ID, err)
 		}
 		if len(revised) > 0 {
-			refusal := &runstate.DocumentLinksRevisedError{ConfirmedAt: document.Candidate.Artifact.ConfirmedAt()}
+			refusal := &runstate.DocumentLinksRevisedError{ConfirmedAt: document.Candidate.ConfirmedAt()}
 			for _, r := range revised {
 				refusal.Revised = append(refusal.Revised, runstate.DocumentLinkRevised{ID: r.ID, Path: r.Path, RevisedAt: r.RevisedAt})
 			}
@@ -755,7 +758,7 @@ func triedAgain(document runstate.DocumentPublication) string {
 // against, so what the reviewer of a document run is told to check beyond the
 // document's own words is said there (consistentMarkReview, childLinksReview).
 func documentItem(document runstate.DocumentPublication, attempt int) beads.WorkItem {
-	return beads.WorkItem{ID: document.RunIDFor(attempt), Title: "Publishing " + document.Candidate.Artifact.Title, Status: "open", Description: "Publish exactly the document confirmed in its owning conversation." + invariantReview(document) + consistentMarkReview(document.Candidate) + childLinksReview(document) + "\nprotected-path grant: " + strings.Join(document.Candidate.Changes(), ", ")}
+	return beads.WorkItem{ID: document.RunIDFor(attempt), Title: "Publishing " + document.Candidate.Artifact.Title, Status: "open", Description: "Publish exactly the document confirmed in its owning conversation." + invariantReview(document) + settleReview(document.Candidate) + consistentMarkReview(document.Candidate) + childLinksReview(document) + "\nprotected-path grant: " + strings.Join(document.Candidate.Changes(), ", ")}
 }
 
 // architectInvariant is the path of the architect's own invariant a run
@@ -787,6 +790,17 @@ func invariantReview(document runstate.DocumentPublication) string {
 		document.Owner.Title(), document.Candidate.Artifact.ID, confirmed)
 }
 
+// settleReview tells the reviewer of a revision that only settles open edits
+// what it changes and why it carries no approval of its own. It is empty for
+// any other document.
+func settleReview(candidate artifact.ConfirmedDocument) string {
+	if candidate.Settle == nil {
+		return ""
+	}
+	return fmt.Sprintf(" It changes no text: it records what became of %d edit(s) of the document that were still open, moving each from open_edits to settled in the header and raising the revision number. What became of an edit is the owning role's to say, so it needs no approval, and the changed and approved lines rightly stay as they were. The reason given: %s",
+		len(candidate.Settle.Edits), oneline.Fold(candidate.Settle.Revision.Reason, 1024))
+}
+
 // consistentMarkReview tells the reviewer of a document of the product's intent
 // whose last revision is marked consistent with intent, and which the operator
 // did not approve himself, to test the mark. The mark is the Lead Product
@@ -797,7 +811,7 @@ func invariantReview(document runstate.DocumentPublication) string {
 // only a reader can find. It is empty for any other document.
 func consistentMarkReview(candidate artifact.ConfirmedDocument) string {
 	recorded := candidate.Artifact
-	last, ok := recorded.LatestRevision()
+	last, ok := candidate.WrittenRevision()
 	if !artifact.IntentKind(recorded.Kind) || !ok || candidate.OperatorApproved() {
 		return ""
 	}

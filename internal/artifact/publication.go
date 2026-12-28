@@ -28,6 +28,20 @@ type ConfirmedDocument struct {
 	Content  string   `json:"content"`
 	Before   string   `json:"before,omitempty"`
 	From     string   `json:"from,omitempty"`
+	// Settle is set only on a revision that only settles open edits. Such a
+	// candidate carries no approval of its own: it changes nothing anybody
+	// approved, and an approval of it would read as one of the text.
+	Settle *Settlement `json:"settle,omitempty"`
+}
+
+// WrittenRevision is the revision the candidate records: the settling one for
+// a candidate that only settles open edits, which a short header keeps no line
+// for, and otherwise the latest the header holds.
+func (d ConfirmedDocument) WrittenRevision() (Revision, bool) {
+	if d.Settle != nil {
+		return d.Settle.Revision, true
+	}
+	return d.Artifact.LatestRevision()
 }
 
 // Source is the file Before names: the file a retire moves from, and the
@@ -94,6 +108,12 @@ func (s Store) PrepareConfirmation(role domain.AgentRole, write Write, policy Po
 	recorded, body, from, err := s.prepareCandidate(role, write, now)
 	if err != nil {
 		return ConfirmedDocument{}, false, err
+	}
+	// What became of an edit is its owning role's to say whatever the approval
+	// settings are, so nobody is asked about a settle.
+	if write.Action == WriteSettle {
+		confirmed, err := s.settleCandidate(write, recorded, body)
+		return confirmed, err == nil, err
 	}
 	// The overview's first real version waits on the operator whatever the
 	// designs setting says, once: its creation, or the first revision of the
@@ -277,8 +297,21 @@ func (s Store) PrepareApproval(role domain.AgentRole, write Write, reason string
 	if err != nil {
 		return ConfirmedDocument{}, err
 	}
+	if write.Action == WriteSettle {
+		return s.settleCandidate(write, recorded, body)
+	}
 	recorded.Approvals = append(recorded.Approvals, Approval{Revision: recorded.RevisionNumber(), By: ApproverOperator, At: now.UTC(), Reason: strings.TrimSpace(reason)})
 	return s.renderCandidate(recorded, body, from)
+}
+
+// settleCandidate is the candidate a settle publishes, carrying no approval.
+func (s Store) settleCandidate(write Write, recorded Artifact, body string) (ConfirmedDocument, error) {
+	confirmed, err := s.renderCandidate(recorded, body, "")
+	if err != nil {
+		return ConfirmedDocument{}, err
+	}
+	confirmed.Settle = &Settlement{Revision: latestRevision(recorded), Edits: write.Settle}
+	return confirmed, nil
 }
 
 // prepareCandidate checks the role's authority over a write and records the
@@ -317,6 +350,8 @@ func (s Store) prepareCandidate(role domain.AgentRole, write Write, now time.Tim
 		recorded, _, err = s.prepareCreate(role, write.Draft(), now)
 	case WriteRetire:
 		return s.prepareRetire(role, write.ID, write.Reason, now)
+	case WriteSettle:
+		recorded, body, err = s.prepareSettle(role, write.ID, write.Settle, write.Reason, now)
 	default:
 		var amended string
 		recorded, amended, err = s.prepareAmend(role, write.ID, write.Amendment(), now)
@@ -349,7 +384,7 @@ func (s Store) renderCandidate(recorded Artifact, body, from string) (ConfirmedD
 		return ConfirmedDocument{}, err
 	}
 	if len(content) > MaxFileBytes {
-		return ConfirmedDocument{}, fmt.Errorf("confirmed document exceeds %d bytes", MaxFileBytes)
+		return ConfirmedDocument{}, fmt.Errorf("artifact %q would be a file of %d bytes, its header and the outcomes in it included, and the limit is %d", recorded.ID, len(content), MaxFileBytes)
 	}
 	confirmed := ConfirmedDocument{Artifact: recorded.Short(), Content: content, From: from}
 	prior, err := os.ReadFile(filepath.Join(s.RepositoryRoot, confirmed.Source()))
@@ -383,23 +418,23 @@ func DelegatedApprovalReason(revision Revision) string {
 // the harness confirmed under an automatic approval setting.
 func (d ConfirmedDocument) OperatorApproved() bool {
 	approval, ok := d.Artifact.LatestApproval()
-	return ok && approval.By == ApproverOperator
+	return ok && d.Settle == nil && approval.By == ApproverOperator
 }
 
 // ProductManagerApproved reports a candidate the Lead Product Manager approved
 // as a change consistent with intent, which the operator delegated to her.
 func (d ConfirmedDocument) ProductManagerApproved() bool {
 	approval, ok := d.Artifact.LatestApproval()
-	return ok && approval.By == ApproverProductManager
+	return ok && d.Settle == nil && approval.By == ApproverProductManager
 }
 
 // Decided reports a candidate whose approval is somebody's decision rather than
-// a setting's: the operator's, or the Lead Product Manager's under the authority
-// he delegated to her. Such a candidate answers to no approval setting, and goes
+// a setting's: the operator's, the Lead Product Manager's under the authority he
+// delegated to her, or an owning role's settling of its own open edits. Such a candidate answers to no approval setting, and goes
 // through a reviewed run whatever the integration setting, left for the
 // operator to merge where integration is not automatic.
 func (d ConfirmedDocument) Decided() bool {
-	return d.OperatorApproved() || d.ProductManagerApproved()
+	return d.Settle != nil || d.OperatorApproved() || d.ProductManagerApproved()
 }
 
 // IntentPolicy reports whether an approval setting governs the product's
@@ -441,8 +476,15 @@ func (d ConfirmedDocument) Validate() error {
 	if err := d.Artifact.Validate(); err != nil {
 		problems = append(problems, err)
 	}
-	if len(problems) > 0 {
-		return errors.Join(problems...)
+	if d.Settle != nil {
+		if d.Settle.Revision.Action != ActionSettled || len(d.Settle.Edits) == 0 || d.Before == "" || d.From != "" {
+			problems = append(problems, errors.New("a document that only settles open edits names them and the file it revises"))
+		}
+		problems = append(problems, d.Settle.Revision.Validate())
+		problems = append(problems, writtenOutcomeProblems(nil, d.Settle.Edits)...)
+	}
+	if err := errors.Join(problems...); err != nil {
+		return err
 	}
 	if d.Artifact.Kind == KindInvariant {
 		// An invariant's file keeps its own directory's form, and its approval is
@@ -470,6 +512,9 @@ func (d ConfirmedDocument) Validate() error {
 		case d.Artifact.Status != StatusRetired || d.Before == "":
 			return errors.New("only a retired document moves, and it moves from a file that exists")
 		}
+	}
+	if d.Settle != nil {
+		return nil
 	}
 	approval, ok := d.Artifact.LatestApproval()
 	if !ok || !approval.By.Valid() || approval.Revision != d.Artifact.RevisionNumber() {

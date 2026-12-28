@@ -39,6 +39,16 @@ func (a Artifact) ConfirmedAt() time.Time {
 	return time.Time{}
 }
 
+// ConfirmedAt is when the candidate was confirmed. A candidate that only
+// settles open edits carries no approval of its own, so it is the settling
+// revision's time rather than that of an earlier approval in the header.
+func (d ConfirmedDocument) ConfirmedAt() time.Time {
+	if d.Settle != nil {
+		return d.Settle.Revision.At
+	}
+	return d.Artifact.ConfirmedAt()
+}
+
 // markdownLink finds the target of an inline Markdown link.
 var markdownLink = regexp.MustCompile(`\]\(([^)\s]+)\)`)
 
@@ -46,7 +56,13 @@ var markdownLink = regexp.MustCompile(`\]\(([^)\s]+)\)`)
 // names as ones it supports or links to in its body that were last revised
 // after the candidate was confirmed. A link is to a document when it is a
 // relative path to a Markdown file the repository's artifact set holds.
+//
+// A candidate that only settles open edits has none: it changes no text, so
+// nothing it says was checked against another document.
 func (s Store) LinkedRevisionsSince(candidate ConfirmedDocument) ([]LinkedRevision, error) {
+	if candidate.Settle != nil {
+		return nil, nil
+	}
 	set, err := s.Load()
 	if err != nil {
 		return nil, err
@@ -69,7 +85,7 @@ func (s Store) LinkedRevisionsSince(candidate ConfirmedDocument) ([]LinkedRevisi
 			linked[id] = true
 		}
 	}
-	confirmed := candidate.Artifact.ConfirmedAt()
+	confirmed := candidate.ConfirmedAt()
 	var revised []LinkedRevision
 	for _, other := range set.Artifacts {
 		latest, recorded := other.LatestRevision()

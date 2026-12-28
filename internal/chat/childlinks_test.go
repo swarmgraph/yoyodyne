@@ -97,6 +97,17 @@ func TestAnAnswerToAWriteNamesTheChildrenItDoesNotLinkTo(t *testing.T) {
 	}
 }
 
+// A settle changes no text, so its answer says nothing of the links in it.
+func TestAnAnswerToASettleSaysNothingOfLinks(t *testing.T) {
+	t.Parallel()
+	session := openTestSession(t, treeOptions(t, &fakeBackend{}))
+	settle := artifact.Write{Action: artifact.WriteSettle, ID: "queue", Reason: "decided since",
+		Settle: []artifact.SettledEdit{{Revision: 1, Passage: "p0.1", Outcome: artifact.OutcomeDeclined, Names: "not wanted"}}}
+	if said := session.linksSaid(settle); said != "" {
+		t.Fatalf("the answer to a settle says %q", said)
+	}
+}
+
 func TestAnAnswerToANewChildNamesTheParentThatDoesNotLinkToIt(t *testing.T) {
 	t.Parallel()
 	session := openTestSession(t, treeOptions(t, &fakeBackend{}))
@@ -136,6 +147,8 @@ func TestEpicModeLetsThroughOnlyTheChildLinksOwed(t *testing.T) {
 	retitled.Title = "The merge queue"
 	recovered := reviseQueue(linkedText)
 	recovered.Covers = &[]string{"internal/queue"}
+	settles := reviseQueue(linkedText)
+	settles.Settle = []artifact.SettledEdit{{Revision: 1, Passage: "p0.1", Outcome: artifact.OutcomeDeclined, Names: "not wanted"}}
 	restated := reviseQueue(linkedText)
 	restated.Title, restated.Parent = "queue", "overview"
 	partOf := reviseQueue(linkedText)
@@ -157,6 +170,7 @@ func TestEpicModeLetsThroughOnlyTheChildLinksOwed(t *testing.T) {
 		"a child nobody is owed":     {write: reviseQueue(linkedText), followUps: owed[:1], says: "adds a line that links to none of them"},
 		"a new title":                {write: retitled, followUps: owed, says: "it also sets its title"},
 		"new covers":                 {write: recovered, followUps: owed, says: "it also sets the code it covers"},
+		"an open edit settled too":   {write: settles, followUps: owed, says: "it also sets what became of its open edits"},
 		"nothing added":              {write: reviseQueue(queueText), followUps: owed, says: "it adds no link to any of them"},
 		"a link inside a code block": {write: reviseQueue(fenced), followUps: owed, says: "links to none of them"},
 		"no follow-up":               {write: reviseQueue(linkedText)},

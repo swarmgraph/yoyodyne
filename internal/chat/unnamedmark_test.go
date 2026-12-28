@@ -20,7 +20,7 @@ const (
 // reviseGoalsReply is a turn revising the goals with the mark and reason given;
 // an empty intent leaves the mark out.
 func reviseGoalsReply(intent, reason string) string {
-	block := `{"documents":[{"action":"revise","id":"v2-goals","body":"` + unnamedMarkReworded + `","reason":"` + reason + `"`
+	block := `{"documents":[{"action":"revise","id":"v2-goals","body":"` + unnamedMarkReworded + `","reason":"` + reason + `","outcomes":[{"passage":"p0.1","outcome":"wording-only"}]`
 	if intent != "" {
 		block += `,"intent":"` + intent + `"`
 	}

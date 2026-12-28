@@ -98,12 +98,12 @@ func (s *Session) epicScope(ctx context.Context) (maystart.Scope, bool) {
 }
 
 // writeCovers is the code a write covers: what it names in "covers", or for a
-// revision that leaves it out, what the document's header already covers.
+// revision that leaves it out or a settle, what the document's header already covers.
 func (s *Session) writeCovers(write artifact.Write) []string {
 	if write.Covers != nil {
 		return *write.Covers
 	}
-	if write.Action != artifact.WriteRevise {
+	if write.Action != artifact.WriteRevise && write.Action != artifact.WriteSettle {
 		return nil
 	}
 	if store, ok := s.options.Documents.(documentCovers); ok {

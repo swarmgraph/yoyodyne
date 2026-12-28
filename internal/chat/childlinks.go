@@ -106,10 +106,10 @@ func (s *Session) landedText(ctx context.Context, commit, path string) (artifact
 // linksSaid is what the answer to a write says of the links between the written
 // document and the ones above and below it: each child it does not link to, and
 // its parent where that does not link to it. It is empty where every link is
-// there, and for a write that leaves no document in the tree, such as a retire
-// or an invariant. A tree that could not be read is said, and refuses nothing.
+// there, for a write that leaves no document in the tree, such as a retire or an
+// invariant, and for a settle, which changes no text. A tree that could not be read is said, and refuses nothing.
 func (s *Session) linksSaid(write artifact.Write) string {
-	if s.options.DocumentTree == nil || s.options.Documents == nil || write.Action == artifact.WriteRetire {
+	if s.options.DocumentTree == nil || s.options.Documents == nil || write.Action == artifact.WriteRetire || write.Action == artifact.WriteSettle {
 		return ""
 	}
 	said, err := s.missingLinksSaid(context.Background(), write)
@@ -307,7 +307,9 @@ func (s *Session) addedChildLinks(ctx context.Context, write artifact.Write, owe
 
 // changedHeader names the first header field a write sets to something other
 // than what the recorded document has, and is empty where it changes none. A
-// claim about the document's agreed passages is always a change.
+// claim about the document's agreed passages is always a change, and so is an
+// open edit settled beside the text. The outcomes of passages the text changes
+// are not: an added line that is an agreed passage has to have one.
 func changedHeader(write artifact.Write, recorded artifact.Artifact) string {
 	title, parent := strings.TrimSpace(write.Title), strings.TrimSpace(write.Parent)
 	switch {
@@ -323,6 +325,8 @@ func changedHeader(write artifact.Write, recorded artifact.Artifact) string {
 		return "the code it covers"
 	case len(write.Passages) > 0:
 		return "its agreed passages"
+	case len(write.Settle) > 0:
+		return "what became of its open edits"
 	}
 	return ""
 }

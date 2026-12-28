@@ -192,6 +192,9 @@ type WriteOutcome struct {
 	// otherwise be invisible: the document is in the repository saying nobody
 	// approved it.
 	Approval bool `json:"approval,omitempty"`
+	// Settled says the write only recorded what became of open edits, which
+	// changes neither the document's text nor its approval, so Approval is unset.
+	Settled bool `json:"settled,omitempty"`
 	// PendingCommit is where a document that was written now sits — uncommitted,
 	// in the checkout named, holding up every run over that checkout until the
 	// operator commits it — in the words `yoyo artifact approve` uses for the same
@@ -231,12 +234,18 @@ func (o WriteOutcome) Render() string {
 		return fmt.Sprintf("[%s] refused: %s\n", o.WriteID, o.Artifact) +
 			indent(o.Problem) +
 			indent("nothing was written and it is not waiting on you; the role has to write a document it owns")
+	case o.Settled && o.Publishing != "":
+		return fmt.Sprintf("[%s] approved recording what became of open edits of %s, for %s; the document's text and its approval are unchanged\n", o.WriteID, o.Artifact, o.Path) +
+			indent(o.Publishing)
 	case o.Publishing != "":
 		return fmt.Sprintf("[%s] approved %s, with your approval recorded in it, for %s\n", o.WriteID, o.Artifact, o.Path) +
 			indent(o.Publishing)
 	case o.Problem != "":
 		return fmt.Sprintf("[%s] wrote %s to %s\n", o.WriteID, o.Artifact, o.Path) +
 			indent("the record is incomplete: "+o.Problem) +
+			indent(o.PendingCommit)
+	case o.Settled:
+		return fmt.Sprintf("[%s] recorded what became of open edits of %s in %s; the document's text and its approval are unchanged\n", o.WriteID, o.Artifact, o.Path) +
 			indent(o.PendingCommit)
 	case !o.Approval:
 		// An invariant, whose file records no approvals: the approval is in this
@@ -339,6 +348,9 @@ func (s *Session) refuseWrites(ctx context.Context, writes []artifact.Write) err
 	if err := refuseMaskedValues(writes); err != nil {
 		return err
 	}
+	if err := s.joinSettles(writes); err != nil {
+		return err
+	}
 	// Refused before anything is checked, so a role whose document is outside
 	// every open epic spends no check on it (epicdocuments.go).
 	if err := s.refuseOutsideEpics(ctx, writes); err != nil {
@@ -389,8 +401,8 @@ func (s *Session) refuseUnnamedMarks(writes []artifact.Write) error {
 	return errors.Join(problems...)
 }
 
-// refuseMaskedValues refuses a document whose title, reason, or body carries
-// the marker secret masking leaves where it removed a value. A role's reply is
+// refuseMaskedValues refuses a document whose title, reason, outcomes or body
+// carries the marker secret masking leaves where it removed a value. A role's reply is
 // masked by shape on its way to the harness (execution.Redactor.
 // WithSecretShapes), so a value in a document that looked like a credential
 // arrives as the marker, and recording it would publish the document differing
@@ -408,6 +420,16 @@ func refuseMaskedValues(writes []artifact.Write) error {
 		}
 		if strings.Contains(write.Reason, execution.RedactedMarker) {
 			found = append(found, "the reason")
+		}
+		for _, entry := range write.Outcomes {
+			if strings.Contains(entry.Names, execution.RedactedMarker) {
+				found = append(found, fmt.Sprintf("what outcomes names for %s", entry.Passage))
+			}
+		}
+		for _, edit := range write.Settle {
+			if strings.Contains(edit.Names, execution.RedactedMarker) {
+				found = append(found, fmt.Sprintf("what settle names for %s", edit.Passage))
+			}
 		}
 		for number, line := range strings.Split(write.Body, "\n") {
 			if strings.Contains(line, execution.RedactedMarker) {
@@ -543,9 +565,9 @@ func (s *Session) checkTreeBeforeConfirming(candidate artifact.ConfirmedDocument
 // the checkout holds the rest of the repository, or nil for nothing found. A
 // check that could not be run is told as a notice and finds nothing.
 func (s *Session) documentFindings(write artifact.Write) *documentcheck.Refusal {
-	// A retire carries no text: the document moves as it stands, and what
-	// refuses a retire is CheckWrite's.
-	if write.Action == artifact.WriteRetire {
+	// A retire and a settle carry no text: the document's stays as it stands,
+	// and what refuses either is CheckWrite's.
+	if write.Action == artifact.WriteRetire || write.Action == artifact.WriteSettle {
 		return nil
 	}
 	root := s.options.Documents.Checkout()
@@ -680,6 +702,11 @@ func (s *Session) recordWritesWithoutToolAudit(writes []artifact.Write) ([]Pendi
 	var answers strings.Builder
 	var answered []*writeRecord
 	for index, write := range writes {
+		// A settle joined to a waiting revision keeps the time that revision's
+		// edits were made (joinSettles).
+		if write.MadeAt.IsZero() {
+			write.MadeAt = now
+		}
 		record := &writeRecord{unanswered: true, pending: PendingWrite{
 			ID:             fmt.Sprintf("document-%d.%d", s.state.Turns, index+1),
 			ConversationID: s.state.ConversationID,
@@ -690,7 +717,7 @@ func (s *Session) recordWritesWithoutToolAudit(writes []artifact.Write) ([]Pendi
 			ForPerson:      s.forPersonsCommand(write),
 			ForChildLinks:  s.epicChildLinks[strings.TrimSpace(write.ID)],
 		}}
-		if write.Action == artifact.WriteRevise && s.options.Documents != nil {
+		if (write.Action == artifact.WriteRevise || write.Action == artifact.WriteSettle) && s.options.Documents != nil {
 			// A path the store cannot name is left out: the record still names the
 			// document by identifier, and the confirmed copy gives the path later.
 			if path, err := s.options.Documents.WritePath(write); err == nil {
@@ -725,6 +752,7 @@ func (s *Session) recordWritesWithoutToolAudit(writes []artifact.Write) ([]Pendi
 		pending = append(pending, record.pending)
 		answers.WriteString(s.answerWrite(record, settled, place))
 		answers.WriteString(s.heldLinksSaid(record))
+		answers.WriteString(s.joinedSettles[strings.TrimSpace(write.ID)])
 		answers.WriteString(coveringNotice(record.pending))
 		answers.WriteString(childLinksNotice(record.pending))
 		answered = append(answered, record)
@@ -773,7 +801,7 @@ func (s *Session) ApproveWrite(writeID string) (WriteOutcome, error) {
 		return WriteOutcome{}, err
 	}
 	write := record.pending.Write
-	outcome := WriteOutcome{WriteID: record.pending.ID, Artifact: strings.TrimSpace(write.ID), Approved: true}
+	outcome := WriteOutcome{WriteID: record.pending.ID, Artifact: strings.TrimSpace(write.ID), Approved: true, Settled: write.Action == artifact.WriteSettle}
 	if s.options.Documents == nil {
 		outcome.Problem = "no artifact store is configured; the document cannot be written"
 		outcome.Undecided = true
@@ -802,6 +830,13 @@ func (s *Session) ApproveWrite(writeID string) (WriteOutcome, error) {
 			break
 		}
 		written, err = retirer.Retire(s.state.Role, strings.TrimSpace(write.ID), strings.TrimSpace(write.Reason), now)
+	case write.Action == artifact.WriteSettle:
+		settler, ok := s.options.Documents.(documentSettler)
+		if !ok {
+			err = errors.New("this conversation's documents cannot settle an open edit")
+			break
+		}
+		written, err = settler.Settle(s.state.Role, strings.TrimSpace(write.ID), write.Settle, strings.TrimSpace(write.Reason), now)
 	default:
 		written, err = s.options.Documents.Amend(s.state.Role, strings.TrimSpace(write.ID), write.Amendment(), now)
 	}
@@ -828,8 +863,10 @@ func (s *Session) ApproveWrite(writeID string) (WriteOutcome, error) {
 	}
 	// An invariant's file has no place for an approval (see the artifact
 	// package's invariantwrite.go), so the operator's is the one this
-	// conversation's record already holds.
-	if wroteInvariant {
+	// conversation's record already holds. Nor does a settle take one: it
+	// changed no text, and an approval recorded there would read as one of the
+	// text (artifact.ConfirmedDocument.Settle).
+	if wroteInvariant || write.Action == artifact.WriteSettle {
 		return outcome, nil
 	}
 	// The operator's approval goes into the document's own frontmatter, against
@@ -945,7 +982,7 @@ func (s *Session) approveForPublication(record *writeRecord, preparer approvalPr
 	s.notice("the operator approved document %s, and the harness is publishing %s through reviewed run %s with its own checks and an independent review; nothing was written to the checkout",
 		record.pending.ID, candidate.Artifact.ID, runID)
 	outcome.Path = candidate.Artifact.Path
-	outcome.Approval = true
+	outcome.Approval = !outcome.Settled
 	outcome.Publishing = fmt.Sprintf("it is not written to your checkout and nothing is yours to commit: run %s takes it through its own checks and an independent review to the target branch, by the protected merge through its pull request, or where this project's integration is not automatic by your merge, as for every change. Until it merges, yoyo status shows the run, and the %s is told how it goes.",
 		runID, RoleTitle(s.state.Role))
 	return outcome, nil
@@ -1276,6 +1313,12 @@ func (p PendingWrite) body() []string {
 		}
 		lines = append(lines, "scope: "+scope)
 	}
+	for _, entry := range p.Write.Outcomes {
+		lines = append(lines, "passage "+entry.Passage+": "+outcomeSaid(entry.Outcome, entry.Names))
+	}
+	for _, edit := range p.Write.Settle {
+		lines = append(lines, fmt.Sprintf("open edit of %s in revision %d: %s", edit.Passage, edit.Revision, outcomeSaid(edit.Outcome, edit.Names)))
+	}
 	lines = append(lines, "because: "+strings.TrimSpace(p.Write.Reason), "", strings.TrimSpace(p.Write.Body))
 	return lines
 }
@@ -1306,7 +1349,12 @@ func (p PendingWrite) recordedSummary() map[string]any {
 // including the document, because a document approved in a later process has to
 // be the one the operator was shown in an earlier one.
 func (p PendingWrite) recorded() runstate.PendingWrite {
+	var madeAt time.Time
+	if !p.Write.MadeAt.Equal(p.WrittenAt) {
+		madeAt = p.Write.MadeAt
+	}
 	return runstate.PendingWrite{
+		MadeAt:        madeAt,
 		Publication:   p.Publication,
 		Intent:        string(p.Write.Intent),
 		ID:            p.ID,
@@ -1336,6 +1384,8 @@ func (p PendingWrite) recorded() runstate.PendingWrite {
 		Scope:         p.Write.Scope,
 		Carries:       p.Write.Carries,
 		Passages:      p.Write.Passages,
+		Outcomes:      p.Write.Outcomes,
+		Settle:        p.Write.Settle,
 		DocumentKind:  p.DocumentKind,
 		WaitsBehind:   p.WaitsBehind,
 
@@ -1396,6 +1446,9 @@ func restoredWrite(conversationID string, recorded runstate.PendingWrite) Pendin
 			Scope:         recorded.Scope,
 			Carries:       recorded.Carries,
 			Passages:      recorded.Passages,
+			Outcomes:      recorded.Outcomes,
+			Settle:        recorded.Settle,
+			MadeAt:        recorded.EditsMadeAt(),
 		},
 	}
 }

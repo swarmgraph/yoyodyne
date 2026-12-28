@@ -41,6 +41,32 @@ const (
 	outcomesBody      = "# Lending\n\nWords.\n"
 )
 
+// asWordingOnly gives a revision one wording-only entry for each agreed passage
+// it changes, for a test that is about something other than outcomes.
+func asWordingOnly(t *testing.T, store Store, write Write) Write {
+	t.Helper()
+	existing, before, err := store.loadOne(write.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	after := write.Body
+	if write.Section != "" {
+		if after, err = ReplaceSection(before, write.Section, write.Body); err != nil {
+			t.Fatal(err)
+		}
+	}
+	number := existing.RevisionNumber() + 1
+	entries, err := MatchPassages(write.ID, existing.Kind, existing.Passages, before, after, write.Passages, number)
+	if err != nil {
+		t.Fatal(err)
+	}
+	write.Outcomes = nil
+	for _, passage := range changedPassages(existing.Kind, existing.Passages, entries, before, after, number) {
+		write.Outcomes = append(write.Outcomes, PassageOutcome{Passage: passage.id, Outcome: OutcomeWordingOnly})
+	}
+	return write
+}
+
 func outcomesStore(t *testing.T, form string) (Store, Artifact) {
 	t.Helper()
 	store := newStore(t)
@@ -151,28 +177,6 @@ func TestEditOutcomesSurvivePublication(t *testing.T) {
 	}
 	write(t, store, designsHome+"/lending.md", stamped.Content)
 	requireEdits(t, store, true)
-}
-
-// A document that carries none of the fields is written exactly as it was
-// before the header knew them, and no write adds one.
-func TestNoWriteAddsAnEditOutcome(t *testing.T) {
-	t.Parallel()
-
-	store := newStore(t)
-	if _, err := store.Create(domain.RoleArchitect, Draft{ID: "lending", Kind: KindDesign, Title: "Lending", Directory: designsHome, Body: "# Lending\n\n## Decision\n\nA week.", Reason: "first"}, moment()); err != nil {
-		t.Fatalf("Create() error = %v", err)
-	}
-	body := "# Lending\n\n## Decision\n\nA week.\n\nLate tools are fetched."
-	if _, err := store.Amend(domain.RoleArchitect, "lending", Amendment{Body: &body, Reason: "second"}, moment()); err != nil {
-		t.Fatalf("Amend() error = %v", err)
-	}
-	want := "id: lending\nkind: design\ntitle: Lending\npassages:\n" +
-		"    - id: p0.1\n      at: decision/1\n      words: A week.\n      changed: 0\n" +
-		"    - id: p1.1\n      at: decision/2\n      words: Late tools are fetched.\n      changed: 1\n" +
-		"status: active\nrevision: 1\nchanged:\n    action: amended\n    by: architect\n    at: 2026-08-17T12:00:00Z\n    reason: second"
-	if header := headerOf(t, readFile(t, store, designsHome+"/lending.md")); header != want {
-		t.Fatalf("header:\n%s\nwant:\n%s", header, want)
-	}
 }
 
 // An entry with an unknown key, or outside its shape or size, is refused when

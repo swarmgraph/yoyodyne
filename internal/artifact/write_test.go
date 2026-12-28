@@ -273,7 +273,7 @@ func TestAnApprovedWriteBecomesADocumentWithFrontmatterAndAnApproval(t *testing.
 	// the log rather than rewriting it, so the approval above still names the
 	// revision it was given for.
 	revision := Write{Action: WriteRevise, ID: "v2-goals", Body: "# Goals\n\nShip it twice.", Reason: "the operator narrowed it", Passages: []PassageClaim{{At: "goals/1", Continues: "p0.1"}}}
-	amended, err := store.Amend(domain.RoleProductManager, revision.ID, revision.Amendment(), moment())
+	amended, err := store.Amend(domain.RoleProductManager, revision.ID, asWordingOnly(t, store, revision).Amendment(), moment())
 	if err != nil {
 		t.Fatalf("Amend() error = %v", err)
 	}

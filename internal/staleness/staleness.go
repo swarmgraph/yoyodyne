@@ -343,7 +343,8 @@ func after(changes []Change, moment time.Time) []Change {
 // change upstream was written knowing it. An identity revision does not: giving a
 // document's goals identifiers says nothing about whether its owner read what
 // changed upstream, so it is not the record that somebody looked. Nor does a
-// placement, which only put the document in the tree.
+// placement, which only put the document in the tree, nor a revision that only
+// settled open edits.
 func lastRevised(recorded artifact.Artifact) time.Time {
 	var latest time.Time
 	if recorded.Base != nil {
@@ -352,7 +353,7 @@ func lastRevised(recorded artifact.Artifact) time.Time {
 		latest = recorded.Base.Changed.At.UTC()
 	}
 	for _, revision := range recorded.Revisions {
-		if revision.Action == artifact.ActionIdentified || revision.Action == artifact.ActionPlaced {
+		if revision.Action == artifact.ActionIdentified || revision.Action == artifact.ActionPlaced || revision.Action == artifact.ActionSettled {
 			continue
 		}
 		if revision.At.After(latest) {
