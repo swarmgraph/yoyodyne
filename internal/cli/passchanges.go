@@ -18,6 +18,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
+	"github.com/mason-bryant/yoyodyne/internal/finishedwork"
 	"github.com/mason-bryant/yoyodyne/internal/followup"
 	"github.com/mason-bryant/yoyodyne/internal/health"
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator"
@@ -98,6 +99,13 @@ func (p passChanges) Fingerprints(ctx context.Context, scope orchestrator.PassSc
 			record(kind)(p.documentLines(scope))
 		case orchestrator.ChangeFollowUps:
 			record(kind)(p.followUpLines(scope))
+		case orchestrator.ChangeFinishedWork:
+			listed, err := listItems()
+			if err != nil {
+				record(kind)(nil, err)
+				continue
+			}
+			record(kind)(p.finishedWorkLines(listed))
 		case orchestrator.ChangeStops:
 			record(kind)(p.stopLines())
 		case orchestrator.ChangeHealth:
@@ -277,6 +285,24 @@ func (p passChanges) followUpLines(scope orchestrator.PassScope) ([]string, erro
 		if !wait.ToManagerAt.IsZero() && !now.Before(wait.ToManagerAt) {
 			lines = append(lines, wait.ID+"|to-manager")
 		}
+	}
+	return lines, nil
+}
+
+// finishedWorkLines is each follow-up recording work a role finished in its own
+// conversation that her heading would list, so an item finished, sent back or
+// closed moves the digest, whatever its deadlines.
+func (p passChanges) finishedWorkLines(items []beads.WorkItem) ([]string, error) {
+	if p.followUps == nil {
+		return nil, fmt.Errorf("no follow-up record is wired to read")
+	}
+	kept, err := p.followUps()
+	if err != nil {
+		return nil, fmt.Errorf("the follow-ups could not be read: %w", err)
+	}
+	var lines []string
+	for _, waiting := range finishedwork.Waiting(kept, items) {
+		lines = append(lines, waiting.ID+"|"+finishedwork.Item(waiting))
 	}
 	return lines, nil
 }
