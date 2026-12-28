@@ -32,7 +32,8 @@ func TestAPatternCoversOnlyTheMatchingFilesDirectlyInItsFolder(t *testing.T) {
 
 // The upkeep map (Covering), yoyo document covers (which prints Covering) and
 // the documents handed to a run (ForPaths) name the same part description for
-// the same file: the one whose entry is most specific. Other kinds are listed
+// the same file: the one whose entry is most specific. None of these parts sits
+// under another, so ForPaths adds none above it. Other kinds are listed
 // whenever they cover the file.
 func TestEveryPlaceNamesTheMostSpecificPartForAFile(t *testing.T) {
 	t.Parallel()

@@ -9,10 +9,12 @@ import (
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/artifact"
+	"github.com/mason-bryant/yoyodyne/internal/backend"
 	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/doccheck"
 	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
+	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/gitworktree"
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator/orchestratortest"
 )
@@ -128,5 +130,121 @@ func TestARunIsToldWhatACoveringDocumentContradicts(t *testing.T) {
 	says := got["docs/parts/queue-part.md"]
 	if len(got) != 1 || len(says) != 1 || !strings.Contains(says[0], `"No queue."`) || !strings.Contains(says[0], `"Every run is queued."`) {
 		t.Fatalf("coveringContradictions() = %v", got)
+	}
+}
+
+// partAndPartAbove commits a page file to repository, with a part description
+// covering its folder and the one above it covering the whole dashboard, whose
+// text is padded with aboveBytes more.
+func partAndPartAbove(t *testing.T, repository string, aboveBytes int) {
+	t.Helper()
+	part := func(id, parent, covers, text string) string {
+		header := strings.Replace(coveringHeader(id, "part", covers), "status: active\n", "parent: "+parent+"\nstatus: active\n", 1)
+		var body strings.Builder
+		for _, section := range artifact.PartSections() {
+			body.WriteString("\n## " + section + "\n\n" + text + "\n")
+		}
+		return header + body.String()
+	}
+	padding := strings.Repeat("unrelated words here\n", aboveBytes/len("unrelated words here\n")/len(artifact.PartSections()))
+	for relative, content := range map[string]string{
+		"internal/dashboard/assets/page.js": "one\n",
+		"docs/parts/dashboard.md":           part("dashboard", "overview", "internal/dashboard", "A rule on tokens.\n"+padding),
+		"docs/parts/dashboard-styles.md":    part("dashboard-styles", "dashboard", "internal/dashboard/assets", "A rule on colours."),
+	} {
+		path := filepath.Join(repository, filepath.FromSlash(relative))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	runPipelineGit(t, repository, "add", ".")
+	runPipelineGit(t, repository, "commit", "-m", "the dashboard and its parts")
+}
+
+// sentOnAPageChange runs an item naming the page file to its end and returns,
+// by role, the text its record keeps of what the developer and the reviewer
+// were each sent.
+func sentOnAPageChange(t *testing.T, repository, description string) map[string]string {
+	t.Helper()
+	tracker := &orchestratortest.Tracker{Item: beads.WorkItem{ID: "yoyodyne-task", Title: "Work", Status: "open", Description: description}}
+	provider := orchestratortest.RoleBackend(func(request backend.RunRequest) error {
+		return os.WriteFile(filepath.Join(request.WorkingDirectory, "internal", "dashboard", "assets", "page.js"), []byte("two\n"), 0o600)
+	}, approveVerdict)
+	recordsLikeAnAdapter(provider)
+	pipeline, store := newAutomaticPipeline(t, repository, tracker, provider, []string{"exit 0"})
+	pipeline = withInvocations(pipeline, store.Invocations())
+	outcome, err := pipeline.Run(context.Background(), tracker.Item.ID)
+	if err != nil {
+		t.Fatalf("Run() error = %v", err)
+	}
+	kept, err := store.Invocations().List(outcome.RunID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sent := map[string]string{}
+	for _, entry := range kept {
+		text, err := store.Invocations().Text(outcome.RunID, entry.Number)
+		if err != nil {
+			t.Fatal(err)
+		}
+		sent[entry.Role] = text.Messages[len(text.Messages)-1].Text
+	}
+	return sent
+}
+
+// A developer run and a review of a page file are each handed the part
+// description closest to it and then the one above, both whole.
+func TestARunAndAReviewAreHandedThePartAboveTheClosestOne(t *testing.T) {
+	t.Parallel()
+
+	repository := pipelineRepository(t)
+	partAndPartAbove(t, repository, 0)
+	sent := sentOnAPageChange(t, repository, "Change internal/dashboard/assets/page.js.")
+	for _, role := range []domain.AgentRole{domain.RoleDeveloper, domain.RoleReviewer} {
+		text := sent[string(role)]
+		if !strings.Contains(text, "- docs/parts/dashboard-styles.md\n- docs/parts/dashboard.md\n") {
+			t.Errorf("the %s is not told of both parts, closest first:\n%s", role, text)
+		}
+		closest, above := strings.Index(text, "A rule on colours."), strings.Index(text, "A rule on tokens.")
+		if closest < 0 || above < closest {
+			t.Errorf("the %s was sent the closest part's text at %d and the part above's at %d", role, closest, above)
+		}
+	}
+}
+
+// Where there is no room for the part above, what the run's record keeps of
+// each session names it as left out, or as cut to an excerpt, and the closest
+// part is carried whole.
+func TestTheRunRecordNamesAPartAboveThatDidNotFit(t *testing.T) {
+	t.Parallel()
+
+	for name, test := range map[string]struct {
+		room int
+		want string
+	}{
+		"left out": {room: 3300, want: "omitted"},
+		"cut":      {room: 9000, want: "excerpt"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			repository := pipelineRepository(t)
+			partAndPartAbove(t, repository, 14<<10)
+			const names = "Change internal/dashboard/assets/page.js.\n"
+			filler := strings.Repeat("x", gitworktree.WorkItemContextBytes-test.room-len(names))
+			sent := sentOnAPageChange(t, repository, names+filler)
+			for _, role := range []domain.AgentRole{domain.RoleDeveloper, domain.RoleReviewer} {
+				text := strings.ReplaceAll(sent[string(role)], filler, "")
+				if !strings.Contains(text, "## Referenced file: docs/parts/dashboard.md ("+test.want) {
+					t.Errorf("the record of the %s does not name the part above as %s:\n%s", role, test.want, text)
+				}
+				if !strings.Contains(text, "A rule on colours.") || strings.Contains(text, "## Referenced file: docs/parts/dashboard-styles.md (omitted") ||
+					strings.Contains(text, "## Referenced file: docs/parts/dashboard-styles.md (excerpt") {
+					t.Errorf("the %s was not sent the closest part whole:\n%s", role, text)
+				}
+			}
+		})
 	}
 }

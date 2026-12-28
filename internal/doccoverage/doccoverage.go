@@ -296,10 +296,17 @@ func inAny(file string, folders []string) bool {
 // a whole folder is handed what describes the code inside it. Invariants are
 // left out: every run is handed those already, whatever it touches.
 //
-// For a path an entry holds, its specificity is artifact.CoverSpecificity, and
-// a part description is handed for that path only where no other part
-// description holds it more specifically, by the same rule Covering reads. For
+// For a path an entry holds, its specificity is artifact.CoverSpecificity. For
 // a folder holding an entry, it is the folder's depth.
+//
+// Of the part descriptions that hold a path, the one holding it most
+// specifically is handed, by the same rule Covering reads, and so is each one
+// above it in the document tree that holds the path too, because a file is held
+// to the rules of every part it sits under. One that holds the path less
+// specifically and is not above it is left out. Those handed only for being
+// above come after every closest one, so where there is no room for all of them
+// a closest one is never the one left out for a part above. Which part a file
+// belongs to is Covering's to say, and is the closest alone.
 func ForPaths(documents []Document, paths []string) []Document {
 	var touched []string
 	for _, each := range paths {
@@ -323,8 +330,10 @@ func ForPaths(documents []Document, paths []string) []Document {
 	type match struct {
 		document Document
 		depth    int
+		above    bool
 	}
 	var matches []match
+	above := partsAbove(documents, touched, partBest)
 	for _, document := range documents {
 		if document.Kind == KindInvariant {
 			continue
@@ -348,12 +357,17 @@ func ForPaths(documents []Document, paths []string) []Document {
 		}
 		if best >= 0 {
 			matches = append(matches, match{document: document, depth: best})
+		} else if depth, ok := above[document.ID]; ok {
+			matches = append(matches, match{document: document, depth: depth, above: true})
 		}
 	}
 	sort.SliceStable(matches, func(i, j int) bool {
 		orderI, orderJ := handOrder(matches[i].document.Kind), handOrder(matches[j].document.Kind)
 		if orderI != orderJ {
 			return orderI < orderJ
+		}
+		if matches[i].above != matches[j].above {
+			return !matches[i].above
 		}
 		if matches[i].depth != matches[j].depth {
 			return matches[i].depth > matches[j].depth
@@ -365,6 +379,56 @@ func ForPaths(documents []Document, paths []string) []Document {
 		covering = append(covering, each.document)
 	}
 	return covering
+}
+
+// partsAbove returns, by id, the part descriptions that hold one of touched and
+// sit above, in the document tree, a part description ForPaths hands for that
+// same path, each with how specifically it holds it. partBest is the highest
+// specificity any part description has for each path.
+func partsAbove(documents []Document, touched []string, partBest []int) map[string]int {
+	byID := make(map[string]Document, len(documents))
+	for _, document := range documents {
+		byID[document.ID] = document
+	}
+	above := map[string]int{}
+	for index, each := range touched {
+		for _, document := range documents {
+			if document.Kind != kindPart || !closestFor(document, each, partBest[index]) {
+				continue
+			}
+			// Parents that run in a loop are the tree check's to report; here
+			// the walk only has to end.
+			seen := map[string]bool{document.ID: true}
+			for id := document.Parent; id != "" && !seen[id]; id = byID[id].Parent {
+				seen[id] = true
+				if byID[id].Kind != kindPart {
+					continue
+				}
+				if depth := specificity(byID[id], each); depth >= 0 {
+					above[id] = max(above[id], depth)
+				}
+			}
+		}
+	}
+	return above
+}
+
+// closestFor reports a part description that holds touched as specifically as
+// best, the highest any has, or describes something inside it where it is a
+// folder.
+func closestFor(part Document, touched string, best int) bool {
+	if best >= 0 && specificity(part, touched) == best {
+		return true
+	}
+	if artifact.CoverIsPattern(touched) {
+		return false
+	}
+	for _, entry := range part.Covers {
+		if artifact.CoverSpecificity(entry, touched) < 0 && artifact.CoverHolds(touched, entry) {
+			return true
+		}
+	}
+	return false
 }
 
 // namedPath is a run of characters a repository path is written in. Only a run

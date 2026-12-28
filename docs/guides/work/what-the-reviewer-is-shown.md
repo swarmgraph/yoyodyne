@@ -147,6 +147,18 @@ used to judge an extraction. The review's start event records the candidate
 commit, the listing's omission count, and which file contents were supplied or
 unavailable.
 
+**The reviewer holds a change to the rules of every part it touches.** With the
+work item it is handed the part description closest to each file the change
+touches, and also each one above that in the document tree that covers the same
+file, the closest first, read at the base commit
+([part descriptions](../documents/keeping-documents-true.md#part-descriptions)).
+A new or changed thing that breaks a rule under "Rules that must hold" in any of
+them is a major finding naming the document and the rule, so the change goes
+back to its developer, who was told to follow the same rules. Code the change
+does not touch is not reported for breaking one. A rule the document lists as
+not built yet is judged as that list says. A part description there was no room
+for is named in the review's text as left out, or marked as an excerpt.
+
 Where the project declares an MCP server, the reviewer is also shown the
 harness's own record of every MCP call the run's developer asked for, across all
 its attempts: the tool, the arguments with secrets removed, and the result the
