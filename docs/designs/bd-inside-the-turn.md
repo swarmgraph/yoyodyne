@@ -12,22 +12,22 @@ covers:
     - internal/hookbd
     - internal/cli/bdscript.go
     - internal/doctor/bdscript.go
-checked_at: 175fc56fe42f69cd84cb709e0cc170ec8a6bac5d
+checked_at: 95e941f12d33b4e13ed4b67434684a6f43f3e002
 built: partly built
 parent: tracker
 status: active
-revision: 4
+revision: 5
 changed:
     action: amended
     by: architect
-    at: 2026-12-26T04:50:04.708606Z
-    reason: 'Document tree piece 1 (yoyodyne-0i1dw): the design said nothing was built, but build piece 1 landed at a0e32c240 on December 24. Checked against main 0e6fbb50: the section now says what piece 1 built and where, says piece 2 and the sync.remote test are not built, and the covered code adds the four places piece 1 wrote. The decisions are unchanged.'
+    at: 2026-12-28T23:23:04.113968Z
+    reason: 'Carries the approved change amendment-60b49f8a69dfea9655006ce894285b79: a reading for a person''s turn may now go ahead of readings that only refresh a page, for at most 30 seconds, which the change recording a person''s message first (yoyodyne-77pir) builds, read at 44ea6bca2. The order against writes and every decision in the design are unchanged.'
 approved:
     policy: approvals.designs
-    revision: 4
+    revision: 5
     by: harness
-    at: 2026-12-26T04:50:04.708606Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7170, for document-7170.1 under the automatic approval policy
+    at: 2026-12-28T23:23:04.113968Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7610, for document-7610.1 under the automatic approval policy
 ---
 # Every bd write on this machine waits its turn
 
@@ -37,7 +37,7 @@ This design answers the work item on keeping every bd write on this machine insi
 
 ## The problem
 
-The harness's own bd calls wait in one line at the store, in the order they asked (internal/beads/turns.go). Three kinds of bd call do not wait in that line today:
+The harness's own bd calls wait in one line at the store, in the order they asked, with one exception: a reading for a person's turn may go ahead of waiting readings that only refresh a page, and a page's reading that has been passed over for 30 seconds keeps its place (internal/beads/turns.go). The order against writes is unchanged: no reading goes ahead of a write that asked before it. Three kinds of bd call do not wait in that line today:
 
 1. **bd's own Git hooks.** The primary checkout's Git settings point the hooks folder at .beads/hooks. bd 1.1.2 has five hooks there: one before a commit, one while the commit message is prepared, one after a merge, one after a checkout, and one before a push. Each runs `bd hooks run` with the hook's name. Most of the harness's Git commands already turn hooks off with `-c core.hooksPath=/dev/null`. A few keep them on on purpose, `git worktree add` among them. A developer's own commits in its worktree also run them, because every worktree shares the primary checkout's Git settings. Each of those runs bd outside the line, whether the store is opened directly or through the server.
 2. **The harness's own calls once the server runs.** `takesTurns` skips the line for a client in server mode, on the reasoning that a server lets many callers in at once. That is the very thing Beads issue #5752 makes unsafe: a commit made inside an open transaction can write rows another caller had just committed back to their earlier values. bd 1.1.2 was built before any fix for it.
