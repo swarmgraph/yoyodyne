@@ -33,6 +33,7 @@ package cli
 // this port and shared by the browser's tabs and windows.
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"flag"
@@ -46,6 +47,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/amendment"
+	"github.com/mason-bryant/yoyodyne/internal/artifact"
 	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/buildinfo"
 	"github.com/mason-bryant/yoyodyne/internal/config"
@@ -743,7 +746,17 @@ func (r dashboardReader) WaitingOverlaps(ctx context.Context, document string) (
 	if err != nil {
 		return readmodel.WaitingOverlaps{}, err
 	}
-	return waitingOverlaps(ctx, document, writes, chatTracker(execution.OSProcessRunner{}, repository))
+	overlaps, err := waitingOverlaps(ctx, document, writes, chatTracker(execution.OSProcessRunner{}, repository))
+	var records []amendment.Record
+	proposals, unread := runstate.NewAmendmentStore(stateRoot, resolved.Config.Product.ID)
+	if unread == nil {
+		records, unread = proposals.List()
+	}
+	if unread != nil {
+		overlaps.ChangesProblem = unread.Error()
+	}
+	overlaps.Changes = append(overlaps.Changes, proposedChanges(document, records, writes)...)
+	return overlaps, err
 }
 
 // waitingOverlaps is WaitingOverlaps over the writes and the tracker it reads.
@@ -753,14 +766,32 @@ func waitingOverlaps(ctx context.Context, document string, writes []runstate.Pen
 	if len(writes) == 0 {
 		return found, nil
 	}
-	items, err := tracker.List(ctx, "")
-	if err != nil {
-		return found, err
+	for _, write := range writes {
+		if write.Impact != nil {
+			owner, _ := artifact.Owner(artifact.Kind(cmp.Or(write.DocumentKind, write.Kind)))
+			found.Changes = append(found.Changes, readmodel.WaitingChange{WriteID: write.ID, By: owner.Title(), At: write.WrittenAt, Impact: write.Impact})
+		}
 	}
-	for _, overlap := range orchestrator.AllDocumentOverlaps(writes, items) {
-		found.Work = append(found.Work, readmodel.OverlappedWork{ID: overlap.Item.ID, Title: overlap.Item.Title, Why: overlap.Why})
+	var err error
+	found.Work, err = orchestrator.OverlappedByWrite(ctx, tracker, writes...)
+	return found, err
+}
+
+// proposedChanges is each proposed change to one document that carries an
+// account, decided or not, that no waiting write is already carrying into it.
+func proposedChanges(document string, records []amendment.Record, writes []runstate.PendingWrite) []readmodel.WaitingChange {
+	waiting := amendment.Pending(records)
+	for _, approved := range amendment.Unlanded(records) {
+		waiting = append(waiting, approved.Proposal)
 	}
-	return found, nil
+	var changes []readmodel.WaitingChange
+	for _, proposal := range waiting {
+		carried := slices.ContainsFunc(writes, func(write runstate.PendingWrite) bool { return slices.Contains(write.Carries, proposal.ID) })
+		if proposal.Artifact == document && proposal.Impact != nil && !carried {
+			changes = append(changes, readmodel.WaitingChange{By: proposal.Role.Title(), At: proposal.RaisedAt, Impact: proposal.Impact})
+		}
+	}
+	return changes
 }
 
 // repositoryGit reads the product's repository, as configured now.

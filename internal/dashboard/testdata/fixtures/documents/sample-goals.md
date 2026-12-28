@@ -23,6 +23,15 @@ changed:
         - passage: p1.1
           outcome: open
           names: architect
+    impact:
+        passages:
+            - passage: p1.1
+              answers:
+                - document: sample-goals
+                  passage: p2.1
+                  why: The one who asked first is still offered it first.
+        follows:
+            - Neighbours are told when a tool is due.
 open_edits:
     - revision: 3
       passage: p1.1

@@ -151,6 +151,16 @@ func shortTitle(line TreeDocument) string {
 	return title + " (" + line.Kind + ")"
 }
 
+// passageName is how a passage is named in words: its document, the heading it
+// sits under and its first words.
+func passageName(line TreeDocument, passage artifact.PassageReading) string {
+	under := ""
+	if passage.Heading != "" {
+		under = ", under “" + passage.Heading + "”"
+	}
+	return shortTitle(line) + under + ": “" + openingWords(passage.Words) + "”"
+}
+
 func partOfDocument(passage, document LinkNode) PassageLink {
 	return PassageLink{From: passage, Says: LinkPartOf, To: document, Why: "The passage is in that document's text.", rank: 3}
 }
@@ -204,12 +214,7 @@ func buildGraph(ctx context.Context, reading DesignDocuments, read func(ctx cont
 		g.nodes[documentKey(line.ID)] = LinkNode{Key: documentKey(line.ID), Name: title + ", the whole document", Address: line.Address}
 		for _, passage := range document.passages {
 			key := passageKey(line.ID, passage.Address)
-			under := ""
-			if passage.Heading != "" {
-				under = ", under “" + passage.Heading + "”"
-			}
-			g.nodes[key] = LinkNode{Key: key, Name: title + under + ": “" + openingWords(passage.Words) + "”",
-				Address: passageAddress(line, passage.Address)}
+			g.nodes[key] = LinkNode{Key: key, Name: passageName(line, passage), Address: passageAddress(line, passage.Address)}
 			g.agreed[key] = passage.Agreed || slices.Contains(marked, passage.Address)
 		}
 		documents = append(documents, document)
@@ -317,18 +322,28 @@ func (g *documentGraph) addLink(document *graphDocument, source string, agreed b
 		return
 	}
 	to, toAgreed := documentKey(target.line.ID), false
-	if link.Fragment != "" {
-		// A heading stands for the first passage under it.
-		for _, passage := range target.passages {
-			if anchor := path.Dir(passage.Address); anchor == strings.ToLower(link.Fragment) {
-				to, toAgreed = passageKey(target.line.ID, passage.Address), passage.Agreed
-				break
-			}
+	anchor := strings.ToLower(link.Fragment)
+	// The link is drawn once, to the first passage directly under the heading,
+	// and every passage in the heading's section counts it as depending on it.
+	section := []string{}
+	for _, passage := range target.passages {
+		key := passageKey(target.line.ID, passage.Address)
+		directly := path.Dir(passage.Address) == anchor
+		if directly && len(section) == 0 {
+			to, toAgreed = key, passage.Agreed
+		}
+		if directly || slices.Contains(passage.Under, anchor) {
+			section = append(section, key)
 		}
 	}
-	g.depend(to, source, dependsByLink)
-	if to == documentKey(target.line.ID) {
-		g.nameWhole(to, documentKey(document.line.ID))
+	// A passage's link to a section it is in says nothing of what depends on it.
+	if !slices.Contains(section, source) {
+		for _, key := range section {
+			g.depend(key, source, dependsByLink)
+		}
+	}
+	if len(section) == 0 {
+		g.nameWhole(documentKey(target.line.ID), documentKey(document.line.ID))
 	}
 	if target != document && target.line.Parent == document.line.ID {
 		for _, passage := range target.passages {

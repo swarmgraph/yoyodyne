@@ -53,8 +53,12 @@ settle wait for your approval, and it is then written into your checkout. A
 document holds at most 50 open edits. The fields these are kept in are described in
 [the artifact settings](../configuration/artifacts.md).
 
+A revision that changes such a passage in more than wording also [says what the
+change affects](#what-a-change-to-an-agreed-passage-affects), and may ask you one
+question. One that does waits for your approval whatever the policy below says.
+
 With an automatic policy, such as `approvals.designs: automatic`, the harness
-confirms the saved document without asking you. Before it does, it holds the
+confirms any other saved document without asking you. Before it does, it holds the
 document to the checks its landing run would fail it on that can be told from
 the document and the repository: its words and links, and the document tree's
 rules — its size against its level's limit, its covers inside its parent's, a
@@ -604,3 +608,64 @@ checkout the configuration points to, and committing it is yours under your own
 identity. The printed result names that checkout and file, and `--json` carries
 it as `pending_commit`; a document going through a run carries `publishing`
 instead, naming the run.
+
+## What a change to an agreed passage affects
+
+A role that changes an agreed passage in more than wording says, in the same
+document block, what the change affects. The harness first works out what depends
+on each passage changed: the agreed passages that name it as what they support,
+link to the section it is in, or sit under it in the document tree, and the
+admitted work the revision overlaps. The role then answers for each of them,
+saying which of four reasons applies, or that none does and why:
+
+| The word written | What it means |
+| --- | --- |
+| `goals-admit` | It would change what a goal admits or refuses. |
+| `dependent-weakened` | It weakens or removes an agreed passage that another agreed passage, or admitted work, depends on. |
+| `running-work-changed` | It changes a number, limit or exception in a way that would change work already running. |
+| `leaves-contradiction` | It leaves two agreed passages contradicting each other. |
+
+```json
+"impact": {
+  "passages": [{"passage": "p12.3", "answers": [
+    {"document": "other-document", "passage": "p4.1", "why": "it still holds, because..."},
+    {"item": "work-item-id", "reason": "dependent-weakened", "why": "what it loses"}]}],
+  "follows": ["what follows once the change is built"],
+  "question": {"asks": "the one question", "reason": "dependent-weakened", "unblocks": "what the answer lets go ahead"}
+}
+```
+
+Where any reason applies, the revision asks you exactly one question, with its
+reason and what your answer unblocks. It is confirmed only by your approval,
+whatever its kind's approval setting says. Approving is your go ahead. Declining
+is no, and the revision goes back to its role with your reason in full. A change
+that raises two decisions is written as two revisions. Where no reason applies,
+nothing is asked of you and the revision follows its kind's setting. You can read
+and answer a question [on the document's
+page](../reading-a-document-page.md#what-each-change-says-it-affects), or decide
+it as you would [any document waiting on you](../what-waits-on-you.md).
+
+The harness hands a revision back, naming each problem, when:
+
+- a passage it changes, or something the harness found depends on one, has no
+  answer, or something is answered for twice. What several changed passages share
+  is answered for once, under any of them;
+- a reason is not one of the four words, or an answer gives neither a reason nor
+  why none applies;
+- a reason applies and there is no question, or a question lacks its wording, its
+  reason or what it unblocks;
+- it asks more than one question, or asks one while marked as consistent with
+  intent.
+
+One revision answers for at most 50 passages and work items. Where several
+changed passages have more than that between them, the role is told to split the
+revision. Where one passage alone has more, the role answers for the first 50 and
+adds a line under `follows` that speaks for the rest.
+
+A new document, a retire and a settle carry no such account. A change [proposed by
+a role that does not own the
+document](../configuration/protected-paths-and-proposals.md#proposing-a-change-to-a-document-you-do-not-own)
+may carry one, and the owner's revision that writes the change starts from it.
+Once the revision is recorded, the account is kept on its `changed` line, and in
+the file's Git history after that line is replaced. Revisions made before this was
+recorded wait on nobody for the lack of it.

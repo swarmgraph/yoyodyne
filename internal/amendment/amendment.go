@@ -96,6 +96,9 @@ type Entry struct {
 	// consistent is decided by the operator rather than by its owner. See
 	// ReservedForOperator.
 	Intent artifact.Intent `json:"intent,omitempty"`
+	// Impact is the proposer's account of what the change affects, which the
+	// revision that carries the change starts from (artifact.Impact).
+	Impact *artifact.Impact `json:"impact,omitempty"`
 }
 
 // Validate reports every contract violation in the entry at once.
@@ -108,6 +111,7 @@ func (e Entry) Validate() error {
 		problems = append(problems, fmt.Errorf("intent %q must be %q or %q, or left out", e.Intent, artifact.IntentConsistent, artifact.IntentFundamental))
 	}
 	problems = append(problems, boundText("change", e.Change), boundText("why", e.Why))
+	problems = append(problems, e.Impact.WrittenProblems(e.Intent)...)
 	if err := errors.Join(problems...); err != nil {
 		return fmt.Errorf("invalid proposed amendment: %w", err)
 	}
@@ -168,7 +172,7 @@ func Decode(payload string) ([]Entry, error) {
 	decoder := json.NewDecoder(bytes.NewReader([]byte(trimmed)))
 	decoder.DisallowUnknownFields()
 	var decoded document
-	if err := decoder.Decode(&decoded); err != nil {
+	if err := artifact.OneQuestion(decoder.Decode(&decoded)); err != nil {
 		return nil, fmt.Errorf("decode proposed amendments: %w", err)
 	}
 	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
@@ -234,8 +238,7 @@ type Proposal struct {
 	// Intent is what the proposer said the change does to the document's intent,
 	// exactly as Entry.Intent, and empty where it said nothing.
 	Intent artifact.Intent `json:"intent,omitempty"`
-	// Impact is the account of what the change affects. The harness keeps one it
-	// reads; an agent's own Entry has no place for it.
+	// Impact is the account of what the change affects, exactly as Entry.Impact.
 	Impact   *artifact.Impact `json:"impact,omitempty"`
 	RaisedAt time.Time        `json:"raised_at"`
 }
@@ -365,13 +368,16 @@ type Artifacts interface {
 // it — and when the proposer owns the artifact itself, which is a role asking
 // permission to do its own job.
 //
+// affects holds an entry's account of what the change affects to what the
+// harness finds it does; nil holds it to its own words alone.
+//
 // The error goes to the caller, which names it on the run's outcome for the
 // operator and is expected to carry it back to the role that wrote the entry, so
 // a role that misnames a document is told rather than left believing somebody was
 // asked. It is worded for both readers: what a refusal says is what its author
 // has to answer to propose the change again. Nothing here decides who is told —
 // the caller knows which role it collected from, and this does not.
-func Collect(entries []Entry, attribution Attribution, artifacts Artifacts, now time.Time) ([]Proposal, error) {
+func Collect(entries []Entry, attribution Attribution, artifacts Artifacts, affects func(Entry) error, now time.Time) ([]Proposal, error) {
 	collected := make([]Proposal, 0, len(entries))
 	var problems []error
 	for _, entry := range entries {
@@ -394,6 +400,12 @@ func Collect(entries []Entry, attribution Attribution, artifacts Artifacts, now 
 			problems = append(problems, fmt.Errorf("%s: a %s artifact is the %s's own, so it amends one rather than proposing a change to it", named, found.Kind, owner))
 			continue
 		}
+		if entry.Impact != nil && affects != nil {
+			if err := affects(entry); err != nil {
+				problems = append(problems, fmt.Errorf("%s: %w", named, err))
+				continue
+			}
+		}
 		id, err := NewID()
 		if err != nil {
 			problems = append(problems, err)
@@ -414,6 +426,7 @@ func Collect(entries []Entry, attribution Attribution, artifacts Artifacts, now 
 			Change:        strings.TrimSpace(entry.Change),
 			Why:           strings.TrimSpace(entry.Why),
 			Intent:        entry.Intent,
+			Impact:        entry.Impact,
 			RaisedAt:      now.UTC(),
 		}
 		if revision := found.RevisionNumber(); revision >= 0 {
@@ -457,6 +470,11 @@ func (p Proposal) Render() string {
 	for _, line := range indent("why: " + p.Why) {
 		rendered.WriteString(line)
 	}
+	if asked := p.Impact.Asked(); asked != nil {
+		for _, line := range indent("asks the operator, because " + asked.Reason.Says() + ": " + asked.Asks) {
+			rendered.WriteString(line)
+		}
+	}
 	return rendered.String()
 }
 
@@ -486,6 +504,6 @@ To propose, end what you say with at most one block of this shape:
 {"proposals":[{"artifact":"artifact-id","change":"what should become true of the document","why":"what makes the case for it"}]}
 ` + "```" + `
 
-"artifact" is the id of an existing document — the file name of the artifact, without its extension. A proposal naming a document nobody records reaches nobody, because there is no owner to decide it. One block carries at most ` + maxProposalsPerReplyText + ` proposals, and each one takes an artifact, a change, and a reason, and optionally an "intent", and nothing else. "intent" is "consistent" where the goals would admit and refuse exactly the work they did before the change, and "fundamental" where they would not; it matters only on a change to the brief or the goals, where leaving it out sends the change to the operator. If you are also reporting something, put this block before the report block, which is always last. Leave the block out entirely when you have nothing to propose, which is most of the time.
+"artifact" is the id of an existing document — the file name of the artifact, without its extension. A proposal naming a document nobody records reaches nobody, because there is no owner to decide it. One block carries at most ` + maxProposalsPerReplyText + ` proposals, and each one takes an artifact, a change, and a reason, and optionally an "intent" and an "impact", and nothing else. "intent" is "consistent" where the goals would admit and refuse exactly the work they did before the change, and "fundamental" where they would not; it matters only on a change to the brief or the goals, where leaving it out sends the change to the operator. "impact" says what the change affects, wherever it would change an agreed passage in more than wording: "impact":{"passages":[{"passage":"p12.3","answers":[{"document":"other-document","passage":"p4.1","why":"it still holds, because..."},{"item":"work-item-id","reason":"dependent-weakened","why":"what it loses"}]}],"follows":["what follows once the change is built"],"question":{"asks":"the one question","reason":"dependent-weakened","unblocks":"what the answer lets go ahead"}}. "passages" names each agreed passage it would change, by its identity in the document's header or its address, and answers for every agreed passage and admitted work item the harness finds depends on it; a proposal that leaves one out is refused, naming it. ` + artifact.ImpactReasonsContract + ` The owner's revision that carries your change carries your account and its question, and it is that revision the operator is asked about. Leave "impact" out where the change is wording only. If you are also reporting something, put this block before the report block, which is always last. Leave the block out entirely when you have nothing to propose, which is most of the time.
 
 Writing the block is not the same as the proposal being recorded. The harness refuses one that names a document it has no record of, and one against a document you own yourself, and it can only tell you so after the reply that carried it: if it invokes you again, that turn opens with the refusal in its own words and you propose again from there — and if it does not, the refusal is on the run for the operator and you never hear it. So nothing you write may assert that a proposal has been raised: at the moment you write it you do not know, and a document, a comment, or a note claiming a proposal nobody is holding is a false record that outlives this work. Say what you propose in your reply, where it is read beside the block that carried it.`
