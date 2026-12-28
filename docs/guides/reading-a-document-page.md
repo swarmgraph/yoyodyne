@@ -396,9 +396,11 @@ document and another ([how they are
 found](documents/keeping-documents-true.md#contradictions-between-a-document-and-those-it-is-joined-to)).
 Each shows both passages as they were quoted, why the two documents were
 compared (one is above the other in the tree, one names the other as supporting
-it, or one links to the other), when and at which commit they were read, what is not known yet, and who moves it next: the owner of the document
-marked as needing an update. **Open the passage** selects this document's
-passage, and a link leads to the other. Where a text no longer holds the words
+it, or one links to the other), when and at which commit they were read, what is
+not known yet, and who moves it next: the owner of the document marked as
+needing an update. **Open the passage** selects this document's passage, and a
+link leads to the other. An architectural invariant has no page here, so in place
+of the link the entry says that it is one and where it is filed. Where a text no longer holds the words
 quoted, the entry says that whether the two still disagree is not known.
 
 Two kinds of conflict are shown as **not checked**, with the reason, because

@@ -89,7 +89,7 @@ type DesignDocuments struct {
 	// is due a part description, and `yoyo document uncovered` lists them.
 	UncoveredCode int `json:"uncovered_code"`
 	// Contradicted is how many documents were found, after a landing, to
-	// contradict another document in the document tree, and so need an update
+	// contradict another document, and so need an update
 	// (docs/designs/documents-pass.md, decision 15). They are counted among
 	// NeedsUpdate too.
 	Contradicted int `json:"contradicted"`
@@ -158,6 +158,10 @@ type DesignDocuments struct {
 	// kept in memory with the reading so search looks through every document
 	// without reading Git again (SearchDocuments). It is never served whole.
 	texts map[string]string
+	// invariants is each active architectural invariant, which the tree leaves
+	// out, so a conflict with one can name it (documentconflicts.go). It is
+	// kept where the tree is, and is never served.
+	invariants []TreeDocument
 	// graph is what the documents connect to, worked out from texts the first
 	// time a page asks and kept with the reading (documentlinks.go).
 	graph *keptGraph
@@ -280,6 +284,7 @@ func ReadDesignDocuments(ctx context.Context, sources DesignDocumentSources) (De
 			}
 		}
 		reading.Tree, reading.Overview, reading.texts = readTree(ctx, sources.Git, documents, head, readable)
+		reading.invariants = activeInvariants(documents)
 		reading.graph = &keptGraph{}
 		Step(ctx, "reading each document's stage from the conversations' waiting revisions")
 		stageTree(reading.Tree, head, sources.Conversations, sources.Landed)
@@ -501,7 +506,7 @@ func (d DesignDocuments) UpkeepLine() string {
 // Line is the reading in one line for `yoyo status`: how many documents need
 // an update and how many a review, the one that has waited longest, how many
 // are held until epic mode ends and where each is named, how many contradict
-// another document in the tree, and how many code files no part description
+// another document, and how many code files no part description
 // covers.
 func (d DesignDocuments) Line() string {
 	var said string
@@ -531,7 +536,7 @@ func (d DesignDocuments) Line() string {
 		said += "; " + d.ScopeProblem
 	}
 	if d.Contradicted > 0 {
-		said += fmt.Sprintf("; %d of them contradict another document in the document tree, which nothing refuses", d.Contradicted)
+		said += fmt.Sprintf("; %d of them contradict another document, which nothing refuses", d.Contradicted)
 	}
 	switch d.UncoveredCode {
 	case 0:

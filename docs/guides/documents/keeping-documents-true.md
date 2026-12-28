@@ -196,8 +196,9 @@ landing found while one runs is taken by the next.
 A round leaves out a document whose own file one of its landings changed,
 because that revision was written from the code, and a document whose latest
 answer is untrue, because the scheduled pass takes it straight to a writing
-turn. A document a landing changed is asked instead whether it contradicts the
-documents above and below it, as the next section says. The documents behind
+turn. A document a landing changed is compared instead with the documents it is
+joined to, as [the section on contradictions
+below](#contradictions-between-a-document-and-those-it-is-joined-to) says. The documents behind
 are checked longest behind first, by when the first commit since its last check
 changed code it covers; among documents that fell behind at the same commit,
 part descriptions first, then designs and specifications, then decisions and
@@ -470,7 +471,9 @@ document for the architect, with the reason recorded: one already moved there
 by a turn on the other document, so the two are never sent back and forth; and
 one whose other document is a product document (the brief, the goals, the
 non-goals or the operating rules), because a contradiction is never marked on
-a product document, as the overview rule above says. Each document is one turn of that conversation,
+a product document, as [the section above on
+contradictions](#contradictions-between-a-document-and-those-it-is-joined-to)
+says. Each document is one turn of that conversation,
 started in a fresh provider session, on the same cheaper model, handed the
 document whole, what was found wrong, and the change to its code. A document
 over 64 KiB is revised one section at a time: the turn is handed the part the

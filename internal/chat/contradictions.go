@@ -21,7 +21,7 @@ func (s *Session) renderContradictionLine() string {
 	}
 	found, err := s.options.DocumentContradictions()
 	if err != nil {
-		return "Which documents contradict another document in the document tree could not be read this turn: " + singleLine(err.Error(), maxTrackerFailureBytes) + "\n\n"
+		return "Which documents contradict another document could not be read this turn: " + singleLine(err.Error(), maxTrackerFailureBytes) + "\n\n"
 	}
 	problem := ""
 	if len(found) > 0 {

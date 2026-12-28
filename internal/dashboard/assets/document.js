@@ -2502,6 +2502,8 @@
         var line = paragraph("view-line", "");
         line.appendChild(there);
         item.appendChild(line);
+      } else if (conflict.other_says) {
+        item.appendChild(paragraph("view-line", conflict.other_says));
       }
       list.appendChild(item);
     });

@@ -73,7 +73,7 @@ func (a *activeRun) changeCovering(ctx context.Context) []string {
 }
 
 // coveringContradictions is, by document path, what each document in force at
-// root was found to contradict in the document tree, read from the record of
+// root was found to contradict, read from the record of
 // document checks in the state folder, so a developer run touching code such
 // a document covers is told both passages (docs/designs/documents-pass.md,
 // decision 15). A record that cannot be read hands none, as covering

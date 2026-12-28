@@ -244,7 +244,7 @@ type WriteRequest struct {
 	// it. Text is still the document whole, for its size.
 	Part *WritePart
 	// Contradictions are set where the turn is taken because the document
-	// contradicts another in the document tree. Beside writing a revision, the
+	// contradicts another. Beside writing a revision, the
 	// turn may then answer that the two do not really disagree, which settles
 	// each of them, or that the other document is the wrong one, which moves
 	// each to that document (settleContradictions).
@@ -1101,7 +1101,7 @@ type writingTurns struct {
 
 // straight says the document goes to a writing turn with no quick check
 // first: it is already found untrue and unchanged since, or it contradicts
-// another document in the tree (contradicted).
+// another document (contradicted).
 func (w writingTurns) straight(standing doccoverage.Standing, latest map[string]doccoverage.CheckResult) bool {
 	if w.contradicted(standing) {
 		return true
@@ -1142,7 +1142,7 @@ func contradictionFinding(standing doccoverage.Standing) string {
 	for _, contradiction := range standing.Contradictions {
 		says = append(says, contradiction.Says())
 	}
-	return "it contradicts another document in the document tree, and it is the one marked to bring into line: " + strings.Join(says, "; ")
+	return "it contradicts another document, and it is the one marked to bring into line: " + strings.Join(says, "; ")
 }
 
 // productDocuments are the ids of the product documents among documents: the

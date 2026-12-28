@@ -2372,6 +2372,18 @@ for (const size of sizes) {
       }
     });
 
+    test("a conflict with an invariant says what it is and where it is filed, with no link to a page", async ({ page }) => {
+      const says = "One owner (invariant) is an active architectural invariant, which has no page of its own here. It is filed at docs/decisions/invariants/one-owner.md.";
+      await changedReading(page, "documents-pass", { change: (body) => ({ ...body,
+        conflicts: [{ ...body.conflicts[0], other: "One owner (invariant)", other_address: "", other_says: says }] }) });
+      await openDocument(page, "documents-pass");
+      await page.getByRole("button", { name: "Conflicts", exact: true }).click();
+      const entry = page.locator("#conflicts .view-entry");
+      await expect(entry).toHaveCount(1);
+      await expect(entry.getByText(says, { exact: true })).toBeVisible();
+      await expect(entry.getByRole("link")).toHaveCount(0);
+    });
+
     test("Changes and Conflicts open and close by keyboard, with focus back where they were opened from", async ({ page }) => {
       await openDocument(page, "documents-pass");
       for (const name of ["Changes since you last looked", "Conflicts"]) {

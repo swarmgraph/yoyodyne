@@ -10,6 +10,7 @@ package readmodel
 import (
 	"context"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/artifact"
@@ -25,9 +26,12 @@ type DocumentConflict struct {
 	// from, empty where the text no longer holds those words.
 	Passage string `json:"passage,omitempty"`
 	// Other names the other document, and OtherAddress is where its passage is
-	// read, or the document where its text no longer holds the words.
+	// read, or the document where its text no longer holds the words. An
+	// invariant has no page, so its OtherAddress is empty and OtherSays says
+	// what it is and where it is filed.
 	Other        string `json:"other"`
 	OtherAddress string `json:"other_address"`
+	OtherSays    string `json:"other_says,omitempty"`
 	There        string `json:"there"`
 	// Commit is what both were read at, and At when it was found. Moved is why
 	// it was later placed on the document now marked, empty for most.
@@ -63,7 +67,14 @@ func documentConflict(ctx context.Context, reading DesignDocuments, line TreeDoc
 	if found.Upper == line.ID {
 		otherID, here, there = found.Lower, found.UpperPassage, found.LowerPassage
 	}
-	other, inTree := reading.FindTreeDocument(otherID)
+	other, known := reading.FindTreeDocument(otherID)
+	invariant := false
+	if !known {
+		at := slices.IndexFunc(reading.invariants, func(each TreeDocument) bool { return each.ID == otherID })
+		if invariant = at >= 0; invariant {
+			other, known = reading.invariants[at], true
+		}
+	}
 	conflict := DocumentConflict{Here: here, There: there, Commit: found.Commit, At: found.At, Moved: found.Moved, Unknown: []string{}}
 	gone := func(title string) {
 		conflict.Unknown = append(conflict.Unknown, fmt.Sprintf("Whether the two still disagree: the words quoted from %s are no longer in its text, and no check has compared the two since.", title))
@@ -73,11 +84,14 @@ func documentConflict(ctx context.Context, reading DesignDocuments, line TreeDoc
 	} else {
 		gone(shortTitle(line))
 	}
-	if !inTree {
+	if !known {
 		conflict.Other = otherID
 		conflict.Unknown = append(conflict.Unknown, fmt.Sprintf("Whether it still matters: %s is no longer in the document tree.", otherID))
 	} else {
 		conflict.Other, conflict.OtherAddress = shortTitle(other), other.Address
+		if invariant {
+			conflict.OtherSays = fmt.Sprintf("%s is an active architectural invariant, which has no page of its own here. It is filed at %s.", conflict.Other, other.Path)
+		}
 		text, kept := reading.texts[other.ID]
 		if !kept {
 			if content, err := read(ctx, reading.Commit, other.Path); err != nil {
@@ -89,10 +103,10 @@ func documentConflict(ctx context.Context, reading DesignDocuments, line TreeDoc
 			}
 		}
 		if kept {
-			if passage, held := passageQuoted(artifact.ReadPassages(artifact.Kind(other.Kind), text), there); held {
-				conflict.OtherAddress = passageAddress(other, passage.Address)
-			} else {
+			if passage, held := passageQuoted(artifact.ReadPassages(artifact.Kind(other.Kind), text), there); !held {
 				gone(conflict.Other)
+			} else if !invariant {
+				conflict.OtherAddress = passageAddress(other, passage.Address)
 			}
 		}
 	}

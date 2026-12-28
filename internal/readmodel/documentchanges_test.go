@@ -122,6 +122,63 @@ func TestWhatChangedInADocumentTheTreeDoesNotHoldIsNoSuchDocument(t *testing.T) 
 	}
 }
 
+// An active invariant is not in the tree, so a conflict with one names it by its
+// title and says what it is, whichever of the two is marked, rather than saying
+// it is gone.
+func TestAConflictWithAnInvariantNamesItAndSaysItHasNoPage(t *testing.T) {
+	t.Parallel()
+
+	reading := linksFixture()
+	reading.invariants = activeInvariants([]doccoverage.Document{
+		{ID: "queue", Kind: "design", Title: "Queue"},
+		{ID: "lent-once", Kind: doccoverage.KindInvariant, Title: "A tool is lent once", Path: "docs/decisions/invariants/lent-once.md"},
+	})
+	const title = "A tool is lent once (invariant)"
+	reading.Documents = []DesignDocument{
+		{ID: "queue", Contradictions: []doccoverage.Contradiction{{Lower: "queue", Upper: "lent-once", LowerPassage: "The queue is first come, first served.", UpperPassage: "No tool is lent twice.", Related: doccoverage.RelationLinks}}},
+		{ID: "lent-once", Contradictions: []doccoverage.Contradiction{{Lower: "lent-once", Upper: "rules", LowerPassage: "Words it no longer holds.", UpperPassage: "Nobody pays twice.", Related: doccoverage.RelationLinks}}},
+		{ID: "fees", Contradictions: []doccoverage.Contradiction{{Lower: "fees", Upper: "retired", LowerPassage: "Fees follow the rules", UpperPassage: "x", Related: doccoverage.RelationLinks}}},
+	}
+	conflictOf := func(id string) DocumentConflict {
+		t.Helper()
+		page, err := ReadDocumentPage(context.Background(), reading, id, func(_ context.Context, _, path string) ([]byte, error) {
+			if path == "docs/decisions/invariants/lent-once.md" {
+				return []byte("---\nid: lent-once\n---\n# Lent once\n\n## Must hold\n\nNo tool is lent twice.\n"), nil
+			}
+			for _, line := range reading.Tree {
+				if line.Path == path {
+					return []byte("---\nid: " + line.ID + "\n---\n" + reading.texts[line.ID]), nil
+				}
+			}
+			return nil, errors.New("not there")
+		})
+		if err != nil || len(page.Conflicts) != 1 {
+			t.Fatalf("%s: %+v, %v", id, page.Conflicts, err)
+		}
+		return page.Conflicts[0]
+	}
+
+	const says = title + " is an active architectural invariant, which has no page of its own here. It is filed at docs/decisions/invariants/lent-once.md."
+	unmarked, marked := conflictOf("queue"), conflictOf("rules")
+	for name, conflict := range map[string]DocumentConflict{"unmarked": unmarked, "marked": marked} {
+		if conflict.Other != title || conflict.OtherAddress != "" || conflict.OtherSays != says || strings.Contains(strings.Join(conflict.Unknown, " "), "no longer in the document tree") {
+			t.Errorf("the %s invariant: %+v", name, conflict)
+		}
+	}
+	if unmarked.Related != "Queue (design) links to "+title || unmarked.Next != "The architect, who owns Queue (design), which is marked as needing an update." || len(unmarked.Unknown) != 2 {
+		t.Errorf("against the unmarked invariant: %+v", unmarked)
+	}
+	if marked.Related != title+" links to Operating rules (rules)" || marked.Next != "The architect, who owns "+title+", which is marked as needing an update." ||
+		!strings.Contains(marked.Unknown[0], "the words quoted from "+title+" are no longer in its text") {
+		t.Errorf("against the marked invariant: %+v", marked)
+	}
+
+	// A document that really is gone is still said to be.
+	if gone := conflictOf("fees"); gone.Other != "retired" || gone.OtherSays != "" || !strings.Contains(gone.Unknown[0], "retired is no longer in the document tree") {
+		t.Errorf("against a document that is gone: %+v", gone)
+	}
+}
+
 // A recorded contradiction is on both documents' pages, each from its own side,
 // with where each passage stands, what is not known, and the owner of the
 // marked document as who moves it next. Words a text no longer holds open

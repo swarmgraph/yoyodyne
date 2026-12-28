@@ -338,7 +338,7 @@ func ContradictionLine(found []ContradictedDocument) string {
 			revised = append(revised, each)
 		}
 	}
-	said := fmt.Sprintf("Documents contradicting another document in the document tree: %d, each marked needs update; nothing is refused for them", len(found))
+	said := fmt.Sprintf("Documents contradicting another document: %d, each marked needs update; nothing is refused for them", len(found))
 	if len(held) == 0 {
 		said += ", and the document upkeep run revises them."
 		return said + coveringSentence(revised, "Those covering code", "None of them covers code.")

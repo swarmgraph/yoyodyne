@@ -8,7 +8,7 @@ import (
 )
 
 // conversationContradictions reads, for the line at the top of every turn,
-// the documents found contradicting another document in the document tree:
+// the documents found contradicting another document:
 // the documents in force at repository and the record of document checks in
 // the state folder. A state folder that cannot be named has no record, so
 // nothing is said.

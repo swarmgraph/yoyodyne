@@ -403,7 +403,7 @@ type Options struct {
 	DocumentTree DocumentTree
 	FollowUps    FollowUps
 	// DocumentContradictions reads the documents found, after a landing, to
-	// contradict another document in the document tree, which every turn opens
+	// contradict another document, which every turn opens
 	// by counting (contradictions.go). It is optional, and a conversation
 	// without one says nothing of them.
 	DocumentContradictions func() ([]doccoverage.ContradictedDocument, error)
