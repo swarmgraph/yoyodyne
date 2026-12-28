@@ -223,7 +223,7 @@ func (q *queuePromotion) closedOutside(ctx context.Context, number int) error {
 // and its work item, once, and writes down that it did.
 func (q *queuePromotion) recordLandedOutside(ctx context.Context) error {
 	handback := q.landing.Handback
-	completion := MergeQueueRunCompletion{Store: q.p.Pipeline.Store, Tracker: q.p.Pipeline.Tracker, Now: func() time.Time { return q.now() }}
+	completion := MergeQueueRunCompletion{Store: q.p.Pipeline.Store, Tracker: q.p.Pipeline.Tracker, ChildLinks: q.p.Pipeline.ChildLinks, Now: func() time.Time { return q.now() }}
 	if err := completion.RecordOutside(ctx, q.entry, *handback); err != nil {
 		return MergeQueueHandbackUndelivered{Entry: q.entry, Err: fmt.Errorf("record on run %s and %s that merge queue entry %d landed outside the queue: %w",
 			q.entry.RunID, q.entry.WorkItemID, q.entry.Order, err)}
@@ -248,7 +248,7 @@ func (c MergeQueueRunCompletion) RecordOutside(ctx context.Context, entry runsta
 		if previous == "" {
 			previous = landed
 		}
-		if _, err := c.Store.Update(ctx, entry.RunID, runstate.IntegrationRecorded{
+		recorded, err := c.Store.Update(ctx, entry.RunID, runstate.IntegrationRecorded{
 			Integration: runstate.Integration{
 				TargetBranch:         entry.TargetBranch,
 				SourceCommit:         landed,
@@ -256,9 +256,12 @@ func (c MergeQueueRunCompletion) RecordOutside(ctx context.Context, entry runsta
 				PreviousTargetCommit: previous,
 			},
 			At: c.now(),
-		}); err != nil {
+		})
+		if err != nil {
 			return err
 		}
+		// As RecordRun does for a document landing in the queue (childlinks.go).
+		c.ChildLinks.documentLandedNoting(ctx, c.Tracker, recorded)
 	}
 	item, err := c.Tracker.Show(ctx, entry.WorkItemID)
 	if err != nil {

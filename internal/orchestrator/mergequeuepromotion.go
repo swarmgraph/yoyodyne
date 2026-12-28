@@ -2107,6 +2107,9 @@ func (q *queuePromotion) follow(ctx context.Context) error {
 type MergeQueueRunCompletion struct {
 	Store   StateStore
 	Tracker WorkTracker
+	// ChildLinks writes a follow-up for each child its parent does not link to
+	// once a document run's entry lands (childlinks.go). Nil writes none.
+	ChildLinks *ChildLinkFollowUps
 	// Now is the clock; nil is time.Now.
 	Now func() time.Time
 }
@@ -2150,7 +2153,7 @@ func (c MergeQueueRunCompletion) RecordRun(ctx context.Context, entry runstate.M
 	for _, other := range completion.With {
 		landedWith = append(landedWith, runstate.IntegrationLandedWith{EntryID: other.EntryID, RunID: other.RunID, WorkItemID: other.WorkItemID})
 	}
-	_, err = c.Store.Update(ctx, entry.RunID, runstate.IntegrationRecorded{
+	recorded, err := c.Store.Update(ctx, entry.RunID, runstate.IntegrationRecorded{
 		Integration: runstate.Integration{
 			TargetBranch:         entry.TargetBranch,
 			SourceCommit:         completion.Landed,
@@ -2162,7 +2165,14 @@ func (c MergeQueueRunCompletion) RecordRun(ctx context.Context, entry runstate.M
 		CandidateReview: review,
 		At:              c.now(),
 	})
-	return err
+	if err != nil {
+		return err
+	}
+	// A document's landing writes a follow-up for each child a parent does not
+	// link to. It never stops the landing: what could not be written is noted on
+	// the document's work item (childlinks.go).
+	c.ChildLinks.documentLandedNoting(ctx, c.Tracker, recorded)
+	return nil
 }
 
 // resolvedApproval is the review that approved the landed candidate for an

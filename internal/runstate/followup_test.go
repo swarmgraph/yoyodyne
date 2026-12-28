@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -261,5 +262,77 @@ func TestTheFollowUpStoreNeverWritesOutsideTheStateRoot(t *testing.T) {
 	}
 	if len(entries) != 0 {
 		t.Fatalf("the store wrote %d entries outside the state root", len(entries))
+	}
+}
+
+func sameCheck(kept, offered followup.FollowUp) bool {
+	return kept.State == followup.StateOpen && kept.Check.Name == offered.Check.Name && reflect.DeepEqual(kept.Check.Arguments, offered.Check.Arguments)
+}
+
+// Stores opened separately over one state root, as separate processes open
+// them, share only the lock on the disk: offered the same follow-up at the same
+// moment, they record it once between them.
+func TestAFollowUpOfferedByManyStoresAtOnceIsRecordedOnce(t *testing.T) {
+	t.Parallel()
+	const writers = 8
+	for range 5 {
+		first, root := newFollowUpStore(t)
+		start := make(chan struct{})
+		recorded, errs := make([]int, writers), make([]error, writers)
+		var wait sync.WaitGroup
+		for i := range writers {
+			store, err := NewFollowUpStore(root, "yoyodyne")
+			if err != nil {
+				t.Fatal(err)
+			}
+			wait.Add(1)
+			go func() {
+				defer wait.Done()
+				<-start
+				written, err := store.AddUnanswered([]followup.FollowUp{newFollowUp()}, sameCheck)
+				recorded[i], errs[i] = len(written), err
+			}()
+		}
+		close(start)
+		wait.Wait()
+		total := 0
+		for i := range writers {
+			if errs[i] != nil {
+				t.Fatal(errs[i])
+			}
+			total += recorded[i]
+		}
+		if kept, err := first.List(); err != nil || len(kept) != 1 || total != 1 {
+			t.Fatalf("kept %d and reported %d recorded, %v; want one", len(kept), total, err)
+		}
+	}
+}
+
+// Offering records what nothing kept answers, one offered twice in a call once,
+// and the rest where one is refused. While a kept record cannot be read it
+// records nothing, because that record might be the answer.
+func TestOfferedFollowUpsAreRecordedWhereNoneKeptAnswers(t *testing.T) {
+	t.Parallel()
+	store, root := newFollowUpStore(t)
+	refused := newFollowUp()
+	refused.Check = followup.Check{Name: "no-such-check"}
+	written, err := store.AddUnanswered([]followup.FollowUp{refused, newFollowUp(), newFollowUp()}, sameCheck)
+	if err == nil || len(written) != 1 {
+		t.Fatalf("AddUnanswered() = %+v, %v; want one recorded and the refused one named", written, err)
+	}
+	if _, err := store.Close(written[0].ID, followup.ClosedByOwner, "done", followUpWritten.Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if again, err := store.AddUnanswered([]followup.FollowUp{newFollowUp()}, sameCheck); err != nil || len(again) != 1 {
+		t.Fatalf("AddUnanswered() past a closed one = %+v, %v; want it recorded", again, err)
+	}
+	path := filepath.Join(home.ProductDirectory(root, "yoyodyne"), "follow-ups", written[0].ID+".json")
+	if err := os.WriteFile(path, []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	other := newFollowUp()
+	other.Check.Arguments = map[string]string{followup.ArgItem: "yoyodyne-other"}
+	if none, err := store.AddUnanswered([]followup.FollowUp{other}, sameCheck); err == nil || len(none) != 0 {
+		t.Fatalf("AddUnanswered() past an unreadable record = %+v, %v; want nothing recorded", none, err)
 	}
 }

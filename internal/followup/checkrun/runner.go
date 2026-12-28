@@ -52,9 +52,9 @@ type Finding struct {
 	Detail      string
 }
 
-// Evaluator runs checks of one kind.
+// Evaluator runs the checks of one kind that open follow-ups wait on.
 type Evaluator interface {
-	Evaluate(ctx context.Context, check followup.Check) Finding
+	Evaluate(ctx context.Context, standing followup.FollowUp) Finding
 }
 
 // Runner runs open follow-ups' checks.
@@ -157,7 +157,7 @@ func (r *Runner) Round(ctx context.Context, now time.Time) Round {
 		}
 		r.last[standing.ID] = now
 		round.Ran++
-		found := r.evaluate(ctx, standing.Check)
+		found := r.evaluate(ctx, standing)
 		result := followup.CheckResult{At: now, Passed: found.Passed, CouldNotRun: found.CouldNotRun, Detail: found.Detail}
 		recorded, changed, err := r.Store.Record(standing.ID, result)
 		if err != nil {
@@ -209,7 +209,8 @@ func (r *Runner) intervalFor(check followup.Check) time.Duration {
 	return DefaultInterval
 }
 
-func (r *Runner) evaluate(ctx context.Context, check followup.Check) Finding {
+func (r *Runner) evaluate(ctx context.Context, standing followup.FollowUp) Finding {
+	check := standing.Check
 	var evaluator Evaluator
 	switch check.Name {
 	case followup.CheckEnvironment:
@@ -222,5 +223,5 @@ func (r *Runner) evaluate(ctx context.Context, check followup.Check) Finding {
 	if evaluator == nil {
 		return Finding{CouldNotRun: fmt.Sprintf("this build of the harness has no way to run the %q check yet", check.Name)}
 	}
-	return evaluator.Evaluate(ctx, check)
+	return evaluator.Evaluate(ctx, standing)
 }

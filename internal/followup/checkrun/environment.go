@@ -52,7 +52,8 @@ type Environment struct {
 }
 
 // Evaluate runs one environment check.
-func (e Environment) Evaluate(ctx context.Context, check followup.Check) Finding {
+func (e Environment) Evaluate(ctx context.Context, standing followup.FollowUp) Finding {
+	check := standing.Check
 	timeout := e.Timeout
 	if timeout <= 0 {
 		timeout = DefaultEnvironmentTimeout

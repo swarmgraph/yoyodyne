@@ -349,7 +349,7 @@ func (g Git) heldCommits(ctx context.Context, answers savedAnswers) (map[string]
 	for id := range ids {
 		input.WriteString(id + "^{commit}\n")
 	}
-	out, err := g.runWith(ctx, strings.NewReader(input.String()), "cat-file", "--batch-check=%(objectname) %(objecttype)")
+	out, err := g.runWith(ctx, strings.NewReader(input.String()), nil, "cat-file", "--batch-check=%(objectname) %(objecttype)")
 	if err != nil {
 		return nil, false
 	}

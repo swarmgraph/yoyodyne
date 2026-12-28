@@ -117,9 +117,9 @@ type RunReloaded struct {
 	}
 }
 
-// Evaluate reads the run the check names.
-func (c RunReloaded) Evaluate(_ context.Context, check followup.Check) checkrun.Finding {
-	runID := check.Arguments[followup.ArgRun]
+// Evaluate reads the run the follow-up's check names.
+func (c RunReloaded) Evaluate(_ context.Context, standing followup.FollowUp) checkrun.Finding {
+	runID := standing.Check.Arguments[followup.ArgRun]
 	if c.Runs == nil {
 		return checkrun.Finding{CouldNotRun: "no run store is wired to read the run again"}
 	}

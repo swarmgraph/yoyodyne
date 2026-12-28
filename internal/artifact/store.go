@@ -999,6 +999,27 @@ func ParseDocument(content []byte) (Artifact, error) {
 	return parse(string(content))
 }
 
+// ErrNoHeader is a file that does not open with a header, so it is not a
+// document at all, unlike one whose header could not be read.
+var ErrNoHeader = errors.New("it does not open with `---` frontmatter naming its id, kind, title, status, and revisions")
+
+// HeaderID is the id a file's header names, whatever else in the header this
+// build cannot read, such as a field a newer build added. It is empty where the
+// header is readable and names none, and an error where the header is not one.
+func HeaderID(content []byte) (string, error) {
+	metadata, _, err := splitDocument(string(content))
+	if err != nil {
+		return "", err
+	}
+	var named struct {
+		ID string `yaml:"id"`
+	}
+	if err := yaml.Unmarshal([]byte(metadata), &named); err != nil {
+		return "", fmt.Errorf("its frontmatter could not be read: %w", err)
+	}
+	return strings.TrimSpace(named.ID), nil
+}
+
 // DocumentBody is a document file's text below its header, verbatim, which is
 // what a level's size limit in the document tree is measured on.
 func DocumentBody(content []byte) (string, error) {
@@ -1022,7 +1043,7 @@ func splitDocument(content string) (metadata, body string, err error) {
 	// wrote one must not turn an artifact into an unidentified document.
 	lines := strings.Split(strings.TrimPrefix(content, "\ufeff"), "\n")
 	if len(lines) == 0 || strings.TrimSpace(lines[0]) != frontmatterFence {
-		return "", "", errors.New("it does not open with `---` frontmatter naming its id, kind, title, status, and revisions")
+		return "", "", ErrNoHeader
 	}
 	for index := 1; index < len(lines); index++ {
 		if strings.TrimSpace(lines[index]) == frontmatterFence {

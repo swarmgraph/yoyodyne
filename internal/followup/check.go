@@ -74,6 +74,13 @@ const (
 	// CheckCommand is a command check the project declares by name in its
 	// configuration. Argument: name, the declared name and never the command.
 	CheckCommand CheckName = "command"
+	// CheckChildLinked is a parent document linking down to one of its
+	// children, on the target branch the follow-up names (FollowUp.ReadFrom) at
+	// its current commit, or nothing being
+	// owed any more because the child no longer names that parent or is no
+	// longer in the tree (docs/designs/missing-child-links-reach-their-owner.md,
+	// decision 2). Arguments: parent and child, both document ids.
+	CheckChildLinked CheckName = "child-linked"
 )
 
 // Argument names a check takes.
@@ -91,6 +98,8 @@ const (
 	ArgCheck       = "check"
 	ArgTarget      = "target"
 	ArgName        = "name"
+	ArgParent      = "parent"
+	ArgChild       = "child"
 )
 
 // EnvironmentCheck is one environment check the harness supplies, for a stop
@@ -152,6 +161,7 @@ var checks = map[CheckName][]argument{
 	CheckProviderUsable:     {{ArgProvider, true, validReference}},
 	CheckEnvironment:        {{ArgCheck, true, validEnvironmentCheck}, {ArgTarget, false, validReference}},
 	CheckCommand:            {{ArgName, true, validDeclaredName}},
+	CheckChildLinked:        {{ArgParent, true, validReference}, {ArgChild, true, validReference}},
 }
 
 // Checks is the whole closed list, in the order the design lists it.
@@ -173,6 +183,7 @@ func Checks() []CheckName {
 		CheckProviderUsable,
 		CheckEnvironment,
 		CheckCommand,
+		CheckChildLinked,
 	}
 }
 

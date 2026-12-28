@@ -23,6 +23,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -67,6 +68,64 @@ func (s *FollowUpStore) directory() string {
 // Add records a new follow-up, open, under an identifier the store issues, and
 // returns it as it was read back.
 func (s *FollowUpStore) Add(written followup.FollowUp) (followup.FollowUp, error) {
+	issued, err := issueFollowUp(written)
+	if err != nil {
+		return followup.FollowUp{}, err
+	}
+	var stored followup.FollowUp
+	err = s.locked(func(root *repowrite.PinnedRoot) error {
+		var err error
+		stored, err = s.write(root, issued, true)
+		return err
+	})
+	return stored, err
+}
+
+// AddUnanswered records each of the new follow-ups that no kept one answers,
+// where answers says whether a kept one stands for a new one, and returns those
+// it recorded. The reading of what is kept and the writing are one step under
+// the store's lock, so two processes offering the same follow-up at once record
+// it once; one recorded earlier in the same call counts as kept.
+//
+// Nothing is recorded where a kept record cannot be read, because it might be
+// the one that answers. A follow-up refused or not written is named in the
+// error, and the rest are still recorded.
+func (s *FollowUpStore) AddUnanswered(offered []followup.FollowUp, answers func(kept, offered followup.FollowUp) bool) ([]followup.FollowUp, error) {
+	if len(offered) == 0 {
+		return nil, nil
+	}
+	var recorded []followup.FollowUp
+	err := s.locked(func(root *repowrite.PinnedRoot) error {
+		kept, err := s.List()
+		if err != nil {
+			return fmt.Errorf("read the follow-ups already kept, so none was recorded: %w", err)
+		}
+		var problems []error
+		for _, written := range offered {
+			if slices.ContainsFunc(kept, func(standing followup.FollowUp) bool { return answers(standing, written) }) {
+				continue
+			}
+			issued, err := issueFollowUp(written)
+			if err != nil {
+				problems = append(problems, err)
+				continue
+			}
+			stored, err := s.write(root, issued, true)
+			if err != nil {
+				problems = append(problems, err)
+				continue
+			}
+			kept = append(kept, stored)
+			recorded = append(recorded, stored)
+		}
+		return errors.Join(problems...)
+	})
+	return recorded, err
+}
+
+// issueFollowUp is a new follow-up as it is recorded, under an identifier
+// issued here, or why it is refused.
+func issueFollowUp(written followup.FollowUp) (followup.FollowUp, error) {
 	if written.ID != "" {
 		return followup.FollowUp{}, errors.New("a new follow-up's identifier is issued by the store")
 	}
@@ -80,13 +139,7 @@ func (s *FollowUpStore) Add(written followup.FollowUp) (followup.FollowUp, error
 	if err := written.Validate(); err != nil {
 		return followup.FollowUp{}, fmt.Errorf("refused follow-up: %w", err)
 	}
-	var stored followup.FollowUp
-	err := s.locked(func(root *repowrite.PinnedRoot) error {
-		var err error
-		stored, err = s.write(root, written, true)
-		return err
-	})
-	return stored, err
+	return written, nil
 }
 
 // Pass ends an open follow-up by its check passing.

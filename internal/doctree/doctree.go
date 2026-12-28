@@ -71,7 +71,11 @@ type Tree struct {
 	Nodes []Node
 	// Overview is the overview's id, empty where none is recorded.
 	Overview string
-	byID     map[string]int
+	// Unread is the files that open with a header this build could not read, so
+	// whether each is a document in force, and under which parent, is not known.
+	// Only the tree read at a commit fills it (AtCommit.Tree).
+	Unread []UnreadFile
+	byID   map[string]int
 	// outside is the ids the set records that are not in the tree: documents
 	// that stopped applying.
 	outside map[string]bool
@@ -405,9 +409,7 @@ func Check(tree Tree, tracked []string, history History) Report {
 		if !found || node.Parent == node.ID {
 			continue
 		}
-		// A parent whose text could not be read (Source.Unread) has no links to
-		// judge, so it is not said to miss one.
-		if parent.links != nil && !parent.links[node.Path] {
+		if missesLink(parent, node) {
 			report.Findings = append(report.Findings, Finding{Rule: RuleChildLink, Path: parent.Path, Child: node.ID,
 				Detail: fmt.Sprintf("it does not link to its child %s at %s", node.ID, node.Path)})
 		}

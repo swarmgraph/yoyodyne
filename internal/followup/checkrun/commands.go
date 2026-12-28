@@ -32,7 +32,8 @@ type Commands struct {
 }
 
 // Evaluate runs one declared command check.
-func (c Commands) Evaluate(ctx context.Context, check followup.Check) Finding {
+func (c Commands) Evaluate(ctx context.Context, standing followup.FollowUp) Finding {
+	check := standing.Check
 	name := check.Arguments[followup.ArgName]
 	declared, ok := c.Declared[name]
 	if !ok || strings.TrimSpace(declared.Command) == "" {
