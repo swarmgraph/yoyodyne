@@ -214,6 +214,12 @@ func recurringTrigger(parts components, configPath string, stderr io.Writer) orc
 	// their pieces matched against the tracker above
 	// (orchestrator/designlandingwake.go).
 	trigger.DesignLandings = parts.store
+	// The follow-ups for missing child links and the tree they were read from,
+	// so one a day overdue wakes the parent's owner
+	// (orchestrator/childlinkwake.go).
+	if followUps, err := parts.store.FollowUps(); err == nil {
+		trigger.LinkFollowUps, trigger.LinkTree = followUps, documentTreeAt(parts)
+	}
 	// Why no new work is starting, where pull requests waiting for a person to
 	// merge are at their limit, so her sweep says what the status line says.
 	trigger.WaitingPullRequests = func() string {

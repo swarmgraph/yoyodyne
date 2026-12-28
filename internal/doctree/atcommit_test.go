@@ -61,7 +61,7 @@ func TestMissingLinksAreReadAtTheCommitNamed(t *testing.T) {
 	if err != nil {
 		t.Fatalf("MissingLinks(%s) error = %v", unlinked, err)
 	}
-	want := []MissingLink{{Parent: "merge-queue", ParentKind: "part", ParentPath: "docs/parts/merge-queue.md", Child: "second", ChildPath: "docs/designs/second.md"}}
+	want := []MissingLink{{Parent: "merge-queue", ParentKind: "part", ParentPath: "docs/parts/merge-queue.md", Child: "second", ChildTitle: "second", ChildPath: "docs/designs/second.md"}}
 	if !reflect.DeepEqual(missing, want) {
 		t.Fatalf("MissingLinks(%s) = %+v, want %+v", unlinked, missing, want)
 	}

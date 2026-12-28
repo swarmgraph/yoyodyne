@@ -53,6 +53,7 @@ const (
 // Node is one document in the tree.
 type Node struct {
 	ID     string   `json:"id"`
+	Title  string   `json:"title,omitempty"`
 	Kind   string   `json:"kind"`
 	Path   string   `json:"path"`
 	Parent string   `json:"parent,omitempty"`
@@ -135,7 +136,7 @@ func readNode(root string, recorded artifact.Artifact, content []byte) (Node, er
 		return Node{}, fmt.Errorf("read %s: %w", recorded.Path, err)
 	}
 	node := Node{
-		ID: recorded.ID, Kind: string(recorded.Kind), Path: recorded.Path,
+		ID: recorded.ID, Title: recorded.Title, Kind: string(recorded.Kind), Path: recorded.Path,
 		Parent: strings.TrimSpace(recorded.Parent), Built: string(recorded.Built),
 		Covers: recorded.Covers, Bytes: len(strings.TrimSpace(body)),
 		PartOf: partOfLine(body), links: map[string]bool{},
