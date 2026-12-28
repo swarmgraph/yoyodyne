@@ -31,7 +31,7 @@
     </form>
   </section>
   <section class="state state-loading" aria-live="polite">
-    <p class="waiting"><span class="pulse" aria-hidden="true"></span>Reading where the harness stands…</p>
+    <p class="reading-line"><span class="pulse" aria-hidden="true"></span>Reading where the harness stands…</p>
   </section>
   <section class="state state-error" role="alert">
     <h2>The read model could not be read</h2>
@@ -46,7 +46,7 @@
         <h2 id="yours-heading"><span class="heading-name">Waiting on you</span><span id="yours-heading-count" class="heading-count"></span></h2>
         <p class="panel-note">every entry waiting on you with a step you can take now, each with that step; a decision this page can take carries its Approve, Decline and Ask about it first buttons</p>
       </div>
-      <div class="section-loading"><p class="waiting"><span class="pulse" aria-hidden="true"></span>Reading…</p></div>
+      <div class="section-loading"><p class="reading-line"><span class="pulse" aria-hidden="true"></span>Reading…</p></div>
       <div class="section-error" role="alert"><p id="yours-problem" class="problem"></p><p id="yours-remedy" class="remedy"></p></div>
       <div class="section-empty"><p id="yours-empty" class="empty"></p></div>
       <div class="section-ready">
@@ -61,7 +61,7 @@
         <h2 id="epics-heading"><span class="heading-name">Open epics</span><span id="epics-heading-count" class="heading-count"></span></h2>
         <p class="panel-note">each epic you named and have not ended: what it is doing, who it waits on, and what it has cost, with its history folded under it</p>
       </div>
-      <div class="section-loading"><p class="waiting"><span class="pulse" aria-hidden="true"></span>Reading…</p></div>
+      <div class="section-loading"><p class="reading-line"><span class="pulse" aria-hidden="true"></span>Reading…</p></div>
       <div class="section-error" role="alert"><p id="epics-problem" class="problem"></p><p id="epics-remedy" class="remedy"></p></div>
       <div class="section-empty"><p id="epics-empty" class="empty"></p></div>
       <div class="section-ready">
@@ -76,7 +76,7 @@
         <p id="summary-since" class="panel-note">what landed, what is moving, what is blocked, what needs you, and what it cost</p>
         <p class="summary-periods"><button id="summary-today" type="button" class="period" data-act="summary-today" aria-pressed="true">Today</button> <button id="summary-week" type="button" class="period" data-act="summary-week" aria-pressed="false">Last 7 days</button></p>
       </div>
-      <div class="section-loading"><p class="waiting"><span class="pulse" aria-hidden="true"></span>Reading…</p></div>
+      <div class="section-loading"><p class="reading-line"><span class="pulse" aria-hidden="true"></span>Reading…</p></div>
       <div class="section-error" role="alert"><p id="summary-problem" class="problem"></p><p id="summary-remedy" class="remedy"></p></div>
       <div class="section-empty"><p id="summary-empty" class="empty"></p></div>
       <div class="section-ready">
@@ -90,7 +90,7 @@
         <h2 id="live-heading">Running now</h2>
         <p class="panel-note">each run a live process is working on — a developer writing, checks running here, or a review being made — each conversation with a turn in flight, and each developer slot standing idle with what it prefers; runs in flight that nothing is working on are in Waiting, below</p>
       </div>
-      <div class="section-loading"><p class="waiting"><span class="pulse" aria-hidden="true"></span>Reading…</p></div>
+      <div class="section-loading"><p class="reading-line"><span class="pulse" aria-hidden="true"></span>Reading…</p></div>
       <div class="section-error" role="alert"><p id="live-problem" class="problem"></p><p id="live-remedy" class="remedy"></p></div>
       <div class="section-empty"><p id="live-empty" class="empty"></p></div>
       <div class="section-ready">
@@ -120,7 +120,7 @@
         <h2 id="paused-heading">Waiting</h2>
         <p class="panel-note">each run in flight that nothing is working on now, with what it waits on and since when</p>
       </div>
-      <div class="section-loading"><p class="waiting"><span class="pulse" aria-hidden="true"></span>Reading…</p></div>
+      <div class="section-loading"><p class="reading-line"><span class="pulse" aria-hidden="true"></span>Reading…</p></div>
       <div class="section-error" role="alert"><p id="paused-problem" class="problem"></p><p id="paused-remedy" class="remedy"></p></div>
       <div class="section-empty"><p id="paused-empty" class="empty"></p></div>
       <div class="section-ready">
@@ -137,7 +137,7 @@
         <h2 id="pipeline-heading">Where the work stands</h2>
         <p class="panel-note">admitted work, what holds it back by what each waits on, and what can start; what is running is in Running now, and what landed in What finished</p>
       </div>
-      <div class="section-loading"><p class="waiting"><span class="pulse" aria-hidden="true"></span>Reading…</p></div>
+      <div class="section-loading"><p class="reading-line"><span class="pulse" aria-hidden="true"></span>Reading…</p></div>
       <div class="section-error" role="alert"><p id="pipeline-problem" class="problem"></p><p id="pipeline-remedy" class="remedy"></p></div>
       <div class="section-empty"><p id="pipeline-empty" class="empty"></p></div>
       <div class="section-ready">
@@ -152,7 +152,7 @@
         <h2 id="waiting-heading">Waiting on a decision</h2>
         <p class="panel-note">work waiting on a decision a role, other work, or the harness has not made yet, in the Blocked list's groups; what waits on you is in the first section</p>
       </div>
-      <div class="section-loading"><p class="waiting"><span class="pulse" aria-hidden="true"></span>Reading…</p></div>
+      <div class="section-loading"><p class="reading-line"><span class="pulse" aria-hidden="true"></span>Reading…</p></div>
       <div class="section-error" role="alert"><p id="waiting-problem" class="problem"></p><p id="waiting-remedy" class="remedy"></p></div>
       <div class="section-empty"><p id="waiting-empty" class="empty"></p></div>
       <div class="section-ready">
@@ -166,7 +166,7 @@
         <h2 id="factory-heading">Problems</h2>
         <p class="panel-note">everything the harness is not doing that it should, where nothing in the ordinary flow fixes it by itself, what is not working first; each with how long it has stood, what it has cost, who has to act next, the work item that fixes it, and how many it covers. Work held on provider capacity is listed here as slowed. What waits on a decision is in its own sections above.</p>
       </div>
-      <div class="section-loading"><p class="waiting"><span class="pulse" aria-hidden="true"></span>Reading…</p></div>
+      <div class="section-loading"><p class="reading-line"><span class="pulse" aria-hidden="true"></span>Reading…</p></div>
       <div class="section-error" role="alert"><p id="factory-problem" class="problem"></p><p id="factory-remedy" class="remedy"></p></div>
       <div class="section-empty"><p id="factory-empty" class="empty"></p></div>
       <div class="section-ready">
@@ -180,7 +180,7 @@
         <h2 id="reports-heading">Reports not yet handled</h2>
         <p class="panel-note">the reports line <code>yoyo status</code> prints, each addressee's line, and the reports themselves in their groups</p>
       </div>
-      <div class="section-loading"><p class="waiting"><span class="pulse" aria-hidden="true"></span>Reading…</p></div>
+      <div class="section-loading"><p class="reading-line"><span class="pulse" aria-hidden="true"></span>Reading…</p></div>
       <div class="section-error" role="alert"><p id="reports-problem" class="problem"></p><p id="reports-remedy" class="remedy"></p></div>
       <div class="section-empty"><p id="reports-empty" class="empty"></p></div>
       <div class="section-ready">
@@ -199,7 +199,7 @@
         <h2 id="queues-heading">Merge queues</h2>
         <p class="panel-note">each change waiting to land on its target branch, in the order it is worked, as <code>yoyo status</code> lists them; a change reads as landed only once the queue confirmed it on the target</p>
       </div>
-      <div class="section-loading"><p class="waiting"><span class="pulse" aria-hidden="true"></span>Reading…</p></div>
+      <div class="section-loading"><p class="reading-line"><span class="pulse" aria-hidden="true"></span>Reading…</p></div>
       <div class="section-error" role="alert"><p id="queues-problem" class="problem"></p><p id="queues-remedy" class="remedy"></p></div>
       <div class="section-empty"><p id="queues-empty" class="empty"></p></div>
       <div class="section-ready">
@@ -218,7 +218,7 @@
         <ul id="usage-limits" class="usage-limits"></ul>
         <p id="usage-limits-more" class="show-all-line" hidden></p>
       </div>
-      <div class="section-loading"><p class="waiting"><span class="pulse" aria-hidden="true"></span>Pricing the last thirty days…</p></div>
+      <div class="section-loading"><p class="reading-line"><span class="pulse" aria-hidden="true"></span>Pricing the last thirty days…</p></div>
       <div class="section-error" role="alert"><p id="spend-problem" class="problem"></p><p id="spend-remedy" class="remedy"></p></div>
       <div class="section-empty"><p id="spend-empty" class="empty"></p></div>
       <div class="section-ready">
@@ -233,7 +233,7 @@
         <h2 id="throughput-heading">What finished</h2>
         <p class="panel-note">local calendar days, today counting as the first; the endings <code>yoyo status</code> prints, and what each cost is in Spend above</p>
       </div>
-      <div class="section-loading"><p class="waiting"><span class="pulse" aria-hidden="true"></span>Reading what the runs came to…</p></div>
+      <div class="section-loading"><p class="reading-line"><span class="pulse" aria-hidden="true"></span>Reading what the runs came to…</p></div>
       <div class="section-error" role="alert"><p id="throughput-problem" class="problem"></p><p id="throughput-remedy" class="remedy"></p></div>
       <div class="section-empty"><p id="throughput-empty" class="empty"></p></div>
       <div class="section-ready">
@@ -248,7 +248,7 @@
         <h2 id="managers-heading">Program managers</h2>
         <p class="panel-note">each management role that is unavailable, since when and why, and each program manager instance with its lane and its status, as <code>yoyo status</code> lists them under the four lines; each instance opens its current lane report</p>
       </div>
-      <div class="section-loading"><p class="waiting"><span class="pulse" aria-hidden="true"></span>Reading…</p></div>
+      <div class="section-loading"><p class="reading-line"><span class="pulse" aria-hidden="true"></span>Reading…</p></div>
       <div class="section-error" role="alert"><p id="managers-problem" class="problem"></p><p id="managers-remedy" class="remedy"></p></div>
       <div class="section-empty"><p id="managers-empty" class="empty"></p></div>
       <div class="section-ready">
@@ -271,7 +271,7 @@
         <h2 id="interventions-heading">The operator's interventions</h2>
         <p class="panel-note">asks put to you, your messages to the roles, and steps you took by hand, over the last day and each of the last four weeks, as <code>yoyo status</code> prints them under the four lines; a floor</p>
       </div>
-      <div class="section-loading"><p class="waiting"><span class="pulse" aria-hidden="true"></span>Reading…</p></div>
+      <div class="section-loading"><p class="reading-line"><span class="pulse" aria-hidden="true"></span>Reading…</p></div>
       <div class="section-error" role="alert"><p id="interventions-problem" class="problem"></p><p id="interventions-remedy" class="remedy"></p></div>
       <div class="section-empty"><p id="interventions-empty" class="empty"></p></div>
       <div class="section-ready">
@@ -289,7 +289,7 @@
         <h2 id="raised-heading">Items the operator raised on purpose</h2>
         <p class="panel-note">every unfinished item carrying the <code>raised-by-operator</code> label, left where he put it: when he raised it, his words, what it stands ahead of now, and how long since his last word on it, as <code>yoyo status</code> prints them under the four lines</p>
       </div>
-      <div class="section-loading"><p class="waiting"><span class="pulse" aria-hidden="true"></span>Reading…</p></div>
+      <div class="section-loading"><p class="reading-line"><span class="pulse" aria-hidden="true"></span>Reading…</p></div>
       <div class="section-error" role="alert"><p id="raised-problem" class="problem"></p><p id="raised-remedy" class="remedy"></p></div>
       <div class="section-empty"><p id="raised-empty" class="empty"></p></div>
       <div class="section-ready">
@@ -307,7 +307,7 @@
         <h2 id="mcp-heading">MCP calls</h2>
         <p class="panel-note">the calls the harness made to Model Context Protocol servers in the last 24 hours, by tool and how each ended; what a call sent and what came back are never shown here, and <code>yoyo mcp calls</code> at your terminal reads them</p>
       </div>
-      <div class="section-loading"><p class="waiting"><span class="pulse" aria-hidden="true"></span>Reading…</p></div>
+      <div class="section-loading"><p class="reading-line"><span class="pulse" aria-hidden="true"></span>Reading…</p></div>
       <div class="section-error" role="alert"><p id="mcp-problem" class="problem"></p><p id="mcp-remedy" class="remedy"></p></div>
       <div class="section-empty"><p id="mcp-empty" class="empty"></p></div>
       <div class="section-ready">
@@ -321,7 +321,7 @@
         <h2 id="intake-heading">Intake messages</h2>
         <p class="panel-note">each scheduled intake query, counted: how its messages ended, how many wait, and the minutes it skipped; no message's text, sender or link is shown here, and <code>yoyo intake list</code> at your terminal reads them</p>
       </div>
-      <div class="section-loading"><p class="waiting"><span class="pulse" aria-hidden="true"></span>Reading…</p></div>
+      <div class="section-loading"><p class="reading-line"><span class="pulse" aria-hidden="true"></span>Reading…</p></div>
       <div class="section-error" role="alert"><p id="intake-problem" class="problem"></p><p id="intake-remedy" class="remedy"></p></div>
       <div class="section-empty"><p id="intake-empty" class="empty"></p></div>
       <div class="section-ready">
@@ -340,7 +340,7 @@
           </div>
           <button type="button" id="grouping-close" class="popup-close">Close</button>
         </div>
-        <div class="section-loading"><p class="waiting"><span class="pulse" aria-hidden="true"></span><span id="grouping-waiting">Reading…</span></p></div>
+        <div class="section-loading"><p class="reading-line"><span class="pulse" aria-hidden="true"></span><span id="grouping-waiting">Reading…</span></p></div>
         <div class="section-error" role="alert"><p id="grouping-problem" class="problem"></p><p id="grouping-remedy" class="remedy"></p></div>
         <div class="section-empty"><p id="grouping-empty" class="empty"></p></div>
         <div class="section-ready"><ol id="grouping-items" class="grouping-items"></ol></div>
@@ -357,7 +357,7 @@
           </div>
           <button type="button" id="card-close" class="popup-close">Close</button>
         </div>
-        <div class="section-loading"><p class="waiting"><span class="pulse" aria-hidden="true"></span>Reading the work item…</p></div>
+        <div class="section-loading"><p class="reading-line"><span class="pulse" aria-hidden="true"></span>Reading the work item…</p></div>
         <div class="section-error" role="alert"><p id="card-problem" class="problem"></p><p id="card-remedy" class="remedy"></p></div>
         <div class="section-empty"><p id="card-empty" class="empty"></p></div>
         <div class="section-ready"><dl id="card-fields" class="card-fields"></dl></div>
@@ -374,7 +374,7 @@
           </div>
           <button type="button" id="report-close" class="popup-close">Close</button>
         </div>
-        <div class="section-loading"><p class="waiting"><span class="pulse" aria-hidden="true"></span>Reading the lane report…</p></div>
+        <div class="section-loading"><p class="reading-line"><span class="pulse" aria-hidden="true"></span>Reading the lane report…</p></div>
         <div class="section-error" role="alert"><p id="report-problem" class="problem"></p><p id="report-remedy" class="remedy"></p></div>
         <div class="section-empty"><p id="report-empty" class="empty"></p></div>
         <div class="section-ready"><dl id="report-fields" class="card-fields"></dl></div>
@@ -391,7 +391,7 @@
           </div>
           <button type="button" id="decide-close" class="popup-close">Close</button>
         </div>
-        <div class="section-loading"><p class="waiting"><span class="pulse" aria-hidden="true"></span>Reading what waits on your decision…</p></div>
+        <div class="section-loading"><p class="reading-line"><span class="pulse" aria-hidden="true"></span>Reading what waits on your decision…</p></div>
         <div class="section-error" role="alert"><p id="decide-problem" class="problem"></p><p id="decide-remedy" class="remedy"></p></div>
         <div class="section-empty"><p id="decide-empty" class="empty"></p></div>
         <div class="section-ready">

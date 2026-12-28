@@ -50,7 +50,7 @@ func TestServesTheBacklogPageWithoutTheTokenAndNothingOfTheReadModel(t *testing.
 		`id="closed" class="panel backlog" data-state="loading"`, `<select id="closed-scale">`, `<select id="closed-label">`,
 		`<canvas id="closed-canvas"`, `<table id="closed-table"`,
 		`<a class="page-link" href="./">`,
-		`<script src="assets/page-address.js"></script>`, `<script src="assets/backlog-count.js"></script>`, `<script src="assets/backlog.js"></script>`,
+		`<script src="assets/page-address.js"></script>`, `<script src="assets/page-words.js"></script>`, `<script src="assets/backlog-count.js"></script>`, `<script src="assets/backlog.js"></script>`,
 	} {
 		if !strings.Contains(body, expected) {
 			t.Fatalf("the backlog page lacks %q:\n%s", expected, body)

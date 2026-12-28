@@ -646,6 +646,13 @@ found:
   The last test checks the layout: cards side by side, at most three to a row
   and each about 45 to 75 characters wide, in the desktop window, and one
   column in the phone window.
+- `tests/page-style.spec.js`: in both windows, that Waiting on a decision has
+  its content under its heading, in the colour other sections use, and the
+  line saying a page is reading keeps its look; that, in the light and the
+  dark colours, every link on a document's page is the dashboard's blue and
+  underlined, and every box to write in there has the dashboard's style and
+  ordinary text; and that the Design Documents, backlog and delivery pages say
+  when they were read in the reader's zone, named, with no seconds.
 - `tests/document-page.spec.js`: on the `documents` sample, the page for one
   document read as the product's specification, against section 7 and the two
   rules of section 8 of
