@@ -14,7 +14,7 @@ covers:
     - internal/redeploy
     - internal/shutdown
     - internal/watchdog
-checked_at: 89f1865b1cbd2e724ab3689941d91517a8822ad0
+checked_at: eac1a331e92231fab661356b68cf64011678da55
 built: built
 parent: overview
 passages:
@@ -65,20 +65,20 @@ passages:
     - id: p9.12
       at: rules-that-must-hold/12
       words: yoyo doctor only reads. It installs, authenticates, restarts
-      changed: 9
+      changed: 10
 status: active
-revision: 9
+revision: 10
 changed:
     action: amended
     by: architect
-    at: 2026-12-28T04:19:59.053701Z
-    reason: 'Document tree piece 1 (yoyodyne-0i1dw): this part said the maintenance pass cuts every decided release, which the release guide and the code contradict. It does so only where approvals.releases is automatic; under human, the default, a person cuts it. The paragraph on releases now says so, and adds the look for unpublished tags and the wait for the check of main. Read at main 89f1865b in internal/releasecut and takeUpWait in internal/maintain/maintain.go. Every other paragraph is unchanged.'
+    at: 2026-12-28T06:44:19.12266Z
+    reason: 'Reports 8a4b3d41 and 3d7908df from the reviewer of the change moving the Slack tokens out of slack.env (yoyodyne-tejwj): this section said yoyo doctor reads no credential''s value, but point 5 of the keychain decision has it compare the tokens in slack.env with those in the services files. The sentence now says it prints none and names the one case where it reads one. Every other rule is unchanged. Checked against that change at commit a8cd8fc5, in internal/doctor/slack.go and internal/harnesssecrets/slackenv.go.'
 approved:
     policy: approvals.designs
-    revision: 9
+    revision: 10
     by: harness
-    at: 2026-12-28T04:19:59.053701Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7463, for document-7463.1 under the automatic approval policy
+    at: 2026-12-28T06:44:19.12266Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7469, for document-7469.1 under the automatic approval policy
 ---
 # Supervisor
 
@@ -128,7 +128,7 @@ Beyond starting and stopping, it does five things.
 
 **The stall reading asks no model.** Anything that asks a model pauses when provider usage runs out, which is exactly when the factory goes quiet. The stall reading notices and records. It restarts nothing.
 
-**`yoyo doctor` only reads.** It installs, authenticates, restarts and edits nothing, and reads no credential's value. Every finding that is not healthy comes with a command somebody can paste.
+**`yoyo doctor` only reads.** It installs, authenticates, restarts and edits nothing, and prints no credential's value. It reads one only where `slack.env` assigns Slack tokens, to compare them with the services files ([point 5](../decisions/harness-secrets-out-of-the-keychain.md)). Every finding that is not healthy comes with a command somebody can paste.
 
 ## What it connects to
 
