@@ -166,6 +166,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/backend"
@@ -1886,14 +1887,18 @@ func (s Scheduler) Schedule(ctx context.Context) (Schedule, error) {
 	defer close(abandoned)
 	// handedBack is the starts whose goroutine has finished and is handing its
 	// ending back, noted before the hand-over, which waits until the session
-	// next collects an ending. Each wait collects one ending at most, and a
-	// wait that wakes on the poll interval or on a store that would not answer
-	// collects none, so a start that failed or came back without reserving can
-	// stay on mine for several pulls. A decided recovery of its item reads this
-	// so it is not passed over for a start that has already ended
-	// (nextCarryOutsExcept).
+	// next collects an ending: at the top of the next look, or in a wait. A look
+	// can take minutes, so a start that failed or came back without reserving
+	// can stay on mine for the rest of the look it ended in. A decided recovery
+	// of its item reads this so it is not passed over for a start that has
+	// already ended (nextCarryOutsExcept).
 	handedBack := &startsHandedBack{}
+	// returning counts every ending being handed over and not yet collected,
+	// decisions carried out included, which is what the top of each look
+	// collects (collectReturned).
+	var returning atomic.Int64
 	deliver := func(done completed) {
+		returning.Add(1)
 		// A decision carried out is not one that came back without starting: it
 		// is the decision done, and the item stays this session's until its
 		// ending is collected. Noted, a pull that had read the decisions still
@@ -2491,6 +2496,7 @@ func (s Scheduler) Schedule(ctx context.Context) (Schedule, error) {
 	// Every wait that can collect a run collects it through here, so none of them
 	// can take a run back differently from the others.
 	finish := func(done completed) {
+		returning.Add(-1)
 		running--
 		s.ended()
 		forgetStart(mine, schedule.Started[done.index].WorkItemID, done.index)
@@ -2500,6 +2506,22 @@ func (s Scheduler) Schedule(ctx context.Context) (Schedule, error) {
 		// was declined before it reserved anything frees nothing worth naming.
 		if started := schedule.Started[done.index]; started.Outcome.RunID != "" {
 			ended = append(ended, freedSlot{runID: started.Outcome.RunID, workItemID: started.WorkItemID, ours: true})
+		}
+	}
+
+	// collectReturned takes every run that has handed back off the session's own
+	// count, all of them at once and without waiting for any still going. The
+	// waits below collect one ending each and are reached only by a look that
+	// filled no slot, so a session whose every look fills one collects here or
+	// nowhere. Until a run is collected its item is on mine, and a run on mine
+	// whose checks have passed on GitHub is not offered a slot
+	// (continuationCandidates), so fresh work would go ahead of it. A run that is
+	// collected and whose checks are still going stays paused on its record. An
+	// ending counted as returning is one its goroutine is about to send, so each
+	// receive returns at once.
+	collectReturned := func() {
+		for returning.Load() > 0 {
+			finish(<-completions)
 		}
 	}
 
@@ -2829,6 +2851,9 @@ pulling:
 			retries = readRetries{}
 		}
 		retries.failed = false
+		// The runs that have handed back are taken in first, so what this look
+		// reads of the session's own runs, its spend, and its slots is as it stands.
+		collectReturned()
 		// Firings whose turns ended since the last pull are taken into the schedule
 		// here, before anything reads what the session has spent or whether it
 		// still hosts anything.

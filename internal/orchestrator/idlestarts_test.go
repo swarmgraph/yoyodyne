@@ -216,9 +216,9 @@ func (p parkedRuns) Incomplete() ([]runstate.State, error) {
 
 // Three developer slots, each taken by a run this session started. All three
 // push their change and park on GitHub's checks, and each run's goroutine
-// hands its paused ending back. The session collects one ending at each wait
-// and none after a pull that started work, so at the next pull it has
-// collected none of them. Each run is recorded waiting on GitHub's checks,
+// hands its paused ending back. They do so once the next pull has
+// begun, after the session last collected endings, so that pull has collected
+// none of them. Each run is recorded waiting on GitHub's checks,
 // which holds no developer slot by the rule the health check reads the slots
 // by, so that next pull starts ready work into all three slots rather than
 // counting a slot taken for each ending it has yet to collect.
