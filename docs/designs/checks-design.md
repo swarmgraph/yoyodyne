@@ -17,22 +17,22 @@ covers:
     - internal/orchestrator/ciconflict.go
     - internal/orchestrator/heavychecks.go
     - internal/orchestrator/heavychecksqueued.go
-checked_at: 0414557085ea361418cd3a6ffec03f687e47e55e
+checked_at: bd36f0f472f0952089738ba4bec39991b6d22db3
 built: partly built
 parent: checks
 status: active
-revision: 3
+revision: 4
 changed:
     action: amended
     by: architect
-    at: 2026-12-27T22:49:47.872671Z
-    reason: 'yoyodyne-kdknb: the design on whole-source tests during development names checks-design as its parent, and checks-design did not link to it. This keeps the section''s text and adds one line linking down to it.'
+    at: 2026-12-28T02:07:51.011637Z
+    reason: 'Lead Product Manager report ecf6aabd, for document tree piece 9 (yoyodyne-g80ci). Section 3 said the total across heavy checks is not built and that this repository''s counts must not be set before it is. Read at main 958923689: the total is built (internal/config/heavychecks.go, internal/runstate/heavycheck.go) and .yoyodyne/config.yaml sets it to three with two race and two test places. Also states how the order holds across the total and that no place is given while the hold on new work stands, both as the code does. The lists of what is built and owed are corrected in the next revision, one section at a time.'
 approved:
     policy: approvals.designs
-    revision: 3
+    revision: 4
     by: harness
-    at: 2026-12-27T22:49:47.872671Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7398, for document-7398.1 under the automatic approval policy
+    at: 2026-12-28T02:07:51.011637Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7431, for document-7431.1 under the automatic approval policy
 ---
 # Checks: what runs where, when a check waits, and when one may be narrowed or kept
 
@@ -161,9 +161,11 @@ The forge reading adds a schedule that checks something again, so it falls under
 
 Some declared checks take most of the machine for many minutes. When several runs reach them at once, each takes longer than its limit allows and runs stop for reasons outside their work. So the number of each heavy check, and of heavy checks in all, that run at once on one machine home is bounded separately from the number of developer runs.
 
-`execution.heavy_checks` maps a declared command, exactly as the project writes it, to how many copies may run at once. A key may match any declared command: checks, landing checks, document checks, checks on main, intent checks, path checks or install steps. Each count is a whole number of at least one, and a key that matches no declared command is refused, naming it. This repository's counts at main fdb7c07c are `make race: 1` and `make test: 2`, with one place for the browser suite. Changing a count never changes developer slots, and a check waiting for a place counts as neither an idle slot nor a busy one.
+`execution.heavy_checks` maps a declared command, exactly as the project writes it, to how many copies may run at once. A key may match any declared command: checks, landing checks, document checks, checks on main, intent checks, path checks or install steps. Each count is a whole number of at least one, and a key that matches no declared command is refused, naming it. Changing a count never changes developer slots, and a check waiting for a place counts as neither an idle slot nor a busy one.
 
-`execution.heavy_checks_total` is to be how many heavy checks of any kind may run at once. Unset, it is the sum of the counts. It must be at least one and no more than that sum. It is not built. Once it is, the development manager sets this repository to two race places, two test places and a total of three, so an ordinary race check stops waiting hours behind one other, while the machine never runs four heavy checks at once. Those values must not be set before the total is built: two and two with no total would allow the overload this exists to prevent.
+`execution.heavy_checks_total` is how many heavy checks of any kind may run at once. Unset, it is the sum of the counts. It must be at least one and no more than that sum, and it is refused where no heavy check is named, because it would limit nothing.
+
+This repository's settings, read at main 958923689, are two places for `make race`, two for `make test`, one for `make race-macos`, one for the browser suite (`make dashboard-browser`), and a total of three. The total is what makes the two race places and two test places safe: an ordinary race check does not wait hours behind one other, and the machine never runs four heavy checks at once. A project that raises its counts without a total allows the overload this section exists to prevent.
 
 ### Places, and how they are taken and given back
 
@@ -179,12 +181,13 @@ Each entry records the check, the run and work item, its process group, its stat
 - Each place has a lock file opened at launch and inherited by every process the check starts. The place is released only when that file can be taken, which shows no process of the check is left, and the release is written in the same act. A check whose child outlives its main process keeps its place and is shown as a problem naming the check, the run and the process group. Success, failure and interruption are treated alike.
 - A waiting entry whose run has stopped asking for six hours is released.
 - A check's time limit starts when it launches with its place, never while it waits, and scaling for machine load still applies at launch.
+- While the product's hold on new work stands, none of its checks is given a place, a landing check included. The entry keeps its place in the order with the hold written on it, and keeps no other product's check waiting behind it.
 
-Places are granted to landing and promotion checks first (including the merge queue's checks on a candidate), then to checks for a decided repair or a run again holding kept work, then to every other check, the scheduled check on main included. Within each group the order is the order of asking.
+Places are granted to landing and promotion checks first (including the merge queue's checks on a candidate), then to checks for a decided repair or a run again holding kept work, then to every other check, the scheduled check on main included. Within each group the order is the order of asking. The same order holds across the total: a place freed in it goes to the first in the order that can use it, and a check waiting only on its own count never holds up a check of another kind.
 
 ### A place kept for a landing check
 
-Order helps only among checks already waiting, so one place is kept free ahead of time. While the merge queue holds an entry whose landing checks include a heavy check not yet granted a place, ordinary checks are granted at most one fewer place for that check than its count, and, once the total is built, one fewer in all. Landing checks are granted up to the full count. The harness reads the queue's record on every request, before taking the places lock and never while holding it, so the two locks are never taken in opposite orders; the cost is that at most one ordinary check takes the kept place in that moment, and the next place released then goes to the landing check. Nothing extra is stored. Where a count is one, no place is kept for that check, because keeping its only place would stop every ordinary copy whenever the queue held an entry. No running check is ever stopped to free the kept place. With checks on CI, a candidate keeps a place only for whichever of its local checks the project declares heavy; in this repository GitHub requires the race check, so a candidate runs none here and keeps no place.
+Order helps only among checks already waiting, so one place is kept free ahead of time. While the merge queue holds an entry whose landing checks include a heavy check that has not yet passed on its candidate, ordinary checks are granted at most one fewer place for that check than its count, and one fewer in the total. Landing checks are granted up to the full count and the full total. The harness reads the queue's record on every request, before taking the places lock and never while holding it, so the two locks are never taken in opposite orders; the cost is that at most one ordinary check takes the kept place in that moment, and the next place released then goes to the landing check. Nothing extra is stored. Where a count or the total is one, no place is kept in it, because keeping its only place would stop every ordinary copy whenever the queue held an entry. No running check is ever stopped to free the kept place. With checks on CI, a candidate keeps a place only for whichever of its local checks the project declares heavy; in this repository none of the short local checks is declared heavy, so while GitHub's required checks stand for the full run a candidate keeps no place.
 
 ### Restarts, and what the count does not cover
 
