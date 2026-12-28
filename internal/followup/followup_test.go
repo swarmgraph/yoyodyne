@@ -41,6 +41,19 @@ func TestAWholeFollowUpIsValid(t *testing.T) {
 	}
 }
 
+// The harness waits on a follow-up it wrote itself, such as a missing link
+// down to a child, which nobody is told about when it passes.
+func TestTheHarnessWaitsOnAFollowUpItWrote(t *testing.T) {
+	t.Parallel()
+	waiting := open()
+	waiting.Waits, waiting.Owner = ownership.MoverHarness, ownership.MoverArchitect
+	waiting.Blocks = Blocks{}
+	waiting.Check = Check{Name: CheckChildLinked, Arguments: map[string]string{ArgParent: "overview", ArgChild: "checks"}}
+	if err := waiting.Validate(); err != nil {
+		t.Fatalf("Validate() = %v", err)
+	}
+}
+
 // Every field the design names is required, and each refusal says which.
 func TestAFollowUpMissingAFieldIsRefused(t *testing.T) {
 	t.Parallel()
@@ -48,11 +61,13 @@ func TestAFollowUpMissingAFieldIsRefused(t *testing.T) {
 		change func(*FollowUp)
 		says   string
 	}{
-		"no schema":              {func(f *FollowUp) { f.SchemaVersion = 0 }, "schema version"},
-		"no id":                  {func(f *FollowUp) { f.ID = "" }, "id"},
-		"an id that is a path":   {func(f *FollowUp) { f.ID = "follow-up-../../etc" }, "id"},
-		"nobody waits":           {func(f *FollowUp) { f.Waits = "" }, "who waits"},
-		"the harness waits":      {func(f *FollowUp) { f.Waits = ownership.MoverHarness }, "who waits"},
+		"no schema":            {func(f *FollowUp) { f.SchemaVersion = 0 }, "schema version"},
+		"no id":                {func(f *FollowUp) { f.ID = "" }, "id"},
+		"an id that is a path": {func(f *FollowUp) { f.ID = "follow-up-../../etc" }, "id"},
+		"nobody waits":         {func(f *FollowUp) { f.Waits = "" }, "who waits"},
+		"the harness waits on a role's": {func(f *FollowUp) {
+			f.Waits, f.Origin = ownership.MoverHarness, Origin{Kind: OriginRole, Role: domain.RoleArchitect}
+		}, "harness waits only"},
 		"no owner":               {func(f *FollowUp) { f.Owner = "" }, "owner"},
 		"an unnamed owner":       {func(f *FollowUp) { f.Owner = ownership.MoverUnnamed }, "owner"},
 		"a reason on a role":     {func(f *FollowUp) { f.OwnerReason = ownership.OperatorCredential }, "operator's reason"},

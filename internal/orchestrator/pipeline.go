@@ -652,8 +652,11 @@ type Pipeline struct {
 	// EndRefusedDocument takes a document off the record of refused starts. Nil
 	// is a caller that keeps no such record.
 	EndRefusedDocument func(id string)
-	Repository         string
-	Config             config.Config
+	// ChildLinks writes a follow-up for each child its parent does not link to
+	// once a document run lands (childlinks.go). Nil writes none.
+	ChildLinks *ChildLinkFollowUps
+	Repository string
+	Config     config.Config
 	// ConfigPath is the configuration file this pipeline's configuration was read
 	// from. It is held beside the resolved values because a project keeps its own
 	// workflow definitions beside that file, exactly as it keeps its personas

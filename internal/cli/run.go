@@ -908,6 +908,9 @@ func pipelineFrom(parts components) orchestrator.Pipeline {
 		EpicStarts:  parts.epicStarts(),
 		EpicHolding: parts.epicHolding(),
 		PieceTexts:  parts.pieceTexts(),
+		// A document run that lands writes a follow-up for each child its
+		// parent does not link to.
+		ChildLinks: childLinkFollowUps(parts),
 		// A document that no longer waits is no longer one the named epics hold out.
 		EndRefusedDocument: func(id string) {
 			sayNotKept(maystart.DocumentEnded(parts.stateRoot, parts.config.Product.ID, id))
@@ -1954,7 +1957,7 @@ func mergeQueueDriverFrom(parts components) orchestrator.MergeQueueDriver {
 			PullRequests:       parts.config.Approvals.Publishing == domain.ApprovalAutomatic,
 			CheckConfiguration: runstate.NewMergeQueueCheckConfiguration(parts.config.Checks).Digest,
 		},
-		Completion: orchestrator.MergeQueueRunCompletion{Store: parts.store, Tracker: pipeline.Tracker},
+		Completion: orchestrator.MergeQueueRunCompletion{Store: parts.store, Tracker: pipeline.Tracker, ChildLinks: pipeline.ChildLinks},
 		Repair: orchestrator.MergeQueueRunHandback{
 			Store: parts.store, Tracker: pipeline.Tracker, Docket: docketerFrom(parts),
 			CatchUp: parts.store, Capacity: parts.config.Execution.MaxConcurrentDevelopers,

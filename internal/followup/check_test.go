@@ -5,13 +5,14 @@ import (
 	"testing"
 )
 
-// The closed list is the design's sixteen checks, each with what it takes, and
+// The closed list is the follow-ups design's sixteen checks and the child-linked
+// check the design on missing child links adds, each with what it takes, and
 // the table the validator reads holds exactly those.
 func TestTheClosedListIsTheDesignsChecks(t *testing.T) {
 	t.Parallel()
 	want := []CheckName{"item-closed", "dependencies-closed", "item-unparked", "item-landed", "pull-request-merged",
 		"stop-left-list", "run-reloaded", "report-handled", "exchange-closed", "proposal-decided", "document-landed",
-		"file-exists", "hold-released", "provider-usable", "environment", "command"}
+		"file-exists", "hold-released", "provider-usable", "environment", "command", "child-linked"}
 	got := Checks()
 	if len(got) != len(want) || len(checks) != len(want) {
 		t.Fatalf("Checks() = %v and the table holds %d, want %v", got, len(checks), want)
@@ -45,6 +46,7 @@ func TestEveryCheckOnTheListIsAccepted(t *testing.T) {
 		{CheckEnvironment, map[string]string{ArgCheck: string(EnvironmentToolOnPath), ArgTarget: "go"}},
 		{CheckEnvironment, map[string]string{ArgCheck: string(EnvironmentProviderLogin), ArgTarget: "codex"}},
 		{CheckCommand, map[string]string{ArgName: "license_check"}},
+		{CheckChildLinked, map[string]string{ArgParent: "document-tree-for-every-project", ArgChild: "missing-child-links-reach-their-owner"}},
 	} {
 		if err := c.Validate(); err != nil {
 			t.Errorf("%s %v: Validate() = %v", c.Name, c.Arguments, err)
@@ -95,6 +97,8 @@ func TestACheckWithArgumentsItCannotReadIsRefused(t *testing.T) {
 		"an environment check unknown":   {Name: CheckEnvironment, Arguments: map[string]string{ArgCheck: "disk-free"}},
 		"an environment target missing":  {Name: CheckEnvironment, Arguments: map[string]string{ArgCheck: string(EnvironmentToolOnPath)}},
 		"an environment target unwanted": {Name: CheckEnvironment, Arguments: map[string]string{ArgCheck: string(EnvironmentXcodeLicense), ArgTarget: "x"}},
+		"a link with no child":           {Name: CheckChildLinked, Arguments: map[string]string{ArgParent: "overview"}},
+		"a link naming a path":           {Name: CheckChildLinked, Arguments: map[string]string{ArgParent: "overview", ArgChild: "docs/parts/checks.md"}},
 	} {
 		if err := c.Validate(); err == nil {
 			t.Errorf("%s: Validate() = nil, want a refusal", name)

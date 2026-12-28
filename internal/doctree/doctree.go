@@ -405,9 +405,7 @@ func Check(tree Tree, tracked []string, history History) Report {
 		if !found || node.Parent == node.ID {
 			continue
 		}
-		// A parent whose text could not be read (Source.Unread) has no links to
-		// judge, so it is not said to miss one.
-		if parent.links != nil && !parent.links[node.Path] {
+		if missesLink(parent, node) {
 			report.Findings = append(report.Findings, Finding{Rule: RuleChildLink, Path: parent.Path, Child: node.ID,
 				Detail: fmt.Sprintf("it does not link to its child %s at %s", node.ID, node.Path)})
 		}

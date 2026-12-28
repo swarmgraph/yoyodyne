@@ -51,12 +51,13 @@ Rules 1, 2, 4 and 5 are enforced in code with a refusal. Rule 3 is enforced by h
 - The tracker, the forge, the run records, the report and exchange stores, and the machine, which the checks read.
 - The project's configuration, which declares the command checks by name.
 - The orchestrator's runner for open follow-ups, `internal/orchestrator/followups.go`, which runs a round of checks on a schedule. It is still listed in the stopped runs part, which covers it.
+- The orchestrator's writer of the follow-ups for missing child links, `internal/orchestrator/childlinks.go`, which writes one owned by the parent's owner for each child its parent does not link to, when a document run lands and when a watch session starts ([a parent's missing child links reach its owner](../designs/missing-child-links-reach-their-owner.md)). The harness is who waits on those, so nobody is told when one passes. The tree they read is the tree check's, read from Git at one commit (`internal/doctree/atcommit.go`).
 
 The design this part carries out is [Follow-ups](../designs/follow-ups.md): every wait has an owner, a check the harness runs, and two deadlines.
 
 ## Where its code is
 
-The follow-up record, its owner, its deadlines and its states are `internal/followup/followup.go`. The closed list of checks, the arguments each takes, and the refusals of rule 5 are `internal/followup/check.go`. Running the checks is the check runner folder, `internal/followup/checkrun`: `runner.go` runs one round over the open follow-ups and writes a result only when it changes, `environment.go` runs the environment checks the harness supplies, among them enough space free on a folder's disk, which passes at the warning level, `diskhold.go` reads the hold on new work for low disk space back from its open follow-up, which is the only record that hold has, `commands.go` runs the command checks a project declares, and `tell.go` tells whoever waits when a deadline passes.
+The follow-up record, its owner, its deadlines and its states are `internal/followup/followup.go`. The closed list of checks, the arguments each takes, and the refusals of rule 5 are `internal/followup/check.go`. Running the checks is the check runner folder, `internal/followup/checkrun`: `runner.go` runs one round over the open follow-ups and writes a result only when it changes, `environment.go` runs the environment checks the harness supplies, among them enough space free on a folder's disk, which passes at the warning level, `diskhold.go` reads the hold on new work for low disk space back from its open follow-up, which is the only record that hold has, `commands.go` runs the command checks a project declares, `childlinked.go` runs the check that a parent document links down to a child, reading the document tree on the target branch once for each commit it is at, and `tell.go` tells whoever waits when a deadline passes.
 
 ## How to test it
 

@@ -33,8 +33,9 @@ const MaxTextBytes = 4 << 10
 type FollowUp struct {
 	SchemaVersion int    `json:"schema_version"`
 	ID            string `json:"id"`
-	// Waits is who waits for the outcome and is told when it comes: a role, or
-	// the operator.
+	// Waits is who waits for the outcome and is told when it comes: a role, the
+	// operator, or, on a follow-up the harness wrote, the harness, which is told
+	// nothing.
 	Waits ownership.Mover `json:"waits"`
 	// Owner is who has to act for the check to pass, as the registry resolved
 	// it when the follow-up was written. OwnerReason is why the owner is the
@@ -309,8 +310,16 @@ func (f FollowUp) Validate() error {
 	if !ValidID(f.ID) {
 		problems = append(problems, fmt.Errorf("follow-up id %q is not one the store issues", f.ID))
 	}
-	if !f.Waits.IsOperator() && !domain.AgentRole(f.Waits).Valid() {
-		problems = append(problems, fmt.Errorf("who waits is %q, and is a role or the operator", f.Waits))
+	switch {
+	case f.Waits == ownership.MoverHarness:
+		// The harness waits only on what it wrote itself, such as a missing
+		// link down to a child (docs/designs/missing-child-links-reach-their-owner.md,
+		// decision 2); nobody is told when its check passes.
+		if f.Origin.Kind != OriginHarness {
+			problems = append(problems, fmt.Errorf("the harness waits only on a follow-up it wrote itself, and this one was written by %s", f.Origin.Kind))
+		}
+	case !f.Waits.IsOperator() && !domain.AgentRole(f.Waits).Valid():
+		problems = append(problems, fmt.Errorf("who waits is %q, and is a role, the operator, or the harness", f.Waits))
 	}
 	problems = append(problems, f.validateOwner()...)
 	if len(f.About) == 0 {

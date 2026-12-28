@@ -416,6 +416,52 @@ func (g Git) Show(ctx context.Context, commit, path string) ([]byte, error) {
 	return []byte(out), nil
 }
 
+// ShowAll is the files at paths as commit holds them, read by one Git process
+// rather than one for each file. A path the commit does not hold is left out,
+// and so is one that names a folder.
+func (g Git) ShowAll(ctx context.Context, commit string, paths []string) (map[string][]byte, error) {
+	var input strings.Builder
+	var asked []string
+	for _, file := range paths {
+		if file == "" || strings.ContainsAny(file, "\n\r") {
+			continue
+		}
+		asked = append(asked, file)
+		input.WriteString(commit + ":" + file + "\n")
+	}
+	files := map[string][]byte{}
+	if len(asked) == 0 {
+		return files, nil
+	}
+	out, err := g.runWith(ctx, strings.NewReader(input.String()), "cat-file", "--batch")
+	if err != nil {
+		return nil, err
+	}
+	for _, file := range asked {
+		line, rest, found := strings.Cut(out, "\n")
+		if !found {
+			return nil, fmt.Errorf("git cat-file stopped answering before %s", file)
+		}
+		fields := strings.Fields(line)
+		if len(fields) == 2 && fields[1] == "missing" {
+			out = rest
+			continue
+		}
+		if len(fields) != 3 {
+			return nil, fmt.Errorf("git cat-file answered %q for %s", line, file)
+		}
+		size, err := strconv.Atoi(fields[2])
+		if err != nil || size < 0 || size+1 > len(rest) {
+			return nil, fmt.Errorf("git cat-file answered %q for %s, and the content that follows does not match it", line, file)
+		}
+		if fields[1] == "blob" {
+			files[file] = []byte(rest[:size])
+		}
+		out = rest[size+1:]
+	}
+	return files, nil
+}
+
 // RemoteURL is the URL configured for the named remote, empty where there is
 // no such remote.
 func (g Git) RemoteURL(ctx context.Context, remote string) string {

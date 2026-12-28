@@ -174,6 +174,11 @@ func scheduleWork(ctx context.Context, args []string, stdout, stderr io.Writer) 
 		}
 		sessions = opened
 		scheduler.Sessions = sessions
+		// The links parents are missing as this session starts each get a
+		// follow-up dated now, where none was ever written for them: at the first
+		// start of a build that writes them, every link missing then
+		// (docs/designs/missing-child-links-reach-their-owner.md, decision 5).
+		writeChildLinksAtStart(ctx, *configPath, stderr)
 		// The watch is the product's scheduler, and says which configuration keys
 		// its build reads for the reason every long-running part does. A watch
 		// that re-executes into a deployed build comes back through here and
@@ -614,7 +619,12 @@ func openCheckRunner(configPath string) (*checkrun.Runner, error) {
 		Commands:    checkrun.Commands{Directory: parts.repository},
 		// The wait an unknown result of carrying a decision out leaves ends
 		// once the run's record reads again.
-		Checks: map[followup.CheckName]checkrun.Evaluator{followup.CheckRunReloaded: runrecover.RunReloaded{Runs: parts.store}},
+		// A missing link down to a child ends once the parent's line is on the
+		// target branch, or nothing is owed any more.
+		Checks: map[followup.CheckName]checkrun.Evaluator{
+			followup.CheckRunReloaded: runrecover.RunReloaded{Runs: parts.store},
+			followup.CheckChildLinked: &checkrun.ChildLinked{Tree: documentTreeAt(parts)},
+		},
 		// Whoever waits on a follow-up is told its check passed by a report
 		// addressed to that role, which is put in front of its next pass.
 		Tell: &checkrun.Teller{
