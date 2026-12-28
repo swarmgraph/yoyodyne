@@ -2,6 +2,7 @@ package harnesssecrets
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -161,6 +162,66 @@ func TestAFailedWriteLeavesTheFileAndTheNextStartMovesIt(t *testing.T) {
 		t.Fatalf("the next start said %q", said)
 	}
 	w.stored("yoyo-slack-app.example", envApp)
+}
+
+// failingReadBack is the real store, except that once a secret has been written
+// its reading answers as the test says.
+type failingReadBack struct {
+	secretStore
+	name    string
+	value   string
+	err     error
+	written map[string]bool
+}
+
+func (s *failingReadBack) Write(name, value string) error {
+	s.written[name] = true
+	return s.secretStore.Write(name, value)
+}
+
+func (s *failingReadBack) Secret(ctx context.Context, name string) (string, error) {
+	if name == s.name && s.written[name] {
+		return s.value, s.err
+	}
+	return s.secretStore.Secret(ctx, name)
+}
+
+// Both files are written, and one of them, either one, does not read back as
+// what was written: the tokens stay in slack.env until a start on which both do.
+func TestTheTokensStayUntilBothFilesReadBack(t *testing.T) {
+	t.Parallel()
+	for _, name := range []string{"yoyo-slack-bot.example", "yoyo-slack-app.example"} {
+		for how, store := range map[string]failingReadBack{
+			"cannot be read":          {err: errors.New("input/output error")},
+			"holds a different value": {value: "xoxb-another"},
+		} {
+			t.Run(name+" "+how, func(t *testing.T) {
+				t.Parallel()
+				contents := bothTokens + "OTHER=1\n"
+				w := newSlackEnvWorld(t, contents, 0o640)
+				store.secretStore, store.name, store.written = w.secrets, name, map[string]bool{}
+				said := strings.Join(moveSlackEnv(context.Background(), w.home, w.state, "example",
+					func(string) (secretStore, error) { return &store, nil }), "\n")
+				if len(store.written) != 2 {
+					t.Fatalf("wrote %v, want both files written before the read-back failed", store.written)
+				}
+				if !strings.HasPrefix(said, "left the Slack tokens in "+w.file) || !strings.Contains(said, "tried again at the next start") {
+					t.Fatalf("the move said %q", said)
+				}
+				for _, token := range []string{envBot, envApp, "xoxb-another"} {
+					if strings.Contains(said, token) {
+						t.Fatalf("the move printed a token: %s", said)
+					}
+				}
+				w.holds(contents, 0o640)
+
+				if said := w.move(); !strings.HasPrefix(said, "moved") {
+					t.Fatalf("the next start said %q", said)
+				}
+				w.holds("OTHER=1\n", 0o640)
+			})
+		}
+	}
 }
 
 func TestAFileThatCannotBeRewrittenIsLeftWholeAndClearedAtTheNextStart(t *testing.T) {

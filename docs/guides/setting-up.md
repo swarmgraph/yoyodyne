@@ -446,10 +446,12 @@ whose confirmation failed is compared when a later sweep confirms its
 publication.
 
 It changes nothing. Nothing here installs, authenticates, restarts, or edits a
-configuration, and no credential is ever read: whether a secret is stored is
+configuration, and no credential is ever printed. Whether a secret is stored is
 asked by looking at its file and its folders, held to the checks the part that
 uses it makes, without opening the file; the keychain is asked only whether an
-entry is there.
+entry is there. The one exception is `~/.config/yoyo/<product id>/slack.env`: it
+is read to see whether it still assigns a Slack token, and where it assigns both,
+the two Slack token files in `services/secrets/` are read to compare them with it.
 
 The two checks worth calling out are the ones that catch an installation that
 was working and stopped. **A long-running sink is started from a binary that

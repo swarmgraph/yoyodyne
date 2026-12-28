@@ -55,12 +55,25 @@ type SlackEnvReport struct {
 // InspectSlackEnv reports on the file, and false where there is none or it
 // assigns no token. An error is a file that is there and could not be read.
 func InspectSlackEnv(ctx context.Context, home, stateRoot string, product domain.ProductID) (SlackEnvReport, bool, error) {
-	plan, err := planSlackEnv(ctx, home, stateRoot, product)
+	plan, err := planSlackEnv(ctx, home, stateRoot, product, openSecretStore)
 	if err != nil || plan == nil {
 		return SlackEnvReport{File: SlackEnvFile(home, product)}, err != nil, err
 	}
 	defer plan.folder.Close()
 	return plan.report, true, nil
+}
+
+// secretStore is what the move needs of the services folder's secret files. The
+// harness's is runstate.HarnessSecrets; a test stands in its own to fail the
+// read-back after a write that succeeded.
+type secretStore interface {
+	Secret(ctx context.Context, name string) (string, error)
+	Write(name, value string) error
+	Path(name string) string
+}
+
+func openSecretStore(stateRoot string) (secretStore, error) {
+	return runstate.NewHarnessSecrets(stateRoot)
 }
 
 // slackEnvPlan is one reading of a file that assigns a token.
@@ -70,7 +83,7 @@ type slackEnvPlan struct {
 	mode    fs.FileMode
 	content []byte
 	tokens  slack.EnvFileTokens
-	secrets *runstate.HarnessSecrets
+	secrets secretStore
 	// values are the two secrets to be in the services folder, by name, and
 	// absent the ones not there yet.
 	values map[string]string
@@ -80,7 +93,7 @@ type slackEnvPlan struct {
 // planSlackEnv reads the file and the services files beside it, and changes
 // nothing. It answers nil where there is nothing to say: no file, or one that
 // assigns no token. The caller closes the plan's folder.
-func planSlackEnv(ctx context.Context, home, stateRoot string, product domain.ProductID) (*slackEnvPlan, error) {
+func planSlackEnv(ctx context.Context, home, stateRoot string, product domain.ProductID, open func(string) (secretStore, error)) (*slackEnvPlan, error) {
 	if home == "" {
 		return nil, nil
 	}
@@ -107,7 +120,7 @@ func planSlackEnv(ctx context.Context, home, stateRoot string, product domain.Pr
 		folder.Close()
 		return nil, nil
 	}
-	plan.compare(ctx, stateRoot, product)
+	plan.compare(ctx, stateRoot, product, open)
 	return plan, nil
 }
 
@@ -133,7 +146,7 @@ func (p *slackEnvPlan) read() error {
 
 // compare settles whether the tokens can be moved, looking at both services
 // files before either is written.
-func (p *slackEnvPlan) compare(ctx context.Context, stateRoot string, product domain.ProductID) {
+func (p *slackEnvPlan) compare(ctx context.Context, stateRoot string, product domain.ProductID, open func(string) (secretStore, error)) {
 	switch {
 	case len(p.tokens.Unclear) > 0:
 		p.report.Blocked = fmt.Sprintf("the value it gives %s cannot be told without running it: write each on one line of its own, once, as NAME=value", strings.Join(p.tokens.Unclear, " and "))
@@ -142,7 +155,7 @@ func (p *slackEnvPlan) compare(ctx context.Context, stateRoot string, product do
 		p.report.Blocked = fmt.Sprintf("it assigns only %s, and the two tokens are moved together", p.tokens.Assigned[0])
 		return
 	}
-	secrets, err := runstate.NewHarnessSecrets(stateRoot)
+	secrets, err := open(stateRoot)
 	if err != nil {
 		p.report.Blocked = err.Error()
 		return
@@ -184,8 +197,12 @@ func (p *slackEnvPlan) compare(ctx context.Context, stateRoot string, product do
 // runs as the product's supervisor starts, and is safe to run again: whatever
 // stops it, the environment file is as it was and the next start tries again.
 func MoveSlackEnv(ctx context.Context, home, stateRoot string, product domain.ProductID) []string {
+	return moveSlackEnv(ctx, home, stateRoot, product, openSecretStore)
+}
+
+func moveSlackEnv(ctx context.Context, home, stateRoot string, product domain.ProductID, open func(string) (secretStore, error)) []string {
 	file := SlackEnvFile(home, product)
-	plan, err := planSlackEnv(ctx, home, stateRoot, product)
+	plan, err := planSlackEnv(ctx, home, stateRoot, product, open)
 	if err != nil {
 		return []string{fmt.Sprintf("left %s as it is, so any Slack token in it was not moved: %v", file, err)}
 	}
