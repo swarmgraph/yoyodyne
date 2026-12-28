@@ -81,7 +81,10 @@ func (r suiteRuns) describe() string {
 		lines = append(lines, fmt.Sprintf("- The harness runs `%s` itself, outside the developer's sandbox, for a change that touches a path `%s` lists, and nothing runs it for any other change.", check.Command, check.Paths))
 	}
 	for _, environment := range r.environments {
-		lines = append(lines, fmt.Sprintf("- The harness runs `%s` itself for an item whose Environments: line names %q.", environment.Test, environment.Name))
+		// The environment is named and its command is not: a developer is told
+		// which environments are tested, never what the test runs or looks for
+		// (environmenttests.go).
+		lines = append(lines, fmt.Sprintf("- The harness runs the test the project's configuration gives the environment %q, for an item whose Environments: line names it.", environment.Name))
 	}
 	if len(r.unnamed) > 0 {
 		lines = append(lines, "- No forge check above is named after these declared checks: "+codeList(r.unnamed)+". Where one of the forge's checks is the same suite under another name, its result counts; otherwise nothing runs them on the commit.")

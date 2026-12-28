@@ -105,8 +105,11 @@ func TestTheWholeSuiteRuleNamesTheProjectsOwnChecks(t *testing.T) {
 			"by the names the forge shows: `test`.",
 			"before the change lands: `npm run lint`, `npm run stress`.",
 			"The harness runs `npm run e2e` itself, outside the developer's sandbox, for a change that touches a path `ci/e2e.paths` lists, and nothing runs it for any other change.",
-			"The harness runs `npm run phone` itself for an item whose Environments: line names \"phone\".",
+			"The harness runs the test the project's configuration gives the environment \"phone\", for an item whose Environments: line names it.",
 			unnamed, "otherwise nothing runs them on the commit")
+		if strings.Contains(text, "npm run phone") {
+			t.Errorf("%s is given the command of an environment's test, which a developer is not shown", who)
+		}
 		for _, ours := range []string{"make ", "go test", "dashboard", "Go package"} {
 			if strings.Contains(text, ours) {
 				t.Errorf("%s of a project not written in Go is told about %q", who, ours)

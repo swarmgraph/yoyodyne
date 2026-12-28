@@ -326,7 +326,8 @@ independent reviewer are both told how to read the condition, beside the item,
 with what runs on that commit listed from the project's own settings: the
 forge's `required` checks, the declared checks the harness runs itself, each
 [path check](runs.md#checks-a-change-runs-only-when-it-touches-what-they-vouch-for)
-with the file listing its paths, and each declared environment's test.
+with the file listing its paths, and the name of each declared environment whose
+test the harness runs.
 
 - **The developer runs the tests the change adds or touches**, by name or by
   package, and records those. It does not run a whole suite to meet the
