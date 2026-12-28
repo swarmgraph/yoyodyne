@@ -1,9 +1,11 @@
 // The example data the page for one document draws its areas from where they
 // are not yet made from real records
-// (docs/designs/document-tree-as-the-specification.md, section 8): the impact, outcome, delivery
-// and verification panels beside a selected passage. The thread beside a
-// passage, editing in place, the graph of what a passage connects to, Changes
-// and Conflicts are made from real records, and have nothing here. Every name in
+// (docs/designs/document-tree-as-the-specification.md, section 8): the
+// outcome, delivery and verification panels beside a selected passage, and the
+// questions and what follows in the impact panel. The thread beside a passage,
+// editing in place, what a change would affect, the graph of what a passage
+// connects to, Changes and Conflicts are made from real records, and have
+// nothing here. Every name in
 // it is invented, for a made-up garden
 // allotment service, and shaped like none of this product's own documents or
 // work items. It is the only place the page's examples come from, it is kept
@@ -19,17 +21,11 @@ var documentExamples = {
   heading: "Example, not from your records",
   kept: "Kept in this browser only: this area is an example, so nothing was sent and nothing was recorded.",
 
-  // The impact panel beside a selected passage: what a change to it would
-  // affect, the questions that need the owner's answer before work starts,
+  // The impact panel beside a selected passage: the questions that need the owner's answer before work starts,
   // each with which of the four reasons in section 3 of the design makes it
   // his and what answering unblocks, and what follows once it is built. Who
   // decides the rest is the design's own rule, which document.js says.
   impactPanel: {
-    affects: [
-      "Agreed passage: Allotment rules, “A shared plot counts once”, which counts on a plot being offered again only after it has been untended.",
-      "Work already admitted: Send the yearly renewal letter, whose letter names the season a plot can be left.",
-      "The running service: the offer order check runs against the current wording, and would need its households changed."
-    ],
     questions: [
       {
         asks: "Should a plot shared by two households still count once if a plot can be offered again after one season?",

@@ -1394,6 +1394,7 @@ func (p PendingWrite) recorded() runstate.PendingWrite {
 		Passages:      p.Write.Passages,
 		Outcomes:      p.Write.Outcomes,
 		Settle:        p.Write.Settle,
+		Impact:        p.Write.Impact,
 		DocumentKind:  p.DocumentKind,
 		WaitsBehind:   p.WaitsBehind,
 
@@ -1456,6 +1457,7 @@ func restoredWrite(conversationID string, recorded runstate.PendingWrite) Pendin
 			Passages:      recorded.Passages,
 			Outcomes:      recorded.Outcomes,
 			Settle:        recorded.Settle,
+			Impact:        recorded.Impact,
 			MadeAt:        recorded.EditsMadeAt(),
 		},
 	}

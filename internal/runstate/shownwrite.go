@@ -43,15 +43,16 @@ func (w PendingWrite) ShownDigest() string {
 
 		Outcomes []artifact.PassageOutcome `json:"outcomes,omitempty"`
 		Settle   []artifact.SettledEdit    `json:"settle,omitempty"`
+		Impact   *artifact.Impact          `json:"impact,omitempty"`
 	}{
 		Action: w.Action, Artifact: w.Artifact, Kind: w.Kind, Title: w.Title,
 		Supports: w.Supports, Covers: w.Covers, Built: w.Built, Parent: w.Parent,
 		Directory: w.Directory, Body: w.Body, Section: w.Section, Reason: w.Reason,
 		Intent: w.Intent, Answers: w.Answers, EstablishedBy: w.EstablishedBy, Scope: w.Scope,
-		Outcomes: w.Outcomes, Settle: w.Settle,
+		Outcomes: w.Outcomes, Settle: w.Settle, Impact: w.Impact,
 	}
-	// Marshalling a struct of strings, slices of strings and pointers to them
-	// cannot fail.
+	// Marshalling a struct of strings, and of slices, structs and pointers made
+	// of them, cannot fail.
 	encoded, _ := json.Marshal(shown)
 	sum := sha256.Sum256(encoded)
 	return "sha256:" + hex.EncodeToString(sum[:])

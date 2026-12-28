@@ -252,6 +252,8 @@ type Revision struct {
 	// Outcomes is what became of this revision's edit to each agreed passage
 	// it changed (outcomes.go).
 	Outcomes []PassageOutcome `yaml:"outcomes,omitempty" json:"outcomes,omitempty"`
+	// Impact is the account of what this revision's changes affect (impact.go).
+	Impact *Impact `yaml:"impact,omitempty" json:"impact,omitempty"`
 }
 
 // Artifact is one canonical document's identity and metadata. The document's
@@ -539,6 +541,7 @@ func (r Revision) Validate() error {
 		problems = append(problems, fmt.Errorf("reason is %d bytes, limit is %d", len(reason), MaxReasonBytes))
 	}
 	problems = append(problems, outcomeProblems(r.Outcomes)...)
+	problems = append(problems, r.Impact.Problems()...)
 	return errors.Join(problems...)
 }
 

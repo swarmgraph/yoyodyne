@@ -728,7 +728,7 @@ func writeOf(document artifact.ConfirmedDocument) artifact.Write {
 		return artifact.Write{Action: artifact.WriteSettle, ID: a.ID, Settle: document.Settle.Edits, Reason: document.Settle.Revision.Reason}
 	}
 	if last, ok := a.LatestRevision(); ok {
-		write.Reason, write.Intent, write.Outcomes = last.Reason, last.Intent, last.Outcomes
+		write.Reason, write.Intent, write.Outcomes, write.Impact = last.Reason, last.Intent, last.Outcomes, last.Impact
 	}
 	if document.From != "" {
 		// A retire carries the id and its reason and nothing of the document.

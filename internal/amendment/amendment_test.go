@@ -1,6 +1,7 @@
 package amendment
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -106,6 +107,20 @@ func TestAProposalCannotCarryAReplacementDocument(t *testing.T) {
 	oversized := `{"proposals":[{"artifact":"v1-design","change":"` + strings.Repeat("a", MaxTextBytes+1) + `","why":"y"}]}`
 	if _, err := Decode(oversized); err == nil {
 		t.Fatal("Decode() accepted a proposal carrying a document")
+	}
+}
+
+// The account of what a change affects is kept on a recorded proposal and is no
+// part of what an agent's block may say.
+func TestAProposalBlockCannotCarryAnImpact(t *testing.T) {
+	t.Parallel()
+
+	const block = `{"proposals":[{"artifact":"v1-design","change":"x","why":"y"%s}]}`
+	if _, err := Decode(fmt.Sprintf(block, "")); err != nil {
+		t.Fatalf("the block without the field was refused: %v", err)
+	}
+	if _, err := Decode(fmt.Sprintf(block, `,"impact":{"follows":["z"]}`)); err == nil || !strings.Contains(err.Error(), "impact") {
+		t.Fatalf("a proposal naming impact was not refused by name: %v", err)
 	}
 }
 

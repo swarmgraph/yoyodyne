@@ -60,7 +60,9 @@
 // is what the page for one document shows, and a search of every document's
 // title and text at /api/document-search, which that page's search asks, and what changed
 // in one document at /api/document-changes, which that page's Changes view
-// asks. The page never reads the tracker; the card and the backlog are
+// asks, and what a change to one passage would affect at
+// /api/documents/<id>/impact, which that page's editor and impact panel ask.
+// The page never reads the tracker; the card and the backlog are
 // the read model's projections of it, served here like the rest.
 //
 // Who it accepts can change while it runs: the people bound to their own
@@ -218,6 +220,11 @@ type Reader interface {
 	// branch up to a commit, newest first and at most limit of them, from Git,
 	// for that page's Changes view. It is asked for when the view is opened.
 	DocumentLandings(ctx context.Context, commit, path string, limit int) ([]doccoverage.Commit, error)
+	// WaitingOverlaps counts the changes to one document that wait to be
+	// published, and lists the admitted work they overlap, for that page's
+	// account of what a change to a passage would affect. An error costs the
+	// answer that work, which it then says.
+	WaitingOverlaps(ctx context.Context, document string) (readmodel.WaitingOverlaps, error)
 }
 
 // Server is one dashboard process: the token it generated or was handed, the
@@ -867,6 +874,10 @@ func (s *Server) serveDocumentPage(writer http.ResponseWriter, request *http.Req
 // tree does not hold gets the answer for a path the dashboard does not serve.
 func (s *Server) serveDocument(writer http.ResponseWriter, request *http.Request) {
 	id := strings.TrimPrefix(request.URL.Path, "/api/documents/")
+	if document, isImpact := strings.CutSuffix(id, documentImpactSuffix); isImpact {
+		s.servePassageImpact(writer, request, document)
+		return
+	}
 	if !readmodel.ValidDocumentID(id) {
 		refuse(writer, request, http.StatusNotFound, "nothing is served at that path")
 		return
@@ -892,6 +903,38 @@ func (s *Server) serveDocument(writer http.ResponseWriter, request *http.Request
 		page.Threads, page.ThreadsUnread = threads, unread
 	}
 	s.serveReading(writer, request, func(context.Context) (any, error) { return page, err })
+}
+
+// documentImpactSuffix follows a document's own address where the page for one
+// document reads what a change to a passage would affect, as
+// ?passage=<heading>/<place>. No document's id holds a slash.
+const documentImpactSuffix = "/impact"
+
+// servePassageImpact is what a change to one passage would affect, worked out
+// as it is asked (readmodel.ReadPassageImpact). A document or passage the
+// latest reading does not hold is refused without naming it back.
+func (s *Server) servePassageImpact(writer http.ResponseWriter, request *http.Request, id string) {
+	if !readmodel.ValidDocumentID(id) {
+		refuse(writer, request, http.StatusNotFound, "nothing is served at that path")
+		return
+	}
+	address := request.URL.Query().Get("passage")
+	if !readmodel.ValidPassageAddress(address) {
+		refuse(writer, request, http.StatusBadRequest, "what a change would affect is read for one passage at a time, by its place in the document")
+		return
+	}
+	latest, err := s.documents.latest(request.Context())
+	if err != nil {
+		refuseReading(writer, request, err)
+		return
+	}
+	reading, _ := latest.(readmodel.DesignDocuments)
+	impact, err := readmodel.ReadPassageImpact(request.Context(), reading, id, address, s.reader.DocumentText, s.reader.WaitingOverlaps)
+	if errors.Is(err, readmodel.ErrNoSuchLinkNode) {
+		refuse(writer, request, http.StatusNotFound, "the dashboard's latest reading of the documents holds no such passage; the document may have changed since this page read it")
+		return
+	}
+	s.serveReading(writer, request, func(context.Context) (any, error) { return impact, err })
 }
 
 // documentSearchPath is where the page for one document searches the titles

@@ -233,8 +233,11 @@ type Proposal struct {
 	Why              string `json:"why"`
 	// Intent is what the proposer said the change does to the document's intent,
 	// exactly as Entry.Intent, and empty where it said nothing.
-	Intent   artifact.Intent `json:"intent,omitempty"`
-	RaisedAt time.Time       `json:"raised_at"`
+	Intent artifact.Intent `json:"intent,omitempty"`
+	// Impact is the account of what the change affects. The harness keeps one it
+	// reads; an agent's own Entry has no place for it.
+	Impact   *artifact.Impact `json:"impact,omitempty"`
+	RaisedAt time.Time        `json:"raised_at"`
 }
 
 // ReservedForOperator reports whether this proposal is the operator's to decide
@@ -327,6 +330,7 @@ func (p Proposal) Validate() error {
 		problems = append(problems, fmt.Errorf("artifact_revision %d is not a revision number", *p.ArtifactRevision))
 	}
 	problems = append(problems, Entry{Artifact: p.Artifact, Change: p.Change, Why: p.Why, Intent: p.Intent}.Validate())
+	problems = append(problems, p.Impact.Problems()...)
 	if err := errors.Join(problems...); err != nil {
 		return fmt.Errorf("invalid proposed amendment %q: %w", p.ID, err)
 	}

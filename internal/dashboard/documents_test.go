@@ -297,6 +297,44 @@ func TestWhatAPassageConnectsToIsReadBehindTheToken(t *testing.T) {
 	}
 }
 
+// What a change to a passage would affect is read to the token alone, for one
+// passage at a time, and a document or passage the reading does not hold is
+// refused without naming it back.
+func TestWhatAChangeWouldAffectIsReadBehindTheToken(t *testing.T) {
+	t.Parallel()
+	reading := documentsFixture()
+	w := serve(t, stubReader{standing: standingWith("title"), documents: reading,
+		overlaps: map[string]readmodel.WaitingOverlaps{"overview": {Waiting: 1, Work: []readmodel.OverlappedWork{{ID: "yoyodyne-1", Title: "Hold one lease", Why: "the document names this item"}}}},
+		texts: map[string]string{
+			reading.Commit + ":docs/overview.md":            "---\nid: overview\nkind: overview\n---\n# Yoyodyne\n\nOne change lands at a time.\n",
+			reading.Commit + ":docs/designs/merge-queue.md": "---\nid: merge-queue\nkind: design\n---\n# The merge queue\n\n## The ruling\n\nIt serves [the overview](../overview.md#yoyodyne).\n",
+		}})
+	const address = "/api/documents/overview/impact?passage=yoyodyne/1"
+	if response, body := w.get(address, nil); response.StatusCode != http.StatusUnauthorized || strings.Contains(body, "lease") {
+		t.Fatalf("without the token: %d %s", response.StatusCode, body)
+	}
+	response, body := w.get(address, bearer(w.server.Token()))
+	for _, expected := range []string{`"commit":"` + reading.Commit + `"`, `"says":"A change to this passage would affect 1 agreed passage and 1 admitted work item."`,
+		`“It serves the overview.”","why":"It links to this passage.","address":"/documents/merge-queue#the-ruling/1"`, `"name":"Work already admitted: Hold one lease (yoyodyne-1)"`} {
+		if response.StatusCode != http.StatusOK || !strings.Contains(body, expected) {
+			t.Fatalf("with the token: %d %s lacks %s", response.StatusCode, body, expected)
+		}
+	}
+	for at, want := range map[string]int{"overview/impact": http.StatusBadRequest, "overview/impact?passage=%3Cb%3E": http.StatusBadRequest,
+		"overview/impact?passage=elsewhere/7": http.StatusNotFound, "nobody/impact?passage=yoyodyne/1": http.StatusNotFound, "..%2Fx/impact?passage=yoyodyne/1": http.StatusNotFound} {
+		if response, body := w.get("/api/documents/"+at, bearer(w.server.Token())); response.StatusCode != want || strings.Contains(body, "elsewhere") || strings.Contains(body, "nobody") {
+			t.Fatalf("%s: %d %s, want %d", at, response.StatusCode, body, want)
+		}
+	}
+	if response, _ := w.request(http.MethodPost, address, bearer(w.server.Token())); response.StatusCode != http.StatusMethodNotAllowed {
+		t.Fatalf("POST: %d", response.StatusCode)
+	}
+	broken := serve(t, stubReader{failure: errors.New("the target branch could not be read")})
+	if response, _ := broken.get(address, bearer(broken.server.Token())); response.StatusCode != http.StatusServiceUnavailable {
+		t.Fatalf("an unreadable repository: %d", response.StatusCode)
+	}
+}
+
 // What changed in a document is read to the token alone, at the commit the
 // latest reading names, and an id naming no document is refused as a path the
 // dashboard does not serve.
@@ -347,7 +385,8 @@ func TestThePageForOneDocumentLoadsNothingFromAnywhereElse(t *testing.T) {
 	// It reads the one document, the tree it sits in, the search of every
 	// document's text, the standing that lists what waits on the owner, a work
 	// item that list names, the thread beside a passage, what a passage
-	// connects to, and what changed in the document, from this origin,
+	// connects to, what a change to one would affect, and what changed in the
+	// document, from this origin,
 	// and posts the owner's acts from that list, the thread and the editor and
 	// from nowhere else: the areas drawn from the example file send nothing
 	// (docs/designs/document-tree-as-the-specification.md, sections 7 and 8).
@@ -357,6 +396,7 @@ func TestThePageForOneDocumentLoadsNothingFromAnywhereElse(t *testing.T) {
 			`root + "api/document-search?words=" + encodeURIComponent(words)`, `root + "api/standing"`,
 			`root + "api/items/" + encodeURIComponent(item)`, `root + "api/acts/" + act`, `root + "api/acts/ask"`,
 			`root + "api/passage-thread?document=" + encodeURIComponent(shown.id) + "&passage=" + encodeURIComponent(passage.address) + byIdentity`,
+			`root + "api/documents/" + encodeURIComponent(shown.id) + "/impact?passage=" + encodeURIComponent(passage.address)`,
 			`root + "api/passage-links?at=" + encodeURIComponent(key)`,
 			`root + "api/document-changes?document=" + encodeURIComponent(id)`:
 		default:
