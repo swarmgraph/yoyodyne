@@ -86,6 +86,13 @@ type documentGraph struct {
 	at     map[string][]PassageLink
 	seen   map[string]bool
 	unread int
+	// agreed is the agreed passages, a header's marks included; dependents the
+	// agreed passages that depend on each passage; and wholeNamedBy the other
+	// documents that name each document rather than a passage of it
+	// (passageimpact.go).
+	agreed       map[string]bool
+	dependents   map[string][]passageDependent
+	wholeNamedBy map[string]map[string]bool
 }
 
 func documentKey(id string) string         { return "document:" + id }
@@ -101,22 +108,16 @@ func passageAddress(line TreeDocument, address string) string {
 // from the texts the reading kept, and read reads one it did not keep, at the
 // reading's commit.
 func ReadPassageLinks(ctx context.Context, reading DesignDocuments, key string, read func(ctx context.Context, commit, path string) ([]byte, error)) (PassageLinks, error) {
-	kept := reading.graph
-	if kept == nil {
-		kept = &keptGraph{}
-	}
-	// The graph outlives the request that builds it, so that request being
-	// dropped must not leave it short of documents.
-	kept.once.Do(func() { kept.graph = buildGraph(context.WithoutCancel(ctx), reading, read) })
-	centre, found := kept.graph.nodes[key]
+	graph := graphOf(ctx, reading, read)
+	centre, found := graph.nodes[key]
 	if !found {
 		return PassageLinks{}, ErrNoSuchLinkNode
 	}
-	links := append([]PassageLink{}, kept.graph.at[key]...)
+	links := append([]PassageLink{}, graph.at[key]...)
 	if len(links) == 0 {
 		// A passage nothing else links to is still part of its document.
 		if id, _, isPassage := strings.Cut(strings.TrimPrefix(key, "passage:"), "#"); isPassage && strings.HasPrefix(key, "passage:") {
-			links = append(links, partOfDocument(centre, kept.graph.nodes[documentKey(id)]))
+			links = append(links, partOfDocument(centre, graph.nodes[documentKey(id)]))
 		}
 	}
 	sort.SliceStable(links, func(i, j int) bool {
@@ -126,7 +127,19 @@ func ReadPassageLinks(ctx context.Context, reading DesignDocuments, key string, 
 		// What the thing itself points at comes before what points at it.
 		return links[i].From.Key == key && links[j].From.Key != key
 	})
-	return PassageLinks{Commit: reading.Commit, Centre: centre, Links: links, Unread: kept.graph.unread}, nil
+	return PassageLinks{Commit: reading.Commit, Centre: centre, Links: links, Unread: graph.unread}, nil
+}
+
+// graphOf is the reading's graph, built the first time it is asked for.
+func graphOf(ctx context.Context, reading DesignDocuments, read func(ctx context.Context, commit, path string) ([]byte, error)) *documentGraph {
+	kept := reading.graph
+	if kept == nil {
+		kept = &keptGraph{}
+	}
+	// The graph outlives the request that builds it, so that request being
+	// dropped must not leave it short of documents.
+	kept.once.Do(func() { kept.graph = buildGraph(context.WithoutCancel(ctx), reading, read) })
+	return kept.graph
 }
 
 // shortTitle is how the graph names a document, whose boxes are narrow: its
@@ -168,12 +181,14 @@ type graphDocument struct {
 }
 
 func buildGraph(ctx context.Context, reading DesignDocuments, read func(ctx context.Context, commit, path string) ([]byte, error)) *documentGraph {
-	g := &documentGraph{nodes: map[string]LinkNode{}, at: map[string][]PassageLink{}, seen: map[string]bool{}}
+	g := &documentGraph{nodes: map[string]LinkNode{}, at: map[string][]PassageLink{}, seen: map[string]bool{},
+		agreed: map[string]bool{}, dependents: map[string][]passageDependent{}, wholeNamedBy: map[string]map[string]bool{}}
 	byID, byPath := map[string]*graphDocument{}, map[string]*graphDocument{}
 	documents := make([]*graphDocument, 0, len(reading.Tree))
 	for _, line := range reading.Tree {
 		document := &graphDocument{line: line}
 		body, kept := reading.texts[line.ID]
+		marked := line.marked
 		if !kept {
 			content, err := read(ctx, reading.Commit, line.Path)
 			if err != nil {
@@ -181,6 +196,7 @@ func buildGraph(ctx context.Context, reading DesignDocuments, read func(ctx cont
 			} else if body, err = artifact.DocumentBody(content); err != nil {
 				body = string(content)
 			}
+			marked = markedPassages(content)
 		}
 		document.body = body
 		document.passages = artifact.ReadPassages(artifact.Kind(line.Kind), body)
@@ -194,6 +210,7 @@ func buildGraph(ctx context.Context, reading DesignDocuments, read func(ctx cont
 			}
 			g.nodes[key] = LinkNode{Key: key, Name: title + under + ": “" + openingWords(passage.Words) + "”",
 				Address: passageAddress(line, passage.Address)}
+			g.agreed[key] = passage.Agreed || slices.Contains(marked, passage.Address)
 		}
 		documents = append(documents, document)
 		byID[line.ID], byPath[line.Path] = document, document
@@ -244,6 +261,7 @@ func (g *documentGraph) addHeader(document *graphDocument, byID map[string]*grap
 	for _, id := range document.line.Supports {
 		if upstream := byID[id]; upstream != nil {
 			g.add(key, LinkSupports, documentKey(id), false, title+" says in its header that it supports "+shortTitle(upstream.line)+".")
+			g.nameWhole(documentKey(id), key)
 		}
 	}
 	for _, entry := range document.line.Covers {
@@ -272,6 +290,7 @@ func (g *documentGraph) addText(document *graphDocument, byID, byPath map[string
 			for _, id := range document.line.Supports {
 				if goal := goalNamed(byID[id], named[1]); goal != "" {
 					g.add(key, LinkSupports, goal, false, "The goal's own Supports line names it.")
+					g.depend(goal, key, dependsBySupport)
 				}
 			}
 		}
@@ -305,6 +324,15 @@ func (g *documentGraph) addLink(document *graphDocument, source string, agreed b
 				to, toAgreed = passageKey(target.line.ID, passage.Address), passage.Agreed
 				break
 			}
+		}
+	}
+	g.depend(to, source, dependsByLink)
+	if to == documentKey(target.line.ID) {
+		g.nameWhole(to, documentKey(document.line.ID))
+	}
+	if target != document && target.line.Parent == document.line.ID {
+		for _, passage := range target.passages {
+			g.depend(source, passageKey(target.line.ID, passage.Address), dependsByPlace)
 		}
 	}
 	here, there := shortTitle(document.line), shortTitle(target.line)

@@ -64,8 +64,13 @@
 // own reading carries, and says in words which kinds of conflict nothing
 // checks yet.
 //
-// Four areas are not made from real records yet: the impact, outcome, delivery
-// and verification panels beside a selected passage. They are drawn from the example
+// What a change to a passage would affect, under the editor and in the impact
+// panel, is worked out from records as it is asked
+// (/api/documents/<id>/impact).
+//
+// Four areas are not made from real records yet: the outcome, delivery and
+// verification panels beside a selected passage, and the questions and what
+// follows in the impact panel. They are drawn from the example
 // file document-examples.js and from nothing else, each under the
 // heading "Example, not from your records", and what is done in them is kept
 // in this browser only and sends nothing (section 8).
@@ -2963,13 +2968,71 @@
     return button;
   }
 
-  // drawImpact says what a change to the passage would affect, the questions
-  // only the owner answers before work starts with why each is his, who
+  // drawAffects reads and draws what a change to the passage would affect, as
+  // the server says it (readmodel.ReadPassageImpact). What is drawn goes in an
+  // element of its own, so an answer that arrives after another passage's list
+  // was asked for reaches nothing on the page.
+  function drawAffects(into, passage) {
+    var drawn = document.createElement("div");
+    clear(into);
+    into.appendChild(drawn);
+    function say(state, words) {
+      clear(drawn);
+      drawn.setAttribute("data-state", state);
+      drawn.appendChild(paragraph("view-line", words));
+    }
+    say("loading", "Working out what a change to it would affect, from the documents' records and the work already admitted.");
+    fetch(root + "api/documents/" + encodeURIComponent(shown.id) + "/impact?passage=" + encodeURIComponent(passage.address), {
+      headers: { Accept: "application/json", Authorization: "Bearer " + waitingToken },
+      cache: "no-store"
+    }).then(function (response) {
+      if (response.status === 401) {
+        tokenRefused(waitingToken);
+      }
+      return response.json().then(function (body) {
+        if (!response.ok) {
+          throw new Error((body && body.error) || (response.status + " " + response.statusText));
+        }
+        return body;
+      });
+    }).then(function (impact) {
+      say("ready", impact.says);
+      var list = document.createElement("ul");
+      impact.affects.forEach(function (each) {
+        var item = document.createElement("li");
+        if (each.address) {
+          var open = document.createElement("a");
+          open.setAttribute("href", pageAddress.under(root, each.address));
+          open.textContent = each.name;
+          if (open.pathname === window.location.pathname) {
+            // A passage of this document is behind the panel on a narrow window.
+            open.addEventListener("click", closePanel);
+          }
+          item.appendChild(open);
+        } else {
+          item.textContent = each.name;
+        }
+        item.appendChild(document.createTextNode(". " + each.why));
+        list.appendChild(item);
+      });
+      if (impact.affects.length > 0) {
+        drawn.appendChild(list);
+      }
+      (impact.left_out ? [impact.left_out] : []).concat(impact.notes).forEach(function (words) {
+        drawn.appendChild(paragraph("view-line", words));
+      });
+    }).catch(function (error) {
+      say("error", "What a change to it would affect could not be read: " + error.message + ". Opening this again asks again.");
+    });
+  }
+
+  // drawImpact says what a change to the passage would affect, and, from the
+  // example file, the questions only the owner answers before work starts with why each is his, who
   // decides the rest, and what would follow. An answer is kept in this
   // browser only.
   function drawImpact() {
     var impact = examples.impactPanel || {};
-    fill("impact-affects", impact.affects);
+    drawAffects(document.getElementById("impact-affects"), panelFor);
     fill("impact-decides", whoDecides);
     fill("impact-follows", impact.follows);
     var into = document.getElementById("impact-questions");
@@ -3740,8 +3803,11 @@
     var affects = document.createElement("h4");
     affects.textContent = "What it would affect, as it is known";
     parts.appendChild(affects);
-    parts.appendChild(paragraph("editor-line", "Not worked out yet: the harness does not yet work out what a change to a passage affects, " +
-      "so the Lead Product Manager works it out when she reads your edit and says what she finds in this passage's thread."));
+    var affected = document.createElement("div");
+    affected.className = "editor-affects";
+    parts.appendChild(affected);
+    drawAffects(affected, passage);
+    parts.appendChild(paragraph("editor-line", "Which of these changes need your answer before work starts is judged after you submit the edit, by the role that writes it into the document."));
     var decides = document.createElement("h4");
     decides.textContent = "Who decides it";
     parts.appendChild(decides);

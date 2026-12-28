@@ -40,6 +40,7 @@ import (
 	"io"
 	"os"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -53,6 +54,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/gitworktree"
+	"github.com/mason-bryant/yoyodyne/internal/orchestrator"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
@@ -714,6 +716,51 @@ func (r dashboardReader) DocumentLandings(ctx context.Context, commit, path stri
 		return nil, err
 	}
 	return git.Landings(ctx, commit, path, limit)
+}
+
+// WaitingOverlaps is the changes to one document no branch holds yet, as every
+// role's conversation keeps them, and the open work they overlap, by the check
+// a role's pass is handed (orchestrator.AllDocumentOverlaps). The tracker is
+// listed only where a change waits.
+func (r dashboardReader) WaitingOverlaps(ctx context.Context, document string) (readmodel.WaitingOverlaps, error) {
+	resolved, err := loadConfiguration(r.configPath)
+	if err != nil {
+		return readmodel.WaitingOverlaps{}, err
+	}
+	stateRoot, err := productStateRoot(resolved)
+	if err != nil {
+		return readmodel.WaitingOverlaps{}, err
+	}
+	repository, err := resolvePath(config.ProjectDirectory(resolved.Path), resolved.Config.Product.Repository)
+	if err != nil {
+		return readmodel.WaitingOverlaps{}, err
+	}
+	store, err := runstate.NewConversationStore(stateRoot, resolved.Config.Product.ID)
+	if err != nil {
+		return readmodel.WaitingOverlaps{}, err
+	}
+	writes, err := unpublishedDocuments{store: store, landed: artifactStore(repository, resolved.Config.Product)}.Unpublished()
+	if err != nil {
+		return readmodel.WaitingOverlaps{}, err
+	}
+	return waitingOverlaps(ctx, document, writes, chatTracker(execution.OSProcessRunner{}, repository))
+}
+
+// waitingOverlaps is WaitingOverlaps over the writes and the tracker it reads.
+func waitingOverlaps(ctx context.Context, document string, writes []runstate.PendingWrite, tracker orchestrator.RecurringOpenWork) (readmodel.WaitingOverlaps, error) {
+	writes = slices.DeleteFunc(writes, func(write runstate.PendingWrite) bool { return strings.TrimSpace(write.Artifact) != document })
+	found := readmodel.WaitingOverlaps{Waiting: len(writes)}
+	if len(writes) == 0 {
+		return found, nil
+	}
+	items, err := tracker.List(ctx, "")
+	if err != nil {
+		return found, err
+	}
+	for _, overlap := range orchestrator.AllDocumentOverlaps(writes, items) {
+		found.Work = append(found.Work, readmodel.OverlappedWork{ID: overlap.Item.ID, Title: overlap.Item.Title, Why: overlap.Why})
+	}
+	return found, nil
 }
 
 // repositoryGit reads the product's repository, as configured now.

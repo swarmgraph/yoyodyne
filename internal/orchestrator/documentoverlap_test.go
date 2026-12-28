@@ -114,6 +114,9 @@ func TestAnAgreementNoteOrAConflictReportAnswersTheOverlap(t *testing.T) {
 	if got := find(doc, overlapItem(recorded.Add(time.Second), agree)); got != 0 {
 		t.Fatalf("an agreement note left %d overlap(s) listed", got)
 	}
+	if every := AllDocumentOverlaps([]runstate.PendingWrite{doc}, []beads.WorkItem{overlapItem(recorded.Add(time.Second), agree)}); len(every) != 1 {
+		t.Errorf("every overlap, answered ones included, is %d, want 1", len(every))
+	}
 	if got := find(doc, overlapItem(recorded.Add(time.Hour), agree)); got != 1 {
 		t.Errorf("a change to the item after the agreement left %d listed, want 1", got)
 	}

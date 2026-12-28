@@ -8,6 +8,7 @@ package readmodel
 // Git itself, never from the project's checkout.
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -40,6 +41,8 @@ type TreeDocument struct {
 	// passage connects to is drawn from (documentlinks.go).
 	Supports []string `json:"supports,omitempty"`
 	Covers   []string `json:"covers,omitempty"`
+	// marked is the addresses of the passages its header marks agreed.
+	marked []string
 	// Level is its level in the tree, and Limit the most text that level may
 	// hold below the header (decision 12).
 	Level int `json:"level"`
@@ -142,6 +145,7 @@ func readTree(ctx context.Context, git doccoverage.Git, documents []doccoverage.
 				line.Bytes = len(strings.TrimSpace(body))
 				source.Body, source.Unread = body, false
 				texts[document.ID] = body
+				line.marked = markedPassages(content)
 			}
 		}
 		if err != nil {
@@ -371,4 +375,23 @@ func ReadDocumentPage(ctx context.Context, reading DesignDocuments, id string, r
 	}
 	page.Conflicts = documentConflicts(ctx, reading, line, artifact.ReadPassages(artifact.Kind(line.Kind), page.Text), read)
 	return page, nil
+}
+
+// markedPassages is the addresses of the passages a document's header marks
+// agreed, and none where it marks none or cannot be read.
+func markedPassages(content []byte) []string {
+	if !bytes.Contains(content, []byte("marked: true")) {
+		return nil
+	}
+	recorded, err := artifact.ParseDocument(content)
+	if err != nil {
+		return nil
+	}
+	var marked []string
+	for _, entry := range recorded.Passages {
+		if entry.Marked {
+			marked = append(marked, entry.At)
+		}
+	}
+	return marked
 }

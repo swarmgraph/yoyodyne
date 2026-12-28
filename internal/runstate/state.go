@@ -2580,33 +2580,36 @@ func (s *State) recordedTexts() []recordedText {
 		}
 		nested("document.candidate.content", "document.candidate.content", &d.Candidate.Content, artifact.MaxFileBytes)
 		nested("document.candidate.artifact.title", "document.candidate.artifact.title", &d.Candidate.Artifact.Title, artifact.MaxTitleBytes)
-		// What an outcome names is a role's own words, held to the bound on a
-		// revision's reason.
-		outcomes := func(key, place string, entries []artifact.PassageOutcome) {
-			for i := range entries {
-				nested(key+".outcomes[].names", at(place+".outcomes", i, "names"), &entries[i].Names, artifact.MaxReasonBytes)
+		// What an outcome names, and what an account of impact says, is a role's
+		// own words, held to the bound on a revision's reason.
+		said := func(key, place string, revision *artifact.Revision) {
+			for i := range revision.Outcomes {
+				nested(key+".outcomes[].names", at(place+".outcomes", i, "names"), &revision.Outcomes[i].Names, artifact.MaxReasonBytes)
 			}
+			revision.Impact.EachText(func(textKey, textPlace string, text *string) {
+				nested(key+".impact."+textKey, place+".impact."+textPlace, text, artifact.MaxReasonBytes)
+			})
 		}
 		for i := range d.Candidate.Artifact.Settled {
 			nested("document.candidate.artifact.settled[].names", at("document.candidate.artifact.settled", i, "names"), &d.Candidate.Artifact.Settled[i].Names, artifact.MaxReasonBytes)
 		}
 		if settle := d.Candidate.Settle; settle != nil {
 			nested("document.candidate.settle.revision.reason", "document.candidate.settle.revision.reason", &settle.Revision.Reason, artifact.MaxReasonBytes)
-			outcomes("document.candidate.settle.revision", "document.candidate.settle.revision", settle.Revision.Outcomes)
+			said("document.candidate.settle.revision", "document.candidate.settle.revision", &settle.Revision)
 			for i := range settle.Edits {
 				nested("document.candidate.settle.edits[].names", at("document.candidate.settle.edits", i, "names"), &settle.Edits[i].Names, artifact.MaxReasonBytes)
 			}
 		}
 		for i := range d.Candidate.Artifact.Revisions {
-			outcomes("document.candidate.artifact.revisions[]", fmt.Sprintf("document.candidate.artifact.revisions[%d]", i), d.Candidate.Artifact.Revisions[i].Outcomes)
+			said("document.candidate.artifact.revisions[]", fmt.Sprintf("document.candidate.artifact.revisions[%d]", i), &d.Candidate.Artifact.Revisions[i])
 			nested("document.candidate.artifact.revisions[].reason", at("document.candidate.artifact.revisions", i, "reason"), &d.Candidate.Artifact.Revisions[i].Reason, artifact.MaxReasonBytes)
 		}
 		if base := d.Candidate.Artifact.Base; base != nil {
 			nested("document.candidate.artifact.base.changed.reason", "document.candidate.artifact.base.changed.reason", &base.Changed.Reason, artifact.MaxReasonBytes)
-			outcomes("document.candidate.artifact.base.changed", "document.candidate.artifact.base.changed", base.Changed.Outcomes)
+			said("document.candidate.artifact.base.changed", "document.candidate.artifact.base.changed", &base.Changed)
 			if base.Amended != nil {
 				nested("document.candidate.artifact.base.amended.reason", "document.candidate.artifact.base.amended.reason", &base.Amended.Reason, artifact.MaxReasonBytes)
-				outcomes("document.candidate.artifact.base.amended", "document.candidate.artifact.base.amended", base.Amended.Outcomes)
+				said("document.candidate.artifact.base.amended", "document.candidate.artifact.base.amended", base.Amended)
 			}
 			if base.Approved != nil {
 				nested("document.candidate.artifact.base.approved.reason", "document.candidate.artifact.base.approved.reason", &base.Approved.Reason, artifact.MaxReasonBytes)

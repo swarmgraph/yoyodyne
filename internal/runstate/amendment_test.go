@@ -3,6 +3,7 @@ package runstate
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -429,5 +430,37 @@ func TestAnEntryOfANewerKindIsReadPastAndABrokenKnownOneIsNot(t *testing.T) {
 	appendLine(`{"carriage":{"proposal_id":"amendment-0123456789abcdef0123456789abcdef"}}`)
 	if _, err := store.List(); err == nil {
 		t.Fatal("List() read past a carriage that does not decode, want the log refused")
+	}
+}
+
+// A proposal carrying an account of what the change affects is read without
+// refusal and kept as it was written.
+func TestAProposedChangeKeepsItsImpact(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	proposal := testProposal("amendment-0123456789abcdef0123456789abcdef")
+	proposal.Impact = &artifact.Impact{
+		Passages: []artifact.PassageImpact{{Passage: "p1.1", Answers: []artifact.ImpactAnswer{
+			{Document: "queue", Passage: "p2.1", Reason: artifact.ImpactLeavesContradiction, Why: "the queue says one"}, {Item: "yoyodyne-abc1", Why: "it is unchanged"}}}},
+		Follows:  []string{"two may borrow"},
+		Question: &artifact.ImpactQuestion{Asks: "May two borrow?", Reason: artifact.ImpactLeavesContradiction, Unblocks: "the queue"},
+	}
+	if err := newTestAmendmentStore(t, root).Append(proposal); err != nil {
+		t.Fatalf("Append() error = %v", err)
+	}
+	records, err := newTestAmendmentStore(t, root).List()
+	if err != nil {
+		t.Fatalf("List() error = %v", err)
+	}
+	pending := amendment.Pending(records)
+	if len(pending) != 1 || !reflect.DeepEqual(pending[0].Impact, proposal.Impact) {
+		t.Fatalf("read back as %#v", pending)
+	}
+
+	proposal.ID = "amendment-1123456789abcdef0123456789abcdef"
+	proposal.Impact.Question.Reason = "because"
+	if err := newTestAmendmentStore(t, root).Append(proposal); err == nil || !strings.Contains(err.Error(), "question.reason") {
+		t.Fatalf("an account giving no known reason was kept: %v", err)
 	}
 }

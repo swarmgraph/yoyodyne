@@ -58,6 +58,8 @@ type stubReader struct {
 	texts map[string]string
 	// landings is what DocumentLandings answers, by path.
 	landings map[string][]doccoverage.Commit
+	// overlaps is what WaitingOverlaps answers, by document.
+	overlaps map[string]readmodel.WaitingOverlaps
 	failure  error
 }
 
@@ -124,6 +126,10 @@ func (r stubReader) DocumentText(_ context.Context, commit, path string) ([]byte
 
 func (r stubReader) DocumentLandings(_ context.Context, _, path string, _ int) ([]doccoverage.Commit, error) {
 	return r.landings[path], r.failure
+}
+
+func (r stubReader) WaitingOverlaps(_ context.Context, document string) (readmodel.WaitingOverlaps, error) {
+	return r.overlaps[document], r.failure
 }
 
 // world is one server, bound in name only, and the handler that answers for it.
