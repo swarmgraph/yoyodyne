@@ -982,28 +982,62 @@ func linksTo(home, document, content, target string) bool {
 	return false
 }
 
+// Link is one link a document's text makes to a file of the repository: the
+// file's repository-relative path, the document's own for a link to one of its
+// headings, and the heading's anchor or passage it names there, if any.
+type Link struct {
+	Path     string
+	Fragment string
+	// within is a link written as a fragment alone, which names a place in the
+	// document making it.
+	within bool
+}
+
+// RelativeLinks is every link a document's content makes by a path in the
+// repository, read as LinkTargets reads links but leaving out addresses, which
+// the dashboard's page for a document opens as outside pages.
+func RelativeLinks(document, content string) []Link { return repositoryLinks("", document, content) }
+
 // linkTargets is the files one document's content links to, in the order
 // they are written.
 func linkTargets(home, document, content string) []string {
-	directory := path.Dir(document)
 	var targets []string
+	for _, link := range repositoryLinks(home, document, content) {
+		if !link.within {
+			targets = append(targets, link.Path)
+		}
+	}
+	return targets
+}
+
+// repositoryLinks is every link one document's content makes into the
+// repository, in the order they are written.
+func repositoryLinks(home, document, content string) []Link {
+	directory := path.Dir(document)
+	var links []Link
 	for _, link := range linksIn(content) {
 		written := link.written
 		if schemePattern.MatchString(written) || strings.HasPrefix(written, "//") {
 			written = repositoryTarget(home, written)
 		}
-		reference, _, _ := strings.Cut(written, "#")
+		reference, fragment, _ := strings.Cut(written, "#")
 		if unescaped, err := url.PathUnescape(reference); err == nil {
 			reference = unescaped
 		}
+		if unescaped, err := url.PathUnescape(fragment); err == nil {
+			fragment = unescaped
+		}
 		if reference == "" {
+			if fragment != "" {
+				links = append(links, Link{Path: document, Fragment: fragment, within: true})
+			}
 			continue
 		}
 		linked := path.Clean(path.Join(directory, reference))
 		if strings.HasPrefix(reference, "/") {
 			linked = path.Clean(strings.TrimPrefix(reference, "/"))
 		}
-		targets = append(targets, linked)
+		links = append(links, Link{Path: linked, Fragment: fragment})
 	}
-	return targets
+	return links
 }

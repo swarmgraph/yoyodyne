@@ -21,7 +21,7 @@ changed:
 Part of: overview > dashboard
 
 This guide is for an owner reading one document on the dashboard, at `/documents/<id>`. It answers what the page shows above the text, how it links to the document's parent, how the formatted and raw views differ and which links lead where, how passages are selected and marked Agreed, how you ask the Lead Product
-Manager about a passage or about words you highlight in it, and submit an edit to it, what the panels beside a selected passage show: what an edit would affect, what became of its edits, its delivery, and how it is checked; and what the list of what waits on you shows and where each entry leads; and how the page keeps itself up to date while it is open. Starting the dashboard and its token are in [running the dashboard](running-the-dashboard.md), and the Design Documents page that links here is in [the dashboard's backlog, delivery and Design Documents pages](dashboard-backlog-delivery-and-document-pages.md#the-design-documents-page).
+Manager about a passage or about words you highlight in it, and submit an edit to it, what a passage connects to; what the panels beside a selected passage show: what an edit would affect, what became of its edits, its delivery, and how it is checked; and what the list of what waits on you shows and where each entry leads; and how the page keeps itself up to date while it is open. Starting the dashboard and its token are in [running the dashboard](running-the-dashboard.md), and the Design Documents page that links here is in [the dashboard's backlog, delivery and Design Documents pages](dashboard-backlog-delivery-and-document-pages.md#the-design-documents-page).
 
 ## The page for one document
 
@@ -133,12 +133,13 @@ Two buttons above the text open Changes, what changed
 since you last looked, and Conflicts, with passages not checked apart; each
 entry opens its passage in place. A third, What waits on you, opens [the list
 of what waits on you](#what-waits-on-you), which is read from your records.
-Changes, Conflicts and the graph
+Changes and Conflicts
 are drawn from invented examples headed *Example, not from your records*, and
 what you do in them stays in this browser ([the
 design](../designs/document-tree-as-the-specification.md#7-the-document-page)).
 Asking about a passage and editing it are real, as [the next
-section](#asking-about-a-passage-and-editing-it) says.
+section](#asking-about-a-passage-and-editing-it) says, and so is [what a passage
+connects to](#what-a-passage-connects-to).
 
 ## Asking about a passage and editing it
 
@@ -260,6 +261,44 @@ each stops earlier where the text would become too narrow to read. This browser
 keeps each width, for every document's page, also over hiding the sidebar; a
 window too small for both widths draws the sidebars narrower and keeps the
 widths you chose for a larger one. On a smaller window the widths do not apply.
+Until you choose a width, the graph described next opens in a wider sidebar, up
+to 32rem, than the other panels do.
+
+## What a passage connects to
+
+**What it connects to** opens a graph centred on the passage, with the same
+links under it as a list for a keyboard or a screen reader. It is read from the
+documents' records, at `/api/passage-links?at=<key>` with the token, and never
+carries the heading *Example, not from your records*. Each link is said in one
+of six words, with an arrow for which way it reads:
+
+- **is part of**: a document's recorded parent, and a passage's own document;
+- **supports**: what a document's header says it supports, and the goal a goal's
+  own *Supports* line names;
+- **implements**: the code a document's header says it covers;
+- **is checked by**: a covered file whose name says it is a test;
+- **contradicts**: two passages a check of the documents recorded as
+  disagreeing;
+- **constrains**: a rule, a non-goal, a decision, or an agreed passage of a part
+  or a design, and what links to it or what it links to.
+
+A link in a document's text to another document is shown too, but the text says
+only that one points at the other. Unless a header also says how the two are
+related, its word is worked out from what kind of document each is, and the link
+is marked **suggested**. So is every *is checked by* link. The list says why each
+link is there. A link to a file that is no document in the tree, an invariant
+included, is not shown.
+
+Each thing is named by its document, that document's kind, and the passage's
+heading and first words. What a record says of a document as a whole is on *the
+whole document*, which every passage is part of: move there to see its parent,
+the code it covers and what links to it. A link to a heading leads to the first
+passage under it. Press anything in the graph, or its **Move to** button in the
+list, to centre on it, and **Back to the passage it started from** to return.
+**Read it on its page** opens a passage or document where it stands. **Show**
+keeps one kind of link; past 10 links, **Show all** draws the rest. Where some
+documents' text could not be read, the panel says how many, because links to or
+from them may be missing.
 
 ## The panels beside a selected passage
 

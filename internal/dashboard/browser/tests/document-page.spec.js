@@ -16,7 +16,8 @@
 // action taken in one sends nothing. The list of what waits on the owner is
 // drawn from real records, on the documents-waiting and documents-unreadable
 // samples, and is held to never carrying that heading; so are the thread
-// beside a passage and the editor in place (piece 3), whose reading of her
+// beside a passage and the editor in place (piece 3), and the graph (piece
+// 4), read from the sample's documents; the thread and the editor's reading of her
 // conversation and whose posts to the ask act each test answers itself.
 "use strict";
 
@@ -167,6 +168,30 @@ async function box(locator) {
 
 function overlap(a, b) {
   return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+}
+
+// graphMeetings is every pair of the graph's drawing in which a label's box, or
+// the box of its words, meets a node's or another label's.
+async function graphMeetings(page) {
+  return page.locator("#graph-drawing").evaluate((drawing) => {
+    const boxes = Array.from(drawing.children).map((element) => {
+      const words = document.createRange();
+      words.selectNodeContents(element);
+      const drawn = [element.getBoundingClientRect()].concat(Array.from(words.getClientRects()));
+      return { label: element.classList.contains("graph-label"), words: element.textContent, drawn };
+    });
+    if (!boxes.some((box) => box.label)) {
+      return ["the graph drew no label"];
+    }
+    const meets = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    const found = [];
+    boxes.forEach((one, at) => boxes.slice(at + 1).forEach((other) => {
+      if ((one.label || other.label) && one.drawn.some((a) => other.drawn.some((b) => meets(a, b)))) {
+        found.push(one.words + " meets " + other.words);
+      }
+    }));
+    return found;
+  });
 }
 
 // changedReading is a route answering one document's reading as the sample
@@ -1884,26 +1909,165 @@ for (const size of sizes) {
 
     test("the graph has a list form with the same links, a way to each neighbour, and a way back", async ({ page }) => {
       await openDocument(page, "documents-pass");
-      await pick(page.locator("p.passage", { hasText: "Every branch opens and closes" }));
+      const passage = page.locator("p.passage", { hasText: "Every branch opens and closes" });
+      await pick(passage);
       await choose(page, "What it connects to");
-      await expect(page.locator("#graph .example-heading")).toHaveText(exampleHeading);
+      const graph = page.locator("#graph");
+      const centre = page.locator("#graph-centre");
       const labels = page.locator("#graph-drawing .graph-label");
       const links = page.locator("#graph-list .graph-link");
-      await expect(links).toHaveCount(await labels.count());
-      await expect(links).toHaveCount(6);
-      await expect(links.filter({ hasText: "(a suggested link)" })).toHaveCount(1);
-      await expect(page.locator("#graph-drawing")).toContainText("constrains");
+      const start = "One pass over the whole document set (design), under “17. The tree page”: “The Design Documents page shows the tree. Every…”";
+      await expect(centre).toHaveText("Centred on " + start + ".");
+      await expect(page.locator("#graph-start")).toBeHidden();
 
-      await links.filter({ hasText: "supports" }).getByRole("button").click();
-      await expect(page.locator("#graph-centre")).toContainText("Centred on Allotment goals");
-      await expect(links).toHaveCount(await labels.count());
-      await page.getByRole("button", { name: "Back to the passage it started from" }).click();
-      await expect(page.locator("#graph-centre")).toContainText("Centred on One pass over the whole document set");
+      // The recorded contradiction, a link from its text, and the document it
+      // is in, each with why it is there.
+      await expect(labels).toHaveText(["contradicts →", "← supports(suggested)", "is part of →"]);
+      await expect(links).toHaveCount(3);
+      await expect(links.nth(0)).toContainText(start + " contradicts Dashboard (part), under “Dashboard”: “The local web page that shows what the…”.");
+      await expect(links.nth(0)).toContainText("A check of the documents recorded that “Every branch opens and closes with a caret.” contradicts");
+      await expect(links.nth(1)).toContainText("(a suggested link). ");
+      await expect(links.nth(1)).toContainText("Nothing recorded says how the two are related");
 
-      await page.locator("#graph-filter").selectOption("contradicts");
+      // Moving to the whole document reaches what its header records.
+      await links.nth(2).getByRole("button").click();
+      await expect(centre).toHaveText("Centred on One pass over the whole document set (design), the whole document.");
+      await expect(centre).toBeFocused();
+      const listed = await links.allInnerTexts();
+      for (const wanted of [
+        "One pass over the whole document set (design), the whole document is part of Dashboard (part), the whole document.",
+        "One pass over the whole document set (design), the whole document supports Sample goals (goals), the whole document.",
+        "The code in internal/readmodel/documenttree.go implements One pass over the whole document set (design), the whole document.",
+        "is checked by The test in internal/readmodel/documenttree_test.go (a suggested link).",
+      ]) {
+        expect(listed.filter((words) => words.includes(wanted)), wanted).toHaveLength(1);
+      }
+      expect(await labels.count()).toBe(listed.length);
+      await expect(page.locator("#graph-says")).toHaveText(listed.length + " links shown. The text of 3 documents could not be read, so links to or from them may be missing.");
+      expect(await graph.innerText(), "no address is shown as a name").not.toMatch(/passage:|document:|code:|[a-z0-9-]+\/\d+\b/);
+
+      await page.locator("#graph-filter").selectOption("implements");
       await expect(links).toHaveCount(1);
+      await page.getByRole("button", { name: "Back to the passage it started from" }).click();
+      await expect(centre).toHaveText("Centred on " + start + ".");
+      await expect(page.locator("#graph-says")).toHaveText(/^No link of this kind is recorded\./);
+      await page.locator("#graph-filter").selectOption("");
+
+      // A link leads to the passage's own page in another branch, and the way
+      // back is to the same passage, with the graph still open beside it.
+      await expect(links.nth(0).getByRole("link", { name: "Read it on its page" })).toHaveAttribute("href", /\/documents\/dashboard#dashboard\/2$/);
+      await links.nth(0).getByRole("link", { name: "Read it on its page" }).click();
+      await expect(page.locator('.passage[data-selected="true"]')).toContainText("The local web page that shows what the harness is doing.");
+      await page.goBack();
+      await expect(page.locator('.passage[data-selected="true"]')).toContainText("Every branch opens and closes");
+      await expect(centre).toHaveText("Centred on " + start + ".");
+      await expect(links).toHaveCount(3);
       await hideSide(page);
-      await expect(page.locator("p.passage", { hasText: "Every branch opens and closes" })).toBeFocused();
+      await expect(passage).toBeFocused();
+    });
+
+    test("no label in the graph meets a node or another label, at first draw or after moving to any neighbour", async ({ page }) => {
+      await openDocument(page, "documents-pass");
+      await pick(page.locator("p.passage", { hasText: "Links: the part" }));
+      await choose(page, "What it connects to");
+      const centre = page.locator("#graph-centre");
+      const moves = page.locator("#graph-list .graph-link button");
+      await expect(centre).toContainText("Links: the part");
+      expect(await graphMeetings(page), "at first draw").toEqual([]);
+
+      // Every neighbour, and every neighbour of the whole document too, which
+      // holds links of all six kinds but one.
+      const said = new Set();
+      async function tryNeighbours(from, reach) {
+        await reach();
+        const count = await moves.count();
+        expect(count, from + " has neighbours").toBeGreaterThan(1);
+        for (let at = 0; at < count; at += 1) {
+          await expect(moves).toHaveCount(count);
+          await moves.nth(at).click();
+          await expect(page.locator("#graph")).toHaveAttribute("data-state", "ready");
+          expect(await graphMeetings(page), from + ", then " + await centre.innerText()).toEqual([]);
+          for (const label of await page.locator("#graph-drawing .graph-label").allInnerTexts()) {
+            said.add(label.replace(/[→←]|\(suggested\)/g, "").trim());
+          }
+          await reach();
+        }
+      }
+      const toStart = async () => {
+        if (await page.locator("#graph-start").isVisible()) {
+          await page.locator("#graph-start").click();
+        }
+        await expect(centre).toContainText("Links: the part");
+        await expect(page.locator("#graph")).toHaveAttribute("data-state", "ready");
+      };
+      await tryNeighbours("the passage", toStart);
+      await tryNeighbours("the whole document", async () => {
+        await toStart();
+        await page.locator("#graph-list").getByRole("button", { name: "Move to One pass over the whole document set (design), the whole document" }).click();
+        await expect(centre).toContainText("One pass over the whole document set (design), the whole document");
+        await expect(page.locator("#graph")).toHaveAttribute("data-state", "ready");
+      });
+      expect([...said].sort()).toEqual(["contradicts", "implements", "is checked by", "is part of", "supports"]);
+
+      // The check itself fails on a label pushed over a node.
+      await page.locator("#graph-drawing .graph-label").first().evaluate((label) => { label.style.marginRight = "-60px"; label.style.marginLeft = "60px"; });
+      expect((await graphMeetings(page)).length).toBeGreaterThan(0);
+    });
+
+    test("the graph stays clear at any width the sidebar is given, and comes back where it was left", async ({ page }) => {
+      await openDocument(page, "documents-pass");
+      await pick(page.locator("p.passage", { hasText: "Links: the part" }));
+      await choose(page, "What it connects to");
+      const graph = page.locator("#graph");
+      const centre = page.locator("#graph-centre");
+      await expect(graph).toHaveAttribute("data-state", "ready");
+      await page.locator("#graph-list").getByRole("button", { name: "Move to One pass over the whole document set (design), the whole document" }).click();
+      await expect(centre).toContainText("the whole document");
+      await expect(graph).toHaveAttribute("data-state", "ready");
+      if (page.viewportSize().width >= 900) {
+        const usual = await widthOf(page, "#side");
+        for (const key of ["Home", "End"]) {
+          await page.locator("#side-width").press(key);
+          expect(await graphMeetings(page), key).toEqual([]);
+          expect(await page.locator("#graph-drawing").evaluate((drawing) => drawing.scrollWidth - drawing.clientWidth), key).toBeLessThanOrEqual(0);
+          if (key === "Home") {
+            expect(await widthOf(page, "#side")).toBeLessThan(usual);
+          }
+        }
+      }
+
+      await hideSide(page);
+      await page.locator("#side-switch").click();
+      await expect(centre).toContainText("the whole document");
+      await expect(page.locator("#graph-start")).toBeVisible();
+      expect(await graphMeetings(page)).toEqual([]);
+
+      // After a reload it is read again, centred on the passage it was
+      // opened from.
+      await reloaded(page);
+      await expect(graph).toHaveAttribute("data-state", "ready");
+      await expect(centre).toContainText("Links: the part");
+      await expect(page.locator("#graph-drawing .graph-label").first()).toBeVisible();
+    });
+
+    test("a long list of links shows ten and offers the rest, and a graph that could not be read says so", async ({ page }) => {
+      const node = (at) => ({ key: "document:d" + at, name: "Document " + at + " (design), the whole document", address: "/documents/d" + at });
+      let answer = { status: 200, json: { commit: "8f2c4e1", unread: 0, centre: node(0),
+        links: Array.from({ length: 23 }, (_, at) => ({ from: node(at + 1), says: "constrains", to: node(0), suggested: true, why: "Its text links here." })) } };
+      await page.route("**/api/passage-links?*", (route) => route.fulfill(answer));
+      await openDocument(page, "documents-pass");
+      await pick(page.locator("p.passage", { hasText: "Every branch opens and closes" }));
+      await choose(page, "What it connects to");
+      await expect(page.locator("#graph-says")).toHaveText("23 links, the first 10 shown.");
+      await expect(page.locator("#graph-list .graph-link")).toHaveCount(10);
+      await page.getByRole("button", { name: "Show all 23 links" }).click();
+      await expect(page.locator("#graph-list .graph-link")).toHaveCount(23);
+      expect(await graphMeetings(page)).toEqual([]);
+
+      answer = { status: 503, json: { error: "the target branch could not be read" } };
+      await page.locator("#graph-list button").first().click();
+      await expect(page.locator("#graph-says")).toContainText("could not be read: the target branch could not be read.");
+      await expect(page.locator("#graph-start")).toBeVisible();
     });
 
     test("editing happens in place, with the change in words, what it means and who decides, and the passages around it stay on the page", async ({ page }) => {
@@ -2425,7 +2589,7 @@ for (const size of sizes) {
       await openDocument(page, "documents-pass");
       expect(await unlabelledExamples(page)).toEqual([]);
       await pick(page.locator("p.passage", { hasText: "Every branch opens and closes" }));
-      for (const action of ["What it connects to"].concat(panels.map((panel) => panel.action))) {
+      for (const action of panels.map((panel) => panel.action)) {
         await choose(page, action);
         expect(await unlabelledExamples(page), action).toEqual([]);
         await hideSide(page);
@@ -2444,6 +2608,20 @@ for (const size of sizes) {
       await choose(page, "What an edit would affect");
       await page.locator("#impact .example-heading").evaluate((heading) => heading.remove());
       expect((await unlabelledExamples(page)).length).toBeGreaterThan(0);
+    });
+
+    test("the graph and its list form are drawn from real records and never carry the example heading", async ({ page }) => {
+      await openDocument(page, "documents-pass");
+      expect(await page.evaluate(() => "graph" in window.documentExamples), "the example file holds nothing for the graph").toBe(false);
+      await pick(page.locator("p.passage", { hasText: "Every branch opens and closes" }));
+      await choose(page, "What it connects to");
+      const graph = page.locator("#graph");
+      await expect(graph).toHaveAttribute("data-state", "ready");
+      await expect(graph).not.toContainText(exampleHeading);
+      await expect(graph.locator(".example-heading")).toHaveCount(0);
+      await expect(graph).not.toHaveAttribute("data-example");
+      await expect(page.locator("#side .example-heading:visible")).toHaveCount(0);
+      expect(await unlabelledExamples(page)).toEqual([]);
     });
 
     test("the thread and the editor are drawn from real records and never carry the example heading", async ({ page }) => {

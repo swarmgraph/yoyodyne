@@ -73,6 +73,8 @@ type Document struct {
 	// Parent is the id of the document this one sits under, empty for one not
 	// placed in the tree yet.
 	Parent string `json:"parent,omitempty"`
+	// Supports is the ids of the documents the header says this one supports.
+	Supports []string `json:"supports,omitempty"`
 	// Revised is when the document's last recorded revision was made, the zero
 	// time for one that records none, such as an invariant. A check or a
 	// finding older than it was about text the document no longer holds.
@@ -130,6 +132,7 @@ func Documents(set artifact.Set, invariants invariant.Set) []Document {
 			CheckedAt: recorded.CheckedAt,
 			Built:     string(recorded.Built),
 			Parent:    recorded.Parent,
+			Supports:  recorded.Supports,
 			Revised:   revised,
 			Answers:   answers,
 		})

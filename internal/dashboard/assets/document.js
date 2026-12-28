@@ -53,12 +53,14 @@
 // written against, and one whose document has moved on is offered for
 // comparing, reconciling or cancelling.
 //
-// Seven areas are not made from real records yet: what a passage connects
-// to, the impact, outcome, delivery and verification panels beside a
-// selected passage, and the Changes and Conflicts views opened from the
-// buttons above the text, each of whose entries opens a passage of this
-// document in place. They are drawn from the
-// example file document-examples.js and from nothing else, each under the
+// The graph of what a passage connects to, and the same links as a list, are
+// read from the documents' own records at /api/passage-links.
+//
+// Six areas are not made from real records yet: the impact, outcome, delivery
+// and verification panels beside a selected passage, and the Changes and
+// Conflicts views opened from the buttons above the text, each of whose entries
+// opens a passage of this document in place. They are drawn from the example
+// file document-examples.js and from nothing else, each under the
 // heading "Example, not from your records", and what is done in them is kept
 // in this browser only and sends nothing (section 8).
 //
@@ -67,7 +69,8 @@
 // hold as there (dashboard.js): the token goes in the Authorization header of
 // a request to this origin and nowhere else, every value goes into the page
 // as text, and the only styles set here are where the passage menu opens, its
-// left and top, and the widths of the two sidebars.
+// left and top, the widths of the two sidebars, and which row of the graph each
+// node and link's words are in.
 
 (function () {
   "use strict";
@@ -1873,7 +1876,7 @@
     // The list is drawn anew each time the thread is opened, so the message
     // box is brought into view (drawThread).
     thread: function () { threadDrawn = ""; drawThread(); },
-    graph: function () { centre = "start"; drawGraph(); },
+    graph: function () { openGraph(); },
     changes: function () { drawChanges(); },
     conflicts: function () { drawConflicts(); },
     waiting: function () { drawWaiting(); readWaiting(waitingToken, true); },
@@ -2131,6 +2134,10 @@
     }
     pendingHighlight = "";
     opener = from || null;
+    // The area is named first, because the graph's column is wider than the
+    // others' until a width is chosen (dashboard.css), and showing the sidebar
+    // tells a screen reader its width.
+    reader.setAttribute("data-area", kind);
     sideBar.show(true, true);
     tellOfAnswers();
     Object.keys(panelHeadings).forEach(function (area) {
@@ -3340,91 +3347,168 @@
     });
   });
 
-  // The graph, centred on the selected passage. Each link is drawn on a line
-  // of its own with its words between the two nodes, so no words lie over a
-  // node or each other at any width, and the list under it holds the same
-  // links for a keyboard or a screen reader.
-  var centre = "start";
+  // The graph, centred on the selected passage. It is read from the documents'
+  // own records at /api/passage-links (readmodel.ReadPassageLinks), one
+  // centre at a time, so moving to a neighbour reads that neighbour's links.
+  // The words for each link, its reason and each thing's name are the read
+  // model's. Each link has a row of its own, its words in a column as wide as
+  // the widest of them, between the columns of nodes and drawn after them; the
+  // list under the drawing holds the same links for a keyboard or a screen
+  // reader.
+  var graph = null;
+  var graphReads = 0;
+  // graphStart is the key of the passage the graph was opened from, and
+  // graphCentre of what it is centred on now.
+  var graphStart = "";
+  var graphCentre = "";
+  // graphRows is how many links are shown before "Show all" is pressed.
+  var graphRows = 10;
+  var graphWhole = false;
   var graphFilter = document.getElementById("graph-filter");
-  var graphKinds = {};
-  ((examples.graph || {}).links || []).forEach(function (link) {
-    if (!graphKinds[link.says]) {
-      graphKinds[link.says] = true;
-      var option = document.createElement("option");
-      option.value = link.says;
-      option.textContent = "only “" + link.says + "” links";
-      graphFilter.appendChild(option);
+  ["supports", "is part of", "constrains", "implements", "is checked by", "contradicts"].forEach(function (says) {
+    var option = document.createElement("option");
+    option.value = says;
+    option.textContent = "only “" + says + "” links";
+    graphFilter.appendChild(option);
+  });
+  graphFilter.addEventListener("change", function () {
+    if (graph) {
+      drawGraph();
     }
   });
-  graphFilter.addEventListener("change", drawGraph);
 
-  function nodeName(key) {
-    if (key === "start") {
-      return panelFor.name;
+  function openGraph() {
+    graphStart = "passage:" + shown.id + "#" + panelFor.address;
+    graphFilter.value = "";
+    centreOn(graphStart, false);
+  }
+
+  // centreOn reads and draws the links of one thing. moved is set where the
+  // owner moved there, whose button is redrawn, so the focus goes to the line
+  // naming the new centre.
+  function centreOn(key, moved) {
+    graphReads += 1;
+    var reading = graphReads;
+    graphCentre = key;
+    graph = null;
+    graphWhole = false;
+    showGraph("loading", "Reading what it connects to from the documents' records.");
+    if (moved) {
+      document.getElementById("graph-centre").focus({ preventScroll: true });
+      side.scrollTop = 0;
     }
-    return ((examples.graph || {}).nodes || {})[key].name;
+    fetch(root + "api/passage-links?at=" + encodeURIComponent(key), {
+      headers: { Accept: "application/json", Authorization: "Bearer " + waitingToken },
+      cache: "no-store"
+    }).then(function (response) {
+      if (response.status === 401) {
+        tokenRefused(waitingToken);
+      }
+      return response.json().then(function (body) {
+        if (!response.ok) {
+          throw new Error((body && body.error) || (response.status + " " + response.statusText));
+        }
+        return body;
+      });
+    }).then(function (body) {
+      if (reading === graphReads) {
+        graph = body;
+        drawGraph();
+      }
+    }).catch(function (error) {
+      if (reading === graphReads) {
+        showGraph("error", "What it connects to could not be read: " + error.message + ". Opening this panel again asks again.");
+      }
+    });
+  }
+
+  // showGraph empties the graph and says the state it is in.
+  function showGraph(state, says) {
+    document.getElementById("graph").setAttribute("data-state", state);
+    text("graph-says", says);
+    text("graph-centre", graph ? "Centred on " + graph.centre.name + "." : "");
+    clear(document.getElementById("graph-drawing"));
+    clear(document.getElementById("graph-list"));
+    document.getElementById("graph-all").hidden = true;
+    document.getElementById("graph-start").hidden = graphCentre === graphStart;
   }
 
   function drawGraph() {
-    var graph = examples.graph || { nodes: {}, links: [] };
-    var shownLinks = graph.links.filter(function (link) {
-      return (link.from === centre || link.to === centre) && (graphFilter.value === "" || link.says === graphFilter.value);
+    var matching = graph.links.filter(function (link) {
+      return graphFilter.value === "" || link.says === graphFilter.value;
     });
-    text("graph-centre", "Centred on " + nodeName(centre) + ": " + plural(shownLinks.length, "link") + " shown.");
+    var links = graphWhole ? matching : matching.slice(0, graphRows);
+    showGraph("ready", (matching.length === 0 ? "No link of this kind is recorded." :
+      plural(matching.length, "link") + (links.length < matching.length ? ", the first " + links.length + " shown." : " shown.")) +
+      (graph.unread > 0 ? " The text of " + plural(graph.unread, "document") + " could not be read, so links to or from " + (graph.unread === 1 ? "it" : "them") + " may be missing." : ""));
+    var all = document.getElementById("graph-all");
+    all.hidden = links.length === matching.length;
+    all.textContent = "Show all " + matching.length + " links";
     var drawing = document.getElementById("graph-drawing");
     var list = document.getElementById("graph-list");
-    clear(drawing);
-    clear(list);
-    function node(key, here) {
-      var box = document.createElement(here ? "p" : "button");
-      box.className = "graph-node" + (here ? " graph-here" : "");
-      box.textContent = nodeName(key);
-      if (!here) {
-        box.type = "button";
-        box.setAttribute("tabindex", "-1");
-        box.addEventListener("click", function () { moveTo(key); });
-      }
+    function put(tag, className, words, row) {
+      var box = document.createElement(tag);
+      box.className = className;
+      box.textContent = words;
+      box.style.gridRow = row;
+      drawing.appendChild(box);
       return box;
     }
-    function label(link) {
-      var words = document.createElement("p");
-      words.className = "graph-label";
-      words.textContent = "↓ " + link.says + (link.suggested ? " (a suggested link)" : "");
-      return words;
-    }
-    shownLinks.filter(function (link) { return link.to === centre; }).forEach(function (link) {
-      drawing.appendChild(node(link.from, false));
-      drawing.appendChild(label(link));
+    // The links start on the second row, with the centre reaching down beside
+    // them. In a narrow panel the style puts the centre on the first row, above
+    // them, however the panel came to be narrow (dashboard.css).
+    var first = 2;
+    put("p", "graph-node graph-here", graph.centre.name, first + " / span " + Math.max(links.length, 1));
+    links.forEach(function (link, at) {
+      var other = link.from.key === graph.centre.key ? link.to : link.from;
+      var box = put("button", "graph-node graph-neighbour", other.name, String(first + at));
+      box.type = "button";
+      box.setAttribute("tabindex", "-1");
+      box.addEventListener("click", function () { centreOn(other.key, true); });
     });
-    drawing.appendChild(node(centre, true));
-    shownLinks.filter(function (link) { return link.from === centre; }).forEach(function (link) {
-      drawing.appendChild(label(link));
-      drawing.appendChild(node(link.to, false));
+    links.forEach(function (link, at) {
+      var words = put("p", "graph-label", link.from.key === graph.centre.key ? link.says + " →" : "← " + link.says, String(first + at));
+      if (link.suggested) {
+        var suggested = document.createElement("small");
+        suggested.textContent = "(suggested)";
+        words.appendChild(suggested);
+      }
     });
-    shownLinks.forEach(function (link) {
+    links.forEach(function (link) {
+      var other = link.from.key === graph.centre.key ? link.to : link.from;
       var item = document.createElement("li");
       item.className = "graph-link";
-      item.appendChild(document.createTextNode(nodeName(link.from) + " " + link.says + " " + nodeName(link.to) +
+      item.appendChild(document.createTextNode(link.from.name + " " + link.says + " " + link.to.name +
         (link.suggested ? " (a suggested link)" : "") + ". "));
-      var other = link.from === centre ? link.to : link.from;
+      item.appendChild(paragraph("view-when", link.why));
       var move = document.createElement("button");
       move.type = "button";
-      move.textContent = "Move to " + (other === "start" ? "the passage you selected" : nodeName(other));
-      move.addEventListener("click", function () { moveTo(other); });
+      move.textContent = other.key === graphStart ? "Move to the passage it started from" : "Move to " + other.name;
+      move.addEventListener("click", function () { centreOn(other.key, true); });
       item.appendChild(move);
+      if (other.address) {
+        var open = document.createElement("a");
+        open.setAttribute("href", pageAddress.under(root, other.address));
+        open.textContent = "Read it on its page";
+        if (open.pathname === window.location.pathname) {
+          // A passage of this document is behind the panel on a narrow window.
+          open.addEventListener("click", closePanel);
+        }
+        item.appendChild(document.createTextNode(" "));
+        item.appendChild(open);
+      }
       list.appendChild(item);
     });
-    document.getElementById("graph-start").hidden = centre === "start";
   }
 
-  function moveTo(key) {
-    centre = key;
+  document.getElementById("graph-all").addEventListener("click", function () {
+    graphWhole = true;
     drawGraph();
-  }
+    document.getElementById("graph-centre").focus({ preventScroll: true });
+  });
 
   document.getElementById("graph-start").addEventListener("click", function () {
-    moveTo("start");
-    sideSwitch.focus();
+    centreOn(graphStart, true);
   });
 
   // Editing in place: the selected passage becomes an editor where it stands,

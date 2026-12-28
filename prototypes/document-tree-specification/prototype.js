@@ -994,13 +994,17 @@
     // Columns by distance: what points here on the left, what this points to on the right.
     const columns = {};
     keys.forEach((k) => { (columns[depth[k]] = columns[depth[k]] || []).push(k); });
-    const columnWidth = 230;
-    const nodeWidth = 190;
-    const nodeHeight = 46;
+    // The gap between two columns is as wide as the widest label with room at
+    // each side, so a label drawn in a gap meets no node.
+    const nodeWidth = 220;
+    const nodeHeight = 62;
     const rowHeight = 92;
+    const labelHeight = 18;
+    const gap = Math.max(0, ...edges.map((link) => link.label.length)) * 7 + 32;
+    const columnWidth = nodeWidth + gap;
     const order = Object.keys(columns).map(Number).sort((a, b) => a - b);
     const tallest = Math.max(...order.map((c) => columns[c].length));
-    const height = Math.max(tallest * rowHeight + 30, 180);
+    const height = Math.max(tallest * rowHeight + 30, edges.length * labelHeight + 40, 180);
     const width = order.length * columnWidth + 40;
     const position = {};
     order.forEach((c, ci) => {
@@ -1012,16 +1016,22 @@
 
     const svg = s("svg", { viewBox: "0 0 " + width + " " + height, width, height, role: "img", "aria-label": "Graph of the passages linked to " + passageName(key) + ". The list below holds the same links." });
     svg.appendChild(s("defs", null, s("marker", { id: "arrow", viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" }, s("path", { d: "M 0 0 L 10 5 L 0 10 z", fill: "#5a606b" }))));
+    // Each label sits in one gap: the one its link crosses first from the left,
+    // or, for a link inside a column, the one to that column's right.
+    const inGap = {};
     edges.forEach((link) => {
       const a = position[link.from];
       const b = position[link.to];
       const forward = a.x <= b.x;
       const x1 = forward ? a.x + nodeWidth : a.x;
-      const x2 = forward ? b.x : b.x + nodeWidth;
+      const x2 = forward && a.x !== b.x ? b.x : b.x + nodeWidth;
       const y1 = a.y + nodeHeight / 2;
       const y2 = b.y + nodeHeight / 2;
-      svg.appendChild(s("path", { class: "graph-edge" + (link.label === "conflicts with" ? " conflict" : ""), d: "M " + x1 + " " + y1 + " C " + (x1 + x2) / 2 + " " + y1 + ", " + (x1 + x2) / 2 + " " + y2 + ", " + x2 + " " + y2, "marker-end": "url(#arrow)" }));
-      svg.appendChild(s("text", { class: "graph-label", x: (x1 + x2) / 2, y: (y1 + y2) / 2 - 6, "text-anchor": "middle" }, link.label));
+      const bend = a.x === b.x ? x1 + gap / 2 : (x1 + x2) / 2;
+      svg.appendChild(s("path", { class: "graph-edge" + (link.label === "conflicts with" ? " conflict" : ""), d: "M " + x1 + " " + y1 + " C " + bend + " " + y1 + ", " + bend + " " + y2 + ", " + x2 + " " + y2, "marker-end": "url(#arrow)" }));
+      const left = Math.min(a.x, b.x) + nodeWidth;
+      const between = Math.abs(a.x - b.x) <= columnWidth;
+      (inGap[left] = inGap[left] || []).push({ label: link.label, y: between ? (y1 + y2) / 2 : (a.x < b.x ? y1 : y2) });
     });
     keys.forEach((k) => {
       const p = position[k];
@@ -1030,8 +1040,18 @@
         s("title", null, passageName(k)),
         s("rect", { x: p.x, y: p.y, width: nodeWidth, height: nodeHeight, rx: 6 }),
         s("text", { x: p.x + 8, y: p.y + 18 }, truncate(node.doc.title, 28)),
-        s("text", { x: p.x + 8, y: p.y + 36, class: "graph-branch" }, truncate(node.passage.id + " · " + branchOf(node.doc), 30)));
+        s("text", { x: p.x + 8, y: p.y + 35 }, truncate("\u201c" + firstWords(node.passage.text), 32) + "\u201d"),
+        s("text", { x: p.x + 8, y: p.y + 52, class: "graph-branch" }, truncate("Branch: " + branchOf(node.doc), 34)));
       svg.appendChild(anchor);
+    });
+    // The labels are drawn after the nodes, and each at least a line below the
+    // one above it in its gap, so none lies under a node or over another.
+    Object.keys(inGap).forEach((left) => {
+      const labels = inGap[left].sort((a, b) => a.y - b.y);
+      labels.forEach((each, at) => { each.y = Math.max(each.y, at ? labels[at - 1].y + labelHeight : labelHeight); });
+      // Any pushed past the foot of the drawing move back up together.
+      for (let at = labels.length - 1, foot = height - 8; at >= 0; at--, foot -= labelHeight) labels[at].y = Math.min(labels[at].y, foot);
+      labels.forEach((each) => svg.appendChild(s("text", { class: "graph-label", x: Number(left) + gap / 2, y: each.y, "text-anchor": "middle" }, each.label)));
     });
     view.appendChild(h("div", { class: "graph-wrap" }, svg));
     view.appendChild(h("p", { class: "meta" }, "Choose a passage in the graph to centre on it. Dashed lines are conflicts. The same links are listed below; use Tab, or the up and down arrow keys, to move through them."));

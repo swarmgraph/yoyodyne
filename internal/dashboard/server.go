@@ -700,7 +700,7 @@ func (s *Server) route(writer http.ResponseWriter, request *http.Request, presen
 		s.serveDocumentPage(writer, request)
 	case strings.HasPrefix(request.URL.Path, "/assets/"):
 		s.serveAsset(writer, request)
-	case request.URL.Path == "/api/standing", request.URL.Path == summaryPath, request.URL.Path == "/api/throughput", request.URL.Path == "/api/spend", request.URL.Path == "/api/backlog", request.URL.Path == "/api/delivery", request.URL.Path == "/api/accomplishment", request.URL.Path == "/api/documents", strings.HasPrefix(request.URL.Path, "/api/documents/"), request.URL.Path == documentSearchPath, request.URL.Path == passageThreadPath, request.URL.Path == sessionPath, strings.HasPrefix(request.URL.Path, "/api/items/"), strings.HasPrefix(request.URL.Path, "/api/program-managers/"):
+	case request.URL.Path == "/api/standing", request.URL.Path == summaryPath, request.URL.Path == "/api/throughput", request.URL.Path == "/api/spend", request.URL.Path == "/api/backlog", request.URL.Path == "/api/delivery", request.URL.Path == "/api/accomplishment", request.URL.Path == "/api/documents", strings.HasPrefix(request.URL.Path, "/api/documents/"), request.URL.Path == documentSearchPath, request.URL.Path == passageThreadPath, request.URL.Path == passageLinksPath, request.URL.Path == sessionPath, strings.HasPrefix(request.URL.Path, "/api/items/"), strings.HasPrefix(request.URL.Path, "/api/program-managers/"):
 		// The routes that read state, and so the ones the token guards. A
 		// person's own token reads everything the shared one does.
 		person, accepted := presenter(request)
@@ -727,6 +727,8 @@ func (s *Server) route(writer http.ResponseWriter, request *http.Request, presen
 			s.serveDocumentSearch(writer, request)
 		case request.URL.Path == passageThreadPath:
 			s.servePassageThread(writer, request)
+		case request.URL.Path == passageLinksPath:
+			s.servePassageLinks(writer, request)
 		case request.URL.Path == "/api/standing":
 			s.serveSnapshot(writer, request, s.standing)
 		case request.URL.Path == summaryPath:
@@ -902,6 +904,38 @@ func (s *Server) serveDocumentSearch(writer http.ResponseWriter, request *http.R
 	reading, _ := latest.(readmodel.DesignDocuments)
 	search := readmodel.SearchDocuments(request.Context(), reading, words, s.reader.DocumentText)
 	s.serveReading(writer, request, func(context.Context) (any, error) { return search, nil })
+}
+
+// passageLinksPath is where the page for one document reads what a passage,
+// or anything its graph has moved to, connects to, as ?at=<key>, the key the
+// reading gives each thing (readmodel.LinkNode).
+const passageLinksPath = "/api/passage-links"
+
+// maxLinkKeyBytes is the longest key it takes: longer than any document's id
+// with a passage's address after it, or a path in the repository.
+const maxLinkKeyBytes = 1024
+
+// servePassageLinks is one thing in the latest documents reading and every link
+// to or from it (readmodel.ReadPassageLinks). A key naming nothing there is
+// refused without naming it back.
+func (s *Server) servePassageLinks(writer http.ResponseWriter, request *http.Request) {
+	key := request.URL.Query().Get("at")
+	if key == "" || len(key) > maxLinkKeyBytes {
+		refuse(writer, request, http.StatusBadRequest, "what a passage connects to is read for one passage, document or piece of code at a time")
+		return
+	}
+	latest, err := s.documents.latest(request.Context())
+	if err != nil {
+		refuseReading(writer, request, err)
+		return
+	}
+	reading, _ := latest.(readmodel.DesignDocuments)
+	links, err := readmodel.ReadPassageLinks(request.Context(), reading, key, s.reader.DocumentText)
+	if errors.Is(err, readmodel.ErrNoSuchLinkNode) {
+		refuse(writer, request, http.StatusNotFound, "the dashboard's latest reading of the documents holds nothing at that place; the document may have changed since this page read it")
+		return
+	}
+	s.serveReading(writer, request, func(context.Context) (any, error) { return links, err })
 }
 
 // passageThreadPath is where the page for one document reads the thread

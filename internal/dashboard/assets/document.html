@@ -122,15 +122,16 @@
           </form>
           <p class="note thread-live">This thread updates by itself while it is open: her replies appear above as they are recorded, with no need to reload.</p>
         </section>
-        <section id="graph" class="example-area" data-example="graph" hidden>
-          <h3 class="example-heading">Example, not from your records</h3>
-          <p id="graph-centre" class="graph-centre"></p>
+        <section id="graph" data-state="loading" hidden>
+          <p id="graph-centre" class="graph-centre" tabindex="-1"></p>
+          <p id="graph-says" class="note" role="status"></p>
           <label for="graph-filter">Show</label>
           <select id="graph-filter"><option value="">every kind of link</option></select>
+          <button type="button" id="graph-start" hidden>Back to the passage it started from</button>
           <div id="graph-drawing" class="graph-drawing" aria-hidden="true"></div>
+          <button type="button" id="graph-all" hidden></button>
           <h4>The same links, as a list</h4>
           <ul id="graph-list" class="graph-list"></ul>
-          <button type="button" id="graph-start" hidden>Back to the passage it started from</button>
         </section>
         <section id="changes" class="example-area" data-example="changes" hidden>
           <h3 class="example-heading">Example, not from your records</h3>
