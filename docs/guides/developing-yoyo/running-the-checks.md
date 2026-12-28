@@ -671,7 +671,14 @@ found:
   carries its heading; that an action there sends no request; that a first
   reading still under way is said as loading and turns into the document
   without a reload, while a reading that failed is said as an error; that the
-  side panels' plain notes are not drawn in the problem colour; and, in the
+  side panels' plain notes are not drawn in the problem colour; that the
+  thread sets your messages and hers apart by side, rule and colour, also with
+  forced colours; that replies, passage marks and the count of what waits on you
+  update without a reload, and a changed text is offered in words without moving
+  what is read or covering the message box, on Playwright's clock; that those
+  readings leave an opened work item, a half-written reason and the focus
+  alone, keep what was last read when one fails, say when the token is
+  refused, and stop while the tab is hidden; and, in the
   test run once, that for every one of those five documents the page's
   passages, by address, order and Agreed mark, are the ones
   `/api/documents/<id>` names, including those around the code block, table
