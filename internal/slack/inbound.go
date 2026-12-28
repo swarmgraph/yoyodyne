@@ -162,9 +162,12 @@ type steering struct {
 	// and turns is what an ending sink waits on. All four are conversation.go's.
 	conversation Conversation
 	deadline     time.Duration
-	turn         sync.Mutex
-	taking       bool
-	turns        sync.WaitGroup
+	// moving is the record of the move to the new home, which holds the queue
+	// while a move is under way; see queue.go.
+	moving Moving
+	turn   sync.Mutex
+	taking bool
+	turns  sync.WaitGroup
 	// queueMu guards the queue of messages waiting for a turn in progress, wake
 	// is how a turn ending tells the queue to try again at once, and retry is how
 	// often it tries anyway. All three are queue.go's.
@@ -211,6 +214,7 @@ func newSteering(sink *Sink, options Options) *steering {
 		shared:       options.SharedDirectives,
 		conversation: options.Conversation,
 		deadline:     deadline,
+		moving:       options.Moving,
 		wake:         make(chan struct{}, 1),
 		retry:        DefaultQueueRetry,
 		operators:    membership(options.Operators),

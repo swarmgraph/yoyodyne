@@ -486,6 +486,9 @@ type Trigger struct {
 	// Optional, and a trigger wired without one is one nothing can pause, which
 	// is what every provider invocation was before the switch existed.
 	Holds OperatorHolds
+	// Moving is whether the state is being moved to the new home. While it is,
+	// nothing is fired and nobody is summoned (moving.go). Optional.
+	Moving MovingRecords
 	// Outages is the product's record of the provider answering nobody. Optional,
 	// and read for one thing: a firing due while it stands is recorded with that
 	// reason and asks the role nothing, so what a week of passes says about the
@@ -1184,6 +1187,11 @@ func (t Trigger) Summon(ctx context.Context, summons BrakeSummons) (Fired, error
 		return Fired{}, err
 	} else if held {
 		return Fired{}, errors.New("the operator has paused harness activity, so the development manager was not summoned")
+	}
+	if moving, underway, err := movingUnderway(t.Moving); err != nil {
+		return Fired{}, err
+	} else if underway {
+		return Fired{}, fmt.Errorf("the development manager was not summoned, because %s", moving.Says())
 	}
 	name, task, found := t.developmentManagerTask()
 	if !found {
