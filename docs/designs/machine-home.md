@@ -9,22 +9,22 @@ covers:
     - internal/runstate/stateroot.go
     - internal/runstate/homemigrate.go
     - internal/runstate/machineidentity.go
-checked_at: cdc49c5b604f62ec32ca8add46ea21cb28b284b6
+checked_at: fdf10349aaf2701612827449f6c9d22a6950b211
 built: partly built
 parent: configuration
 status: active
-revision: 23
+revision: 24
 changed:
     action: amended
     by: architect
-    at: 2026-12-28T04:54:56.78426Z
-    reason: 'Report 07a31944 from the developer of the change that stops new work while the state is being moved (yoyodyne-ifd.434.29.2): a move whose undoing failed leaves moving.json saying a move is under way, and yoyo home migrate refuses while it says so, though this design promises the command can finish that move. The refusal gives way where home-move.json shows an interrupted move nobody is carrying out. Read at main 89f1865b, in internal/runstate/homemove.go and internal/cli/home.go.'
+    at: 2026-12-28T07:22:15.319075Z
+    reason: 'Report df550efc from the reviewer of the change that stops new work while the state is being moved (yoyodyne-ifd.434.29.2): commands that only read still settle a run whose process has died, which writes its record and the tracker, while yoyo reconcile is refused. Ruled: no command settles such a run until the move is done or has given up. Read in internal/cli/statusprocessgone.go at 2c000c30b609 and internal/runstate/homemigrate.go at main eac1a331.'
 approved:
     policy: approvals.designs
-    revision: 23
+    revision: 24
     by: harness
-    at: 2026-12-28T04:54:56.78426Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7468, for document-7468.1 under the automatic approval policy
+    at: 2026-12-28T07:22:15.319075Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7496, for document-7496.1 under the automatic approval policy
 ---
 # The machine home
 
@@ -556,6 +556,40 @@ each one now holds. A factory running across two half-moved homes would lose
 work, so a stopped one is the safe state. Once the cause is mended, starting
 the harness again finishes the move from its record, and so does
 `yoyo home migrate`.
+
+**A run whose process has died waits for the move.** Outside a move, a command
+that reads runs first settles any run whose process is gone, as
+`yoyo reconcile` does, and that writes the run's record and its work item.
+While `moving.json` is in any phase but `ended`, or cannot be read, no command
+does this. The command shows the run as it stands and says, once, that the run
+has no process behind it, that the state is being moved, and that the run is
+settled after the move. `yoyo status` says it at the top of its answer; every
+other command says it on standard error, where it reports a settlement today.
+
+- **Why.** An act that writes state is refused during a move, and
+  `yoyo reconcile` is refused with the rest. A command that only reads must not
+  do what that one may not, and a write between the last check that nothing is
+  running and the first rename could reach a file that is being moved.
+- **Nothing waits longer for it.** Only a live process holding a lock counts as
+  in flight, so a run whose process died does not delay the move. Its record,
+  branch and worktree move with everything else.
+- **Who settles it.** Once the move is done, or has given up, the scheduler's
+  own sweep or the next command that reads runs settles it, exactly as it would
+  have before. No repair or re-run is spent on the wait, and no new record is
+  kept for it.
+- **Rejected.** Allowing the settlement until the phase is `moving`, because the
+  phase can change between the command's check and its write. Settling under a
+  lock shared with the move, because the wait costs nothing that a second lock
+  would save.
+
+Not built: the settlement (`internal/cli/statusprocessgone.go`) does not read
+`moving.json`. The check belongs in the one function every such command goes
+through to settle, not in each command. It is part of piece 2 of What is built,
+the supervisor's move (yoyodyne-ifd.434.29.3), at about 60 changed lines, and it
+lands no later than the first build whose supervisor moves anything. Its tests:
+with the file in the phase `draining` and a run whose process is gone,
+`yoyo status` and one other command each write nothing and say the run is
+settled after the move; with the file `ended`, the same run is settled.
 
 ### Moving it by hand
 
