@@ -14,22 +14,71 @@ covers:
     - internal/redeploy
     - internal/shutdown
     - internal/watchdog
-checked_at: 7a738ae7079d9f42492b7826d242c035a8173904
+checked_at: 89f1865b1cbd2e724ab3689941d91517a8822ad0
 built: built
 parent: overview
+passages:
+    - id: p9.1
+      at: rules-that-must-hold/1
+      words: One supervisor per product. It holds the product's
+      changed: 9
+    - id: p9.2
+      at: rules-that-must-hold/2
+      words: Started parts outlive the supervisor. A supervisor that
+      changed: 9
+    - id: p9.3
+      at: rules-that-must-hold/3
+      words: A failing part is left down, not restarted
+      changed: 9
+    - id: p9.4
+      at: rules-that-must-hold/4
+      words: The supervisor asks no provider anything. It is
+      changed: 9
+    - id: p9.5
+      at: rules-that-must-hold/5
+      words: The scheduler is never stopped to take up
+      changed: 9
+    - id: p9.6
+      at: rules-that-must-hold/6
+      words: No moment with nothing serving. The dashboard is
+      changed: 9
+    - id: p9.7
+      at: rules-that-must-hold/7
+      words: Earlier copies are stopped. A part keeps a
+      changed: 9
+    - id: p9.8
+      at: rules-that-must-hold/8
+      words: Nothing is restarted while the provider is down.
+      changed: 9
+    - id: p9.9
+      at: rules-that-must-hold/9
+      words: The maintenance pass changes a work item's status
+      changed: 9
+    - id: p9.10
+      at: rules-that-must-hold/10
+      words: A stop signal always works. The first stop
+      changed: 9
+    - id: p9.11
+      at: rules-that-must-hold/11
+      words: The stall reading asks no model. Anything that
+      changed: 9
+    - id: p9.12
+      at: rules-that-must-hold/12
+      words: yoyo doctor only reads. It installs, authenticates, restarts
+      changed: 9
 status: active
-revision: 8
+revision: 9
 changed:
     action: amended
     by: architect
-    at: 2026-12-27T21:59:00.158355Z
-    reason: Adds the missing link from the supervisor part to the decision records-shared-across-builds, which names this part as its parent (yoyodyne-kdknb). Checked at commit 7a738ae7. Only one paragraph is added at the end of the section, and every other line is unchanged.
+    at: 2026-12-28T04:19:59.053701Z
+    reason: 'Document tree piece 1 (yoyodyne-0i1dw): this part said the maintenance pass cuts every decided release, which the release guide and the code contradict. It does so only where approvals.releases is automatic; under human, the default, a person cuts it. The paragraph on releases now says so, and adds the look for unpublished tags and the wait for the check of main. Read at main 89f1865b in internal/releasecut and takeUpWait in internal/maintain/maintain.go. Every other paragraph is unchanged.'
 approved:
     policy: approvals.designs
-    revision: 8
+    revision: 9
     by: harness
-    at: 2026-12-27T21:59:00.158355Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7378, for document-7378.1 under the automatic approval policy
+    at: 2026-12-28T04:19:59.053701Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7463, for document-7463.1 under the automatic approval policy
 ---
 # Supervisor
 
@@ -89,7 +138,7 @@ Beyond starting and stopping, it does five things.
 
 **The tracker.** The maintenance pass cleans up the tracker's store when it has grown, measures it weekly, and rebuilds it from its export when it is too large or too slow. It warns the development manager when the store is past its limits. It reads the tracker's export, which is committed to Git, for keys and tokens, and names the item and the kind of secret without the value. Those rules are in the [tracker store size design](../designs/tracker-store-size.md).
 
-**Releases and the checks on main.** The maintenance pass cuts a release the Lead Product Manager decided, beside the pass rather than inside it. While a release cut is under way, the supervisor takes up no new build.
+**Releases and the checks on main.** Where `approvals.releases` is `automatic`, the maintenance pass cuts a release the Lead Product Manager decided, beside the pass rather than inside it. Where it is `human`, the default, a person cuts it, and the pass says so once on the release item. Under either, the pass looks for a pushed release tag GitHub never published, and may ask GitHub once to run its release workflow again ([the release guide](../guides/release-cuts-and-unpublished-tags.md)). While a release cut is under way, or the supervisor is itself running the checks on main, it takes up no new build.
 
 **Program managers.** The one thing a program manager may ask of the supervisor is to restart a part. A maintenance pass answers each such request, and a restart made this way is counted as if the part had died. A program manager cannot ask for a new build, and cannot have anything started, stopped or killed any other way. Moving onto a new build is the maintenance pass's own step, taken whenever a deployed build is waiting and nothing such as a release cut holds it back; nobody asks for it.
 
