@@ -691,15 +691,34 @@ func (r dashboardReader) DesignDocuments(ctx context.Context) (readmodel.DesignD
 // the repository's Git objects rather than its checkout, for the dashboard's
 // page for one document.
 func (r dashboardReader) DocumentText(ctx context.Context, commit, path string) ([]byte, error) {
-	resolved, err := loadConfiguration(r.configPath)
+	git, err := r.repositoryGit()
 	if err != nil {
 		return nil, err
 	}
+	return git.Show(ctx, commit, path)
+}
+
+// DocumentLandings is the changes to one file that landed on the target branch
+// up to commit, for the same page's Changes view.
+func (r dashboardReader) DocumentLandings(ctx context.Context, commit, path string, limit int) ([]doccoverage.Commit, error) {
+	git, err := r.repositoryGit()
+	if err != nil {
+		return nil, err
+	}
+	return git.Landings(ctx, commit, path, limit)
+}
+
+// repositoryGit reads the product's repository, as configured now.
+func (r dashboardReader) repositoryGit() (doccoverage.Git, error) {
+	resolved, err := loadConfiguration(r.configPath)
+	if err != nil {
+		return doccoverage.Git{}, err
+	}
 	repository, err := resolvePath(config.ProjectDirectory(resolved.Path), resolved.Config.Product.Repository)
 	if err != nil {
-		return nil, fmt.Errorf("resolve product repository: %w", err)
+		return doccoverage.Git{}, fmt.Errorf("resolve product repository: %w", err)
 	}
-	return doccoverage.Git{Process: execution.OSProcessRunner{}, Directory: repository}.Show(ctx, commit, path)
+	return doccoverage.Git{Process: execution.OSProcessRunner{}, Directory: repository}, nil
 }
 
 // workItemSources opens the tracker and the run store one work item is read

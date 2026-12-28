@@ -211,7 +211,8 @@ main[data-state="ready"] .state-ready {
 
 .note[role="alert"],
 .note-problem,
-.waiting-area[data-state="error"] > #waiting-says {
+.waiting-area[data-state="error"] > #waiting-says,
+#changes[data-state="error"] > #changes-since {
   color: var(--attention);
   font-weight: 600;
 }
@@ -2476,10 +2477,11 @@ span.tree-caret {
   margin: 0.5rem 0 1rem;
 }
 
-/* The list of what waits on the owner, the thread beside a passage and the
-   editor in place, drawn from real records: a solid rule round each, so none
+/* The list of what waits on the owner, the thread beside a passage, the
+   editor in place, Changes and Conflicts, drawn from real records: a solid rule round each, so none
    is taken for an example. */
 .waiting-area,
+.record-area,
 .thread-area,
 .passage-editor {
   border: 2px solid var(--rule);
@@ -2837,6 +2839,16 @@ span.tree-caret {
 .view-line,
 .view-entry ul {
   margin: 0.2rem 0;
+}
+
+.view-change {
+  border-left: 3px solid var(--rule-strong);
+  padding-left: 0.6rem;
+  margin: 0.5rem 0;
+}
+
+.view-what {
+  font-weight: 600;
 }
 
 .view-subheading {

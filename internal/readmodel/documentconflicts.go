@@ -1,0 +1,108 @@
+package readmodel
+
+// The contradictions the Conflicts view on the page for one document lists
+// (docs/designs/document-tree-as-the-specification.md, sections 6 and 7): each
+// one the document checks recorded that this document is on either side of,
+// with both passages, when it was found, what is still not known, and who moves
+// it next. The view's other kinds of conflict have no record to be read from
+// yet, and the page says so itself.
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"github.com/mason-bryant/yoyodyne/internal/artifact"
+	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
+)
+
+// DocumentConflict is one recorded contradiction, as the document being read
+// is on one side of it. Here and There are the two passages as they were
+// quoted when it was found.
+type DocumentConflict struct {
+	Here string `json:"here"`
+	// Passage is the address, in the text read, of the passage Here comes
+	// from, empty where the text no longer holds those words.
+	Passage string `json:"passage,omitempty"`
+	// Other names the other document, and OtherAddress is where its passage is
+	// read, or the document where its text no longer holds the words.
+	Other        string `json:"other"`
+	OtherAddress string `json:"other_address"`
+	There        string `json:"there"`
+	// Commit is what both were read at, and At when it was found. Moved is why
+	// it was later placed on the document now marked, empty for most.
+	Commit string    `json:"commit"`
+	At     time.Time `json:"at"`
+	Moved  string    `json:"moved,omitempty"`
+	// Unknown is what is still not known, and Next who moves it next, in words.
+	Unknown []string `json:"unknown"`
+	Next    string   `json:"next"`
+}
+
+// documentConflicts is every contradiction the reading records with line on
+// either side. passages is line's text as read; the other document's is what
+// the reading kept, or read at its commit.
+func documentConflicts(ctx context.Context, reading DesignDocuments, line TreeDocument, passages []artifact.PassageReading, read func(ctx context.Context, commit, path string) ([]byte, error)) []DocumentConflict {
+	conflicts := []DocumentConflict{}
+	for _, listed := range reading.Documents {
+		for _, found := range listed.Contradictions {
+			if found.Lower != line.ID && found.Upper != line.ID {
+				continue
+			}
+			conflicts = append(conflicts, documentConflict(ctx, reading, line, passages, found, read))
+		}
+	}
+	return conflicts
+}
+
+func documentConflict(ctx context.Context, reading DesignDocuments, line TreeDocument, passages []artifact.PassageReading, found doccoverage.Contradiction, read func(ctx context.Context, commit, path string) ([]byte, error)) DocumentConflict {
+	otherID, here, there := found.Upper, found.LowerPassage, found.UpperPassage
+	if found.Upper == line.ID {
+		otherID, here, there = found.Lower, found.UpperPassage, found.LowerPassage
+	}
+	other, inTree := reading.FindTreeDocument(otherID)
+	conflict := DocumentConflict{Here: here, There: there, Commit: found.Commit, At: found.At, Moved: found.Moved, Unknown: []string{}}
+	gone := func(title string) {
+		conflict.Unknown = append(conflict.Unknown, fmt.Sprintf("Whether the two still disagree: the words quoted from %s are no longer in its text, and no check has compared the two since.", title))
+	}
+	if passage, held := passageQuoted(passages, here); held {
+		conflict.Passage = passage.Address
+	} else {
+		gone(shortTitle(line))
+	}
+	if !inTree {
+		conflict.Other = otherID
+		conflict.Unknown = append(conflict.Unknown, fmt.Sprintf("Whether it still matters: %s is no longer in the document tree.", otherID))
+	} else {
+		conflict.Other, conflict.OtherAddress = shortTitle(other), other.Address
+		text, kept := reading.texts[other.ID]
+		if !kept {
+			if content, err := read(ctx, reading.Commit, other.Path); err != nil {
+				conflict.Unknown = append(conflict.Unknown, fmt.Sprintf("Whether %s still says so: its text could not be read.", conflict.Other))
+			} else if text, err = artifact.DocumentBody(content); err != nil {
+				text, kept = string(content), true
+			} else {
+				kept = true
+			}
+		}
+		if kept {
+			if passage, held := passageQuoted(artifact.ReadPassages(artifact.Kind(other.Kind), text), there); held {
+				conflict.OtherAddress = passageAddress(other, passage.Address)
+			} else {
+				gone(conflict.Other)
+			}
+		}
+	}
+	marked, markedTitle := line, shortTitle(line)
+	if found.Lower != line.ID {
+		marked, markedTitle = other, conflict.Other
+	}
+	conflict.Unknown = append(conflict.Unknown,
+		fmt.Sprintf("Which of the two is meant: the check marks %s as the one to update by where it sits in the tree, and nobody has settled it yet.", markedTitle),
+		"What the product does: no test, check or review is named against either passage.")
+	conflict.Next = fmt.Sprintf("The owner of %s, which is marked as needing an update.", markedTitle)
+	if owner, owned := artifact.Owner(artifact.Kind(marked.Kind)); owned {
+		conflict.Next = fmt.Sprintf("The %s, who owns %s, which is marked as needing an update.", owner.Title(), markedTitle)
+	}
+	return conflict
+}

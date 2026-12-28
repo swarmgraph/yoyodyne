@@ -25,6 +25,7 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/developerslot"
 	"github.com/mason-bryant/yoyodyne/internal/directive"
+	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
 	"github.com/mason-bryant/yoyodyne/internal/ownership"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
@@ -54,8 +55,10 @@ type stubReader struct {
 	// documents is what DesignDocuments answers.
 	documents readmodel.DesignDocuments
 	// texts is what DocumentText answers, by "<commit>:<path>".
-	texts   map[string]string
-	failure error
+	texts map[string]string
+	// landings is what DocumentLandings answers, by path.
+	landings map[string][]doccoverage.Commit
+	failure  error
 }
 
 func (r stubReader) Standing(context.Context) (readmodel.Standing, error) {
@@ -117,6 +120,10 @@ func (r stubReader) DocumentText(_ context.Context, commit, path string) ([]byte
 		return nil, errors.New("git show: not found")
 	}
 	return []byte(text), nil
+}
+
+func (r stubReader) DocumentLandings(_ context.Context, _, path string, _ int) ([]doccoverage.Commit, error) {
+	return r.landings[path], r.failure
 }
 
 // world is one server, bound in name only, and the handler that answers for it.

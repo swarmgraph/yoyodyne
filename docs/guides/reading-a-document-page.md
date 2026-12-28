@@ -20,7 +20,7 @@ changed:
 
 Part of: overview > dashboard
 
-This guide is for an owner reading one document on the dashboard, at `/documents/<id>`. It answers what the page shows above the text, how it links to the document's parent, how the formatted and raw views differ and which links lead where, how passages are selected and marked Agreed, how you ask the Lead Product
+This guide is for an owner reading one document on the dashboard, at `/documents/<id>`. It answers what the page shows above the text, how it links to the document's parent, how the formatted and raw views differ and which links lead where, how passages are selected and marked Agreed, what changed in the document since you last looked and what it conflicts with, how you ask the Lead Product
 Manager about a passage or about words you highlight in it, and submit an edit to it, what a passage connects to; what the panels beside a selected passage show: what an edit would affect, what became of its edits, its delivery, and how it is checked; and what the list of what waits on you shows and where each entry leads; and how the page keeps itself up to date while it is open. Starting the dashboard and its token are in [running the dashboard](running-the-dashboard.md), and the Design Documents page that links here is in [the dashboard's backlog, delivery and Design Documents pages](dashboard-backlog-delivery-and-document-pages.md#the-design-documents-page).
 
 ## The page for one document
@@ -130,17 +130,13 @@ and that revision's number beside it. A link naming an identity no passage
 carries any more opens the document at its top and says that passage was
 removed; the page cannot yet say which revision removed it, and says so.
 
-Two buttons above the text open Changes, what changed
-since you last looked, and Conflicts, with passages not checked apart; each
-entry opens its passage in place. A third, What waits on you, opens [the list
-of what waits on you](#what-waits-on-you), which is read from your records.
-Changes and Conflicts
-are drawn from invented examples headed *Example, not from your records*, and
-what you do in them stays in this browser ([the
-design](../designs/document-tree-as-the-specification.md#7-the-document-page)).
-Asking about a passage and editing it are real, as [the next
-section](#asking-about-a-passage-and-editing-it) says, and so is [what a passage
-connects to](#what-a-passage-connects-to).
+Three buttons above the text open [Changes since you last
+looked](#changes-since-you-last-looked), [Conflicts](#conflicts) and [What
+waits on you](#what-waits-on-you). All three are read from your records, as are
+[asking about a passage and editing it](#asking-about-a-passage-and-editing-it)
+and [what a passage connects to](#what-a-passage-connects-to). Only [the panels
+beside a selected passage](#the-panels-beside-a-selected-passage) are still
+drawn from invented examples.
 
 ## Asking about a passage and editing it
 
@@ -336,6 +332,53 @@ All four are drawn from invented examples headed *Example, not from your
 records*. An answer, a request for news, and a request for a check are kept in
 this browser only, and each panel says so where you take it; following an epic
 back sends nothing either.
+
+## Changes since you last looked
+
+This lists the changes to the document you are reading that landed on the main
+branch, newest first. It is read from the document's history in Git, at
+`/api/document-changes?document=<id>` with the token, each time you open it.
+Each change says when it landed, the revision, who wrote it and why, and then
+each passage it reworded, added or removed, with the words before and after.
+**Open the passage** closes the list and selects that passage where it stands
+now, even if it has moved or been reworded since. A passage no longer in the
+document says so and opens nothing.
+
+**Mark these as seen** keeps the time and the latest change in this browser, for
+this document only. From then on the list shows what landed after that change,
+with the earlier ones folded under it. Opening the list marks nothing, and until
+you have marked a document once, every change read is listed.
+
+- Only the document's latest 20 landed changes are read, and the list says when
+  there are older ones. A list shows at most 10 changed passages until you press
+  **Show all**.
+- A change to the document's header alone is left out. One that changed only a
+  heading, a table, a code block or where a link leads says so, and names no
+  passage.
+- History is read at the file's present path, so changes made before the
+  document was moved or renamed are not shown.
+- A passage reworded by more than half its words is shown as one removed and one
+  added, unless its identity says it is the same passage.
+- Where the text has changed since the page read it, an entry offers **Show the
+  new text and open the passage**.
+- What a change set in motion, such as the work admitted for it, is not shown
+  yet.
+
+## Conflicts
+
+This lists each contradiction a check of the documents recorded between this
+document and another ([how they are
+found](documents/keeping-documents-true.md#contradictions-between-a-document-and-the-documents-above-and-below-it)).
+Each shows both passages as they were quoted, when and at which commit they were
+read, what is not known yet, and who moves it next: the owner of the document
+marked as needing an update. **Open the passage** selects this document's
+passage, and a link leads to the other. Where a text no longer holds the words
+quoted, the entry says that whether the two still disagree is not known.
+
+Two kinds of conflict are shown as **not checked**, with the reason, because
+nothing records them yet: agreed passages the product breaks, and work based on
+an older revision. The last heading says that none of the document's passages
+has been checked, and why.
 
 ## What waits on you
 

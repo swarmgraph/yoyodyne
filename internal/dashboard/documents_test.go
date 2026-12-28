@@ -297,6 +297,38 @@ func TestWhatAPassageConnectsToIsReadBehindTheToken(t *testing.T) {
 	}
 }
 
+// What changed in a document is read to the token alone, at the commit the
+// latest reading names, and an id naming no document is refused as a path the
+// dashboard does not serve.
+func TestWhatChangedInADocumentIsReadBehindTheToken(t *testing.T) {
+	t.Parallel()
+	reading := documentsFixture()
+	const header = "---\nid: merge-queue\nkind: design\n---\n# The merge queue\n\n"
+	w := serve(t, stubReader{standing: standingWith("title"), documents: reading,
+		landings: map[string][]doccoverage.Commit{"docs/designs/merge-queue.md": {{ID: "two"}, {ID: "one"}}},
+		texts: map[string]string{
+			"two:docs/designs/merge-queue.md": header + "One promotion holds the lease.\n",
+			"one:docs/designs/merge-queue.md": header + "One promotion holds a lock.\n",
+		}})
+	address := documentChangesPath + "?document="
+	if response, body := w.get(address+"merge-queue", nil); response.StatusCode != http.StatusUnauthorized || strings.Contains(body, "promotion") {
+		t.Fatalf("without the token: %d %s", response.StatusCode, body)
+	}
+	response, body := w.get(address+"merge-queue", bearer(w.server.Token()))
+	if response.StatusCode != http.StatusOK || !strings.Contains(body, `"commit":"`+reading.Commit+`"`) ||
+		!strings.Contains(body, `{"what":"reworded","heading":"The merge queue","before":"One promotion holds a lock.","after":"One promotion holds the lease.","passage":"the-merge-queue/1"}`) {
+		t.Fatalf("with the token: %d %s", response.StatusCode, body)
+	}
+	for id, want := range map[string]int{"": http.StatusBadRequest, "../secret": http.StatusBadRequest, "nobody": http.StatusNotFound} {
+		if response, body := w.get(address+url.QueryEscape(id), bearer(w.server.Token())); response.StatusCode != want || id != "" && strings.Contains(body, id) {
+			t.Fatalf("%q: %d %s, want %d", id, response.StatusCode, body, want)
+		}
+	}
+	if response, _ := w.request(http.MethodPost, address+"merge-queue", bearer(w.server.Token())); response.StatusCode != http.StatusMethodNotAllowed {
+		t.Fatalf("POST: %d", response.StatusCode)
+	}
+}
+
 func TestThePageForOneDocumentLoadsNothingFromAnywhereElse(t *testing.T) {
 	t.Parallel()
 	w := serve(t, stubReader{standing: standingWith("title")})
@@ -314,8 +346,8 @@ func TestThePageForOneDocumentLoadsNothingFromAnywhereElse(t *testing.T) {
 	}
 	// It reads the one document, the tree it sits in, the search of every
 	// document's text, the standing that lists what waits on the owner, a work
-	// item that list names, the thread beside a passage, and what a passage
-	// connects to, from this origin,
+	// item that list names, the thread beside a passage, what a passage
+	// connects to, and what changed in the document, from this origin,
 	// and posts the owner's acts from that list, the thread and the editor and
 	// from nowhere else: the areas drawn from the example file send nothing
 	// (docs/designs/document-tree-as-the-specification.md, sections 7 and 8).
@@ -325,7 +357,8 @@ func TestThePageForOneDocumentLoadsNothingFromAnywhereElse(t *testing.T) {
 			`root + "api/document-search?words=" + encodeURIComponent(words)`, `root + "api/standing"`,
 			`root + "api/items/" + encodeURIComponent(item)`, `root + "api/acts/" + act`, `root + "api/acts/ask"`,
 			`root + "api/passage-thread?document=" + encodeURIComponent(shown.id) + "&passage=" + encodeURIComponent(passage.address) + byIdentity`,
-			`root + "api/passage-links?at=" + encodeURIComponent(key)`:
+			`root + "api/passage-links?at=" + encodeURIComponent(key)`,
+			`root + "api/document-changes?document=" + encodeURIComponent(id)`:
 		default:
 			t.Fatalf("document.js fetches %s, not this origin's reading of one document, the tree, the search, the standing or a work item, or an act", fetched[1])
 		}
@@ -382,6 +415,21 @@ func TestThePageForOneDocumentLoadsNothingFromAnywhereElse(t *testing.T) {
 	for _, forbidden := range []string{"fetch(", "XMLHttpRequest", "WebSocket", "sendBeacon", "http://", "https://", "localStorage"} {
 		if strings.Contains(examples, forbidden) {
 			t.Fatalf("document-examples.js carries %q; it is data and reaches nothing", forbidden)
+		}
+	}
+	// Changes and Conflicts are drawn from records: no example is kept for
+	// either, and neither section carries the example heading.
+	for _, area := range []string{"changes", "conflicts"} {
+		start := strings.Index(page, `<section id="`+area+`"`)
+		if start < 0 {
+			t.Fatalf("the page for one document has no %s section", area)
+		}
+		section, _, _ := strings.Cut(page[start:], "</section>")
+		if strings.Contains(section, "example") || strings.Contains(section, "Example") {
+			t.Fatalf("the %s section still says it is an example:\n%s", area, section)
+		}
+		if strings.Contains(examples, "\n  "+area+":") || strings.Contains(script, "examples."+area) {
+			t.Fatalf("%s are still drawn from the example file", area)
 		}
 	}
 	if !strings.Contains(page, `<script src="../assets/document-examples.js"></script>`) {
