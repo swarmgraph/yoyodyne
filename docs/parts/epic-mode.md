@@ -12,7 +12,7 @@ covers:
     - internal/epiccheck
     - internal/epicwake
     - internal/epiccost
-checked_at: 740f537d277da06b2111d785a6fb97d0be6b4110
+checked_at: b751a1077ec76313df1b95139da235e8bb7e1b81
 parent: overview
 passages:
     - id: p9.1
@@ -62,7 +62,7 @@ passages:
     - id: p9.12
       at: rules-that-must-hold/12
       words: At most twelve pieces may join one naming,
-      changed: 9
+      changed: 10
     - id: p9.13
       at: rules-that-must-hold/13
       words: Every paid call is reserved in the epic's
@@ -76,18 +76,22 @@ passages:
       words: A report the harness files for a question
       changed: 9
 status: active
-revision: 9
+revision: 10
 changed:
     action: amended
     by: architect
-    at: 2026-12-28T09:32:13.010474Z
-    reason: 'yoyodyne-dhzv8: rule 8 says that a run publishing a revision that only adds the child links its owner owes may start though it is inside no open epic (ForChildLinks in internal/maystart/maystart.go), and that a document covering code a member touches is inside. No other rule changes.'
+    at: 2026-12-28T20:55:58.426612Z
+    reason: 'yoyodyne-gyhky: rule 12 said at most twelve pieces may join one naming and nothing raises that. The landed code allows twelve or twice the operator''s members, whichever is larger, as the decision how-many-pieces-may-join-an-epic states. No other rule changes.'
+    outcomes:
+        - passage: p9.12
+          outcome: already-true
+          names: 'Built by yoyodyne-gyhky, on main as commit ac4111283: MayJoin in internal/epicprogress/epicprogress.go returns the larger of twelve and twice the members in the operator''s record of the naming, and epicprogress_test.go in the same folder tests it.'
 approved:
     policy: approvals.designs
-    revision: 9
+    revision: 10
     by: harness
-    at: 2026-12-28T09:32:13.010474Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7488, for document-7488.1 under the automatic approval policy
+    at: 2026-12-28T20:55:58.426612Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7578, for document-7578.1 under the automatic approval policy
 ---
 # Epic mode and how the harness keeps to the epics the operator named
 
@@ -120,7 +124,7 @@ Two more folders, `internal/epicwake` (what starts a role's pass while epic mode
 9. What a budget refuses is stated in [the part below this one](epic-mode-pacing-and-cost.md), rule 2.
 10. How cost that cannot be priced is shown and shared is stated in [the part below this one](epic-mode-pacing-and-cost.md), rule 3.
 11. A member's text is copied when the operator puts it in, and a piece split from it is judged against that copy, so a later edit of the member cannot widen what its pieces may ask. A piece's text, for judging, is its title, description and acceptance criteria only. A piece that joined and was edited since starts no developer until its new text is judged.
-12. At most twelve pieces may join one naming, and nothing raises that. A piece the operator took out still counts; an item he added does not.
+12. At most twelve pieces may join one naming, or twice the members the operator has in it now, whichever is larger. Only his own acts change that number: a piece that joined is not a member, and no setting raises it. A piece the operator took out still counts; an item he added does not. Where the number falls below what has joined, those pieces stay. The decision is [how many pieces may join an epic](../decisions/how-many-pieces-may-join-an-epic.md).
 13. Every paid call is reserved in the epic's progress before it is made, and its identifier is written down before the call. A reservation with no answer kept is looked up before anything is sent again, so a restart never pays twice for one judgment. A result nobody can know is kept as unknown and shown in status.
 14. The answer to a check of the whole epic is kept only from a session that did none of the epic's work; [checking a whole epic](checking-a-whole-epic.md) states this rule whole.
 15. A report the harness files for a question about scope has its identifier written into the piece first, so a stop between the two writes files the same report once at the next round, never a second.
