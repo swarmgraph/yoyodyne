@@ -13,13 +13,13 @@
 // from the sample's documents and its waiting-overlaps.json.
 //
 // It holds the page to every criterion of section 7 for the areas the first
-// two pieces build, the impact, outcome, delivery and verification panels
+// two pieces build, the impact, delivery and verification panels
 // among them, and to the two rules of section 8: every area drawn from the
 // example file carries the heading "Example, not from your records", and an
 // action taken in one sends nothing. The list of what waits on the owner is
 // drawn from real records, on the documents-waiting and documents-unreadable
 // samples, and is held to never carrying that heading; so are the thread
-// beside a passage and the editor in place (piece 3), and the graph, Changes and
+// beside a passage and the editor in place (piece 3), what became of a passage's edits, and the graph, Changes and
 // Conflicts (piece 4), read from the sample's documents; the thread and the editor's reading of her
 // conversation and whose posts to the ask act each test answers itself.
 "use strict";
@@ -38,7 +38,7 @@ const exampleHeading = "Example, not from your records";
 // and the area it draws.
 const panels = [
   { action: "What an edit would affect", area: "impact", heading: "What an edit to this passage would affect" },
-  { action: "What became of its edits", area: "outcome", heading: "What became of the edits to this passage" },
+  { action: "What became of its edits", area: "outcome", heading: "What became of the edits to this passage", real: true },
   { action: "Its delivery", area: "delivery", heading: "The delivery of this passage" },
   { action: "How it is checked", area: "verification", heading: "How this passage is checked" },
 ];
@@ -648,6 +648,7 @@ for (const size of sizes) {
         "Its passages: never verified, because no test, check or review has been named against any passage yet.");
       await openDocument(page, "sample-goals");
       await expect(page.locator("#document-check")).toContainText("Checked against the code: it covers no code, so it is not checked against the code.");
+      await openDocument(page, "overview");
       await expect(page.locator("#document-unsettled")).toHaveText("Nothing is unsettled in this document.");
     });
 
@@ -1514,6 +1515,24 @@ for (const size of sizes) {
       await button.click();
       await holds(true);
       await expect(page.locator("#nothing")).toContainText("No conversation is open.");
+    });
+
+    test("with no conversation open, Tab keeps the keyboard in the panel or on its button, and Escape closes it", async ({ page }) => {
+      await openDocument(page, "sample-goals");
+      const button = page.locator("#side-switch");
+      await button.click();
+      await expect(page.locator("#nothing")).toBeVisible();
+      await expect(button).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(page.locator("#side:focus-within, #side-width:focus, #side-switch:focus")).toHaveCount(1);
+      if (size.width < 900) {
+        // The panel stands in place of the text, so its words take the
+        // keyboard, as the first line of Changes does.
+        await expect(page.locator("#nothing .note")).toBeFocused();
+      }
+      await page.keyboard.press("Escape");
+      await expect(page.locator("#side")).toBeHidden();
+      await expect(button).toBeFocused();
     });
 
     test("an answer that arrives while the conversation is hidden is said in words on its button until it is shown", async ({ page }) => {
@@ -2432,7 +2451,7 @@ for (const size of sizes) {
         await page.keyboard.press("Enter");
         const area = page.locator("#" + panel.area);
         await expect(area, panel.area).toBeVisible();
-        await expect(area.locator(".example-heading")).toHaveText(exampleHeading);
+        await expect(area.locator(".example-heading")).toHaveText(panel.real ? [] : [exampleHeading]);
         await expect(page.locator("#side-heading")).toHaveText(panel.heading);
         await expect(page.locator("#side-switch")).toBeFocused();
         await expect(page.locator("#side-quote")).toContainText("Every branch opens and closes with a caret.");
@@ -2444,8 +2463,8 @@ for (const size of sizes) {
           await expect(passage).toBeInViewport();
         }
         expect(await page.locator("#reader").innerText(), panel.area).not.toMatch(/[a-z0-9-]+\/\d+\b/);
-        expect(await contrast(area.locator(".view-title").first()), panel.area + " text contrast").toBeGreaterThanOrEqual(7);
-        expect(await contrast(area.locator(".view-line, li").first()), panel.area + " secondary text contrast").toBeGreaterThanOrEqual(4.5);
+        expect(await contrast(area.locator(".view-title, .note").first()), panel.area + " text contrast").toBeGreaterThanOrEqual(7);
+        expect(await contrast(area.locator(".view-line, li, .note").first()), panel.area + " secondary text contrast").toBeGreaterThanOrEqual(4.5);
         await page.keyboard.press("Tab");
         await page.keyboard.press("Escape");
         await expect(page.locator("#side")).toBeHidden();
@@ -2526,26 +2545,103 @@ for (const size of sizes) {
       await expect(impact.locator("#impact-follows li")).toHaveCount(2);
     });
 
-    test("the outcome panel says each outcome in words, and who moves an open one next", async ({ page }) => {
+    test("the outcome panel shows a passage's recorded outcomes from its document's history, and never the example heading", async ({ page }) => {
+      await inDecember2026(page);
+      await openDocument(page, "sample-goals");
+      expect(await page.evaluate(() => "outcomes" in window.documentExamples), "the example file holds nothing for it").toBe(false);
+      await pick(page.locator("li.passage", { hasText: "A neighbour can borrow a tool" }));
+      await choose(page, "What became of its edits");
+      const outcome = page.locator("#outcome");
+      await expect(outcome).toHaveAttribute("data-state", "ready");
+      await expect(page.locator("#outcome-count")).toHaveText("3 edits to this passage: 1 with an outcome, 1 still open, 1 made before outcomes were kept.");
+      await expect(outcome.locator(".state-word")).toHaveText(["Open, with no outcome yet", "Satisfied, with evidence", "Made before outcomes were kept"]);
+      const entries = outcome.locator(".view-entry");
+      await expect(entries.nth(0)).toContainText(/Who moves it next: the architect\. It has been open for 8 days.*, since Dec 20, \d\d:00 \S+\./);
+      await expect(entries.nth(0)).toContainText("Before: [lend-tools] A neighbour can borrow a tool for a week.");
+      await expect(entries.nth(1)).toContainText("Evidence, as the role wrote it and not checked: the loan check passed for a loan of a week");
+      await expect(entries.nth(1)).toContainText("Why, as it was recorded: a few days was too short");
+      await expect(entries.nth(2)).toContainText("Revision 1");
+      await expect(outcome).not.toContainText(exampleHeading);
+      await expect(outcome).not.toHaveAttribute("data-example");
+      await expect(page.locator("#side .example-heading:visible")).toHaveCount(0);
+      expect(await contrast(entries.nth(0).locator(".view-title"))).toBeGreaterThanOrEqual(7);
+      await hideSide(page);
+
+      await pick(page.locator("li.passage", { hasText: "the one who asked first" }));
+      await choose(page, "What became of its edits");
+      await expect(outcome.locator(".state-word")).toHaveText(["New work"]);
+      await expect(outcome.getByRole("button", { name: "Its work item, yoyodyne-ifd.432.1" })).toBeVisible();
+      await hideSide(page);
+
       await openDocument(page, "documents-pass");
       await pick(page.locator("p.passage", { hasText: "Every branch opens and closes" }));
       await choose(page, "What became of its edits");
-      await expect(page.locator("#outcome-count")).toHaveText("7 edits to this passage: 6 with an outcome, 1 still open.");
-      await expect(page.locator("#outcome-entries .state-word")).toHaveText([
-        "Open, with no outcome yet",
-        "Satisfied, with evidence",
-        "Covered by existing work",
-        "New work",
-        "Superseded",
-        "Declined, with a reason",
-        "Wording only",
-      ]);
+      await expect(page.locator("#outcome-count")).toHaveText("This passage is not agreed. What became of an edit is recorded only for an agreed passage.");
+    });
+
+    test("the outcome panel says every other outcome in words, what was not read, and a reading that failed", async ({ page }) => {
+      const recorded = (revision, outcome, names, more) => Object.assign({ revision, at: "2026-12-01T10:00:00Z", after: "Words.", state: "recorded", outcome, names }, more);
+      let status = 200;
+      await openDocument(page, "sample-goals");
+      await page.route("**/api/documents/sample-goals/outcomes?*", (route) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(status === 200 ? {
+        commit: "8f2c4e1a9b7d3c5e6f708192a3b4c5d6e7f80912", passage: "p1.1", agreed: true, not_read: 7, edits: [
+          recorded(9, "existing-work", "yoyodyne-ifd.432.1", { settled_in: 10 }), recorded(8, "replaced", "9"), recorded(7, "replaced", "p2.1"),
+          recorded(6, "declined", "the list is never short"), recorded(5, "wording-only", "a spelling"), { revision: 4, at: "2026-12-01T10:00:00Z", after: "Words.", state: "not-recorded" },
+        ] } : { error: "a made-up failure" }) }));
+      await pick(page.locator("li.passage", { hasText: "A neighbour can borrow a tool" }));
+      await choose(page, "What became of its edits");
+      await expect(page.locator("#outcome-count")).toHaveText("6 edits to this passage: 5 with an outcome, 0 still open, 1 with no outcome recorded. Only the latest 100 commits to this document were read: 7 older ones were not.");
+      await expect(page.locator("#outcome .state-word")).toHaveText(["Covered by existing work", "Superseded", "Superseded", "Declined, with a reason", "Wording only", "None recorded"]);
       const entries = page.locator("#outcome-entries .view-entry");
-      await expect(entries.nth(0)).toContainText("Who moves it next: The Lead Product Manager");
-      await expect(entries.nth(1)).toContainText("Evidence: The offer order check passed");
-      await expect(entries.nth(5)).toContainText("Why it was declined: the list has never been short");
-      await expect(entries.nth(0).getByRole("button", { name: "Ask for news of this edit" })).toBeVisible();
-      await expect(page.locator("#outcome-entries").getByRole("button")).toHaveCount(1);
+      await expect(entries.nth(0)).toContainText("It was open until revision 10 recorded this.");
+      await expect(entries.nth(1)).toContainText("Replaced by revision 9.");
+      await expect(entries.nth(2)).toContainText("Replaced by the passage “[fair-queue] When two neighbours");
+      await expect(entries.nth(3)).toContainText("Why it was declined: the list is never short");
+      await expect(entries.nth(4)).toContainText("no work was made. a spelling");
+
+      status = 500;
+      await hideSide(page);
+      await choose(page, "What became of its edits");
+      await expect(page.locator("#outcome")).toHaveAttribute("data-state", "error");
+      await expect(page.locator("#outcome-count")).toContainText("could not be read: a made-up failure");
+    });
+
+    test("an open edit is counted above the text, in the tree and in Changes, with who moves it next and for how long", async ({ page }) => {
+      await inDecember2026(page);
+      await openDocument(page, "sample-goals");
+      const open = /1 edit with no outcome yet: 1 that the architect moves next, open for 8 days.*, since Dec 20, \d\d:00 \S+\./;
+      await expect(page.locator("#document-unsettled")).toHaveText(new RegExp("Unsettled in this document: .*" + open.source));
+      await page.getByRole("button", { name: "Changes since you last looked", exact: true }).click();
+      const changes = page.locator("#changes-open");
+      await expect(changes).toContainText("Edits with no outcome yet: 1");
+      await expect(changes.locator(".view-entry")).toHaveCount(1);
+      await expect(changes).toContainText(/Who moves it next: the architect\. It has been open for 8 days/);
+      await changes.getByRole("button", { name: /^Open the passage/ }).click();
+      await expect(page.locator("li.passage", { hasText: "A neighbour can borrow a tool" })).toBeFocused();
+      if (size.width < 900) {
+        await page.getByRole("button", { name: "Show the document tree" }).click();
+      }
+      const line = page.locator("#tree .tree-entry", { has: page.locator('.tree-name[href$="/documents/sample-goals"]') }).last();
+      await expect(line.locator(".tree-unsettled")).toHaveText(/ 1 unsettled here and below$/);
+      await expect(line.locator(".tree-open")).toHaveText(open);
+    });
+
+    test("asking for news of an open edit sends the document, revision and passage, and says where it went", async ({ page }) => {
+      const sent = [];
+      await page.route("**/api/acts/ask", async (route) => {
+        sent.push(route.request().postDataJSON());
+        await route.fulfill({ contentType: "application/json", body: JSON.stringify({ done: "asked the architect for news in its conversation", person: "mason" }) });
+      });
+      await openDocument(page, "sample-goals");
+      await pick(page.locator("li.passage", { hasText: "A neighbour can borrow a tool" }));
+      await choose(page, "What became of its edits");
+      const button = page.getByRole("button", { name: "Ask the architect for news of this edit" });
+      await button.click();
+      await expect(page.locator("#outcome-entries")).toContainText("Sent as mason: asked the architect for news in its conversation.");
+      await expect(button).toBeDisabled();
+      expect(sent).toHaveLength(1);
+      expect(sent[0].question).toBeUndefined();
+      expect(sent[0].passage).toMatchObject({ document: "sample-goals", revision: "3", identity: "p1.1", news_of: 3 });
     });
 
     test("the verification panel says uncertainty, a skipped check and missing evidence in their own words, never as verified", async ({ page }) => {
@@ -2847,19 +2943,15 @@ for (const size of sizes) {
 
       await pick(page.locator("p.passage", { hasText: "Every branch opens and closes" }));
 
-      // The four panels beside a passage: an answer, asking for news, and
-      // asking for a check to run again are each kept here and say so, and
-      // following an epic back says nothing was sent.
+      // The three example panels beside a passage: an answer, and asking for
+      // a check to run again, are each kept here and say so, and following an
+      // epic back says nothing was sent.
       const kept = "Kept in this browser only: this area is an example, so nothing was sent and nothing was recorded.";
       await choose(page, "What an edit would affect");
       await expect(page.locator("#impact")).toContainText("An answer given here is kept in this browser only");
       await page.locator("#impact-questions").getByRole("button", { name: "Answer: go ahead" }).first().click();
       await expect(page.locator("#impact-kept")).toHaveText(kept);
       await expect(page.locator("#impact-questions .view-entry").first()).toContainText("Your answer, kept in this browser: go ahead.");
-      await hideSide(page);
-      await choose(page, "What became of its edits");
-      await page.getByRole("button", { name: "Ask for news of this edit" }).click();
-      await expect(page.locator("#outcome-kept")).toHaveText(kept);
       await hideSide(page);
       await choose(page, "How it is checked");
       await page.getByRole("button", { name: "Ask for this check to run again" }).click();

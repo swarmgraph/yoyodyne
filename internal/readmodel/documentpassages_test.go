@@ -60,7 +60,7 @@ func TestTheDocumentPageReturnsWhatBecameOfEachEdit(t *testing.T) {
 	carried, without := answer(edits, outcomes), answer("", "")
 	for field, want := range map[string]string{
 		"outcomes":   `"outcomes":[{"passage":"p3.1","outcome":"new-work","names":"yoyodyne-abc1"}]`,
-		"open_edits": `"open_edits":[{"revision":2,"passage":"p0.1","next":"architect","opened":"2026-08-16T09:30:00Z"}]`,
+		"open_edits": `"open_edits":[{"revision":2,"passage":"p0.1","next":"architect","opened":"2026-08-16T09:30:00Z","moves":"architect"}]`,
 		"settled":    `"settled":[{"revision":1,"passage":"p0.2","outcome":"declined","names":"The lender decides."}]`,
 	} {
 		if !strings.Contains(carried, want) {

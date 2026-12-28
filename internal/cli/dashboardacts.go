@@ -264,7 +264,7 @@ func (a *dashboardActor) Ask(ctx context.Context, decision readmodel.OperatorDec
 	if len(message) > chat.MaxOperatorMessageBytes {
 		return "", fmt.Errorf("the question is %d bytes with what it is about, and a message is at most %d", len(message), chat.MaxOperatorMessageBytes)
 	}
-	role, agent, fallback := a.askWhom(decision)
+	role, agent, fallback := a.askWhom(decision.AskRole, decision.AskAgent, "that raised it")
 	key := string(role) + ":" + agent
 	a.mu.Lock()
 	if a.asking[key] {
@@ -301,7 +301,8 @@ func (a *dashboardActor) Ask(ctx context.Context, decision readmodel.OperatorDec
 // own message, as `yoyo chat --message` sends it, in the background as Ask
 // does. The message is written by readmodel.PassageMessage, whose shape the
 // thread beside the passage is read back by, and it never goes to a side
-// thread, which that reading does not look in.
+// thread, which that reading does not look in. An ask for news of an open edit
+// goes to the role it names instead, whose conversation holds the answer.
 func (a *dashboardActor) AskAboutPassage(ctx context.Context, ask readmodel.PassageAsk) (string, error) {
 	ask.Asker = "The operator"
 	if acting, ok := dashboard.ActingFrom(ctx); ok && acting.ThroughMachine {
@@ -311,11 +312,15 @@ func (a *dashboardActor) AskAboutPassage(ctx context.Context, ask readmodel.Pass
 	if len(message) > chat.MaxOperatorMessageBytes {
 		return "", fmt.Errorf("the message is %d bytes with the passage it is about, and a message is at most %d", len(message), chat.MaxOperatorMessageBytes)
 	}
-	key := string(domain.RoleProductManager) + ":"
+	role, agent, fallback := domain.RoleProductManager, "", ""
+	if ask.To != "" && ask.To != domain.RoleProductManager {
+		role, agent, fallback = a.askWhom(ask.To, string(ask.To), "that moves the edit next")
+	}
+	key := string(role) + ":" + agent
 	a.mu.Lock()
 	if a.asking[key] {
 		a.mu.Unlock()
-		return "", fmt.Errorf("a message from this dashboard to the Lead Product Manager is still being answered; send this once she has answered it")
+		return "", fmt.Errorf("a message from this dashboard to the %s is still being answered; send this once it has been", role.Title())
 	}
 	a.asking[key] = true
 	a.mu.Unlock()
@@ -329,17 +334,30 @@ func (a *dashboardActor) AskAboutPassage(ctx context.Context, ask readmodel.Pass
 			delete(a.asking, key)
 			a.mu.Unlock()
 		}()
-		code := a.converse(a.lifetime, domain.RoleProductManager, conversationRequest{configPath: a.configPath, message: message, jsonOutput: true, mainThread: true}, strings.NewReader(""), io.Discard, a.stderr)
+		code := a.converse(a.lifetime, role, conversationRequest{agentName: agent, configPath: a.configPath, message: message, jsonOutput: true, mainThread: true}, strings.NewReader(""), io.Discard, a.stderr)
 		if code != 0 {
-			fmt.Fprintf(a.stderr, "the %s passage %s of %s, sent from the dashboard, was not answered by the Lead Product Manager; her conversation says why\n", what, ask.Address, ask.Document)
+			fmt.Fprintf(a.stderr, "the %s passage %s of %s, sent from the dashboard, was not answered by the %s; its conversation says why\n", what, ask.Address, ask.Document, role.Title())
 		}
 	}()
 	subject := what + " passage " + ask.Address + " of " + ask.Document
-	noteActThroughMachine(ctx, a.configPath, a.stderr, intervention.KindMessage, ask.Document, "sent the Lead Product Manager an "+subject)
+	noteActThroughMachine(ctx, a.configPath, a.stderr, intervention.KindMessage, ask.Document, "sent the "+role.Title()+" an "+subject)
+	if role != domain.RoleProductManager {
+		return fmt.Sprintf("asked the %s for news in its conversation; its answer is recorded there and read with `yoyo agent chat %s`, and nothing was decided", role.Title(), agent), nil
+	}
 	if ask.IsEdit() {
 		return "sent your edit to the Lead Product Manager's conversation as your own message; she writes the revision where the document is hers, or proposes it to its owner, so the usual approval decides it, and nothing was written to the document. Her answer appears in this thread, and `yoyo chat` reads it there too", nil
 	}
-	return "sent your question to the Lead Product Manager's conversation; it decides nothing. Her answer appears in this thread, and `yoyo chat` reads it there too", nil
+	// News of an open edit is asked for beside the edit, where no thread is
+	// shown, so the answer says where the thread is.
+	thread := "this thread"
+	if ask.To != "" {
+		thread = "this passage's thread, which Ask about this opens"
+	}
+	said := "sent your question to the Lead Product Manager's conversation; it decides nothing. Her answer appears in " + thread + ", and `yoyo chat` reads it there too"
+	if fallback != "" {
+		said += "; " + fallback
+	}
+	return said, nil
 }
 
 // dashboardThreads reads the thread beside a passage, and which passages of a
@@ -379,21 +397,22 @@ func (d dashboardThreads) conversations() (*runstate.ConversationStore, error) {
 	return runstate.NewConversationStore(stateRoot, resolved.Config.Product.ID)
 }
 
-// askWhom is whose conversation a question goes to: the agent that raised the
-// decision where the configuration names it and the harness holds a
+// askWhom is whose conversation a question goes to: the agent named, by its
+// name or its role's, where the configuration has it and the harness holds a
 // conversation contract for its role, and the Lead Product Manager otherwise,
-// with the reason.
-func (a *dashboardActor) askWhom(decision readmodel.OperatorDecision) (domain.AgentRole, string, string) {
+// with the reason, which says what the role asked for does with what the
+// question is about.
+func (a *dashboardActor) askWhom(asked domain.AgentRole, agent, does string) (domain.AgentRole, string, string) {
 	resolved, err := loadConfiguration(a.configPath)
-	if err == nil && decision.AskAgent != "" {
-		if name, role, err := resolveAgent(resolved.Config, decision.AskAgent); err == nil {
+	if err == nil && agent != "" {
+		if name, role, err := resolveAgent(resolved.Config, agent); err == nil {
 			if _, known := chat.AuthorityFor(role); known {
 				return role, name, ""
 			}
 		}
 	}
-	if decision.AskRole == domain.RoleProductManager {
+	if asked == domain.RoleProductManager {
 		return domain.RoleProductManager, "", ""
 	}
-	return domain.RoleProductManager, "", fmt.Sprintf("the %s that raised it cannot be reached in a conversation here, so the Lead Product Manager was asked instead", decision.AskRole.Title())
+	return domain.RoleProductManager, "", fmt.Sprintf("the %s %s cannot be reached in a conversation here, so the Lead Product Manager was asked instead", asked.Title(), does)
 }

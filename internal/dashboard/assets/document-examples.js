@@ -1,11 +1,11 @@
 // The example data the page for one document draws its areas from where they
 // are not yet made from real records
 // (docs/designs/document-tree-as-the-specification.md, section 8): the
-// outcome, delivery and verification panels beside a selected passage, and the
+// delivery and verification panels beside a selected passage, and the
 // questions and what follows in the impact panel. The thread beside a passage,
 // editing in place, what a change would affect, the graph of what a passage
-// connects to, Changes and Conflicts are made from real records, and have
-// nothing here. Every name in
+// connects to, what became of its edits, Changes and Conflicts are made from
+// real records, and have nothing here. Every name in
 // it is invented, for a made-up garden
 // allotment service, and shaped like none of this product's own documents or
 // work items. It is the only place the page's examples come from, it is kept
@@ -43,28 +43,6 @@ var documentExamples = {
       "About thirty households would be told a season sooner that their plot may be offered again."
     ]
   },
-
-  // The outcome panel: each substantive edit made to the selected passage,
-  // newest first, with the one outcome it ended with (section 4 of the
-  // design) and what that outcome names, or, for an edit with no outcome
-  // yet, who moves it next. "outcome" is one of the words document.js says
-  // in full.
-  outcomes: [
-    { at: "2026-11-24T10:15:00Z", edit: "A plot is offered again after one untended season rather than two.",
-      outcome: "open", next: "The Lead Product Manager, who is reading the replies from the two households asked." },
-    { at: "2026-11-22T14:40:00Z", edit: "A plot shared by two households counts once against the waiting list.",
-      outcome: "already-true", names: "The offer order check passed for shared plots at its run of November 21, on the running service." },
-    { at: "2026-11-18T08:30:00Z", edit: "A household is written to before its plot is offered to anyone else.",
-      outcome: "existing-work", names: "Send the yearly renewal letter (work item 12), already admitted." },
-    { at: "2026-11-15T12:00:00Z", edit: "An untended plot notice is sent after six weeks.",
-      outcome: "new-work", names: "Shorten the untended plot notice (work item 31), admitted for it." },
-    { at: "2026-11-12T09:05:00Z", edit: "The yearly fee covers a share of the cost of water.",
-      outcome: "replaced", names: "the passage naming the fee as forty pounds, in the revision of November 12." },
-    { at: "2026-11-08T17:45:00Z", edit: "A household may hold two plots while the list is short.",
-      outcome: "declined", names: "the list has never been short for more than a month." },
-    { at: "2026-11-02T11:20:00Z", edit: "“Allotment” is spelled the same way throughout.",
-      outcome: "wording-only", names: "the meaning is unchanged, so no work was made." }
-  ],
 
   // The delivery panel: the epics, open work, landed changes and checks
   // that carry out a change to the selected passage. Each epic names the

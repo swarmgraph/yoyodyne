@@ -65,10 +65,13 @@ type TreeDocument struct {
 	// the tree check finds it, each in words with who fixes it (treeProblems);
 	// empty for most.
 	Problems []TreeProblem `json:"problems,omitempty"`
+	// OpenEdits are the edits to its agreed passages with no outcome yet, as
+	// its header records them at the reading's commit; empty for most.
+	OpenEdits []OpenPassageEdit `json:"open_edits,omitempty"`
 	// UnsettledBelow is how much is unsettled at this document and below it in
 	// the tree, as the page for one document shows on each branch
 	// (countUnsettledBelow): a document due a review or an update counts one,
-	// and so does each of its problems.
+	// and so does each of its problems and each of its open edits.
 	UnsettledBelow int `json:"unsettled_below"`
 	// Stage is where the document stands on its way to the target branch, in
 	// words (stageTree).
@@ -140,6 +143,7 @@ func readTree(ctx context.Context, git doccoverage.Git, documents []doccoverage.
 			Parent: document.Parent, Built: document.Built, Covers: document.Covers, Unread: true}
 		content, err := documentAt(ctx, git, head, copyFolder, document.Path)
 		if err == nil {
+			line.OpenEdits = openEditsIn(content)
 			var body string
 			if body, err = artifact.DocumentBody(content); err == nil {
 				line.Bytes = len(strings.TrimSpace(body))
@@ -267,8 +271,10 @@ type DocumentPage struct {
 	// an agreed passage, OpenEdits the edits with no outcome yet, and Settled
 	// the outcomes recorded later for edits that were open, each as the header
 	// records it and left out where it records none (artifact's outcomes.go).
+	// What became of every edit to one passage is read from the document's
+	// history apart from this (documentoutcomes.go).
 	Outcomes  []artifact.PassageOutcome `json:"outcomes,omitempty"`
-	OpenEdits []artifact.OpenEdit       `json:"open_edits,omitempty"`
+	OpenEdits []OpenPassageEdit         `json:"open_edits,omitempty"`
 	Settled   []artifact.SettledEdit    `json:"settled,omitempty"`
 	// Conflicts are the recorded contradictions this document is on either side
 	// of, each with both passages and what is not known (documentconflicts.go).
@@ -371,7 +377,7 @@ func ReadDocumentPage(ctx context.Context, reading DesignDocuments, id string, r
 		page.Passages = artifact.WithIdentities(page.Passages, recorded.Passages, recorded.RevisionNumber())
 		page.Revision = recorded.RevisionNumber()
 		changed, _ := recorded.ChangedRevision()
-		page.Outcomes, page.OpenEdits, page.Settled = changed.Outcomes, recorded.OpenEdits, recorded.Settled
+		page.Outcomes, page.OpenEdits, page.Settled = changed.Outcomes, openPassageEdits(recorded.OpenEdits), recorded.Settled
 	}
 	page.Conflicts = documentConflicts(ctx, reading, line, artifact.ReadPassages(artifact.Kind(line.Kind), page.Text), read)
 	return page, nil

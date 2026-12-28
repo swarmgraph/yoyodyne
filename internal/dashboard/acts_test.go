@@ -42,6 +42,9 @@ type recordingActor struct {
 	waiting []readmodel.OperatorDecision
 	decided []string
 	asked   []string
+	// sentTo is the role each ask about a passage named, empty for the Lead
+	// Product Manager.
+	sentTo []domain.AgentRole
 }
 
 func (a *recordingActor) Find(_ context.Context, kind readmodel.DecisionKind, agent, conversation, id string) (readmodel.OperatorDecision, error) {
@@ -75,6 +78,7 @@ func (a *recordingActor) AskAboutPassage(_ context.Context, ask readmodel.Passag
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.asked = append(a.asked, readmodel.PassageMessage(ask))
+	a.sentTo = append(a.sentTo, ask.To)
 	return "sent to the Lead Product Manager about " + ask.Document + "#" + ask.Address, nil
 }
 
