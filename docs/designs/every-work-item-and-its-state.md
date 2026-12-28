@@ -10,22 +10,22 @@ covers:
     - internal/readmodel/factorystall.go
     - internal/dashboard/assets/dashboard.js
     - internal/dashboard/assets/shell.html
-checked_at: 9c9dce5406a50f087bb6d28c195747980ebb8485
+checked_at: 8d2ddd7c92ed8d558c85dff7382bcbaccb76026f
 built: proposed
 parent: dashboard-design
 status: active
-revision: 1
+revision: 2
 changed:
     action: amended
     by: architect
-    at: 2026-12-28T04:10:43.305634Z
-    reason: 'The operator answered on the prototype on December 27, 2026: it is the basis for the design, and the state diagram must be updated when the states or how items move change. Puts the allowed moves in the same list as the states, checks the picture against them both ways, and says how an unlisted move is noticed. Corrects the moves and the order of the state tests from the code, adds the detail for a change GitHub''s checks have answered and nothing has taken up, gives an item whose record cannot be read a row on first load, makes priority the first order, and puts the view first among the build pieces.'
+    at: 2026-12-28T22:34:45.488521Z
+    reason: 'yoyodyne-8a8zs.1: on December 28, 2026 the operator decided that the five small bars under each item''s state in the prototype stay and are labelled. This design did not mention them. Adds what the bars show, the words beside them, and what a stopped, held, closed or unreadable item shows. A row now gives its state by name with no number, as the Lead Product Manager decided, because Approved is state 5 and step 4 and both numbers on one row would contradict each other.'
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-28T04:10:43.305634Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7460, for document-7460.1 under the automatic approval policy
+    at: 2026-12-28T22:34:45.488521Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7600, for document-7600.1 under the automatic approval policy
 ---
 Part of: overview > dashboard > dashboard-design
 
@@ -54,26 +54,65 @@ Waiting on you (1)
 Work items                                                  What the states mean
 No developer is working right now. 2 pieces are at GitHub's checks and 1 is landing.
 [Filter]  [Search        ]  Order: priority
-Showing 10 of 4,107. The filter hides 4,097 in states 1, 2, 6 and closed.  Show all
+Showing 10 of 4,107. The filter hides 4,097: held back, ready, merged and closed.  Show all
 
-P1  Owner document page: talk with a role          3 Being worked on
-    yoyodyne-vccte                                 in GitHub's checks, since 17:12 PST (32 minutes)
+P1  Owner document page: talk with a role          Being worked on
+    yoyodyne-vccte                                 [=][=][=][ ][ ]  Step 3 of 5
+                                                   in GitHub's checks, since 17:12 PST (32 minutes)
                                                    GitHub moves it next
-P1  The document header keeps the outcomes         5 Approved
-    yoyodyne-qf41w                                 landing, since 17:41 PST (3 minutes)
+P1  The document header keeps the outcomes         Approved
+    yoyodyne-qf41w                                 [=][=][=][=][ ]  Step 4 of 5
+                                                   landing, since 17:41 PST (3 minutes)
                                                    the harness moves it next
 ```
 
 The rows and counts in the sketch are examples. On a phone each item is the same lines in one column.
 
 - **Every work item appears once,** in exactly one state. The rule that no list shows more than 10 rows on load does not apply to this view. It shows 100 rows at a time, with a button for the next 100.
-- **Each row gives** the priority, the title with the identifier after it in smaller type, the main state by number and name, the detail within that state, when it entered that state and how long ago, and who moves it next or which item it comes after, by title. An item the Lead Product Manager placed first says so. Choosing a row opens the item's card.
+- **Each row gives** the priority, the title with the identifier after it in smaller type, the main state by name, five small bars with words saying which step the item has reached, the detail within that state, when it entered that state and how long ago, and who moves it next or which item it comes after, by title. An item the Lead Product Manager placed first says so. Choosing a row opens the item's card.
+- **No row carries a state's number.** The numbers of the main states appear only in the filter and in the state diagram. The Lead Product Manager decided this on December 28, 2026, because Approved is state 5 and step 4, and both numbers on one row would contradict each other.
 - **The Filter button opens a menu** with a checkbox and a count for each main state, each detail within a state, and each priority. On first load, states 1, 2 and 6 are hidden, as the operator asked, and so is Closed with no merge recorded, since such work is over. The browser keeps the reader's choice; one button returns to the first setting.
 - **One detail of state 1 is shown on first load: cannot be read.** This is an exception to the operator's words, which hide state 1. Such an item might be in any state, being worked on included, and the harness does not know which. Hidden, it would be one of hundreds in a count, and a fault in the records would look like an item nobody is ready for. It has its own row, with the reason it could not be read.
-- **A line above the rows always says how many items are hidden** and in which states. A search looks at title and identifier over every item. Where it matches only hidden items it says so and offers to show them.
+- **A line above the rows always says how many items are hidden** and in which states, by name. A search looks at title and identifier over every item. Where it matches only hidden items it says so and offers to show them.
 - **Four orders:** priority, which is the first setting; longest in its state first; the order the scheduler pulls work, from the same function the scheduler calls; and most recently changed. Within one priority, the first setting keeps the backlog's own order.
 - **What needs the operator stays above the view,** in Waiting on you, whatever the filter hides.
 - **It works at phone size and in both colour schemes,** and every difference is in words, never in colour alone.
+
+### The five bars
+
+The prototype has five small bars under each item's state, and nothing on the page said what they mean. Asked on December 28, 2026 whether the page should leave them out, the operator answered: "Keep and label them". The Lead Product Manager recorded what that means for the page on the item that builds it (yoyodyne-8a8zs.1), and this section takes it in.
+
+The bars are filled up to and including the step the item has reached:
+
+| Step | Name | An item is there when |
+|---|---|---|
+| 1 | held back | it is in state 1 |
+| 2 | ready | it is in state 2 |
+| 3 | being worked on | it is in state 3 |
+| 4 | approved | it is in state 5 |
+| 5 | merged | it is in state 6 |
+
+Stopped is not a step, because a run can stop at more than one of them. The words beside or under the bars say which step it is:
+
+| The item | Its bars | Its words |
+|---|---|---|
+| at one of the five steps | filled to that step | Step 3 of 5 |
+| stopped (state 4) | filled to the step it had reached | Stopped at step 3 of 5 |
+| held back after a run that stopped, such as one parked or split with that run's work kept | filled to the step that run had reached | Held at step 3 of 5 |
+| stopped, with no record of the step it had reached | none | Stopped, step not known |
+| its record cannot be read | none | Step not known |
+| closed with no merge recorded | none | none |
+
+- **The step a stopped run had reached** is 4 where its change stood approved when it stopped, and 3 otherwise. An item the tracker marks in progress that no run carries, and that has no run on record, has no known step.
+- **An item whose change landed without finishing it,** and which is held for the rest, is at step 1. The work that is left has not started.
+- **The page never guesses a step.** Where no record gives one, it says so and draws no bars.
+- **The words are ordinary text** that a screen reader reads. The bars are decoration and are hidden from it, because they say nothing the words do not.
+- **A step is not a share of the work done.** What the states mean names the five steps, with one sentence for each, and says this. The first build piece opens that link on the list of states, details and steps in words; the second adds the diagram and the moves.
+- **The read model gives the step** with the state, in the same reading, so the page's script works out neither.
+
+The last recorded decision left open what a held item shows when an earlier run of it had got further. Keeping the step that run reached is the architect's choice, on the Lead Product Manager's advice: one filled bar would hide that there is kept work.
+
+Tests cover the bars and the words for an item at each of the five steps, for each of the other rows of the second table, and for a run stopped while its change stood approved. One test shows that no row carries a state's number.
 
 ## The states
 
