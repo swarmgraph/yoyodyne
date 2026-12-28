@@ -7,22 +7,22 @@ supports:
 covers:
     - internal/doctree
     - internal/artifact
-checked_at: 50a9079ec9baa29bc8e15b316bf456f963b3d1c5
-built: partly built
+checked_at: 9c9dce5406a50f087bb6d28c195747980ebb8485
+built: built
 parent: documents
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
-    at: 2026-12-28T00:07:35.365024Z
-    reason: 'yoyodyne-r4mva: its design, missing-child-links-reach-their-owner, landed on main at 50a9079e and names this design as its parent, so decision 4 gains the line linking down to it. No decision changes. Read from main at 50a9079e.'
+    at: 2026-12-28T03:59:23.236234Z
+    reason: 'The Build pieces section said pieces 2 and 3 were not built. Read at main c2ec8c23: both are, landed December 11, 2026 as yoyodyne-p4zy and yoyodyne-xka9. The section now names where each is in the code, says that the design''s account of the code dates from before they landed, and the header says built. No decision changes.'
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-28T00:07:35.365024Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7417, for document-7417.1 under the automatic approval policy
+    at: 2026-12-28T03:59:23.236234Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7456, for document-7456.1 under the automatic approval policy
 ---
 # A document tree for every project
 
@@ -118,13 +118,17 @@ The check calls no model and keeps no record, so a restart changes nothing: the 
 
 ## Build pieces
 
-In this order, because piece 3's starting overview needs piece 2's approval rule, or the architect's first real overview would land without the owner seeing it. Piece 1 can go at any time.
+All three pieces are built, read at main c2ec8c23 on December 27, 2026. Where the opening of this design and the section on what it rests on say what is missing or what the code holds today, they describe the code as it was on December 8, 2026, before any piece landed.
 
-Piece 1 landed on December 11, 2026 (yoyodyne-oxa3, merged at commit d94c118b). Pieces 2 and 3 are not built at commit 488e04f4.
+- **Piece 1** landed on December 11, 2026 (yoyodyne-oxa3).
+- **Piece 2** landed on December 11, 2026 (yoyodyne-p4zy). The approval rule and the refusal of a creation with no parent are in `internal/artifact/overview.go`, and `internal/artifact/publication.go` applies the first.
+- **Piece 3** landed on December 11, 2026 (yoyodyne-xka9). The starting overview is written by `internal/cli/startingoverview.go`, the document check is named in `internal/config/scaffold.go`, the two reports are in `internal/doctor/doctor.go`, and both shipped instructions carry their text.
 
-1. **The tree check in `yoyo artifact check` (about 450 lines with tests).** `internal/cli/artifact_check.go` runs `checkDocumentTree` and reports each finding with its owner. `internal/doctree` leaves the rule that a parent links to each child out of `Failing` everywhere, and gives `yoyo artifact check` a way to leave out the rule that no file is covered by two part descriptions as well, while this repository's test keeps failing on that one. A test shows a new project with only an overview passing, a design with no parent failing once the overview is the only other document, and a project with unplaced documents failing only on the history rule.
-2. **The overview's approval and the parent required at creation (about 350 lines with tests).** In `internal/artifact`: a write to an overview still recorded as setup's waits for the owner's approval; a creation naming no parent is refused where an overview exists, invariants and the overview left out.
-3. **Setup, the doctor report and the shipped instructions (about 450 lines with tests).** `internal/cli/init.go` writes the starting overview where it writes the folder indexes, and the scaffold names `yoyo artifact check` in `document_checks` when the project names none; `internal/doctor` reports a missing overview and a `document_checks` list without the command; the architect's and the Lead Product Manager's shipped instructions gain the text in decision 1. A test runs setup in an empty repository in a language other than Go and then `yoyo artifact check`, which passes.
+They were built in this order, because piece 3's starting overview needed piece 2's approval rule, or the architect's first real overview would have landed without the owner seeing it. What each one was to do:
+
+1. **The tree check in `yoyo artifact check`.** `internal/cli/artifact_check.go` runs `checkDocumentTree` and reports each finding with its owner. `internal/doctree` leaves the rule that a parent links to each child out of `Failing` everywhere, and gives `yoyo artifact check` a way to leave out the rule that no file is covered by two part descriptions as well, while this repository's test keeps failing on that one. A test shows a new project with only an overview passing, a design with no parent failing once the overview is the only other document, and a project with unplaced documents failing only on the history rule.
+2. **The overview's approval and the parent required at creation.** In `internal/artifact`: a write to an overview still recorded as setup's waits for the owner's approval; a creation naming no parent is refused where an overview exists, invariants and the overview left out.
+3. **Setup, the doctor report and the shipped instructions.** Setup writes the starting overview where it writes the folder indexes, and the scaffold names `yoyo artifact check` in `document_checks` when the project names none; `internal/doctor` reports a missing overview and a `document_checks` list without the command; the architect's and the Lead Product Manager's shipped instructions gain the text in decision 1. A test runs setup in an empty repository in a language other than Go and then `yoyo artifact check`, which passes (`internal/cli/startingoverview_test.go`).
 
 ## What a reviewer can check
 
