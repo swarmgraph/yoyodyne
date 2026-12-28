@@ -34,6 +34,7 @@ func TestEveryPageFindsWhatItNamesUnderTheAddressItWasServedFrom(t *testing.T) {
 	}{
 		{"/", "dashboard.js", "0"}, {"/backlog", "backlog.js", "0"}, {"/delivery", "delivery.js", "0"},
 		{"/documents", "documents.js", "0"}, {"/documents/merge-queue", "document.js", "1"},
+		{"/work-items", "work-items.js", "0"},
 	}
 	for _, prefix := range []string{"", "/factories/shop"} {
 		handler := w.handler

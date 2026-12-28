@@ -430,6 +430,9 @@ type MergeQueueStanding struct {
 	// they are worked, and after them the few that most recently left it,
 	// newest first, each with how it left.
 	Entries []QueueEntryStanding `json:"entries"`
+	// landedRuns is every run whose change the queue records as landed, with
+	// when, whether or not its entry is still among those above.
+	landedRuns map[string]time.Time
 	// Open counts the entries the queue has not finished with, which are
 	// waiting to land, and Finished every entry that left it, shown or not.
 	Open     int `json:"open"`
@@ -522,6 +525,12 @@ func readMergeQueue(queues MergeQueues, key runstate.MergeQueueKey, now time.Tim
 	for _, entry := range runstate.MergeQueueWorkOrder(entries) {
 		read, problem := readQueueEntry(queues, key, entry)
 		all = append(all, read)
+		if read.State == QueueEntryLanded {
+			if standing.landedRuns == nil {
+				standing.landedRuns = map[string]time.Time{}
+			}
+			standing.landedRuns[read.RunID] = read.left
+		}
 		read.Label, read.ModeLabel = read.State.Label(), modeWords(read.Mode)
 		if problem != "" {
 			problems = append(problems, problem)

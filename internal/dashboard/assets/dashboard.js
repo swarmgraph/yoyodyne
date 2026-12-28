@@ -3097,6 +3097,28 @@ var standingWarningAgeSeconds = 5 * 60;
     });
   }
 
+  // openAddressed opens the card the page's address names as #item=<id>, which
+  // is how a row on the work items page opens it. The name is taken out of the
+  // address once it is open, so reading the page again does not open it again.
+  function openAddressed() {
+    var named = /^#item=(.+)$/.exec((window.location && window.location.hash) || "");
+    if (!named || page.getAttribute("data-state") !== "ready") {
+      return;
+    }
+    window.history.replaceState(null, "", window.location.pathname);
+    var id;
+    try {
+      id = decodeURIComponent(named[1]);
+    } catch (error) {
+      return;
+    }
+    showCard(id);
+  }
+
+  if (window.addEventListener) {
+    window.addEventListener("hashchange", openAddressed);
+  }
+
   function closeCard() {
     openCard = null;
     openEntry = null;
@@ -4282,6 +4304,7 @@ var standingWarningAgeSeconds = 5 * 60;
       return;
     }
     show("ready");
+    openAddressed();
     renderHeader();
     renderYours();
     renderEpics();

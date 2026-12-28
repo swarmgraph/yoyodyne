@@ -1,0 +1,78 @@
+package main
+
+import (
+	"fmt"
+	"time"
+
+	"github.com/mason-bryant/yoyodyne/internal/readmodel"
+)
+
+// everyWorkItem is an invented list of work items for the work items page: one
+// in every detail of every state, and enough more that the ready ones run past
+// the hundred rows the page draws at once. The states and their words are the
+// read model's own; only the items are invented.
+func everyWorkItem(observed time.Time) *readmodel.WorkItemList {
+	steps := map[readmodel.WorkItemStateKey]int{readmodel.WorkItemHeldBack: 1, readmodel.WorkItemReady: 2, readmodel.WorkItemWorkedOn: 3,
+		readmodel.WorkItemStopped: 3, readmodel.WorkItemApproved: 4, readmodel.WorkItemMerged: 5}
+	list := &readmodel.WorkItemList{ObservedAt: observed, States: readmodel.WorkItemStates(), Steps: readmodel.WorkItemSteps(), StepsSay: readmodel.WorkItemStepsSay}
+	filed := observed.Add(-72 * time.Hour)
+	priorities := map[int]int{}
+	for at := range list.States {
+		state := &list.States[at]
+		for within := range state.Details {
+			detail := &state.Details[within]
+			count := 1
+			switch detail.Key {
+			case readmodel.DetailNoSlot:
+				count = 120
+			case readmodel.DetailMerged:
+				count = 40
+			}
+			for copied := range count {
+				number := len(list.Items) + 1
+				since := observed.Add(-time.Duration(number) * time.Hour)
+				row := readmodel.WorkItemRow{ID: fmt.Sprintf("example-%d", number), Title: fmt.Sprintf("Example item %d, %s", number, detail.Name),
+					Priority: number % 4, State: state.Key, Detail: detail.Key, Filed: &filed, Since: &since, Mover: "The harness",
+					Step: steps[state.Key], StepSays: fmt.Sprintf("Step %d of 5", steps[state.Key])}
+				switch {
+				case detail.Key == readmodel.DetailUnreadable:
+					row.Step, row.StepSays, row.Since, row.Says = 0, "Step not known", nil, "the record of its latest run is not JSON"
+				case detail.Key == readmodel.DetailCovered:
+					row.Step, row.StepSays = 3, "Held at step 3 of 5"
+				case detail.Key == readmodel.DetailComesAfter:
+					row.After = &readmodel.WorkItemAfter{Says: "Comes after", ID: "example-1", Title: "Example item 1, Parked"}
+				case detail.Key == readmodel.DetailDecided:
+					row.Step, row.StepSays = 4, "Stopped at step 4 of 5"
+				case detail.Key == readmodel.DetailNeedsDecision:
+					row.Step, row.StepSays = 0, "Stopped, step not known"
+				case state.Key == readmodel.WorkItemStopped:
+					row.StepSays = "Stopped at step 3 of 5"
+				case detail.Key == readmodel.DetailNoSlot && copied == 0:
+					row.Title = "Let a reader save a search with <b>filters</b>"
+				case state.Key == readmodel.WorkItemNotMerged:
+					row.Step, row.StepSays, row.Mover = 0, "", "Nobody"
+				}
+				list.Items = append(list.Items, row)
+				detail.Count++
+				state.Count++
+				priorities[row.Priority]++
+			}
+		}
+	}
+	list.Total, list.WithFinished = len(list.Items), true
+	// The backlog's order: by priority, then as they were filed.
+	for priority := range 4 {
+		list.Priorities = append(list.Priorities, readmodel.WorkItemPriorityCount{Priority: priority, Count: priorities[priority]})
+	}
+	ordered := make([]readmodel.WorkItemRow, 0, len(list.Items))
+	for priority := range 4 {
+		for _, row := range list.Items {
+			if row.Priority == priority {
+				row.Order = len(ordered)
+				ordered = append(ordered, row)
+			}
+		}
+	}
+	list.Items = ordered
+	return list
+}

@@ -161,6 +161,12 @@ var Classes = []Class{
 		Unexercised: "the Slack avatars and the app icon. What can be wrong with one is how it looks, which no deterministic check reads.",
 	},
 	{
+		ID:         "drawing",
+		Extensions: []string{".svg"},
+		Checks:     []string{"make test"},
+		Exercised:  "the state diagram beside the work item view prototype, whose tests in prototypes/work-item-view read it as XML and hold it to naming nothing outside its folder. How it looks is seen in a browser.",
+	},
+	{
 		ID:          "licence",
 		Names:       []string{"LICENSE"},
 		Unexercised: "the licence text. It is changed by a person deciding to change it, and there is nothing about it a check could hold.",

@@ -1497,6 +1497,9 @@ type Standing struct {
 	// dashboard's cards and groupings show these and assemble no name of their
 	// own. It is absent where no tracker was wired.
 	WorkItemNames map[string]string `json:"work_item_names,omitempty"`
+	// WorkItems is every work item in its one state (workitemplaces.go), served
+	// at an address of its own rather than with these lines.
+	WorkItems *WorkItemList `json:"-"`
 }
 
 // maxUndecidedReportAge is how long the oldest report nobody has decided about
@@ -2195,6 +2198,8 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	for index := range standing.ProgramManagers {
 		standing.ProgramManagers[index] = citeProgramManager(standing.ProgramManagers[index], standing.Titles)
 	}
+	Step(ctx, "working out the state each work item is in")
+	standing.WorkItems = readWorkItemList(ctx, sources, &standing, waits.places, scope, listed, listedErr)
 	standing.TrackerListing = shared.listingAge()
 	standing.TrackerReach = reach
 	return standing
@@ -2798,7 +2803,7 @@ func readNotStartable(ctx context.Context, sources Sources, held switches, runni
 	}
 	queue, coverage, holds, gateProblem, err := readQueue(ctx, sources)
 	if err != nil {
-		return nil, heldWork{}, backlog.Queue{}, Stall{}, fmt.Sprintf("the admitted work could not be read: %v", err)
+		return nil, heldWork{places: &queuePlaces{err: err}}, backlog.Queue{}, Stall{}, fmt.Sprintf("the admitted work could not be read: %v", err)
 	}
 	// An item a run is already carrying is on the running line. Naming it here as
 	// well would report the machine working as work that will not start.
@@ -2812,6 +2817,7 @@ func readNotStartable(ctx context.Context, sources Sources, held switches, runni
 	// mean something.
 	stopped := whyNothingStarts(sources, held, len(running), now)
 	refusal := stopped.Refusal()
+	places := queuePlacesOf(queue, coverage, holds, held, stopped)
 	// What the stall could not read is said whatever the queue holds. It is a
 	// gap in this reading rather than a fact about the work, so a queue with
 	// nothing in it must not swallow it below. What could not be read about the
@@ -2920,6 +2926,7 @@ func readNotStartable(ctx context.Context, sources Sources, held switches, runni
 		slotWait.said()
 	}
 	waits.groups = groups.list()
+	waits.places = places
 	waits.slotWait = slotWait
 	alsoHeld, alsoProblem := readAlsoHeld(ctx, sources, holds, refused, inFlight)
 	waits.alsoHeld = alsoHeld
@@ -3000,6 +3007,8 @@ type heldWork struct {
 	// alsoHeld is the held items the refusals do not list as held
 	// (Standing.AlsoHeld).
 	alsoHeld []Refused
+	// places is what placing each item in its state needs of this reading.
+	places *queuePlaces
 }
 
 // countCarryOuts counts one held item's decisions a gate refused and ones no
@@ -3243,7 +3252,7 @@ func readQueue(ctx context.Context, sources Sources) (backlog.Queue, backlog.Cov
 		pullable = append(pullable, item.ID)
 	}
 	if heldErr != nil {
-		return backlog.Queue{}, nil, backlog.Holds{}, "", fmt.Errorf("read what the harness is holding back after stopped runs: %w", heldErr)
+		return backlog.Queue{}, nil, backlog.Holds{}, "", holdsUnread{fmt.Errorf("read what the harness is holding back after stopped runs: %w", heldErr)}
 	}
 	var discharged map[string][]string
 	unread := ""

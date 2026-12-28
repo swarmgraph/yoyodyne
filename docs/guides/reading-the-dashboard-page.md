@@ -134,7 +134,7 @@ ended.`
    waits on him unreadable it says so rather than nothing. The page's header
    carries the one link to it, `Waiting on you: N`, with the same count, or
    `Waiting on you: could not be read` where the section says so, beside
-   the links to the backlog, delivery, and Design Documents pages.
+   the links to the work items, backlog, delivery, and Design Documents pages.
 2. **Summary** — the owner summary for today or the last seven days, in the
    read model's words, without its decisions answer, because the first section
    is that answer; `yoyo status` still prints all of its answers.
