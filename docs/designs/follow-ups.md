@@ -7,22 +7,22 @@ supports:
 covers:
     - internal/followup
     - internal/orchestrator/followups.go
-checked_at: a3d18522a7f50f9e3e8e1c5697e854411802f47e
+checked_at: 1fd6269a9af0132cf0d0234f97378783ef7a9a8e
 built: partly built
 parent: stopped-runs
 status: active
-revision: 14
+revision: 15
 changed:
     action: amended
     by: architect
-    at: 2026-12-27T22:24:32.954126Z
-    reason: 'yoyodyne-kdknb: the design on work finished in a role''s own conversation names this design as its parent, and this design did not link to it. This adds one line to the section; every other line is unchanged. Checked against main a3d18522.'
+    at: 2026-12-28T00:49:14.187112Z
+    reason: 'yoyodyne-r4mva: carries the approved change adding the child-linked check to the closed list, as decision 2 of the design on missing child links says. The rest of the section is unchanged. Checked against main ecb76cf1, where the code for it (yoyodyne-ea4pg) has not landed yet.'
 approved:
     policy: approvals.designs
-    revision: 14
+    revision: 15
     by: harness
-    at: 2026-12-27T22:24:32.954126Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7389, for document-7389.1 under the automatic approval policy
+    at: 2026-12-28T00:49:14.187112Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7424, for document-7424.1 under the automatic approval policy
 ---
 # Follow-ups: every wait has an owner, a check the harness runs, and two deadlines
 
@@ -98,6 +98,7 @@ A check is chosen from a closed list kept in the harness's own code, as every ca
 - An exchange between roles is closed.
 - A proposed change is decided.
 - A document has landed on the target branch.
+- A parent document links down to a child, on the target branch at its current commit. This check, `child-linked`, takes the two document ids, and also passes when the child names another parent or was retired, since then no link is owed. [The design on missing child links](missing-child-links-reach-their-owner.md) added it, and its build piece 1 builds it.
 - A file exists at a path in the repository, at the target branch's current commit.
 - A hold has been released.
 - A provider can be used again, by its reset passing or a successful check of the provider. Where an exhausted endpoint has no reset, this check runs as the paced probe of yoyodyne-ifd.435.21, at the pacing the check runner sets for it; the scheduler keeps no probe schedule of its own.
