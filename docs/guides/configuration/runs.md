@@ -9,22 +9,22 @@ covers:
     - internal/developerslot
     - internal/execution
     - internal/backend
-checked_at: 8ca3f8f7ec6362aab37f7ba14c83404c9185fe1c
+checked_at: 9ffc0d6d6f91ce9aea34c089a1b8bc5405e73f25
 built: built
 parent: configuration
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
-    at: 2026-12-15T15:32:43.0495Z
-    reason: 'yoyodyne-lssw.3: the old recoverable and terminal failures design is being retired into the merged stopped runs design; this repoints the guide''s one link to it at the same rule''s section there. No other wording changes.'
+    at: 2026-12-28T03:46:23.439832Z
+    reason: 'Report report-26d7e7f2ba1eeed210983596328f99a1: the guide called the dashboard''s count of tests that failed and then passed, and the same rule for checks on GitHub, later work. Read at main c2ec8c23: the count is built (internal/readmodel/rerunpassedtests.go), and the single rerun on GitHub is built at the merge step (internal/orchestrator/forgererun.go), but not for a check that fails there before review. The guide now says each. No other wording changes.'
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-15T15:32:43.0495Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6092, for document-6092.1 under the automatic approval policy
+    at: 2026-12-28T03:46:23.439832Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7455, for document-7455.1 under the automatic approval policy
 ---
 # Configuring the checks a change has to pass
 
@@ -1050,10 +1050,24 @@ one that does not read it runs whole again. This repository's `make test`,
   the checks before review already ran whole, so a test that passed only when
   run once more runs again before the change lands.
 
-The dashboard's count of tests that failed and then passed, and the same rule
-for checks on CI, are later work (see [the design for failures in tests a change
-does not
-touch](../../designs/waiting-out-failures.md#2-a-check-that-fails-only-in-tests-the-change-does-not-touch)).
+**Tests that keep doing it.** The harness counts, from the runs' own records,
+how often each test failed and then passed when run once more on this machine.
+A test that does so three times within seven days is shown on the dashboard as
+needing the development manager's attention, until seven days pass without it
+happening again. [The blocked list and the factory's problems](../blocked-list-and-problems.md)
+says how the entry reads.
+
+**When the check that failed ran on GitHub.** At the merge step, where GitHub
+holds the merge for its required checks and they fail only in tests the change
+does not touch, the harness asks GitHub once to run the failing jobs again on
+the same commit, and leaves the merge waiting. It reads the tests from the
+failing job's log, and only in the form `go test` prints them, so
+`failing_tests` plays no part there and a check that prints anything else is
+an ordinary failure. A check that fails on GitHub before review is not yet run
+again this way. [The design for failures in tests a change does not
+touch](../../designs/waiting-out-failures.md#2-a-check-that-fails-only-in-tests-the-change-does-not-touch)
+holds the whole rule and what is still to be built.
+
 A reading by itself only describes a failure: a check no reading names, or one
 whose failing tests could not be named, fails or passes exactly as before.
 
