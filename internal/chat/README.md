@@ -405,7 +405,8 @@ not be paired with its concern instead.
 ### How are a work item's full text and its runs shown to a role?
 `readActionTarget` and `renderWorkItemEvidence` (`tracker.go`);
 `inherited.go` adds the block the item is under through a waiting parent, and
-`itemruns.go` the runs made for the item.
+`itemruns.go` the runs made for the item, and `roundholds.go` the reading of
+what holds each item, made once for a round of tracker actions.
 
 ### How does a survey of a long queue reach every item?
 `survey.go`: `Session.survey` lists the open queue from `"offset"` a page at a

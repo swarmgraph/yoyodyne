@@ -666,6 +666,14 @@ func (h heldFromRunRecords) HeldForAPerson(ctx context.Context) (backlog.Holds, 
 	return readmodel.HeldForAPerson(ctx, h.store, h.store.Triage(), h.remains, nil)
 }
 
+func (h heldFromRunRecords) ItemHeldForAPerson(ctx context.Context, workItemID string) (backlog.Holds, error) {
+	return readmodel.ItemHeldForAPerson(ctx, h.store, h.store.Triage(), h.remains, nil, workItemID)
+}
+
+func (f fakeHeldWork) ItemHeldForAPerson(ctx context.Context, _ string) (backlog.Holds, error) {
+	return f.HeldForAPerson(ctx)
+}
+
 func (f fakeHeldWork) HeldForAPerson(context.Context) (backlog.Holds, error) {
 	if f.err != nil {
 		return backlog.Holds{}, f.err
