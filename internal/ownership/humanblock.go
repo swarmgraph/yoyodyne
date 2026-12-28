@@ -104,7 +104,7 @@ func (r OperatorReason) Says() string {
 	case OperatorDivergedHistory:
 		return "saying which history is right on a target branch that diverged from the forge, which needs rights on the protected branch no role holds"
 	}
-	return "a reason that is not on the closed list"
+	return "no reason only a person can act on"
 }
 
 // ResolveBlockedOnAHuman is who moves one "Blocked on a human" entry: the

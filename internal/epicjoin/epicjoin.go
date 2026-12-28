@@ -327,27 +327,10 @@ func (j Joiner) owed(ctx context.Context) ([]owed, map[string]beads.WorkItem, er
 				continue
 			}
 			piece, asked := entry.Asked(item.ID)
-			if comment, correcting := entry.CorrectingComment(item.ID); !asked && correcting {
-				// So is a correction a review comment owes.
-				if len(view.Holders(item.ID)) == 0 {
-					found = append(found, owed{epic, epicprogress.Piece{WorkItemID: item.ID, From: epicprogress.FromComment(comment.ID), Digest: epicprogress.TextDigest(item)}, item, false, judgeIt, &comment})
+			if !asked {
+				if piece, comment, may := j.mayJoin(view, epic, entry, since, item); may {
+					found = append(found, owed{epic, piece, item, false, judgeIt, comment})
 				}
-				continue
-			} else if check, correcting := entry.Correcting(item.ID); !asked && correcting {
-				// A correction is read from the progress alone, whatever its notes say.
-				if len(view.Holders(item.ID)) == 0 {
-					found = append(found, owed{epic, epicprogress.Piece{WorkItemID: item.ID, From: epicprogress.FromCheck(check.ID), Digest: epicprogress.TextDigest(item)}, item, false, judgeIt, nil})
-				}
-				continue
-			} else if !asked {
-				from, split := j.SplitFrom(item.Notes)
-				entered, member := since[from]
-				// The split is of a member only where it was one at the time. The
-				// tracker keeps whole seconds.
-				if len(view.Holders(item.ID)) > 0 || !split || !member || item.CreatedAt.IsZero() || item.CreatedAt.Before(entered.Truncate(time.Second)) || item.ID == epic.WorkItemID {
-					continue
-				}
-				found = append(found, owed{epic, epicprogress.Piece{WorkItemID: item.ID, From: from, Digest: epicprogress.TextDigest(item)}, item, false, judgeIt, nil})
 				continue
 			}
 			if !joinedHere(view, epic, item.ID) {
@@ -369,6 +352,53 @@ func (j Joiner) owed(ctx context.Context) ([]owed, map[string]beads.WorkItem, er
 		}
 	}
 	return found, items, nil
+}
+
+// mayJoin is the piece an item nothing was asked about yet would be judged as, and
+// the review comment whose owed correction names it, where one does. It answers
+// no for an item no act of the rule made, or that an open epic holds.
+func (j Joiner) mayJoin(view epicprogress.View, epic epicscope.Epic, entry epicprogress.Entry, since map[string]time.Time, item beads.WorkItem) (epicprogress.Piece, *epicprogress.Comment, bool) {
+	if len(view.Holders(item.ID)) > 0 {
+		return epicprogress.Piece{}, nil, false
+	}
+	piece := epicprogress.Piece{WorkItemID: item.ID, Digest: epicprogress.TextDigest(item)}
+	// A correction, a review comment's or a check's, is read from the progress
+	// alone, whatever its notes say.
+	if comment, correcting := entry.CorrectingComment(item.ID); correcting {
+		piece.From = epicprogress.FromComment(comment.ID)
+		return piece, &comment, true
+	}
+	if check, correcting := entry.Correcting(item.ID); correcting {
+		piece.From = epicprogress.FromCheck(check.ID)
+		return piece, nil, true
+	}
+	from, split := j.SplitFrom(item.Notes)
+	entered, member := since[from]
+	// The split is of a member only where it was one at the time. The tracker
+	// keeps whole seconds.
+	if !split || !member || item.CreatedAt.IsZero() || item.CreatedAt.Before(entered.Truncate(time.Second)) || item.ID == epic.WorkItemID {
+		return epicprogress.Piece{}, nil, false
+	}
+	piece.From = from
+	return piece, nil, true
+}
+
+// undecided is each open item in no open epic whose judgment, which may let it
+// join this one, is owed or not yet answered.
+func (j Joiner) undecided(view epicprogress.View, epic epicscope.Epic, entry epicprogress.Entry, items []beads.WorkItem) map[string]bool {
+	since := memberSince(epic, entry, view.Items(epic))
+	waiting := map[string]bool{}
+	for _, item := range items {
+		if item.Status == "closed" || epic.TakenOut(item.ID) || len(view.Holders(item.ID)) > 0 {
+			continue
+		}
+		if piece, asked := entry.Asked(item.ID); asked {
+			waiting[item.ID] = piece.Outcome == nil
+			continue
+		}
+		_, _, waiting[item.ID] = j.mayJoin(view, epic, entry, since, item)
+	}
+	return waiting
 }
 
 // joinedHere reports an item that only this epic may judge: in no open epic, or

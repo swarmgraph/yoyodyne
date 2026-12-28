@@ -655,16 +655,19 @@ found:
   depend on the size. The tests open the sample's design and `sample-goals`, a
   goals document kept under `testdata/fixtures/documents` for its agreed Goals
   section, and the one run once opens all five documents kept there. It checks the text's size, line height, measure and
-  contrast and its three heading sizes; the Agreed mark; that only the selected
-  passage shows actions and no passage is named by its address, with Tab and
-  Enter selecting; the folding tree with the read model's counts of what is
-  unsettled and each problem with who fixes it; the stage and the check against
+  contrast and its three heading sizes; the Agreed mark; the lines about the document set
+  apart from its text; that only the selected
+  passage shows its small button and no passage is named by its address, with
+  Tab and Enter selecting; the menu of actions, by a right click and by that
+  button, and where the browser's own is kept; the folding tree with the read
+  model's counts, the same as the Design Documents page's, and each problem
+  with who fixes it; the stage and the check against
   the code in words; search; a copied link and the return to the passage last
   read; the thread, the graph with its list form, and editing in place, each
   opened and closed by keyboard; asking about highlighted words, by the
-  button Tab reaches and by a right click, with the browser's own menu kept
-  where nothing is highlighted or on a link, and a highlight over several
-  passages sent whole about the passage it starts in; an answer in three parts, each
+  button Tab reaches and from the menu, and a highlight over several
+  passages sent whole about the passage it starts in; that a click never drops
+  or misdirects unsent words; an answer in three parts, each
   shown as it arrives, with the indicator on from sending until the whole
   answer has ended; Changes and Conflicts, opened and closed by
   keyboard, their kinds in words, and each entry opening its passage in place,

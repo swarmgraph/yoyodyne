@@ -1,9 +1,12 @@
 package readmodel
 
+import "fmt"
+
 // How many documents held until epic mode ends sit at each document in the
 // tree and below it (docs/designs/documents-pass.md, decisions 16 and 17),
-// and how much is unsettled there (docs/designs/document-tree-as-the-
-// specification.md, section 7). The read model works these counts out and the
+// how much is unsettled there (docs/designs/document-tree-as-the-
+// specification.md, section 7), and how many documents sit directly under
+// each one. The read model works these counts out and the
 // pages only show them, so no surface keeps a second copy of the rule
 // (docs/designs/documents-pass-what-is-shown.md, where the tree's shape and
 // counts are worked out).
@@ -39,15 +42,63 @@ func countUnsettledBelow(tree []TreeDocument, overview string, due map[string]bo
 	}
 }
 
+// countDirectlyUnder says on each tree line how many documents sit directly
+// under it, and returns the words for the branch of documents not placed yet.
+func countDirectlyUnder(tree []TreeDocument, overview string) string {
+	under, unplaced := hangTree(tree, overview)
+	for i, line := range tree {
+		tree[i].DirectlyUnder = len(under[line.ID])
+		tree[i].DirectlyUnderSays = directlyUnderSays(len(under[line.ID]))
+	}
+	return directlyUnderSays(len(unplaced))
+}
+
+// directlyUnderSays is a count of documents directly under another in the
+// words every page shows, and nothing where there is none.
+func directlyUnderSays(count int) string {
+	switch count {
+	case 0:
+		return ""
+	case 1:
+		return "1 document directly under it"
+	}
+	return fmt.Sprintf("%d documents directly under it", count)
+}
+
 // sumBelow adds up at, the count at each document, over each document and
 // every document below it, and returns the totals by id with the total for the
-// branch of documents not placed yet. It hangs documents exactly as the pages
-// draw them: from the overview first, then from each document naming no
-// parent the tree holds, then whatever is left in a loop of parents, each
-// document once, in the tree's order, so every count matches the branch it is
-// shown on.
+// branch of documents not placed yet.
 func sumBelow(tree []TreeDocument, overview string, at map[string]int) (map[string]int, int) {
 	totals := make(map[string]int, len(tree))
+	under, loose := hangTree(tree, overview)
+	var add func(id string) int
+	add = func(id string) int {
+		count := at[id]
+		for _, child := range under[id] {
+			count += add(child)
+		}
+		totals[id] = count
+		return count
+	}
+	for _, line := range tree {
+		if line.ID == overview {
+			add(overview)
+		}
+	}
+	unplaced := 0
+	for _, id := range loose {
+		unplaced += add(id)
+	}
+	return totals, unplaced
+}
+
+// hangTree is the documents directly under each one, by id, and those at the
+// top of the branch of documents not placed yet. It hangs documents exactly as
+// the pages draw them: from the overview first, then from each document naming
+// no parent the tree holds, then whatever is left in a loop of parents, each
+// document once, in the tree's order, so every count matches the branch it is
+// shown on.
+func hangTree(tree []TreeDocument, overview string) (map[string][]string, []string) {
 	index := make(map[string]int, len(tree))
 	for i, line := range tree {
 		index[line.ID] = i
@@ -63,36 +114,35 @@ func sumBelow(tree []TreeDocument, overview string, at map[string]int) (map[stri
 		}
 	}
 	drawn := map[string]bool{}
-	var grow func(id string) int
-	grow = func(id string) int {
+	under := map[string][]string{}
+	var grow func(id string)
+	grow = func(id string) {
 		drawn[id] = true
-		var under []string
 		for _, child := range children[id] {
 			if !drawn[child] {
 				drawn[child] = true
-				under = append(under, child)
+				under[id] = append(under[id], child)
 			}
 		}
-		count := at[id]
-		for _, child := range under {
-			count += grow(child)
+		for _, child := range under[id] {
+			grow(child)
 		}
-		totals[id] = count
-		return count
 	}
 	if _, found := index[overview]; overview != "" && found {
 		grow(overview)
 	}
-	unplaced := 0
+	var unplaced []string
 	for _, line := range tree {
 		if !drawn[line.ID] && !hangs(line) {
-			unplaced += grow(line.ID)
+			unplaced = append(unplaced, line.ID)
+			grow(line.ID)
 		}
 	}
 	for _, line := range tree {
 		if !drawn[line.ID] {
-			unplaced += grow(line.ID)
+			unplaced = append(unplaced, line.ID)
+			grow(line.ID)
 		}
 	}
-	return totals, unplaced
+	return under, unplaced
 }

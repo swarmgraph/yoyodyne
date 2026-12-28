@@ -49,11 +49,14 @@
       </details>
       <article id="document" class="reading" aria-labelledby="document-heading">
         <h2 id="document-heading"></h2>
-        <p id="document-parent" class="reading-note"></p>
-        <p id="document-stage" class="reading-note"></p>
-        <p id="document-check" class="reading-note"></p>
-        <p id="document-unsettled" class="reading-note"></p>
-        <ul id="document-problems" class="reading-problems"></ul>
+        <div id="document-about" class="reading-about">
+          <p id="document-parent"></p>
+          <p id="document-stage"></p>
+          <p id="document-check"></p>
+          <p id="document-passages"></p>
+          <p id="document-unsettled"></p>
+          <ul id="document-problems" class="reading-problems"></ul>
+        </div>
         <p class="document-views" role="group" aria-label="What changed and what conflicts">
           <button type="button" id="open-changes">Changes since you last looked</button>
           <button type="button" id="open-conflicts">Conflicts</button>
@@ -174,6 +177,7 @@
         </section>
       </aside>
     </div>
+    <div id="passage-menu" class="passage-menu" role="menu" hidden></div>
   </div>
 </main>
 {{if .MarkdownLibrary}}<script src="../assets/markdown-it.min.js"></script>

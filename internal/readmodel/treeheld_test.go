@@ -43,3 +43,31 @@ func TestEachBranchCountsTheHeldDocumentsAtItAndBelow(t *testing.T) {
 		t.Fatalf("the branch of documents not placed yet holds %d held documents, want 3 (under-loose, names-nothing, loop-a)", unplaced)
 	}
 }
+
+// Each document says how many documents sit directly under it, and not how
+// many sit deeper, in the words both pages show; one with none says nothing.
+func TestEachDocumentSaysHowManySitDirectlyUnderIt(t *testing.T) {
+	t.Parallel()
+	tree := []TreeDocument{
+		{ID: "overview"},
+		{ID: "part", Parent: "overview"},
+		{ID: "other", Parent: "overview"},
+		{ID: "design", Parent: "part"},
+		{ID: "detail", Parent: "design"},
+		{ID: "loose"},
+		{ID: "names-nothing", Parent: "gone"},
+		{ID: "loop-a", Parent: "loop-b"},
+		{ID: "loop-b", Parent: "loop-a"},
+	}
+	unplaced := countDirectlyUnder(tree, "overview")
+	want := map[string]int{"overview": 2, "part": 1, "design": 1, "loop-a": 1}
+	words := map[int]string{0: "", 1: "1 document directly under it", 2: "2 documents directly under it"}
+	for _, line := range tree {
+		if line.DirectlyUnder != want[line.ID] || line.DirectlyUnderSays != words[want[line.ID]] {
+			t.Errorf("%s has %d directly under it and says %q, want %d and %q", line.ID, line.DirectlyUnder, line.DirectlyUnderSays, want[line.ID], words[want[line.ID]])
+		}
+	}
+	if unplaced != "3 documents directly under it" {
+		t.Errorf("the branch of documents not placed yet says %q, want 3 (loose, names-nothing, loop-a)", unplaced)
+	}
+}

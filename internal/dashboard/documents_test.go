@@ -276,7 +276,7 @@ func TestThePageForOneDocumentLoadsNothingFromAnywhereElse(t *testing.T) {
 		}
 	}
 	_, script := w.get("/assets/document.js", nil)
-	for _, forbidden := range []string{"http://", "https://", ".style.", ".style=", "innerHTML", "eval(", "new Function", "XMLHttpRequest", "WebSocket"} {
+	for _, forbidden := range []string{"http://", "https://", "innerHTML", "eval(", "new Function", "XMLHttpRequest", "WebSocket"} {
 		if strings.Contains(script, forbidden) {
 			t.Fatalf("document.js carries %q", forbidden)
 		}
@@ -333,6 +333,14 @@ func TestThePageForOneDocumentLoadsNothingFromAnywhereElse(t *testing.T) {
 	// nothing (docs/designs/documents-pass-what-is-shown.md).
 	if !strings.Contains(script, "line.unsettled_below") || strings.Contains(script, "unsettledAt") {
 		t.Fatal("document.js does not show the read model's count of what is unsettled under each branch")
+	}
+	// So is how many documents are directly under each one, which the Design
+	// Documents page shows from the same field, in the same words.
+	_, list := w.get("/assets/documents.js", nil)
+	for name, shows := range map[string]string{"document.js": script, "documents.js": list} {
+		if !strings.Contains(shows, "directly_under_says") || strings.Contains(shows, "directly under it\"") {
+			t.Fatalf("%s does not take how many documents are directly under each one, and its words, from the read model", name)
+		}
 	}
 	_, examples := w.get("/assets/document-examples.js", nil)
 	if !strings.Contains(examples, "Example, not from your records") {

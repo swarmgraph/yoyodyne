@@ -3,11 +3,15 @@ package epicjoin
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/backend"
 	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/epicprogress"
 	"github.com/mason-bryant/yoyodyne/internal/report"
 )
 
@@ -156,5 +160,88 @@ func TestATrackerThatCannotBeReadFilesNoQuestionAboutOutsideBlockers(t *testing.
 	b.must(b.asking(reports).Round(context.Background()))
 	if len(reports.filed) != 2 {
 		t.Fatalf("filed %d once the tracker reads, want two", len(reports.filed))
+	}
+}
+
+// splitBeneath is a piece the development manager split from a member, as the
+// tracker holds it: a child of that member, which it could therefore block.
+func (b *bench) splitBeneath(id, from string) {
+	b.split(id, from)
+	b.edit(id, func(item *beads.WorkItem) { item.Parent = from })
+}
+
+// A piece split from a member joins with no person where a reviewer finds it asks
+// for nothing beyond that member, and no question is filed about it: not before
+// its judgment, not while the provider refuses the judgment, and not after it
+// joined. The same holds of a piece split from it before it joined.
+func TestASplitPieceUnderAMemberJoinsWithNoQuestionToAnyone(t *testing.T) {
+	t.Parallel()
+	b := newBench(t)
+	b.items = append(b.items, beads.WorkItem{ID: member, Title: "The member", Status: "open"})
+	b.splitBeneath(piece, member)
+	b.splitBeneath(piece+".1", piece)
+	b.edit(piece+".1", func(item *beads.WorkItem) { item.CreatedAt = b.now.Add(time.Second) })
+	reports := &fakeReports{}
+
+	b.failed = &backend.RunResult{IsError: true, UsageLimit: &backend.UsageLimit{}}
+	if err := b.asking(reports).Round(context.Background()); err == nil {
+		t.Fatal("a judgment the provider refused is not said")
+	}
+	if len(reports.filed) != 0 || len(b.entry().Blockers) != 0 {
+		t.Fatalf("filed %+v about a piece still to be judged, want nothing", reports.filed)
+	}
+
+	b.failed, b.now = nil, b.now.Add(RetryAfter)
+	b.edit(piece+".1", func(item *beads.WorkItem) { item.CreatedAt = b.now.Add(time.Second) })
+	b.must(b.asking(reports).Round(context.Background()))
+	b.wants(piece, epicprogress.AnswerInside, true)
+	b.must(b.asking(reports).Round(context.Background()))
+	b.wants(piece+".1", epicprogress.AnswerInside, true)
+	b.owes(b.asking(reports), false)
+	if len(reports.filed) != 0 || len(b.entry().Blockers) != 0 {
+		t.Fatalf("filed %+v about pieces that joined on their own, want nothing", reports.filed)
+	}
+}
+
+// A split piece found to ask for more than its member does not join, starts
+// nothing, and is put to the Lead Product Manager as a question about the epic's
+// scope that gives the judgment's reason. The first report about it is that one.
+func TestASplitPieceUnderAMemberThatAsksForMoreIsAQuestionAboutScope(t *testing.T) {
+	t.Parallel()
+	b := newBench(t)
+	b.items = append(b.items, beads.WorkItem{ID: member, Title: "The member", Status: "open"})
+	b.splitBeneath(piece, member)
+	b.says("outside")
+	reports := &fakeReports{}
+	b.must(b.asking(reports).Round(context.Background()))
+	judged := b.wants(piece, epicprogress.AnswerOutside, false)
+	if len(reports.filed) != 1 {
+		t.Fatalf("filed %d reports, want the one question: %+v", len(reports.filed), reports.filed)
+	}
+	question := reports.filed[0]
+	if question.ID != judged.Question || question.For != domain.RoleProductManager || question.WorkItemID != piece || question.DuringEpic != epic ||
+		!strings.HasPrefix(question.Message, "A question about scope: "+piece) || !strings.Contains(question.Message, "because of the text") {
+		t.Fatalf("filed %+v, want the question about the piece's scope to the Lead Product Manager", question)
+	}
+}
+
+// A piece past the twelve that may join is judged by nobody and has no question of
+// its own, so the question about what could block its member is how it reaches the
+// Lead Product Manager.
+func TestASplitPieceOverTheLimitIsAskedAboutAsWhatCouldBlockItsMember(t *testing.T) {
+	t.Parallel()
+	b := newBench(t)
+	b.items = append(b.items, beads.WorkItem{ID: member, Title: "The member", Status: "open"})
+	for at := range epicprogress.MaxJoined + 1 {
+		b.splitBeneath(fmt.Sprintf("%s.%d", member, at+1), member)
+	}
+	last := fmt.Sprintf("%s.%d", member, epicprogress.MaxJoined+1)
+	reports := &fakeReports{}
+	b.must(b.asking(reports).Round(context.Background()))
+	b.wants(last, epicprogress.AnswerLimit, false)
+	b.owes(b.asking(reports), true)
+	b.must(b.asking(reports).Round(context.Background()))
+	if len(reports.filed) != 1 || reports.filed[0].WorkItemID != last || reports.filed[0].For != domain.RoleProductManager {
+		t.Fatalf("filed %+v, want one question about %s", reports.filed, last)
 	}
 }
