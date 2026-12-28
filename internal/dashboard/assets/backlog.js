@@ -223,7 +223,7 @@
   function draw() {
     show("ready");
     var observed = document.getElementById("observed-at");
-    observed.textContent = new Date(reading.observed_at).toLocaleString("en-US", { timeZoneName: "short" });
+    observed.textContent = pageWords.moment(reading.observed_at);
     observed.setAttribute("datetime", reading.observed_at);
 
     var banner = document.getElementById("backlog-readiness");

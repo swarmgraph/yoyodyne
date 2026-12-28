@@ -1,6 +1,6 @@
-// The main page's words for what it shows: the one way it writes a moment, the
-// one way it writes a duration, and the words it shows for a value the read
-// model stores as a code. The dashboard page design pass sets all three
+// The dashboard's words for what its pages show: the one way they write a
+// moment, the one way they write a duration, and the words they show for a
+// value the read model stores as a code. The dashboard page design pass sets all three
 // (docs/designs/dashboard-design.md, under "Rules for the page": labels in
 // ordinary words and times written one way). It touches no document, so
 // dashboard.js draws with it and testdata/page-words.test.js runs it under

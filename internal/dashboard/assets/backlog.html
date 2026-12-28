@@ -27,7 +27,7 @@
     </form>
   </section>
   <section class="state state-loading" aria-live="polite">
-    <p class="waiting"><span class="pulse" aria-hidden="true"></span>Reading every work item the tracker holds…</p>
+    <p class="reading-line"><span class="pulse" aria-hidden="true"></span>Reading every work item the tracker holds…</p>
   </section>
   <section class="state state-error" role="alert">
     <h2>The backlog could not be read</h2>
@@ -68,7 +68,7 @@
         <label class="check"><input id="backlog-splits" type="checkbox"> count parts split from an item as new filings</label>
       </form>
       <p id="backlog-readiness" class="banner" role="status" hidden></p>
-      <div class="section-loading"><p class="waiting"><span class="pulse" aria-hidden="true"></span>Reading…</p></div>
+      <div class="section-loading"><p class="reading-line"><span class="pulse" aria-hidden="true"></span>Reading…</p></div>
       <div class="section-error" role="alert"><p id="backlog-problem" class="problem"></p><p id="backlog-remedy" class="remedy"></p></div>
       <div class="section-empty"><p id="backlog-empty" class="empty"></p></div>
       <div class="section-ready">
@@ -100,7 +100,7 @@
           </select>
         </label>
       </form>
-      <div class="section-loading"><p class="waiting"><span class="pulse" aria-hidden="true"></span>Reading…</p></div>
+      <div class="section-loading"><p class="reading-line"><span class="pulse" aria-hidden="true"></span>Reading…</p></div>
       <div class="section-error" role="alert"><p id="closed-problem" class="problem"></p><p id="closed-remedy" class="remedy"></p></div>
       <div class="section-empty"><p id="closed-empty" class="empty"></p></div>
       <div class="section-ready">
@@ -118,6 +118,7 @@
 </main>
 {{if .ChartLibrary}}<script src="assets/chart.umd.js"></script>
 {{end}}<script src="assets/page-address.js"></script>
+<script src="assets/page-words.js"></script>
 <script src="assets/machine-bar.js" data-build="{{.Build}}"></script>
 <script src="assets/backlog-count.js"></script>
 <script src="assets/backlog.js"></script>

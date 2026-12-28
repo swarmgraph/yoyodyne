@@ -41,7 +41,7 @@ func TestServesTheDeliveryPageWithoutTheTokenAndNothingOfTheReadModel(t *testing
 		`<select id="delivery-scale">`, `value="daily"`, `value="weekly"`,
 		`id="delivery-zone"`, `id="delivery-measures"`, `id="delivery-nochart"`,
 		`<a class="page-link" href="./">`, `<a class="page-link" href="backlog">`,
-		`<script src="assets/page-address.js"></script>`, `<script src="assets/delivery-figures.js"></script>`, `<script src="assets/delivery.js"></script>`,
+		`<script src="assets/page-address.js"></script>`, `<script src="assets/page-words.js"></script>`, `<script src="assets/delivery-figures.js"></script>`, `<script src="assets/delivery.js"></script>`,
 	} {
 		if !strings.Contains(body, expected) {
 			t.Fatalf("the delivery page lacks %q:\n%s", expected, body)

@@ -198,10 +198,11 @@ The edge takes the colour of the card's first state word. So a role's conversati
 | Icon button: hides a sidebar; its name shows on hover | `tree-switch` |
 | Text that opens something: a title, or a count | `item-open`, `grouping-open` |
 | Field: its label above, in bold | `reader-search`, `backlog-controls`, `check` |
+| Box a person writes more than a line in | the plain `textarea` |
 | Reason box, under a decision | `decide-form`, `decide-actions` |
 | Panel: title, grey line, content | `panel`, `panel-head`, `panel-note` |
 | A panel's four states | `section-loading`, `section-error`, `section-empty`, `section-ready` |
-| Reading mark; error and what to do | `waiting`, `pulse`; `problem`, `remedy` |
+| Reading mark; error and what to do | `reading-line`, `pulse`; `problem`, `remedy` |
 | Notice, above what it affects | `summary-stopped`, `banner`, `stale`, `degraded` |
 | Outcome of an act, under its buttons | `decide-outcome`, `decide-refused` |
 | Floating notice: the text changed while being read | `reading-notice` |

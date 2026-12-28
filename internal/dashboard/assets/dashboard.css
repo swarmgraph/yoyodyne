@@ -230,6 +230,15 @@ label {
   font-size: 0.9rem;
 }
 
+/* A link is the dashboard's own blue in both colour schemes, and underlined,
+   so it is told from the words around it without colour. A class that sets a
+   link's colour wins over this. */
+a {
+  color: var(--accent-ink);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
 input,
 button {
   font: inherit;
@@ -249,8 +258,19 @@ button {
   font-weight: 600;
 }
 
+/* Every box a person writes more than a line in. */
+textarea {
+  font: inherit;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--ink);
+}
+
 button:focus-visible,
-input:focus-visible {
+input:focus-visible,
+textarea:focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
@@ -448,7 +468,9 @@ input:focus-visible {
   background: var(--panel-inset);
 }
 
-.waiting {
+/* The line that says a page or a section is reading. A section's class is its
+   id, so this is named apart from every section. */
+.reading-line {
   color: var(--muted);
   display: flex;
   align-items: center;
@@ -1185,18 +1207,7 @@ input:focus-visible {
 }
 
 .decide-actions textarea {
-  font: inherit;
   min-height: 4.5rem;
-  padding: 0.5rem 0.7rem;
-  border: 1px solid var(--rule-strong);
-  border-radius: 6px;
-  background: var(--panel);
-  color: var(--ink);
-}
-
-.decide-actions textarea:focus-visible {
-  outline: 3px solid var(--accent);
-  outline-offset: 2px;
 }
 
 .decide-quiet {
@@ -2245,7 +2256,8 @@ span.tree-caret {
 }
 
 .reading {
-  font-size: 1.125rem;
+  --reading-size: 1.125rem;
+  font-size: var(--reading-size);
   line-height: 1.6;
   background: var(--panel);
   border: 1px solid var(--rule);
@@ -2286,10 +2298,6 @@ span.tree-caret {
 .reading-about strong {
   font-weight: 700;
   color: var(--ink);
-}
-
-.reading-about a {
-  color: var(--accent-ink);
 }
 
 .reading-problems {
@@ -2460,10 +2468,17 @@ span.tree-caret {
 }
 
 .passage-editor textarea,
-.thread-form textarea {
+.thread-form textarea,
+.waiting-form textarea {
   width: 100%;
-  font: inherit;
   box-sizing: border-box;
+}
+
+/* The editor's boxes sit inside their labels, whose text is small and bold.
+   What is typed in them reads as the document's text does. */
+.passage-editor textarea {
+  font-size: var(--reading-size);
+  font-weight: 400;
 }
 
 .passage-editor label {
@@ -2501,10 +2516,6 @@ span.tree-caret {
 .waiting-form label {
   display: block;
   margin: 0.4rem 0 0.2rem;
-}
-
-.waiting-form textarea {
-  width: 100%;
 }
 
 .waiting-item {
@@ -2902,7 +2913,7 @@ span.tree-caret {
   }
 
   .reading {
-    font-size: 1rem;
+    --reading-size: 1rem;
     padding: 0.75rem 0.9rem 1rem;
   }
 
