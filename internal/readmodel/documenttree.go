@@ -35,6 +35,11 @@ type TreeDocument struct {
 	// overview and for a document not placed yet.
 	Parent string `json:"parent,omitempty"`
 	Built  string `json:"built,omitempty"`
+	// Supports is the ids of the documents its header says it supports, and
+	// Covers the code its header says it describes, which the graph of what a
+	// passage connects to is drawn from (documentlinks.go).
+	Supports []string `json:"supports,omitempty"`
+	Covers   []string `json:"covers,omitempty"`
 	// Level is its level in the tree, and Limit the most text that level may
 	// hold below the header (decision 12).
 	Level int `json:"level"`
@@ -124,6 +129,7 @@ func readTree(ctx context.Context, git doccoverage.Git, documents []doccoverage.
 		line := TreeDocument{
 			ID: document.ID, Title: document.Title, Kind: document.Kind, Path: document.Path,
 			Parent: document.Parent, Built: document.BuiltLabel(),
+			Supports: document.Supports, Covers: document.Covers,
 			Level: level, Limit: doctree.Limit(level), Bytes: -1,
 			Address: DocumentAddress(document.ID),
 		}

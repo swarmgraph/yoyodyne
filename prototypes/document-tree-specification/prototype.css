@@ -223,7 +223,7 @@ details summary { cursor: pointer; font-family: system-ui, sans-serif; font-size
 .graph-node:hover rect, .graph-node:focus rect { stroke: var(--accent); stroke-width: 2; }
 .graph-edge { stroke: var(--muted); stroke-width: 1.5; fill: none; }
 .graph-edge.conflict { stroke: var(--bad); stroke-dasharray: 6 4; }
-.graph-label { font-family: system-ui, sans-serif; font-size: 11px; fill: var(--muted); }
+.graph-label { font-family: system-ui, sans-serif; font-size: 11px; fill: var(--muted); paint-order: stroke; stroke: var(--card); stroke-width: 5px; }
 .graph-list li { margin: 0.4rem 0; }
 .graph-list a:focus { outline: 3px solid var(--accent); }
 

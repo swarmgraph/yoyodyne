@@ -2704,16 +2704,28 @@ span.tree-caret {
   font-size: 0.85rem;
 }
 
-/* The graph: one node or one link's words to a line, so no words meet a node
-   or each other at any width. */
+/* The graph: the thing it is centred on in the first column, each link's
+   words in the second, and what it links to in the third. The middle column is
+   as wide as the widest words, so no words meet a node, and each link has a
+   row of its own, so no words meet each other. A narrow panel, on a small window
+   or made narrow by its edge, puts the centre above the other two columns. */
+#graph {
+  container-type: inline-size;
+}
+
 .graph-drawing {
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) max-content minmax(0, 3fr);
+  gap: 0.5rem;
   margin: 0.5rem 0;
+  font-size: 0.9rem;
+  line-height: 1.35;
 }
 
 .graph-node {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
   border: 1px solid var(--rule-strong);
   border-radius: 6px;
   padding: 0.35rem 0.5rem;
@@ -2722,21 +2734,73 @@ span.tree-caret {
   font: inherit;
   font-weight: 400;
   text-align: left;
+  overflow-wrap: anywhere;
 }
 
 .graph-here {
+  grid-column: 1;
   border: 2px solid var(--accent);
   font-weight: 600;
 }
 
 .graph-label {
+  grid-column: 2;
+  align-self: center;
+  margin: 0;
   color: var(--ink-soft);
-  font-size: 0.9rem;
-  padding-left: 1rem;
+  text-align: center;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--rule-strong);
+}
+
+.graph-label small {
+  display: block;
+  font-size: inherit;
+}
+
+.graph-neighbour {
+  grid-column: 3;
+}
+
+/* The graph's sidebar starts wider than the other panels', until he chooses a
+   width, which then holds for every panel. */
+@media (min-width: 900px) {
+  .reader[data-panel="open"][data-area="graph"] {
+    grid-template-columns: minmax(12rem, var(--tree-width, 14rem)) minmax(min(24rem, 100% - 32rem), 1fr) minmax(17rem, var(--side-width, 32rem));
+  }
+
+  .reader[data-tree="hidden"][data-panel="open"][data-area="graph"] {
+    grid-template-columns: minmax(24rem, 1fr) minmax(17rem, var(--side-width, 32rem));
+  }
+}
+
+@container (max-width: 26rem) {
+  .graph-drawing {
+    grid-template-columns: max-content minmax(0, 1fr);
+  }
+
+  /* Over the row the script gives it, which is for the wide drawing. */
+  .graph-here {
+    grid-column: 1 / -1;
+    grid-row: 1 !important;
+  }
+
+  .graph-label {
+    grid-column: 1;
+  }
+
+  .graph-neighbour {
+    grid-column: 2;
+  }
 }
 
 .graph-list {
   padding-left: 1.1rem;
+  overflow-wrap: anywhere;
+}
+
+.graph-link {
+  margin-bottom: 0.6rem;
 }
 
 /* Changes and Conflicts: the two buttons above the text that open them, and
