@@ -312,6 +312,13 @@ const (
 	// tool's own limit was reached. It carries the reason in the words the
 	// operator is shown, and what the message had spent.
 	EventMessageStopped EventType = "message.stopped"
+	// A person's message that ended without an answer, with the reason, naming
+	// the operator.message it is by sequence; and that message tried again once
+	// another message had been recorded after it, which carries what the
+	// operator.message carries so that a reader of the answers after it knows
+	// whose they are. Tried again with nothing between, it is not recorded.
+	EventMessageUnanswered EventType = "message.unanswered"
+	EventMessageTriedAgain EventType = "message.tried_again"
 	// A role's session called a tool named after one of the harness's own
 	// blocks, which it writes as text rather than calls. handed_back says the
 	// harness gave the call's content back to the role in the same turn to

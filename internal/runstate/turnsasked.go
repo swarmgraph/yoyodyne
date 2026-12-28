@@ -36,11 +36,11 @@ type openTurn struct {
 	Asked bool
 }
 
-// turnMarkers are the four types a reading of turns looks at, as the encoder
+// turnMarkers are the types a reading of turns looks at, as the encoder
 // writes them (see scanEventsOfType).
 var turnMarkers = func() [][]byte {
 	markers := [][]byte{}
-	for _, eventType := range []execution.EventType{execution.EventOperatorMessage, execution.EventAgentMessage, execution.EventRunFailed, execution.EventRunCompleted} {
+	for _, eventType := range []execution.EventType{execution.EventOperatorMessage, execution.EventMessageTriedAgain, execution.EventAgentMessage, execution.EventRunFailed, execution.EventRunCompleted} {
 		markers = append(markers, []byte(`"type":"`+string(eventType)+`"`))
 	}
 	return markers
@@ -49,8 +49,9 @@ var turnMarkers = func() [][]byte {
 // TurnsAsked returns, in the order they were recorded, every operator message
 // of one conversation that asks accepts, and after each one every agent
 // message, turn completion and turn failure up to the next operator message,
-// which is there too, without its payload, to say the answer ended. Beside
-// them are the lines of those four types that would not decode. A
+// which is there too, without its payload, to say the answer ended. A message
+// tried again after another one is given as an operator message again, because
+// the answer after it is its own. Beside them are the lines of those types that would not decode. A
 // conversation with no event log has none.
 //
 // The reading is kept under its name, within the limits a reading of event
@@ -67,7 +68,9 @@ func (s *ConversationStore) TurnsAsked(conversationID, reading string, asks func
 }
 
 func (k *keptReadings) turnsAsked(path, savedDirectory, streamID, reading string, asks func(execution.Event) bool) ([]execution.Event, []SkippedLine, error) {
-	identity := "turns asked: " + reading
+	// The number changes whenever what a reading keeps does, so one kept before
+	// the change is read again.
+	identity := "turns asked 2: " + reading
 	scan := func(file io.Reader, at logCursor, wholeLinesOnly bool, open openTurn) ([]execution.Event, []SkippedLine, logCursor, int64, openTurn, error) {
 		return scanTurnsAsked(file, at, wholeLinesOnly, streamID, asks, open)
 	}
@@ -97,6 +100,9 @@ func scanTurnsAsked(file io.Reader, at logCursor, wholeLinesOnly bool, streamID 
 		}
 		if event.RunID != streamID {
 			return fmt.Errorf("event belongs to %s", event.RunID)
+		}
+		if event.Type == execution.EventMessageTriedAgain {
+			event.Type = execution.EventOperatorMessage
 		}
 		switch event.Type {
 		case execution.EventOperatorMessage:

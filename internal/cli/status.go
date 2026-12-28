@@ -194,7 +194,7 @@ func statusCaller() string {
 }
 
 func reportRunStatus(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	ctx = beads.OnBehalfOf(ctx, statusCaller())
+	ctx = beads.ForPageRefresh(beads.OnBehalfOf(ctx, statusCaller()))
 	flags := flag.NewFlagSet("status", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	configPath := flags.String("config", "", "configuration file path (default: the nearest project configuration)")

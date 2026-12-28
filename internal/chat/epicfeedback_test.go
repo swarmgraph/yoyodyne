@@ -15,7 +15,9 @@ type fakeEpicFeedback struct {
 	err   error
 }
 
-func (f fakeEpicFeedback) FeedbackAfterDelivery() ([]string, error) { return f.lines, f.err }
+func (f fakeEpicFeedback) FeedbackAfterDelivery(context.Context) ([]string, error) {
+	return f.lines, f.err
+}
 
 const waitingFeedback = "Epic yoyodyne-ep: feedback after delivery, on merged pull request #7 of yoyodyne-ep.1 (comment comment-31): teammate said: rename the flag; it is yoyodyne-later, which starts nothing"
 

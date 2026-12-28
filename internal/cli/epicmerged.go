@@ -188,7 +188,7 @@ func quoteLines(body string) string {
 // read is shown.
 type epicFeedbackOf struct{ parts components }
 
-func (e epicFeedbackOf) FeedbackAfterDelivery() ([]string, error) {
+func (e epicFeedbackOf) FeedbackAfterDelivery(ctx context.Context) ([]string, error) {
 	record, err := epicscope.Read(e.parts.stateRoot, e.parts.config.Product.ID)
 	if err != nil || !record.On() || len(record.OpenEpics()) == 0 {
 		return nil, err
@@ -204,7 +204,7 @@ func (e epicFeedbackOf) FeedbackAfterDelivery() ([]string, error) {
 			if comment.Later == nil || comment.Later.Item == "" {
 				continue
 			}
-			if item, err := e.parts.tracker().Show(context.Background(), comment.Later.Item); err == nil {
+			if item, err := e.parts.tracker().Show(ctx, comment.Later.Item); err == nil {
 				items[item.ID] = item
 			}
 		}

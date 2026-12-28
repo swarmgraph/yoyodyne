@@ -1287,6 +1287,11 @@ type Session struct {
 	// is sent so its record and every prompt built for it name the same turn. It
 	// is nil in a message's later rounds, whose prompts the harness writes.
 	messageTurn *int
+	// recordedMessage is the message on its way to an answer that is already on
+	// the log, recorded ahead of its turn (messagerecord.go), and empty where
+	// there is none; recordedAs is what the record named it by.
+	recordedMessage string
+	recordedAs      runstate.UnansweredMessage
 }
 
 // proposalRecord is one proposal and whether the operator has finished with it.
@@ -1914,6 +1919,9 @@ func (s *Session) servedByAlternate() string {
 func (s *Session) Send(ctx context.Context, message string) (Reply, error) {
 	s.blockCallsMade, s.blockCallsHandedBack = nil, nil
 	reply, err := s.send(ctx, message)
+	if recordErr := s.settleRecordedMessage(err); recordErr != nil {
+		err = errors.Join(err, recordErr)
+	}
 	if noteErr := s.noteTurnTooLarge(err); noteErr != nil {
 		err = errors.Join(err, noteErr)
 	}
@@ -1932,16 +1940,21 @@ func (s *Session) Send(ctx context.Context, message string) (Reply, error) {
 // (closeMessage). Each round is takeTurn, settleTurn, and carryOutRound, which
 // says what the next round is sent.
 func (s *Session) send(ctx context.Context, message string) (Reply, error) {
+	// Somebody waits for a message a person sent, so what is read for it goes
+	// ahead of what only refreshes a page.
+	if s.typing || s.personVia != "" || s.recordedMessage != "" {
+		ctx = beads.ForPersonsTurn(ctx)
+	}
+	// What the session reads for itself while answering this message is read
+	// under its context.
+	s.gatherCtx = ctx
+	defer func() { s.gatherCtx = nil }()
 	trimmed, err := s.openMessage(ctx, message)
 	if err != nil {
 		return Reply{}, err
 	}
 	var reply Reply
 	s.resetMessageAccounts()
-	// A picture the session gathers for itself while answering this message is
-	// read under its context.
-	s.gatherCtx = ctx
-	defer func() { s.gatherCtx = nil }()
 	// How old the picture this answer will rest on is, measured before the prompt
 	// is built because the answer to it changes what the prompt carries: a
 	// picture past the threshold is re-read here and delivered below, and one
@@ -1982,6 +1995,9 @@ func (s *Session) send(ctx context.Context, message string) (Reply, error) {
 	s.readCheckout = checkout
 	defer func() { s.readCheckout = nil }()
 	afterTurn := s.state.Turns
+	if s.recordedMessage != "" {
+		afterTurn = s.recordedAs.AfterTurn
+	}
 	s.messageTurn = &afterTurn
 	defer func() { s.messageTurn = nil }()
 	next := &nextRound{
@@ -1990,8 +2006,8 @@ func (s *Session) send(ctx context.Context, message string) (Reply, error) {
 	}
 	s.toolUses = make(map[capability.Capability]*toolUse)
 	s.mcpMessage, s.mcpRounds = nil, nil
-	// The operator's side of this message is recorded with the first round, which
-	// is the one built around it. The rounds after it are the harness handing back
+	// The operator's side of this message belongs to the first round, which is
+	// the one built around it. The rounds after it are the harness handing back
 	// what that round asked for, and record nothing as the operator's.
 	operatorMessage := trimmed
 	// Whether each turn may be taken is decided in one place, budget.Decide,
@@ -2015,28 +2031,21 @@ func (s *Session) send(ctx context.Context, message string) (Reply, error) {
 }
 
 // openMessage readies the session for one message and returns the message
-// trimmed: documents waiting to be published are offered first, and the
-// message is held to the bound for whoever sent it.
+// trimmed. A person's message is recorded here, ahead of everything that may be
+// slow (messagerecord.go); then documents waiting to be published are offered.
 func (s *Session) openMessage(ctx context.Context, message string) (string, error) {
 	s.failureOutput = ""
 	s.providerFailed = false
-	if err := s.PublishDocuments(ctx); err != nil {
+	trimmed, err := s.readMessage(message)
+	if err != nil {
 		return "", err
 	}
-	trimmed := strings.TrimSpace(message)
-	if trimmed == "" {
-		return "", errors.New("an operator message is required")
+	if s.typing || s.personVia != "" {
+		if err := s.recordAhead(trimmed); err != nil {
+			return "", err
+		}
 	}
-	// A pass's message is composed by the harness and bounded as one; anything
-	// else is what a person said.
-	limit, what := MaxOperatorMessageBytes, "operator message"
-	if s.pass != "" {
-		limit, what = MaxPassMessageBytes, "scheduled pass's message"
-	}
-	if len(trimmed) > limit {
-		return "", fmt.Errorf("%s is %d bytes, limit is %d: %w", what, len(trimmed), limit, ErrMessageRefused)
-	}
-	return trimmed, nil
+	return trimmed, s.PublishDocuments(ctx)
 }
 
 // resetMessageAccounts starts the accounts one message keeps across its
@@ -3155,8 +3164,8 @@ func (s *Session) recordMessageStopped(reply *Reply, reason string, spent budget
 // operatorMessage is the operator's side of this turn where the turn has one — the
 // message the prompt was built around — and empty on the further rounds one
 // message takes, whose prompts are the harness handing back what the role asked
-// for. It is recorded before the provider is asked, so the log holds the question
-// ahead of its answer; the prompt itself is not recorded, because the picture and
+// for. It is on the record before the provider is asked, so the log holds the
+// question ahead of its answer; the prompt itself is not recorded, because the picture and
 // the notices it carries are recorded already, elsewhere, and once.
 //
 // permit is the message budget's leave to take it (budget.Decide); a turn is
@@ -3184,9 +3193,10 @@ func (s *Session) takeTurn(ctx context.Context, permit budget.Permission, prompt
 	// The operator's pause is read before every turn, including the further rounds
 	// one message takes: each of them is its own invocation, and a pause placed
 	// while the product manager was working on tracker results has to reach the
-	// round after it rather than only the next message. Asked here, before
-	// anything is recorded, a held turn leaves no trace; every attempt the turn
-	// then makes asks again as it starts (requestBounded).
+	// round after it rather than only the next message. A held turn records
+	// nothing of its own here; a person's message is on the record already, and
+	// is said to be unanswered. Every attempt the turn then makes asks again as
+	// it starts (requestBounded).
 	if err := s.attemptPermitted(permit); err != nil {
 		return "", err
 	}
@@ -3333,7 +3343,8 @@ func (s *Session) assembleTurnPrompt(t *conversationTurn, prompt string) error {
 	return nil
 }
 
-// recordTurnOpening puts the operator's side of the turn on the record, gives
+// recordTurnOpening puts the operator's side of the turn on the record, unless
+// it was recorded ahead of the turn (messagerecord.go), gives
 // a role that keeps memory its save turn where the session is due to be
 // compacted, and marks where this turn begins on the log.
 func (s *Session) recordTurnOpening(ctx context.Context, t *conversationTurn, operatorMessage string) error {
@@ -3344,7 +3355,12 @@ func (s *Session) recordTurnOpening(ctx context.Context, t *conversationTurn, op
 		// capacity wait cannot clear it before a later size recovery.
 		t.operatorSequence = s.turnOperatorSequence
 	}
-	if operatorMessage != "" {
+	switch {
+	case operatorMessage == "":
+	case s.recordedMessage != "":
+		t.operatorSequence = s.recordedAs.Sequence
+	default:
+		s.noteMessageSince()
 		if err := s.recordOperatorMessage(operatorMessage); err != nil {
 			return err
 		}
@@ -3717,6 +3733,10 @@ func (s *Session) invokeTurn(ctx context.Context, t *conversationTurn) error {
 func (s *Session) rebuildAfterWait(ctx context.Context, t *conversationTurn, messageBudget int) error {
 	s.carried = nil
 	s.turnBegan = t.lastSequence
+	// A message somebody else sent during the wait is the last on the log now.
+	if err := s.sayTriedAgain(); err != nil {
+		return err
+	}
 	s.turnOperatorSequence = t.operatorSequence
 	s.turnCuts = nil
 	t.cutsTold = !t.savingMemory && len(s.state.ReplyCuts) > 0
@@ -4088,25 +4108,11 @@ func (s *Session) settleDelivered(t *conversationTurn) error {
 // the next time this conversation is opened (typedMessages).
 func (s *Session) recordOperatorMessage(message string) error {
 	text := execution.NewRedactor(s.options.RedactValues...).Redact(message)
-	payload := execution.ReplyPayload(text)
-	if s.typing {
-		payload[typedAtConsole] = true
-	}
-	// Every message says which turn it followed, and a person's says where he
-	// sent it from. Those two are what the action recording an item he raised
-	// checks a quoted turn against (raised.go): a message a pass or a wakeup
-	// sent carries no sender, so its words can never be passed off as his.
-	payload[messageAfterTurn] = s.state.Turns
+	afterTurn := s.state.Turns
 	if s.messageTurn != nil {
-		payload[messageAfterTurn] = *s.messageTurn
+		afterTurn = *s.messageTurn
 	}
-	switch {
-	case s.typing:
-		payload[messageFromPerson] = "the console"
-	case s.personVia != "":
-		payload[messageFromPerson] = s.personVia
-	}
-	if err := s.emit(execution.EventOperatorMessage, payload); err != nil {
+	if err := s.emit(execution.EventOperatorMessage, s.messagePayload(text, afterTurn)); err != nil {
 		return err
 	}
 	switch {
@@ -4116,6 +4122,27 @@ func (s *Session) recordOperatorMessage(message string) error {
 		s.noteMessage(s.personVia, text)
 	}
 	return nil
+}
+
+// messagePayload is what the log keeps of one message sent to the role, its
+// text already redacted.
+func (s *Session) messagePayload(text string, afterTurn int) map[string]any {
+	payload := execution.ReplyPayload(text)
+	if s.typing {
+		payload[typedAtConsole] = true
+	}
+	// Every message says which turn it followed, and a person's says where he
+	// sent it from. Those two are what the action recording an item he raised
+	// checks a quoted turn against (raised.go): a message a pass or a wakeup
+	// sent carries no sender, so its words can never be passed off as his.
+	payload[messageAfterTurn] = afterTurn
+	switch {
+	case s.typing:
+		payload[messageFromPerson] = "the console"
+	case s.personVia != "":
+		payload[messageFromPerson] = s.personVia
+	}
+	return payload
 }
 
 // typedAtConsole is the field an operator.message event carries when the

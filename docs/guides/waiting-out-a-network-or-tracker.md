@@ -442,14 +442,20 @@ call it makes to a file of its own for each hour under
 for, what it asked, how long it waited for its turn and then took, and whether
 it was stopped at its limit, with the command the process was started as.
 
-**The harness's tracker calls take turns, in the order they asked.** bd lets
+**The harness's tracker calls take turns, in the order they asked, and a
+reading someone waits for goes ahead of a page's.** bd lets
 one process into the store at a time, and a bd that finds it taken sleeps and
 tries again rather than waiting in line, so with a few calls waiting the one
 that has waited longest can lose to newcomers until its limit stops it
 ([the diagnosis](../history/diagnoses/yoyodyne-ifd-428-126-4-24-slow-listings.md)). So
 every harness process takes a ticket under the store's `yoyodyne-writes/turns/`
-before it starts bd, and starts it only when no earlier ticket is still held;
-at most one of the harness's bd processes is then waiting on bd at a time. A
+before it starts bd, and starts it only when no earlier ticket is still held,
+with one exception: a reading made to answer a message you sent, from `yoyo
+chat`, Slack or the dashboard, goes ahead of the readings that only refresh the
+dashboard or a status picture. It never goes ahead of a write, and once the
+readings of one picture have been passed over for 30 seconds between them, they
+keep their places from then on. At most one of the harness's bd processes is
+then waiting on bd at a time. A
 ticket left by a process that died is removed by the next caller. A call whose
 turn does not come within its two minutes is not made, says that the harness's
 calls ahead of it did not finish and what held the turn ahead, and is logged
