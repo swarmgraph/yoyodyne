@@ -58,11 +58,11 @@ func (s *epicStandings) joinedOf(epic epicscope.Epic, entry epicprogress.Entry) 
 	var findings []EpicFindingQuestion
 	for _, piece := range entry.Pieces {
 		id := piece.WorkItemID
-		if !entry.AsksOperator(piece) || piece.Question == "" || s.done(id) || s.gone(id) || s.inside(id) || epic.TakenOut(id) {
+		if !entry.AsksOperator(piece) || s.view.HasRoomAgain(epic, piece) || piece.Question == "" || s.done(id) || s.gone(id) || s.inside(id) || epic.TakenOut(id) {
 			continue
 		}
 		question := EpicFindingQuestion{WorkItemID: id, Report: piece.Finding, Question: piece.Question,
-			Why: singleLine(piece.WhyNotJoined(), maxEpicReasonBytes), Add: piece.AddCommand(epic.WorkItemID),
+			Why: singleLine(s.view.WhyNotJoined(epic, piece), maxEpicReasonBytes), Add: piece.AddCommand(epic.WorkItemID),
 			KeepOut: epicprogress.KeepOutCommand(epic.WorkItemID, id)}
 		if piece.Build != nil {
 			question.BuildPiece = singleLine(piece.Build.Describe(), maxEpicReasonBytes)
@@ -90,7 +90,7 @@ func joinedAct(entry epicprogress.Entry, joined epicprogress.Joined, piece epicp
 // renderJoined is the lines status shows for them under the epic.
 func (s EpicStanding) renderJoined(rendered *strings.Builder) {
 	if len(s.Joined) > 0 {
-		fmt.Fprintf(rendered, "    Joined without you: %d of the %d that may\n", len(s.Joined), epicprogress.MaxJoined)
+		fmt.Fprintf(rendered, "    Joined without you: %d of the %d that may\n", len(s.Joined), s.JoinedMay)
 	}
 	for _, joined := range s.Joined {
 		fmt.Fprintf(rendered, "      %s, %s, joined at %s: %s\n", joined.WorkItemID, joined.Act, localMoment(joined.At), joined.Reason)

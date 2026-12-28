@@ -282,9 +282,6 @@ type OpenEpic struct {
 	// RunningMembers is each member counted in Running, by title, which the
 	// dashboard's epic card lists as running now.
 	RunningMembers []EpicMember `json:"running_members,omitempty"`
-	// JoinedMay is how many items may join it without the operator, said beside
-	// those that have (epicprogress.MaxJoined), where any has.
-	JoinedMay int `json:"joined_may,omitempty"`
 	EpicStanding
 	// readyMembers is each member counted in Ready, which the judgment of what
 	// a free slot could take names (emptyslotsepics.go).
@@ -313,9 +310,6 @@ func (o *OpenEpic) forTheCard(f epicFacts, epic epicscope.Epic) {
 	}
 	for at := range o.Joined {
 		o.Joined[at].Title = f.title(o.Joined[at].WorkItemID, "")
-	}
-	if len(o.Joined) > 0 {
-		o.JoinedMay = epicprogress.MaxJoined
 	}
 	for at := range o.Landed {
 		o.Landed[at].Says = o.Landed[at].Line()

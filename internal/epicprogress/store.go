@@ -146,8 +146,8 @@ func (s *Store) Join(epic string, piece Joined) error {
 		if err != nil {
 			return err
 		}
-		if entry, _ := view.Entry(Of(named)); entry.Full() != "" {
-			return fmt.Errorf("work item %s cannot join epic %s: %s", piece.WorkItemID, epic, entry.Full())
+		if entry, _ := view.Entry(Of(named)); entry.Full(named) != "" {
+			return fmt.Errorf("work item %s cannot join epic %s: %s", piece.WorkItemID, epic, entry.Full(named))
 		}
 		if holders := view.Holders(piece.WorkItemID); len(holders) > 0 {
 			return fmt.Errorf("work item %s is already in epic %s, which has not ended", piece.WorkItemID, holders[0].WorkItemID)
@@ -220,12 +220,12 @@ func (s *Store) Judged(naming Naming, item string, outcome Outcome) error {
 			case epic.TakenOut(item):
 				joins = false
 				outcome.Answer, outcome.Why = AnswerTakenOut, "the operator took it out, so it cannot join"
-			case piece.Finding == "" && !slices.Contains(view.Items(epic), piece.From) && !entry.correctsFrom(item, piece.From):
+			case !entry.madeInside(view.Items(epic), *piece):
 				joins = false
 				outcome.Answer, outcome.Why = AnswerOutside, piece.From+", which it was made from, is no longer in the epic"
-			case entry.Full() != "":
+			case entry.Full(epic) != "":
 				joins = false
-				outcome.Answer, outcome.Why = AnswerLimit, entry.Full()
+				outcome.Answer, outcome.Why = AnswerLimit, entry.Full(epic)
 			}
 			piece.Outcome = &outcome
 			if joins {
@@ -237,7 +237,7 @@ func (s *Store) Judged(naming Naming, item string, outcome Outcome) error {
 			case reread == nil:
 			case outcome.Answer == AnswerInside:
 				reread.Answered = true
-			case outcome.Answer.Asks():
+			case piece.asksQuestion():
 				piece.Question = reread.Question
 			}
 			return nil
@@ -290,6 +290,34 @@ func (s *Store) Reread(naming Naming, item, judgment string) error {
 			return nil
 		})
 	})
+}
+
+// JudgeForRoom begins the judgment of a piece turned away for the limit alone, under
+// a new reservation, once there is room (View.HasRoomAgain). began is false, and
+// nothing is written, where there is none. The latest outcome is kept among the
+// earlier ones, and question, the one that stands about the piece, is carried as
+// Reread carries one: judged inside it is answered, and otherwise it stands.
+func (s *Store) JudgeForRoom(naming Naming, item, judgment, digest, question string) (began bool, err error) {
+	err = epicscope.UnderLock(s.stateRoot, s.product, func(record epicscope.Record) error {
+		view, epic, err := s.open(record, naming)
+		if err != nil {
+			return err
+		}
+		return s.changePiece(naming, item, func(piece *Piece) error {
+			if judgment == "" || digest == "" || !view.HasRoomAgain(epic, *piece) {
+				return errUnchanged
+			}
+			piece.Earlier = append(piece.Earlier, EarlierJudgment{Judgment: piece.Judgment, Digest: piece.Digest, Outcome: *piece.Outcome, Question: piece.Question})
+			piece.Judgment, piece.Digest, piece.Outcome, piece.Question, piece.Answered, piece.Seen = judgment, digest, nil, "", nil, nil
+			piece.WithSource, piece.Reread = true, nil
+			if question != "" {
+				piece.Reread = &Reread{Question: question}
+			}
+			began = true
+			return nil
+		})
+	})
+	return began && err == nil, err
 }
 
 // CopyLate copies the text of a member that has no copy in the operator's

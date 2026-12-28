@@ -362,7 +362,7 @@ question about scope for the Lead Product Manager, which `yoyo status` names.
 
 A piece judged outside, or cannot tell, before the text of what it came from was given,
 whose question has no handling yet, is judged once more with that text. Judged inside,
-it joins where fewer than twelve have, and its progress entry records that the judgment
+it joins where there is room, and its progress entry records that the judgment
 answered its question. The report stays in front of the Lead Product Manager, marked
 beside it as already answered, with the piece that joined, so she records that nothing
 more is needed rather than asking you to add what you already put in. Judged outside again, the same question stands and
@@ -395,9 +395,22 @@ is never judged again, so a piece put back to it goes on at once. A piece that j
 before this rule is judged once before its next developer session. An item you named
 or added is never compared.
 
-At most twelve pieces join one naming of an epic, by any of these acts together, and
-nothing raises that. A piece you took out still counts and cannot join again; an item you
-add yourself is not counted. No other item joins: not one created under the epic itself,
+The most pieces that may join one naming of an epic, by any of these acts together, is
+twelve, or twice the number of members you have put in, whichever is larger: twelve for
+an epic of two members, forty for one of twenty. It is worked out from your record of the
+epic each time, so only your own `yoyo epic start`, `add` and `remove` change it; a piece
+that joins does not raise it, and no setting does. A piece you took out still counts and
+cannot join again; an item you add yourself is not counted. Where you take members out
+and the limit falls below what has joined, those pieces stay and no more join until there
+is room.
+
+A piece turned away only because the limit was reached is judged once there is room,
+such as after you add a member, the piece that has waited longest first. Judged inside, it
+joins, and a question already filed about it is marked as answered. Judged otherwise, that
+question stands with the new reason, or one is filed where there was none still open. One
+you kept out, or whose member you took out, is not judged again.
+
+No other item joins: not one created under the epic itself,
 moved below it, made a prerequisite of a member, or created by another role, apart from
 the finding and the build piece below.
 
@@ -406,8 +419,8 @@ with `epic_finding` on the creation, the one open epic the finding may belong to
 item is not put under the epic. A reviewer session that neither found it nor wrote it is
 given the epic's description as you named it, each member's text as copied, the items you
 took out with your words, the finding's text and the report it came from. Judged inside,
-and while fewer than twelve have joined, it joins and may start. Judged outside, or cannot
-tell, or with twelve already joined, or where it waits on open work outside the epic, it
+and while there is room, it joins and may start. Judged outside, or cannot
+tell, or with as many joined as may, or where it waits on open work outside the epic, it
 does not join and starts nothing; the harness asks you once, shown under "Needs your
 decision". The question is said in the finding's own Slack thread and is never sent to
 you directly, because nothing waits on your answer. It names the finding, the report and
@@ -416,7 +429,9 @@ listing any open work it waits on, puts it in, and
 `yoyo epic remove <epic> <finding> --words "<why>"` keeps it out, records your words, and
 takes the question off `yoyo status`, the dashboard and the Blocked list. Nothing waits on
 your answer and the epic carries on, and the finding
-is never judged again. An item that already existed never joins this way, and the field
+is never judged again, unless it was turned away for the limit alone and there is room
+again. Where the limit is why, the question says how many pieces have joined and how many
+may. An item that already existed never joins this way, and the field
 is refused while epic mode is off or where the epic it names is not open. A finding that
 joined is like any other piece that joined.
 
@@ -433,15 +448,15 @@ reviewer session that wrote neither the item nor the document is given what a fi
 is, with the document as that commit holds it in place of a report. It answers inside
 only where the item asks for what the build piece asks and no more, and that is already
 asked by the epic's description or a member's text: a role writes the design, so the
-design never widens what you named. Judged inside, and while fewer than twelve have
-joined, it joins and may start, and counts toward the twelve. Otherwise it starts nothing,
+design never widens what you named. Judged inside, and while there is room, it
+joins and may start, and counts toward the limit. Otherwise it starts nothing,
 and you are asked once, exactly as for a finding, naming the member, the document and the
 build piece. It may wait on another build piece of the same design that joined first; one
 waiting on a piece that did not join waits on open work outside the epic, and does not
 join.
 
 `yoyo status` shows under each open epic every item that joined without you, by which
-act and from what, with the reviewer's reason and how many of the twelve are used, and
+act and from what, with the reviewer's reason, how many have joined and how many may, and
 each finding or build piece it asked you about.
 
 A watching scheduler makes the judgments beside its other work. The pause is read

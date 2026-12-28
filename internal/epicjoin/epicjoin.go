@@ -27,7 +27,9 @@
 // to the Lead Product Manager as a report, whose handling is her answer. The
 // rule is the design's "A piece edited after it joined" and "What records the
 // answer on scope". The code that starts a developer reads the same record
-// (epicprogress.View.TextWait). Where her handling names the operator, the
+// (epicprogress.View.TextWait). A piece turned away only because as many had joined
+// as may is judged once there is room, oldest first
+// (docs/decisions/how-many-pieces-may-join-an-epic.md). Where her handling names the operator, the
 // harness puts its own one question to him (operator.go).
 package epicjoin
 
@@ -70,6 +72,7 @@ type Progress interface {
 	Judged(naming epicprogress.Naming, item string, outcome epicprogress.Outcome) error
 	Rejudge(naming epicprogress.Naming, item, judgment, digest string) error
 	Reread(naming epicprogress.Naming, item, judgment string) error
+	JudgeForRoom(naming epicprogress.Naming, item, judgment, digest, question string) (began bool, err error)
 	CopyLate(naming epicprogress.Naming, item string, text epicscope.Text) (epicscope.Text, error)
 	Questioned(naming epicprogress.Naming, item, judgment, report string) (string, error)
 	SawText(naming epicprogress.Naming, item, digest string) error
@@ -166,6 +169,9 @@ const (
 	// the Lead Product Manager's handling of a piece's question about scope named
 	// him (operator.go).
 	askOperator
+	// judgeForRoom is the judgment of a piece turned away for the limit alone, once
+	// there is room (epicprogress.View.HasRoomAgain).
+	judgeForRoom
 )
 
 // Owed reports whether a judgment, a note on a correcting piece, or a question
@@ -320,6 +326,7 @@ func (j Joiner) owed(ctx context.Context) ([]owed, map[string]beads.WorkItem, er
 		if !j.decide(naming).MayStart() {
 			continue
 		}
+		first := len(found)
 		entry, _ := view.Entry(naming)
 		since := memberSince(epic, entry, view.Items(epic))
 		for _, item := range listed {
@@ -342,6 +349,9 @@ func (j Joiner) owed(ctx context.Context) ([]owed, map[string]beads.WorkItem, er
 			if err != nil {
 				return nil, nil, err
 			}
+			if view.HasRoomAgain(epic, piece) {
+				next, due = judgeForRoom, true
+			}
 			if due {
 				one := owed{epic, piece, item, true, next, nil}
 				if comment, correcting := entry.CorrectingComment(item.ID); correcting {
@@ -350,8 +360,63 @@ func (j Joiner) owed(ctx context.Context) ([]owed, map[string]beads.WorkItem, er
 				found = append(found, one)
 			}
 		}
+		oldestFirst(found[first:])
 	}
 	return found, items, nil
+}
+
+// oldestFirst puts the pieces waiting for one of the places in an epic ahead of
+// those first seen now, oldest first, so that what room there is goes to the
+// piece that has waited longest.
+func oldestFirst(found []owed) {
+	waited := func(one owed) bool { return one.asked && (one.step == judgeForRoom || one.step == judgeIt) }
+	slices.SortStableFunc(found, func(a, b owed) int {
+		switch {
+		case waited(a) && waited(b):
+			return a.piece.At.Compare(b.piece.At)
+		case waited(a):
+			return -1
+		case waited(b):
+			return 1
+		}
+		return 0
+	})
+}
+
+// standingQuestion is the question already filed about a piece turned away for the
+// limit, which its judgment once there is room answers or leaves standing: the
+// operator's, for a finding or a build piece; and otherwise the Lead Product
+// Manager's, about scope or about the piece as an outside item that could block a
+// member. One she has handled was answered before this judgment, so it does not
+// stand, and an answer other than inside files a new one.
+func (j Joiner) standingQuestion(entry epicprogress.Entry, piece epicprogress.Piece) (string, error) {
+	var carried string
+	if piece.Reread != nil && !piece.Reread.Answered {
+		carried = piece.Reread.Question
+	}
+	if piece.Admitted() {
+		if piece.Question != "" {
+			return piece.Question, nil
+		}
+		return carried, nil
+	}
+	if j.Evidence.Reports == nil {
+		return "", nil
+	}
+	pile := &pile{reports: j.Evidence.Reports}
+	blocker, _ := entry.Blocker(piece.WorkItemID)
+	for _, question := range []string{carried, blocker.Report} {
+		filed, err := pile.filed(question)
+		if err != nil {
+			return "", err
+		}
+		if _, handled, err := pile.answer(question); err != nil {
+			return "", err
+		} else if filed && !handled {
+			return question, nil
+		}
+	}
+	return "", nil
 }
 
 // mayJoin is the piece an item nothing was asked about yet would be judged as, and
@@ -393,7 +458,7 @@ func (j Joiner) undecided(view epicprogress.View, epic epicscope.Epic, entry epi
 			continue
 		}
 		if piece, asked := entry.Asked(item.ID); asked {
-			waiting[item.ID] = piece.Outcome == nil
+			waiting[item.ID] = piece.Outcome == nil || view.HasRoomAgain(epic, piece)
 			continue
 		}
 		_, _, waiting[item.ID] = j.mayJoin(view, epic, entry, since, item)
@@ -611,6 +676,26 @@ func (j Joiner) judge(ctx context.Context, one owed, items map[string]beads.Work
 		if err := j.Progress.Reread(naming, piece.WorkItemID, piece.Judgment); err != nil {
 			return err
 		}
+	case judgeForRoom:
+		view, err := j.read()
+		if err != nil {
+			return err
+		}
+		entry, _ := view.Entry(naming)
+		question, err := j.standingQuestion(entry, piece)
+		if err != nil {
+			return err
+		}
+		id, err := j.NewID()
+		if err != nil {
+			return err
+		}
+		piece.Judgment, piece.Digest, piece.Outcome = id, epicprogress.TextDigest(one.item), nil
+		// A piece judged just before it may have taken the last place. It then stays
+		// turned away as it was.
+		if began, err := j.Progress.JudgeForRoom(naming, piece.WorkItemID, piece.Judgment, piece.Digest, question); err != nil || !began {
+			return err
+		}
 	}
 	if !one.asked {
 		id, err := j.NewID()
@@ -646,7 +731,7 @@ func (j Joiner) judge(ctx context.Context, one owed, items map[string]beads.Work
 	}
 	entry, _ := view.Entry(naming)
 	// A piece that joined keeps its one place however often it is judged.
-	if full := entry.Full(); full != "" && !entry.Has(piece.WorkItemID) {
+	if full := entry.Full(epic); full != "" && !entry.Has(piece.WorkItemID) {
 		return settle(epicprogress.Outcome{Answer: epicprogress.AnswerLimit, Why: full})
 	}
 	asks, members := system, ""

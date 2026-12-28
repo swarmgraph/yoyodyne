@@ -585,7 +585,7 @@ stays with the Lead Product Manager, and status names that document beside it. A
 closed member that holds child items in the tracker
 counts as done when every child is done in the same ways, at any depth, and status names
 each child that is not. The children do not become members, start nothing, and do not
-count toward the twelve; the check of the whole epic is given each child's change with
+count toward the number that may join; the check of the whole epic is given each child's change with
 its member's. A closed member whose work landed under another item counts as done
 by a tie: the Lead Product Manager closes it with `delivered_by` naming that item, and
 the harness first checks that the item is closed and has its own landed change on its

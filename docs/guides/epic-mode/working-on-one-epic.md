@@ -104,9 +104,10 @@ answers: the `yoyo epic add` that would put it in, and the `yoyo epic remove` wi
 your words that keeps it out and takes the question off every list. The epic
 carries on meanwhile.
 
-At most twelve pieces join one epic without you, counting split pieces, corrections and
-findings together, and `yoyo status` shows each one, where it came from, the reviewer's
-reason, and how many of the twelve are used. See
+At most twelve pieces join one epic without you, or twice the number of members you put
+in where that is more, counting split pieces, corrections and findings together. A piece
+turned away for that limit alone is judged once you make room by adding members. `yoyo status` shows each one that joined,
+where it came from, the reviewer's reason, how many have joined and how many may. See
 [what joins a named epic](../choosing-what-the-factory-works-on.md#what-joins-a-named-epic).
 
 To take an item out, or to keep out one you were asked about, give your reason:
