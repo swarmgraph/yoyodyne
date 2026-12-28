@@ -2,6 +2,7 @@ package maintain
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"sync"
 	"testing"
@@ -586,5 +587,47 @@ func TestAReleaseCutRunsBesideThePassesAndHoldsATakeUpBack(t *testing.T) {
 	cut.mu.Unlock()
 	if calls != 1 {
 		t.Errorf("the cut was started %d times across two passes, want once while it was under way", calls)
+	}
+}
+
+// movingRecord is the record of the move to the new home as a test sets it.
+type movingRecord struct {
+	underway bool
+	err      error
+}
+
+func (m movingRecord) Underway() (runstate.Moving, bool, error) {
+	if m.err != nil || !m.underway {
+		return runstate.Moving{}, false, m.err
+	}
+	return runstate.Moving{Phase: runstate.MovingDraining, CreatedBy: runstate.MovingSupervisor{ProductID: "calc", Process: 42}, CreatedAt: time.Date(2026, 9, 29, 16, 0, 0, 0, time.UTC), DrainLimit: 2 * time.Hour}, true, nil
+}
+
+// While the state is being moved to the new home `yoyo reconcile` refuses, so
+// the pass does not run it: the step is skipped for the move and the pass has
+// not failed. Once the move has ended the next pass runs it.
+func TestAPassDuringTheMoveSkipsReconcileAndHasNotFailed(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	f.pass.Moving = movingRecord{underway: true}
+
+	recorded := f.pass1(t)
+	step := stepNamed(t, recorded, StepReconcile)
+	if step.Outcome != runstate.StepSkipped || !strings.Contains(step.Detail, runstate.MovingReason) {
+		t.Fatalf("reconcile step = %+v, want it skipped for the move", step)
+	}
+	if recorded.Problem != "" || recorded.Failed || len(f.runner.ran()) != 0 {
+		t.Fatalf("problem = %q, failed = %t, ran %v; want a pass that did not fail and ran nothing", recorded.Problem, recorded.Failed, f.runner.ran())
+	}
+
+	f.pass.Moving = movingRecord{}
+	f.now = f.now.Add(10 * time.Minute)
+	if step := stepNamed(t, f.pass1(t), StepReconcile); step.Outcome != runstate.StepRan {
+		t.Fatalf("reconcile step after the move = %+v, want it run", step)
+	}
+	f.pass.Moving = movingRecord{err: errors.New("permission denied")}
+	f.now = f.now.Add(10 * time.Minute)
+	if step := stepNamed(t, f.pass1(t), StepReconcile); step.Outcome != runstate.StepFailed || !strings.Contains(step.Detail, "permission denied") {
+		t.Fatalf("reconcile step over an unreadable record = %+v, want it failed saying why", step)
 	}
 }

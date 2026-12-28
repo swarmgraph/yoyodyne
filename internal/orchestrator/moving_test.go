@@ -190,3 +190,35 @@ func TestWhileTheStateIsBeingMovedTheDispatchersStartNoWakeup(t *testing.T) {
 		t.Fatalf("after the move: %+v, %v; want the wakeup claimed", waiting, err)
 	}
 }
+
+// A move that outlasts a recurring task's interval and then ends is what kept
+// the task: the miss names the move and carries no severity, so nothing is
+// reported as breakage, and the task fires at the pull that finds it ended.
+func TestAPassKeptByTheMovePastItsIntervalIsNoBreakage(t *testing.T) {
+	t.Parallel()
+
+	harness := newScheduleHarness()
+	due := harness.clock().Add(10 * time.Minute)
+	tasks := &cadencedTasks{clock: harness.clock, every: time.Hour, firedAt: due.Add(-time.Hour)}
+	harness.recurring = tasks
+	moving := &movingSwitch{underway: true}
+	ends := due.Add(110 * time.Minute)
+	harness.onSleep = func(h *scheduleHarness, _ int) bool {
+		if !h.clock().Before(ends) {
+			moving.set(false)
+		}
+		return h.clock().Before(ends.Add(10 * time.Minute))
+	}
+	scheduler := Scheduler{Open: whileMoving(harness, moving), Watching: true, Sleep: harness.sleep, besideTurns: harness.beside, Now: harness.clock}
+	if _, err := scheduler.Schedule(context.Background()); err != nil {
+		t.Fatalf("Schedule() error = %v", err)
+	}
+	tasks.mu.Lock()
+	defer tasks.mu.Unlock()
+	if len(tasks.misses) != 1 || tasks.misses[0].Severity != "" || !strings.Contains(tasks.misses[0].Why, runstate.MovingReason) {
+		t.Fatalf("misses = %+v, want one that names the move and carries no severity", tasks.misses)
+	}
+	if len(tasks.firings) != 1 || tasks.firings[0].Before(ends) {
+		t.Fatalf("firings = %v, want one, once the move ended at %s", tasks.firings, ends)
+	}
+}

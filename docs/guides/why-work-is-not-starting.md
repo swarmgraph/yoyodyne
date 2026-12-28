@@ -124,6 +124,15 @@ dashboard refuses every act taken from the page, and the command line every
 command that would write state, such as `yoyo pause` or `yoyo triage`, each with
 a message saying the state is being moved and to try again after.
 
+None of this is reported as a fault. However long the move takes, it is not a
+stall, and once it ends the wait for ready work is counted from its end. A
+recurring pass that fell due while it stood is recorded in `yoyo sweeps` as
+missed because of the move, with no report filed, and the supervisor's
+maintenance pass and forge check leave out `yoyo reconcile` and
+`yoyo forge-check`, saying why, rather than recording a failure. `yoyo work
+--watch` is the one command among these that still starts: its pulls start
+nothing until the move has ended.
+
 ## When nothing happened at all
 
 Under the four lines, `yoyo status` reads back every stretch in which this

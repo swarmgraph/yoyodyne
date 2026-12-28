@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/ownership"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 	"github.com/mason-bryant/yoyodyne/internal/teamclaim"
 )
@@ -50,5 +51,25 @@ func TestTheBannerSaysAMoveToTheNewHomeIsUnderWay(t *testing.T) {
 	}
 	if none := read(movingRecord{}); none.Moving != nil || strings.Contains(none.RenderBanner(), runstate.MovingReason) {
 		t.Fatalf("no move: moving = %#v, banner %q; want nothing said about one", none.Moving, none.RenderBanner())
+	}
+}
+
+// A slot left empty for the move to the new home is not idleness: the stretch
+// the review of unmet goals is woken by begins at the first account after it.
+func TestTheMoveToTheNewHomeIsNotCountedAsIdleTime(t *testing.T) {
+	t.Parallel()
+	account := func(at time.Time, reason string) runstate.WatchTransition {
+		return runstate.WatchTransition{SessionID: "watch-1", State: runstate.WatchWatching, At: at,
+			EmptySlots: &runstate.EmptySlots{Cause: ownership.EmptySlotRule, Reason: reason, Slots: []int{1}, Since: at, At: at}}
+	}
+	began := moment.Add(-3 * time.Hour)
+	during := []runstate.WatchTransition{account(began, runstate.MovingReason+": it began")}
+	if stretch, standing := CurrentIdleStretch(during); standing {
+		t.Fatalf("CurrentIdleStretch() during the move = %+v, want none", stretch)
+	}
+	after := began.Add(2 * time.Hour)
+	stretch, standing := CurrentIdleStretch(append(during, account(after, "a rule keeps the work out")))
+	if !standing || !stretch.Since.Equal(after) {
+		t.Fatalf("CurrentIdleStretch() after the move = %+v, %t; want it counted from %s", stretch, standing, after)
 	}
 }

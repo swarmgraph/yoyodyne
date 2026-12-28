@@ -983,7 +983,7 @@ func (t Trigger) Missed(ctx context.Context, missed RecurringMiss) error {
 		StartedAt: missed.Due,
 		EndedAt:   now,
 		Problem:   problem,
-		Missed:    &runstate.MissedPass{Trigger: missed.trigger(), How: runstate.MissUnfired},
+		Missed:    &runstate.MissedPass{Trigger: missed.trigger(), How: runstate.MissUnfired, Held: missed.Severity == ""},
 	}); err != nil {
 		problems = append(problems, fmt.Errorf("record the missed %s: %w", missed.subject(), err))
 	}

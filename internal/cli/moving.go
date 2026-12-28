@@ -26,6 +26,15 @@ import (
 // records, the tracker, and the governed documents a command writes for a
 // role or a person.
 //
+// The supervisor runs reconcile and forge-check on schedules of its own, and
+// reads the same record before it starts either, so a refusal here is only ever
+// a person's to read (maintain.Pass.Moving, forgecheck.Check.Moving).
+//
+// `yoyo work --watch` is not refused (writesState): each of its pulls reads the
+// record and starts nothing, and the supervisor has to be able to start it
+// again during a move, or a watch session that ended would be a part that will
+// not start.
+//
 // Left out on purpose, besides chat and the product's own parts named above:
 // the commands that only read (status, reports, sweeps, stale, invocations,
 // exchange, evaluation, item, doctor, version, help and the listing
@@ -82,12 +91,12 @@ func writesState(args []string) bool {
 		return false
 	}
 	for _, name := range writingFlags[args[0]] {
-		for _, arg := range args[1:] {
-			flag := strings.TrimLeft(arg, "-")
-			if strings.HasPrefix(arg, "-") && (flag == name || strings.HasPrefix(flag, name+"=") && !strings.HasSuffix(flag, "=false")) {
-				return true
-			}
+		if givenFlag(args[1:], name) {
+			return true
 		}
+	}
+	if args[0] == "work" && givenFlag(args[1:], "watch") {
+		return false
 	}
 	subcommands, known := writingCommands[args[0]]
 	if !known {
@@ -105,6 +114,26 @@ func writesState(args []string) bool {
 		}
 	}
 	return false
+}
+
+// givenFlag reports whether args set the named true-or-false flag.
+func givenFlag(args []string, name string) bool {
+	for _, arg := range args {
+		flag := strings.TrimLeft(arg, "-")
+		if strings.HasPrefix(arg, "-") && (flag == name || strings.HasPrefix(flag, name+"=") && !strings.HasSuffix(flag, "=false")) {
+			return true
+		}
+	}
+	return false
+}
+
+// movingFrom is the record for a reader that takes a nil one as no move, since
+// an interface holding a nil store is not nil.
+func movingFrom(store *runstate.MovingStore) movingRecords {
+	if store == nil {
+		return nil
+	}
+	return store
 }
 
 // movingRecords says whether the state is being moved. It is satisfied by

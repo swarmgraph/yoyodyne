@@ -94,6 +94,10 @@ type Checker struct {
 	// session fills no developer slot on that provider while it stands, on purpose and after reporting
 	// it once. Optional for the reason Outages is.
 	LaunchSettings readmodel.LaunchSettingsHolds
+	// Moving is the record of the state being moved to the new home, read because
+	// every pull starts nothing on purpose while one is under way. Optional for
+	// the reason Outages is.
+	Moving readmodel.Moving
 	// Backlog is asked only where nothing else accounts for the quiet, which is
 	// what keeps a healthy idle product from spawning a tracker process on every
 	// check.
@@ -252,6 +256,17 @@ func (c Checker) Check(ctx context.Context) (Reading, error) {
 		}
 	}
 
+	var moving *runstate.Moving
+	if c.Moving != nil {
+		record, underway, err := c.Moving.Underway()
+		if err != nil {
+			return Reading{}, fmt.Errorf("read whether the state is being moved to the new home: %w", err)
+		}
+		if underway {
+			moving = &record
+		}
+	}
+
 	activity := readmodel.Activity{
 		// Dated from the last moment a slot was held rather than the last start,
 		// so a batch of runs ending just before the pull that refills the slots
@@ -271,6 +286,7 @@ func (c Checker) Check(ctx context.Context) (Reading, error) {
 		Running:      readmodel.ActiveRuns(runs, now, c.runActivityWindow()),
 		OperatorHeld: operatorHeld,
 		IntakeHeld:   intakeHeld,
+		Moving:       moving,
 		// The provider refusing to serve any more work, as the session that met it
 		// recorded: a session waiting out a usage window starts nothing over a ready
 		// queue and looks from here exactly like one that has died.

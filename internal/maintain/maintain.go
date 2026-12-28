@@ -314,6 +314,12 @@ type Underway interface {
 	Underway() string
 }
 
+// Moving is the record of the state being moved to the new home. It is
+// satisfied by *runstate.MovingStore, and only read here.
+type Moving interface {
+	Underway() (runstate.Moving, bool, error)
+}
+
 // Releaser is the release step: a decided release cut and its tag pushed. It
 // is satisfied by *releasecut.Cutter.
 type Releaser interface {
@@ -344,6 +350,9 @@ type Pass struct {
 	NoRebuild string
 	Host      Host
 	Runner    execution.ProcessRunner
+	// Moving, where wired, is read before reconcile is run, which refuses while
+	// the state is being moved to the new home; the step is then skipped.
+	Moving Moving
 	// Release cuts a decided release, and is nil where nothing is wired to;
 	// the step then says so.
 	Release Releaser
@@ -796,6 +805,17 @@ func (p *Pass) reconcile(ctx context.Context) runstate.SweepStep {
 	if p.Runner == nil {
 		step.Outcome, step.Detail = runstate.StepSkipped, "no process runner is wired, so nothing can be run"
 		return step
+	}
+	if p.Moving != nil {
+		moving, underway, err := p.Moving.Underway()
+		if err != nil {
+			step.Outcome, step.Detail = runstate.StepFailed, fmt.Sprintf("yoyo reconcile was not run, because whether the state is being moved to the new home could not be read: %v", err)
+			return step
+		}
+		if underway {
+			step.Outcome, step.Detail = runstate.StepSkipped, "yoyo reconcile was not run, because "+moving.Says()
+			return step
+		}
 	}
 	result, err := p.Runner.Run(ctx, execution.Command{
 		Name:    p.Program,

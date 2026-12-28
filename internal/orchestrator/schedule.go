@@ -3082,6 +3082,10 @@ pulling:
 		}
 		if underway {
 			said := moving.Says()
+			// The hold is a quiet one, as the operator's pause is: a pass that
+			// falls due while the state is being moved is recorded as missed for
+			// the move, and reported to nobody as breakage.
+			cadence.hold(recurringHold{why: said, at: s.now(), quiet: true})
 			schedule.Blocked = said
 			schedule.Moving = said
 			pullSlots.say(pullSlots.ruleAccount(said))
@@ -6680,9 +6684,9 @@ func (s Scheduler) fire(ctx context.Context, schedule *Schedule, pull Pull) recu
 }
 
 // recurringHold is what kept a pass from firing a due task, and when the pass
-// found it. Quiet marks the operator's own pause, which a missed cadence
-// records and says to nobody: a stop somebody placed on purpose is not
-// breakage. Refused marks a firing the provider or the role's lease turned
+// found it. Quiet marks the operator's own pause and the move to the new home,
+// which a missed cadence records and says to nobody: a stop placed on purpose
+// is not breakage. Refused marks a firing the provider or the role's lease turned
 // away, which is said as a warning rather than as the harness's own breakage.
 type recurringHold struct {
 	why     string

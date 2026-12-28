@@ -942,7 +942,12 @@ func (p *product) residents(host *supervise.Supervisor, log func(format string, 
 	if err != nil {
 		return nil, nil, err
 	}
+	moving, err := runstate.NewMovingStore(p.stateRoot)
+	if err != nil {
+		return nil, nil, err
+	}
 	pass := &maintain.Pass{
+		Moving:         moving,
 		RunIndex:       runIndex,
 		Runs:           runIndex,
 		Product:        productID,
@@ -1148,6 +1153,13 @@ func (p *product) forgeCheck(repository string, log func(format string, args ...
 	if err == nil {
 		check.Certificates = certificates
 	}
+	// Without the record, a check started during a move is refused by the
+	// command itself and said as a check that did not finish.
+	if moving, err := runstate.NewMovingStore(p.stateRoot); err != nil {
+		log("the forge check cannot read whether the state is being moved to the new home: %v", err)
+	} else {
+		check.Moving = moving
+	}
 	return check, true
 }
 
@@ -1288,7 +1300,13 @@ func (p *product) factoryWatch(log func(format string, args ...any)) (*watchdog.
 		log("the factory stall check is not running: %v", err)
 		return nil, false
 	}
+	moving, err := runstate.NewMovingStore(p.stateRoot)
+	if err != nil {
+		log("the factory stall check is not running: %v", err)
+		return nil, false
+	}
 	return &watchdog.FactoryWatch{
+		Moving:  moving,
 		Runs:    runs,
 		Passes:  passes,
 		Holds:   holds,

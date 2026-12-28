@@ -83,7 +83,9 @@ Each pass takes nineteen steps, in this order, and each is recorded:
   [stall reading](why-work-is-not-starting.md#when-nothing-happened-at-all). The pull requests waiting
   for a person to merge them are not read here but by
   [the forge check](#the-supervisors-forge-check). It runs beside the
-  supervisor's looks at the parts rather than holding them up, and is marked
+  supervisor's looks at the parts rather than holding them up. While the
+  state is being moved to the new home it is not run, and the step is skipped
+  saying so. It is marked
   as the pass's so it is not [counted as a hand step](steps-only-you-can-take.md#counting-your-hand-steps).
   A clean-up of one finished run — settling what it left, removing its
   checkout folder or branch, or telling its item that its escalation ended —

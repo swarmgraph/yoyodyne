@@ -301,3 +301,39 @@ func TestChecksFailingOnTheCertificateStoreAreRecordedAndSaidOnce(t *testing.T) 
 		t.Fatalf("cleared line said %d times, want once: %q", n, logged)
 	}
 }
+
+type movingRecord struct{ underway bool }
+
+func (m movingRecord) Underway() (runstate.Moving, bool, error) {
+	if !m.underway {
+		return runstate.Moving{}, false, nil
+	}
+	return runstate.Moving{Phase: runstate.MovingDraining, CreatedBy: runstate.MovingSupervisor{ProductID: "calc", Process: 42}, CreatedAt: time.Date(2026, 11, 3, 15, 0, 0, 0, time.UTC), DrainLimit: 2 * time.Hour}, true, nil
+}
+
+// While the state is being moved to the new home `yoyo forge-check` refuses,
+// so no check is started and none is said to have failed; the first check due
+// after the move is started.
+func TestNoForgeCheckIsStartedDuringTheMove(t *testing.T) {
+	t.Parallel()
+	m := &machine{}
+	check := newCheck(m)
+	var said []string
+	check.Log = func(format string, args ...any) { said = append(said, fmt.Sprintf(format, args...)) }
+	check.Moving = movingRecord{underway: true}
+	start := time.Date(2026, 11, 3, 16, 0, 0, 0, time.UTC)
+	check.Look(context.Background(), start)
+	check.Look(context.Background(), start.Add(time.Minute))
+	if started, _ := m.counts(); started != 0 {
+		t.Fatalf("%d check(s) started during the move, want none", started)
+	}
+	if _, ended := check.Last(); ended || len(said) != 1 || !strings.Contains(said[0], runstate.MovingReason) {
+		t.Fatalf("said %q, a check ended: %t; want the move said once and no check counted as failed", said, ended)
+	}
+	check.Moving = movingRecord{}
+	check.Look(context.Background(), start.Add(5*time.Minute))
+	check.Wait(context.Background())
+	if started, _ := m.counts(); started != 1 {
+		t.Fatalf("%d check(s) started after the move, want one", started)
+	}
+}

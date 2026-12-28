@@ -10,6 +10,7 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/launchd"
 	"github.com/mason-bryant/yoyodyne/internal/maintain"
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator"
@@ -172,5 +173,30 @@ func TestTheProductWiresTheLaunchAgentStep(t *testing.T) {
 	p.goos = "linux"
 	if _, pass, err = p.residents(nil, nil); err != nil || pass.LaunchAgent == nil || pass.LaunchAgent.GOOS != "linux" {
 		t.Fatalf("a Linux product keeps %+v, %v", pass.LaunchAgent, err)
+	}
+}
+
+// The supervisor's own schedules read the record of the move at the top of the
+// home, so none of them takes a command refused for it, or nothing starting, as
+// a fault.
+func TestTheSupervisorsSchedulesReadTheRecordOfTheMove(t *testing.T) {
+	t.Parallel()
+	resolved, err := config.LoadResolved(writeConfig(t, validConfig))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resolved.Config.Services.Maintenance.Enabled = true
+	resolved.Config.Approvals.Publishing = domain.ApprovalAutomatic
+	p := &product{resolved: resolved, stateRoot: t.TempDir(), program: "/opt/yoyo/bin/yoyo", runner: execution.OSProcessRunner{}}
+	log := func(string, ...any) {}
+	_, pass, err := p.residents(nil, nil)
+	if err != nil || pass == nil || pass.Moving == nil {
+		t.Fatalf("the maintenance pass = %+v, %v; want it to read the record", pass, err)
+	}
+	if check, ok := p.forgeCheck(t.TempDir(), log); !ok || check.Moving == nil {
+		t.Fatalf("the forge check = %+v, %t; want it to read the record", check, ok)
+	}
+	if watch, ok := p.factoryWatch(log); !ok || watch.Moving == nil {
+		t.Fatalf("the factory stall check = %+v, %t; want it to read the record", watch, ok)
 	}
 }

@@ -38,10 +38,12 @@ import (
 	"io/fs"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/home"
+	"github.com/mason-bryant/yoyodyne/internal/ownership"
 	"github.com/mason-bryant/yoyodyne/internal/recordjson"
 )
 
@@ -120,6 +122,12 @@ type Moving struct {
 
 // Underway reports a record holding new work back: any phase but ended.
 func (m Moving) Underway() bool { return m.Phase != MovingEnded }
+
+// ForTheMove reports an account of empty slots kept empty by the move to the
+// new home, which leaves no ready work waiting through any fault of the line.
+func (e EmptySlots) ForTheMove() bool {
+	return e.Cause == ownership.EmptySlotRule && strings.Contains(e.Reason, MovingReason)
+}
 
 // Says is the record as one sentence, for a refusal, a status line, or a
 // pull's account of an empty slot.

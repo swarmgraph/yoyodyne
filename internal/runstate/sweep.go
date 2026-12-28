@@ -1019,6 +1019,10 @@ func (k MissKind) Valid() bool {
 type MissedPass struct {
 	Trigger PassTrigger `json:"trigger"`
 	How     MissKind    `json:"how"`
+	// Held marks a pass kept by a stop placed on purpose — the operator's pause
+	// or the move to the new home — which is not a pass that failed. The record's
+	// EndedAt is when the harness first found it could fire again.
+	Held bool `json:"held,omitempty"`
 }
 
 // IsMiss reports a record marked as a missed pass. A miss recorded before the

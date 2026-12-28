@@ -72,7 +72,8 @@ func TestOnlyCommandsThatWriteStateAreRefusedForTheMove(t *testing.T) {
 	t.Parallel()
 	for _, args := range [][]string{{"status"}, {"landing", "--help"}, {"epic", "list"}, {"directive", "list"}, {"amendment", "show", "x"}, {"pause", "--help"}, {"chat"}, {"home", "migrate"},
 		{"epic", "list"}, {"agent", "list"}, {"agent", "memory"}, {"cost"}, {"cost", "--record=false"}, {"tracker", "export"}, {"director", "status"},
-		{"document", "due"}, {"document", "behind"}, {"goals", "check"}} {
+		{"document", "due"}, {"document", "behind"}, {"goals", "check"},
+		{"work", "--watch", "--config", "x"}} {
 		if writesState(args) {
 			t.Errorf("%q is counted as writing state", args)
 		}
@@ -80,7 +81,8 @@ func TestOnlyCommandsThatWriteStateAreRefusedForTheMove(t *testing.T) {
 	for _, args := range [][]string{{"pause"}, {"triage", "rerun", "x"}, {"epic", "add", "e", "i"}, {"amendment", "approve", "x"},
 		{"epic", "budget", "e", "5"}, {"agent", "pass", "factory-flow"}, {"role", "activate", "x"}, {"cost", "--reprice"}, {"cost", "-record=true"},
 		{"forge-check"}, {"mcp", "login", "slack"}, {"heavy-checks", "release", "x"},
-		{"document", "check", "x"}, {"document", "update", "x"}, {"goals", "origins"}} {
+		{"document", "check", "x"}, {"document", "update", "x"}, {"goals", "origins"},
+		{"work"}, {"work", "--limit", "1"}, {"work", "--watch=false"}, {"reconcile"}} {
 		if !writesState(args) {
 			t.Errorf("%q is not counted as writing state", args)
 		}
