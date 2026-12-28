@@ -21,6 +21,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator"
+	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
@@ -79,8 +80,8 @@ func providerExecutables(cfg config.Config) []string {
 //
 // stateRoot is the product's state root as productStateRoot agreed it. The
 // services folder every session is refused is found there, so a session other
-// than a developer's is not started where it is empty, and a Claude Code adapter
-// records there the usage windows its invocations hear.
+// than a developer's is not started where it is empty, and each adapter records
+// there the usage windows its invocations hear.
 func providerBackend(cfg config.Config, stateRoot string, named domain.Backend, runner execution.ProcessRunner) backend.Backend {
 	return providerBackendIn(cfg, stateRoot, named, runner, "")
 }
@@ -103,6 +104,7 @@ func providerBackendIn(cfg config.Config, stateRoot string, named domain.Backend
 			case codex.Backend:
 				adapter.Context = cfg.Codex.Anchored(cfg.Product.Repository)
 				adapter.ModelProvider = cfg.Codex.ModelProvider
+				adapter.UsageWindows = usageWindowRecorder(cfg, stateRoot)
 				adapter.StateRoot = stateRoot
 				return adapter
 			case claudecode.Backend:
@@ -122,8 +124,8 @@ func providerBackendIn(cfg config.Config, stateRoot string, named domain.Backend
 	return claudecode.Backend{Runner: runner, Provider: named, ConfigDir: configDir, StateRoot: stateRoot, Context: cfg.ClaudeCode.Anchored(cfg.Product.Repository), UsageWindows: usageWindowRecorder(cfg, stateRoot)}
 }
 
-// usageWindowRecorder is where every Claude Code invocation this process makes
-// records the usage windows the provider reports, as they arrive: the product's
+// usageWindowRecorder is where every invocation this process makes records the
+// usage windows its provider reports, as they are read: the product's
 // usage-window record under the state root the caller opened through
 // productStateRoot. A caller with no state root records nothing beyond the
 // event log rather than refusing to run. A reading heard by an invocation that
@@ -157,19 +159,30 @@ func (r accountedUsageWindows) RecordUsageWindows(readings []backend.UsageWindow
 	return r.store.RecordUsageWindows(readings)
 }
 
-// usageWindowAccounts is every configured account a provider that reports its
-// usage windows can run under, each of which the surfaces say "no reading yet"
-// for until one arrives: every account but one stated to be another provider's.
-// A project that names no account runs under the default one.
-func usageWindowAccounts(cfg config.Config) []string {
+// usageWindowAccounts is every configured account under each provider that
+// reports its usage windows and can run there, each of which the surfaces say
+// "no reading yet" for until one arrives. Claude Code is said for every account
+// but one stated to be another provider's. Codex is said for every account
+// stated to be its own, and, where an agent is configured to run on Codex, for
+// every account stated to be nobody's. A project that names no account runs
+// under the default one.
+func usageWindowAccounts(cfg config.Config) []readmodel.UsageAccount {
 	aliases := cfg.AccountAliases()
 	if len(aliases) == 0 {
-		return []string{config.DefaultAccountAlias}
+		aliases = []string{config.DefaultAccountAlias}
 	}
-	accounts := make([]string, 0, len(aliases))
+	codexServes := false
+	for _, agent := range cfg.Agents {
+		codexServes = codexServes || agent.Backend == domain.BackendCodex
+	}
+	accounts := make([]readmodel.UsageAccount, 0, len(aliases))
 	for _, alias := range aliases {
-		if provider := cfg.AccountProvider(alias); provider == "" || provider == domain.BackendClaudeCode {
-			accounts = append(accounts, alias)
+		stated := cfg.AccountProvider(alias)
+		if stated == "" || stated == domain.BackendClaudeCode {
+			accounts = append(accounts, readmodel.UsageAccount{Provider: domain.BackendClaudeCode, Account: alias})
+		}
+		if stated == domain.BackendCodex || (stated == "" && codexServes) {
+			accounts = append(accounts, readmodel.UsageAccount{Provider: domain.BackendCodex, Account: alias})
 		}
 	}
 	return accounts

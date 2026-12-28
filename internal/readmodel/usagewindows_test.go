@@ -22,6 +22,14 @@ func windowReading(account, window string, utilization float64, resets, at time.
 	return backend.UsageWindowReading{Provider: domain.BackendClaudeCode, Account: account, Window: window, Utilization: &utilization, ResetsAt: &resets, At: at}
 }
 
+func claudeAccounts(aliases ...string) []UsageAccount {
+	var accounts []UsageAccount
+	for _, alias := range aliases {
+		accounts = append(accounts, UsageAccount{Provider: domain.BackendClaudeCode, Account: alias})
+	}
+	return accounts
+}
+
 var usageNow = time.Date(2026, 10, 11, 9, 0, 0, 0, time.UTC)
 
 // An account with no reading says so in words rather than as a zero, and a
@@ -31,7 +39,7 @@ func TestAnAccountWithNoUsageReadingSaysNoReadingYet(t *testing.T) {
 	week := usageNow.Add(5 * 24 * time.Hour)
 	windows := ReadUsageWindows(fakeUsageWindows{readings: []backend.UsageWindowReading{
 		windowReading("default", "seven_day", 0.03, week, usageNow.Add(-4*time.Minute)),
-	}}, []string{"default", "second"}, 0, usageNow)
+	}}, claudeAccounts("default", "second"), 0, usageNow)
 	if len(windows.Accounts) != 2 || windows.Accounts[1].Account != "second" {
 		t.Fatalf("accounts = %+v, want both named accounts", windows.Accounts)
 	}
@@ -41,10 +49,10 @@ func TestAnAccountWithNoUsageReadingSaysNoReadingYet(t *testing.T) {
 	if strings.Contains(windows.Accounts[1].Says, "0%") {
 		t.Fatalf("an account with no reading is said as a zero: %q", windows.Accounts[1].Says)
 	}
-	if none := ReadUsageWindows(nil, []string{"default"}, 0, usageNow); len(none.Accounts) != 0 {
+	if none := ReadUsageWindows(nil, claudeAccounts("default"), 0, usageNow); len(none.Accounts) != 0 {
 		t.Fatalf("no record wired = %+v, want nothing said", none)
 	}
-	unread := ReadUsageWindows(fakeUsageWindows{err: errors.New("decode usage window record: unexpected EOF")}, []string{"default"}, 0, usageNow)
+	unread := ReadUsageWindows(fakeUsageWindows{err: errors.New("decode usage window record: unexpected EOF")}, claudeAccounts("default"), 0, usageNow)
 	if unread.Problem == "" || unread.Accounts[0].Says != "default: the readings could not be read" {
 		t.Fatalf("unreadable record = %+v, want it said rather than no reading", unread)
 	}
@@ -62,7 +70,7 @@ func TestTheFableWeekIsSaidBesideTheAccounts(t *testing.T) {
 		windowReading("default", "seven_day", 0.41, week, read),
 		windowReading("default", "seven_day_fable", 0.62, week, read),
 		windowReading("default", "five_hour", 0.07, fiveHours, read),
-	}}, []string{"default"}, 0, usageNow)
+	}}, claudeAccounts("default"), 0, usageNow)
 	account := windows.Accounts[0]
 	if account.SevenDay == nil || len(account.Models) != 1 || account.Models[0].Family != "fable" || account.FiveHour == nil {
 		t.Fatalf("account = %+v, want the week, fable's week, and the five hours", account)
@@ -94,7 +102,7 @@ func TestAWindowPastTheThresholdIsAFactoryProblemOnly(t *testing.T) {
 	}}
 	sources := quietSources()
 	sources.UsageWindows = record
-	sources.UsageAccounts = []string{"default"}
+	sources.UsageAccounts = claudeAccounts("default")
 	sources.Now = func() time.Time { return usageNow }
 	standing := ReadStanding(context.Background(), sources)
 
@@ -116,12 +124,64 @@ func TestAWindowPastTheThresholdIsAFactoryProblemOnly(t *testing.T) {
 		}
 	}
 	if says := standing.UsageWindows.Accounts[0].Says; !strings.Contains(says, "92% of the week used") ||
-		!strings.Contains(says, "five hours 95%, reset at "+localMoment(usageNow.Add(-time.Hour))+" since it was read") {
+		!strings.Contains(says, "five hours 95%, stale: read 3 hours ago, before the limit reset at "+localMoment(usageNow.Add(-time.Hour))) {
 		t.Fatalf("says = %q", says)
 	}
 
 	sources.UsageWindowDegradedPercent = 95
 	if raised := ReadStanding(context.Background(), sources).UsageWindows.Degraded(); len(raised) != 0 {
 		t.Fatalf("at a 95%% threshold, degraded = %+v", raised)
+	}
+}
+
+// One alias signed in to both providers is two accounts, each with its own
+// line, and a limit past the threshold names which of the two it is.
+func TestCodexIsSaidBesideClaudeCodeForOneAlias(t *testing.T) {
+	t.Parallel()
+	week := usageNow.Add(5 * 24 * time.Hour)
+	codex := windowReading("default", "seven_day", 0.93, week, usageNow.Add(-time.Hour))
+	codex.Provider = domain.BackendCodex
+	windows := ReadUsageWindows(fakeUsageWindows{readings: []backend.UsageWindowReading{
+		codex, windowReading("default", "seven_day", 0.41, week, usageNow.Add(-4*time.Minute)),
+	}}, append(claudeAccounts("default"), UsageAccount{Provider: domain.BackendCodex, Account: "second"}), 0, usageNow)
+	want := []string{
+		"default: 41% of the week used, resets " + localMoment(week) + "; read 4 minutes ago",
+		"default on Codex: 93% of the week used, resets " + localMoment(week) + "; read 1 hour ago",
+		"second on Codex: no reading yet",
+	}
+	if len(windows.Accounts) != len(want) {
+		t.Fatalf("accounts = %+v", windows.Accounts)
+	}
+	for index, says := range want {
+		if windows.Accounts[index].Says != says {
+			t.Errorf("says = %q\nwant  %q", windows.Accounts[index].Says, says)
+		}
+	}
+	degraded := windows.Degraded()
+	if len(degraded) != 1 || degraded[0].ID != "codex:default:seven_day" || !strings.Contains(degraded[0].What(), "on account default on Codex is 93% used") {
+		t.Fatalf("degraded = %+v", degraded)
+	}
+}
+
+// A reading older than its window is stale and says its age, with or without a
+// reset time to have passed, and is never degraded capacity.
+func TestAReadingOlderThanItsWindowIsSaidAsStaleWithItsAge(t *testing.T) {
+	t.Parallel()
+	read := usageNow.Add(-8 * 24 * time.Hour)
+	reset := usageNow.Add(-2 * 24 * time.Hour)
+	dated := windowReading("dated", "seven_day", 0.95, reset, read)
+	undated := windowReading("undated", "seven_day", 0.95, reset, read)
+	undated.ResetsAt = nil
+	windows := ReadUsageWindows(fakeUsageWindows{readings: []backend.UsageWindowReading{dated, undated}}, nil, 0, usageNow)
+	for index, want := range []string{
+		"dated: 95% of the week used, stale: read 8 days ago, before the limit reset at " + localMoment(reset),
+		"undated: 95% of the week used, stale: read 8 days ago, longer ago than the limit takes to reset",
+	} {
+		if account := windows.Accounts[index]; account.Says != want || !account.SevenDay.Stale {
+			t.Errorf("says = %q\nwant  %q", account.Says, want)
+		}
+	}
+	if degraded := windows.Degraded(); len(degraded) != 0 {
+		t.Fatalf("stale readings are degraded capacity: %+v", degraded)
 	}
 }

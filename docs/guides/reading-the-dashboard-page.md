@@ -290,7 +290,8 @@ ended.`
 10. **Spend** — opening with each account's provider usage as plain
    information, never as a warning: the share of the week used with Fable's
    own week beside it, each window's reset in local time with the zone named,
-   and how old the reading is, in the same sentence
+   and how old the reading is, a Codex account on a line of its own and a
+   reading from before the last reset said as stale, in the same sentence
    [`yoyo status` prints](what-waits-on-you.md#what-is-printed-above-and-under-the-four-lines) for it,
    shown whatever else the section says. Then the answer to what the machine
    is costing right now: two columns, the last twenty-four

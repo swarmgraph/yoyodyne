@@ -57,9 +57,9 @@ for the harness capturing Codex evidence itself (yoyodyne-ifd.435.30).
   `codex`, a `primary` window of `window_minutes` 10080 (one week) at
   `used_percent` 11, resetting at `resets_at` 1793803253 in Unix seconds
   (November 4, 2026 at 06:40 PST), no `secondary` window, and the plan's type.
-  The amount of credit left is not kept. This is the weekly reading that showing
-  the Codex weekly usage window (yoyodyne-ifd.435.25) is built from
-  (`TestTheSessionRecordKeepsTheWeeklyUsageLimitReading`).
+  The amount of credit left is not kept. This is the weekly reading the adapter
+  records and the surfaces show (`../../usagelimits.go`,
+  `TestTheWeeklyLimitIsReadFromTheSessionRecord`).
 - `first-and-resumed-turns.events.jsonl`: the harness's event log for the same
   three invocations, each `run.started` and `run.completed`, with the usage each
   process's stream ended on (`provider_usage`, as `turn.completed` carried it)
