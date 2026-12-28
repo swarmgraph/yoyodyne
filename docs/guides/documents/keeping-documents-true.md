@@ -61,7 +61,8 @@ both cover a file, the more specific entry decides which one covers it: a file
 beats a pattern, a pattern beats a folder, and a deeper folder beats a
 shallower one. The same reading decides it in `yoyo document covers`, in the
 check made after a landing, and in the documents handed to a run, so each names
-the same part. `checked_at`
+the same part. A run and a review are also handed the parts above it that cover
+the file ([part descriptions](#part-descriptions)). `checked_at`
 is the full id of the commit on the target branch the document was last checked
 against, and is recorded only beside `covers`. A document that describes no
 code, such as a decision about process, leaves both out. The brief, the goals, the non-goals, and the operating rules describe no
@@ -674,7 +675,20 @@ may touch, a part description the change leaves broken fails that change's
 Every run is handed the documents covering the code its item touches, and no
 others, part descriptions first, then guides, and then the designs nearest
 that code, under a heading saying what they are; any that does not fit is
-named as left out.
+named as left out, and one that fits only in part is marked as an excerpt. What
+the run was sent keeps those words, so
+[`yoyo invocations`](../following-a-run.md) shows them afterwards.
+
+Of the part descriptions, a run and a review are handed the one closest to each
+file, and also each part description above it in the document tree that covers
+the same file, the closest first. A part above that does not cover the file is
+not handed over for being above it. Which part a file belongs to does not
+change: it is still the closest one alone. The rules under "Rules that must
+hold" in every part description handed over hold for what a change adds or
+changes. The developer is told to follow them, and the reviewer reports a
+change that breaks one as
+[a major finding](../work/what-the-reviewer-is-shown.md#what-the-reviewer-is-shown-and-how-its-verdict-is-read).
+
 Before a run has a change, the code its item touches is the paths its text
 names and the code covered by the documents it names, by path or by an id of
 more than one word, which is how the document answering an item is found. The
