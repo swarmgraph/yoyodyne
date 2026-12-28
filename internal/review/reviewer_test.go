@@ -402,6 +402,11 @@ func TestReviewAsksForDocumentationTheChangeContradicts(t *testing.T) {
 		// never the section recording design decisions.
 		"The part descriptions covering the code the change touches are in the",
 		`but not its section "Rules that must hold", which records design decisions`,
+		// A new or changed thing keeps the rules of every part description handed
+		// over, and nothing else is reported for breaking one.
+		`A new or changed thing that breaks a rule under "Rules that must hold", in any part description you were handed, is a major finding naming the document and the rule.`,
+		"Do not report code the change does not touch for breaking such a rule.",
+		"Judge a rule the document lists as not built yet as that list says",
 		// And corrects a guide the change makes untrue, any section of it.
 		"The guides covering the code the change touches are under the same heading, after the part descriptions",
 		"A developer may correct any section of a guide in the same change",

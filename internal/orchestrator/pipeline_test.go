@@ -279,6 +279,10 @@ func TestDeveloperPromptKeepsTheHarnessContractAboveAnyPersona(t *testing.T) {
 		// correct, all but the section recording design decisions.
 		"If your change makes one untrue, correct it in this same change",
 		`Its section "Rules that must hold" records design decisions and is not`,
+		// The rules of every part description handed over are the developer's to
+		// follow, the parts above the closest one included.
+		`Follow the rules under "Rules that must hold" in every part description handed to you: the closest to the code and each one above it`,
+		"Where the document lists a rule as not built yet, follow it as that list says.",
 		// A key a landing adds is not read by any part still running an older
 		// build, so the run that adds one says so.
 		"A change that adds a configuration key",

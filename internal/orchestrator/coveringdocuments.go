@@ -9,7 +9,7 @@ package orchestrator
 // is found: the harness's note on the item names it. Once a run has a change,
 // it is the paths the change touches, which is what the reviewer is handed
 // documents for. doccoverage.ForPaths orders them, part descriptions first,
-// then guides, and contextbundle carries them within the budget, naming any
+// the closest to the code and then those above it, then guides, and contextbundle carries them within the budget, naming any
 // left out.
 //
 // Nothing waits on this. A set of documents that cannot be read hands no

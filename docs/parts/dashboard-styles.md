@@ -107,7 +107,7 @@ Every page the dashboard serves is built from the parts, colours and sizes liste
 
 The operator asked for this document on December 28, 2026, and its tables are the ones he was shown that day, checked against the page files at main 63920daee2d2. The reasons behind the rules are in [the dashboard design](../designs/dashboard-design.md#rules-for-the-page) and [the document page's design](../designs/document-tree-as-the-specification.md#7-the-document-page).
 
-It is for the page files in `internal/dashboard/assets` and `internal/machinedash/assets`. Its header names neither yet: a developer is handed only the part description that covers a file most closely, so that would take away [the dashboard part](dashboard.md) and its rules on access. Until the harness hands over both, the work items that build these rules name this document.
+It is for the page files in `internal/dashboard/assets` and `internal/machinedash/assets`. Its header names neither yet, so the work items that build these rules name this document. Once it does, a run or a review of a page file is handed this document and [the dashboard part](dashboard.md) above it, with its rules on access.
 
 ### Colours
 
