@@ -158,3 +158,30 @@ func TestEmptyOpeningListsAreSaidAsNone(t *testing.T) {
 		t.Fatalf("RenderOpeningLists() = %q", rendered)
 	}
 }
+
+// An entry that names the operator without a reason only a person can act on is
+// not his, and the whole line says why in ordinary words.
+func TestALaneBlockWithNoReasonOnlyAPersonCanActOnSaysSoPlainly(t *testing.T) {
+	t.Parallel()
+
+	for _, reason := range []ownership.OperatorReason{"", "approval"} {
+		entries := laneHumanBlockAttention([]ProgramManager{{Agent: "factory-pgm", BlockedOnAHuman: []ProgramManagerHumanBlock{{
+			Item: "yoyodyne-ifd.9", What: "approve the plan", Reason: reason, Since: time.Now(), Cites: "yoyodyne-ifd.9",
+		}}}})
+		if len(entries) != 1 || entries[0].Mover != ownership.MoverProductManager {
+			t.Fatalf("reason %q: entries = %+v, want one, the Lead Product Manager's", reason, entries)
+		}
+		what, whose, remedy := entries[0].What(), entries[0].Whose(), entries[0].Ownership.Remedy
+		if !strings.Contains(what, "approve the plan (no reason only a person can act on; since ") {
+			t.Errorf("reason %q: the line says %q, want it to say the entry gives no reason only a person can act on", reason, what)
+		}
+		if want := "the Lead Product Manager's — the entry gives no reason only a person can act on, so it is a mistake in the program manager's report rather than something waiting on the operator; the program manager's next report corrects it"; whose != want {
+			t.Errorf("reason %q: whose = %q, want %q", reason, whose, want)
+		}
+		for _, said := range []string{what, whose, remedy} {
+			if strings.Contains(said, "closed list") || strings.Contains(said, "on the list") {
+				t.Errorf("reason %q: %q refers to a list the reader is not shown", reason, said)
+			}
+		}
+	}
+}

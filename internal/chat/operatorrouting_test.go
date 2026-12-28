@@ -363,8 +363,19 @@ func TestAnAskNamingTheOperatorNeedsAClosedListReason(t *testing.T) {
 				return
 			}
 			if !testCase.put {
-				if len(reply.RefusedAsks) != 1 || !strings.Contains(reply.RefusedAsks[0], ownership.Rung(testCase.role)) {
-					t.Fatalf("refused asks = %q, want the rung named", reply.RefusedAsks)
+				if len(reply.RefusedAsks) != 1 {
+					t.Fatalf("refused asks = %q, want one", reply.RefusedAsks)
+				}
+				said := reply.RefusedAsks[0]
+				if strings.Contains(testCase.extra, `"operator_reason":"credential"`) {
+					// A reason on the list whose credential does not hold has a line
+					// of its own.
+					if !strings.Contains(said, ownership.Rung(testCase.role)) {
+						t.Fatalf("refused ask reads %q, want the rung named", said)
+					}
+				} else if !strings.Contains(said, "asked the operator a question that gives no reason only a person can act on, so the question was handed back with what to do instead") ||
+					strings.Contains(said, "closed list") || strings.Contains(said, "rung") {
+					t.Fatalf("refused ask reads %q, want it to say in ordinary words why the operator was not asked", said)
 				}
 				if !strings.Contains(handedBack, "was not put to anybody") || !strings.Contains(handedBack, ownership.Rung(testCase.role)) {
 					t.Fatalf("the hand-back does not name the rung:\n%s", handedBack)
