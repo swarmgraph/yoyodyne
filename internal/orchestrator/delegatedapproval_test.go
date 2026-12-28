@@ -483,7 +483,7 @@ func TestAConsistentRulesRevisionHeldBehindAnEarlierCopyIsNotPutToTheOperator(t 
 		}
 		if request.Role == domain.RoleProductManager {
 			wrote = true
-			return backend.RunResult{Backend: domain.BackendClaudeCode, SessionID: "author-session", FinalText: fmt.Sprintf("Recorded.\n%s\n{\"documents\":[{\"action\":\"revise\",\"id\":\"operating-rules\",\"body\":%q,\"reason\":\"yoyodyne-ifd.434.53: records the operator's slot direction; no goal changes\",\"intent\":\"consistent\",\"outcomes\":[{\"passage\":\"rules/2\",\"outcome\":\"already-true\",\"names\":\"the seat is dedicated\"}]}]}\n```",
+			return backend.RunResult{Backend: domain.BackendClaudeCode, SessionID: "author-session", FinalText: fmt.Sprintf("Recorded.\n%s\n{\"documents\":[{\"action\":\"revise\",\"id\":\"operating-rules\",\"body\":%q,\"reason\":\"yoyodyne-ifd.434.53: records the operator's slot direction; no goal changes\",\"intent\":\"consistent\",\"outcomes\":[{\"passage\":\"rules/2\",\"outcome\":\"already-true\",\"names\":\"the seat is dedicated\"}],\"impact\":{\"passages\":[{\"passage\":\"rules/2\"}]}}]}\n```",
 				artifact.WriteFence, "# Operating rules\n\n## Rules\n\n- A work item's notes are append-only.\n- One developer seat is dedicated to reliability work.")}, nil
 		}
 		return original(request)

@@ -37,7 +37,7 @@ const exampleHeading = "Example, not from your records";
 // The four panels beside a selected passage, by the action that opens each
 // and the area it draws.
 const panels = [
-  { action: "What an edit would affect", area: "impact", heading: "What an edit to this passage would affect" },
+  { action: "What an edit would affect", area: "impact", heading: "What an edit to this passage would affect", real: true },
   { action: "What became of its edits", area: "outcome", heading: "What became of the edits to this passage", real: true },
   { action: "Its delivery", area: "delivery", heading: "The delivery of this passage" },
   { action: "How it is checked", area: "verification", heading: "How this passage is checked" },
@@ -2551,8 +2551,8 @@ for (const size of sizes) {
         await expect(affects).toContainText(checksNotKnown);
 
         let answer = { status: 200, json: { commit: "abc", says: "A change to this passage would affect 57 agreed passages.",
-          affects: Array.from({ length: 50 }, (_, at) => ({ name: "Agreed passage: Rule " + (at + 1), why: "It links to this passage.", address: "/documents/sample-goals#goals/1" })),
-          left_out: "The first 50 are listed; 7 agreed passages left out.", notes: [checksNotKnown] } };
+          affects: Array.from({ length: 50 }, (_, at) => ({ name: "Agreed passage: Rule " + (at + 1), why: "It links to the section this passage is in.", address: "/documents/sample-goals#goals/1" })),
+          left_out: "The first 50 are listed; 7 agreed passages left out.", notes: [checksNotKnown], waiting: [] } };
         await page.route("**/api/documents/documents-pass/impact?**", (route) => route.fulfill(answer));
         await again();
         await expect(affects.locator("li")).toHaveCount(50);
@@ -2564,17 +2564,125 @@ for (const size of sizes) {
       });
     }
 
-    test("the impact panel says the questions only you answer and why each is yours, as an example", async ({ page }) => {
+    test("the impact panel shows a waiting question with its reason and what answering unblocks, and takes the answer there", async ({ page }) => {
+      const acts = [];
+      await page.route("**/api/acts/*", async (route) => {
+        const body = route.request().postDataJSON();
+        acts.push([new URL(route.request().url()).pathname.split("/").pop(), body]);
+        await route.fulfill({ contentType: "application/json", body: JSON.stringify(body.verdict ? { decided: true, person: "mason", done: "declined document-12.1" } : { person: "mason", done: "asked the Lead Product Manager" }) });
+      });
+      await openDocument(page, "sample-goals", "documents-waiting");
+      expect(await page.evaluate(() => "impactPanel" in window.documentExamples), "the example file holds nothing for it").toBe(false);
+      await pick(page.locator("li.passage", { hasText: "A neighbour can borrow a tool" }));
+      await choose(page, "What an edit would affect");
+      const impact = page.locator("#impact");
+      await expect(page.locator("#impact-waiting-says")).toHaveText("2 changes to this passage still waiting.");
+      const waiting = page.locator("#impact-waiting > ol > .view-entry");
+      await expect(waiting.nth(0).locator(".view-title")).toHaveText("Needs your answer: May a loan be shorter than a week when somebody else is waiting?");
+      await expect(waiting.nth(0)).toContainText("Why it is yours: it weakens or removes an agreed passage that another agreed passage, or admitted work, depends on.");
+      await expect(waiting.nth(0)).toContainText("What answering unblocks: The Lead Product Manager can revise the fair queue beside this passage.");
+      await expect(waiting.nth(0).getByRole("link", { name: "Sample goals (goals), under “Goals”: “[fair-queue] When two neighbours ask for the same…”" })).toBeVisible();
+      const work = waiting.nth(0).getByRole("button", { name: "Work item details are viewable from the dashboard (yoyodyne-ifd.432.1)", exact: true });
+      await expect(work).toBeVisible();
+      await expect(work.locator(".item-id")).toHaveText("(yoyodyne-ifd.432.1)");
+      expect(await work.evaluate((button) => parseFloat(getComputedStyle(button.querySelector(".item-id")).fontSize) < parseFloat(getComputedStyle(button).fontSize)), "the number is smaller").toBe(true);
+      await expect(impact).not.toContainText("Its work item");
+      await expect(impact.getByRole("button", { name: /Changes to it still waiting, and what each asks you: 2$/ })).toHaveAttribute("aria-expanded", "true");
+      await expect(impact.getByRole("button", { name: /What earlier changes to it said: 3$/ })).toBeVisible();
+      await expect(impact.getByRole("button", { name: /^Show all/ })).toHaveCount(0);
+      await expect(waiting.nth(0)).toContainText("What would follow: The reminder goes out a day sooner.");
+      await expect(waiting.nth(1)).toContainText("A change proposed by the architect");
+      await expect(waiting.nth(1)).toContainText("Asks you nothing");
+      await expect(waiting.nth(1).getByRole("button").filter({ visible: true })).toHaveCount(0);
+      await expect(page.locator("#impact-decides")).toContainText("A rewording that changes no meaning is the Lead Product Manager's to make");
+
+      const earlier = page.locator("#impact-earlier > ol > .view-entry");
+      await expect(earlier.locator("> .view-title")).toHaveText(["Its role said what it affects", "Made before impact was recorded", "Made before impact was recorded"]);
+      await expect(earlier.nth(0)).toContainText("None of the four reasons applies. The one who asked first is still offered it first.");
+      await expect(earlier.nth(0)).toContainText("What would follow: Neighbours are told when a tool is due.");
+      await expect(earlier.getByRole("button", { name: /^Show all/ }).filter({ visible: true })).toHaveCount(0);
+
+      await expect(impact).not.toContainText(exampleHeading);
+      await expect(impact.locator(".example-heading, [data-example]")).toHaveCount(0);
+      await expect(impact).not.toHaveAttribute("data-example");
+      expect(await impact.innerText()).not.toMatch(/dependent-weakened|before-impact|p\d+\.\d+|[a-z0-9-]+\/\d+\b/);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), "nothing runs off the side").toBeLessThanOrEqual(0);
+
+      await waiting.nth(0).getByRole("button", { name: "Talk it through first" }).click();
+      await waiting.nth(0).getByRole("textbox").fill("How often does that happen?");
+      await waiting.nth(0).getByRole("button", { name: "Send the question" }).click();
+      await expect(page.locator("#impact-kept")).toHaveText("Asked as mason: asked the Lead Product Manager");
+      await waiting.nth(0).getByRole("button", { name: "Decline" }).click();
+      await waiting.nth(0).getByRole("textbox").fill("A week is a week.");
+      await waiting.nth(0).getByRole("button", { name: "Decline it" }).click();
+      await expect(page.locator("#impact-kept")).toHaveText("Done as mason: declined document-12.1");
+      await expect(waiting.nth(0)).toContainText("It is not on the list of what waits on you now");
+      await expect(waiting.nth(0).getByRole("button", { name: "Approve" })).toHaveCount(0);
+      expect(acts.map(([act]) => act)).toEqual(["ask", "decide"]);
+      expect(acts[0][1]).toMatchObject({ question: "How often does that happen?", passage: { document: "sample-goals", revision: "3", address: "goals/1", identity: "p1.1" } });
+      expect(acts[1][1]).toMatchObject({ kind: "document", id: "document-12.1", verdict: "decline", reason: "A week is a week.", digest: "sha256:0f1e2d3c" });
+    });
+
+    test("the impact panel says a passage with no account has none, and what could not be read", async ({ page }) => {
       await openDocument(page, "documents-pass");
       await pick(page.locator("p.passage", { hasText: "Every branch opens and closes" }));
       await choose(page, "What an edit would affect");
+      await expect(page.locator("#impact-waiting-says")).toHaveText("No change to this passage that says what it affects is waiting.");
+      await expect(page.locator("#impact-earlier-says")).toHaveText("This passage is not agreed. What a change affects is recorded only for an agreed passage.");
+      await expect(page.locator("#impact .view-entry")).toHaveCount(0);
+      await hideSide(page);
+      await page.route("**/api/documents/documents-pass/*", (route) => route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: "a made-up failure" }) }));
+      await choose(page, "What an edit would affect");
+      await expect(page.locator("#impact-waiting-says")).toHaveText("What the changes still waiting say of it could not be read. Opening this panel again asks again.");
+      await expect(page.locator("#impact-earlier-says")).toHaveText("What earlier changes said could not be read: a made-up failure. Opening this panel again asks again.");
+    });
+
+    test("each list of the impact panel shows ten rows and then all, and a question that needs an answer is never hidden", async ({ page }) => {
+      const answers = (count) => Array.from({ length: count }, (_, at) => ({ name: "A work item whose title could not be read", item: "yoyodyne-a-rather-long-number-" + (at + 1), why: "It holds." }));
+      const follows = Array.from({ length: 12 }, (_, at) => "Reminder " + (at + 1) + ".");
+      const waitingRows = Array.from({ length: 13 }, (_, at) => ({ by: "architect", answers: [], ...(at === 11 ? { answers: answers(11), question: { asks: "May it?", because: "it would change what a goal admits or refuses", unblocks: "the rules" } } : {}) }));
+      await openDocument(page, "sample-goals");
+      await page.route("**/api/documents/sample-goals/impact?*", (route) => route.fulfill({ json: { commit: "abc", says: "None.", affects: [], notes: [], waiting: waitingRows, waiting_unread: true } }));
+      await page.route("**/api/documents/sample-goals/outcomes?*", (route) => route.fulfill({ json: { commit: "abc", passage: "p1.1", agreed: true, not_read: 7,
+        edits: Array.from({ length: 12 }, (_, at) => ({ revision: 20 - at, state: "recorded", impact_state: at ? "before-impact" : "given", ...(at ? {} : { impact: { answers: answers(11), follows } }) })) } }));
+      await pick(page.locator("li.passage", { hasText: "A neighbour can borrow a tool" }));
+      await choose(page, "What an edit would affect");
       const impact = page.locator("#impact");
-      await expect(impact.locator("#impact-questions .view-entry")).toHaveCount(2);
-      await expect(impact.locator("#impact-questions .view-when").first()).toHaveText(
-        "Needs your answer, because it weakens an agreed passage that another agreed passage depends on.");
-      await expect(impact.locator("#impact-questions").first()).toContainText("Not answered yet.");
-      await expect(impact.locator("#impact-decides")).toContainText("A rewording that changes no meaning is the Lead Product Manager's to make");
-      await expect(impact.locator("#impact-follows li")).toHaveCount(2);
+      const shownIn = (rows) => rows.filter({ visible: true });
+      const waiting = impact.locator("#impact-waiting > ol > .view-entry");
+      const earlier = impact.locator("#impact-earlier > ol > .view-entry");
+      const asks = waiting.filter({ hasText: "Needs your answer: May it?" });
+
+      await expect(page.locator("#impact-waiting-says")).toHaveText("At least 13 changes to this passage still waiting. Not every waiting change could be read. Opening this panel again asks again.");
+      await expect(shownIn(waiting), "ten, and the twelfth, which asks").toHaveCount(11);
+      await expect(asks).toBeVisible();
+      await expect(shownIn(asks.locator("li"))).toHaveCount(10);
+      const heading = impact.getByRole("button", { name: /Changes to it still waiting, and what each asks you: at least 13$/ });
+      await heading.focus();
+      await page.keyboard.press("Enter");
+      await expect(heading).toHaveAttribute("aria-expanded", "false");
+      await expect(shownIn(waiting)).toHaveCount(1);
+      await expect(asks).toBeVisible();
+      await heading.press("Enter");
+      await expect(shownIn(waiting)).toHaveCount(11);
+      await impact.getByRole("button", { name: "Show all 13 waiting changes" }).click();
+      await expect(shownIn(waiting)).toHaveCount(13);
+
+      await expect(shownIn(earlier)).toHaveCount(10);
+      const lists = earlier.nth(0).locator("ul");
+      await expect(shownIn(lists.nth(0).locator("li"))).toHaveCount(10);
+      await expect(shownIn(lists.nth(1).locator("li"))).toHaveCount(10);
+      await expect(lists.nth(0).getByRole("button").first()).toHaveText("A work item whose title could not be read (yoyodyne-a-rather-long-number-1)");
+      await earlier.nth(0).getByRole("button", { name: "Show all 11 answers" }).press("Enter");
+      await expect(shownIn(lists.nth(0).locator("li"))).toHaveCount(11);
+      await earlier.nth(0).getByRole("button", { name: "Show all 12 things that would follow" }).click();
+      await expect(shownIn(lists.nth(1).locator("li"))).toHaveCount(12);
+      await impact.getByRole("button", { name: "Show all 12 earlier edits" }).click();
+      await expect(shownIn(earlier)).toHaveCount(12);
+      await expect(page.locator("#impact-earlier")).toBeFocused();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), "nothing runs off the side").toBeLessThanOrEqual(0);
+      await impact.getByRole("button", { name: /What earlier changes to it said: at least 12$/ }).click();
+      await expect(shownIn(earlier)).toHaveCount(0);
     });
 
     test("the outcome panel shows a passage's recorded outcomes from its document's history, and never the example heading", async ({ page }) => {
@@ -2908,10 +3016,9 @@ for (const size of sizes) {
         expect(await unlabelledExamples(page), action).toEqual([]);
         await hideSide(page);
       }
-      expect(await page.evaluate(() => "affects" in window.documentExamples.impactPanel), "the example file holds no list of what a change would affect").toBe(false);
       // The check itself fails on an example shown without its heading.
-      await choose(page, "What an edit would affect");
-      await page.locator("#impact .example-heading").evaluate((heading) => heading.remove());
+      await choose(page, "Its delivery");
+      await page.locator("#delivery .example-heading").evaluate((heading) => heading.remove());
       expect((await unlabelledExamples(page)).length).toBeGreaterThan(0);
     });
 
@@ -2975,16 +3082,10 @@ for (const size of sizes) {
 
       await pick(page.locator("p.passage", { hasText: "Every branch opens and closes" }));
 
-      // The three example panels beside a passage: an answer, and asking for
-      // a check to run again, are each kept here and say so, and following an
-      // epic back says nothing was sent.
+      // The two example panels beside a passage: asking for a check to run
+      // again is kept here and says so, and following an epic back says
+      // nothing was sent.
       const kept = "Kept in this browser only: this area is an example, so nothing was sent and nothing was recorded.";
-      await choose(page, "What an edit would affect");
-      await expect(page.locator("#impact")).toContainText("An answer given here is kept in this browser only");
-      await page.locator("#impact-questions").getByRole("button", { name: "Answer: go ahead" }).first().click();
-      await expect(page.locator("#impact-kept")).toHaveText(kept);
-      await expect(page.locator("#impact-questions .view-entry").first()).toContainText("Your answer, kept in this browser: go ahead.");
-      await hideSide(page);
       await choose(page, "How it is checked");
       await page.getByRole("button", { name: "Ask for this check to run again" }).click();
       await expect(page.locator("#verification-kept")).toHaveText(kept);
@@ -2998,18 +3099,11 @@ for (const size of sizes) {
       expect(sent.filter((url) => new URL(url).pathname.indexOf("/api/acts/") >= 0), "requests to the act addresses").toEqual([]);
       // A browser asking for its own tab icon is not the page asking, and
       // nor are the readings the page takes again by itself every few
-      // seconds to keep up to date, and what a change would affect.
-      const byItself = ["/api/standing", "/api/documents", "/api/documents/documents-pass", "/api/documents/documents-pass/impact"];
+      // seconds to keep up to date.
+      const byItself = ["/api/standing", "/api/documents", "/api/documents/documents-pass"];
       expect(sent.filter((url) => new URL(url).pathname !== "/favicon.ico" &&
         (new URL(url).origin !== origin || (new URL(url).pathname.indexOf("/assets/") !== 0 && byItself.indexOf(new URL(url).pathname) < 0))),
         "requests to anything but the page's own files and its own readings").toEqual([]);
-
-      // The answer given in the impact panel is kept in this browser.
-      await page.reload();
-      await expect(page.locator("#page")).toHaveAttribute("data-state", "ready");
-      await pick(page.locator("p.passage", { hasText: "Every branch opens and closes" }));
-      await choose(page, "What an edit would affect");
-      await expect(page.locator("#impact-questions .view-entry").first()).toContainText("Your answer, kept in this browser: go ahead.");
     });
 
     test("a first reading still under way is said as loading, asked again by itself, and turns into the document without a reload", async ({ page }) => {

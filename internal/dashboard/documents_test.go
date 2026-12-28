@@ -315,7 +315,7 @@ func TestWhatAChangeWouldAffectIsReadBehindTheToken(t *testing.T) {
 	}
 	response, body := w.get(address, bearer(w.server.Token()))
 	for _, expected := range []string{`"commit":"` + reading.Commit + `"`, `"says":"A change to this passage would affect 1 agreed passage and 1 admitted work item."`,
-		`“It serves the overview.”","why":"It links to this passage.","address":"/documents/merge-queue#the-ruling/1"`, `"name":"Work already admitted: Hold one lease (yoyodyne-1)"`} {
+		`“It serves the overview.”","why":"It links to the section this passage is in.","address":"/documents/merge-queue#the-ruling/1"`, `"name":"Work already admitted: Hold one lease (yoyodyne-1)"`} {
 		if response.StatusCode != http.StatusOK || !strings.Contains(body, expected) {
 			t.Fatalf("with the token: %d %s lacks %s", response.StatusCode, body, expected)
 		}
@@ -428,12 +428,16 @@ func TestThePageForOneDocumentLoadsNothingFromAnywhereElse(t *testing.T) {
 			`root + "api/document-search?words=" + encodeURIComponent(words)`, `root + "api/standing"`,
 			`root + "api/items/" + encodeURIComponent(item)`, `root + "api/acts/" + act`, `root + "api/acts/ask"`,
 			`root + "api/passage-thread?document=" + encodeURIComponent(shown.id) + "&passage=" + encodeURIComponent(passage.address) + byIdentity`,
-			`root + "api/documents/" + encodeURIComponent(shown.id) + "/impact?passage=" + encodeURIComponent(passage.address)`,
 			`root + "api/passage-links?at=" + encodeURIComponent(key)`,
 			`root + "api/document-changes?document=" + encodeURIComponent(id)`,
-			`root + "api/documents/" + encodeURIComponent(id) + "/outcomes?passage=" + encodeURIComponent(passage.id || passage.address)`:
+			`root + "api/documents/" + encodeURIComponent(id) + path`:
 		default:
 			t.Fatalf("document.js fetches %s, not this origin's reading of one document, the tree, the search, the standing or a work item, or an act", fetched[1])
+		}
+	}
+	for _, read := range regexp.MustCompile(`readOf\("([^"]*)"`).FindAllStringSubmatch(script, -1) {
+		if read[1] != "/impact?passage=" && read[1] != "/outcomes?passage=" {
+			t.Fatalf("document.js reads %s of the document", read[1])
 		}
 	}
 	if strings.Contains(script, "sendBeacon") {
