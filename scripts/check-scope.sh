@@ -12,18 +12,22 @@
 #
 # It prints the packages to run on standard output -- the patterns, "./...", or
 # an empty line for none -- and why on standard error, and exits 0. For `test`,
-# a second line reading "documents" says the change also touches files outside
-# every package, and the Makefile then runs the tests that read this checkout
-# (DOCUMENT_TESTS) beside the packages. It exits non-zero only when it could not
-# decide, and the Makefile then runs the whole module: every doubt costs time
-# rather than a check.
+# a second line reading "documents" has the Makefile run the tests that read this
+# checkout (DOCUMENT_TESTS) beside the packages. It is printed for every list
+# this script narrows to, unless the change touches nothing but the tracker's
+# exports. It exits non-zero only when it could not decide, and the Makefile
+# then runs the whole module: every doubt costs time rather than a check.
 #
-# The harness's list names the packages that hold a changed file, and nothing
-# about the files outside every package, which the checks here read too: the
-# tests read the documents, the Makefile, the scripts, and the configuration.
-# The tests that climb out of their package to read them are the ones the
-# Makefile's DOCUMENT_TESTS names, and internal/composition holds that list
-# against the source. So:
+# The harness's list names the packages that hold a changed file and the ones
+# that import them, and neither reaches a test that reads files instead of
+# importing them. Some tests climb out of their package and read the rest of
+# the checkout: the documents, the Makefile, the scripts, the configuration,
+# and the Go source of every other package. A change in one package can fail
+# such a test in another that it neither touches nor is imported by, so those
+# tests run whatever the change touches, and the failure is found before review
+# rather than on the merge candidate. They are the ones the Makefile's
+# DOCUMENT_TESTS names, and internal/composition holds that list against the
+# source. So:
 #
 #   - "./..." runs the whole module. For the race check, the whole module is
 #     first put to scripts/race-skip.sh, which skips it for a change that is
@@ -32,14 +36,15 @@
 #   - A list runs those packages, and only those. A package the change touches
 #     that the list leaves out is added to them rather than widening the check
 #     to the whole module. A file outside every package -- the Makefile, a
-#     script, the configuration, a document -- does not widen it either: the
-#     race check ignores it, and `test` runs the tests DOCUMENT_TESTS names
-#     beside the packages. Neither check counts the tracker's exports. Only Git
-#     being unable to say what changed runs the whole module.
+#     script, the configuration, a document -- does not widen it either, and
+#     the race check ignores it. `test` runs the tests DOCUMENT_TESTS names
+#     beside the packages, whatever the change touches. Neither check counts the
+#     tracker's exports. Only Git being unable to say what changed runs the
+#     whole module.
 #   - Nothing is a change that touches no Go package. Where the change touches
 #     only Markdown outside every Go package's directory and tracker exports,
 #     the race check runs over nothing and `test` runs only the tests that read
-#     documents, each saying so. Where it touches any other file outside every
+#     this checkout, each saying so. Where it touches any other file outside every
 #     package, there are no packages to stand in for the check, so the whole
 #     module runs.
 #
@@ -49,7 +54,7 @@
 # here is safe because it is not the last word: the harness checks the approved
 # merge candidate once more with the whole module before it is promoted
 # (docs/guides/configuration/where-checks-run.md), so a test that reads
-# a file outside every package and is missing from DOCUMENT_TESTS fails there
+# files outside its package and is missing from DOCUMENT_TESTS fails there
 # rather than on the target branch. The harness's list already names the
 # packages that import a changed one, directly or through others
 # (internal/checks/narrow.go, WithImporters), so their tests run here too.
@@ -176,12 +181,16 @@ holds_go() {
 }
 
 count=0
-documents=0
+readable=0
 outside=
 extra=
 while IFS= read -r path; do
 	[ -n "$path" ] || continue
 	count=$((count + 1))
+	case "$path" in
+	.beads/issues.jsonl | .beads/interactions.jsonl) ;;
+	*) readable=$((readable + 1)) ;;
+	esac
 	package=$(package_of "$path")
 	if [ -n "$package" ]; then
 		case " $given $extra " in
@@ -194,25 +203,20 @@ while IFS= read -r path; do
 	fi
 	case "$path" in
 	.beads/issues.jsonl | .beads/interactions.jsonl) continue ;;
-	esac
-	case "$path" in
 	*.md)
 		case "$path" in
 		*/*) parent=${path%/*} ;;
 		*) parent=. ;;
 		esac
-		if ! holds_go "$parent"; then
-			documents=$((documents + 1))
-			continue
-		fi
+		holds_go "$parent" || continue
 		;;
 	esac
 	# Any other file outside every package -- the Makefile, a script, the
 	# configuration -- widens only a check that was given no package. Given a
-	# list, the listed packages run, `test` adds the tests that read this
-	# checkout, and the whole module is left to the merge candidate's check.
+	# list, the listed packages run, `test` runs the tests that read this
+	# checkout beside them, and the whole module is left to the merge
+	# candidate's check.
 	[ -n "$given" ] || whole "the change touches $path, outside every Go package, which the checks read, and the change names no Go package to run them over"
-	documents=$((documents + 1))
 	[ -n "$outside" ] || outside=$path
 done <<EOF
 $changed
@@ -227,8 +231,9 @@ if [ -n "$outside" ]; then
 	because="$because; it also touches $outside outside every Go package, which the whole module's check of the merge candidate judges"
 fi
 
-# The race check reads no document; `test` runs the tests that read them.
-if [ "$kind" = race ] || [ "$documents" -eq 0 ]; then
+# The race check runs none of the tests that read this checkout by name; `test`
+# runs them for every change to a file that one of them could read.
+if [ "$kind" = race ] || [ "$readable" -eq 0 ]; then
 	if [ -z "$packages" ]; then
 		say "the change touches no Go package, and none of the $count files it touches since its merge base with $target is one this check reads, so there is no package to run it over"
 		echo ""
@@ -239,8 +244,8 @@ if [ "$kind" = race ] || [ "$documents" -eq 0 ]; then
 	exit 0
 fi
 if [ -z "$packages" ]; then
-	say "the change touches no Go package, and all $count files it touches since its merge base with $target are documents outside every package or tracker exports, so only the tests that read documents run"
+	say "the change touches no Go package, and all $count files it touches since its merge base with $target are documents outside every package or tracker exports, so only the tests that read this checkout run"
 else
-	say "runs over $packages, $because, and the tests that read this checkout, for the $documents files it touches outside every package"
+	say "runs over $packages, $because, and the tests that read this checkout, which a change to any file can fail"
 fi
 printf '%s\ndocuments\n' "$packages"

@@ -30,9 +30,10 @@ trap 'rm -rf "$root"' EXIT
 # The stub stands in for the Go command: `go env GOCACHE` names a writable
 # cache for the Makefile's cachecheck, a `go test -v -run` -- the named tests
 # `make test` runs after its suite -- prints the lines those steps look for,
-# a `go test -run` without -v -- the tests that read documents -- writes its
-# pattern and packages to one marker, and any other `go test` writes the
-# packages it was given to another.
+# a `go test -run` without -v -- the tests that read the checkout -- writes its
+# pattern and packages to one marker, and fails where the pattern names the test
+# STUB_FAILS names, and any other `go test` writes the packages it was given to
+# another.
 stub="$root/go"
 cat >"$stub" <<'STUB'
 #!/bin/sh
@@ -64,6 +65,10 @@ test)
 	if [ -n "$pattern" ]; then
 		echo "stub go test -run $pattern over${packages}"
 		echo "$pattern${packages}" >"$STUB_ROOT/named"
+		if [ -n "${STUB_FAILS:-}" ] && echo "$pattern" | grep -qF -- "$STUB_FAILS"; then
+			echo "--- FAIL: $STUB_FAILS (0.00s)"
+			exit 1
+		fi
 		exit 0
 	fi
 	echo "stub go test over${packages}"
@@ -83,7 +88,7 @@ export GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.com
 # YOYODYNE_FAILING_TESTS, which the harness sets when it runs a failed check
 # once more for its failing tests, would turn every target here into that
 # rerun instead.
-unset RACE_BASE RACE_PACKAGES CHANGED_GO_PACKAGES YOYODYNE_FAILING_TESTS
+unset RACE_BASE RACE_PACKAGES CHANGED_GO_PACKAGES YOYODYNE_FAILING_TESTS STUB_FAILS
 
 failures=0
 cases=0
@@ -111,13 +116,13 @@ fabricate() {
 	printf '%s\n' "$repo"
 }
 
-# The tests that read documents, in place of the Makefile's own list: a
+# The tests that read the checkout, in place of the Makefile's own list: a
 # package run whole, one of the fabricated packages with a test named, and the
 # other with two, so which are left out and how the names are joined is exact.
 documents_list="./reader=. ./pkg='^(TestReadsTheNotes)\$\$' ./other='^(TestReadsTheGuide|TestReadsTheReadme)\$\$'"
 
 # expect runs a target in a repository and checks the packages the suite ran
-# over -- "none" where it did not run -- the tests that read documents it ran
+# over -- "none" where it did not run -- the tests that read the checkout it ran
 # by name -- "none" where it ran none, and otherwise the pattern and the
 # packages -- and that the line saying why was printed.
 expect() {
@@ -142,7 +147,7 @@ expect_named() {
 		printf '%s\n' "$output" | sed 's/^/    /'
 		failures=$((failures + 1))
 	elif [ "$named" != "$want_named" ]; then
-		echo "FAIL $name: make $target ran the document tests \"$named\", want \"$want_named\"; make printed:"
+		echo "FAIL $name: make $target ran the listed tests \"$named\", want \"$want_named\"; make printed:"
 		printf '%s\n' "$output" | sed 's/^/    /'
 		failures=$((failures + 1))
 	elif ! grep -qF -- "$line" <<<"$output"; then
@@ -154,6 +159,26 @@ expect_named() {
 	fi
 }
 
+# expect_failure runs make test for a change to one package with the stand-in Go
+# command failing one listed test, and checks that the change's own package
+# passed, that the listed test is the one that failed, and that make test failed.
+expect_failure() {
+	local name=$1 failing=$2 package=$3
+	rm -f "$root/ran" "$root/named"
+	local output status=0
+	output=$(cd "$repo" && STUB_FAILS=$failing make --no-print-directory test GO="$stub" "DOCUMENT_TESTS=$documents_list" "CHANGED_GO_PACKAGES=$package" 2>&1) || status=$?
+	if [ "$status" -eq 0 ]; then
+		echo "FAIL $name: make test passed; it printed:"
+	elif ! grep -qF -- "stub go test over $package" <<<"$output" || ! grep -qF -- "--- FAIL: $failing" <<<"$output"; then
+		echo "FAIL $name: make test failed, but not over $package with $failing failing; it printed:"
+	else
+		echo "ok   $name"
+		return
+	fi
+	printf '%s\n' "$output" | sed 's/^/    /'
+	failures=$((failures + 1))
+}
+
 next() {
 	cases=$((cases + 1))
 	repo=$(fabricate)
@@ -161,31 +186,43 @@ next() {
 
 next
 printf 'package pkg\n\nvar X = 1\n' >"$repo/pkg/pkg.go"
-expect "a change to one package tests that package" test ./pkg \
-	"test: runs over ./pkg, the packages it was given and any holding the 1 files this change touches" CHANGED_GO_PACKAGES=./pkg
+expect_named "a Go change to one package tests that package and the tests in other packages that read the checkout" test "./pkg ./reader" \
+	"^(TestReadsTheGuide|TestReadsTheReadme)\$ ./other" \
+	"test: runs over ./pkg, the packages it was given and any holding the 1 files this change touches since its merge base with main, and the tests that read this checkout, which a change to any file can fail" CHANGED_GO_PACKAGES=./pkg
 expect "a change to one package races that package" race ./pkg \
 	"race: runs over ./pkg, the packages it was given and any holding the 1 files this change touches" CHANGED_GO_PACKAGES=./pkg
+
+next
+printf 'package pkg\n\nvar X = 1\n' >"$repo/pkg/pkg.go"
+expect_failure "a Go change to one package fails make test when a test in another package that reads the checkout fails" \
+	TestReadsTheGuide ./pkg
+
+next
+printf '{"id":"x"}\n' >"$repo/.beads/issues.jsonl"
+expect "a change to only the tracker export tests nothing" test none \
+	"test: the change touches no Go package, and none of the 1 files it touches" CHANGED_GO_PACKAGES=
 
 next
 printf 'changed fixture\n' >"$repo/pkg/testdata/input.txt"
 printf '# Notes, revised\n' >"$repo/pkg/notes.md"
 printf '{"id":"x"}\n' >"$repo/.beads/issues.jsonl"
 git -C "$repo" commit -q -am fixtures
-expect "testdata, a package's Markdown and the tracker export stay in the package" test ./pkg \
+expect_named "testdata, a package's Markdown and the tracker export stay in the package" test "./pkg ./reader" \
+	"^(TestReadsTheGuide|TestReadsTheReadme)\$ ./other" \
 	"test: runs over ./pkg, the packages it was given and any holding the 3 files" CHANGED_GO_PACKAGES=./pkg
 
 next
 printf 'package pkg\n\nvar X = 1\n' >"$repo/pkg/pkg.go"
 printf 'package other\n\nvar Y = 1\n' >"$repo/other/other.go"
-expect "a change to two packages tests both" test "./other ./pkg" \
+expect_named "a change to two packages tests both" test "./other ./pkg ./reader" none \
 	"test: runs over ./other ./pkg" CHANGED_GO_PACKAGES="./other ./pkg"
 
 next
 printf 'package pkg\n\nvar X = 1\n' >"$repo/pkg/pkg.go"
 printf '# Guide, revised\n' >"$repo/docs/guide.md"
-expect_named "a document outside every package tests the package and the tests that read documents" test "./pkg ./reader" \
+expect_named "a document outside every package tests the package and the tests that read the checkout" test "./pkg ./reader" \
 	"^(TestReadsTheGuide|TestReadsTheReadme)\$ ./other" \
-	"test: runs over ./pkg, the packages it was given and any holding the 2 files this change touches since its merge base with main, and the tests that read this checkout, for the 1 files it touches outside every package" CHANGED_GO_PACKAGES=./pkg
+	"test: runs over ./pkg, the packages it was given and any holding the 2 files this change touches since its merge base with main, and the tests that read this checkout, which a change to any file can fail" CHANGED_GO_PACKAGES=./pkg
 expect "a document outside every package races only the package" race ./pkg \
 	"race: runs over ./pkg, the packages it was given and any holding the 2 files" CHANGED_GO_PACKAGES=./pkg
 
@@ -195,13 +232,13 @@ printf '# Readme\n' >"$repo/README.md"
 printf '{"id":"x"}\n' >"$repo/.beads/issues.jsonl"
 expect "an empty scope over documents races nothing and says so" race none \
 	"race: the change touches no Go package, and none of the 3 files it touches since its merge base with main is one this check reads, so there is no package to run it over" CHANGED_GO_PACKAGES=
-expect_named "an empty scope over documents runs only the tests that read documents" test ./reader \
+expect_named "an empty scope over documents runs only the tests that read the checkout" test ./reader \
 	"^(TestReadsTheNotes|TestReadsTheGuide|TestReadsTheReadme)\$ ./pkg ./other" \
-	"test: the change touches no Go package, and all 3 files it touches since its merge base with main are documents outside every package or tracker exports, so only the tests that read documents run" CHANGED_GO_PACKAGES=
+	"test: the change touches no Go package, and all 3 files it touches since its merge base with main are documents outside every package or tracker exports, so only the tests that read this checkout run" CHANGED_GO_PACKAGES=
 
 next
 printf '# Guide, revised\n' >"$repo/docs/guide.md"
-expect_named "the document tests of a package the change runs whole are not run again by name" test "./other ./reader" \
+expect_named "the listed tests of a package the change runs whole are not run again by name" test "./other ./reader" \
 	"^(TestReadsTheNotes)\$ ./pkg" \
 	"test: runs over ./other, the packages it was given and any holding the 1 files" CHANGED_GO_PACKAGES=./other
 
@@ -211,7 +248,7 @@ printf 'package other\n\nvar Y = 1\n' >"$repo/other/other.go"
 printf '\n' >>"$repo/scripts/check-scope.sh"
 expect_named "a document beside a script outside every package tests the package and the tests that read the checkout" test "./other ./reader" \
 	"^(TestReadsTheNotes)\$ ./pkg" \
-	"test: runs over ./other, the packages it was given and any holding the 3 files this change touches since its merge base with main; it also touches scripts/check-scope.sh outside every Go package, which the whole module's check of the merge candidate judges, and the tests that read this checkout, for the 2 files it touches outside every package" CHANGED_GO_PACKAGES=./other
+	"test: runs over ./other, the packages it was given and any holding the 3 files this change touches since its merge base with main; it also touches scripts/check-scope.sh outside every Go package, which the whole module's check of the merge candidate judges, and the tests that read this checkout, which a change to any file can fail" CHANGED_GO_PACKAGES=./other
 
 next
 printf '\n' >>"$repo/Makefile"
@@ -234,7 +271,7 @@ mkdir -p "$repo/.yoyodyne"
 printf 'checks: []\n' >"$repo/.yoyodyne/config.yaml"
 git -C "$repo" add -A
 git -C "$repo" commit -q -m mixed
-expect_named "two packages beside the Makefile, a script and the configuration test only those packages" test "./other ./pkg ./reader" \
+expect_named "two packages beside the Makefile, a script and the configuration test those packages and the ones listed whole" test "./other ./pkg ./reader" \
 	"none" \
 	"test: runs over ./other ./pkg, the packages it was given and any holding the 5 files" CHANGED_GO_PACKAGES="./other ./pkg"
 expect "two packages beside the Makefile, a script and the configuration race only those packages" race "./other ./pkg" \

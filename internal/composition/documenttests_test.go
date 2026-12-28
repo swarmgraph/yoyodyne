@@ -1,10 +1,10 @@
 package composition
 
-// What a change made only of documents is checked by. scripts/check-scope.sh
-// lets `make test` run, for a change touching Markdown outside every Go
-// package, the tests the Makefile's DOCUMENT_TESTS names rather than the whole
-// module, so that list has to hold every test that reads this checkout. The
-// tests below find those tests in the source and hold the list against them.
+// The tests that read this checkout, which run for every change.
+// scripts/check-scope.sh has `make test` run the tests the Makefile's
+// DOCUMENT_TESTS names beside the packages a change touches, rather than the
+// whole module, so that list has to hold every test that reads this checkout.
+// The tests below find those tests in the source and hold the list against them.
 //
 // A test missing from it is still found before anything is promoted, because
 // the merge candidate is checked with the whole module; what this saves is the
@@ -78,7 +78,7 @@ func TestEveryTestThatReadsThisCheckoutIsAmongTheDocumentTests(t *testing.T) {
 	sort.Strings(missing)
 	for _, test := range missing {
 		t.Errorf("%s reads this checkout and DOCUMENT_TESTS in the Makefile does not run it, "+
-			"so a change to a document it reads would not run it before review; "+
+			"so a change to a file it reads would not run it before review; "+
 			"add its name to its package's entry, or the package as ./dir=.", test)
 	}
 }
