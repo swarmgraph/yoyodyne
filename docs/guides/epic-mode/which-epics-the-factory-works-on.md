@@ -490,7 +490,12 @@ what is missing, and status says the development manager owes the piece. She wri
 it with a `create` whose parent is the epic and whose `epic_check` names the check;
 the harness refuses that where no correction is owed for the check or one has already
 been written, writes the new item into the owed correction, and then adds a note to
-the item naming the epic, the check and the commit it read. Only that link in
+the item naming the epic, the check and the commit it read. Where one of the project's
+checks failed on that commit, the owed correction, status and that note also name the
+file each failing test's output is kept in, with secrets masked, so whoever takes the
+piece starts from the failure. The files of the checks run for a check of the whole
+epic are in `epic-check-output` under the product's state directory, and only the latest
+20 are kept. Only that link in
 `epic-progress.json` makes a piece a correction: a note in the same words that no
 owed correction names makes nothing join. The piece then joins only once a reviewer
 session that did not write it judges it inside the epic's description, and the check

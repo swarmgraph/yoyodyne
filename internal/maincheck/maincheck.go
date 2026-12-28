@@ -885,10 +885,15 @@ func (c *Check) checkOut(ctx context.Context, commit string) ([]runstate.MainChe
 
 // RunOn runs Commands whole on commit in a worktree of its own named name inside
 // WorkRoot, removed afterwards, and answers how each check ended. A check that
-// failed has its failing tests run once more, as on the target branch. Nothing is
-// recorded or reported: that is the caller's.
+// failed has its failing tests run once more, as on the target branch, and its
+// result names the file its failing tests' output is kept in under OutputRoot.
+// Nothing is recorded or reported: that is the caller's.
 func (c *Check) RunOn(ctx context.Context, commit, name string) ([]runstate.MainCheckResult, error) {
-	ended, _, err := c.runOn(ctx, commit, name)
+	startedAt := c.now()
+	ended, kept, err := c.runOn(ctx, commit, name)
+	if err == nil {
+		c.keepFor(ctx, commit, startedAt, ended, kept)
+	}
 	return ended, err
 }
 

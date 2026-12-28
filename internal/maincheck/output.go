@@ -10,7 +10,9 @@ package maincheck
 // and from the run of only those tests once more. The record names the file
 // (runstate.MainCheckRun.OutputFile), and so does the report the failure files,
 // near its start, so the work admitted from that report carries the path to the
-// developer run that takes it.
+// developer run that takes it. The check of a whole epic keeps the same file for
+// the checks it runs itself (RunOn, TestOn), in a directory of its own, and each
+// failed result names it.
 //
 // What one test's output is, is read from the lines the check printed, by the
 // failure markers checks.FailingNameOf knows, and nothing about a language: a
@@ -30,6 +32,7 @@ package maincheck
 // one is written.
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -38,6 +41,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/mason-bryant/yoyodyne/internal/checks"
@@ -363,8 +367,11 @@ func (f *failingOutput) find(command string) *checkOutput {
 // render is the whole file for one run.
 func (f *failingOutput) render(run runstate.MainCheckRun) string {
 	var out strings.Builder
-	fmt.Fprintf(&out, "Output of each failing test in the checks run on %s at commit %s, in the run started at %s.\n",
-		run.Branch, run.Commit, runstate.LocalStamp(run.StartedAt))
+	where := "at commit " + run.Commit
+	if run.Branch != "" {
+		where = "on " + run.Branch + " " + where
+	}
+	fmt.Fprintf(&out, "Output of each failing test in the checks run %s, in the run started at %s.\n", where, runstate.LocalStamp(run.StartedAt))
 	out.WriteString("Secrets are masked. One test keeps at most 16 KiB of output, and one check at most 64 KiB across both its runs.\n")
 	for _, check := range f.checks {
 		out.WriteString("\n")
@@ -413,8 +420,18 @@ func (c *Check) keepOutput(run runstate.MainCheckRun, kept *failingOutput) (stri
 		return "", fmt.Errorf("open %s: %w", c.OutputRoot, err)
 	}
 	defer directory.Close()
-	name := run.StartedAt.UTC().Format("20060102T150405Z") + "-" + short(run.Commit) + ".txt"
-	if err := directory.CreateFile(name, []byte(kept.render(run)), 0o600); err != nil {
+	named := func(at time.Time) string {
+		return at.UTC().Format("20060102T150405Z") + "-" + short(run.Commit) + ".txt"
+	}
+	// Two runs on one commit can start in the same second, as a check run once
+	// more or a second environment's test does, so a taken name moves on by one.
+	name := named(run.StartedAt)
+	err = directory.CreateFile(name, []byte(kept.render(run)), 0o600)
+	for later := 1; errors.Is(err, os.ErrExist) && later <= keptOutputFiles; later++ {
+		name = named(run.StartedAt.Add(time.Duration(later) * time.Second))
+		err = directory.CreateFile(name, []byte(kept.render(run)), 0o600)
+	}
+	if err != nil {
 		return "", fmt.Errorf("write %s: %w", filepath.Join(c.OutputRoot, name), err)
 	}
 	if err := removeOlderOutput(directory); err != nil {
@@ -424,6 +441,26 @@ func (c *Check) keepOutput(run runstate.MainCheckRun, kept *failingOutput) (stri
 		return "", err
 	}
 	return filepath.Join(c.OutputRoot, name), nil
+}
+
+// keepFor writes the file for checks run on commit for a caller that keeps its
+// own record, and names it on each result whose output it holds, or says there
+// why it could not be written. Checks the caller stopped part way are no result,
+// so nothing is kept of them.
+func (c *Check) keepFor(ctx context.Context, commit string, startedAt time.Time, ended []runstate.MainCheckResult, kept *failingOutput) {
+	if ctx.Err() != nil {
+		return
+	}
+	path, err := c.keepOutput(runstate.MainCheckRun{Commit: commit, StartedAt: startedAt}, kept)
+	for i := range ended {
+		if kept.find(ended[i].Command) == nil {
+			continue
+		}
+		ended[i].OutputFile = path
+		if err != nil {
+			ended[i].OutputNotKept = runstate.BoundMainCheckText("it could not be kept: " + err.Error())
+		}
+	}
 }
 
 // removeOlderOutput removes every run's file but the latest keptOutputFiles.
