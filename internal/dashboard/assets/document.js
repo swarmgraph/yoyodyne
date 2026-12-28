@@ -66,16 +66,18 @@
 //
 // What a change to a passage would affect, under the editor and in the impact
 // panel, is worked out from records as it is asked
-// (/api/documents/<id>/impact).
+// (/api/documents/<id>/impact). The panel also shows what each change still
+// waiting says of it, from the same address, with the question it asks the
+// owner answered there, and what earlier changes said, from the document's
+// history (/api/documents/<id>/outcomes).
 //
 // What became of each edit to an agreed passage is read from the document's
 // history when its panel is opened (/api/documents/<id>/outcomes). An edit
 // still open is counted above the text, in the tree and in Changes, with the
 // role that moves it next.
 //
-// Three areas are not made from real records yet: the delivery and
-// verification panels beside a selected passage, and the questions and what
-// follows in the impact panel. They are drawn from the example
+// Two areas are not made from real records yet: the delivery and
+// verification panels beside a selected passage. They are drawn from the example
 // file document-examples.js and from nothing else, each under the
 // heading "Example, not from your records", and what is done in them is kept
 // in this browser only and sends nothing (section 8).
@@ -222,6 +224,7 @@
       if (!side.hidden && !document.getElementById("waiting").hidden) {
         redrawWaitingKeepingFocus(live);
       }
+      drawAnswering();
     });
   }
 
@@ -2788,8 +2791,12 @@
   // sendAct posts one act, decide or ask, to the dashboard as the main page
   // does, and says what came of it at the top of the list.
   function sendAct(act, body, decided) {
-    waitingOutcome = "Sending…";
-    text("waiting-outcome", waitingOutcome);
+    function say(words) {
+      waitingOutcome = words;
+      text("waiting-outcome", words);
+      text("impact-kept", words);
+    }
+    say("Sending…");
     fetch(root + "api/acts/" + act, {
       method: "POST",
       headers: { Accept: "application/json", "Content-Type": "application/json", Authorization: "Bearer " + waitingToken },
@@ -2810,8 +2817,7 @@
     }).catch(function (error) {
       return "The dashboard could not be reached (" + error.message + "), so nothing was done.";
     }).then(function (said) {
-      waitingOutcome = said;
-      text("waiting-outcome", said);
+      say(said);
       readWaiting(waitingToken);
     });
   }
@@ -2828,8 +2834,9 @@
 
   // decideControls are approve, decline and ask for one decision. A
   // question, answered in its conversation, offers only asking first.
-  // Decline and ask open a box for the reason or the question first.
-  function decideControls(decision) {
+  // Decline and ask open a box for the reason or the question first. Beside a
+  // passage, asking goes to the Lead Product Manager, carrying the passage.
+  function decideControls(decision, passage) {
     var box = document.createElement("div");
     box.className = "waiting-decide";
     box.setAttribute("role", "group");
@@ -2871,7 +2878,11 @@
           });
       }]
     ];
-    acts.push(["Ask about it first", function () {
+    acts.push(passage ? ["Talk it through first", function () {
+      ask("Your question, sent to the Lead Product Manager with this passage; it decides nothing", "Send the question", function (question) {
+        sendAct("ask", { passage: passageOfAct(passage), question: question }, null);
+      });
+    }] : ["Ask about it first", function () {
       ask("Your question, sent to the " + (decision.ask_role || "role") + " that raised it; it decides nothing", "Send the question", function (question) {
         sendAct("ask", copy({ question: question }), null);
       });
@@ -3027,15 +3038,9 @@
     clear(document.getElementById("outcome-entries"));
   }
 
-  // drawOutcomes reads what became of each edit to the passage. A reading of
-  // a newer commit than the text shown reads the document again first, as
-  // Changes does, so a news ask carries the text and revision it is about.
-  function drawOutcomes() {
-    outcomeReads += 1;
-    var asked = outcomeReads;
-    var passage = panelFor;
-    showOutcomes("loading", "Reading this document's history on the main branch.");
-    fetch(root + "api/documents/" + encodeURIComponent(id) + "/outcomes?passage=" + encodeURIComponent(passage.id || passage.address), {
+  // readOf reads one of this document's own records, under its address.
+  function readOf(path) {
+    return fetch(root + "api/documents/" + encodeURIComponent(id) + path, {
       headers: { Accept: "application/json", Authorization: "Bearer " + waitingToken },
       cache: "no-store"
     }).then(function (response) {
@@ -3048,7 +3053,18 @@
         }
         return body;
       });
-    }).then(function (body) {
+    });
+  }
+
+  // drawOutcomes reads what became of each edit to the passage. A reading of
+  // a newer commit than the text shown reads the document again first, as
+  // Changes does, so a news ask carries the text and revision it is about.
+  function drawOutcomes() {
+    outcomeReads += 1;
+    var asked = outcomeReads;
+    var passage = panelFor;
+    showOutcomes("loading", "Reading this document's history on the main branch.");
+    readOf("/outcomes?passage=" + encodeURIComponent(passage.id || passage.address)).then(function (body) {
       return (body.commit === shown.commit ? Promise.resolve() : readLater(waitingToken)).then(function () {
         if (asked !== outcomeReads) {
           return;
@@ -3143,8 +3159,9 @@
 
   // ---- the impact, delivery and verification panels ------------------------
   //
-  // Opened from the selected passage, drawn from the example file, and each
-  // action in them kept in this browser, for this passage, and said so where
+  // Opened from the selected passage. The impact panel is made from real
+  // records; the other two are drawn from the example file, and each action in
+  // them kept in this browser, for this passage, and said so where
   // it is taken. Every state is written in words.
 
   function fill(listID, lines) {
@@ -3182,7 +3199,8 @@
   // the server says it (readmodel.ReadPassageImpact). What is drawn goes in an
   // element of its own, so an answer that arrives after another passage's list
   // was asked for reaches nothing on the page.
-  function drawAffects(into, passage) {
+  // then, where given, is told the answer, or null where there is none.
+  function drawAffects(into, passage, then) {
     var drawn = document.createElement("div");
     clear(into);
     into.appendChild(drawn);
@@ -3192,20 +3210,7 @@
       drawn.appendChild(paragraph("view-line", words));
     }
     say("loading", "Working out what a change to it would affect, from the documents' records and the work already admitted.");
-    fetch(root + "api/documents/" + encodeURIComponent(shown.id) + "/impact?passage=" + encodeURIComponent(passage.address), {
-      headers: { Accept: "application/json", Authorization: "Bearer " + waitingToken },
-      cache: "no-store"
-    }).then(function (response) {
-      if (response.status === 401) {
-        tokenRefused(waitingToken);
-      }
-      return response.json().then(function (body) {
-        if (!response.ok) {
-          throw new Error((body && body.error) || (response.status + " " + response.statusText));
-        }
-        return body;
-      });
-    }).then(function (impact) {
+    readOf("/impact?passage=" + encodeURIComponent(passage.address)).then(function (impact) {
       say("ready", impact.says);
       var list = document.createElement("ul");
       impact.affects.forEach(function (each) {
@@ -3231,48 +3236,151 @@
       (impact.left_out ? [impact.left_out] : []).concat(impact.notes).forEach(function (words) {
         drawn.appendChild(paragraph("view-line", words));
       });
+      if (then) {
+        then(impact);
+      }
     }).catch(function (error) {
       say("error", "What a change to it would affect could not be read: " + error.message + ". Opening this again asks again.");
+      if (then) {
+        then(null);
+      }
     });
   }
 
-  // drawImpact says what a change to the passage would affect, and, from the
-  // example file, the questions only the owner answers before work starts with why each is his, who
-  // decides the rest, and what would follow. An answer is kept in this
-  // browser only.
+  // drawImpact says what a change to the passage would affect, what each change
+  // to it still waiting says of that, with the question it asks him, and what
+  // the earlier ones said, from the document's history.
+  var impactReads = 0;
   function drawImpact() {
-    var impact = examples.impactPanel || {};
-    drawAffects(document.getElementById("impact-affects"), panelFor);
+    impactReads += 1;
+    var asked = impactReads;
+    var passage = panelFor;
+    function still(then) { return function (answer) { if (asked === impactReads) { then(answer); } }; }
     fill("impact-decides", whoDecides);
-    fill("impact-follows", impact.follows);
-    var into = document.getElementById("impact-questions");
-    clear(into);
-    (impact.questions || []).forEach(function (question, at) {
-      var name = "example-impact-answer:" + panelFor.address + ":" + at;
+    impactSays("waiting", "Reading what the changes still waiting say of it.");
+    drawAffects(document.getElementById("impact-affects"), passage, still(listWaitingAccounts));
+    impactSays("earlier", "Reading this document's history on the main branch.");
+    readOf("/outcomes?passage=" + encodeURIComponent(passage.id || passage.address)).then(still(listEarlierAccounts)).catch(still(function (error) {
+      impactSays("earlier", "What earlier changes said could not be read: " + error.message + ". Opening this panel again asks again.");
+    }));
+  }
+
+  // impactSays empties one list of the impact panel and says what it holds.
+  function impactSays(list, words) {
+    text("impact-" + list + "-says", words);
+    clear(document.getElementById("impact-" + list));
+  }
+
+  function listWaitingAccounts(impact) {
+    if (!impact) {
+      impactSays("waiting", "What the changes still waiting say of it could not be read.");
+      return;
+    }
+    impactSays("waiting", impact.waiting.length === 0 ? "No change to this passage that says what it affects is waiting." :
+      plural(impact.waiting.length, "change") + " to this passage still waiting.");
+    impact.waiting.forEach(function (account) {
       var item = document.createElement("li");
       item.className = "view-entry";
-      item.appendChild(paragraph("view-when", "Needs your answer, because " + question.reason.charAt(0).toLowerCase() + question.reason.slice(1)));
-      item.appendChild(paragraph("view-title", question.asks));
-      item.appendChild(paragraph("view-line", question.unblocks));
-      var answered = paragraph("view-line", "");
-      function say() {
-        var answer = stored(name);
-        answered.textContent = answer ? "Your answer, kept in this browser: " + answer + "." : "Not answered yet.";
+      item.appendChild(paragraph("view-when", (account.write_id ? "A revision written by the " : "A change proposed by the ") + account.by + (account.at ? ", " + pageWords.moment(account.at) : "")));
+      if (account.question) {
+        item.appendChild(paragraph("view-title", "Needs your answer: " + account.question.asks));
+        item.appendChild(paragraph("view-line", "Why it is yours: " + account.question.because + "."));
+        item.appendChild(paragraph("view-line", "What answering unblocks: " + account.question.unblocks));
+        if (account.write_id) {
+          var controls = document.createElement("div");
+          controls.setAttribute("data-write", account.write_id);
+          item.appendChild(controls);
+        } else {
+          item.appendChild(paragraph("view-line", "You are asked when the role that owns this document writes the change into it."));
+        }
+      } else {
+        item.appendChild(paragraph("view-title", "Asks you nothing"));
       }
-      say();
-      item.appendChild(answered);
-      var buttons = document.createElement("p");
-      buttons.className = "editor-buttons";
-      [["Answer: go ahead", "go ahead"], ["Talk it through first", "talk it through first"]].forEach(function (pair) {
-        buttons.appendChild(actionButton(pair[0], function () {
-          keep(name, pair[1]);
-          say();
-          text("impact-kept", examples.kept);
-        }));
-      });
-      item.appendChild(buttons);
-      into.appendChild(item);
+      accountInto(item, account);
+      document.getElementById("impact-waiting").appendChild(item);
     });
+    drawAnswering();
+  }
+
+  // drawAnswering puts approve, decline and talking it through beside each
+  // question that waits on him now, or says that it does not. Controls already
+  // drawn for the same decision stay, so words being written in them stay.
+  function drawAnswering() {
+    document.querySelectorAll("#impact-waiting [data-write]").forEach(function (into) {
+      var listed = (waiting.entries || []).filter(function (each) {
+        return each.decision && each.decision.kind === "document" && each.decision.id === into.getAttribute("data-write") &&
+          (each.entry.document_approval || {}).document === shown.id;
+      })[0];
+      var holds = listed ? decisionVersion(listed.decision) : waiting.state;
+      if (into.getAttribute("data-holds") === holds) {
+        return;
+      }
+      into.setAttribute("data-holds", holds);
+      clear(into);
+      if (listed) {
+        into.appendChild(decideControls(listed.decision, panelFor));
+      } else {
+        into.appendChild(paragraph("view-line", waiting.state === "loading" ? "Reading whether it still waits on you." :
+          waiting.state === "error" ? "Whether it still waits on you could not be read: " + waiting.problem + "." : "It is not on the list of what waits on you now, so there is nothing to answer here."));
+      }
+    });
+  }
+
+  function listEarlierAccounts(reading) {
+    if (!reading.agreed) {
+      impactSays("earlier", "This passage is not agreed. What a change affects is recorded only for an agreed passage.");
+      return;
+    }
+    var unread = reading.unread || [];
+    impactSays("earlier", (reading.edits.length === 0 ? "No edit to this passage is in the history read." : plural(reading.edits.length, "edit") + " to this passage.") +
+      (reading.not_read ? " Only the latest 100 commits to this document were read: " + reading.not_read + " older " + (reading.not_read === 1 ? "one was" : "ones were") + " not." : "") +
+      (unread.length ? " Not everything could be read: " + unread.join("; ") + "." : ""));
+    var words = {
+      given: "Its role said what it affects",
+      "wording-only": "Changed wording only, so it needed no account of what it affects",
+      "before-impact": "Made before impact was recorded"
+    };
+    reading.edits.forEach(function (edit) {
+      var item = document.createElement("li");
+      item.className = "view-entry";
+      item.appendChild(paragraph("view-when", "Revision " + edit.revision + (edit.at ? ", " + pageWords.moment(edit.at) : "") + (edit.by ? ", written by the " + edit.by : "")));
+      item.appendChild(paragraph("view-title", words[edit.impact_state] || "Not in the history read, so what it said is not known"));
+      if (edit.impact) {
+        if (edit.impact.question) {
+          item.appendChild(paragraph("view-line", "It asked you: " + edit.impact.question.asks + " It was yours because " + edit.impact.question.because + ", and it landed on your approval."));
+        }
+        accountInto(item, edit.impact);
+      }
+      document.getElementById("impact-earlier").appendChild(item);
+    });
+  }
+
+  // accountInto draws what an account says of each thing that depends on the
+  // passage, and what follows once the change is built.
+  function accountInto(item, account) {
+    var list = document.createElement("ul");
+    account.answers.forEach(function (answer) {
+      var line = document.createElement("li");
+      if (answer.address) {
+        line.appendChild(linkTo(pageAddress.under(root, answer.address), answer.name));
+      } else if (answer.item) {
+        line.appendChild(itemCard(answer.item));
+      } else {
+        line.textContent = answer.name;
+      }
+      line.appendChild(paragraph("view-line", (answer.because ? "Yours to answer, because " + answer.because + ". " : "None of the four reasons applies. ") + (answer.why || "")));
+      list.appendChild(line);
+    });
+    (account.follows || []).forEach(function (words) {
+      var line = document.createElement("li");
+      line.textContent = "What would follow: " + words;
+      list.appendChild(line);
+    });
+    if (list.firstChild) {
+      item.appendChild(list);
+    } else {
+      item.appendChild(paragraph("view-line", "Nothing was found to depend on it."));
+    }
   }
 
   // drawDelivery lists what carries out a change to the passage: its epics,

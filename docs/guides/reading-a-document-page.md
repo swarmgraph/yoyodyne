@@ -140,9 +140,9 @@ waits on you](#what-waits-on-you). All three are read from your records, as are
 [asking about a passage and editing it](#asking-about-a-passage-and-editing-it),
 [what a passage connects to](#what-a-passage-connects-to), [what a change to it
 would affect](#what-a-change-to-a-passage-would-affect) and [what became of its
-edits](#what-became-of-a-passages-edits). The rest of [the panels beside a
-selected passage](#the-panels-beside-a-selected-passage) is still drawn from
-invented examples.
+edits](#what-became-of-a-passages-edits). Two of [the panels beside a selected
+passage](#the-panels-beside-a-selected-passage), its delivery and how it is
+checked, are still drawn from invented examples.
 
 ## Asking about a passage and editing it
 
@@ -312,7 +312,8 @@ it out from your records each time you open either, at
 nowhere. It lists:
 
 - the agreed passages that depend on this one: those that name it as what they
-  support, those that link to it, and, where this passage leads to a document
+  support, those elsewhere that link to the section this passage is in, and,
+  where this passage leads to a document
   under this one in the tree, that document's agreed passages. Each is a link to
   where it stands, and says which of the three it is;
 - the work already admitted that a change to this document, written and waiting
@@ -325,7 +326,36 @@ listed. What could not be read is said: a document's text, or the admitted work.
 Until checks are recorded against passages, a line says it is not known whether
 the running product already does what the new wording says. Which of the changes
 need your answer before work starts is judged after you submit the edit, by the
-role that writes it into the document.
+role that writes it into the document. That role answers for everything on this
+list, and [the panel](#what-each-change-says-it-affects) shows what it said.
+
+## What each change says it affects
+
+A role that changes an agreed passage in more than wording [says what the change
+affects](documents/writing-a-document.md#what-a-change-to-an-agreed-passage-affects).
+Under the list, the panel **What an edit would affect** opens shows:
+
+- **Changes to it still waiting, and what each asks you**: each revision a role
+  has written, and each change proposed to the role that owns the document, that
+  says what it affects and has not landed. Under each is what its writer said of
+  every passage and work item that depends on this one, and what would follow
+  once it is built. One that needs your answer shows the question, why it is
+  yours, and what answering unblocks.
+- **Who decides a change to it**: which changes are yours and which are a
+  role's to make.
+- **What earlier changes to it said**: the same for each edit in the document's
+  history, at most its latest 100 commits. An edit made before roles said this is
+  shown as made before impact was recorded and waits on nobody. One that changed
+  wording only needed none.
+
+A question in a revision has **Approve**, **Decline** and **Talk it through
+first** beside it while it is on the list of [what waits on
+you](#what-waits-on-you). Approving is your go ahead, and the revision is then
+published. Declining is no, and sends it back to its role with your reason.
+Talking it through sends your question to the Lead Product Manager with this
+passage and decides nothing. All three need your own token. A question in a
+proposed change has no buttons yet: you are asked when the role that owns the
+document writes the change into it.
 
 ## The panels beside a selected passage
 
@@ -335,12 +365,10 @@ it below 900 pixels wide, with the passage quoted at the top, and each closed
 by the sidebar's button, or by Escape, which puts you back on the passage:
 
 - **What an edit would affect**: [what a change to it would
-  affect](#what-a-change-to-a-passage-would-affect), from your records; the questions only you
-  answer before work starts, each saying which of the reasons in [section 3 of
-  the design](../designs/document-tree-as-the-specification.md#3-ruling-two-which-impacts-need-an-explicit-answer-from-the-owner)
-  makes it yours and what answering unblocks, with **Answer: go ahead** and
-  **Talk it through first**; who decides the rest; and what would follow once
-  it is built.
+  affect](#what-a-change-to-a-passage-would-affect) and [what each change to it
+  says it affects](#what-each-change-says-it-affects), with any question only you
+  can answer, from your records. The reasons that make a question yours are in
+  [section 3 of the design](../designs/document-tree-as-the-specification.md#3-ruling-two-which-impacts-need-an-explicit-answer-from-the-owner).
 - **What became of its edits**: each edit made to the passage and [what became
   of it](#what-became-of-a-passages-edits), from your records.
 - **Its delivery**: the epics, open work, landed changes and checks that carry
@@ -355,10 +383,9 @@ by the sidebar's button, or by Escape, which puts you back on the passage:
   say what they are and are never called verified. A skipped check offers
   **Ask for this check to run again**.
 
-The delivery and verification panels, and all of the impact panel but the list of
-what a change would affect, are drawn from invented examples headed *Example, not
-from your records*. An answer and a request for a check are kept in this browser
-only, and each panel says so where you take it; following an epic back sends
+The delivery and verification panels are drawn from invented examples headed
+*Example, not from your records*. A request for a check is kept in this browser
+only, and the panel says so where you make it; following an epic back sends
 nothing either.
 
 ## What became of a passage's edits

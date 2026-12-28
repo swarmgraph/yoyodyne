@@ -78,6 +78,9 @@ type Record struct {
 	// would change — "brief", "goals", "non-goals", "rules" — and empty where
 	// its record does not say.
 	DocumentKind string
+	// Question is why a waiting document's own question is the operator's, in
+	// words, and empty where the document asks none.
+	Question string
 	// Reason is the closed-list reason the record itself carries: a report
 	// handling's, a development manager's escalation's, or a lane report entry's.
 	Reason OperatorReason
@@ -800,7 +803,8 @@ func laneHumanBlockRule(r Record) (Answer, bool) {
 // documentApprovalRule is a document waiting for the operator's approval. One
 // stating the product's intent is his for a change of fundamental intent: the
 // Lead Product Manager approves a consistent rewording of her own, so one
-// still waiting is a change she could not approve. Any other is waiting on him
+// still waiting is a change she could not approve. One that asks the operator a
+// question is the operator's whatever its kind. Any other is waiting on him
 // because the project's approval setting for its kind asks for a person, which
 // is no reason on his closed list, so it stays its owning role's, as the
 // ownership design's "A role's decision that needs the operator's hand" says,
@@ -820,6 +824,11 @@ func documentApprovalRule(r Record) (Answer, bool) {
 	}
 	if r.HarnessConfirms {
 		return owned(MoverHarness, "confirm the document under its kind's approval setting and send it to be published", "document publication")
+	}
+	if r.Question != "" {
+		answer, ok := operator(OperatorFundamentalIntent, "answer the document's question by approving or declining it", documentDecisionCommand)
+		answer.ReasonDetail = "a change that asks a question only the operator answers, because " + r.Question
+		return answer, ok
 	}
 	if r.FundamentalIntent {
 		answer, ok := operator(OperatorFundamentalIntent, "approve or decline the document", documentDecisionCommand)

@@ -115,6 +115,11 @@ func (s Store) PrepareConfirmation(role domain.AgentRole, write Write, policy Po
 		confirmed, err := s.settleCandidate(write, recorded, body)
 		return confirmed, err == nil, err
 	}
+	// A revision that asks the owner a question is confirmed only by his answer,
+	// whatever its kind's setting is and however it is marked (impact.go).
+	if write.Impact.Asked() != nil {
+		return ConfirmedDocument{}, false, nil
+	}
 	// The overview's first real version waits on the operator whatever the
 	// designs setting says, once: its creation, or the first revision of the
 	// page setup wrote. Every revision after it follows that setting (overview.go).

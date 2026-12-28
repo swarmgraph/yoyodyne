@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -156,5 +157,39 @@ func TestTheTreeReadsADocumentsOpenEditsFromItsHeader(t *testing.T) {
 	}
 	if _, found := reading.OpenEditOf("lending", "p1.1", 5); found {
 		t.Error("an edit no longer open was found")
+	}
+}
+
+// Each edit says what its role said it affects, in words. One made before the
+// field existed says so, and is neither a question nor open; one in wording
+// alone needed no account.
+func TestEarlierAccountsAreReadFromTheDocumentsHistory(t *testing.T) {
+	t.Parallel()
+
+	const account = "    impact:\n        passages:\n            - passage: p1.1\n              answers:\n                - document: lending\n                  passage: goals/1\n                  reason: goals-admit\n                  why: It is longer.\n                - item: yoyodyne-lend1\n                  why: It holds.\n                - document: gone\n                  passage: p1.1\n                  why: It held.\n" +
+		"        follows:\n            - Fewer reminders.\n        question:\n            asks: May it be four weeks?\n            reason: goals-admit\n            unblocks: the reminders\n"
+	outcomes, err := outcomesOf(t, "p1.1",
+		agreedAt(4, 4, "four weeks", outcomeLine("already-true", "it is")+account, ""),
+		agreedAt(3, 3, "three weeks", outcomeLine("wording-only", ""), ""),
+		agreedAt(2, 2, "two weeks", outcomeLine("already-true", "it is"), ""),
+		agreedAt(1, 1, "one week", "", ""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	states := []string{}
+	for _, edit := range outcomes.Edits {
+		states = append(states, edit.ImpactState)
+	}
+	if fmt.Sprint(states) != "[given wording-only before-impact]" || outcomes.Edits[2].Impact != nil {
+		t.Fatalf("states = %v, %+v", states, outcomes.Edits)
+	}
+	given := outcomes.Edits[0].Impact
+	want := []ImpactAnswerLine{
+		{Name: "Lending goals (goals), under “Goals”: “A tool is lent for four weeks.”", Address: "#goals/1", Because: "it would change what a goal admits or refuses", Why: "It is longer."},
+		{Item: "yoyodyne-lend1", Why: "It holds."},
+		{Name: "A passage of a document that is no longer in the tree", Why: "It held."},
+	}
+	if given == nil || !slices.Equal(given.Answers, want) || given.Question == nil || given.Question.Because != "it would change what a goal admits or refuses" || given.Follows[0] != "Fewer reminders." {
+		t.Fatalf("the account reads %+v", given)
 	}
 }
