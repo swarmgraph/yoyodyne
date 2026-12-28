@@ -6,10 +6,12 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	backendapi "github.com/mason-bryant/yoyodyne/internal/backend"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/intervention"
+	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
 // messageEvents is what a conversation's log says of the messages sent to it.
@@ -119,6 +121,161 @@ func TestAMessageTriedAgainAfterAnotherSaysWhoseTheAnswerIs(t *testing.T) {
 	}
 	if !strings.Contains(found[3], "what is missing?") || !strings.Contains(found[3], `"message_sequence":1`) {
 		t.Errorf("the message tried again is recorded as %s, want it to carry the message and name its record", found[3])
+	}
+}
+
+// A message that failed, sent again after another person's message, is still
+// recorded and counted once, whether that other one was answered or failed too,
+// and the log says whose the answer after it is.
+func TestAMessageTriedAgainAfterAnotherPersonsIsRecordedOnce(t *testing.T) {
+	for _, otherFails := range []bool{false, true} {
+		root := t.TempDir()
+		away := errors.New("the provider went away")
+		provider := &fakeBackend{errs: []error{away, nil}, results: []backendapi.RunResult{{}, {SessionID: "session-1", FinalText: "Yes."}, {SessionID: "session-1", FinalText: "Who it is for."}, {SessionID: "session-1", FinalText: "Yes."}}}
+		want := []string{"operator.message", "message.unanswered", "operator.message", "message.tried_again"}
+		if otherFails {
+			provider.errs[1] = away
+			want = slices.Insert(want, 3, "message.unanswered")
+		}
+		options := testOptions(t, provider)
+		options.Store = newTestStore(t, root)
+		steps := interventionStore(t, root)
+		options.Interventions = steps
+		send := func(message string) (*Session, error) {
+			session := openTestSession(t, options)
+			session.FromPerson("Slack")
+			_, err := session.Send(context.Background(), message)
+			return session, err
+		}
+		if _, err := send("what is missing?"); err == nil {
+			t.Fatal("the first try was answered")
+		}
+		if _, err := send("is it done?"); (err != nil) != otherFails {
+			t.Fatalf("the other message ended with %v", err)
+		}
+		session, err := send("what is missing?")
+		if err != nil {
+			t.Fatal(err)
+		}
+		found := messageEvents(t, session)
+		if got := eventTypes(found); !slices.Equal(got, want) {
+			t.Fatalf("other failing=%t: the log holds %q, want %v", otherFails, found, want)
+		}
+		if last := found[len(found)-1]; !strings.Contains(last, "what is missing?") || !strings.Contains(last, `"message_sequence":1`) {
+			t.Errorf("the message tried again is recorded as %s, want it to name its record", last)
+		}
+		if counted := recordedSteps(t, steps)[intervention.KindMessage]; len(counted) != 2 {
+			t.Errorf("messages counted = %d, want the two that were sent", len(counted))
+		}
+		left := session.state.UnansweredMessages
+		if otherFails && (len(left) != 1 || left[0].AfterTurn != 0) || !otherFails && len(left) != 0 {
+			t.Errorf("messages still unanswered = %+v", left)
+		}
+	}
+}
+
+// While one session waits out a provider with the conversation put down,
+// another person sends a message that is not answered. However the first one's
+// turn then ends, it settles its own message and never the other's: the other
+// stays unanswered, and is recorded once when it is sent again.
+func TestATurnThatWaitedSettlesItsOwnMessageAndNotOneSentMeanwhile(t *testing.T) {
+	const mine, theirs = "what is missing?", "is it done?"
+	for _, answered := range []bool{true, false} {
+		root := t.TempDir()
+		clock := &waitingClock{now: fixedClock{}.Now()}
+		away := errors.New("the provider went away")
+		provider := &fakeBackend{
+			// Refused for capacity, the other's failure, mine reissued, theirs again.
+			errs:    []error{nil, away, nil, nil},
+			results: []backendapi.RunResult{refusedForCapacity(clock.now.Add(20 * time.Minute)), {}, {SessionID: "session-1", FinalText: "Who it is for."}, {SessionID: "session-1", FinalText: "Yes."}},
+		}
+		if !answered {
+			provider.errs[2] = errors.New("the answer was cut off")
+		}
+		options := waitingOptions(testOptions(t, provider), clock)
+		options.Store = newTestStore(t, root)
+		store := options.Store.(*runstate.ConversationStore)
+		claim := func() *runstate.ConversationHold {
+			hold, err := store.Claim(context.Background(), options.identity())
+			if err != nil {
+				t.Fatal(err)
+			}
+			return hold
+		}
+		sendTheirs := func(hold *runstate.ConversationHold) (*Session, error) {
+			others := options
+			others.Hold = hold
+			others.Sleep = clock.sleep
+			other := openTestSession(t, others)
+			other.FromPerson("Slack")
+			_, err := other.Send(context.Background(), theirs)
+			return other, err
+		}
+		waiting := options
+		waiting.Hold = claim()
+		waits := 0
+		waiting.Sleep = func(ctx context.Context, duration time.Duration) error {
+			if waits++; waits == 1 {
+				hold := claim()
+				if _, err := sendTheirs(hold); err == nil {
+					t.Error("the other message was answered during the wait")
+				}
+				hold.Release()
+			}
+			return clock.sleep(ctx, duration)
+		}
+		session := openTestSession(t, waiting)
+		session.FromPerson("the command line")
+		if _, err := session.Send(context.Background(), mine); (err == nil) != answered {
+			t.Fatalf("answered=%t: the message that waited ended with %v", answered, err)
+		}
+		found := messageEvents(t, session)
+		theirSequence := session.state.UnansweredMessages[len(session.state.UnansweredMessages)-1].Sequence
+		for _, event := range found {
+			if strings.HasPrefix(event, "message.unanswered") && strings.Contains(event, "cut off") && !strings.Contains(event, `"message_sequence":1,`) {
+				t.Errorf("the failure of the message that waited is recorded as %s", event)
+			}
+		}
+		want := []string{"operator.message", "operator.message", "message.unanswered", "message.tried_again"}
+		if !answered {
+			want = append(want, "message.unanswered")
+		}
+		if got := eventTypes(found); !slices.Equal(got, want) {
+			t.Fatalf("answered=%t: the log holds %q, want %v", answered, found, want)
+		}
+		if left := len(session.state.UnansweredMessages); answered && left != 1 || !answered && left != 2 || theirSequence == 1 {
+			t.Fatalf("answered=%t: still unanswered = %+v, want the other's kept", answered, session.state.UnansweredMessages)
+		}
+		_ = waiting.Hold.Release()
+		hold := claim()
+		again, err := sendTheirs(hold)
+		if err != nil {
+			t.Fatal(err)
+		}
+		hold.Release()
+		if recorded := slices.DeleteFunc(eventTypes(messageEvents(t, again)), func(name string) bool { return name != "operator.message" }); len(recorded) != 2 {
+			t.Errorf("answered=%t: %d messages are recorded, want each once", answered, len(recorded))
+		}
+	}
+}
+
+// The same words sent more than a day after they went unanswered are a message
+// of their own, and the record stops naming the old one.
+func TestTheSameWordsADayLaterAreANewMessage(t *testing.T) {
+	clock := &waitingClock{now: fixedClock{}.Now()}
+	provider := &fakeBackend{errs: []error{errors.New("the provider went away")}, results: []backendapi.RunResult{{}, {SessionID: "session-1", FinalText: "Done."}}}
+	options := waitingOptions(testOptions(t, provider), clock)
+	session := openTestSession(t, options)
+	session.FromPerson("Slack")
+	if _, err := session.Send(context.Background(), "carry on"); err == nil {
+		t.Fatal("the first was answered")
+	}
+	clock.now = clock.now.Add(triedAgainWithin)
+	if _, err := session.Send(context.Background(), "carry on"); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := eventTypes(messageEvents(t, session)), []string{"operator.message", "message.unanswered", "operator.message"}; !slices.Equal(got, want) || len(session.state.UnansweredMessages) != 0 {
+		t.Errorf("the log holds %v with %+v unanswered, want %v and none", got, session.state.UnansweredMessages, want)
 	}
 }
 

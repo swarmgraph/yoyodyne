@@ -126,7 +126,12 @@ func (c Client) takeTurn(ctx context.Context, kind turnKind) (func(), error) {
 		_ = unlockWriteFile(ticket)
 		_ = ticket.Close()
 	}
-	line := turnLine{root: root, directory: filepath.Join(store, turnDirectory), mine: name, ticket: ticket, passedFor: c.pagePassedFor()}
+	line := turnLine{root: root, directory: filepath.Join(store, turnDirectory), mine: name, ticket: ticket, over: passedOverOf(ctx)}
+	defer func() {
+		if line.passed {
+			line.over.end()
+		}
+	}()
 	for {
 		running, ahead, err := line.come()
 		if err != nil {
@@ -220,13 +225,13 @@ type turnLine struct {
 	// mine is the call's own ticket's name, and ticket the held file.
 	mine   string
 	ticket *os.File
-	// passedFor is how long a page's reading may be passed over.
-	passedFor time.Duration
-	// passedSince is when a person's reading was first seen going ahead of this
-	// page's reading, and keepsPlace that it has been passed over for as long as
-	// it may be and is passed no more.
-	passedSince time.Time
-	keepsPlace  bool
+	// over is how long it, and the readings of its picture, have been. passed is
+	// that a person's reading has been seen going ahead of it, from when its time
+	// is counted there, and keepsPlace that it has been passed over for as long
+	// as it may be and is passed no more.
+	over       *passedOver
+	passed     bool
+	keepsPlace bool
 }
 
 // come returns the running lock, held, where this call's turn has come.
@@ -259,15 +264,16 @@ func (l *turnLine) come() (*os.File, string, error) {
 
 // waitsFor is what this call has to wait for as the line now stands, relative
 // to the store, and "" for nothing. A page's reading that has been passed over
-// for passedFor says on its ticket that it keeps its place, which every
+// for pageReadingPassedFor says on its ticket that it keeps its place, which every
 // person's reading looks for before it goes ahead.
 func (l *turnLine) waitsFor() (string, error) {
 	ahead, passing := l.look(time.Now())
 	if passing != "" && !l.keepsPlace {
-		if l.passedSince.IsZero() {
-			l.passedSince = time.Now()
+		if !l.passed {
+			l.passed = true
+			l.over.begin()
 		}
-		if time.Since(l.passedSince) >= l.passedFor {
+		if l.over.total() >= pageReadingPassedFor {
 			if _, err := l.ticket.WriteString("keeps its place\n"); err != nil {
 				return "", err
 			}

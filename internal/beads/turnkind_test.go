@@ -12,6 +12,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/mason-bryant/yoyodyne/internal/execution"
 )
 
 // kindLine asks calls of one store, each once the one before it has its ticket,
@@ -92,64 +94,113 @@ func TestAPersonsReadingGoesAheadOfPageReadingsAndNeverOfAWrite(t *testing.T) {
 	}
 }
 
-// While people's readings keep arriving, a page's reading is passed over for as
-// long as it may be and no longer, and then goes before every one that asked
-// after it. The bound is thirty seconds; the test runs the same line with a
-// shorter one.
+// heldRunner starts each call, says so, and lets it end only when told.
+type heldRunner struct {
+	orderRunner
+	end chan struct{}
+}
+
+func (r *heldRunner) Run(ctx context.Context, command execution.Command, output execution.OutputObserver) (execution.ProcessResult, error) {
+	result, err := r.orderRunner.Run(ctx, command, output)
+	<-r.end
+	return result, err
+}
+
+// waitForPlace waits until the one page reading in the line says on its ticket
+// that it keeps its place.
+func waitForPlace(t *testing.T, dir string) {
+	t.Helper()
+	for deadline := time.Now().Add(30 * time.Second); ; time.Sleep(time.Millisecond) {
+		for _, name := range tickets(t, dir) {
+			if info, err := os.Stat(filepath.Join(dir, ".beads", turnDirectory, name)); err == nil && kindOfTurn(name) == turnPage && info.Size() > 0 {
+				return
+			}
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the page's reading never took to keeping its place")
+		}
+	}
+}
+
+// A page's reading that has been passed over for as long as it may be keeps its
+// place: it goes before every person's reading still waiting and every one that
+// asks later. The test holds the reading that is passing it, and then puts the
+// moment it was first passed thirty seconds back, so what is judged is the
+// order and never how fast the machine is.
 func TestAPageReadingIsPassedOverForAtMostItsBound(t *testing.T) {
 	if pageReadingPassedFor != 30*time.Second {
 		t.Errorf("a page's reading may be passed over for %s, want 30s", pageReadingPassedFor)
 	}
 	dir := listingStore(t)
-	const bound, pause = 400 * time.Millisecond, 40 * time.Millisecond
-	runner := &orderRunner{pause: pause, started: make(chan string, 256)}
-	line := &kindLine{t: t, dir: dir, client: Client{Runner: runner, Binary: "bd-test", Dir: dir, passedFor: bound}}
-	person := ForPersonsTurn(context.Background())
-	line.ask(person, "show", "person-0", "--json")
-	line.ask(ForPageRefresh(context.Background()), "show", "page", "--json")
-	asked := time.Now()
-	// Two readings wait at every moment, so there is always one to pass it.
-	stop, stopped := make(chan struct{}), sync.WaitGroup{}
-	for caller := range 3 {
-		stopped.Add(1)
-		go func() {
-			defer stopped.Done()
-			for call := 0; ; call++ {
-				select {
-				case <-stop:
-					return
-				default:
-				}
-				if _, err := line.client.run(person, "show", fmt.Sprintf("person-%d-%d", caller, call), "--json"); err != nil {
-					t.Errorf("a person's reading: %v", err)
-					return
-				}
-			}
-		}()
+	runner := &heldRunner{orderRunner: orderRunner{started: make(chan string, 8)}, end: make(chan struct{})}
+	line := &kindLine{t: t, dir: dir, client: Client{Runner: runner, Binary: "bd-test", Dir: dir}}
+	first := holdTicket(t, dir, turnName(time.Now().Add(-time.Minute), 1, 1, turnOrdinary))
+	person, page := ForPersonsTurn(context.Background()), ForPageRefresh(context.Background())
+	line.ask(page, "show", "page", "--json")
+	line.ask(person, "show", "person-1", "--json")
+	line.ask(person, "show", "person-2", "--json")
+	first()
+	if id := <-runner.started; id != "person-1" {
+		t.Errorf("%s ran first, want the person's reading to go ahead of the page's", id)
 	}
-	var waited time.Duration
-	passed := 0
-	for deadline := time.After(20 * time.Second); waited == 0; {
-		select {
-		case id := <-runner.started:
-			if id == "page" {
-				waited = time.Since(asked)
-			} else {
-				passed++
-			}
-		case <-deadline:
-			t.Error("the page's reading was never answered while people's readings kept arriving")
-			waited = -1
+	over := passedOverOf(page)
+	for deadline, moved := time.Now().Add(30*time.Second), false; !moved; time.Sleep(time.Millisecond) {
+		if over.mu.Lock(); over.waiting == 1 {
+			over.since, moved = over.since.Add(-pageReadingPassedFor), true
+		}
+		over.mu.Unlock()
+		if time.Now().After(deadline) {
+			t.Fatal("the page's reading never saw a person's go ahead of it")
 		}
 	}
-	close(stop)
-	stopped.Wait()
+	waitForPlace(t, dir)
+	line.ask(person, "show", "person-3", "--json")
+	close(runner.end)
 	line.wg.Wait()
-	if waited > 0 && waited < bound/2 || passed < 3 {
-		t.Errorf("the page's reading ran after %s and %d of the people's, want it passed over first", waited, passed)
+	if got, want := strings.Join(runner.order, " "), "person-1 page person-2 person-3"; got != want {
+		t.Errorf("calls ran in the order %s, want %s", got, want)
 	}
 	if peak := runner.peak.Load(); peak != 1 {
 		t.Errorf("%d calls ran at once, want one at a time", peak)
+	}
+}
+
+// The readings of one picture share the time they may be passed over for: where
+// earlier ones used it up, a later one keeps its place as soon as it is passed,
+// with the whole thirty seconds of its own still ahead of it.
+func TestTheReadingsOfOnePictureShareTheTimeTheyMayBePassedOver(t *testing.T) {
+	picture := ForPageRefresh(context.Background())
+	if passedOverOf(ForPageRefresh(picture)) != passedOverOf(picture) {
+		t.Error("a reading of the picture was given time of its own")
+	}
+	if passedOverOf(ForPageRefresh(context.Background())) == passedOverOf(picture) {
+		t.Error("two pictures share their time")
+	}
+	passedOverOf(picture).spent = pageReadingPassedFor
+	directory := t.TempDir()
+	hold := func(kind turnKind, sequence uint64) (string, *os.File) {
+		name := turnName(time.Now(), 1, sequence, kind)
+		file, err := os.OpenFile(filepath.Join(directory, name), os.O_CREATE|os.O_WRONLY, 0o600)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = file.Close() })
+		if err := syscall.Flock(int(file.Fd()), syscall.LOCK_EX); err != nil {
+			t.Fatal(err)
+		}
+		return name, file
+	}
+	name, ticket := hold(turnPage, 1)
+	hold(turnPerson, 2)
+	for _, test := range []struct {
+		ctx   context.Context
+		keeps bool
+	}{{ForPageRefresh(context.Background()), false}, {picture, true}} {
+		line := turnLine{directory: directory, mine: name, ticket: ticket, over: passedOverOf(test.ctx)}
+		ahead, err := line.waitsFor()
+		if err != nil || line.keepsPlace != test.keeps || (ahead == "") != test.keeps {
+			t.Errorf("the reading waits for %q and keeps its place = %t (%v), want %t", ahead, line.keepsPlace, err, test.keeps)
+		}
 	}
 }
 

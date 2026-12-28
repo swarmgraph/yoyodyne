@@ -452,8 +452,10 @@ every harness process takes a ticket under the store's `yoyodyne-writes/turns/`
 before it starts bd, and starts it only when no earlier ticket is still held,
 with one exception: a reading made to answer a message you sent, from `yoyo
 chat`, Slack or the dashboard, goes ahead of the readings that only refresh the
-dashboard or a status picture. It never goes ahead of a write, and a page's
-reading passed over for 30 seconds keeps its place from then on. At most one of the harness's bd processes is then waiting on bd at a time. A
+dashboard or a status picture. It never goes ahead of a write, and once the
+readings of one picture have been passed over for 30 seconds between them, they
+keep their places from then on. At most one of the harness's bd processes is
+then waiting on bd at a time. A
 ticket left by a process that died is removed by the next caller. A call whose
 turn does not come within its two minutes is not made, says that the harness's
 calls ahead of it did not finish and what held the turn ahead, and is logged

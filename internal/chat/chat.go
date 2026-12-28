@@ -1289,8 +1289,9 @@ type Session struct {
 	messageTurn *int
 	// recordedMessage is the message on its way to an answer that is already on
 	// the log, recorded ahead of its turn (messagerecord.go), and empty where
-	// there is none.
+	// there is none; recordedAs is what the record named it by.
 	recordedMessage string
+	recordedAs      runstate.UnansweredMessage
 }
 
 // proposalRecord is one proposal and whether the operator has finished with it.
@@ -1994,8 +1995,8 @@ func (s *Session) send(ctx context.Context, message string) (Reply, error) {
 	s.readCheckout = checkout
 	defer func() { s.readCheckout = nil }()
 	afterTurn := s.state.Turns
-	if s.recordedMessage != "" && s.state.UnansweredMessage != nil {
-		afterTurn = s.state.UnansweredMessage.AfterTurn
+	if s.recordedMessage != "" {
+		afterTurn = s.recordedAs.AfterTurn
 	}
 	s.messageTurn = &afterTurn
 	defer func() { s.messageTurn = nil }()
@@ -3356,12 +3357,10 @@ func (s *Session) recordTurnOpening(ctx context.Context, t *conversationTurn, op
 	}
 	switch {
 	case operatorMessage == "":
-	case s.recordedMessage != "" && s.state.UnansweredMessage != nil:
-		t.operatorSequence = s.state.UnansweredMessage.Sequence
+	case s.recordedMessage != "":
+		t.operatorSequence = s.recordedAs.Sequence
 	default:
-		if s.state.UnansweredMessage != nil {
-			s.state.UnansweredMessage.MessageSince = true
-		}
+		s.noteMessageSince()
 		if err := s.recordOperatorMessage(operatorMessage); err != nil {
 			return err
 		}
@@ -3734,6 +3733,10 @@ func (s *Session) invokeTurn(ctx context.Context, t *conversationTurn) error {
 func (s *Session) rebuildAfterWait(ctx context.Context, t *conversationTurn, messageBudget int) error {
 	s.carried = nil
 	s.turnBegan = t.lastSequence
+	// A message somebody else sent during the wait is the last on the log now.
+	if err := s.sayTriedAgain(); err != nil {
+		return err
+	}
 	s.turnOperatorSequence = t.operatorSequence
 	s.turnCuts = nil
 	t.cutsTold = !t.savingMemory && len(s.state.ReplyCuts) > 0

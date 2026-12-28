@@ -10,11 +10,16 @@ package chat
 // as a recurring pass's, is recorded as its first turn opens
 // (recordTurnOpening).
 //
-// The conversation's record names the message until its answer is finished
-// (runstate.UnansweredMessage). One that ends without an answer has the reason
-// put on the log after it, and the same message sent next is the same message
-// tried again: its turn is built around the one recorded and nothing records
-// it, or counts it as the operator's, a second time.
+// The conversation's record names each such message until its answer is
+// finished (runstate.UnansweredMessage). One that ends without an answer has
+// the reason put on the log after it, and the same message sent within
+// triedAgainWithin is the same message tried again, whatever was said between:
+// its turn is built around the one recorded, and nothing records it, or counts
+// it as the operator's, a second time.
+//
+// A session settles only the message it recorded. Another session can record,
+// answer or fail a message of its own while this one waits out a provider with
+// the conversation put down, and the record read back then names that one too.
 
 import (
 	"context"
@@ -22,7 +27,9 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
+	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
@@ -49,48 +56,108 @@ func (s *Session) recordAhead(message string) error {
 	text := execution.NewRedactor(s.options.RedactValues...).Redact(message)
 	sum := sha256.Sum256([]byte(text))
 	digest := hex.EncodeToString(sum[:])
-	waiting := s.state.UnansweredMessage
-	if waiting == nil || waiting.Digest != digest {
-		// Named before it is recorded, because the event's own save of the record
-		// is the one that has to name it.
-		s.state.UnansweredMessage = &runstate.UnansweredMessage{Sequence: s.state.LastSequence + 1, AfterTurn: s.state.Turns, Digest: digest}
-		if err := s.recordOperatorMessage(message); err != nil {
-			return err
-		}
-	} else if waiting.MessageSince {
-		// The answer about to be written follows somebody else's message on the
-		// log, so the log says whose it is.
-		waiting.MessageSince = false
-		payload := s.messagePayload(text, waiting.AfterTurn)
-		payload["message_sequence"] = waiting.Sequence
-		if err := s.emit(execution.EventMessageTriedAgain, payload); err != nil {
-			return err
-		}
+	s.dropOldUnanswered()
+	at := slices.IndexFunc(s.state.UnansweredMessages, func(m runstate.UnansweredMessage) bool { return m.Digest == digest })
+	if at >= 0 {
+		s.recordedMessage, s.recordedAs = message, s.state.UnansweredMessages[at]
+		return s.sayTriedAgain()
 	}
-	s.recordedMessage = message
+	// Named before it is recorded, because the event's own save of the record is
+	// the one that has to name it.
+	named := runstate.UnansweredMessage{
+		Sequence: s.state.LastSequence + 1, AfterTurn: s.state.Turns, Digest: digest, RecordedAt: s.options.clock().Now(),
+	}
+	s.noteMessageSince()
+	s.state.UnansweredMessages = append(s.state.UnansweredMessages, named)
+	if over := len(s.state.UnansweredMessages) - runstate.MaxUnansweredMessages; over > 0 {
+		s.state.UnansweredMessages = s.state.UnansweredMessages[over:]
+	}
+	if err := s.recordOperatorMessage(message); err != nil {
+		return err
+	}
+	s.recordedMessage, s.recordedAs = message, named
 	return nil
 }
 
-// settleRecordedMessage ends a message recorded ahead of its turn: an answered
-// one is no longer named by the record, and one that was not answered has the
-// reason put on the log.
-func (s *Session) settleRecordedMessage(failure error) error {
-	if s.recordedMessage == "" {
+// triedAgainWithin is how long after a message was recorded the same words are
+// taken to be it tried again. Past that they are a message of their own, and
+// the record stops naming the one never answered.
+const triedAgainWithin = 24 * time.Hour
+
+// dropOldUnanswered stops the record naming messages too old to be tried again.
+func (s *Session) dropOldUnanswered() {
+	now := s.options.clock().Now()
+	s.setUnanswered(func(m runstate.UnansweredMessage) (runstate.UnansweredMessage, bool) {
+		return m, m.Sequence == s.recordedAs.Sequence || now.Sub(m.RecordedAt) < triedAgainWithin
+	})
+}
+
+// noteMessageSince marks every unanswered message as one another message is
+// about to follow on the log.
+func (s *Session) noteMessageSince() {
+	s.setUnanswered(func(m runstate.UnansweredMessage) (runstate.UnansweredMessage, bool) {
+		m.MessageSince = true
+		return m, true
+	})
+}
+
+// setUnanswered replaces the unanswered messages with what each returns, and
+// drops those it returns false for. The list is made anew, because a command
+// typed beside the turn works on a copy of the record that shares the old one.
+func (s *Session) setUnanswered(each func(runstate.UnansweredMessage) (runstate.UnansweredMessage, bool)) {
+	var kept []runstate.UnansweredMessage
+	for _, message := range s.state.UnansweredMessages {
+		if message, keep := each(message); keep {
+			kept = append(kept, message)
+		}
+	}
+	s.state.UnansweredMessages = kept
+}
+
+// unansweredHere is the message this session recorded, as the record now names
+// it, and false where the record no longer does: it was answered elsewhere.
+func (s *Session) unansweredHere() (runstate.UnansweredMessage, bool) {
+	for _, message := range s.state.UnansweredMessages {
+		if s.recordedMessage != "" && message.Sequence == s.recordedAs.Sequence {
+			return message, true
+		}
+	}
+	return runstate.UnansweredMessage{}, false
+}
+
+// sayTriedAgain puts on the log that the answer about to be written is to the
+// message this session recorded, where another message has followed that one.
+func (s *Session) sayTriedAgain() error {
+	waiting, ok := s.unansweredHere()
+	if !ok || !waiting.MessageSince {
 		return nil
 	}
-	s.recordedMessage = ""
-	waiting := s.state.UnansweredMessage
-	if waiting == nil {
+	s.setUnanswered(func(m runstate.UnansweredMessage) (runstate.UnansweredMessage, bool) {
+		m.MessageSince = m.Sequence != waiting.Sequence
+		return m, true
+	})
+	text := execution.NewRedactor(s.options.RedactValues...).Redact(s.recordedMessage)
+	payload := s.messagePayload(text, waiting.AfterTurn)
+	payload["message_sequence"] = waiting.Sequence
+	return s.emit(execution.EventMessageTriedAgain, payload)
+}
+
+// settleRecordedMessage ends the message this session recorded ahead of its
+// turn: an answered one is no longer named by the record, and one that was not
+// answered has the reason put on the log.
+func (s *Session) settleRecordedMessage(failure error) error {
+	waiting, ok := s.unansweredHere()
+	s.recordedMessage, s.recordedAs = "", runstate.UnansweredMessage{}
+	// A message stopped while the conversation was put down has nothing to write
+	// to; whoever takes the conversation back says what stopped it (speak).
+	if held, holds := s.options.Hold.(interface{ Held() bool }); !ok || holds && !held.Held() {
 		return nil
 	}
 	if failure == nil {
-		s.state.UnansweredMessage = nil
+		s.setUnanswered(func(m runstate.UnansweredMessage) (runstate.UnansweredMessage, bool) {
+			return m, m.Sequence != waiting.Sequence
+		})
 		return s.record()
-	}
-	// A message stopped while the conversation was put down has nothing to write
-	// to; whoever takes the conversation back says what stopped it (speak).
-	if held, ok := s.options.Hold.(interface{ Held() bool }); ok && !held.Held() {
-		return nil
 	}
 	return s.emit(execution.EventMessageUnanswered, map[string]any{
 		"message_sequence": waiting.Sequence,

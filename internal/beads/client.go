@@ -662,9 +662,6 @@ type Client struct {
 	// for a time (turnkind.go). A context that says what a call is for decides
 	// instead.
 	RefreshesPages bool
-	// passedFor is how long this client's page readings may be passed over. Zero
-	// is pageReadingPassedFor; it is set only by this package's tests.
-	passedFor time.Duration
 	// unshared makes this client read the open and ready listings afresh rather
 	// than from the ones this process shares (sharedlistings.go). It is set on the
 	// client a write reads through (live).
