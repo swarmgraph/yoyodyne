@@ -278,10 +278,10 @@ has the rule.
   the merge queue, or stopped with its change kept on its branch — even while
   the run's process is still finishing, such as writing to a slow tracker. A
   run recorded waiting is not counted either once its process has finished and
-  is waiting for the scheduler to take its ending back: the scheduler takes
-  back one ending each time it waits, and none after a pull that started work,
-  so on a slow tracker that could take several pulls, while the health check
-  already counted the slot free. A run whose change the merge queue has taken
+  is waiting for the scheduler to take its ending back. The scheduler takes back
+  every ending waiting for it at the start of each pull, and one at a time
+  between pulls, so a run that finishes during a long pull is taken back at the
+  next. A run whose change the merge queue has taken
   is recorded as ended before its note goes to the tracker rather than after,
   so it holds no slot while the tracker keeps it waiting. Each such item still has its run standing over it,
   so it is never started a second time.

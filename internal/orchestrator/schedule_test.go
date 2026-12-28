@@ -325,12 +325,21 @@ func TestARedeployWaitsOutTheRunsAlreadyGoingAndKeepsPullingIntoFreeSeats(t *tes
 	harness := newScheduleHarness(readyItems("yoyodyne-one", "yoyodyne-two", "yoyodyne-three")...)
 	harness.capacity = 2
 	// Both runs are required to be inside at once, so the deploy below lands with
-	// two live runs rather than with one that has already finished.
+	// two live runs rather than with one that has already finished. The second
+	// goes on until the third has started, so the session still hosts a run when
+	// the first one's seat frees: with both ended it would restart at once.
 	harness.developersMeet(2)
 	deployment := &deployedOver{}
 	sessions := &recordedSessions{}
+	thirdStarted := make(chan struct{})
 	harness.run = func(h *scheduleHarness, id string) (Outcome, error) {
 		deployment.deploy()
+		switch id {
+		case "yoyodyne-two":
+			<-thirdStarted
+		case "yoyodyne-three":
+			close(thirdStarted)
+		}
 		return h.complete(id), nil
 	}
 
