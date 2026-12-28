@@ -6,22 +6,22 @@ supports:
     - v1-goals
 covers:
     - internal/doctree
-checked_at: 7dac102dda8c5629249c64320926f1e85f5d78d4
+checked_at: c1f2f3331011bb54f7e51e09438b20a4cb3939af
 built: built
 parent: documents-pass
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
-    at: 2026-12-27T23:15:30.373193Z
-    reason: The reviewer bullet said an edit under docs/history fails only once every document is placed. internal/doctree/doctree.go (Report.failing) fails the history rule always, and decision 14 here says it refuses from the start; the bullet now says so.
+    at: 2026-12-28T22:53:13.875123Z
+    reason: 'The reviewer reported (report-2a75e7baab8db575732dc69d291bbe12) that this section says a run is handed only the closest part description, which stops being true when yoyodyne-p0bo6 lands. Corrected from that change''s ForPaths in internal/doccoverage/doccoverage.go, read at 9d046cc5. Three more sentences are corrected from internal/doctree/doctree.go on main at 8d2ddd7c: a parent missing a child link is reported only, yoyo artifact check does not fail on a file covered twice, and three kinds of child are not held to their parent''s covers. No rule changes.'
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-27T23:15:30.373193Z
-    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 137, for document-137.1 under the automatic approval policy
+    at: 2026-12-28T22:53:13.875123Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7607, for document-7607.1 under the automatic approval policy
 ---
 # Documents pass, the history folder and the tree check
 
@@ -53,17 +53,27 @@ A new check runs in `make test` and calls no model. It checks:
 - no loops, and every document reachable from the overview;
 - each parent links to each of its children;
 - each document within its level's limit;
-- each child's covers inside its parent's covers;
+- each child's covers inside its parent's covers, apart from three kinds of child: a child of the overview, which covers nothing; a guide; and a document directly under a part description that is not itself one, such as a design, whose decisions may bind code in two parts;
 - no file covered by two part descriptions, read by the rule on the most specific entry below;
 - nothing under `docs/history` edited or deleted (decision 13);
 - every link in `docs/` outside `docs/history` resolves, as the link check already does;
 - each `Part of` line matches its parent chain.
 
-**When it refuses.** While any document in the tree has no parent, the check reports what it found and fails nothing new, so placing documents can go on one landing at a time. From the landing that places the last one, every rule above fails `make test`, with two exceptions that stay reported only. Code no part covers stays a reported count until the parts reach it. The history rule and the link rule refuse from the start, as links do today.
+**When it refuses.** While any document in the tree has no parent, the check reports what it found and fails nothing new, so placing documents can go on one landing at a time. From the landing that places the last one, every rule above fails `make test`, with three exceptions that stay reported only:
+
+- Code no part covers stays a reported count until the parts reach it.
+- A `Part of` line that no longer matches is mended by the harness, as described below.
+- A parent missing its link down to a child is reported, because a new document and that link land separately ([the document tree for every project](document-tree-for-every-project.md), decision 4).
+
+The history rule and the link rule refuse from the start, as links do today. `yoyo artifact check`, the check a document landing runs, also reports a file covered by two part descriptions without failing on it, because a code change can cause that and would then hold up an unrelated document (decision 2 of the same design).
 
 A document over its level's limit is never placed (decision 4), so the last placement cannot come before every document is within its limit, and the strict rules cannot switch on by surprise. Everything the check reports has to be settled before that landing, in this order: the covers of the part descriptions first, then the documents over the limit, then the last placements.
 
-**A covers entry may name files by a pattern, and the most specific entry wins.** A covers entry is a folder, a file, or a pattern: a folder followed by a file name holding `*`, matched against the names of the files directly in that folder and not in folders below it, as Go's `path.Match` matches, such as `internal/orchestrator/mergequeue*.go`. Where entries in two part descriptions both match a file, the more specific one covers it: a file beats a pattern, a pattern beats a folder, and a deeper folder beats a shallower one. Two entries equally specific that match the same file fail the rule. The same reading decides which part covers a file everywhere the harness asks, in the upkeep map, `yoyo document covers` and the documents handed to a run, so every place names the same part. The document write refuses a pattern that cannot be read or that matches no file directly in its folder. A plain path that names nothing is not refused by the write: the header check run by `make test` (`yoyo artifact check`) refuses it.
+**A covers entry may name files by a pattern, and the most specific entry wins.** A covers entry is a folder, a file, or a pattern: a folder followed by a file name holding `*`, matched against the names of the files directly in that folder and not in folders below it, as Go's `path.Match` matches, such as `internal/orchestrator/mergequeue*.go`. Where entries in two part descriptions both match a file, the more specific one covers it: a file beats a pattern, a pattern beats a folder, and a deeper folder beats a shallower one. Two entries equally specific that match the same file fail the rule. The same reading decides which one part a file belongs to everywhere the harness asks: in the upkeep map, in `yoyo document covers`, and in the documents handed to a run.
+
+**A run and a review are handed the parts above as well.** Besides the part description closest to a file, they are handed each part description above it in the tree that covers the same file, because a file is held to the rules of every part it sits under. The closest ones come first, so where there is no room for all of them a closest one is never left out for a part above. A part above that does not cover the file is not handed over. This does not change which part the file belongs to: that is the closest one alone, and it is the one `yoyo document covers` names.
+
+The document write refuses a pattern that cannot be read or that matches no file directly in its folder. A plain path that names nothing is not refused by the write: the header check run by `make test` (`yoyo artifact check`) refuses it.
 
 Rejected: moving the merge queue's code out of `internal/orchestrator` into a folder of its own, which would change about a hundred files to satisfy a check about documents. Rejected: listing each file by path, because a covers list takes at most 50 paths and the merge queue alone has more files than that. Rejected: letting a folder be covered twice, because then a change there would be checked against two descriptions that need not agree, which is what the rule exists to stop.
 
