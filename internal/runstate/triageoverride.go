@@ -38,8 +38,8 @@ package runstate
 //
 // Past the development manager's five, the Lead Product Manager may grant up to
 // MaxLeadCapGrants more for the item, each the same size as one of hers and each
-// with its reason, and the harness records it as her decision without the operator
-// typing anything (`docs/designs/stopped-runs-design.md`, section 6, the ruling on raises
+// with its reason, one at a time or several attempts in one grant, and the
+// harness records it as her decision without the operator typing anything (`docs/designs/stopped-runs-design.md`, section 6, the ruling on raises
 // past the development manager's five). After MaxRoleCapRaises in all no role
 // raises an item's limit again. The operator's own override is not a role's and
 // is not counted against either bound. CrossedBy is what tells the three apart on
@@ -422,10 +422,14 @@ func countRaisesBy(overrides []TriageOverride, role domain.AgentRole) int {
 // and a surface counting the record again is a second chance to say a different
 // number than the guard used.
 type TriageCrossing struct {
-	Budget   string
-	Cap      int
-	Number   int
-	Bound    int
+	Budget string
+	Cap    int
+	Number int
+	Bound  int
+	// Raises is how many raises this one record made: one for every crossing
+	// of the development manager's, and the attempts the Lead Product Manager
+	// stated for a grant. Number is the last of them.
+	Raises   int
 	Reason   string
 	Counters TriageCounters
 	// CostSoFar is the item's cost the grant recorded, and nil on the development
@@ -462,9 +466,20 @@ type TriageRaiseLimitError struct {
 	Budget     string
 	WorkItemID string
 	Raises     int
+	// Asked is how many raises a grant stated, where it stated more than one
+	// and the item still had room for fewer. It is zero for a single raise.
+	Asked int
+	// Left is how many more raises the Lead Product Manager may still grant the
+	// item, which the refusal of a grant asking for more states.
+	Left int
 }
 
 func (e TriageRaiseLimitError) Error() string {
+	if e.Asked > 1 && e.Left > 0 {
+		return fmt.Sprintf(
+			"%s already has %d raises of its limits recorded by the %s and the %s, so a grant of %d more attempts of its %s cap would take it past what may be granted, and nothing was recorded: at most %d more may be granted for this item, and ten raises in all is the limit no role may pass",
+			e.WorkItemID, e.Raises, domain.RoleDevelopmentManager.Title(), domain.RoleProductManager.Title(), e.Asked, e.Budget, e.Left)
+	}
 	return fmt.Sprintf(
 		"%s already has %d raises of its limits recorded by the %s and the %s, and ten is the limit no role may pass, so this raise of the %s cap is refused and nothing was recorded: the item is not working as written, so the %s rewrites or splits it, or the %s closes it",
 		e.WorkItemID, e.Raises, domain.RoleDevelopmentManager.Title(), domain.RoleProductManager.Title(), e.Budget,
@@ -533,33 +548,41 @@ func (s *TriageStore) CrossCap(ctx context.Context, workItemID string, by domain
 		return TriageCrossing{}, fmt.Errorf("only the %s crosses a cap on delegated authority, and this crossing names %q",
 			domain.RoleDevelopmentManager.Title(), by)
 	}
-	return s.raiseCap(ctx, workItemID, by, budget, reason, nil, at, caps)
+	return s.raiseCap(ctx, workItemID, by, budget, reason, 1, nil, at, caps)
 }
 
-// GrantCap raises one of a work item's caps by one step on the Lead Product
-// Manager's authority, once the development manager has used her own
-// MaxDelegatedCapCrossings for the item, and reports what the grant came to.
+// GrantCap raises one of a work item's caps by the number of attempts the Lead
+// Product Manager stated, on her authority, once the development manager has
+// used her own MaxDelegatedCapCrossings for the item, and reports what the grant
+// came to.
 //
-// A grant is the same size as one of the development manager's crossings — one
-// more than the item has spent against the budget — and it is refused before
-// anything is written where her raises are not yet used, where the Lead Product
-// Manager has granted MaxLeadCapGrants already, and where the item already
-// carries MaxRoleCapRaises raises in all. Like a crossing it spends nothing and
-// carries nothing out: the decision it makes recordable is still the development
-// manager's to record afterwards.
+// Each attempt granted is one raise the same size as one of the development
+// manager's crossings — one more than the item has spent against the budget, or
+// one more than the raise before it — and each is counted against
+// MaxLeadCapGrants and MaxRoleCapRaises as a raise of its own. The whole grant is
+// recorded under one lock or none of it is: it is refused before anything is
+// written where her raises are not yet used, and where its attempts would take
+// the item past MaxLeadCapGrants grants or MaxRoleCapRaises raises in all. Like a
+// crossing it spends nothing and carries nothing out: the decision it makes
+// recordable is still the development manager's to record afterwards, and that
+// decision then needs no raise of hers.
 //
 // cost is what the item's runs have cost so far, which the grant records and the
 // operator is told, so the judgement and the figure it was made against stay
 // together.
-func (s *TriageStore) GrantCap(ctx context.Context, workItemID, budget, reason string, cost TriageGrantCost, at time.Time, caps TriageCaps) (TriageCrossing, error) {
+func (s *TriageStore) GrantCap(ctx context.Context, workItemID, budget, reason string, attempts int, cost TriageGrantCost, at time.Time, caps TriageCaps) (TriageCrossing, error) {
+	if attempts < 1 || attempts > MaxLeadCapGrants {
+		return TriageCrossing{}, fmt.Errorf("a grant states between 1 and %d attempts, and this one states %d; nothing was recorded", MaxLeadCapGrants, attempts)
+	}
 	if err := cost.validate(); err != nil {
 		return TriageCrossing{}, err
 	}
-	return s.raiseCap(ctx, workItemID, domain.RoleProductManager, budget, reason, &cost, at, caps)
+	return s.raiseCap(ctx, workItemID, domain.RoleProductManager, budget, reason, attempts, &cost, at, caps)
 }
 
 // raiseCap is the one step both roles' raises take, with each role's own bound.
-func (s *TriageStore) raiseCap(ctx context.Context, workItemID string, by domain.AgentRole, budget, reason string, cost *TriageGrantCost, at time.Time, caps TriageCaps) (TriageCrossing, error) {
+// raises is how many to record together, and is one for every crossing.
+func (s *TriageStore) raiseCap(ctx context.Context, workItemID string, by domain.AgentRole, budget, reason string, raises int, cost *TriageGrantCost, at time.Time, caps TriageCaps) (TriageCrossing, error) {
 	if err := caps.Validate(); err != nil {
 		return TriageCrossing{}, err
 	}
@@ -579,7 +602,7 @@ func (s *TriageStore) raiseCap(ctx context.Context, workItemID string, by domain
 	if by == domain.RoleProductManager {
 		bound = MaxLeadCapGrants
 	}
-	crossing := TriageCrossing{Budget: budget, Reason: reason, Bound: bound, CostSoFar: cost}
+	crossing := TriageCrossing{Budget: budget, Reason: reason, Bound: bound, Raises: raises, CostSoFar: cost}
 	counters, err := s.update(ctx, workItemID, when, func(counters *TriageCounters) error {
 		// Ten in all is checked first, because it is the one refusal that holds
 		// whichever role asks and whatever either has left.
@@ -609,57 +632,71 @@ func (s *TriageStore) raiseCap(ctx context.Context, workItemID string, by domain
 			if granted >= MaxLeadCapGrants {
 				return TriageRaiseLimitError{Budget: budget, WorkItemID: counters.WorkItemID, Raises: counters.RoleRaises()}
 			}
-			number = granted + 1
+			// A grant of several attempts is refused whole where the item has room
+			// for fewer, rather than recorded in part: what she decided was the
+			// number she stated, and a part of it is a decision nobody made.
+			left := min(MaxLeadCapGrants-granted, MaxRoleCapRaises-counters.RoleRaises())
+			if raises > left {
+				return TriageRaiseLimitError{Budget: budget, WorkItemID: counters.WorkItemID, Raises: counters.RoleRaises(), Asked: raises, Left: left}
+			}
+			number = granted + raises
 		default:
 			return fmt.Errorf("only the %s and the %s raise a cap on their own authority, and this raise names %q",
 				domain.RoleDevelopmentManager.Title(), domain.RoleProductManager.Title(), by)
 		}
-		if len(counters.Overrides) >= MaxTriageOverrides {
+		if len(counters.Overrides)+raises > MaxTriageOverrides {
 			return fmt.Errorf(
-				"%s already carries %d recorded cap override(s), which is the bound: an item that has been given more room this many times has something no further budget settles",
-				counters.WorkItemID, len(counters.Overrides))
+				"%s already carries %d recorded cap override(s), and the bound is %d: an item that has been given more room this many times has something no further budget settles",
+				counters.WorkItemID, len(counters.Overrides), MaxTriageOverrides)
 		}
-		standing, err := triageBudgetCap(caps.Overridden(counters.Overrides), budget)
-		if err != nil {
-			return err
-		}
-		// A budget already cleared has no room left to give, and one past the cleared
-		// ceiling is not a number. Both are the same refusal a raise to what already
-		// stands gets, which is what the caller already handles.
-		if standing >= TriageCapCleared {
-			return TriageOverrideError{
-				Budget:     budget,
-				WorkItemID: counters.WorkItemID,
-				Standing:   standing,
-				Asked:      standing,
+		overrides := append([]TriageOverride{}, counters.Overrides...)
+		for range raises {
+			standing, err := triageBudgetCap(caps.Overridden(overrides), budget)
+			if err != nil {
+				return err
 			}
+			// A budget already cleared has no room left to give, and one past the cleared
+			// ceiling is not a number. Both are the same refusal a raise to what already
+			// stands gets, which is what the caller already handles.
+			if standing >= TriageCapCleared {
+				return TriageOverrideError{
+					Budget:     budget,
+					WorkItemID: counters.WorkItemID,
+					Standing:   standing,
+					Asked:      standing,
+				}
+			}
+			// One more than the item has spent, which is exactly the ceiling the refusal
+			// says would permit the decision — and never less, because that is the whole
+			// of what the raise is for.
+			//
+			// It is measured from the spend rather than from the ceiling, and the two
+			// differ on every item that is past its cap rather than level with it. Rounds
+			// are counted whatever a cap says, so six rounds against a cap of four is an
+			// ordinary state and a documented one; a raise that stepped from the ceiling
+			// would move that cap to five, meet the same refusal, and cost another of the
+			// item's raises and the operator another message for each step of the gap.
+			// What bounds a raise is the count and the justification each one carries,
+			// not how far behind the item the cap had fallen.
+			//
+			// A grant of several attempts raises from the raise before it, so each
+			// attempt it states is one more the item may spend.
+			crossing.Cap = larger(standing, triageBudgetSpend(*counters, budget)) + 1
+			overrides = append(overrides, TriageOverride{
+				Budget: budget,
+				Cap:    crossing.Cap,
+				// The name is the role, because there is no person to name: what put its
+				// hand up is the role's conversation, and CrossedBy beside it is what says
+				// the authority was the role's rather than the operator's own.
+				DecidedBy: by.Title(),
+				DecidedAt: when.UTC(),
+				Reason:    reason,
+				CrossedBy: by,
+				CostSoFar: cost,
+			})
 		}
-		// One more than the item has spent, which is exactly the ceiling the refusal
-		// says would permit the decision — and never less, because that is the whole
-		// of what the raise is for.
-		//
-		// It is measured from the spend rather than from the ceiling, and the two
-		// differ on every item that is past its cap rather than level with it. Rounds
-		// are counted whatever a cap says, so six rounds against a cap of four is an
-		// ordinary state and a documented one; a raise that stepped from the ceiling
-		// would move that cap to five, meet the same refusal, and cost another of the
-		// item's raises and the operator another message for each step of the gap.
-		// What bounds a raise is the count and the justification each one carries,
-		// not how far behind the item the cap had fallen.
-		crossing.Cap = larger(standing, triageBudgetSpend(*counters, budget)) + 1
 		crossing.Number = number
-		counters.Overrides = append(append([]TriageOverride{}, counters.Overrides...), TriageOverride{
-			Budget: budget,
-			Cap:    crossing.Cap,
-			// The name is the role, because there is no person to name: what put its
-			// hand up is the role's conversation, and CrossedBy beside it is what says
-			// the authority was the role's rather than the operator's own.
-			DecidedBy: by.Title(),
-			DecidedAt: when.UTC(),
-			Reason:    reason,
-			CrossedBy: by,
-			CostSoFar: cost,
-		})
+		counters.Overrides = overrides
 		return nil
 	})
 	if err != nil {

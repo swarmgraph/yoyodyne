@@ -364,7 +364,7 @@ func TestTheLeadProductManagerGrantsUpToFiveRaisesPastTheDevelopmentManagersFive
 	at := time.Date(2026, 11, 19, 9, 0, 0, 0, time.UTC)
 
 	// Before the development manager's five are used, a raise is still hers.
-	if _, err := store.GrantCap(ctx, item, TriageReviewRoundBudget, "worth more than the work behind it", grantCost, at, overrideCaps); !errors.Is(err, ErrTriageGrantEarly) {
+	if _, err := store.GrantCap(ctx, item, TriageReviewRoundBudget, "worth more than the work behind it", 1, grantCost, at, overrideCaps); !errors.Is(err, ErrTriageGrantEarly) {
 		t.Fatalf("GrantCap() with none of the development manager's raises used error = %v, want it refused as hers", err)
 	}
 	for crossing := 1; crossing <= MaxDelegatedCapCrossings; crossing++ {
@@ -375,7 +375,7 @@ func TestTheLeadProductManagerGrantsUpToFiveRaisesPastTheDevelopmentManagersFive
 
 	var last TriageCrossing
 	for grant := 1; grant <= MaxLeadCapGrants; grant++ {
-		granted, err := store.GrantCap(ctx, item, TriageReviewRoundBudget, "the item is worth more than the work waiting behind it", grantCost, at, overrideCaps)
+		granted, err := store.GrantCap(ctx, item, TriageReviewRoundBudget, "the item is worth more than the work waiting behind it", 1, grantCost, at, overrideCaps)
 		if err != nil {
 			t.Fatalf("GrantCap() %d error = %v", grant, err)
 		}
@@ -415,7 +415,7 @@ func TestTheLeadProductManagerGrantsUpToFiveRaisesPastTheDevelopmentManagersFive
 	// limit no role may pass.
 	for name, raise := range map[string]func() error{
 		"GrantCap": func() error {
-			_, err := store.GrantCap(ctx, item, TriageReviewRoundBudget, "one more", grantCost, at, overrideCaps)
+			_, err := store.GrantCap(ctx, item, TriageReviewRoundBudget, "one more", 1, grantCost, at, overrideCaps)
 			return err
 		},
 		"CrossCap": func() error {
@@ -437,7 +437,7 @@ func TestTheLeadProductManagerGrantsUpToFiveRaisesPastTheDevelopmentManagersFive
 	}
 
 	// A grant carrying no reason is refused like a crossing carrying none.
-	if _, err := newTriageStore(t).GrantCap(ctx, item, TriageReviewRoundBudget, " ", grantCost, at, overrideCaps); !errors.Is(err, ErrTriageCrossingUnjustified) {
+	if _, err := newTriageStore(t).GrantCap(ctx, item, TriageReviewRoundBudget, " ", 1, grantCost, at, overrideCaps); !errors.Is(err, ErrTriageCrossingUnjustified) {
 		t.Fatalf("GrantCap() with no reason error = %v, want it refused", err)
 	}
 
@@ -488,7 +488,7 @@ func TestAGrantRecordsTheItemsCostSoFarAndOnlyAGrantDoes(t *testing.T) {
 		t.Fatalf("a crossing carrying a cost validates as %v, want it refused", err)
 	}
 
-	if _, err := newTriageStore(t).GrantCap(context.Background(), "yoyodyne-ifd.430.38", TriageReviewRoundBudget, "worth it",
+	if _, err := newTriageStore(t).GrantCap(context.Background(), "yoyodyne-ifd.430.38", TriageReviewRoundBudget, "worth it", 1,
 		TriageGrantCost{TotalUSD: 1, Runs: 1, UnknownRuns: 2}, at, overrideCaps); err == nil {
 		t.Fatal("GrantCap() with more unpriced runs than runs = nil, want it refused")
 	}
@@ -498,5 +498,63 @@ func TestAGrantRecordsTheItemsCostSoFarAndOnlyAGrantDoes(t *testing.T) {
 	}
 	if got := (TriageGrantCost{TotalUSD: 0.4, Runs: 1}).Text(); got != "$0.40 over 1 run" {
 		t.Fatalf("one run reads %q", got)
+	}
+}
+
+// A grant can state how many attempts it gives. Each is one of her raises, the
+// same size as one of the development manager's, so a grant of three moves the
+// cap three past what the item has spent and counts as three of her five. A
+// grant asking for more than the item has left is refused whole, saying how many
+// remain, and one stating no attempt, or more than five, is refused outright.
+func TestAGrantOfSeveralAttemptsIsRecordedWholeOrRefusedWhole(t *testing.T) {
+	t.Parallel()
+
+	store := newTriageStore(t)
+	ctx := context.Background()
+	const item = "yoyodyne-ifd.430.87"
+	at := time.Date(2026, 12, 19, 9, 0, 0, 0, time.UTC)
+	for crossing := 1; crossing <= MaxDelegatedCapCrossings; crossing++ {
+		if _, err := store.CrossCap(ctx, item, domain.RoleDevelopmentManager, TriageReviewRoundBudget, "narrow findings", at, overrideCaps); err != nil {
+			t.Fatalf("CrossCap() %d error = %v", crossing, err)
+		}
+	}
+
+	granted, err := store.GrantCap(ctx, item, TriageRerunBudget, "the base it ran on has landed", 3, grantCost, at, overrideCaps)
+	if err != nil {
+		t.Fatalf("GrantCap() of 3 attempts error = %v", err)
+	}
+	// The configured re-run cap of one stands above the nothing spent, so each
+	// raise steps from it: three attempts take the cap from one to four.
+	if granted.Cap != 4 || granted.Number != 3 || granted.Raises != 3 || granted.Counters.LeadGrants() != 3 {
+		t.Fatalf("a grant of 3 attempts came to %+v, want the re-run cap at 4 as grants 1 to 3", granted)
+	}
+	if permitted := overrideCaps.Overridden(granted.Counters.Overrides); permitted.Reruns != 4 {
+		t.Fatalf("after the grant the re-run cap in force is %d, want 4", permitted.Reruns)
+	}
+
+	for _, attempts := range []int{0, MaxLeadCapGrants + 1} {
+		if _, err := store.GrantCap(ctx, item, TriageRerunBudget, "more", attempts, grantCost, at, overrideCaps); err == nil || !strings.Contains(err.Error(), "between 1 and 5 attempts") {
+			t.Fatalf("GrantCap() of %d attempts error = %v, want it refused", attempts, err)
+		}
+	}
+	_, err = store.GrantCap(ctx, item, TriageRerunBudget, "more", 3, grantCost, at, overrideCaps)
+	if !errors.Is(err, ErrTriageRaiseLimit) || !strings.Contains(err.Error(), "at most 2 more may be granted") ||
+		!strings.Contains(err.Error(), "ten raises in all is the limit no role may pass") {
+		t.Fatalf("a grant of 3 with 2 left error = %v, want it refused saying 2 remain and naming the limit of ten", err)
+	}
+	counters, err := store.Counters(item)
+	if err != nil {
+		t.Fatalf("Counters() error = %v", err)
+	}
+	if counters.LeadGrants() != 3 {
+		t.Fatalf("a refused grant left %d grants recorded, want the 3 before it", counters.LeadGrants())
+	}
+
+	last, err := store.GrantCap(ctx, item, TriageRerunBudget, "the last of it", 2, grantCost, at, overrideCaps)
+	if err != nil || last.Cap != 6 || last.Number != MaxLeadCapGrants || last.Counters.RoleRaises() != MaxRoleCapRaises {
+		t.Fatalf("the last 2 attempts came to %+v, %v, want the re-run cap at 6 and ten raises in all", last, err)
+	}
+	if problems := validateTriageOverrides(last.Counters.Overrides); len(problems) != 0 {
+		t.Fatalf("the record the grants wrote does not validate: %v", errors.Join(problems...))
 	}
 }

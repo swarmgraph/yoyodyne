@@ -461,6 +461,9 @@ type trackerAction struct {
 		Cap       int    `json:"cap"`
 		Crossing  int    `json:"crossing"`
 		Crossings int    `json:"crossings"`
+		// Raises is how many raises one grant of several attempts recorded, of
+		// which Crossing is the last, and is zero for a single raise.
+		Raises int `json:"raises"`
 		// CostSoFar is what the item had cost when a grant was recorded, carried
 		// on the Lead Product Manager's grant alone.
 		CostSoFar *struct {
@@ -637,6 +640,7 @@ func fromTrackerAction(conversation runstate.Conversation, earlier []execution.E
 			detail.Cap = granted.Cap
 			detail.Crossing = granted.Crossing
 			detail.Crossings = granted.Crossings
+			detail.Raises = granted.Raises
 			if cost := granted.CostSoFar; cost != nil {
 				detail.CostSoFar = runstate.TriageGrantCost{
 					TotalUSD: cost.TotalUSD, Runs: cost.Runs, UnknownRuns: cost.UnknownRuns,

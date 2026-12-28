@@ -49,7 +49,7 @@ func TestTheLeadProductManagersGrantCarriesTheItemsCostSoFar(t *testing.T) {
 	clock := fixedClock{at: at}
 
 	refusing := conversationCapGrantor{store: runs.Triage(), prices: fixedPricer{err: errors.New("unreadable")}, caps: caps, clock: clock}
-	if _, err := refusing.GrantCap(ctx, item, runstate.TriageReviewRoundBudget, "worth it"); err == nil || !strings.Contains(err.Error(), "the grant was not recorded") {
+	if _, err := refusing.GrantCap(ctx, item, runstate.TriageReviewRoundBudget, "worth it", 1); err == nil || !strings.Contains(err.Error(), "the grant was not recorded") {
 		t.Fatalf("a grant whose cost cannot be read = %v, want it refused", err)
 	}
 	if counters, _ := runs.Triage().Counters(item); counters.LeadGrants() != 0 {
@@ -58,7 +58,7 @@ func TestTheLeadProductManagersGrantCarriesTheItemsCostSoFar(t *testing.T) {
 
 	price := runstate.ItemPrice{WorkItemID: item, TotalUSD: 41.27, Runs: make([]runstate.RunPrice, 3), UnknownRuns: 1}
 	grantor := conversationCapGrantor{store: runs.Triage(), prices: fixedPricer{price: price}, caps: caps, clock: clock}
-	granted, err := grantor.GrantCap(ctx, item, runstate.TriageReviewRoundBudget, "worth it")
+	granted, err := grantor.GrantCap(ctx, item, runstate.TriageReviewRoundBudget, "worth it", 1)
 	if err != nil {
 		t.Fatalf("GrantCap() error = %v", err)
 	}
