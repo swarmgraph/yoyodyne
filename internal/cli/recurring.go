@@ -1680,7 +1680,7 @@ func renderSweep(recorded runstate.Sweep) string {
 }
 
 // renderHarnessPass writes one pass of the supervisor's own maintenance: it
-// woke no role and spent nothing, so the header says whose pass it was, and
+// woke no role, so the header says whose pass it was, and
 // each step follows in the order it was taken with what became of it. A step
 // that was skipped or failed is written in capitals, because a pass that did
 // less than it was meant to is what a reader of these is looking for.

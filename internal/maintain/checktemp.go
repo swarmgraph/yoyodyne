@@ -31,7 +31,8 @@ import (
 //     by its queue's worker lease, held the same way; a check of the main branch
 //     by whether this process's run of main's checks is under way, and, because
 //     that check's name says nothing of which factory ran it, only once nothing
-//     in it has changed for the age below as well. A folder whose run or queue
+//     in it has changed for the age below as well; the live sandbox checks'
+//     (sandboxchecks.go) by that age alone. A folder whose run or queue
 //     cannot be found or read is left, with the reason;
 //   - in the harness's temporary folder and each provider session's temporary
 //     folder the harness knows, each Go build folder (goBuildFolder) in which
@@ -229,6 +230,13 @@ func (t *TemporaryFolders) checkFolderIdle(ctx context.Context, name, path strin
 		return t.runIdle(id)
 	case strings.HasPrefix(id, "mqe-"):
 		return t.queueIdle(ctx, id)
+	case id == checks.CheckFolderID(SandboxCheckFolder):
+		// The step that makes it runs after this one, on the same goroutine, so
+		// one still in use is another factory's.
+		if changed, ok := lastChanged(path); !ok || t.now().Sub(changed) < t.age() {
+			return nil, fmt.Sprintf("it is a throwaway repository of the live sandbox checks, which may be another factory's on this machine, and something in it changed within %s", t.age())
+		}
+		return func() {}, ""
 	case strings.HasPrefix(id, "main-check-"):
 		if t.MainCheck != nil {
 			if underway := t.MainCheck.Underway(); underway != "" {
@@ -240,7 +248,7 @@ func (t *TemporaryFolders) checkFolderIdle(ctx context.Context, name, path strin
 		}
 		return func() {}, ""
 	}
-	return nil, fmt.Sprintf("%q is the beginning of no run, merge queue entry or check of the main branch this harness names a check's folder for", id)
+	return nil, fmt.Sprintf("%q is the beginning of no run, merge queue entry, check of the main branch or sandbox check this harness names a check's folder for", id)
 }
 
 func (t *TemporaryFolders) runIdle(id string) (func(), string) {

@@ -70,6 +70,9 @@ var providerInvocations = map[string]string{
 	"internal/cli/doccheck.go": "the quick check of a document after a landing: documentAsker.Ask records the " +
 		"refusal naming the check, which has neither a run to park nor a conversation, and the check is kept as " +
 		"could not tell, leaving the document behind the code until a later landing is checked",
+	"internal/backend/claudecode/sandboxchecks.go": "a live check of the provider's sandbox: sandboxCheckLimits in " +
+		"internal/cli/sandboxcheck.go records the refusal naming the checks, which have neither a run to park nor a " +
+		"conversation, and the maintenance pass takes no reading and tries again an hour later",
 	"internal/cli/directorchat.go": "a turn of the AI director over every factory: directorSpeak says the exhausted " +
 		"limit and its reset in the turn's error, which director.AI.Turn records on that turn's line of " +
 		"director/turns.jsonl, shown by `yoyo director status`; the director is no product and keeps no " +

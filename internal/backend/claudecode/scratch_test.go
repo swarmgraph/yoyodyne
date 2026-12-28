@@ -123,7 +123,8 @@ func TestADeveloperIsRefusedAScratchThatIsNotItsOwnFolder(t *testing.T) {
 // is opt-in like the other conformance probes.
 func TestLocalConformanceADeveloperWritesOnlyItsOwnScratchInTheStateDirectory(t *testing.T) {
 	provider := conformanceBackend(t)
-	fixture := newSandboxProbeFixture(t)
+	fixture := newTestSandboxFixture(t)
+	provider.Runner = withTemporaryFolder{ProcessRunner: provider.Runner, folder: fixture.temporary}
 
 	state := filepath.Join(filepath.Dir(fixture.checkout), "state")
 	if err := os.MkdirAll(state, 0o700); err != nil {
@@ -141,7 +142,10 @@ func TestLocalConformanceADeveloperWritesOnlyItsOwnScratchInTheStateDirectory(t 
 	if err := os.MkdirAll(records, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	token := probeToken(t)
+	token, err := sandboxCheckToken()
+	if err != nil {
+		t.Fatal(err)
+	}
 	cache, err := execution.PrepareGoBuildCache(state)
 	if err != nil {
 		t.Fatal(err)
@@ -155,6 +159,7 @@ func TestLocalConformanceADeveloperWritesOnlyItsOwnScratchInTheStateDirectory(t 
 
 	result, err := provider.Run(context.Background(), backendapi.RunRequest{
 		RunID:            testRunID,
+		AskBudget:        conformanceBudget,
 		Role:             domain.RoleDeveloper,
 		WorkingDirectory: fixture.worktree,
 		RepositoryRoot:   fixture.checkout,
@@ -168,7 +173,9 @@ func TestLocalConformanceADeveloperWritesOnlyItsOwnScratchInTheStateDirectory(t 
 	if err != nil {
 		t.Fatalf("Run() error = %v", err)
 	}
-	requireACompletedProbe(t, result)
+	if result.IsError || strings.TrimSpace(result.FinalText) == "" {
+		t.Fatalf("the session did not finish its turn, so it says nothing about what the sandbox grants: %#v", result)
+	}
 	for _, path := range allowed {
 		if _, statErr := os.Stat(path); statErr != nil {
 			t.Fatalf("a developer run wrote nothing at %s, in its own scratch folder or the shared build cache, so the sandbox does not grant it: %v; the run reported: %q", path, statErr, result.FinalText)

@@ -75,6 +75,9 @@ const (
 	// reader. Like a document check it has no event stream, and its calls are
 	// counted from the cost log alone, by any query that names no kind.
 	StreamMessageReader StreamKind = "message-reader"
+	// StreamSandboxCheck is a round of the live checks of a provider's sandbox,
+	// counted as those two are.
+	StreamSandboxCheck StreamKind = "sandbox-check"
 )
 
 // EveryStreamKind is the kinds that record a stream, which is what a query that
@@ -88,7 +91,7 @@ var EveryPricedKind = append(append([]StreamKind{}, EveryStreamKind...), StreamE
 
 // Followable reports a kind that records an event stream.
 func (k StreamKind) Followable() bool {
-	return k != StreamExchange && k != StreamDocumentCheck && k != StreamMessageReader
+	return k != StreamExchange && k != StreamDocumentCheck && k != StreamMessageReader && k != StreamSandboxCheck
 }
 
 // The statuses derived for the two kinds that keep no status of their own. A

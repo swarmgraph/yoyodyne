@@ -143,6 +143,17 @@ func (t *checkTemporary) remove() error {
 	return nil
 }
 
+// MakeTemporaryFolder makes a new empty folder for work the harness does itself
+// under id, where each check's own is made and under the same rules, and returns
+// its path and what removes it.
+func MakeTemporaryFolder(temporaryRoot, id string) (string, func() error, error) {
+	made, err := makeCheckTemporary(temporaryRoot, id)
+	if err != nil {
+		return "", nil, err
+	}
+	return made.path, made.remove, nil
+}
+
 // withTemporary is environment with TMPDIR naming folder in place of whatever
 // TMPDIR the allowlist carried through from the harness's own.
 func withTemporary(environment []string, folder string) []string {

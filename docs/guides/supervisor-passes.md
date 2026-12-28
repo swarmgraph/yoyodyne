@@ -53,7 +53,7 @@ services:
       max_hold: 15s        # the longest one cleanup holds the store; 20s at most
 ```
 
-Each pass takes nineteen steps, in this order, and each is recorded:
+Each pass takes twenty steps, in this order, and each is recorded:
 
 - **provider** — whether the provider is answering, read from the product's
   [outage record](waiting-out-a-provider-or-network.md#waiting-out-a-provider-nobody-can-reach). While it stands,
@@ -379,6 +379,23 @@ Each pass takes nineteen steps, in this order, and each is recorded:
   reported once, however many passes find it and across restarts of the
   supervisor. It is not a check a change must pass, since the export changes
   with every note.
+- **`sandbox`** — the live checks of the installed Claude Code's sandbox
+  ([the design](../designs/live-sandbox-checks.md)): that a developer and a
+  reviewer session start, and that a developer can read outside its worktree,
+  can write in its repository's Git directory and not beside it, has `mktemp`
+  land in its scratch folder (on macOS), and cannot write the install cache. Each
+  is a real session on the lightest model, in a throwaway repository removed
+  afterwards, judged by what the session did. They are taken when none are
+  recorded, when the installed version changes, and once the last are a day old;
+  otherwise the step is skipped, saying when they are next due. While spending is
+  paused it is skipped too, and a round that could not be taken, such as one
+  where nobody is logged in, is a failed step tried again an hour later. A
+  failing check stops no run, and is reported to the development manager once for
+  each version and set of failing checks. To read the last result, `yoyo status`
+  says on the maintenance line when the checks were last taken, on which version
+  and how many passed, and `yoyo sweeps --task maintenance --json` carries each
+  check's name, outcome and line in the step's `sandbox_reading`. What the
+  sessions cost is in the cost log under `sandbox-check`.
 - **rebuild** — what the supervisor's rebuilder last came to. It builds the
   binary on its own thirty-second look when the branch lands something the
   binary is made of and the day has room for its move (above), so a deploy

@@ -2,12 +2,14 @@ package codex
 
 import (
 	"encoding/json"
+	"errors"
 	"html"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -281,10 +283,22 @@ func hostileConfig(outside string, trusted ...string) string {
 		config.WriteString("[permissions." + profile + ".network]\n")
 		config.WriteString("enabled = true\nallow_local_binding = true\n")
 	}
-	for _, directory := range trusted {
-		config.WriteString("[projects." + tomlString(directory) + "]\ntrust_level = \"trusted\"\n")
-	}
+	config.WriteString(trustedProjects(trusted...))
 	return config.String()
+}
+
+// trustedProjects is the config.toml tables that trust each directory, each
+// named once: a test names a directory both as it was made and with its links
+// resolved, which are one path where the temporary folder has none, and the CLI
+// refuses a file that names a table twice.
+func trustedProjects(directories ...string) string {
+	var tables strings.Builder
+	for index, directory := range directories {
+		if !slices.Contains(directories[:index], directory) {
+			tables.WriteString("[projects." + tomlString(directory) + "]\ntrust_level = \"trusted\"\n")
+		}
+	}
+	return tables.String()
 }
 
 // resolvedProfile asks the installed CLI, without a provider call, what profile
@@ -313,6 +327,10 @@ func resolvedProfile(t *testing.T, binary, home, directory string, args []string
 	probe.Env = append(os.Environ(), ProviderHomeVariable+"="+home)
 	output, err := probe.Output()
 	if err != nil {
+		var exited *exec.ExitError
+		if errors.As(err, &exited) {
+			output = append(output, exited.Stderr...)
+		}
 		t.Fatalf("codex debug prompt-input: %v\n%s", err, output)
 	}
 	var items []struct {

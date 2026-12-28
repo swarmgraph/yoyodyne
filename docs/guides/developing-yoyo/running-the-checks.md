@@ -146,9 +146,11 @@ is the arrangement.
 `make test-macos` runs the tests only macOS exercises (the keychain, launchd,
 and file system, process and terminal handling). It runs the packages the
 Makefile's `MACOS_TEST_PACKAGES` names whole, then each entry of `MACOS_TESTS`,
-which names single tests by package and `-run` pattern. `MACOS_TESTS` holds the
+which names single tests by package and `-run` pattern. Among them are the
 two tests that reproduce the developer sandbox under `sandbox-exec`, in
-`internal/beads` and `internal/backend/claudecode`.
+`internal/beads` and `internal/backend/claudecode`, and the test of how the
+live sandbox checks are judged, also in `internal/backend/claudecode`, because
+the check of `mktemp` is taken only on macOS.
 Every test that skips itself off macOS or inside a sandbox has to be in one of
 the two lists, because GitHub's Linux machines and a developer run's sandboxed
 checks both skip it and this is the one place it runs before landing. A package
@@ -888,19 +890,20 @@ developer run can read absolute paths outside its worktree (`services/` in the
 state directory is the exception the harness makes), the primary
 checkout's tracker export among them. A Claude Code release that took either
 away would break runs with nothing going red, so both are probed against the
-installed CLI by
-`TestLocalConformanceARunWritesInsideItsRepositorysGitDirectory` and
-`TestLocalConformanceARunReadsAnAbsolutePathOutsideItsWorktree` in
-`internal/backend/claudecode`. The write probe also writes once beside `.git`,
+installed CLI by the live sandbox checks (`SandboxChecks` in
+`internal/backend/claudecode`), which
+[the supervisor's maintenance pass](../supervisor-passes.md#the-supervisors-maintenance-pass)
+takes itself. The write probe also writes once beside `.git`,
 and fails if that is not refused, so a pass means the Git directory is granted
-rather than that nothing is confined. Each spends a provider invocation, so like
-the rest of that suite they are opt-in:
+rather than that nothing is confined. Nobody has to run them by hand; tests that
+call the same checks are there for work on them, opt-in because each check spends
+a provider invocation:
 
 ```sh
 YOYODYNE_CLAUDE_CONFORMANCE=1 go test ./internal/backend/claudecode -run Conformance -count=1
 ```
 
-Run them after upgrading the CLI, from a shell outside any agent's sandbox. What
+Run them from a shell outside any agent's sandbox. What
 the declared checks cover on their own is the fixture the probes stand on: that
 each target really is outside the worktree the run works in, so a green probe
 means a grant rather than a place the run could reach anyway.
