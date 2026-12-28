@@ -33,6 +33,7 @@ const assets = path.join(__dirname, "..", "assets");
 const Chart = require(path.join(assets, "chart.umd.js"));
 const figuresOf = require(path.join(assets, "delivery-figures.js"));
 const pageAddress = require(path.join(assets, "page-address.js"));
+const pageWords = require(path.join(assets, "page-words.js"));
 const script = fs.readFileSync(path.join(assets, "delivery.js"), "utf8");
 const reading = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
 
@@ -285,7 +286,7 @@ function run(withLibrary, stored) {
   }
   const served = Object.assign({ snapshot: { taken_at: reading.observed_at, age_seconds: 5, interval_seconds: 60, build_seconds: 2, stale: false } }, reading);
   const context = vm.createContext({
-    window: built.window, document: built.document, deliveryFigures: figuresOf, pageAddress, Date, Math, Intl, String, Error, Promise, console,
+    window: built.window, document: built.document, deliveryFigures: figuresOf, pageAddress, pageWords, Date, Math, Intl, String, Error, Promise, console,
     fetch: (address, options) => {
       assert.strictEqual(address, "/api/delivery");
       built.sent.push(options.headers.Authorization);
