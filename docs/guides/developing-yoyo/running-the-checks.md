@@ -662,7 +662,8 @@ found:
   read; the thread, the graph with its list form, and editing in place, each
   opened and closed by keyboard; asking about highlighted words, by the
   button Tab reaches and from the menu, and a highlight over several
-  passages sent whole about the passage it starts in; an answer in three parts, each
+  passages sent whole about the passage it starts in; that a click never drops
+  or misdirects unsent words; an answer in three parts, each
   shown as it arrives, with the indicator on from sending until the whole
   answer has ended; Changes and Conflicts, opened and closed by
   keyboard, their kinds in words, and each entry opening its passage in place,

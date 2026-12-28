@@ -173,6 +173,13 @@ passage afterwards sends no highlight. Up to about 8,000 letters of
 highlighted words can be sent; the page says so when there are more. The raw
 view has no passages, so highlighting there offers nothing.
 
+Words you have written and not sent stay with the passage they are about.
+Clicking another passage that has a thread, while a message or a reason you
+have begun is still in the panel, leaves the panel as it is and says so there.
+Closing the thread, or opening another one from the menu, puts your words aside
+with the highlighted words they are about, and opening that passage's thread
+again brings them back. They last until the page is reloaded.
+
 **Suggest an edit** turns the passage into an editor where it stands; the
 passages above and below stay on the page, and **Ask about this edit** opens
 the thread beside it. Under the editor are the change in words, a box for what

@@ -1213,7 +1213,9 @@
 
   // openItsThread opens the thread beside a passage just clicked, where it
   // has one. Anything else opened while the thread is being read wins, so the
-  // answer never takes the place of what the owner went on to do.
+  // answer never takes the place of what the owner went on to do. Nor does it
+  // take the place of words he has not sent: that is asked when the answer
+  // arrives, since he may have gone back to typing by then.
   var threadLook = 0;
 
   function openItsThread(passage) {
@@ -1223,9 +1225,19 @@
       return look === threadLook && selected === passage && !editing;
     }
     readThread(passage).then(function (thread) {
-      if (current() && ((thread.messages || []).length > 0 || thread.waiting)) {
-        openPanel("thread");
+      if (!current() || ((thread.messages || []).length === 0 && !thread.waiting)) {
+        return;
       }
+      var inThread = !side.hidden && !document.getElementById("thread").hidden;
+      if (inThread && panelFor === passage) {
+        return;
+      }
+      if (unsentInPanel()) {
+        text(inThread ? "thread-kept" : "waiting-outcome", "The passage you clicked has a thread, which was not opened because what you have written here is not sent. " +
+          "Send it or close this panel, then click the passage again.");
+        return;
+      }
+      openPanel("thread");
     }, function (error) {
       if (current() && passageNote.textContent === "") {
         passageNote.textContent = "Whether this passage has a thread could not be read: " + error.message + ".";
@@ -1671,6 +1683,44 @@
   // focus back where no passage was selected when it opened.
   var opener = null;
 
+  // The message box belongs to one passage at a time, threadFor. Words not
+  // sent are set aside under their own passage, with the highlighted words
+  // they are about, whenever the thread closes or gives way to another, and
+  // are put back when that passage's thread opens again, so they are never
+  // sent about another. They last until the page is loaded again.
+  var threadFor = null;
+  var unsent = [];
+
+  // takeUnsent takes out what was set aside for a passage, found by its
+  // identity where it has one and otherwise by its place.
+  function takeUnsent(passage) {
+    for (var i = 0; i < unsent.length; i += 1) {
+      var kept = unsent[i].passage;
+      if (kept.id && passage.id ? kept.id === passage.id : kept.address === passage.address) {
+        return unsent.splice(i, 1)[0];
+      }
+    }
+    return null;
+  }
+
+  function setMessageAside() {
+    if (threadFor && threadBox.value.trim() !== "") {
+      takeUnsent(threadFor);
+      unsent.push({ passage: threadFor, words: threadBox.value, highlight: highlightAsked });
+    }
+    threadFor = null;
+    threadBox.value = "";
+    highlightAsked = "";
+  }
+
+  // unsentInPanel is whether the open panel holds words he has written and
+  // not sent, or highlighted words he is about to ask about.
+  function unsentInPanel() {
+    return !side.hidden && (highlightAsked !== "" || Array.prototype.some.call(side.querySelectorAll("textarea"), function (box) {
+      return box.offsetParent !== null && box.value.trim() !== "";
+    }));
+  }
+
   // openPanel shows one area beside the text on a wide window, and in place
   // of the text on a narrow one. The thread and the graph are opened from the
   // selected passage; Changes and Conflicts from the buttons above the text,
@@ -1679,8 +1729,14 @@
   function openPanel(kind, from) {
     closeMenu(false);
     threadLook += 1;
+    setMessageAside();
     panelFor = selected;
-    highlightAsked = kind === "thread" ? pendingHighlight : "";
+    if (kind === "thread" && panelFor) {
+      threadFor = panelFor;
+      var kept = takeUnsent(threadFor);
+      threadBox.value = kept ? kept.words : "";
+      highlightAsked = pendingHighlight || (kept ? kept.highlight : "");
+    }
     pendingHighlight = "";
     opener = from || null;
     side.hidden = false;
@@ -1734,7 +1790,7 @@
     side.hidden = true;
     reader.setAttribute("data-panel", "closed");
     window.clearTimeout(threadPoll);
-    highlightAsked = "";
+    setMessageAside();
     var back = panelFor ? (editing && editing.passage === panelFor ? editing.box : panelFor.element) : opener;
     if (back) {
       back.scrollIntoView({ block: "center" });
@@ -2861,9 +2917,20 @@
     postAsk(body).then(function (outcome) {
       text("thread-kept", outcome.said);
       if (outcome.sent) {
-        threadBox.value = "";
-        if (highlightAsked === highlighted) {
-          highlightAsked = "";
+        if (threadFor !== passage) {
+          // Another passage's thread is open by now, so what was sent is
+          // cleared from what was set aside and that box is left alone.
+          var aside = takeUnsent(passage);
+          if (aside && aside.words.trim() !== words) {
+            unsent.push(aside);
+          }
+        } else {
+          if (threadBox.value.trim() === words) {
+            threadBox.value = "";
+          }
+          if (highlightAsked === highlighted) {
+            highlightAsked = "";
+          }
         }
       } else {
         awaiting = null;

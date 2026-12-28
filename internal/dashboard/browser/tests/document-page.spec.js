@@ -1160,6 +1160,107 @@ for (const size of sizes) {
       await expect(page.locator("#side-quote")).toContainText("Every branch opens and closes with a caret.");
     });
 
+    test("a click never drops or misdirects a message not yet sent, and its words come back with their own passage", async ({ page }) => {
+      await openDocument(page, "documents-pass");
+      let hold = null;
+      await page.route("**/api/passage-thread?*", async (route) => {
+        const asked = new URL(route.request().url()).searchParams.get("passage");
+        if (hold && asked !== "17-the-tree-page/1") {
+          await hold;
+        }
+        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ document: "documents-pass", passage: asked,
+          messages: [{ from: "you", kind: "question", revision: "16", at: "2026-12-27T18:00:00Z", text: "Asked of " + asked }], waiting: false }) });
+      });
+      const posted = [];
+      await page.route("**/api/acts/ask", async (route) => {
+        posted.push(JSON.parse(route.request().postData()));
+        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ person: "mason", done: "sent" }) });
+      });
+      const first = page.locator("p.passage", { hasText: "Every branch opens and closes" });
+      const other = page.locator("li.passage", { hasText: "then its state" });
+      const message = page.locator("#thread-box");
+      const quoted = page.locator("#thread-highlight-words");
+      await highlightWords(page, "opens and", "a caret");
+      await page.locator(".highlight-ask button").click();
+      await expect(quoted).toHaveText("“opens and closes with a caret”");
+      await expect(page.locator("#thread-messages li")).toHaveCount(1);
+
+      if (size.width >= 900) {
+        // The text is still beside the panel. A click on the same passage
+        // leaves the quote and the words as they are.
+        await message.fill("Why a");
+        let answered = page.waitForResponse("**/api/passage-thread?*");
+        await first.click();
+        await (await answered).finished();
+        await expect(quoted).toHaveText("“opens and closes with a caret”");
+        await expect(message).toHaveValue("Why a");
+
+        // Another passage's thread, arriving once he is typing again, does
+        // not take the panel either.
+        let release;
+        hold = new Promise((resolve) => { release = resolve; });
+        answered = page.waitForResponse("**/api/passage-thread?*");
+        await other.click();
+        await message.fill("Why a caret?");
+        release();
+        await (await answered).finished();
+        await expect(page.locator("#thread-kept")).toContainText("was not opened because what you have written here is not sent");
+        await expect(page.locator("#side-quote")).toContainText("Every branch opens and closes");
+        await expect(message).toHaveValue("Why a caret?");
+        await expect(quoted).toHaveText("“opens and closes with a caret”");
+      } else {
+        await message.fill("Why a caret?");
+      }
+
+      // Closed, the words wait with their own passage and are not in the
+      // other one's box.
+      await message.press("Escape");
+      await other.click();
+      await expect(page.locator("#side-quote")).toContainText("then its state");
+      await expect(message).toHaveValue("");
+      await expect(page.locator("#thread-highlight")).toBeHidden();
+      await message.press("Escape");
+      await first.click();
+      await expect(page.locator("#side-quote")).toContainText("Every branch opens and closes");
+      await expect(message).toHaveValue("Why a caret?");
+      await expect(quoted).toHaveText("“opens and closes with a caret”");
+      await page.getByRole("button", { name: "Send", exact: true }).click();
+      await expect(page.locator("#thread-kept")).toHaveText("Sent as mason: sent.");
+      expect(posted.map((each) => [each.passage.address, each.passage.highlight, each.question])).toEqual([
+        ["17-the-tree-page/1", "opens and closes with a caret", "Why a caret?"]]);
+      await expect(message).toHaveValue("");
+    });
+
+    test("a message begun after a click, before the clicked passage's thread has been read, keeps its own passage", async ({ page }) => {
+      test.skip(size.width < 900, "below 900 pixels the panel takes the text's place, so no passage can be clicked beside it");
+      await openDocument(page, "documents-pass");
+      const message = page.locator("#thread-box");
+      let release;
+      const held = new Promise((resolve) => { release = resolve; });
+      await page.route("**/api/passage-thread?*", async (route) => {
+        const asked = new URL(route.request().url()).searchParams.get("passage");
+        if (asked !== "17-the-tree-page/1") {
+          await held;
+        }
+        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ document: "documents-pass", passage: asked,
+          messages: [{ from: "you", kind: "question", revision: "16", at: "2026-12-27T18:00:00Z", text: "Why a caret?" }], waiting: false }) });
+      });
+      const other = page.locator("li.passage", { hasText: "then its state" });
+      await page.locator("p.passage", { hasText: "Every branch opens and closes" }).click();
+      await expect(message).toBeFocused();
+      // The box is empty at the click, so only the arrival can tell.
+      await other.click();
+      await message.fill("And why");
+      release();
+      await expect(page.locator("#thread-kept")).toContainText("was not opened because what you have written here is not sent");
+      await expect(page.locator("#side-quote")).toContainText("Every branch opens and closes");
+      await expect(message).toHaveValue("And why");
+      // With nothing unsent, the click opens the other thread.
+      await message.fill("");
+      await other.click();
+      await expect(page.locator("#side-quote")).toContainText("then its state");
+    });
+
     for (const scheme of ["light", "dark"]) {
       test(`the lines about the document are set apart from its text, with bold labels, in ${scheme} colours`, async ({ page }) => {
         await page.emulateMedia({ colorScheme: scheme });
