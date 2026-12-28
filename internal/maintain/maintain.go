@@ -144,6 +144,12 @@
 //     reported once, naming the item and the kind of secret and never the
 //     value, so the credential can be replaced; nothing is edited. A key prefix
 //     quoted in a note is not a key, and is not reported.
+//   - sandbox: the live checks of the installed provider's sandbox, each a real
+//     session in a throwaway repository, judged by what it did
+//     (sandboxchecks.go). It is taken once a day or when the installed version
+//     changes, holds the pass up while it runs, and records each check on the
+//     step. A failing check is reported to the development manager once for each
+//     version and set of failing checks.
 //   - rebuild: what the supervisor's rebuilder last came to — it builds the
 //     binary on its own thirty-second look when the branch lands something the
 //     binary is made of, so a deploy has a build to take up.
@@ -408,6 +414,11 @@ type Pass struct {
 	// LaunchAgent keeps the product's login launch agent written; where it is
 	// nil the step says so (launchagent.go).
 	LaunchAgent *LaunchAgent
+	// SandboxChecks opens the provider whose sandbox is checked; where it is nil
+	// the step says so (sandboxchecks.go). SandboxTemporary is the harness's
+	// temporary folder, and empty is the system's.
+	SandboxChecks    OpenSandboxProvider
+	SandboxTemporary string
 
 	Now func() time.Time
 	Log func(format string, args ...any)
@@ -446,6 +457,18 @@ type Pass struct {
 	// export a report has been filed for, read from the report pile the first
 	// time it is needed (trackersecrets.go).
 	secretsFiled map[string]bool
+	// sandboxReading is the newest reading of the live sandbox checks, for the
+	// step and the pass's line; sandboxRead says the passes' records were read
+	// for it, and sandboxUnread why they could not be. The three are the
+	// supervisor's goroutine's.
+	sandboxReading *runstate.SandboxReading
+	sandboxRead    bool
+	sandboxUnread  error
+	// sandboxAttempt is the last round of those checks that could not be taken,
+	// and sandboxFiled the fingerprint of every reading reported. Only the
+	// goroutine a pass runs its steps on reads or writes them.
+	sandboxAttempt *sandboxAttempt
+	sandboxFiled   map[string]bool
 }
 
 type cutting struct {
@@ -463,7 +486,8 @@ type underway struct {
 // index rebuilt, then reconcile, then the old scratch folders under .git
 // cleared, then what ended runs left running stopped, then the shared build cache trimmed, then what the factory holds on the disk measured, then the launch agent kept, then the tracker's cleanup, with the record of the cleanup where one ran,
 // then the measurement of the tracker's store, then its rebuild, then the
-// check of its limits, and then the read of its export for secrets.
+// check of its limits, then the read of its export for secrets, and then the
+// live checks of the provider's sandbox.
 type offGoroutine struct {
 	indexed    runstate.SweepStep
 	reconciled runstate.SweepStep
@@ -478,6 +502,7 @@ type offGoroutine struct {
 	rebuilt    runstate.SweepStep
 	limits     runstate.SweepStep
 	secrets    runstate.SweepStep
+	sandbox    runstate.SweepStep
 }
 
 // Name is how the pass is named in what the supervisor says, and Service the
@@ -511,6 +536,12 @@ func (p *Pass) Describe() string {
 	}
 	if p.storeSize != nil {
 		said += fmt.Sprintf("; the tracker's store measured %s at %s", runstate.SayBytes(p.storeSize.size), local(p.storeSize.at))
+	}
+	if !p.sandboxRead && p.sandboxUnread == nil {
+		p.loadSandboxReading()
+	}
+	if p.sandboxReading != nil {
+		said += "; the sandbox checks were last " + p.sandboxReading.Says()
 	}
 	if !p.putOffSince.IsZero() {
 		said += fmt.Sprintf("; a cleanup due since %s has been put off because other processes had the store open, and starts beside them from %s", local(p.putOffSince), local(p.putOffSince.Add(busyPatience)))
@@ -566,6 +597,8 @@ func (p *Pass) Look(ctx context.Context, now time.Time) {
 	p.running = &underway{started: now, firing: claimed.Firings, done: make(chan offGoroutine, 1)}
 	p.log("maintenance pass %d starting", claimed.Firings)
 	done := p.running.done
+	p.loadSandboxReading()
+	sandbox, sandboxUnread := p.sandboxReading, p.sandboxUnread
 	go func() {
 		work := offGoroutine{indexed: p.rebuildRunIndex()}
 		work.reconciled = p.reconcile(ctx)
@@ -580,6 +613,7 @@ func (p *Pass) Look(ctx context.Context, now time.Time) {
 		work.rebuilt = p.rebuildTracker(ctx)
 		work.limits = p.checkTrackerLimits()
 		work.secrets = p.checkTrackerSecrets()
+		work.sandbox = p.checkSandbox(ctx, sandbox, sandboxUnread)
 		done <- work
 	}()
 	if p.Release != nil && p.releasing == nil && p.released == nil {
@@ -660,6 +694,10 @@ func (p *Pass) finish(ctx context.Context, done offGoroutine) {
 	recorded.Steps = append(recorded.Steps, done.rebuilt)
 	recorded.Steps = append(recorded.Steps, done.limits)
 	recorded.Steps = append(recorded.Steps, done.secrets)
+	recorded.Steps = append(recorded.Steps, done.sandbox)
+	if done.sandbox.SandboxReading != nil {
+		p.sandboxReading = done.sandbox.SandboxReading
+	}
 	if done.cleaned.cleanup != nil {
 		p.cleanedUp, p.cleanupsRead = done.cleaned.cleanup, true
 	}

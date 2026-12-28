@@ -453,6 +453,8 @@ func describe(attribution spend.Attribution, request backend.RunRequest, result 
 		parts = append(parts, "document check "+attribution.DocumentCheckID)
 	case attribution.IntakeReadingID != "":
 		parts = append(parts, "message reading "+attribution.IntakeReadingID)
+	case attribution.SandboxCheckID != "":
+		parts = append(parts, "sandbox check "+attribution.SandboxCheckID)
 	}
 	if within := strings.TrimSpace(attribution.Within); within != "" {
 		parts = append(parts, within)
@@ -473,7 +475,7 @@ func describe(attribution spend.Attribution, request backend.RunRequest, result 
 // owner is the record the report is filed against: the run, conversation, side
 // thread, exchange, branch review, or document check the invocation belongs to.
 func owner(attribution spend.Attribution, request backend.RunRequest) string {
-	for _, id := range []string{attribution.RunID, attribution.ConversationID, attribution.SideStreamID, attribution.ExchangeID, attribution.BranchReviewID, attribution.DocumentCheckID, attribution.IntakeReadingID} {
+	for _, id := range []string{attribution.RunID, attribution.ConversationID, attribution.SideStreamID, attribution.ExchangeID, attribution.BranchReviewID, attribution.DocumentCheckID, attribution.IntakeReadingID, attribution.SandboxCheckID} {
 		if id != "" {
 			return id
 		}

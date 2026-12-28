@@ -424,6 +424,8 @@ func (s Spend) StreamKind() StreamKind {
 		return StreamDocumentCheck
 	case s.IntakeReadingID != "":
 		return StreamMessageReader
+	case s.SandboxCheckID != "":
+		return StreamSandboxCheck
 	}
 	return StreamConversation
 }
@@ -436,13 +438,13 @@ func (s Spend) StreamKind() StreamKind {
 // counts it.
 func (q SpendQuery) Covers(line Spend) bool {
 	kind := line.StreamKind()
-	countedAlone := kind == StreamDocumentCheck || kind == StreamMessageReader
+	countedAlone := kind == StreamDocumentCheck || kind == StreamMessageReader || kind == StreamSandboxCheck
 	if !q.covers(kind) && (!countedAlone || len(q.Kinds) > 0) {
 		return false
 	}
 	if match := strings.TrimSpace(q.Match); match != "" {
 		named := false
-		for _, id := range []string{line.RunID, line.WorkItemID, line.ConversationID, line.SideStreamID, line.ExchangeID, line.BranchReviewID, line.DocumentCheckID, line.IntakeReadingID} {
+		for _, id := range []string{line.RunID, line.WorkItemID, line.ConversationID, line.SideStreamID, line.ExchangeID, line.BranchReviewID, line.DocumentCheckID, line.IntakeReadingID, line.SandboxCheckID} {
 			if id == match {
 				named = true
 				break

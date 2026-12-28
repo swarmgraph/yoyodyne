@@ -13,6 +13,7 @@ import (
 const (
 	insideASession    = "a step of a session somebody listed here already started"
 	asksTheProgram    = "asks the provider's program about itself, its sign-in or its settings, and gives it no work"
+	checksTheSandbox  = "one step of the live checks of the provider's sandbox, tried in a throwaway repository by the supervisor's maintenance pass, which reads or changes nothing of the product and gives the session no work; when they are due and what each call asks first is ruled in docs/designs/live-sandbox-checks.md"
 	operatorTalks     = "the operator's own conversation with a role, which always may start"
 	roleAsks          = "a question asked inside a turn that was allowed to start, which always may start"
 	opensConversation = "opens a conversation for a caller listed here, and takes no turn in it"
@@ -93,6 +94,11 @@ var starts = map[string]launch{
 	"internal/backend/claudecode/sandboxprobe.go Backend.probeSandbox Command{}":                        because(asksTheProgram),
 	"internal/backend/claudecode/sandboxprobe.go Backend.probeSandbox Serve":                            because("serves the sandbox probe a stand-in for the model on a local port, which asks for one fixed command and calls no provider"),
 	"internal/backend/claudecode/readingcheck.go Backend.askReadingGuard Command{}":                     because(asksTheProgram),
+	"internal/backend/claudecode/sandboxchecks.go sandboxCheckGit Command{}":                            because("lays out the throwaway repository of the live sandbox checks with Git, and starts no session"),
+	"internal/backend/claudecode/sandboxchecks.go sandboxChecks.mktemp RunRequest{}":                    because(checksTheSandbox),
+	"internal/backend/claudecode/sandboxchecks.go sandboxChecks.readsOutside RunRequest{}":              because(checksTheSandbox),
+	"internal/backend/claudecode/sandboxchecks.go sandboxChecks.runScript RunRequest{}":                 because(checksTheSandbox),
+	"internal/backend/claudecode/sandboxchecks.go sandboxChecks.starts RunRequest{}":                    because(checksTheSandbox),
 	"internal/backend/claudecode/subagentcheck.go Backend.CheckSubagentLaunch Command{}":                because(asksTheProgram),
 	"internal/backend/codex/backend.go Backend.CheckAvailability Command{} (2)":                         because(asksTheProgram),
 	"internal/backend/codex/backend.go Backend.CheckAvailability Command{}":                             because(asksTheProgram),

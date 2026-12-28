@@ -119,6 +119,8 @@ type Attribution struct {
 	// IntakeReadingID names one reading of an intake message by the message
 	// reader, whose request names no role (backend.RunRequest.MessageReader).
 	IntakeReadingID string
+	// SandboxCheckID names one round of the live checks of a provider's sandbox.
+	SandboxCheckID string
 	// Shares, on a call made for a merge queue candidate of several entries,
 	// lists every entry's run with its share of the call, the run above among
 	// them (runstate.EqualSpendShares). It is empty on every other call, which
@@ -322,6 +324,7 @@ func (m Metered) line(request backend.RunRequest, result backend.RunResult, err 
 		BranchReviewID:     m.Attribution.BranchReviewID,
 		DocumentCheckID:    m.Attribution.DocumentCheckID,
 		IntakeReadingID:    m.Attribution.IntakeReadingID,
+		SandboxCheckID:     m.Attribution.SandboxCheckID,
 		Shares:             append([]runstate.SpendShare(nil), m.Attribution.Shares...),
 		Conflict:           m.Attribution.Conflict,
 		ConflictHandback:   m.Attribution.ConflictHandback,

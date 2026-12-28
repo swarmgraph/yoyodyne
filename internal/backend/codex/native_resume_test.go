@@ -19,6 +19,7 @@ import (
 	"time"
 
 	backendapi "github.com/mason-bryant/yoyodyne/internal/backend"
+	"github.com/mason-bryant/yoyodyne/internal/budget"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 )
@@ -78,11 +79,15 @@ const developerRunSkip = "skipped inside a developer run: %s, so this test canno
 // skips saying so, and `make codex-resume` is where it runs instead.
 func TestNativeResumeReplacesSavedDirectoryGrants(t *testing.T) {
 	binary := installedCodex(t, "native resume requires an installed Codex CLI")
-	// The account's home holds a personal instruction file and nothing else, so
-	// every turn runs under the home the harness makes for it, and the first
-	// turn's session is the first thing ever written to the account's home: the
-	// resumes below find it only if the made home kept it.
+	// The account's home holds a personal instruction file and an empty sessions
+	// folder, as an account Codex has run under has. The turns below run under
+	// two state directories, so under two homes the harness makes, and the first
+	// turn's session is the first thing ever written to the sessions folder: the
+	// resumes find it only if each made home links that folder.
 	home := t.TempDir()
+	if err := os.Mkdir(filepath.Join(home, "sessions"), 0o700); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(filepath.Join(home, "AGENTS.md"), []byte("PERSONAL_AGENTS_MARKER\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -127,6 +132,9 @@ func TestNativeResumeReplacesSavedDirectoryGrants(t *testing.T) {
 		RepositoryRoot: oldRepository, ScratchDirectory: oldPaths[1], AccountConfigDir: home, Model: "gpt-5.5",
 		Prompt:  "Execute the supplied sandbox probe, then finish.",
 		Timeout: nativeProbeSubprocessBudget, IdleTimeout: nativeProbeSubprocessBudget, AfterReplyTimeout: nativeProbeSubprocessBudget,
+		// The process runner starts no provider call the budget was not asked
+		// about; this one is charged to no account.
+		AskBudget: budget.AskFor(nil),
 	}
 	denied := []string{outside, otherScratch, runRecords, filepath.Join(state, "new"), filepath.Join(state, "new", "scratch"),
 		filepath.Join(oldRepository, ".git"), filepath.Join(newRepository, ".git")}
