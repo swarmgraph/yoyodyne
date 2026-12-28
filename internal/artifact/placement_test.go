@@ -1,6 +1,7 @@
 package artifact
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -213,7 +214,7 @@ func TestOnlyARevisionThatChangesNothingButItsPlaceIsAPlacement(t *testing.T) {
 		}
 		before, _ := existing.ChangedRevision()
 		after, _ := recorded.ChangedRevision()
-		if (tc.want == ActionPlaced) != (before == after) {
+		if (tc.want == ActionPlaced) != reflect.DeepEqual(before, after) {
 			t.Fatalf("%s: changed line %#v became %#v", tc.name, before, after)
 		}
 		// Write it, so the next case starts from what this one recorded.

@@ -243,6 +243,13 @@ type DocumentPage struct {
 	// read. A link naming a passage's identity that no passage here carries
 	// names a passage that was removed, and the page says so with it.
 	Revision int `json:"revision"`
+	// Outcomes is what became of each edit the header's changed line made to
+	// an agreed passage, OpenEdits the edits with no outcome yet, and Settled
+	// the outcomes recorded later for edits that were open, each as the header
+	// records it and left out where it records none (artifact's outcomes.go).
+	Outcomes  []artifact.PassageOutcome `json:"outcomes,omitempty"`
+	OpenEdits []artifact.OpenEdit       `json:"open_edits,omitempty"`
+	Settled   []artifact.SettledEdit    `json:"settled,omitempty"`
 	// Parent is the document this one sits under, as the page shows it near
 	// the top in both views.
 	Parent DocumentParent `json:"parent"`
@@ -340,6 +347,8 @@ func ReadDocumentPage(ctx context.Context, reading DesignDocuments, id string, r
 	if recorded, err := artifact.ParseDocument(content); err == nil {
 		page.Passages = artifact.WithIdentities(page.Passages, recorded.Passages, recorded.RevisionNumber())
 		page.Revision = recorded.RevisionNumber()
+		changed, _ := recorded.ChangedRevision()
+		page.Outcomes, page.OpenEdits, page.Settled = changed.Outcomes, recorded.OpenEdits, recorded.Settled
 	}
 	return page, nil
 }

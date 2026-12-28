@@ -86,6 +86,18 @@ var structuredStrings = map[string]string{
 	"document.candidate.artifact.base.approved.policy": "validated publication identity, policy, or author attribution",
 	"document.candidate.artifact.base.approved.by":     "validated publication identity, policy, or author attribution",
 
+	// What became of each edit to an agreed passage.
+	"document.candidate.artifact.open_edits[].passage":            "validated passage identity, checked by artifact.Validate",
+	"document.candidate.artifact.open_edits[].next":               "validated role identifier, checked by artifact.Validate",
+	"document.candidate.artifact.settled[].passage":               "validated passage identity, checked by artifact.Validate",
+	"document.candidate.artifact.settled[].outcome":               "one of seven fixed words, checked by artifact.Validate",
+	"document.candidate.artifact.revisions[].outcomes[].passage":  "validated passage identity, checked by artifact.Validate",
+	"document.candidate.artifact.revisions[].outcomes[].outcome":  "one of seven fixed words, checked by artifact.Validate",
+	"document.candidate.artifact.base.changed.outcomes[].passage": "validated passage identity, checked by artifact.Validate",
+	"document.candidate.artifact.base.changed.outcomes[].outcome": "one of seven fixed words, checked by artifact.Validate",
+	"document.candidate.artifact.base.amended.outcomes[].passage": "validated passage identity, checked by artifact.Validate",
+	"document.candidate.artifact.base.amended.outcomes[].outcome": "one of seven fixed words, checked by artifact.Validate",
+
 	"retirement.run_id":                                     "the validated run whose publication superseded this run",
 	"retirement.commit":                                     "the validated confirmed merge revision",
 	"retirement.target_branch":                              "a validated local target branch",
