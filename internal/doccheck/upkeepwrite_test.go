@@ -8,8 +8,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/artifact"
 	"github.com/mason-bryant/yoyodyne/internal/budget"
 	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
+	"github.com/mason-bryant/yoyodyne/internal/invariant"
 )
 
 // writer is the architect's document upkeep conversation as the pass sees it:
@@ -708,5 +710,58 @@ func TestAContradictionIsNeverMovedOntoAProductDocument(t *testing.T) {
 	}
 	if _, err := pass.Run(context.Background()); err != nil || len(write.asked) != 1 {
 		t.Fatalf("second pass: %v, wrote %d; want no turn taken again", err, len(write.asked))
+	}
+}
+
+// A contradiction that marks an invariant, whether the question after a
+// landing placed it there or an upkeep turn moved it there, stands until the
+// invariant's own latest revision, as for any other document.
+func TestAContradictionMarkingAnInvariantEndsWhenTheInvariantIsRevised(t *testing.T) {
+	t.Parallel()
+
+	// mapped is the document map with the invariant's revisions made at these
+	// times, built as every reader builds it.
+	mapped := func(revised ...time.Time) []doccoverage.Document {
+		lentOnce := invariant.Invariant{ID: "lent-once", Title: "A tool is lent once", Status: invariant.StatusActive, Path: "docs/decisions/invariants/lent-once.md"}
+		for _, when := range revised {
+			lentOnce.Revisions = append(lentOnce.Revisions, invariant.Revision{Action: invariant.ActionAmended, At: when})
+		}
+		return doccoverage.Documents(artifact.Set{Artifacts: []artifact.Artifact{{
+			ID: "lending", Title: "Lending", Kind: artifact.KindDesign, Status: artifact.StatusActive, Built: artifact.BuiltBuilt, Path: "docs/designs/lending.md",
+		}}}, invariant.Set{Active: []invariant.Invariant{lentOnce}})
+	}
+	created := at.Add(-24 * time.Hour)
+	for name, moved := range map[string]bool{"placed on it": false, "moved onto it": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			repo := newRepository(t)
+			head := repo.commit(map[string]string{
+				"docs/designs/lending.md":                "# Lending\nA tool may be lent twice.\n",
+				"docs/decisions/invariants/lent-once.md": "# Lent once\nA tool is lent once.\n",
+			})
+			documents := mapped(created)
+			pass := upkeepPass(t, repo, &asker{reply: `{"answer": "still true", "why": "the code agrees"}`}, documents, Budget{Unlimited: true})
+			found := doccoverage.Contradiction{Lower: "lent-once", Upper: "lending", LowerPassage: "A tool is lent once.", UpperPassage: "A tool may be lent twice.", Commit: head, At: at.Add(-time.Minute), Related: doccoverage.RelationLinkedBy}
+			if moved {
+				found = doccoverage.Contradiction{Lower: "lending", Upper: "lent-once", LowerPassage: "A tool may be lent twice.", UpperPassage: "A tool is lent once.", Commit: head, At: at.Add(-time.Minute), Related: doccoverage.RelationLinks}
+			}
+			if err := pass.Record.Append(Check{ID: "document-check-1", DocumentID: "lending", Commit: head, At: found.At, Answer: doccoverage.AnswerUntrue,
+				Contradiction: &ContradictionQuestion{Asked: []string{"lent-once"}, Found: []doccoverage.Contradiction{found}}}); err != nil {
+				t.Fatal(err)
+			}
+			if moved {
+				pass.Writer = &writer{free: 8, answer: Written{ConversationID: "chat-upkeep", OtherWrong: true, Reason: "tools are lent twice now", CostUSD: 0.1, CostKnown: true}}
+				if _, err := pass.Run(context.Background()); err != nil {
+					t.Fatalf("Run() error = %v", err)
+				}
+			}
+			marked := standingOf(t, repo, head, documents, pass)["lent-once"]
+			if marked.State != doccoverage.StateNeedsUpdate || len(marked.Contradictions) != 1 || marked.Contradictions[0].Related != doccoverage.RelationLinkedBy {
+				t.Fatalf("lent-once stands %+v; want it at needs update, linked to by lending", marked)
+			}
+			if after, listed := standingOf(t, repo, head, mapped(created, at.Add(time.Hour)), pass)["lent-once"]; listed {
+				t.Fatalf("lent-once stands %+v once revised; want it off the list", after)
+			}
+		})
 	}
 }

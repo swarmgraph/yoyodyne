@@ -11,7 +11,7 @@ import (
 )
 
 // Every turn opens by counting the documents found contradicting another
-// document in the document tree, naming those covering code
+// document, naming those covering code
 // (docs/designs/documents-pass.md, decision 15).
 func TestEveryTurnOpensWithTheCountOfContradictedDocuments(t *testing.T) {
 	t.Parallel()

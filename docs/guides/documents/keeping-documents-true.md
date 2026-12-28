@@ -450,7 +450,7 @@ A document found untrue is then revised in a conversation of the architect's
 own kept for document upkeep, beside her ordinary one. A document whose latest
 answer is untrue, with nothing it covers changed since, goes straight there
 with no further quick check. So does a document found to contradict another
-document in the document tree, whether or not it covers code, with no writing
+document, whether or not it covers code, with no writing
 turn taken on it since the contradiction was found: a check against the code
 says nothing about the contradiction, so the turn is handed both passages as
 what was found wrong, and is told it may answer in one of three ways. It may

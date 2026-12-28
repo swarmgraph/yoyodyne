@@ -1111,8 +1111,7 @@ func (p preparedChat) open(ctx context.Context, hold *runstate.ConversationHold,
 		// that only adds the ones owed through epic mode.
 		DocumentTree: documentTreeAt(parts),
 		FollowUps:    conversationFollowUps(parts),
-		// The documents found contradicting another document in the document
-		// tree, which every turn opens by counting.
+		// The documents found contradicting another document, which every turn opens by counting.
 		DocumentContradictions: conversationContradictions(repository, cfg.Product, parts.stateRoot),
 		// The project's work item size range, which the roles that plan work are
 		// told in every turn.

@@ -1109,8 +1109,8 @@ func (w writingTurns) straight(standing doccoverage.Standing, latest map[string]
 	return w.writes && untrueUnchanged(standing, latest) && !w.writing[standing.Document.ID]
 }
 
-// contradicted says the document stands contradicted by another document in
-// the document tree (docs/designs/documents-pass.md, decision 15) and no
+// contradicted says the document stands contradicted by another document
+// (docs/designs/documents-pass.md, decision 15) and no
 // writing turn has been taken on it since the latest contradiction was found.
 // A check against the code says nothing about a contradiction, so the quick
 // check is not asked first: it would find such a document still true and
