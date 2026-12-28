@@ -245,6 +245,9 @@ type Revision struct {
 	// to what the product intends, and it is empty where the role said nothing.
 	// See rewording.go for what it decides.
 	Intent Intent `yaml:"intent,omitempty" json:"intent,omitempty"`
+	// Outcomes is what became of this revision's edit to each agreed passage
+	// it changed, kept as read (outcomes.go).
+	Outcomes []PassageOutcome `yaml:"outcomes,omitempty" json:"outcomes,omitempty"`
 }
 
 // Artifact is one canonical document's identity and metadata. The document's
@@ -289,7 +292,12 @@ type Artifact struct {
 	// revision, retire and folding of the header; it never writes or matches
 	// one itself (passages.go).
 	Passages []PassageEntry `yaml:"passages,omitempty" json:"passages,omitempty"`
-	Status   Status         `yaml:"status" json:"status"`
+	// OpenEdits are the edits to agreed passages with no outcome yet, and
+	// Settled the outcomes recorded later for edits that were open. Every
+	// write keeps both as read (outcomes.go).
+	OpenEdits []OpenEdit    `yaml:"open_edits,omitempty" json:"open_edits,omitempty"`
+	Settled   []SettledEdit `yaml:"settled,omitempty" json:"settled,omitempty"`
+	Status    Status        `yaml:"status" json:"status"`
 	// Base is what a short header records, for a document read from one: its
 	// latest revision's number, changed and amended lines, latest approval and
 	// the count since it (header.go). It is nil for a document read from a
@@ -364,6 +372,7 @@ func (a Artifact) Validate() error {
 	problems = append(problems, a.coversProblems()...)
 	problems = append(problems, a.builtProblems()...)
 	problems = append(problems, a.parentProblems()...)
+	problems = append(problems, a.editProblems()...)
 	if a.Base != nil {
 		problems = append(problems, a.Base.validate()...)
 	}
@@ -525,6 +534,7 @@ func (r Revision) Validate() error {
 	case len(reason) > MaxReasonBytes:
 		problems = append(problems, fmt.Errorf("reason is %d bytes, limit is %d", len(reason), MaxReasonBytes))
 	}
+	problems = append(problems, outcomeProblems(r.Outcomes)...)
 	return errors.Join(problems...)
 }
 
