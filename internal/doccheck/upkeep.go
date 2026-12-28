@@ -244,7 +244,7 @@ type WriteRequest struct {
 	// it. Text is still the document whole, for its size.
 	Part *WritePart
 	// Contradictions are set where the turn is taken because the document
-	// contradicts another in the document tree. Beside writing a revision, the
+	// contradicts another. Beside writing a revision, the
 	// turn may then answer that the two do not really disagree, which settles
 	// each of them, or that the other document is the wrong one, which moves
 	// each to that document (settleContradictions).
@@ -766,7 +766,7 @@ func (p UpkeepPass) write(ctx context.Context, permit budget.Permission, head st
 // left: one already moved here by a turn on the other document, so the two
 // are never sent to and fro between turns; and one whose other document is a
 // product document (product), which the product manager owns and which no
-// contradiction is marked on (doccoverage.LowerOf).
+// contradiction is marked on (doccoverage.Place).
 func settleContradictions(id string, document doccoverage.Document, head string, at time.Time, against []doccoverage.Contradiction, product map[string]bool, written Written) (settled *Check, left []string) {
 	if len(against) == 0 || written.WriteID != "" {
 		return nil, nil
@@ -797,6 +797,7 @@ func settleContradictions(id string, document doccoverage.Document, head string,
 				Lower: contradiction.Upper, Upper: contradiction.Lower,
 				LowerPassage: contradiction.UpperPassage, UpperPassage: contradiction.LowerPassage,
 				Commit: contradiction.Commit, At: at, Moved: bound(reason, maxReasonBytes/2),
+				Related: contradiction.Related.Turned(),
 			})
 		}
 		question.Asked = append(question.Asked, contradiction.Upper)
@@ -1100,7 +1101,7 @@ type writingTurns struct {
 
 // straight says the document goes to a writing turn with no quick check
 // first: it is already found untrue and unchanged since, or it contradicts
-// another document in the tree (contradicted).
+// another document (contradicted).
 func (w writingTurns) straight(standing doccoverage.Standing, latest map[string]doccoverage.CheckResult) bool {
 	if w.contradicted(standing) {
 		return true
@@ -1108,8 +1109,8 @@ func (w writingTurns) straight(standing doccoverage.Standing, latest map[string]
 	return w.writes && untrueUnchanged(standing, latest) && !w.writing[standing.Document.ID]
 }
 
-// contradicted says the document stands contradicted by another document in
-// the document tree (docs/designs/documents-pass.md, decision 15) and no
+// contradicted says the document stands contradicted by another document
+// (docs/designs/documents-pass.md, decision 15) and no
 // writing turn has been taken on it since the latest contradiction was found.
 // A check against the code says nothing about a contradiction, so the quick
 // check is not asked first: it would find such a document still true and
@@ -1141,7 +1142,7 @@ func contradictionFinding(standing doccoverage.Standing) string {
 	for _, contradiction := range standing.Contradictions {
 		says = append(says, contradiction.Says())
 	}
-	return "it contradicts another document in the document tree, and it is the one marked to bring into line: " + strings.Join(says, "; ")
+	return "it contradicts another document, and it is the one marked to bring into line: " + strings.Join(says, "; ")
 }
 
 // productDocuments are the ids of the product documents among documents: the

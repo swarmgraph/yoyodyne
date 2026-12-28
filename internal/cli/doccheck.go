@@ -95,6 +95,7 @@ func documentChecker(configPath string) (doccheck.Checker, error) {
 	}
 	return doccheck.Checker{
 		Git:       loaded.git,
+		Root:      loaded.git.Directory,
 		Documents: func() ([]doccoverage.Document, []string, error) { return loaded.documents, loaded.homes, nil },
 		Asker:     documentAsker{parts: parts, agent: name, model: model, account: account, backend: architect.Backend},
 		Record:    record,

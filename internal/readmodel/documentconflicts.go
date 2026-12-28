@@ -10,6 +10,7 @@ package readmodel
 import (
 	"context"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/artifact"
@@ -25,15 +26,21 @@ type DocumentConflict struct {
 	// from, empty where the text no longer holds those words.
 	Passage string `json:"passage,omitempty"`
 	// Other names the other document, and OtherAddress is where its passage is
-	// read, or the document where its text no longer holds the words.
+	// read, or the document where its text no longer holds the words. An
+	// invariant has no page, so its OtherAddress is empty and OtherSays says
+	// what it is and where it is filed.
 	Other        string `json:"other"`
 	OtherAddress string `json:"other_address"`
+	OtherSays    string `json:"other_says,omitempty"`
 	There        string `json:"there"`
 	// Commit is what both were read at, and At when it was found. Moved is why
 	// it was later placed on the document now marked, empty for most.
 	Commit string    `json:"commit"`
 	At     time.Time `json:"at"`
 	Moved  string    `json:"moved,omitempty"`
+	// Related says in words how the two documents are joined, which is why
+	// they were compared.
+	Related string `json:"related"`
 	// Unknown is what is still not known, and Next who moves it next, in words.
 	Unknown []string `json:"unknown"`
 	Next    string   `json:"next"`
@@ -60,7 +67,14 @@ func documentConflict(ctx context.Context, reading DesignDocuments, line TreeDoc
 	if found.Upper == line.ID {
 		otherID, here, there = found.Lower, found.UpperPassage, found.LowerPassage
 	}
-	other, inTree := reading.FindTreeDocument(otherID)
+	other, known := reading.FindTreeDocument(otherID)
+	invariant := false
+	if !known {
+		at := slices.IndexFunc(reading.invariants, func(each TreeDocument) bool { return each.ID == otherID })
+		if invariant = at >= 0; invariant {
+			other, known = reading.invariants[at], true
+		}
+	}
 	conflict := DocumentConflict{Here: here, There: there, Commit: found.Commit, At: found.At, Moved: found.Moved, Unknown: []string{}}
 	gone := func(title string) {
 		conflict.Unknown = append(conflict.Unknown, fmt.Sprintf("Whether the two still disagree: the words quoted from %s are no longer in its text, and no check has compared the two since.", title))
@@ -70,11 +84,14 @@ func documentConflict(ctx context.Context, reading DesignDocuments, line TreeDoc
 	} else {
 		gone(shortTitle(line))
 	}
-	if !inTree {
+	if !known {
 		conflict.Other = otherID
 		conflict.Unknown = append(conflict.Unknown, fmt.Sprintf("Whether it still matters: %s is no longer in the document tree.", otherID))
 	} else {
 		conflict.Other, conflict.OtherAddress = shortTitle(other), other.Address
+		if invariant {
+			conflict.OtherSays = fmt.Sprintf("%s is an active architectural invariant, which has no page of its own here. It is filed at %s.", conflict.Other, other.Path)
+		}
 		text, kept := reading.texts[other.ID]
 		if !kept {
 			if content, err := read(ctx, reading.Commit, other.Path); err != nil {
@@ -86,10 +103,10 @@ func documentConflict(ctx context.Context, reading DesignDocuments, line TreeDoc
 			}
 		}
 		if kept {
-			if passage, held := passageQuoted(artifact.ReadPassages(artifact.Kind(other.Kind), text), there); held {
-				conflict.OtherAddress = passageAddress(other, passage.Address)
-			} else {
+			if passage, held := passageQuoted(artifact.ReadPassages(artifact.Kind(other.Kind), text), there); !held {
 				gone(conflict.Other)
+			} else if !invariant {
+				conflict.OtherAddress = passageAddress(other, passage.Address)
 			}
 		}
 	}
@@ -97,12 +114,33 @@ func documentConflict(ctx context.Context, reading DesignDocuments, line TreeDoc
 	if found.Lower != line.ID {
 		marked, markedTitle = other, conflict.Other
 	}
+	otherTitle := conflict.Other
+	if marked.ID != line.ID {
+		otherTitle = shortTitle(line)
+	}
+	conflict.Related = found.Related.Says(markedTitle, otherTitle)
 	conflict.Unknown = append(conflict.Unknown,
-		fmt.Sprintf("Which of the two is meant: the check marks %s as the one to update by where it sits in the tree, and nobody has settled it yet.", markedTitle),
+		fmt.Sprintf("Which of the two is meant: the check marks %s as the one to update %s, and nobody has settled it yet.", markedTitle, markedBecause(found)),
 		"What the product does: no test, check or review is named against either passage.")
 	conflict.Next = fmt.Sprintf("The owner of %s, which is marked as needing an update.", markedTitle)
 	if owner, owned := artifact.Owner(artifact.Kind(marked.Kind)); owned {
 		conflict.Next = fmt.Sprintf("The %s, who owns %s, which is marked as needing an update.", owner.Title(), markedTitle)
 	}
 	return conflict
+}
+
+// markedBecause says why the marked document is the one marked, by the rule
+// for how the two are joined (doccoverage.Place), or that it was moved there.
+func markedBecause(found doccoverage.Contradiction) string {
+	switch {
+	case found.Moved != "":
+		return "because the document upkeep turn on the other found this one wrong"
+	case found.Related.InTree():
+		return "by where it sits in the tree"
+	case found.Related == doccoverage.RelationSupports:
+		return "because it names the other as supporting it"
+	case found.Related == doccoverage.RelationSupportedBy:
+		return "because the other is a product document, which is never marked"
+	}
+	return "by what kind of document each is and which links to the other"
 }

@@ -4478,7 +4478,7 @@ var standingWarningAgeSeconds = 5 * 60;
       documentsTimer = window.setTimeout(function () { documentsDue(current); }, 60000);
     };
     read("/api/documents", current, function (reading) {
-      // Documents found contradicting another document in the tree are
+      // Documents found contradicting another document are
       // counted beside the number due, among which they are counted too.
       due.textContent = "(" + reading.due + " due" +
         (reading.contradicted > 0 ? ", " + reading.contradicted + " contradicting another document" : "") + ")";

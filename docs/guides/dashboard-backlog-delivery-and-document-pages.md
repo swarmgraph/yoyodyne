@@ -211,11 +211,11 @@ them can be worked now and how many are held until epic mode ends, each with the
 bytes of text the documents in it hold, and how a held one is released. It also says how
 many code files no part description covers, which are due a part description
 and which `yoyo document uncovered` lists. A document found to contradict
-another document in the document tree is at needs update, with each
+another document is at needs update, with each
 contradiction quoted under it, both passages and the commit they were read at,
 and the summary counts how many there are; the number beside the main page's
 link says how many of those due contradict another document
-([keeping documents true of the code](documents/keeping-documents-true.md#contradictions-between-a-document-and-the-documents-above-and-below-it)).
+([keeping documents true of the code](documents/keeping-documents-true.md#contradictions-between-a-document-and-those-it-is-joined-to)).
 Above the tree, a choice shows every
 document, only those needing review, only those needing an update, or those
 needing either, and a switch beside it shows only what can be worked now; while

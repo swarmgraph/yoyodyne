@@ -196,8 +196,9 @@ landing found while one runs is taken by the next.
 A round leaves out a document whose own file one of its landings changed,
 because that revision was written from the code, and a document whose latest
 answer is untrue, because the scheduled pass takes it straight to a writing
-turn. A document a landing changed is asked instead whether it contradicts the
-documents above and below it, as the next section says. The documents behind
+turn. A document a landing changed is compared instead with the documents it is
+joined to, as [the section on contradictions
+below](#contradictions-between-a-document-and-those-it-is-joined-to) says. The documents behind
 are checked longest behind first, by when the first commit since its last check
 changed code it covers; among documents that fell behind at the same commit,
 part descriptions first, then designs and specifications, then decisions and
@@ -346,26 +347,48 @@ seen everything since it, and an old line that does not say where its change
 started is not taken as having seen it, so a run of old still true answers
 after such a line clears nothing.
 
-### Contradictions between a document and the documents above and below it
+### Contradictions between a document and those it is joined to
 
-When a landing changes a document that has a parent or children in the
-document tree, the supervisor asks one more question on the same lightest
-model, before any check against the code: does this document contradict any
-document above it (its parent, its parent's parent, and so on), and does any
-document directly below it contradict it? The session is handed the landed
-document, those above it and those directly below it, with no tools, and names
-each contradiction with the two passages. A landing of documents alone is
-asked this too. A document over 64 KiB, or one past 256 KiB of documents in
-all, is left out of the question and so out of what it settles, and the
-answer says which were left out.
+When a landing changes a document, the supervisor asks one more question on the
+same lightest model, before any check against the code: do this document and any
+document it is joined to contradict each other? It is compared, in this order,
+with:
 
-A contradiction marks the lower of the two documents as **needs update** on
-the record of document checks, quoting both passages and naming the commit
-they were read at; where the overview and a product document (the brief, the
-goals, the non-goals or the operating rules) disagree, the overview is the
-one marked. It is a finding on the same record, not a new list of waiting
-work, and nothing refuses a change or a landing for it. It stands until the
-marked document is revised, until a later question about the same two
+1. those above it in the document tree: its parent, its parent's parent, and so
+   on;
+2. those directly below it;
+3. those its header names under `supports`, such as the goals a design serves;
+4. those its text links to, invariants included. A link to anything else, such
+   as code, a folder's index or a retired document, is passed over.
+
+It is never compared with a document only because that document names it. The
+session is handed the landed document and those, each once and labelled with how
+the two are joined, with no tools, and names each contradiction with the two
+passages. A landing of documents alone is asked this too, and a document joined
+to no other is asked nothing. A document over 64 KiB, or one that would take
+the question past 256 KiB in all, is left out of the question and so out of what
+it settles, and the answer says which were left out.
+
+A contradiction marks one of the two documents as **needs update** on the record
+of document checks, quoting both passages and naming the commit they were read
+at. Which one depends on how they are joined:
+
+- **By the tree**: the lower of the two.
+- **One names the other under `supports`**: the one that does, because it serves
+  the other.
+- **Only by a link**: the one whose kind ranks lower. Highest first, the kinds
+  rank: the brief, goals, non-goals and rules; invariants; decisions; part
+  descriptions, designs and specifications; the overview and guides. Where the
+  two rank the same, the document that landed is marked.
+
+A product document (the brief, the goals, the non-goals or the operating rules)
+is never marked: the other of the two is marked instead, and where both are
+product documents neither is, and only the question's line on the record says
+the two disagree. Where the two are not joined by the tree, the contradiction
+says how they are joined wherever it is told.
+
+It is a finding on the same record, not a new list of waiting work, and nothing
+refuses a change or a landing for it. It stands until the marked document is revised, until a later question about the same two
 documents finds they no longer contradict, or until the document upkeep turn
 on the marked document answers it without a revision, as the scheduled pass
 below describes. A reply that cannot be read
@@ -427,7 +450,7 @@ A document found untrue is then revised in a conversation of the architect's
 own kept for document upkeep, beside her ordinary one. A document whose latest
 answer is untrue, with nothing it covers changed since, goes straight there
 with no further quick check. So does a document found to contradict another
-document in the document tree, whether or not it covers code, with no writing
+document, whether or not it covers code, with no writing
 turn taken on it since the contradiction was found: a check against the code
 says nothing about the contradiction, so the turn is handed both passages as
 what was found wrong, and is told it may answer in one of three ways. It may
@@ -448,7 +471,9 @@ document for the architect, with the reason recorded: one already moved there
 by a turn on the other document, so the two are never sent back and forth; and
 one whose other document is a product document (the brief, the goals, the
 non-goals or the operating rules), because a contradiction is never marked on
-a product document, as the overview rule above says. Each document is one turn of that conversation,
+a product document, as [the section above on
+contradictions](#contradictions-between-a-document-and-those-it-is-joined-to)
+says. Each document is one turn of that conversation,
 started in a fresh provider session, on the same cheaper model, handed the
 document whole, what was found wrong, and the change to its code. A document
 over 64 KiB is revised one section at a time: the turn is handed the part the

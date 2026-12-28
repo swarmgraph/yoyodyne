@@ -57,7 +57,7 @@ func TestTheReadingCountsAndQuotesContradictedDocuments(t *testing.T) {
 	if queue.State != doccoverage.StateNeedsUpdate || len(queue.Contradictions) != 1 || queue.Contradictions[0].LowerPassage != "No queue." || !strings.Contains(queue.Finding, `"Every run is queued."`) {
 		t.Fatalf("queue = %#v", queue)
 	}
-	if line := reading.Line(); !strings.Contains(line, "1 of them contradict another document in the document tree") {
+	if line := reading.Line(); !strings.Contains(line, "1 of them contradict another document") {
 		t.Fatalf("line = %q", line)
 	}
 }
