@@ -7,18 +7,18 @@ supports:
 built: proposed
 parent: dashboard
 status: active
-revision: 6
+revision: 7
 changed:
     action: amended
     by: architect
-    at: 2026-12-28T09:01:12.933742Z
-    reason: 'Corrects section 7 to match what the operator asked for on December 27, 2026, as the reviewer of the page change (yoyodyne-xe4my) reported. An unselected passage may also carry the word Thread, and a left click on it opens its thread. The text column''s 60 to 75 characters is now the measure of the page as it opens, with the conversation hidden; once the owner sets a sidebar''s width the limit is that the text''s own column stays at least 320 pixels wide. The two sidebars, their widths, hiding and the words on a hidden conversation''s button are stated as criteria. Also corrects the way actions are reached, one menu opened by a right click or the Actions button, which the right click menu change (yoyodyne-8nr41) put on main. Rejected: holding the text to 60 characters whatever width the owner drags, which would leave a sidebar almost no room to grow on an ordinary laptop screen and refuse what he asked for.'
+    at: 2026-12-28T20:30:40.554533Z
+    reason: 'Section 7 now points to the Dashboard styles part for the rules every page follows, so each is stated once, and drops its own criterion that a state is written in words, which is rule 1 there. It keeps what is settled for this page alone, including the stricter contrast for body text and the size of the title. It adds what the Lead Product Manager decided on December 28, 2026 for the document page item (yoyodyne-8a8zs.9): the title once, one line about the document that opens to the rest, short counts in the tree and one line for each tree problem. It says the change to the sidebars and the Thread mark (yoyodyne-xe4my) is on main. This answers the review that refused the last revision for naming work items by number alone.'
 approved:
     policy: approvals.designs
-    revision: 6
+    revision: 7
     by: harness
-    at: 2026-12-28T09:01:12.933742Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7503, for document-7503.1 under the automatic approval policy
+    at: 2026-12-28T20:30:40.554533Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7564, for document-7564.1 under the automatic approval policy
 ---
 Part of: overview > dashboard
 
@@ -136,26 +136,27 @@ A surprise that matters to the owner reaches him through his configured channel 
 
 ## 7. The document page
 
-**The page with every panel closed** is a quiet reading page: the title, a one paragraph summary, the current revision and its stage, and one line saying what is unsettled in this document, above the text. Technical details, check logs and full history open only on request.
+The rules every dashboard page follows are in [Dashboard styles](../parts/dashboard-styles.md#rules-that-must-hold): how a state is shown, how a list folds, how a time is written, how work is named, the four states of a panel, and the colours, sizes, edges and buttons. They hold here and are not repeated. This section says what is settled for this page alone, and why.
+
+**The page with every panel closed** is a quiet reading page: the title once above the text, then one line about the document, then the text. That line always says how many things in this document are unsettled and whether it has been checked against the code. It opens to the rest: a one paragraph summary, the current revision and its stage. The browser remembers whether it was open. Technical details, check logs and full history open only on request. The single title and the line that opens were asked for on December 28, 2026, because the title was shown three times and the text began about 620 pixels down a 900 pixel window. They are built by the document page item (yoyodyne-8a8zs.9); until then the lines about the document stand open above the text.
 
 **Controls appear where the owner is working, not on every paragraph.** An unselected passage shows its text and, where each applies, three marks and nothing else: the word Agreed, the word Thread where the passage has a thread in the Lead Product Manager's conversation, and a changed mark. Selecting a passage, by clicking it, tapping it, or moving to it with the keyboard, adds one small Actions button to it. That button, or a right click on any passage, opens one menu, the same eight actions for every passage: Ask about this, Suggest an edit, What it connects to, What an edit would affect, What became of its edits, Its delivery, How it is checked, and Copy link. Each of the panels the middle five open says in words when it has nothing for that passage. Every passage can be reached with the keyboard, in reading order, and selected with Enter.
 
 **A left click on a passage marked Thread also opens its thread.** On any other passage a left click only selects it. Dragging to highlight words opens nothing, and a click never replaces words the owner has written and not sent. Where some of the Lead Product Manager's conversation could not be read, a line above the text says that some threads may not be marked.
 
-**The two sidebars are the owner's to size and to hide.** The document tree is on the left of the text, and the conversation, which also holds the other panels, is on the right. Each has one button that hides it whole and brings it back as it was. On a window at least 900 pixels wide, the line between each sidebar and the text can be dragged, or moved by keyboard, to change that sidebar's width. The browser remembers each width for every document's page, whether the tree is hidden for every document's page, and whether the conversation is hidden for each document apart. Until the owner opens something on a document, its conversation is hidden. An answer that arrives while the conversation is hidden is said in words on its button until it is shown. The operator asked for the widths, the hiding, the Thread mark and the click on December 27, 2026; the page change that brings them is yoyodyne-xe4my.
+**The two sidebars are the owner's to size and to hide.** The document tree is on the left of the text, and the conversation, which also holds the other panels, is on the right. Each has one button that hides it whole and brings it back as it was. On a window at least 900 pixels wide, the line between each sidebar and the text can be dragged, or moved by keyboard, to change that sidebar's width. The browser remembers each width for every document's page, whether the tree is hidden for every document's page, and whether the conversation is hidden for each document apart. Until the owner opens something on a document, its conversation is hidden. An answer that arrives while the conversation is hidden is said in words on its button until it is shown. The operator asked for the widths, the hiding, the Thread mark and the click on December 27, 2026; the change to the sidebars and the Thread mark (yoyodyne-xe4my) built them.
 
-**Criteria a reviewer checks in the browser tests, at 1366 by 850 and at 390 by 844 pixels:**
+**Criteria a reviewer checks in the browser tests, at 1366 by 850 and at 390 by 844 pixels,** beside the rules in Dashboard styles:
 
 - body text at least 18 CSS pixels on the wide screen and at least 16 on the narrow one, line height between 1.5 and 1.7;
 - the text column between 60 and 75 characters wide on a screen 1280 pixels or wider, as the page opens for an owner who has changed nothing: the tree shown at its usual width and the conversation hidden;
 - with the conversation shown, or a sidebar's width changed, the text column may be narrower than 60 characters, but at 1366 by 850 it is never less than 320 pixels wide inside its own margins, even with both sidebars at their widest, and nothing runs off the side of the page;
 - each sidebar stops at a narrowest width at which its own contents still fit, and at a widest; on a window at least 900 pixels wide but too small for both chosen widths, the sidebars give up room before the text does, and the chosen widths are kept for a larger window; below 900 pixels wide the widths do not apply;
 - the line that changes a sidebar's width is reached and moved by keyboard, and has a name and a value a screen reader reads;
-- body text contrast at least 7 to 1 against its background, and secondary text at least 4.5 to 1;
-- headings in at least three visibly different sizes, the largest at least 1.6 times the body size;
+- body text contrast at least 7 to 1 against its background, which is more than the 4.5 to 1 that Dashboard styles asks of all text, because this is the text an owner reads at length;
+- headings in at least three visibly different sizes, the largest at least 1.6 times the body size; Dashboard styles names the sizes that meet this;
 - a binding passage marked by a rule in the left margin and the word Agreed beside it, readable without colour;
 - a passage with a thread marked by the word Thread, told apart from Agreed by its word and its edge, readable without colour;
-- every state written in words, never only by colour or an icon;
 - no passage's address or identity shown as its name, and no actions or button on an unselected passage;
 - every panel reachable and closable by keyboard alone; Escape inside a panel closes it and returns focus to the passage it was opened from, and the sidebar's own button keeps the focus when it is pressed;
 - below 900 pixels wide, a panel replaces the reading pane, keeps the selected passage quoted at its top, and returning shows the same passage;
@@ -166,8 +167,8 @@ A surprise that matters to the owner reaches him through his configured channel 
 
 **What the owner can do on the page:**
 
-- **Read.** A tree that folds, search by title and text, and a link to a passage. Each branch of the tree shows a count of what is unsettled under it. Coming back to a document returns to the passage last read, and says so with a way back to the top.
-- **See the tree's problems.** A document with no parent, and a parent that does not link to a document naming it, are shown on the document and in the tree in words, with who fixes each: the Lead Product Manager places or retires a document with no parent, and the parent's owner adds a missing link. These come from the tree check the read model already runs.
+- **Read.** A tree that folds, search by title and text, and a link to a passage. Each branch of the tree shows, beside its name, how many documents are directly under it and how many things are unsettled there and below. Both counts are short, such as `2 under it, 5 unsettled`, and a screen reader is given the full sentence; the short form is built by the document page item (yoyodyne-8a8zs.9). Coming back to a document returns to the passage last read, and says so with a way back to the top.
+- **See the tree's problems.** A document with no parent, and a parent that does not link to a document naming it, are shown on the document and in the tree in words, with who fixes each: the Lead Product Manager places or retires a document with no parent, and the parent's owner adds a missing link. In the tree, once the document page item (yoyodyne-8a8zs.9) is built, each is one short line that opens to the full sentence, by pointer or by keyboard. These come from the tree check the read model already runs.
 - **See where a document stands.** Each document's stage in words: draft, waiting for approval, approved and not landed, in the merge queue, or merged. An approved revision not yet landed is said not to be what the main branch says.
 - **Ask the Lead Product Manager.** Opening a thread beside a selected passage puts the message box in view with the cursor in it, and keeps the passage on screen beside it on a wide screen, or quoted at the top of the panel on a narrow one. The thread scrolls inside its panel, newest message last, so the start of the panel and the message box are both visible when it opens. The page shows what she will receive: the title, the revision, the passage and any draft. The question goes to her conversation through the dashboard's ask act, carrying the document, revision and passage address, and decides nothing. Her replies are shown in the same thread, read from her conversation, so reopening the page resumes it.
 - **Edit, in place.** Suggest an edit turns the selected passage into an editor where it stands. The text above and below stays on the page, and the thread beside the passage can be opened while editing. Below the editor the owner sees the exact change in words, a field for what the owner means by it, and the impact as it is known, before submitting. Who decides is said before submitting: a change to what the goals admit or refuse is the owner's, asked one question per decision with an offer to discuss each first; a rewording is handled by the Lead Product Manager and reported afterwards; a change of meaning in another role's document is that owner's to approve and is reported afterwards. Submitting sends the draft to the Lead Product Manager's conversation as the owner's own message, as `yoyo chat` would. She writes the revision where the document is hers, or proposes it to the owning role, so the existing proposal and approval path decides it. A draft whose document changed meanwhile is kept, and the owner can compare, reconcile or cancel it.
