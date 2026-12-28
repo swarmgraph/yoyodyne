@@ -6,22 +6,22 @@ supports:
     - v1-goals
 covers:
     - internal/doccheck
-checked_at: 495fa274d3542fae88f8fae8c48677e8a4390940
+checked_at: 0834fed9a7a5cb74dafb7ea7ff49857dcc9ae27a
 built: partly built
 parent: design-document-upkeep
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-26T01:19:46.544715Z
-    reason: 'yoyodyne-wk3ma.1: the operator ruled on December 25 that documents are checked both in and out of epic mode. The upkeep design''s section 7 moves here, corrected, because the corrected section made that design larger than its level allows. Every document is checked, the daily pass runs in epic mode, writing outside the open epics stays refused, and the writing turn gets its own entry in the decision on what may start. A document that names no code is asked once which code it describes. Two new build pieces, about 450 and 300 lines. Earlier writes were refused for covered code outside the parent and for an undefined compound word; both are fixed.'
+    at: 2026-12-28T09:39:04.364807Z
+    reason: 'yoyodyne-r4mva: carries amendment-d04981bef34d06b957c14c9912325a3b. The list of what epic mode never refuses gains the revision that only adds links from a document to its children, each asked for by an open follow-up the writing role owns, as decision 4 of the missing child links design says. The architect''s instructions gain the sentence that says so, in the words yoyodyne-dhzv8 adds to the instructions for writing a document, and the design says the two persona files do not carry it yet.'
 approved:
     policy: approvals.designs
-    revision: 0
+    revision: 1
     by: harness
-    at: 2026-12-26T01:19:46.544715Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7142, for document-7142.1 under the automatic approval policy
+    at: 2026-12-28T09:39:04.364807Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7493, for document-7493.1 under the automatic approval policy
 ---
 # Documents in epic mode
 
@@ -73,8 +73,8 @@ Rejected: requiring every document to name covered code, because many describe n
 - **What the refusal lists.** The open epics, each by title and identifier, and up to 20 of their open members, each by title and identifier. The members waiting on the writer's role come first: for the architect, items carrying the needs-design label, and for any role, items whose executor is that role's conversation. The rest follow in backlog order. The refusal says how many members were left out, and that `answers` may name an epic itself. It ends with one line saying that where the operator asked for this document themselves, they can let it in with `yoyo epic allow`, naming the document and the role (below), and the role then writes it again.
 - **`answers` is not made a required field.** A write whose `covers` reaches code a member touches is inside without it. The write's result names the member the covered code matched, so the link from the document to the member is still recorded.
 - **Which covers are tested.** A revision that gives `covers` is tested against what it gives. A revision that leaves `covers` out is tested against the covers the document's header already names, because section 1 keeps those, and they are what the document will cover once it lands. A model never has to type a document's covers again for its revision to pass.
-- **Told before drafting.** While epic mode is on, every turn of a role that writes documents opens with one line naming the open epics and how many open members each has, so the role does not spend drafting on a document it cannot land.
-- **Never refused.** A person's own command (section 8) or edit by hand. A write that `yoyo document update` makes for a person is that person's command. A write the operator let in with `yoyo epic allow` (below) is treated the same way.
+- **Told before drafting.** While epic mode is on, every turn of a role that writes documents opens with one line naming the open epics and how many open members each has, so the role does not spend drafting on a document it cannot land. The line also names the revision that only adds links to children, below.
+- **Never refused.** A person's own command (section 8) or edit by hand. A write that `yoyo document update` makes for a person is that person's command. A write the operator let in with `yoyo epic allow` (below) is treated the same way. So is a revision that only adds links from a document down to its children, each asked for by an open follow-up the writing role owns; decision 4 of [the design on missing child links](missing-child-links-reach-their-owner.md) says exactly what such a revision may hold, and one that changes anything else is judged as any write is.
 - **The scheduled run** checks every document due, as above. Before it starts any writing turn, it decides which of those documents are inside, by the same test the refusal uses. It starts no writing turn for a document outside, so nothing is spent drafting one; that document stays on the list with what its check found. Each writing turn it starts is handed the member that made its document inside. Its write names that member in `answers`, unless the document's covers already reach that member's code. If such a write is still refused, the document stays due with the refusal recorded as what was found and gets no second turn that day. The refusal is reported to the architect as a fault in this choosing, not left to wait until the code changes. The scheduled run never reads what the operator let in: its choosing and its refusals are exactly as above.
 
 ### Letting in a document the operator asked for
@@ -91,11 +91,13 @@ Added on December 24, 2026 (yoyodyne-qt3ml). On December 21 the operator asked t
 
 ### What the architect's instructions say
 
-The shipped architect persona, in its How to work list, carries this sentence, exactly:
+The shipped architect persona, in its How to work list, carries this entry, exactly:
 
-> While epic mode is on, every document you write names what it serves: put the open epic, or the member of one that it serves, in "answers", or list in "covers" code such a member changes. A document that does neither is refused when you write it, with the members you can name, so write it again in the same reply naming one of them. A document written before epic mode began and kept waiting since is tied to the member it serves with "tie", and then lands as written.
+> While epic mode is on, every document you write names what it serves: put the open epic, or the member of one that it serves, in "answers", or list in "covers" code such a member changes. A document that does neither is refused when you write it, with the members you can name, so write it again in the same reply naming one of them. A document written before epic mode began and kept waiting since is tied to the member it serves with "tie", and then lands as written. One revision needs neither: one that only adds links from the document to its children, each asked for by an open follow-up you own, is let through, and is refused if it changes anything else.
 
-The harness's own instructions for writing a document carry the same rule and the `tie` action in the same words. This repository's own architect persona, the persona file its configuration names for the architect, carries the same sentence in the same place. That file is not one of the role definitions no run may write: a work item may grant it, and the item that added the sentence (yoyodyne-vlzr) carried a grant for that one file.
+The harness's own instructions for writing a document carry the same rule and the `tie` action in the same words. This repository's own architect persona, the persona file its configuration names for the architect, carries the same entry in the same place. That file is not one of the role definitions no run may write: a work item may grant it, and the item that added the entry (yoyodyne-vlzr) carried a grant for that one file.
+
+The last sentence of the entry, beginning "One revision needs neither", is newer than the rest. The harness's instructions for writing a document carry it, and the two persona files do not yet; one work item adds it to both files, with a grant for this repository's own.
 
 ## A document already confirmed and kept waiting
 
