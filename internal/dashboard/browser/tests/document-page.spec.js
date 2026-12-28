@@ -406,7 +406,7 @@ for (const size of sizes) {
     test("the tree folds, counts what is unsettled, and says its problems with who fixes each", async ({ page }) => {
       await openDocument(page, "documents-pass");
       if (size.width < 900) {
-        await page.locator("#tree-box > summary").click();
+        await page.getByRole("button", { name: "Show the document tree" }).click();
       }
       const tree = page.locator("#tree");
       await expect(tree.getByRole("link", { name: "One pass over the whole document set" })).toHaveAttribute("aria-current", "page");
@@ -431,6 +431,126 @@ for (const size of sizes) {
       await openDocument(page, "dashboard");
       await expect(page.locator("#document-problems")).toContainText("It does not link to its child Working on yoyo itself. Who fixes it: This document's owner adds the link.");
       await expect(page.locator("#document-unsettled")).toHaveText("Unsettled in this document: it needs a review; 1 problem with where it sits in the tree.");
+    });
+
+    test("every name in the tree starts to the right of its parent's, in line with the others beside it, wraps under itself, and is in title order", async ({ page }) => {
+      // The sample's tree with branches of mixed case added, in an order that
+      // is not the titles', one of them with a document under it and one with
+      // a title too long for a line, at each level and among the unplaced.
+      const long = "A title long enough that it takes several lines in the tree beside the text of a document";
+      await page.route("**/api/documents", async (route) => {
+        const response = await route.fetch();
+        const body = await response.json();
+        const like = body.tree.find((line) => line.id === "merge-queue");
+        const add = (id, title, parent) => body.tree.push({ ...like, id, title, parent, problems: [], address: "/documents/" + id });
+        for (const under of ["dashboard", "documents-pass", ""]) {
+          add("a1-" + under, "zebra", under);
+          add("a2-" + under, "Apple", under);
+          add("a3-" + under, "banana", under);
+          add("a4-" + under, "Cherry", under);
+          add("a5-" + under, long, under);
+          add("a6-" + under, "Below banana", "a3-" + under);
+        }
+        await route.fulfill({ response, json: body });
+      });
+      await openDocument(page, "documents-pass");
+      if (size.width < 900) {
+        await page.getByRole("button", { name: "Show the document tree" }).click();
+      }
+      const tree = page.locator("#tree");
+      for (let closed = tree.locator('button.tree-caret[aria-expanded="false"]'); await closed.count() > 0;) {
+        await closed.first().click();
+      }
+      // Each branch as drawn: where its own name starts, and its children's
+      // titles, with where each line of each name starts.
+      const branches = await tree.evaluate((list) => {
+        const says = (entry) => entry.querySelector(":scope > .tree-entry-head .tree-name") || entry.querySelector(":scope > .tree-entry-head .tree-entry-says");
+        const starts = (entry) => {
+          const range = document.createRange();
+          range.selectNodeContents(says(entry));
+          return Array.from(range.getClientRects()).filter((box) => box.width > 0).map((box) => box.left);
+        };
+        return Array.from(list.querySelectorAll(".tree-entry")).map((entry) => ({
+          title: says(entry).textContent,
+          left: starts(entry)[0],
+          children: Array.from(entry.querySelectorAll(":scope > ul > .tree-entry")).map((child) => ({ title: says(child).textContent, starts: starts(child) })),
+        })).filter((branch) => branch.children.length > 0);
+      });
+      const titles = Object.fromEntries(branches.map((branch) => [branch.title, branch.children.map((child) => child.title)]));
+      expect(titles["Yoyodyne"]).toEqual(["Dashboard", "The merge queue"]);
+      expect(titles["Dashboard"]).toEqual([long, "Apple", "banana", "Cherry", "One pass over the whole document set", "Working on yoyo itself", "zebra"]);
+      expect(titles["One pass over the whole document set"]).toEqual([long, "Apple", "banana", "Cherry", "How the tree page draws a branch", "zebra"]);
+      expect(titles["Not placed in the document tree yet"]).toEqual([long, "Apple", "banana", "Cherry", "Product brief", "zebra"]);
+      for (const branch of branches) {
+        for (const child of branch.children) {
+          expect(child.starts[0] - branch.left, `${child.title} starts right of ${branch.title}`).toBeGreaterThanOrEqual(12);
+          for (const start of child.starts) {
+            expect(Math.abs(start - branch.children[0].starts[0]), `every line of ${child.title} starts with the names beside it`).toBeLessThan(0.5);
+          }
+        }
+      }
+      const wrapped = branches.find((branch) => branch.title === "Dashboard").children[0];
+      expect(wrapped.starts.length, "the long name wraps").toBeGreaterThan(1);
+      expect(await tree.evaluate((list) => list.scrollWidth <= list.clientWidth), "the tree fits its column").toBe(true);
+    });
+
+    test("one button hides the tree and its search and brings them back, by keyboard, and the browser remembers which", async ({ page }) => {
+      await openDocument(page, "documents-pass");
+      const wide = size.width >= 900;
+      const button = page.locator("#tree-switch");
+      const left = () => page.locator("#document").evaluate((element) => element.getBoundingClientRect().left);
+      const holds = async (shown) => {
+        await expect(button).toBeVisible();
+        await expect(button).toHaveAccessibleName(shown ? "Hide the document tree" : "Show the document tree");
+        await expect(page.locator("#tree"))[shown ? "toBeVisible" : "toBeHidden"]();
+        await expect(page.locator("#search-words"))[shown ? "toBeVisible" : "toBeHidden"]();
+      };
+      await expect(button.locator("svg")).toBeVisible();
+
+      // With nothing remembered, shown at computer size and hidden on a phone.
+      await holds(wide);
+      if (!wide) {
+        await button.click();
+        await holds(true);
+      }
+      const beside = await left();
+
+      // Tab reaches it, straight before the search, and it keeps the focus.
+      await page.locator("#search-words").focus();
+      await page.keyboard.press("Shift+Tab");
+      await expect(button).toBeFocused();
+      await page.keyboard.press("Enter");
+      await holds(false);
+      await expect(button).toBeFocused();
+      const alone = await left();
+      const readerLeft = await page.locator("#reader").evaluate((element) => element.getBoundingClientRect().left);
+      expect(Math.abs(alone - readerLeft), "no empty column is left").toBeLessThan(1);
+      if (wide) {
+        expect(alone, "the text starts further left").toBeLessThan(beside - 100);
+        // With a panel open too, the text and the panel share the whole width.
+        await page.locator("#open-changes").click();
+        await expect(page.locator("#side")).toBeVisible();
+        expect(await left()).toBe(alone);
+        const boxes = await page.evaluate(() => ["document", "side"].map((id) => document.getElementById(id).getBoundingClientRect()).map((box) => ({ left: box.left, right: box.right, top: box.top })));
+        expect(boxes[1].left, "the panel stands beside the text").toBeGreaterThan(boxes[0].right);
+        await page.locator("#side-close").click();
+      }
+
+      // Hidden, then shown, each as it was left after a reload, and on
+      // another document's page.
+      await page.reload();
+      await expect(page.locator("#page")).toHaveAttribute("data-state", "ready");
+      await holds(false);
+      await openDocument(page, "dashboard");
+      await holds(false);
+      await button.focus();
+      await page.keyboard.press("Space");
+      await holds(true);
+      await expect(button).toBeFocused();
+      expect(await left()).toBe(beside);
+      await page.reload();
+      await expect(page.locator("#page")).toHaveAttribute("data-state", "ready");
+      await holds(true);
     });
 
     test("each document says its stage and its check against the code in words", async ({ page }) => {
@@ -461,7 +581,7 @@ for (const size of sizes) {
     test("search finds titles and text across every document in the tree, and passages in this document, named in words", async ({ page }) => {
       await openDocument(page, "documents-pass");
       if (size.width < 900) {
-        await page.locator("#tree-box > summary").click();
+        await page.getByRole("button", { name: "Show the document tree" }).click();
       }
       await page.locator("#search-words").fill("queue");
       await expect(page.locator("#search-results")).toContainText("2 documents in the tree with these words in the title or text");
@@ -1306,7 +1426,7 @@ for (const size of sizes) {
     test("each document in the tree says how many are directly under it, open or closed, in the Design Documents list's words", async ({ page }) => {
       await openDocument(page, "documents-pass");
       if (size.width < 900) {
-        await page.locator("#tree-box > summary").click();
+        await page.getByRole("button", { name: "Show the document tree" }).click();
       }
       const tree = page.locator("#tree");
       const head = (title) => tree.locator(".tree-entry-head", { has: page.getByRole("link", { name: title, exact: true, includeHidden: true }) });

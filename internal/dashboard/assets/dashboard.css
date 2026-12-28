@@ -2021,8 +2021,8 @@ span.tree-caret {
 /* ---- the page for one document, read as the product's specification ----- */
 
 /* docs/designs/document-tree-as-the-specification.md, section 7: the tree
-   beside the text on a wide window and folded above it on a narrow one, the
-   text at a reading size and measure, and a panel beside the selected passage
+   beside the text on a wide window and above it on a narrow one, hidden and
+   brought back by the button above them, the text at a reading size and measure, and a panel beside the selected passage
    that takes the text's place below 900 pixels wide. */
 .document-page {
   max-width: 96rem;
@@ -2035,7 +2035,7 @@ span.tree-caret {
 .reader {
   display: grid;
   grid-template-columns: 14rem minmax(0, 1fr);
-  gap: 1.5rem;
+  gap: 0.6rem 1.5rem;
   align-items: start;
 }
 
@@ -2043,9 +2043,21 @@ span.tree-caret {
   grid-template-columns: 14rem minmax(0, 1fr) 20rem;
 }
 
-.reader-tree summary {
-  font-weight: 600;
-  cursor: pointer;
+/* The button that hides the tree and its search: an outlined window with a
+   bar near its left edge, drawn in the page and in the text's colour. */
+.tree-switch {
+  display: inline-flex;
+  padding: 0.45rem;
+  background: var(--panel);
+  border: 1px solid var(--rule-strong);
+  color: var(--ink);
+}
+
+.tree-switch-icon {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
 }
 
 .reader-tree-list,
@@ -2060,17 +2072,31 @@ span.tree-caret {
   padding-left: 0.9rem;
 }
 
+/* The triangle's place is as wide on a line with none, and the words beside
+   it wrap in a column of their own, so a name never runs back under it. */
 .tree-entry-head {
+  display: flex;
+  align-items: flex-start;
   margin: 0.2rem 0;
 }
 
+.tree-entry-says {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .reader-tree-list .tree-caret {
-  flex: none;
-  width: auto;
+  box-sizing: border-box;
+  flex: 0 0 1.2rem;
+  width: 1.2rem;
   min-height: 0;
   margin: 0 0.3rem 0 0;
-  padding: 0 0.2rem;
   line-height: inherit;
+}
+
+.reader-tree-list .tree-problem {
+  margin-left: 1.5rem;
 }
 
 .tree-name[aria-current="page"] {
@@ -2433,17 +2459,43 @@ span.tree-caret {
    changed on the main branch while it is open, or that it can no longer be
    read. They lie over the foot of the text, in the text's own column, so
    nothing being read moves and the panel beside it is not covered. */
-.reader > .reader-tree {
+.reader > .tree-switch {
   grid-area: 1 / 1;
+}
+
+.reader > .reader-tree {
+  grid-area: 2 / 1;
 }
 
 .reader > .reading,
 .reader > .reading-notices {
-  grid-area: 1 / 2;
+  grid-area: 2 / 2;
 }
 
+/* The panel starts level with the button, so the button's row takes nothing
+   from its height in the window. */
 .reader > .reader-side {
-  grid-area: 1 / 3;
+  grid-area: 1 / 3 / span 2;
+}
+
+/* With the tree hidden its column goes too, and the text takes the room. */
+@media (min-width: 900px) {
+  .reader[data-tree="hidden"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .reader[data-tree="hidden"][data-panel="open"] {
+    grid-template-columns: minmax(0, 1fr) 20rem;
+  }
+
+  .reader[data-tree="hidden"] > .reading,
+  .reader[data-tree="hidden"] > .reading-notices {
+    grid-area: 2 / 1;
+  }
+
+  .reader[data-tree="hidden"] > .reader-side {
+    grid-area: 1 / 2 / span 2;
+  }
 }
 
 .reading-notices {
@@ -2618,13 +2670,14 @@ span.tree-caret {
   }
 
   .reader[data-panel="open"] .reading,
-  .reader[data-panel="open"] .reader-tree {
+  .reader[data-panel="open"] .reader-tree,
+  .reader[data-panel="open"] .tree-switch {
     display: none;
   }
 
   .reader > .reading,
   .reader > .reading-notices {
-    grid-area: 2 / 1;
+    grid-area: 3 / 1;
   }
 
   /* With a panel open the notices stand above it, at the top of the window,

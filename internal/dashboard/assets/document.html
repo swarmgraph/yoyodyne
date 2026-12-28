@@ -37,8 +37,8 @@
   </section>
   <div class="state state-ready">
     <div id="reader" class="reader" data-panel="closed">
-      <details id="tree-box" class="reader-tree">
-        <summary>The document tree, and search</summary>
+      <button type="button" id="tree-switch" class="tree-switch" aria-controls="tree-box" aria-label="Show the document tree" title="Show the document tree"><svg class="tree-switch-icon" viewBox="0 0 20 16" width="20" height="16" aria-hidden="true"><rect x="1" y="1" width="18" height="14" rx="3"/><path d="M6.5 4.5v7"/></svg></button>
+      <section id="tree-box" class="reader-tree" aria-label="The document tree, and search" hidden>
         <form id="search" class="reader-search" role="search">
           <label for="search-words">Search the titles and text of every document in the tree</label>
           <input id="search-words" type="search" autocomplete="off">
@@ -46,7 +46,7 @@
         <div id="search-results" aria-live="polite"></div>
         <p id="tree-note" class="note note-problem"></p>
         <ul id="tree" class="reader-tree-list"></ul>
-      </details>
+      </section>
       <article id="document" class="reading" aria-labelledby="document-heading">
         <h2 id="document-heading"></h2>
         <div id="document-about" class="reading-about">

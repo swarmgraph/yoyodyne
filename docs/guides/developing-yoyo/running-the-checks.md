@@ -659,7 +659,9 @@ found:
   apart from its text; that only the selected
   passage shows its small button and no passage is named by its address, with
   Tab and Enter selecting; the menu of actions, by a right click and by that
-  button, and where the browser's own is kept; the folding tree with the read
+  button, and where the browser's own is kept; the tree, each name
+  indented under its parent, in title order and wrapped under itself, and the
+  button that hides it and is remembered; the folding tree with the read
   model's counts, the same as the Design Documents page's, and each problem
   with who fixes it; the stage and the check against
   the code in words; search; a copied link and the return to the passage last
