@@ -54,6 +54,24 @@ test("the page sums up what needs work and draws the tree closed below level 1",
   await expect(page.getByRole("link", { name: "One pass over the whole document set", exact: true })).toHaveCount(0);
 });
 
+test("a contradiction between two product documents is quoted on both lines, each from its side, and marks neither", async ({ page }) => {
+  await page.route(/\/api\/documents$/, async (route) => {
+    const response = await route.fetch();
+    const reading = await response.json();
+    await route.fulfill({ response, json: { ...reading, unmarked: [{ lower: "sample-goals", upper: "brief", lower_passage: "For one person.", upper_passage: "For teams.",
+      commit: "8f2c4e1a9b7d3c5e6f708192a3b4c5d6e7f80912", at: "2026-12-07T14:00:00Z", unmarked: true }] } });
+  });
+  await openTree(page);
+  await line(page, "Product brief").locator("button.tree-caret").click();
+  const after = " (read at 8f2c4e1a9b7d). Neither is marked as needing an update, because both are product documents; the Lead Product Manager, who owns both, moves it next.";
+  await expect(line(page, "Product brief").locator(".document-contradiction")).toHaveText(
+    "Contradicts sample-goals: this document says “For teams.”, where sample-goals says “For one person.”" + after);
+  await expect(line(page, "Sample goals").locator(".document-contradiction")).toHaveText(
+    "Contradicts brief: this document says “For one person.”, where brief says “For teams.”" + after);
+  await expect(line(page, "Product brief").locator(".document-state").first()).not.toHaveText("needs update");
+  await expect(page.locator("#documents-summary")).not.toContainText("contradict");
+});
+
 test("each line shows built first, then its state, then its size against its limit", async ({ page }) => {
   await openTree(page);
   await line(page, "Dashboard").locator("button.tree-caret").click();

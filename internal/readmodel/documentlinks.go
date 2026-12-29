@@ -218,15 +218,13 @@ func buildGraph(ctx context.Context, reading DesignDocuments, read func(ctx cont
 	for _, document := range documents {
 		g.addHeader(document, byID)
 	}
-	for _, listed := range reading.Documents {
-		for _, found := range listed.Contradictions {
-			lower, upper := byID[found.Lower], byID[found.Upper]
-			if lower == nil || upper == nil {
-				continue
-			}
-			g.add(quotedIn(lower, found.LowerPassage), LinkContradicts, quotedIn(upper, found.UpperPassage), false,
-				"A check of the documents recorded that “"+quoteAround(found.LowerPassage, 0)+"” contradicts “"+quoteAround(found.UpperPassage, 0)+"”. They were compared because "+found.Related.Says(shortTitle(lower.line), shortTitle(upper.line))+".")
+	for _, found := range reading.contradictions() {
+		lower, upper := byID[found.Lower], byID[found.Upper]
+		if lower == nil || upper == nil {
+			continue
 		}
+		g.add(quotedIn(lower, found.LowerPassage), LinkContradicts, quotedIn(upper, found.UpperPassage), false,
+			"A check of the documents recorded that “"+quoteAround(found.LowerPassage, 0)+"” contradicts “"+quoteAround(found.UpperPassage, 0)+"”. They were compared because "+found.Related.Says(shortTitle(lower.line), shortTitle(upper.line))+".")
 	}
 	for _, document := range documents {
 		g.addText(document, byID, byPath)

@@ -54,6 +54,9 @@ type CheckResult struct {
 	// says; a result may hold them and no answer at all, where the document
 	// was never checked against the code.
 	Contradictions []Contradiction `json:"contradictions,omitempty"`
+	// Unmarked are the standing contradictions recorded as marking neither
+	// document, held under the one in Lower (the function Unmarked).
+	Unmarked []Contradiction `json:"unmarked,omitempty"`
 	// From is the commit the change the check was handed starts from, or would
 	// have started from where it sent nothing, and Whole says it was handed the
 	// covered files whole instead (docs/designs/checking-documents-too-large-to-check.md,

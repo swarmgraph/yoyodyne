@@ -15,7 +15,8 @@ import (
 // or by a link, as the question asked after a document lands found it
 // (internal/doccheck, contradiction.go; docs/designs/documents-pass.md,
 // decision 15; docs/designs/contradictions-across-branches.md). It marks one
-// of the two as needs update and refuses nothing.
+// of the two as needs update, or neither where both are product documents
+// (Unmarked), and refuses nothing.
 type Contradiction struct {
 	// Lower is the document marked needs update, as Place decides it: of two
 	// joined by the tree, usually the one further down.
@@ -38,6 +39,12 @@ type Contradiction struct {
 	// written before it was recorded, which was always of two joined by the
 	// tree.
 	Related Relation `json:"related,omitempty"`
+	// Unmarked says both are product documents, so neither is marked and the
+	// Lead Product Manager, who owns both, moves it next. Lower and Upper are
+	// then the two as Place's other rules put them. A finding written before
+	// this was recorded lacks it, and is read by the two documents' kinds
+	// (Unmarked, the function).
+	Unmarked bool `json:"unmarked,omitempty"`
 }
 
 // Says is the contradiction in one sentence, quoting both passages.
@@ -46,6 +53,9 @@ func (c Contradiction) Says() string {
 		c.Lower, c.Upper, short(c.Commit), c.Lower, c.LowerPassage, c.Upper, c.UpperPassage)
 	if !c.Related.InTree() {
 		said += "; " + c.Related.Says(c.Lower, c.Upper)
+	}
+	if c.Unmarked {
+		said += "; neither is marked as needing an update, because both are product documents"
 	}
 	if c.Moved != "" {
 		said += fmt.Sprintf(", and the document upkeep turn on %s found %s the one that is wrong: %s", c.Upper, c.Lower, c.Moved)
@@ -77,7 +87,9 @@ func LowerOf(upper, lower Document) (marked, other Document) {
 
 // Relation is how one document is joined to another it is compared with, in
 // the words the record keeps, where "it" is the document the relation is said
-// of and "the other" the document it is joined to.
+// of and "the other" the document it is joined to. A person is shown Says
+// instead: the kept words of the two supports relations can be read as the
+// goals supporting the design, and stay because recorded lines hold them.
 type Relation string
 
 const (
@@ -130,9 +142,9 @@ func (r Relation) Says(it, other string) string {
 	case RelationBelow:
 		return fmt.Sprintf("%s is below %s in the tree", other, it)
 	case RelationSupports:
-		return fmt.Sprintf("%s names %s as supporting it", it, other)
+		return fmt.Sprintf("%s says in its header that it supports %s", it, other)
 	case RelationSupportedBy:
-		return fmt.Sprintf("%s names %s as supporting it", other, it)
+		return fmt.Sprintf("%s says in its header that it supports %s", other, it)
 	case RelationLinks:
 		return fmt.Sprintf("%s links to %s", it, other)
 	case RelationLinkedBy:
@@ -218,8 +230,9 @@ func kindRank(kind string) int {
 // one is joined to the other. In the tree LowerOf decides. Outside it, the
 // one that supports the other is marked; joined only by a link, the one whose
 // kind ranks lower, and the landed one where they rank the same. A product
-// document is never marked, so its other is marked instead, and placed is
-// false where both are product documents.
+// document is never marked, so its other is marked instead. Where both are
+// product documents placed is false: neither is marked, and marked and other
+// are the two as the other rules put them.
 func Place(landed Document, with Related) (marked, other Document, relation Relation, placed bool) {
 	marked, other, relation = landed, with.Document, with.Relation
 	swap := false
@@ -238,7 +251,7 @@ func Place(landed Document, with Related) (marked, other Document, relation Rela
 	if swap {
 		marked, other, relation = other, marked, relation.Turned()
 	}
-	if ProductKind(marked.Kind) {
+	if ProductKind(marked.Kind) && !ProductKind(other.Kind) {
 		marked, other, relation = other, marked, relation.Turned()
 	}
 	return marked, other, relation, !ProductKind(marked.Kind)
@@ -277,12 +290,55 @@ func Children(documents []Document, document Document) []Document {
 	return children
 }
 
-// standingContradictions is what the check holds of the document as the lower
-// of two, less what the document's own revision since has answered.
-func standingContradictions(document Document, check CheckResult) []Contradiction {
+// ProductDocuments are the ids of the product documents among documents.
+func ProductDocuments(documents []Document) map[string]bool {
+	product := map[string]bool{}
+	for _, document := range documents {
+		if ProductKind(document.Kind) {
+			product[document.ID] = true
+		}
+	}
+	return product
+}
+
+// marksNeither says the finding marks neither of its two documents: it was
+// recorded so, or both are among product, the product documents.
+func (c Contradiction) marksNeither(product map[string]bool) bool {
+	return c.Unmarked || product[c.Lower] && product[c.Upper]
+}
+
+// Unmarked is every standing contradiction between two product documents, in
+// the order of their ids. None of them is in Contradicted or puts a document
+// at needs update (Stand). One recorded before Unmarked was a field is read
+// from the kinds of the two, and is returned with it set.
+func Unmarked(documents []Document, checks map[string]CheckResult) []Contradiction {
+	product := ProductDocuments(documents)
+	var found []Contradiction
+	for _, check := range checks {
+		found = append(found, check.Unmarked...)
+		for _, each := range check.Contradictions {
+			if each.marksNeither(product) {
+				each.Unmarked = true
+				found = append(found, each)
+			}
+		}
+	}
+	sort.Slice(found, func(i, j int) bool {
+		if found[i].Lower != found[j].Lower {
+			return found[i].Lower < found[j].Lower
+		}
+		return found[i].Upper < found[j].Upper
+	})
+	return found
+}
+
+// standingContradictions is what the check holds of the document as the one
+// of two that is marked, less what the document's own revision since has
+// answered. product is the product documents, no two of which mark each other.
+func standingContradictions(document Document, check CheckResult, product map[string]bool) []Contradiction {
 	var standing []Contradiction
 	for _, found := range check.Contradictions {
-		if !found.At.Before(document.Revised) {
+		if !found.marksNeither(product) && !found.At.Before(document.Revised) {
 			standing = append(standing, found)
 		}
 	}
@@ -296,8 +352,9 @@ func standingContradictions(document Document, check CheckResult) []Contradictio
 // the same documents at needs update.
 func Contradicted(documents []Document, checks map[string]CheckResult) []ContradictedDocument {
 	var found []ContradictedDocument
+	product := ProductDocuments(documents)
 	for _, document := range documents {
-		if standing := standingContradictions(document, checks[document.ID]); len(standing) > 0 {
+		if standing := standingContradictions(document, checks[document.ID], product); len(standing) > 0 {
 			found = append(found, ContradictedDocument{Document: document, Contradictions: standing})
 		}
 	}

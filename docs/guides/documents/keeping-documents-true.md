@@ -383,13 +383,23 @@ at. Which one depends on how they are joined:
   two rank the same, the document that landed is marked.
 
 A product document (the brief, the goals, the non-goals or the operating rules)
-is never marked: the other of the two is marked instead, and where both are
-product documents neither is, and only the question's line on the record says
-the two disagree. Where the two are not joined by the tree, the contradiction
-says how they are joined wherever it is told.
+is never marked: the other of the two is marked instead. Where both are product
+documents neither is marked, because the Lead Product Manager owns both and the
+document upkeep turn, which writes as the architect, may revise neither. Such a
+contradiction puts neither document at **needs update**, is in no count below,
+and starts no writing turn. It is shown on [the pages of both
+documents](../reading-a-document-page.md#conflicts), and the harness files one
+warning for the Lead Product Manager, quoting both passages and naming the
+commit. Finding the pair again while it still stands files nothing more; one
+recorded by a build from before this is reported once, the first time a later
+question finds it again. Where the report cannot be filed, the question's line
+on the record says so and why, and it is not tried again while the pair stands.
+Where the two are not joined by the tree, the contradiction
+says how they are joined wherever it is told, such as "queue says in its header
+that it supports v1-goals" or "queue links to lease".
 
 It is a finding on the same record, not a new list of waiting work, and nothing
-refuses a change or a landing for it. It stands until the marked document is revised, until a later question about the same two
+refuses a change or a landing for it. It stands until the marked document, where one is marked, is revised, until a later question about the same two
 documents finds they no longer contradict, or until the document upkeep turn
 on the marked document answers it without a revision, as the scheduled pass
 below describes. A reply that cannot be read

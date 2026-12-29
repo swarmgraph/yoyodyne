@@ -3,6 +3,8 @@ package doccheck
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -199,7 +201,7 @@ func TestADesignContradictingAGoalItSupportsIsMarkedAndSaysSo(t *testing.T) {
 	if len(standings) != 1 || standings[0].Document.ID != "queue" || standings[0].State != doccoverage.StateNeedsUpdate {
 		t.Fatalf("standings = %+v; want the design alone at needs update", standings)
 	}
-	for _, want := range []string{`"Small changes land unreviewed."`, `"Every change is reviewed."`, "queue names goals as supporting it"} {
+	for _, want := range []string{`"Small changes land unreviewed."`, `"Every change is reviewed."`, "queue says in its header that it supports goals"} {
 		if !strings.Contains(standings[0].Finding, want) {
 			t.Errorf("finding = %q; want %q", standings[0].Finding, want)
 		}
@@ -223,9 +225,11 @@ func TestALandedGoalsDocumentIsNotComparedWithWhatOnlyNamesIt(t *testing.T) {
 	}
 }
 
-func TestTwoProductDocumentsAreNeitherMarkedAndTheLineSaysSo(t *testing.T) {
-	t.Parallel()
-
+// productPair is a repository whose goals contradict the brief they sit under
+// once landing lands, and a checker that finds so, filing its reports into
+// reported.
+func productPair(t *testing.T, reported *[]doccoverage.Contradiction) (repository, string, []doccoverage.Document, Checker) {
+	t.Helper()
 	repo := newRepository(t)
 	repo.commit(map[string]string{"docs/product/brief.md": "# Brief\nFor teams.\n", "docs/product/goals.md": "# Goals\n"})
 	landing := repo.commit(map[string]string{"docs/product/goals.md": "# Goals\nFor one person.\n"})
@@ -235,12 +239,146 @@ func TestTwoProductDocumentsAreNeitherMarkedAndTheLineSaysSo(t *testing.T) {
 	}
 	ask := &asker{reply: `{"contradictions": [{"with": "brief", "this_passage": "For one person.", "other_passage": "For teams."}]}`}
 	c := checker(t, repo, ask, documents)
+	c.ReportUnmarked = func(id string, found doccoverage.Contradiction) error {
+		if !strings.HasPrefix(id, "document-check-") {
+			t.Errorf("the report names the question %q", id)
+		}
+		if lines, err := c.Record.List(); err != nil || slices.ContainsFunc(lines, func(line Check) bool { return line.ID == id }) {
+			t.Errorf("the report is filed after its line: %+v, %v", lines, err)
+		}
+		*reported = append(*reported, found)
+		return nil
+	}
+	return repo, landing, documents, c
+}
+
+func TestTwoProductDocumentsAreNeitherMarkedNorRevisedAndAreReportedOnce(t *testing.T) {
+	t.Parallel()
+
+	var reported []doccoverage.Contradiction
+	repo, landing, documents, c := productPair(t, &reported)
 	checks, err := c.CheckLanding(context.Background(), landing)
 	if err != nil || len(checks) != 1 {
 		t.Fatalf("CheckLanding() = %+v, %v", checks, err)
 	}
-	if len(checks[0].Contradiction.Found) != 0 || checks[0].Answer != doccoverage.AnswerUntrue || !strings.Contains(checks[0].Reason, "both are product documents: against brief") {
-		t.Fatalf("the line = %+v", checks[0])
+	want := doccoverage.Contradiction{Lower: "goals", Upper: "brief", LowerPassage: "For one person.", UpperPassage: "For teams.", Commit: landing, At: at, Related: doccoverage.RelationAbove, Unmarked: true}
+	if found := checks[0].Contradiction.Found; len(found) != 1 || found[0] != want || checks[0].Answer != doccoverage.AnswerUntrue ||
+		!strings.Contains(checks[0].Reason, "goals and brief are both product documents, so neither is marked, and it is reported to the Lead Product Manager") {
+		t.Fatalf("the line = %+v, %+v", checks[0], checks[0].Contradiction)
+	}
+	if len(reported) != 1 || reported[0] != want {
+		t.Fatalf("reported %+v; want the one finding", reported)
+	}
+
+	latest, err := c.Record.Latest()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(latest["goals"].Contradictions) != 0 || len(latest["goals"].Unmarked) != 1 {
+		t.Fatalf("Latest() = %+v; want the finding kept apart from those that mark a document", latest)
+	}
+	if found := doccoverage.Contradicted(documents, latest); len(found) != 0 {
+		t.Fatalf("contradicted = %+v; want neither counted", found)
+	}
+	if standings, err := doccoverage.Stand(context.Background(), repo.reader(), documents, landing, latest); err != nil || len(standings) != 0 {
+		t.Fatalf("Stand() = %+v, %v; want neither at needs update", standings, err)
+	}
+	write := &writer{free: 5}
+	pass := upkeepPass(t, repo, &asker{}, documents, Budget{Unlimited: true})
+	pass.Record, pass.Writer = c.Record, write
+	if _, err := pass.Run(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if len(write.asked) != 0 {
+		t.Fatalf("a writing turn was taken: %+v", write.asked)
+	}
+
+	// The next landings find it still standing, from either side.
+	for _, file := range []string{"docs/product/goals.md", "docs/product/brief.md"} {
+		again := repo.commit(map[string]string{file: "# Revised\nWords.\n"})
+		with := map[string]string{"docs/product/goals.md": "brief", "docs/product/brief.md": "goals"}[file]
+		c.Asker = &asker{reply: `{"contradictions": [{"with": "` + with + `", "this_passage": "a", "other_passage": "b"}]}`}
+		checks, err := c.CheckLanding(context.Background(), again)
+		if err != nil || len(checks) != 1 || !strings.Contains(checks[0].Reason, "already standing, so it is not reported again") {
+			t.Fatalf("CheckLanding() = %+v, %v", checks, err)
+		}
+	}
+	if len(reported) != 1 {
+		t.Fatalf("reported %d times; want once while it stands", len(reported))
+	}
+
+	// Once a question finds nothing it no longer stands, and a finding after
+	// that is a new one.
+	for _, reply := range []string{`{"contradictions": []}`, `{"contradictions": [{"with": "brief", "this_passage": "a", "other_passage": "b"}]}`} {
+		again := repo.commit(map[string]string{"docs/product/goals.md": "# Goals\n" + reply + "\n"})
+		c.Asker = &asker{reply: reply}
+		if _, err := c.CheckLanding(context.Background(), again); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(reported) != 2 {
+		t.Fatalf("reported %d times; want again for a new finding", len(reported))
+	}
+}
+
+// A finding recorded before Unmarked was a field, which marked the goals, is
+// read as marking neither and reports nothing by itself. It is reported once,
+// when a later question finds the pair again, and not after that.
+func TestAnOlderFindingBetweenTwoProductDocumentsIsReportedOnceWhenFoundAgain(t *testing.T) {
+	t.Parallel()
+
+	var reported []doccoverage.Contradiction
+	repo, landing, documents, c := productPair(t, &reported)
+	older := doccoverage.Contradiction{Lower: "goals", Upper: "brief", LowerPassage: "For one person.", UpperPassage: "For teams.", Commit: landing, At: at.Add(-time.Hour)}
+	if err := c.Record.Append(Check{ID: "document-check-older", DocumentID: "goals", Commit: landing, At: older.At, Answer: doccoverage.AnswerUntrue,
+		Contradiction: &ContradictionQuestion{Asked: []string{"brief"}, Found: []doccoverage.Contradiction{older}}}); err != nil {
+		t.Fatal(err)
+	}
+	latest, err := c.Record.Latest()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if found := doccoverage.Contradicted(documents, latest); len(found) != 0 {
+		t.Fatalf("contradicted = %+v; want neither", found)
+	}
+	if standings, err := doccoverage.Stand(context.Background(), repo.reader(), documents, landing, latest); err != nil || len(standings) != 0 {
+		t.Fatalf("Stand() = %+v, %v; want neither", standings, err)
+	}
+	older.Unmarked = true
+	if found := doccoverage.Unmarked(documents, latest); len(found) != 1 || found[0] != older {
+		t.Fatalf("Unmarked() = %+v", found)
+	}
+	if len(reported) != 0 {
+		t.Fatalf("reported %+v before a question found it again", reported)
+	}
+	for range 2 {
+		again := repo.commit(map[string]string{"docs/product/goals.md": "# Goals\nFor one person, " + strings.Repeat("really ", len(reported)+1) + "\n"})
+		if _, err := c.CheckLanding(context.Background(), again); err != nil {
+			t.Fatal(err)
+		}
+		if len(reported) != 1 {
+			t.Fatalf("reported %d times; want once", len(reported))
+		}
+	}
+}
+
+func TestAReportThatCannotBeFiledIsNamedInTheLineAndStopsNothing(t *testing.T) {
+	t.Parallel()
+
+	for name, file := range map[string]func(string, doccoverage.Contradiction) error{
+		"no record of reports is open": nil,
+		"the disk is full":             func(string, doccoverage.Contradiction) error { return errors.New("the disk is full") },
+	} {
+		_, landing, _, c := productPair(t, nil)
+		c.ReportUnmarked = file
+		if _, err := c.CheckLanding(context.Background(), landing); err != nil {
+			t.Fatal(err)
+		}
+		lines, err := c.Record.List()
+		if err != nil || len(lines) != 1 || len(lines[0].Contradiction.Found) != 1 ||
+			!strings.Contains(lines[0].Reason, "the report to the Lead Product Manager could not be filed: "+name) {
+			t.Fatalf("%s: the record holds %+v, %v", name, lines, err)
+		}
 	}
 }
 
@@ -283,9 +421,10 @@ func TestTheTreeIsSentBeforeSupportsAndLinksAndWhatDoesNotFitIsNamed(t *testing.
 	}
 }
 
-// A build from before the relation was recorded reads the line with
-// encoding/json into a finding with no such field, and at the same version.
-func TestALineWithTheRelationIsReadByABuildFromBeforeIt(t *testing.T) {
+// A build from before the relation, or Unmarked, was recorded reads the line
+// with encoding/json into a finding with no such field, and at the same
+// version.
+func TestALineWithTheNewerFieldsIsReadByABuildFromBeforeThem(t *testing.T) {
 	t.Parallel()
 
 	repo := newRepository(t)
@@ -293,7 +432,9 @@ func TestALineWithTheRelationIsReadByABuildFromBeforeIt(t *testing.T) {
 	found := doccoverage.Contradiction{Lower: "queue", Upper: "goals", LowerPassage: "No.", UpperPassage: "Yes.", Commit: "abc", At: at, Related: doccoverage.RelationSupports}
 	before := found
 	before.Upper, before.Related = "overview", ""
-	for _, each := range []doccoverage.Contradiction{before, found} {
+	unmarked := found
+	unmarked.Upper, unmarked.Unmarked = "rules", true
+	for _, each := range []doccoverage.Contradiction{before, found, unmarked} {
 		if err := c.Record.Append(Check{ID: "document-check-" + each.Upper, DocumentID: "queue", Commit: "abc", At: at, Answer: doccoverage.AnswerUntrue,
 			Contradiction: &ContradictionQuestion{Asked: []string{each.Upper}, Found: []doccoverage.Contradiction{each}}}); err != nil {
 			t.Fatal(err)
@@ -305,6 +446,9 @@ func TestALineWithTheRelationIsReadByABuildFromBeforeIt(t *testing.T) {
 	}
 	if standing := latest["queue"].Contradictions; len(standing) != 2 || standing[0] != found || standing[1] != before {
 		t.Fatalf("standing = %+v; want both, the older with no relation", standing)
+	}
+	if apart := latest["queue"].Unmarked; len(apart) != 1 || apart[0] != unmarked {
+		t.Fatalf("unmarked = %+v", apart)
 	}
 
 	type olderFinding struct {
@@ -331,7 +475,10 @@ func TestALineWithTheRelationIsReadByABuildFromBeforeIt(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if len(older) != 2 || older[1] != (olderFinding{Lower: "queue", Upper: "goals", LowerPassage: "No.", UpperPassage: "Yes.", Commit: "abc", At: at}) {
+	want := olderFinding{Lower: "queue", Upper: "goals", LowerPassage: "No.", UpperPassage: "Yes.", Commit: "abc", At: at}
+	wantUnmarked := want
+	wantUnmarked.Upper = "rules"
+	if len(older) != 3 || older[1] != want || older[2] != wantUnmarked {
 		t.Fatalf("an older build keeps %+v", older)
 	}
 }
