@@ -69,6 +69,16 @@ func (p *placedWorkItems) answer(age SnapshotAge, now time.Time) (readmodel.Work
 	return *p.list, age, nil
 }
 
+// rows is the kept list's items, and nil where none has been worked out.
+func (p *placedWorkItems) rows() []readmodel.WorkItemRow {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.list == nil {
+		return nil
+	}
+	return p.list.Items
+}
+
 // serveWorkItems answers from the standing the dashboard already builds, so a
 // request asks nothing of the tracker, Git or the forge. It is refused only
 // where no reading has ever placed the items.

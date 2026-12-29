@@ -1,7 +1,7 @@
 // The example data the page for one document draws its areas from where they
 // are not yet made from real records
 // (docs/designs/document-tree-as-the-specification.md, section 8): the
-// delivery and verification panels beside a selected passage. Everything else
+// verification panel beside a selected passage. Everything else
 // on the page is made from real records, and has nothing here. Every name in
 // it is invented, for a made-up garden
 // allotment service, and shaped like none of this product's own documents or
@@ -17,26 +17,6 @@
 var documentExamples = {
   heading: "Example, not from your records",
   kept: "Kept in this browser only: this area is an example, so nothing was sent and nothing was recorded.",
-
-  // The delivery panel: the epics, open work, landed changes and checks
-  // that carry out a change to the selected passage. Each epic names the
-  // revision of the passage that justified it, which the panel leads back to.
-  delivery: {
-    epics: [
-      { name: "Fairer plot offers, an epic of four pieces of work", revision: 4,
-        why: "Started for revision 4 of this passage, which shortened the untended season." }
-    ],
-    open: [
-      "Shorten the untended plot notice (work item 31): being written, with its tests.",
-      "Change the offer order check's households (work item 33): waiting for item 31."
-    ],
-    landed: [
-      "Send offers in the order households joined (work item 27): landed on November 19."
-    ],
-    checks: [
-      "The offer order check runs against item 27's change; it has not yet run against item 31's."
-    ]
-  },
 
   // The verification panel: the passage's state, which is never verified
   // while any part of it is unsettled, and each piece of evidence behind it,

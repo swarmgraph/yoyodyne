@@ -395,55 +395,44 @@ window.EXAMPLE_DATA = {
     { passage: "part-notices#wording", why: "Its last check did not run: the wording check was not answering on Dec 24, 2026, at 09:30 PST." }
   ],
 
-  // From a passage to the work that delivers it, and the checks that verify it.
+  // From a passage to the work that delivers it. "item" and "document" are the
+  // revisions at which the work item and the document recorded the link, and
+  // each side that did not record it is left out.
   delivery: {
     "goals#ready-notice": {
-      revision: 3,
-      epic: { name: "Ready notices reach readers within an hour", id: "lan-30", state: "in progress, 1 of 3 work items done" },
+      epics: [
+        { name: "Ready notices reach readers within an hour", id: "lan-30", state: "in progress, 1 of 3 work items done",
+          serves: [{ passage: "goals#ready-notice", item: 3 }, { passage: "goals#plain-notices", item: 3 }] }
+      ],
       work: [
-        { name: "Send the ready notice by text message", id: "lan-42", state: "landed", at: "2026-12-21T15:20:00-08:00" },
-        { name: "Retry a notice that fails to send", id: "lan-43", state: "in progress" },
-        { name: "Write the email notice in plain words", id: "lan-44", state: "open, not started" }
+        { name: "Retry a notice that fails to send", id: "lan-43", state: "in progress", item: 3 },
+        { name: "Write the email notice in plain words", id: "lan-44", state: "open, not started", document: 3 }
       ],
       landed: [
-        { name: "Pull request 118: text message sender", from: "Send the ready notice by text message (lan-42)", at: "2026-12-21T15:20:00-08:00" }
-      ],
-      verification: [
-        { name: "Check: ready notice is sent within an hour", result: "passed on weekdays; failed for 4 of 30 weekend cases" },
-        { name: "Independent review of pull request 118", result: "passed, by a reviewer who did not write it" },
-        { name: "Whether readers on real phones get it within the hour", result: "unknown: no check measures this yet" }
+        { name: "Send the ready notice by text message", id: "lan-42", at: "2026-12-21T15:20:00-08:00", item: 3, document: 3 }
       ]
     },
     "goals#hold-a-book": {
-      revision: 3,
-      epic: { name: "Readers hold up to five books", id: "lan-12", state: "done" },
-      work: [
-        { name: "Count holds across branches", id: "lan-14", state: "landed", at: "2026-12-10T11:00:00-08:00" },
-        { name: "Refuse a sixth hold and say why", id: "lan-15", state: "landed", at: "2026-12-11T09:40:00-08:00" }
+      epics: [
+        { name: "Readers hold up to five books", id: "lan-12", state: "done", serves: [{ passage: "goals#hold-a-book", item: 3 }] }
       ],
+      work: [],
       landed: [
-        { name: "Pull request 97: hold limit across branches", from: "Count holds across branches (lan-14)", at: "2026-12-10T11:00:00-08:00" },
-        { name: "Pull request 99: sixth hold refusal message", from: "Refuse a sixth hold and say why (lan-15)", at: "2026-12-11T09:40:00-08:00" }
-      ],
-      verification: [
-        { name: "Check: a sixth hold is refused", result: "passed" },
-        { name: "Check: holds at two branches count together", result: "passed" },
-        { name: "Independent review of pull requests 97 and 99", result: "passed" }
+        { name: "Refuse a sixth hold and say why", id: "lan-15", at: "2026-12-11T09:40:00-08:00", item: 3 },
+        { name: "Count holds across branches", id: "lan-14", at: "2026-12-10T11:00:00-08:00", item: 3 }
       ]
     },
     "decision-expiry#seven-days": {
-      revision: 2,
-      epic: { name: "Readers have a week to collect", id: "lan-46", state: "in progress" },
+      epics: [
+        { name: "Readers have a week to collect", id: "lan-46", state: "in progress",
+          serves: [{ passage: "decision-expiry#seven-days", item: 2 }, { passage: "decision-expiry#seven-days", item: 1 }] }
+      ],
       work: [
-        { name: "Change the expiry from five to seven days", id: "lan-48", state: "landed", at: "2026-12-24T12:00:00-08:00" },
-        { name: "Send a reminder on the fourth day", id: "lan-47", state: "unknown: its run has not reported", basedOn: 1 }
+        { name: "Send a reminder on the fourth day", id: "lan-47", state: "unknown: its run has not reported", item: 1,
+          flag: "Last recorded against revision 1, and revision 2 has changed the passage's words since. The development manager moves it next, by recording that the work serves the passage as it reads now, or by closing the item." }
       ],
       landed: [
-        { name: "Pull request 120: seven day expiry", from: "Change the expiry from five to seven days (lan-48)", at: "2026-12-24T12:00:00-08:00" }
-      ],
-      verification: [
-        { name: "Check: a ready book is released on day eight", result: "passed" },
-        { name: "Independent review of pull request 120", result: "passed" }
+        { name: "Change the expiry from five to seven days", id: "lan-48", at: "2026-12-24T12:00:00-08:00", item: 2, document: 2 }
       ]
     }
   },
