@@ -1,7 +1,7 @@
 ---
 id: dashboard-styles
 kind: part
-title: 'Dashboard styles: the rules, colours, sizes, state words and parts every page is built from'
+title: 'Dashboard styles: the rules, colours and sizes every page is built from'
 supports:
     - dashboard-design
 covers:
@@ -9,7 +9,7 @@ covers:
     - internal/machinedash/assets/*.css
     - internal/machinedash/assets/*.js
     - internal/machinedash/assets/*.html
-checked_at: 2978daa42e4643fa002f5329f07f0dced23fedd7
+checked_at: 633a0ffa08007459526be3bfd8449a8b5a6b2d20
 built: partly built
 parent: dashboard
 passages:
@@ -86,18 +86,18 @@ passages:
       words: What a change is held to. A new
       changed: 0
 status: active
-revision: 5
+revision: 6
 changed:
     action: amended
     by: architect
-    at: 2026-12-29T10:59:28.399164Z
-    reason: 'Makes room under the size limit. The front page''s one line for empty sections (yoyodyne-8a8zs.10) and the steps of a sent message (yoyodyne-5qju6) each fit alone, but together would put this document 35 bytes over its limit, as follows from report-2abcb57a0bb37eb87ef1689561e8db5e. Three sentences go, each already said elsewhere in the document: rule 17 says what happens to an empty section and that one with a filter keeps its place, and the opening says a change to a page file is handed the dashboard part too. No rule changes. The lists of state words, left edges and parts move to a document of their own once the changes now editing them have landed.'
+    at: 2026-12-29T17:53:54.80882Z
+    reason: 'The second half of the split asked for by the architect''s item on the nearly full style document (yoyodyne-5496l). The lists of state words, left edges of cards and parts are on main in dashboard-state-words-and-parts, compared with the lists here at 4c50af325: every row is there. This document now points to them under the same three headings, because the page''s code and the design for messages sent from a document page name one of those headings. The opening, the note on rules not built yet and the known traps follow the move; the trap about the Thread box is in the new document. The rules, colours, type sizes, gaps, widths and wording table are unchanged.'
 approved:
     policy: approvals.designs
-    revision: 5
+    revision: 6
     by: harness
-    at: 2026-12-29T10:59:28.399164Z
-    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 49, for document-49.1 under the automatic approval policy
+    at: 2026-12-29T17:53:54.80882Z
+    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 137, for document-137.1 under the automatic approval policy
 ---
 # Dashboard styles
 
@@ -105,11 +105,11 @@ Part of: overview > dashboard
 
 ## What the part does
 
-Every page the dashboard serves is built from the parts, colours and sizes listed here. A new or changed page element uses the part that does its job. Where none does, the change adds one to the table below and says why none would do.
+Every page the dashboard serves is built from the colours and sizes listed here, and from the state words, card edges and parts listed in [Dashboard state words, card edges and parts](dashboard-state-words-and-parts.md). A new or changed page element uses the part that does its job. Where none does, the change adds one to the list there and says why none would do.
 
-The operator asked for this document on December 28, 2026. Its tables began as those he saw then, checked at main 63920daee2d2. The reasons for the rules are in [the dashboard design](../designs/dashboard-design.md#rules-for-the-page) and [the document page's design](../designs/document-tree-as-the-specification.md#7-the-document-page).
+The operator asked for this document on December 28, 2026. Its tables began as those he saw then, checked at main 63920daee2d2. On December 29, 2026 three of its lists moved to the document under it, with no entry dropped, because page changes add to them and this document was nearly at its size limit. The reasons for the rules are in [the dashboard design](../designs/dashboard-design.md#rules-for-the-page) and [the document page's design](../designs/document-tree-as-the-specification.md#7-the-document-page).
 
-A run or review of a page file is handed this and [the dashboard part](dashboard.md) above it.
+A run or review of a page file is handed this, [the lists under it](dashboard-state-words-and-parts.md) and [the dashboard part](dashboard.md) above it.
 
 ### Colours
 
@@ -159,27 +159,11 @@ Code inside a sentence takes that sentence's size. The largest is 30 because a b
 
 ### State words
 
-A state word is one box: the page's ordinary typeface at `--size-13`, semibold, in ordinary letters, with a solid 1 pixel edge and 4 pixel corners. Edge and word are in the state's colour, on its paper colour. A long one wraps inside one whole box. The style names are `state-word` and one for the colour: `tone-working` is blue, `tone-waiting` amber, `tone-wrong` red, `tone-landed` green and `tone-plain` grey. `pageWords.stateWord` makes one.
-
-| Colour | What it means | States that get it |
-|---|---|---|
-| Blue | being worked on, and moving | every stage of a run in hand; a turn in flight; an item being worked on; an approved change on its way to landing; a program manager or an epic that is working; a message being answered; Answer on its way |
-| Amber | waiting or slowed, with nothing wrong | a run nothing is working on now, or held for a limit; waiting on a decision by anyone but the operator; slowed; a program manager blocked by others only; an epic blocked outside the factory; a document that needs review, is kept waiting, is held until epic mode ends, or is kept by the operator's answer; a report not yet handled; partly met; could not tell; a possible conflict; an edit with no outcome yet; open work based on an older revision of its passage or serving a removed one; a message on its way |
-| Red | wrong or stopped, or waiting on the operator | not working; stalled; stopped; a run with no process behind it; a run that is blocked rather than asleep; a wait GitHub has decided that nothing has taken up; a program manager behind on its passes; an epic out of budget; a document that needs update; a critical report not yet handled; not met; failed; a description found out of date; anything that could not be read; anything that waits on the operator; a message not sent, not known if sent or not answered |
-| Green | landed, done or current | finished; merged; delivered; a current document; verified; passed; satisfied, with evidence; an answered message |
-| Grey | says nothing good or bad | not started, ready or held back; deferred; closed with no merge recorded; cancelled; cleanup after finished work; a document that covers no code; proposed, partly built and built; not checked; checked as a description only; the other outcomes of an edit; the word Agreed beside a passage |
-
-Where two rows fit, what waits on the operator is red; otherwise the state's own words decide. The change that adds a state adds it here.
+The shape of a state word, its five colours and every state that gets each are in [the list of state words](dashboard-state-words-and-parts.md#state-words). The change that adds a state adds it there.
 
 ### Left edges of cards
 
-| Edge | Means |
-|---|---|
-| Double | waits on the operator, and nothing else |
-| Dotted | waits on anything other than the operator, even if on the operator too |
-| Solid | everything else |
-
-The edge takes the colour of the card's first state word, and is neutral on a card with none. On the Design Documents page the first word, how much of a document is built, says nothing good or bad, so the edge follows the next word. Every card in "Waiting on you" is red and double, a role's decision that needs the operator's hand included. The style names are `edge-yours` (double) and `edge-waits` (dotted). The thin neutral lines beside a quotation, an agreed passage, a message, a grouped line and a branch of the tree state nothing.
+What a double, a dotted and a solid edge mean, and which colour an edge takes, are in [the list of left edges](dashboard-state-words-and-parts.md#left-edges-of-cards).
 
 ### Type, corners and widths
 
@@ -189,38 +173,7 @@ The edge takes the colour of the card's first state word, and is neutral on a ca
 
 ### The parts
 
-| Part and its use | Style names |
-|---|---|
-| Page header: which factory, how fresh, the other pages | `brand`, `observed`, `freshness-stale`, `header-links`, `page-link` |
-| Main button: the one act a panel is for | `button` |
-| Quiet button: every other choice, and ways out | `decide-quiet`, `switch-token-button` |
-| Pick one of two views; the chosen one is tinted, bold and underlined | `document-view-switch` |
-| Icon button: hides a sidebar; its name shows on hover | `tree-switch` |
-| Text that opens something: a title, or a count | `item-open`, `grouping-open` |
-| Field: its label above, in bold | `reader-search`, `backlog-controls`, `check` |
-| Box a person writes more than a line in | the plain `textarea` |
-| Reason box, under a decision | `decide-form`, `decide-actions` |
-| Panel: title, grey line, content | `panel`, `panel-head`, `panel-note` |
-| A panel's four states | `section-loading`, `section-error`, `section-empty`, `section-ready` |
-| Line at the foot naming the front page's empty sections; present notes sit in a panel | `empty-sections` |
-| Reading mark; error and what to do | `reading-line`, `pulse`; `problem`, `remedy` |
-| Notice, above what it affects | `summary-stopped`, `banner`, `stale`, `degraded` |
-| Outcome of an act, under its buttons | `decide-outcome`, `decide-refused` |
-| Floating notice: the text changed while being read | `reading-notice` |
-| State word | `state-word` and its `tone-` name |
-| Card, in one column; only epics sit side by side | `cards`, `card`, `held`, `epic-card`, `document-entry` |
-| Work item row, in columns no present part has | `work-items-table`, `work-item-bars` |
-| Filter menu: boxes to tick, with counts no present part has | `work-items-menu` |
-| Small label, then plain words | `figure-row`, `card-field` |
-| Folding list, open unless it is history | `fold`, `list-head`, `show-all` |
-| Detail behind a line: run numbers, stop causes | `detail-toggle`, `detail-lines` |
-| Window over the page; Escape, Close or a click outside shuts it | `popup`, `popup-card`, `popup-head`, `grouping-items` |
-| Document tree | `reader-tree-list`, `tree-entry`, `tree-caret` |
-| Edge you drag, or move by arrow keys | `sidebar-width` |
-| Lines about a document | `reading-about` |
-| Passage, its marks and its menu | `passage`, `passage-mark`, `passage-actions`, `passage-menu` |
-| Side panel entry: when, what, then detail | `record-area`, `view-entries`, `view-entry` |
-| Conversation: yours right and tinted, theirs left | `thread-area`, `thread-messages`, `thread-step`, `thread-spinner` |
+Every part a page uses, what it is for and its style names are in [the list of parts](dashboard-state-words-and-parts.md#the-parts). The change that adds a part adds it there.
 
 ### Wording
 
@@ -258,6 +211,7 @@ Say who acts next and what happens then. Never show a stored value as it is stor
 
 ## What it connects to
 
+- [Dashboard state words, card edges and parts](dashboard-state-words-and-parts.md), under this one, lists the words that show a state with the colour of each, what the left edge of a card means, and every part a page uses with its style names.
 - [The dashboard part](dashboard.md) says what the server does, and holds the rules on access, tokens and acts.
 - [The dashboard design](../designs/dashboard-design.md) sets the front page's sections, their order and the reasons for its rules. [Every work item and its state](../designs/every-work-item-and-its-state.md) sets the order once the view of work items is on the front page. Rule 17 changes neither order.
 - [The document tree as the specification](../designs/document-tree-as-the-specification.md) sets what the document page shows.
@@ -268,13 +222,13 @@ In `internal/dashboard/assets`, `dashboard.css` holds the styles every dashboard
 
 ### Rules not built yet
 
-The change that builds a rule takes its line off this list and corrects the tables above.
+The change that builds a rule takes its line off this list, and corrects the tables above and [the lists of state words, edges and parts](dashboard-state-words-and-parts.md).
 
 | Rules | Built by |
 |---|---|
 | 10, 11 and 12 | the dashboard's buttons (yoyodyne-8a8zs.7) |
 
-The document page item (yoyodyne-8a8zs.9) builds the document tree's short counts and the one line that opens to the lines about a document, and lists them among the parts.
+The document page item (yoyodyne-8a8zs.9) builds the document tree's short counts and the one line that opens to the lines about a document, and adds them to [the list of parts](dashboard-state-words-and-parts.md#the-parts).
 
 ## How to test it
 
@@ -294,4 +248,3 @@ The reviewer judges rules 1, 2, 5 and 7, helped by the page copies saved with it
 - The space beside each sidebar on the document page is also the strip it is dragged by: both are `--gap-24` and change together.
 - The width of an epic card is worked out from the gap between cards: both name `--gap-16` and change together.
 - The backlog chart's two colours for more and fewer are chart colours too, so the test allows them.
-- The box that says Thread beside a passage is not a state. It opens something, and its double box tells it from Agreed without colour.
