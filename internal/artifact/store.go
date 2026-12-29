@@ -281,6 +281,8 @@ type Draft struct {
 	Outcomes []PassageOutcome
 	// Impact is the role's account of what it affects, where it gives one.
 	Impact *Impact
+	// Evidence is the evidence it names for its agreed passages (evidence.go).
+	Evidence []EvidenceChange
 	// MadeAt is when the role wrote it, where that is known (Write.MadeAt).
 	MadeAt time.Time
 }
@@ -331,6 +333,9 @@ type Amendment struct {
 	Settle   []SettledEdit
 	// Impact is the role's account of what the revision affects (impact.go).
 	Impact *Impact
+	// Evidence is the entries added to the header's evidence and taken out of
+	// it; left empty, the revision keeps them (evidence.go).
+	Evidence []EvidenceChange
 	// MadeAt is when the role wrote it, where that is known (Write.MadeAt).
 	MadeAt time.Time
 }
@@ -403,6 +408,9 @@ func (s Store) prepareCreate(role domain.AgentRole, draft Draft, now time.Time) 
 		return Artifact{}, "", err
 	}
 	if err := created.recordEdits(Artifact{}, "", body, draft.Outcomes, draft.Impact, draft.MadeAt); err != nil {
+		return Artifact{}, "", fmt.Errorf("artifact %q: %w", created.ID, err)
+	}
+	if err := created.changeEvidence(Artifact{}, draft.Evidence, nil); err != nil {
 		return Artifact{}, "", fmt.Errorf("artifact %q: %w", created.ID, err)
 	}
 	if err := created.Validate(); err != nil {
@@ -510,7 +518,7 @@ func (s Store) prepareAmend(role domain.AgentRole, id string, amendment Amendmen
 	// A revision that only places the document is recorded as the placement it
 	// is, whatever the write called it (placement.go).
 	action := ActionAmended
-	if len(amendment.Outcomes) == 0 && amendment.Impact == nil && isPlacement(existing, before, amended, body) {
+	if len(amendment.Outcomes) == 0 && amendment.Impact == nil && len(amendment.Evidence) == 0 && isPlacement(existing, before, amended, body) {
 		action = ActionPlaced
 	}
 	amended.Revisions = append(append([]Revision(nil), existing.Revisions...), Revision{
@@ -553,6 +561,9 @@ func (s Store) prepareAmend(role domain.AgentRole, id string, amendment Amendmen
 			return Artifact{}, "", fmt.Errorf("artifact %q: %w", id, err)
 		}
 	}
+	if err := amended.changeEvidence(existing, amendment.Evidence, amendment.Settle); err != nil {
+		return Artifact{}, "", fmt.Errorf("artifact %q: %w", id, err)
+	}
 	if err := amended.Validate(); err != nil {
 		return Artifact{}, "", err
 	}
@@ -565,7 +576,7 @@ func (s Store) prepareAmend(role domain.AgentRole, id string, amendment Amendmen
 // changesNothing reports an amendment that names no change at all, which is a
 // recorded revision with nothing to record.
 func (a Amendment) changesNothing() bool {
-	return a.Title == nil && a.Supports == nil && a.Covers == nil && a.Built == nil && a.Parent == nil && a.Body == nil
+	return a.Title == nil && a.Supports == nil && a.Covers == nil && a.Built == nil && a.Parent == nil && a.Body == nil && len(a.Evidence) == 0
 }
 
 // Supersede records that a later artifact replaced this one, leaving the file

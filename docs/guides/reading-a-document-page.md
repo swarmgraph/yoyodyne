@@ -512,8 +512,10 @@ before and after. It is read from the document's history in Git, at
 `/api/documents/<id>/outcomes?passage=<identity or address>` with the token,
 each time you open it. Each edit has one outcome in words:
 
-- **Satisfied, with evidence**: the product already did it. The evidence is
-  shown as the role wrote it, and nothing has checked it.
+- **Satisfied, with evidence**: the product already did it. It names the
+  evidence of the passage that shows it, by name, and **How it is checked** says
+  whether anything has checked it. An older one gives its evidence in the role's
+  own words, which nothing has checked.
 - **Covered by existing work** or **New work**: the work item, which opens under
   the entry.
 - **Superseded**: the passage or revision that replaced it.
@@ -625,9 +627,9 @@ and kept nowhere:
 - **Not checked**: no evidence is named for it, or none has passed or failed.
 
 Evidence is named in the document's header, under
-[`evidence`](configuration/artifacts.md#artifact-identity-and-metadata). No role can write that field
-yet, so for now every passage is not checked, and the panel says that no evidence
-is named for it.
+[`evidence`](configuration/artifacts.md#artifact-identity-and-metadata), by the role that owns the
+document, in a write of the document ([naming the evidence for an agreed
+passage](documents/writing-a-document.md#naming-the-evidence-for-an-agreed-passage)).
 
 Each piece of evidence is a check of the main branch, a judgment, or something
 outside the repository. A check takes its result from its latest run on main, on
@@ -637,8 +639,25 @@ it. A piece not checked gives its reason: no result yet, a result older than the
 wording, a check that could not run or was skipped, a source that could not be
 read, or a read that was refused. A result counts only from the commit that
 published the passage's present wording; for an older one the panel names the
-revision that changed the passage since. Judgments and readings from outside
-cannot be recorded yet, so those pieces say there is no result yet.
+revision that changed the passage since.
+
+**A judgment** is yours or the independent reviewer's. Under it are **It holds**
+and **It does not hold**: choose one, say in your own words what you found, and
+press **Record the judgment**. It needs a token of your own with the
+[`own-intent` grant](deciding-from-the-dashboard-page.md#which-grant-each-decision-needs),
+and is refused where the passage has changed since the panel showed it. Words
+not yet recorded are there when you open the panel again, until a reload. At the
+command line, `yoyo document judge <document> "<the evidence's name>" --holds
+--words "..."`, or `--does-not-hold`, records the same thing. The reviewer's approval of a landed change whose work item
+serves the passage as it now reads also counts, and the panel names the work item
+and the run.
+
+**Something outside the repository** takes what the role it names observed:
+whether it held, the role's words, and the read the harness made for the role
+that it rests on.
+
+Of several results for one piece, the newest counts. A result given before the
+evidence was changed to name something else does not.
 
 Shown under the evidence, and never counted toward the state:
 
@@ -661,7 +680,9 @@ goals, non-goals and rules) neither is marked, and the entry says so and that th
 Lead Product Manager, who owns both, moves it next. Such an entry is left out
 once either document has been revised since and no longer holds the words quoted
 from it. **Open the passage** selects this document's passage, and a
-link leads to the other. An architectural invariant has no page here, so in place
+link leads to the other. The entry says that no test, check or review is named
+only for a passage that has none. For one that has, it says so and leads to [how
+that passage is checked](#whether-a-passage-has-been-checked). An architectural invariant has no page here, so in place
 of the link the entry says that it is one and where it is filed. Where a text no longer holds the words
 quoted, the entry says that whether the two still disagree is not known.
 
@@ -672,9 +693,11 @@ revision that removed it, where the document's latest 100 commits show it, and
 the entry stays until that role records that the work no longer serves the
 passage, or the item closes.
 
-One kind of conflict is shown as **not checked**, with the reason, because
-nothing records it yet: agreed passages the product breaks. The last heading says
-that none of the document's passages has been checked, and why.
+The last headings count the agreed passages that have evidence named, each with
+a button to how it is checked, and those that have none. Agreed passages the
+product breaks are not gathered here yet: what came of a passage's evidence is in
+its own panel. Where the document's header cannot be read, the view says that
+none of this is known.
 
 ## What waits on you
 

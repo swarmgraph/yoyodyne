@@ -11,6 +11,7 @@ package dashboard
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -45,6 +46,19 @@ type recordingActor struct {
 	// sentTo is the role each ask about a passage named, empty for the Lead
 	// Product Manager.
 	sentTo []domain.AgentRole
+	judged []readmodel.PassageJudgment
+}
+
+// JudgePassage refuses a judgment of an entry called "gone", as one the
+// document does not name.
+func (a *recordingActor) JudgePassage(_ context.Context, judgment readmodel.PassageJudgment) (string, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if judgment.Entry == "gone" {
+		return "", errors.New("the document names no such evidence")
+	}
+	a.judged = append(a.judged, judgment)
+	return "recorded your judgment of " + judgment.Entry, nil
 }
 
 func (a *recordingActor) Find(_ context.Context, kind readmodel.DecisionKind, agent, conversation, id string) (readmodel.OperatorDecision, error) {
@@ -86,7 +100,7 @@ func (a *recordingActor) nothingDone(t *testing.T) {
 	t.Helper()
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if len(a.decided)+len(a.asked) != 0 {
+	if len(a.decided)+len(a.asked)+len(a.judged) != 0 {
 		t.Fatalf("an act was carried out: decided %v, asked %v", a.decided, a.asked)
 	}
 }
@@ -295,7 +309,7 @@ func TestAPersonWithoutTheGrantIsRefusedWithIt(t *testing.T) {
 	}
 }
 
-// Anything but the three acts is refused with the reason, and nothing about
+// Anything but the four acts is refused with the reason, and nothing about
 // the request is reflected back.
 func TestEveryOtherActIsRefusedWithTheReason(t *testing.T) {
 	t.Parallel()

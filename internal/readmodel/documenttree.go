@@ -288,6 +288,12 @@ type DocumentPage struct {
 	Outcomes  []artifact.PassageOutcome `json:"outcomes,omitempty"`
 	OpenEdits []OpenPassageEdit         `json:"open_edits,omitempty"`
 	Settled   []artifact.SettledEdit    `json:"settled,omitempty"`
+	// Evidenced is the identity of each agreed passage the header names
+	// evidence for, so the page says none is named only of the others.
+	Evidenced []string `json:"evidenced,omitempty"`
+	// HeaderUnread says the header could not be read, so whether evidence is
+	// named for a passage is not known.
+	HeaderUnread bool `json:"header_unread,omitempty"`
 	// Conflicts are the recorded contradictions this document is on either side
 	// of, each with both passages and what is not known (documentconflicts.go).
 	Conflicts []DocumentConflict `json:"conflicts"`
@@ -390,6 +396,13 @@ func ReadDocumentPage(ctx context.Context, reading DesignDocuments, id string, r
 		page.Revision = recorded.RevisionNumber()
 		changed, _ := recorded.ChangedRevision()
 		page.Outcomes, page.OpenEdits, page.Settled = changed.Outcomes, openPassageEdits(recorded.OpenEdits), recorded.Settled
+		for _, passage := range page.Passages {
+			if passage.Agreed && len(recorded.EvidenceFor(passage.ID)) > 0 {
+				page.Evidenced = append(page.Evidenced, passage.ID)
+			}
+		}
+	} else {
+		page.HeaderUnread = true
 	}
 	page.Conflicts = documentConflicts(ctx, reading, line, artifact.ReadPassages(artifact.Kind(line.Kind), page.Text), read)
 	return page, nil

@@ -382,6 +382,12 @@ type Options struct {
 	// which its account of what it affects answers for (documentimpact.go). It
 	// is optional, and a conversation without one asks about none.
 	OverlappedWork OverlappedWork
+	// Evidence is what the evidence a document write names is checked against
+	// (documentevidence.go), and EvidenceResults where a role's "observed" is
+	// kept (observed.go). Both are optional, and a conversation without one
+	// refuses what needs it.
+	Evidence        EvidenceFacts
+	EvidenceResults EvidenceResults
 	// EpicAnswers says which questions about scope the harness filed have since
 	// been answered by a judgment made once more (epicprogress), so the pile marks
 	// them. It is optional, and a conversation without one marks none.
@@ -933,6 +939,9 @@ type Session struct {
 	state                 runstate.Conversation
 	resumed               bool
 	toolUses              map[capability.Capability]*toolUse
+	// recordedReads are the reads recorded and not yet named to the role
+	// (observed.go).
+	recordedReads []string
 	// mcpMessage is this message's MCP caller, which counts its rounds and
 	// calls across the message; mcpRounds counts the rounds recorded under
 	// each MCP grant; mcpSection is the instructions' MCP section, built once a
@@ -2681,7 +2690,7 @@ func (s *Session) gatherRoundEvidence(ctx context.Context, m *messageRounds, r *
 				r.undelivered += "# Repository content\n\nNothing was read: " + problem + "\n\n"
 			}
 		} else {
-			r.undelivered += repositoryread.Render(results, s.repositoryFraming())
+			r.undelivered += repositoryread.Render(results, s.repositoryFraming()) + s.readsRecorded()
 		}
 	}
 	// One question for the reading helper, answered by a session of the
@@ -2768,7 +2777,7 @@ func (s *Session) performRoundRunTools(ctx context.Context, m *messageRounds, r 
 				r.undelivered += "# Factory health\n\nNothing was read: " + round.Problem + "\n\n"
 			}
 		} else {
-			r.undelivered += health.Render(round.Results)
+			r.undelivered += health.Render(round.Results) + s.readsRecorded()
 		}
 	}
 	// A recovery decision carried out on a run, on the development manager's
@@ -2800,7 +2809,7 @@ func (s *Session) performRoundRunTools(ctx context.Context, m *messageRounds, r 
 	if r.parsed.ForgeSettings != nil {
 		round, rendered := s.performForgeSettingsRead(ctx, *r.parsed.ForgeSettings, &m.forgeSettingsRounds)
 		reply.ForgeSettings = append(reply.ForgeSettings, round)
-		r.undelivered += rendered
+		r.undelivered += rendered + s.readsRecorded()
 	}
 }
 
@@ -6951,7 +6960,8 @@ Keeping the queue coherent is yours to do, not to ask for. To act on the work tr
   {"action":"operator_raised","id":"beads-id","decision":"record|end","turn":12,"words":"the operator's own words, quoted exactly","reason":"why these words raise the item or end that"},
   {"action":"send-back","id":"beads-id","reason":"why the role that carried it should take it again, which that role is told"},
   {"action":"intake.test","message":"the intake message's number","question":"one question about the message, answered yes or no","reason":"what the answer would settle"},
-  {"action":"intake.answer","message":"the intake message's number","decision":"ignore|start","rule":"the rule to start, for start","reason":"why"}
+  {"action":"intake.answer","message":"the intake message's number","decision":"ignore|start","rule":"the rule to start, for start","reason":"why"},
+  {"action":"observed","document":"document-id","entry":"the entry's name","decision":"held|failed","read":"t812.44","reason":"what it showed"}
 ]}
 ` + "```" + `
 
@@ -7028,6 +7038,8 @@ To propose, end your reply with exactly one block, after the prose:
 ` + repositoryread.Contract + `
 
 ` + repositoryread.ProductManagerClause + `
+
+` + observedClause + `
 
 ` + research.Contract + `
 

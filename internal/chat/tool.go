@@ -105,6 +105,9 @@ func auditTool[T any](ctx context.Context, s *Session, id capability.Capability,
 	if err := s.emit(event, audit); err != nil {
 		return zero, fmt.Errorf("tool outcome audit failed; nothing was handed back: %w", err)
 	}
+	if performed == nil {
+		s.noteRead(audit)
+	}
 	return result, performed
 }
 

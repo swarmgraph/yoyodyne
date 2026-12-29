@@ -199,9 +199,8 @@ type Write struct {
 	// the revision beside its outcomes.
 	Impact *Impact `json:"impact,omitempty"`
 	// Evidence is the entries the write adds to the header's evidence or takes
-	// out of it (evidence.go), which a role's document block cannot carry yet,
-	// so a block that names it is refused.
-	Evidence []EvidenceChange `json:"-"`
+	// out of it (evidence.go). Left out, a revision keeps the header's as it is.
+	Evidence []EvidenceChange `json:"evidence,omitempty"`
 }
 
 // SendingHold is what an owning role puts on sending one finished document:
@@ -332,6 +331,7 @@ func (w Write) Validate() error {
 	problems = append(problems, passageClaimProblems(w.Passages)...)
 	problems = append(problems, writtenOutcomeProblems(w.Outcomes, w.Settle)...)
 	problems = append(problems, w.Impact.WrittenProblems(w.Intent)...)
+	problems = append(problems, writtenEvidenceProblems(w.Evidence)...)
 	if w.Hold != nil {
 		if err := workItemReference("hold.until_closed", w.Hold.UntilClosed); err != nil {
 			problems = append(problems, err)
@@ -449,6 +449,7 @@ func (w Write) perActionProblems() []error {
 			{"outcomes", len(w.Outcomes) > 0},
 			{"settle", w.Action == WriteRetire && len(w.Settle) > 0},
 			{"impact", w.Impact != nil},
+			{"evidence", len(w.Evidence) > 0},
 		} {
 			if field.set {
 				carried = append(carried, field.name)
@@ -766,6 +767,7 @@ func (w Write) Draft() Draft {
 		Passages:  w.Passages,
 		Outcomes:  w.Outcomes,
 		Impact:    w.Impact,
+		Evidence:  w.Evidence,
 		MadeAt:    w.MadeAt,
 	}
 }
@@ -775,7 +777,7 @@ func (w Write) Draft() Draft {
 // mentions neither keeps both rather than replacing them with nothing.
 func (w Write) Amendment() Amendment {
 	body := strings.TrimSpace(w.Body)
-	amendment := Amendment{Body: &body, Section: strings.TrimSpace(w.Section), Reason: strings.TrimSpace(w.Reason), Intent: w.Intent, Passages: w.Passages, Outcomes: w.Outcomes, Settle: w.Settle, Impact: w.Impact, MadeAt: w.MadeAt}
+	amendment := Amendment{Body: &body, Section: strings.TrimSpace(w.Section), Reason: strings.TrimSpace(w.Reason), Intent: w.Intent, Passages: w.Passages, Outcomes: w.Outcomes, Settle: w.Settle, Impact: w.Impact, Evidence: w.Evidence, MadeAt: w.MadeAt}
 	if title := strings.TrimSpace(w.Title); title != "" {
 		amendment.Title = &title
 	}
@@ -834,8 +836,8 @@ func (s Store) CheckWrite(role domain.AgentRole, write Write) error {
 		if write.Action == WriteRetire {
 			return fmt.Errorf("invariant %q is retired in the invariants folder's own form, which this block does not write", strings.TrimSpace(write.ID))
 		}
-		if len(write.Outcomes) > 0 || len(write.Settle) > 0 || write.Impact != nil {
-			return fmt.Errorf("outcomes, settle and impact are refused on invariant %q, whose passages carry no identities", strings.TrimSpace(write.ID))
+		if len(write.Outcomes) > 0 || len(write.Settle) > 0 || write.Impact != nil || len(write.Evidence) > 0 {
+			return fmt.Errorf("outcomes, settle, impact and evidence are refused on invariant %q, whose passages carry no identities", strings.TrimSpace(write.ID))
 		}
 		_, err := s.prepareInvariant(role, write, time.Now())
 		return err
@@ -1216,7 +1218,9 @@ A revision replaces what an existing document says: ` + "`" + `{"action":"revise
 
 The harness gives each agreed passage, a paragraph or list entry under a heading such as Goals, Rules that must hold or Decision, an identity in the header that it keeps when the passage is reworded, so a link to it still opens it; never write the header's "passages" field yourself. When you revise the text, a passage under the same heading that shares at least half its words with one passage before, and with no other, keeps that passage's identity. Where the harness cannot tell, because passages were both added and taken away under a heading, or one was rewritten past half its words, the document is refused back to you in the same message naming each passage left, earlier and new, by its heading and first words; write it again with "passages", a list naming each new passage by its address, the heading's anchor and its place under it as the refusal gives it: ` + "`" + `{"at":"goals/3","continues":"p12.3"}` + "`" + ` where it continues an earlier passage, named by the identity the refusal gives, or ` + "`" + `{"at":"goals/4","new":true}` + "`" + ` where it is new. An earlier passage nothing continues is removed. A passage no agreed heading covers is marked agreed with ` + "`" + `{"at":"some-heading/2","agreed":true}` + "`" + `, and is then matched through later revisions like any other. A claim naming no passage, an identity the header does not hold, or that contradicts a certain match is refused, naming it.
 
-A revision says what became of each agreed passage it changes, adds or removes, in "outcomes", with exactly one entry for each: ` + "`" + `{"passage":"p12.3","outcome":"existing-work","names":"work-item-id"}` + "`" + `. "passage" is the passage's identity, or its address where the revision adds it. "outcome" is one of seven words, and "names", at most ` + fmt.Sprintf("%d", MaxReasonBytes) + ` bytes, is what each one needs: "already-true", the evidence in words; "existing-work", the work item that already covers it; "new-work", a work item created after the edit was made; "replaced", the passage or the revision number of this document that replaces it; "declined", the reason; "wording-only", nothing, where the meaning did not change; and "open", the role that moves it next, where nothing has become of it yet. Work for an edit is usually admitted once the edit is written, so write "open" and settle it later with "new-work"; an item that exists when you write the revision is "existing-work". A creation needs no entries. A document is refused back to you naming each changed passage with no entry, each entry for a passage it did not change, and each name that leads nowhere. An edit left open is listed at the top of your turns until you settle it, or until a later revision changes that passage in more than wording, which settles it as replaced. A document holds at most ` + fmt.Sprintf("%d", MaxOpenEdits) + ` open edits; a revision that would leave more is refused until some are settled.
+A revision says what became of each agreed passage it changes, adds or removes, in "outcomes", with exactly one entry for each: ` + "`" + `{"passage":"p12.3","outcome":"existing-work","names":"work-item-id"}` + "`" + `. "passage" is the passage's identity, or its address where the revision adds it. "outcome" is one of seven words, and "names", at most ` + fmt.Sprintf("%d", MaxReasonBytes) + ` bytes, is what each one needs: "already-true", the names of one or more of that passage's "evidence" entries, separated by commas; "existing-work", the work item that already covers it; "new-work", a work item created after the edit was made; "replaced", the passage or the revision number of this document that replaces it; "declined", the reason; "wording-only", nothing, where the meaning did not change; and "open", the role that moves it next, where nothing has become of it yet. Work for an edit is usually admitted once the edit is written, so write "open" and settle it later with "new-work"; an item that exists when you write the revision is "existing-work". A creation needs no entries. A document is refused back to you naming each changed passage with no entry, each entry for a passage it did not change, and each name that leads nowhere. An edit left open is listed at the top of your turns until you settle it, or until a later revision changes that passage in more than wording, which settles it as replaced. A document holds at most ` + fmt.Sprintf("%d", MaxOpenEdits) + ` open edits; a revision that would leave more is refused until some are settled.
+
+What would show an agreed passage true is named in "evidence", on a creation or a revision: ` + "`" + `{"name":"lending check","passage":"p12.3","kind":"check","names":"make race","test":"TestLending"}` + "`" + ` adds an entry and ` + "`" + `{"name":"lending check","remove":true}` + "`" + ` takes one away; do both to change one. Entries you leave out are kept. "name" is used once in the document and has no comma. "passage" is as in "outcomes". "kind" is "check", naming a check the project declares for its main branch, exactly as written, with an optional "test" found in a file there; "judgment", naming what a person or the reviewer is to look at; or "outside", naming a system outside the repository, with "reader", the role that records what it found. Each text is at most ` + fmt.Sprintf("%d", MaxReasonBytes) + ` bytes, a passage has at most ` + fmt.Sprintf("%d", MaxPassageEvidence) + ` entries and a document ` + fmt.Sprintf("%d", MaxEvidence) + `. Remove the entries of a passage you remove; one an "already-true" outcome still names stays. A settle carries no evidence.
 
 ` + impactContract() + `
 

@@ -96,6 +96,7 @@ func Default() (action.Registry[Call], error) {
 	search := declaration(capability.RepositorySearch, "yoyodyne-repository", action.ToolRead, "Search the files at a recorded commit.", `Each request gives the action search, a pattern, optionally regexp, optionally a path to search under, and optionally why.`, "the files Git tracks as a recorded commit holds them, optionally under one path; never files someone is editing", "(*Session).performRepositoryReads", action.ToolBounds{RequestsPerReply: repositoryread.MaxRequestsPerReply, RoundsPerMessage: 2, BytesPerRequest: repositoryread.MaxSearchBytes, BytesPerReply: repositoryread.MaxBytesPerReply})
 	search.Capabilities = append(search.Capabilities, capability.RepositoryRead, capability.RepositoryList)
 	actions = append(actions, search)
+	actions = append(actions, declaration(capability.OutsideObserve, "yoyodyne-tracker", action.ToolAct, "Record what you observed of a system outside the repository.", `Each request is a tracker action observed.`, "one result for an entry that names your role as its reader; no document and no work item", "(*Session).recordObserved", write))
 	// The reading helper (internal/repositoryask): one question answered by a
 	// session the harness runs on the lightest model. The answer limit shown is
 	// the most any project may set; the project's own limit is at or below it.
@@ -206,19 +207,36 @@ func ContractHeld(holds []capability.Capability) string { return contract(Grante
 // role's granted tools the run carries out.
 func RunContract(role domain.AgentRole) string { return contract(RunGranted(role)) }
 
+// mostTools carries what most tools say about the checks the harness still makes
+// and about what a request returns. The generated section says it once, before
+// its entries, and an entry carries only words of its own: a role's instructions
+// reach Claude Code as one argument, and Linux refuses one of 128 KiB or longer.
+func mostTools() action.Tool {
+	return *declaration("", "", "", "", "", "", "", action.ToolBounds{}).Tool
+}
+
 func contract(granted []action.Action[Call]) string {
 	var out strings.Builder
+	shared := mostTools()
 	// The section opens by saying none of its entries is a tool to call,
 	// because roles read the grant names it lists as tools and called them
 	// (docs/designs/block-sent-as-a-tool-call.md).
 	out.WriteString("# Blocks this role may write\n\nNone of these is a tool to call: each is a block you write as text at the end of your reply, in a fenced code block whose language tag is the block's name, and the grant named in its heading is only what the harness checks your role holds. When your reply carries the block, the harness does what it asks for you. These are the only ones you have: nothing in a persona or in a description of your role's work adds one. Everything else your instructions say about what you may do still applies, and the harness still refuses a request they do not allow. The harness keeps a record of every request and the limits it ran under, but not of what the request returned.\n\n")
+	out.WriteString("These two paragraphs hold for every block below, except where a block says otherwise.\n\nWhat the harness still checks: " + shared.Gates + "\n\n" + shared.Framing + "\n\n")
 	for _, registered := range granted {
 		// The MCP tools are described per agent, from its own list, by
 		// mcpcall.Instructions; a grant with nothing on the list is told nothing.
 		if registered.Tool.Block == mcpcall.Block {
 			continue
 		}
-		out.WriteString(registered.Tool.Contract(registered.Summary))
+		tool := registered.Tool
+		if tool.Gates == shared.Gates {
+			tool.Gates = ""
+		}
+		if tool.Framing == shared.Framing {
+			tool.Framing = ""
+		}
+		out.WriteString(tool.Contract(registered.Summary))
 		out.WriteByte('\n')
 	}
 	return out.String()

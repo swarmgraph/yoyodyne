@@ -201,6 +201,16 @@ func (g Git) TrackedFiles(ctx context.Context, commit string) ([]string, error) 
 	return files, nil
 }
 
+// Contains reports whether a text file the commit holds contains the words,
+// exactly as they are written.
+func (g Git) Contains(ctx context.Context, commit, words string) (bool, error) {
+	_, err := g.run(ctx, "grep", "--quiet", "-I", "--fixed-strings", "-e", words, commit)
+	if errors.Is(err, errNotFound) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
 // Exists reports whether the commit holds a file or folder at path. For a
 // covers pattern it reports whether the commit holds a file directly in the
 // pattern's folder that the pattern matches (artifact.CoverSpecificity).

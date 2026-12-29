@@ -2,9 +2,10 @@ package dashboard
 
 // The operator's own decisions, taken from the page.
 //
-// The dashboard reads, and it takes exactly three acts besides: approve and
-// decline one thing waiting on the operator's decision, and ask about one
-// before deciding it. What waits is the read model's list
+// The dashboard reads, and it takes exactly four acts besides: approve and
+// decline one thing waiting on the operator's decision, ask about one before
+// deciding it, and judge whether an agreed passage of a document holds, where
+// its evidence is a judgment. What waits is the read model's list
 // (readmodel.ReadOperatorDecisions), which is what the attention line names as
 // the operator's and a verb decides — never an owner the page works out for
 // itself — and each act is carried out by the Actor the process is handed, which does
@@ -103,6 +104,11 @@ type Actor interface {
 	// Nothing writes the document: she writes the revision where it is hers,
 	// or proposes it to its owner. It says where the message went.
 	AskAboutPassage(ctx context.Context, ask readmodel.PassageAsk) (string, error)
+	// JudgePassage records the person's judgment of what one judgment entry of
+	// a document's evidence names, as `yoyo document judge` does, and says what
+	// it recorded. It is refused where the passage's words have changed since
+	// the page showed them.
+	JudgePassage(ctx context.Context, judgment readmodel.PassageJudgment) (string, error)
 }
 
 type personToken struct {
@@ -272,6 +278,19 @@ type actRequest struct {
 	// one document, in place of a decision: such an ask names no kind, agent
 	// or id. It carries a question, or an edit, never both.
 	Passage *passageAct `json:"passage,omitempty"`
+	// Judgment is the person's judgment of one evidence entry, in place of a
+	// decision on something waiting: such an act names nothing else.
+	Judgment *judgmentAct `json:"judgment,omitempty"`
+}
+
+// judgmentAct is one judgment as the page sends it. Changed is the revision
+// whose wording of the passage the page showed.
+type judgmentAct struct {
+	Document string `json:"document"`
+	Entry    string `json:"entry"`
+	Changed  *int   `json:"changed"`
+	Holds    *bool  `json:"holds"`
+	Words    string `json:"words"`
 }
 
 // passageAct is the passage an ask is about, as the page read it, and the
@@ -371,6 +390,10 @@ func (s *Server) serveAct(writer http.ResponseWriter, request *http.Request, per
 		refuse(writer, request, http.StatusBadRequest, "the act could not be read: it is one JSON object naming kind, agent, id, and verdict and reason, or question")
 		return
 	}
+	if act.Judgment != nil {
+		s.serveJudgment(writer, request, *person, act)
+		return
+	}
 	if act.Passage != nil {
 		s.servePassageAsk(writer, request, *person, act)
 		return
@@ -421,6 +444,52 @@ func (s *Server) serveAct(writer http.ResponseWriter, request *http.Request, per
 		return
 	}
 	writeJSON(writer, request, http.StatusOK, actAnswer{Done: done, Decided: true, Person: person.Name, Decision: decision.Key()})
+}
+
+// serveJudgment records the person's judgment of what one evidence entry of a
+// document names. It is held to the grant to own intent, because the passage
+// judged is agreed intent and the judgment says whether the product keeps it.
+func (s *Server) serveJudgment(writer http.ResponseWriter, request *http.Request, person Person, act actRequest) {
+	if problem := act.judgmentProblem(request.URL.Path); problem != "" {
+		refuse(writer, request, http.StatusBadRequest, problem)
+		return
+	}
+	if !person.Holds(config.GrantOwnIntent) {
+		refuse(writer, request, http.StatusForbidden, fmt.Sprintf("%s does not hold %q, which judging a document's passage needs; nothing was recorded", person.Name, config.GrantOwnIntent))
+		return
+	}
+	judgment := act.Judgment
+	done, err := s.actor.JudgePassage(request.Context(), readmodel.PassageJudgment{
+		Document: judgment.Document, Entry: judgment.Entry, Changed: judgment.Changed, Holds: *judgment.Holds, Words: judgment.Words, Person: person.Name,
+	})
+	if err != nil {
+		refuse(writer, request, http.StatusConflict, "your judgment was not recorded: "+err.Error())
+		return
+	}
+	writeJSON(writer, request, http.StatusOK, actAnswer{Done: done, Decided: true, Person: person.Name, Decision: judgment.Document})
+}
+
+// judgmentProblem says what makes a judgment unusable before anything is
+// looked up.
+func (a actRequest) judgmentProblem(path string) string {
+	judgment := a.Judgment
+	switch {
+	case path != decidePath:
+		return "a passage is judged at " + decidePath
+	case a.Passage != nil || a.Kind != "" || a.Agent != "" || a.ID != "" || a.Conversation != "" || a.Digest != "" || a.Verdict != "" || a.Reason != "" || a.Question != "":
+		return "a judgment names the document's evidence and nothing else"
+	case !readmodel.ValidDocumentID(judgment.Document):
+		return "a judgment names the document by its id"
+	case strings.TrimSpace(judgment.Entry) == "":
+		return "a judgment names the evidence entry it is of"
+	case judgment.Changed == nil:
+		return "a judgment names the revision whose wording it is of"
+	case judgment.Holds == nil:
+		return "a judgment says whether the passage holds or does not"
+	case strings.TrimSpace(judgment.Words) == "":
+		return "a judgment says in your own words what you found"
+	}
+	return ""
 }
 
 // servePassageAsk sends a question about one passage, or an edit to it, to

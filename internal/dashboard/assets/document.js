@@ -68,8 +68,9 @@
 // target branch (/api/document-changes); when he last looked is kept in this
 // browser. Conflicts is the contradictions with other documents the document's
 // own reading carries, and the open work whose link to a passage here needs its
-// role's attention (/api/documents/<id>/delivery), and says in words which kinds
-// of conflict nothing checks yet.
+// role's attention (/api/documents/<id>/delivery). It says in words which agreed
+// passages have no evidence named for them, and leads to the verification panel
+// for the others.
 //
 // What a change to a passage would affect, under the editor and in the impact
 // panel, is worked out from records as it is asked
@@ -90,7 +91,8 @@
 // Whether an agreed passage has been checked, in the verification panel, is
 // read from the document's header, the record of the checks on main and the
 // record of document checks when the panel is opened
-// (/api/documents/<id>/verification).
+// (/api/documents/<id>/verification). The owner gives a judgment there, and
+// ?panel=verification in the address opens it for the passage named.
 //
 // Words written about a passage and not sent are kept in this browser, as a
 // draft edit is, until they are sent or cleared.
@@ -361,7 +363,9 @@
     if (!keepPlace && !toHeading()) {
       returnToLastRead();
     }
-    if (!keepPlace && readRecord(sideBar.choice) === "shown" && wholeDocument[stored("beside")]) {
+    if (!keepPlace && selected && new URLSearchParams(window.location.search).get("panel") === "verification") {
+      openPanel("verification", null, { passage: selected });
+    } else if (!keepPlace && readRecord(sideBar.choice) === "shown" && wholeDocument[stored("beside")]) {
       openPanel(stored("beside"), null, { passage: selected, quiet: true });
     }
     tellOfAnswers();
@@ -2824,15 +2828,65 @@
     side.scrollTop = 0;
   });
 
-  // The kinds of conflict nothing records yet, and why each is not checked.
-  var conflictsNotChecked = [
-    ["Agreed passages the product breaks", "No test, check or review is named against a passage yet, so a failing one cannot be traced to the passage it breaks."]
-  ];
+  // seeChecked is the button that selects a passage of this document, named by
+  // its identity, and opens its verification panel.
+  function seeChecked(at) {
+    var passage = passageAt(at);
+    if (!passage) {
+      return paragraph("view-line", "Choose the passage in the formatted view, and “How it is checked” from its menu, to see it.");
+    }
+    var button = actionButton("See how it is checked: " + passage.name, function () {
+      select(passage, true);
+      openPanel("verification");
+    });
+    button.className = "view-open";
+    return button;
+  }
+
+  // drawUnchecked says which agreed passages have no test, check or review
+  // named for them, and leads to the verification panel for each that has.
+  function drawUnchecked(into, heading) {
+    var agreed = (shown.passages || []).filter(function (passage) { return passage.agreed; }).length;
+    var evidenced = shown.evidenced || [];
+    function say(words) { into.appendChild(paragraph("view-line", words)); }
+    if (shown.header_unread) {
+      heading("Agreed passages the product breaks: not known");
+      say("The document's header could not be read, so whether a test, check or review is named against any passage is not known.");
+      return;
+    }
+    if (evidenced.length === 0) {
+      heading("Agreed passages the product breaks: not checked");
+      say("No test, check or review is named against a passage yet, so a failing one cannot be traced to the passage it breaks.");
+      heading("Passages not checked: all of them");
+      say("No test, check or review is named against any passage yet, so whether the product does what this document says is not known for any of its " +
+        plural((shown.passages || []).length, "passage") + ", " + agreed + " of them agreed.");
+      return;
+    }
+    heading("Agreed passages the product breaks: not listed here yet");
+    say("What came of the evidence named for a passage is in the panel saying how that passage is checked, below.");
+    heading("Agreed passages with evidence named: " + evidenced.length + " of " + agreed);
+    var box = document.createElement("div");
+    box.id = "conflicts-evidenced";
+    box.tabIndex = -1;
+    into.appendChild(box);
+    var list = document.createElement("ul");
+    list.className = "view-entries";
+    tenRows(box, list, evidenced.map(function (at) {
+      var item = document.createElement("li");
+      item.appendChild(seeChecked(at));
+      return item;
+    }), "passages");
+    if (agreed > evidenced.length) {
+      heading("Agreed passages with no evidence named: " + (agreed - evidenced.length) + " of " + agreed);
+      say("No test, check or review is named against " + (agreed - evidenced.length === 1 ? "it" : "them") + ", so whether the product does what " +
+        (agreed - evidenced.length === 1 ? "it says" : "they say") + " is not known.");
+    }
+  }
 
   // drawConflicts lists the contradictions recorded between this document and
   // another, each with both passages, what is not known and who moves it next;
-  // then the kinds of conflict nothing checks yet, and the passages nothing
-  // has checked, each with the reason. The line above them can be reached by
+  // then the open work that needs its role's attention, and which passages
+  // nothing is named to check. The line above them can be reached by
   // Tab (document.html), as the one in Changes can, because a document with no
   // contradiction has no button here.
   function drawConflicts() {
@@ -2861,6 +2915,16 @@
       item.appendChild(listOf("Evidence", ["A check of the documents on " + pageWords.moment(conflict.at) + " read both at commit " +
         String(conflict.commit).slice(0, 12) + " and found that they contradict each other."].concat(conflict.moved ? ["It was then placed on the document marked now, because: " + conflict.moved] : [])));
       item.appendChild(listOf("Not known yet", conflict.unknown || []));
+      (conflict.evidence || []).forEach(function (side) {
+        item.appendChild(paragraph("view-line", side.says));
+        if (side.passage) {
+          item.appendChild(seeChecked(side.passage));
+          return;
+        }
+        var checked = paragraph("view-line", "");
+        checked.appendChild(linkTo(pageAddress.under(root, side.address), "See how the passage in " + conflict.other + " is checked"));
+        item.appendChild(checked);
+      });
       item.appendChild(paragraph("view-line", "Who moves it next: " + conflict.next));
       if (conflict.passage) {
         item.appendChild(opening(conflict.passage, "Conflicts", false));
@@ -2879,14 +2943,7 @@
     });
     into.appendChild(list);
     drawFlagged(into);
-    conflictsNotChecked.forEach(function (kind) {
-      heading(kind[0] + ": not checked");
-      into.appendChild(paragraph("view-line", kind[1]));
-    });
-    var agreed = (shown.passages || []).filter(function (passage) { return passage.agreed; }).length;
-    heading("Passages not checked: all of them");
-    into.appendChild(paragraph("view-line", "No test, check or review is named against any passage yet, so whether the product does what this document says is not known for any of its " +
-      plural((shown.passages || []).length, "passage") + ", " + agreed + " of them agreed."));
+    drawUnchecked(into, heading);
   }
 
   // drawFlagged lists the open work recorded against an older revision of a
@@ -3428,7 +3485,7 @@
   // The outcomes an edit can end with, in words, what each one names, and,
   // where it is not grey, the colour of its state word.
   var outcomeWords = {
-    "already-true": ["Satisfied, with evidence", "Evidence, as the role wrote it and not checked: ", "landed"],
+    "already-true": ["Satisfied, with evidence", "Evidence, as the role gave it (How it is checked says whether anything has checked it): ", "landed"],
     "existing-work": ["Covered by existing work", ""],
     "new-work": ["New work", ""],
     replaced: ["Superseded", "Replaced by "],
@@ -4177,7 +4234,11 @@
     state.appendChild(checkWord(reading.standing.state));
     var into = document.getElementById("verification-entries");
     reading.evidence.forEach(function (entry) {
-      into.appendChild(checkedEntry("li", entry));
+      var item = checkedEntry("li", entry);
+      if (entry.kind === "judgment") {
+        item.appendChild(judgeControls(entry, reading.changed));
+      }
+      into.appendChild(item);
     });
     var beside = document.getElementById("verification-beside");
     function shownBeside(heading, entry) {
@@ -4204,6 +4265,89 @@
     if (reading.in_words) {
       shownBeside("Evidence given in words", paragraph("view-line", reading.in_words));
     }
+  }
+
+  // judgeControls are the owner's two judgments of one judgment entry. Each
+  // opens a box for what the owner found, and nothing is recorded until that is
+  // sent. changed is the revision whose wording the panel shows, which the server
+  // holds the judgment to. Words begun are kept as a decision's are (halfWritten).
+  function judgeControls(entry, changed) {
+    var box = document.createElement("div");
+    box.className = "waiting-decide";
+    box.setAttribute("role", "group");
+    box.setAttribute("aria-label", "Judge " + entry.name);
+    var form = document.createElement("div");
+    form.className = "waiting-form";
+    form.hidden = true;
+    var words = document.createElement("textarea");
+    words.id = "judge-" + entry.name.replace(/[^a-zA-Z0-9-]/g, "-");
+    words.rows = 2;
+    var label = document.createElement("label");
+    label.setAttribute("for", words.id);
+    var key = "judge " + entry.name;
+    var holds = true;
+    words.addEventListener("input", function () { halfWritten[key] = { holds: holds, words: words.value }; });
+    var send = actionButton("Record the judgment", function () {
+      if (words.value.trim() === "") {
+        text("verification-kept", "Nothing was recorded: say in your own words what you found.");
+        words.focus();
+        return;
+      }
+      send.disabled = true;
+      sendJudgment({ document: id, entry: entry.name, changed: changed, holds: holds, words: words.value.trim() }, panelFor, key, function () { send.disabled = false; });
+    });
+    function begin(does) {
+      holds = does;
+      label.textContent = "Why it " + (does ? "holds" : "does not hold") + ", in your own words";
+      form.hidden = false;
+    }
+    [["It holds", true], ["It does not hold", false]].forEach(function (choice) {
+      box.appendChild(actionButton(choice[0], function () {
+        begin(choice[1]);
+        if (halfWritten[key]) {
+          halfWritten[key].holds = holds;
+        }
+        words.focus();
+      }));
+    });
+    if (halfWritten[key]) {
+      words.value = halfWritten[key].words;
+      begin(halfWritten[key].holds);
+    }
+    form.appendChild(label);
+    form.appendChild(words);
+    form.appendChild(send);
+    box.appendChild(form);
+    return box;
+  }
+
+  // sendJudgment records one judgment, says what came of it, and reads the
+  // passage's state again where it was recorded.
+  function sendJudgment(judgment, passage, key, notRecorded) {
+    function here() { return panelKind === "verification" && panelFor === passage; }
+    text("verification-kept", "Sending…");
+    pageWords.actOutcome(fetch(root + "api/acts/decide", {
+      method: "POST",
+      headers: { Accept: "application/json", "Content-Type": "application/json", Authorization: "Bearer " + waitingToken },
+      cache: "no-store",
+      body: JSON.stringify({ judgment: judgment })
+    })).then(function (outcome) {
+      if (outcome.taken) {
+        delete halfWritten[key];
+      }
+      if (!here()) {
+        return;
+      }
+      if (outcome.taken) {
+        drawVerification();
+        text("verification-kept", "Done as " + outcome.taken.person + ": " + outcome.taken.done + ".");
+        document.getElementById("verification-kept").focus({ preventScroll: true });
+        return;
+      }
+      text("verification-kept", outcome.refused ? "Refused: " + outcome.refused :
+        "It is not known whether this was recorded. Opening this panel again shows it if it was. " + outcome.notKnown);
+      notRecorded();
+    });
   }
 
   // checkedEntry is one result: its state, what it is about, what came of it,
