@@ -220,7 +220,9 @@ func clearOldAnswers(directory *repowrite.PinnedRoot) {
 		case writesName, writesLockName, ".gitignore":
 			continue
 		}
-		if info, err := entry.Info(); err == nil && info.Mode().IsRegular() && time.Since(info.ModTime()) > 2*sharedListingFresh {
+		// The held directory is asked, because an entry's own Info may look its
+		// name up from this process's working directory.
+		if info, err := directory.Lstat(entry.Name()); err == nil && info.Mode().IsRegular() && time.Since(info.ModTime()) > 2*sharedListingFresh {
 			_ = directory.Remove(entry.Name())
 		}
 	}
