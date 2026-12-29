@@ -147,6 +147,42 @@ for (const scheme of ["light", "dark"]) {
   });
 }
 
+// What a blocked program manager waits on is in its entries rather than its
+// word, which is "blocked" whoever it waits on: red and double where that is
+// the operator alone, red and dotted where it is somebody else too, and amber
+// and dotted where nothing is the operator's.
+const managers = [
+  { agent: "access-pgm", waitsOn: "the operator alone", colour: "wrong", edge: "double" },
+  { agent: "release-pgm", waitsOn: "the operator and the architect", colour: "wrong", edge: "dotted" },
+  { agent: "writing-pgm", waitsOn: "the architect alone", colour: "waiting", edge: "dotted" },
+];
+for (const scheme of ["light", "dark"]) {
+  test(`a blocked program manager is coloured and edged by who it waits on, in ${scheme} colours`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.route("**/api/standing", async (route) => {
+      const response = await route.fetch();
+      const instances = managers.map(({ agent }) => require(`../../testdata/fixtures/report-${agent}.json`).instance);
+      await route.fulfill({ response, json: Object.assign(await response.json(), { program_managers: instances }) });
+    });
+    await openLoaded(page, "quiet");
+    for (const { agent, waitsOn, colour, edge } of managers) {
+      const { words, cards } = await drawn(page);
+      const card = cards.find((each) => each.says.includes(agent));
+      expect(card, waitsOn).toMatchObject({ word: "blocked", edge, colour: card.wordColour });
+      const row = page.locator("#managers .manager", { hasText: agent });
+      await expect(row.locator(".state-word"), waitsOn).toHaveClass("state-word tone-" + colour);
+      expect(words.filter((word) => word.says === "blocked").map((word) => word.colour)).toEqual(managers.map((each) => each.colour));
+      await row.locator(`[data-report="${agent}"]`).click();
+      await expect(page.locator("#report")).toHaveAttribute("data-state", "ready");
+      const status = page.locator("#report .manager-line .state-word");
+      await expect(status).toHaveText("blocked");
+      await expect(status, "the report card, waiting on " + waitsOn).toHaveClass("state-word tone-" + colour);
+      await page.keyboard.press("Escape");
+      await expect(page.locator("#report")).toBeHidden();
+    }
+  });
+}
+
 // Work in the delivery panel is coloured as the work items page colours it, and
 // a flag on it is amber. A state word that takes more than one line has one
 // whole box round all of them, wherever the panel puts it.

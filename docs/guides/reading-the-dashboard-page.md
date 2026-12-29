@@ -380,8 +380,9 @@ shows a zero for a line the model did not answer.
 Every distinction survives without colour. A state is a word in a box of one
 colour: blue for moving, amber for waiting or slowed, red for wrong or waiting
 on you, green for landed or done, grey for neither good nor bad. A card's left
-edge repeats the colour, and is double only on what waits on you, dotted on other
-waiting, and solid on the rest. A problem says `Could not be read`, the largest
+edge repeats the colour, and is double only on what waits on you and nothing
+else, dotted on other waiting, and solid on the rest: a program manager blocked
+on you and on somebody else too is red and dotted. A problem says `Could not be read`, the largest
 pile is listed first, and an arrow character joins the stages. The page follows
 the reader's light or dark setting, text size and reduced-motion setting, and
 keeps each box's edge under forced colours.
@@ -807,7 +808,8 @@ raised on purpose, and `card`, `card-loading`,
 `attention-owed-step`, `attention-carried-item`,
 `attention-carried-item-card`, `attention-settled`, `attention-unreadable`,
 and `attention-closed` for the list of what is waiting, and on whom, and the cards
-opened from it, and `report`, `report-blocked`, `report-unwritten`,
+opened from it, and `report`, `report-blocked`,
+`report-blocked-on-you`, `report-unwritten`,
 `report-loading`, `report-missing`, `report-refused`, and `report-closed` for
 a program manager's report card, and `decide`, `decide-next`,
 `decide-approve`, `decide-decline`, `decide-ask`, `decide-unbound`,
@@ -819,7 +821,8 @@ path, the body, and the bearer header the scenario expects — each opened by cl
 one of the pages and holding the pop-ups alone, over the page render it names
 — which together show every section and each pop-up in each of its four
 states. The `busy` page lists a program manager in each of the three
-statuses, `quiet` names it in the line, `quiet-old` shows it empty, `unreadable` in its error, and
+statuses, `managers-blocked` shows one blocked on the operator, one on somebody
+else, and one on both, `quiet` names it in the line, `quiet-old` shows it empty, `unreadable` in its error, and
 `degraded` ready with what could not be read listed under it. They are golden files:
 `TestThePageRendersEverySectionInEveryState` runs the page's script under Node
 against the fixtures, checks that each section and each pop-up reaches each

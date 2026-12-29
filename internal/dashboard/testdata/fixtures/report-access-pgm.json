@@ -1,0 +1,38 @@
+{
+  "observed_at": "2026-09-19T14:05:09Z",
+  "instance": {
+    "agent": "access-pgm",
+    "lane": "access",
+    "status": "blocked",
+    "stale": false,
+    "blocked": true,
+    "last_completed_pass_at": "2026-09-19T13:40:00Z",
+    "blockers": [],
+    "claims": [],
+    "report_path": "/Users/somebody/Library/Application Support/Yoyodyne/state/products/yoyodyne/program-managers/access-pgm/report.json",
+    "report_written_at": "2026-09-19T13:40:00Z",
+    "restart_requests": [],
+    "blocked_on_a_human": [
+      {
+        "item": "yoyodyne-ifd.434.15",
+        "title": "Read the forge job logs behind pull request 866",
+        "what": "grant the harness's token read access to the repository's Actions",
+        "reason": "repository-setting",
+        "reason_says": "a repository setting the harness's token cannot change",
+        "cites": "report-00000000000000000000000000000077",
+        "record": "report",
+        "since": "2026-09-18T16:40:00Z",
+        "carried": true,
+        "mover": "operator"
+      }
+    ]
+  },
+  "report": {
+    "summary": "The access lane waits on one repository setting, which only the operator can change.",
+    "remaining": [],
+    "version": 3,
+    "conversation_id": "chat-00000000000000000000000000000002",
+    "turn": 5,
+    "written_at": "2026-09-19T13:40:00Z"
+  }
+}

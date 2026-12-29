@@ -1922,15 +1922,34 @@ var standingWarningAgeSeconds = 5 * 60;
     return row;
   }
 
-  function managerBadge(status) {
-    return pageWords.stateWord(pageWords.said("manager", status), pageWords.tone("manager", status));
+  // managerWaitsOnYou is whether a blocked instance waits on the operator, by
+  // who the read model says moves each thing it waits on: "only" where nothing
+  // else holds it, "also" where something else does too, and "" where nothing
+  // is the operator's or the instance's status is another. An open ask is never
+  // the operator's.
+  function managerWaitsOnYou(instance) {
+    var blocks = instance.blocked_on_a_human || [];
+    var yours = blocks.filter(function (block) { return block.mover === "operator"; });
+    if (instance.status !== "blocked" || yours.length === 0) {
+      return "";
+    }
+    return yours.length === blocks.length && (instance.blockers || []).length === 0 ? "only" : "also";
+  }
+
+  function managerTone(instance) {
+    return managerWaitsOnYou(instance) ? "wrong" : pageWords.tone("manager", instance.status);
+  }
+
+  function managerBadge(instance) {
+    return pageWords.stateWord(pageWords.said("manager", instance.status), managerTone(instance));
   }
 
   function managerRow(instance) {
-    var row = el("li", "held manager tone-" + pageWords.tone("manager", instance.status) + (instance.status === "blocked" ? " edge-waits" : ""));
+    var row = el("li", "held manager tone-" + managerTone(instance) +
+      (managerWaitsOnYou(instance) === "only" ? " edge-yours" : instance.status === "blocked" ? " edge-waits" : ""));
     var head = el("div", "held-head");
     head.appendChild(el("span", "held-kind", "program manager"));
-    head.appendChild(managerBadge(instance.status));
+    head.appendChild(managerBadge(instance));
     row.appendChild(head);
     row.appendChild(el("h3", "held-title", instance.agent));
     var facts = el("dl", "held-facts");
@@ -3790,7 +3809,7 @@ var standingWarningAgeSeconds = 5 * 60;
     var status = el("div", "card-field");
     status.appendChild(el("dt", null, "Status"));
     var word = el("dd", "manager-line");
-    word.appendChild(managerBadge(instance.status));
+    word.appendChild(managerBadge(instance));
     var why = managerWhy(instance, true);
     if (why) {
       word.appendChild(el("span", "manager-why", why));

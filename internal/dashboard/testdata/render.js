@@ -500,6 +500,9 @@ const pages = [
   { name: "run-steps", token: "t", standing: ok(fixture("standing-run-steps")), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
   { name: "signin", token: "", standing: pending, throughput: pending, spend: pending },
   { name: "loading", token: "t", standing: pending, throughput: pending, spend: pending },
+  // A program manager blocked on the operator alone, one blocked on the operator
+  // and the architect, and one blocked on the architect alone.
+  { name: "managers-blocked", token: "t", standing: ok(Object.assign(fixture("standing-quiet"), { program_managers: ["access-pgm", "release-pgm", "writing-pgm"].map((agent) => fixture("report-" + agent).instance) })), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
   { name: "quiet", token: "t", standing: ok(fixture("standing-quiet")), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
   // The quiet page read once and then not again, in epic mode with no epic
   // open: every section with nothing in it keeps its place, because its
@@ -676,6 +679,7 @@ const scenarios = pages.concat([
   // with Escape, focus going back to the row's opener.
   over("report", "busy", { reports: reports("factory-pgm"), open: [{ report: "factory-pgm" }] }),
   over("report-blocked", "busy", { reports: reports("writing-pgm"), open: [{ report: "writing-pgm" }] }),
+  over("report-blocked-on-you", "managers-blocked", { reports: reports("access-pgm"), open: [{ report: "access-pgm" }] }),
   over("report-unwritten", "busy", { reports: reports("docs-pgm"), open: [{ report: "docs-pgm" }] }),
   over("report-loading", "busy", { reports: { "/api/program-managers/factory-pgm": pending }, open: [{ report: "factory-pgm" }] }),
   over("report-missing", "busy", { reports: { "/api/program-managers/docs-pgm": refused(404, "no program manager instance is recorded under that name") }, open: [{ report: "docs-pgm" }] }),

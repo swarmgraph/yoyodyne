@@ -164,8 +164,8 @@ A state word is one box: the page's ordinary typeface at `--size-13`, in ordinar
 | Colour | What it means | States that get it |
 |---|---|---|
 | Blue | being worked on, and moving | every stage of a run in hand; a turn in flight; an item being worked on; an approved change on its way to landing; a program manager or an epic that is working; a message being answered; Answer on its way |
-| Amber | waiting or slowed, with nothing wrong | a run nothing is working on now, or held for a limit; waiting on a decision by anyone but the operator; slowed; a program manager blocked on its own questions; an epic blocked outside the factory; a document that needs review, is kept waiting, is held until epic mode ends, or is kept by the operator's answer; a report not yet handled; partly met; not settled; an edit with no outcome yet; open work based on an older revision of its passage or serving a removed one; a message on its way |
-| Red | wrong or stopped, or waiting on the operator | not working; stalled; stopped; a run with no process behind it; a run that is blocked rather than asleep; a wait GitHub has decided that nothing has taken up; a program manager behind on its passes; an epic out of budget; a document that needs update; a critical report not yet handled; not met; anything that could not be read; anything of the operator's; a message not sent, not known if sent or not answered |
+| Amber | waiting or slowed, with nothing wrong | a run nothing is working on now, or held for a limit; waiting on a decision by anyone but the operator; slowed; a program manager blocked by others only; an epic blocked outside the factory; a document that needs review, is kept waiting, is held until epic mode ends, or is kept by the operator's answer; a report not yet handled; partly met; not settled; an edit with no outcome yet; open work based on an older revision of its passage or serving a removed one; a message on its way |
+| Red | wrong or stopped, or waiting on the operator | not working; stalled; stopped; a run with no process behind it; a run that is blocked rather than asleep; a wait GitHub has decided that nothing has taken up; a program manager behind on its passes; an epic out of budget; a document that needs update; a critical report not yet handled; not met; anything that could not be read; anything that waits on the operator; a message not sent, not known if sent or not answered |
 | Green | landed, done or current | finished; merged; delivered; a current document; verified; satisfied, with evidence; an answered message |
 | Grey | says nothing good or bad | not started, ready or held back; deferred; closed with no merge recorded; cancelled; cleanup after finished work; a document that covers no code; proposed, partly built and built; not checked; checked as a description only; the other outcomes of an edit; the word Agreed beside a passage |
 
@@ -176,7 +176,7 @@ Where two rows fit, what waits on the operator is red, and otherwise the state's
 | Edge | Means |
 |---|---|
 | Double | waits on the operator, and nothing else |
-| Dotted | waits on anything other than the operator |
+| Dotted | waits on anything other than the operator, even if on the operator too |
 | Solid | everything else |
 
 The edge takes the colour of the card's first state word, and is neutral on a card with none. On the Design Documents page how much of a document is built comes first and says nothing good or bad, so the edge takes the colour of the word after it. Every card in "Waiting on you" is red and double, a role's decision that needs the operator's hand included. The style names are `edge-yours` for double and `edge-waits` for dotted. The thin neutral lines beside a quotation, an agreed passage, a message, a grouped line and a branch of the tree are not card edges, and state nothing.

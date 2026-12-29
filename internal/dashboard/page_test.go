@@ -1650,9 +1650,23 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			t.Errorf("the busy render does not open %s's report from its row", agent)
 		}
 	}
+	// A blocked instance is drawn by who it waits on, under the one word: red
+	// and double on the operator alone, red and dotted on the operator and
+	// somebody else, amber and dotted on somebody else alone. Its report card's
+	// word has the same colour.
+	for agent, drawn := range map[string][2]string{"access-pgm": {"wrong", "edge-yours"}, "release-pgm": {"wrong", "edge-waits"}, "writing-pgm": {"waiting", "edge-waits"}} {
+		row, _, found := strings.Cut(page("managers-blocked"), `<h3 class="held-title">`+agent+`</h3>`)
+		row = row[strings.LastIndex(row, "<li")+len("<li"):]
+		if !found || !strings.Contains(row, `class="held manager tone-`+drawn[0]+` `+drawn[1]+`"`) || !strings.Contains(row, `<span class="state-word tone-`+drawn[0]+`">blocked</span>`) {
+			t.Errorf("%s is not drawn as %s and %s: %s", agent, drawn[0], drawn[1], row)
+		}
+	}
+	if !strings.Contains(page("report-blocked-on-you"), `<span class="state-word tone-wrong">blocked</span>`) {
+		t.Errorf("the report card of a program manager blocked on the operator does not say so in red")
+	}
 	// A report card ends with what it shows and never with a file path: the
 	// fixtures carry report_path, and none of it reaches a card a person reads.
-	for _, scenario := range []string{"report", "report-blocked", "report-unwritten"} {
+	for _, scenario := range []string{"report", "report-blocked", "report-blocked-on-you", "report-unwritten"} {
 		body := page(scenario)
 		if strings.Contains(body, "Report file") || strings.Contains(body, "report.json") || strings.Contains(body, "/Users/somebody") {
 			t.Errorf("the %s render shows the report's file path to a person", scenario)
@@ -1804,7 +1818,7 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 		t.Error("the amendment card says why it is the operator's, and the registry gives it to the architect")
 	}
 	// The card acts on nothing: every button on it opens or closes a pop-up.
-	for _, scenario := range []string{"attention-amendment", "attention-owed-step", "attention-carried-item", "attention-human-gate", "report", "report-blocked"} {
+	for _, scenario := range []string{"attention-amendment", "attention-owed-step", "attention-carried-item", "attention-human-gate", "report", "report-blocked", "report-blocked-on-you"} {
 		for _, button := range strings.Split(page(scenario), "<button")[1:] {
 			if !strings.Contains(button, `data-item="`) && !strings.Contains(button, `data-entry="`) && !strings.Contains(button, `data-grouping="`) && !strings.Contains(button, `-close"`) {
 				t.Errorf("the %s render carries a button that neither opens nor closes a pop-up: %.120s", scenario, button)
