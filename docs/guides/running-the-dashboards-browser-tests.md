@@ -43,8 +43,8 @@ run the page's script against an imitation of a browser, so they never load the
 stylesheet or lay the page out. The browser tests under
 `internal/dashboard/browser` open the real page in Chromium, with no window, at
 two sizes: a desktop window 1440 by 900 pixels and a phone window 390 by 844
-pixels with a touch screen. `tests/document-page.spec.js` sets its own two
-sizes, as below.
+pixels with a touch screen. `tests/document-page.spec.js`, and the delivery
+panel's test in `tests/state-words.spec.js`, set their own two sizes, as below.
 
 ## Installing what they need
 
@@ -177,6 +177,25 @@ what it found:
   underlined, and every box to write in there has the dashboard's style and
   ordinary text; and that the Design Documents, backlog and delivery pages say
   when they were read in the reader's zone, named, with no seconds.
+- `tests/state-words.spec.js`: state words, the left edges of cards, type sizes
+  and small labels, as [the styles document](../parts/dashboard-styles.md) sets
+  them. It runs in both windows, and every test but the last two listed here
+  runs in the light and the dark colours:
+  - on the main page, the epic cards, a work item's card, the work items page,
+    the Design Documents page and a document's page, every state word has the
+    one shape and one of the five colours; each card's edge has the colour of
+    its state word, double only where the card waits on the operator and dotted
+    only where it waits on anything else; no text is under 13 pixels; and no
+    label is in capitals or spaced letters;
+  - a blocked program manager, on its row and in its report, is coloured and
+    edged by whether it waits on the operator, on somebody else, or on both;
+  - in the panel on what became of a passage's edits, each state has the colour
+    of what it says;
+  - in the delivery panel, "Based on an older revision" keeps one whole box
+    round all its lines, with no word outside it. This test sets the window to
+    1366 by 850 and to 390 by 844 pixels itself, and runs at both in each
+    project;
+  - the main page shows all three edges, and "Who acts next" fits on one line.
 - `tests/document-page.spec.js`: the page for one document, as [the next
   section](#the-document-pages-tests) says.
 

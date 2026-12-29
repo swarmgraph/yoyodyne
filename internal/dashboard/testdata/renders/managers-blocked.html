@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>yoyodyne — yoyo dashboard</title>
+    <link rel="stylesheet" href="../../assets/dashboard.css">
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <span class="mark" aria-hidden="true">yoyo</span>
+        <h1>yoyodyne</h1>
+      </div>
+      <p class="observed">
+        last read
+        <time id="observed-at" datetime="2026-09-19T14:05:09Z">14:05 UTC</time>
+        <span id="read-ago"></span>
+        <span id="freshness" class="freshness">asks again every 10 seconds</span>
+      </p>
+      <div id="factory-mode" class="factory-mode" hidden>
+        <p id="factory-mode-says" class="factory-mode-says"></p>
+      </div>
+      <p class="header-links">
+        <a id="yours-link" class="page-link yours-link" href="#yours">Waiting on you: 0</a>
+        <a class="page-link" href="work-items">Every work item</a>
+        ·
+        <a class="page-link" href="backlog">The backlog over time</a>
+        ·
+        <a class="page-link" href="delivery">How the work ships</a>
+        ·
+        <a class="page-link" href="documents">Design Documents</a>
+        <span id="documents-due"></span>
+      </p>
+      <p class="switch-token">
+        <button type="button" id="switch-token" class="switch-token-button">Use a different token</button>
+      </p>
+    </header>
+    <main id="page" data-state="ready">
+      <div class="state state-ready">
+        <p id="stale" class="stale" role="status" hidden></p>
+        <p id="banner" class="banner" role="status" hidden></p>
+        <section id="yours" class="panel yours" data-state="empty" aria-labelledby="yours-heading">
+          <div class="panel-head">
+            <h2 id="yours-heading">
+              <span class="heading-name">Waiting on you</span>
+              <span id="yours-heading-count" class="heading-count">: 0</span>
+            </h2>
+            <p class="panel-note">every entry waiting on you with a step you can take now, each with that step; a decision this page can take carries its Approve, Decline and Ask about it first buttons</p>
+          </div>
+          <div class="section-empty">
+            <p id="yours-empty" class="empty">Nothing waits on you.</p>
+          </div>
+        </section>
+        <section id="summary" class="panel summary" data-state="ready" aria-labelledby="summary-heading">
+          <div class="panel-head">
+            <h2 id="summary-heading">Summary</h2>
+            <p id="summary-since" class="panel-note">Counted today, since 00:00 PDT on Sunday October 25, in this machine's local time.</p>
+            <p class="summary-periods">
+              <button id="summary-today" type="button" class="period" data-act="summary-today" aria-pressed="true">Today</button>
+              <button id="summary-week" type="button" class="period" data-act="summary-week" aria-pressed="false">Last 7 days</button>
+            </p>
+          </div>
+          <div class="section-ready">
+            <p id="summary-stopped" class="summary-stopped" role="alert" hidden></p>
+            <dl id="summary-answers" class="answers">
+              <div class="answer">
+                <dt>
+                  <button class="fold" type="button" data-fold="summary:Landed" aria-expanded="true">Landed</button>
+                </dt>
+                <dd>
+                  <p class="answer-says">2 code changes</p>
+                  <ul class="answer-lines">
+                    <li>
+                      <span class="answer-line">Fix the tile (ex-7) (19:00 PDT)</span>
+                      <div class="summary-detail">
+                        <button class="detail-toggle" type="button" data-detail="entry-0-0" aria-expanded="false">Detail</button>
+                        <ul class="detail-lines" hidden>
+                          <li>run run-1111111111111111</li>
+                        </ul>
+                      </div>
+                    </li>
+                    <li>
+                      <span class="answer-line">Name the slot (ex-8) (17:00 PDT)</span>
+                      <div class="summary-detail">
+                        <button class="detail-toggle" type="button" data-detail="entry-0-1" aria-expanded="false">Detail</button>
+                        <ul class="detail-lines" hidden>
+                          <li>run run-3333333333333333</li>
+                        </ul>
+                      </div>
+                    </li>
+                  </ul>
+                  <p class="show-all-line" hidden>
+                    <button class="show-all" type="button" data-show-all="summary:Landed">Show all 2</button>
+                  </p>
+                </dd>
+              </div>
+              <div class="answer">
+                <dt>
+                  <button class="fold" type="button" data-fold="summary:Documents published" aria-expanded="true">Documents published</button>
+                </dt>
+                <dd>
+                  <p class="answer-says">1 document</p>
+                  <ul class="answer-lines">
+                    <li>
+                      <span class="answer-line">V1 goals (18:00 PDT)</span>
+                      <div class="summary-detail">
+                        <button class="detail-toggle" type="button" data-detail="entry-1-0" aria-expanded="false">Detail</button>
+                        <ul class="detail-lines" hidden>
+                          <li>run run-2222222222222222</li>
+                        </ul>
+                      </div>
+                    </li>
+                  </ul>
+                  <p class="show-all-line" hidden>
+                    <button class="show-all" type="button" data-show-all="summary:Documents published">Show all 1</button>
+                  </p>
+                </dd>
+              </div>
+              <div class="answer">
+                <dt>
+                  <button class="fold" type="button" data-fold="summary:In progress" aria-expanded="true">In progress</button>
+                </dt>
+                <dd>
+                  <p class="answer-says">3 runs</p>
+                  <ul class="answer-lines">
+                    <li>
+                      <span class="answer-line">Retry the merge (ex-1) — in review; latest: the checks passed (19:00 PDT)</span>
+                      <div class="summary-detail">
+                        <button class="detail-toggle" type="button" data-detail="entry-2-0" aria-expanded="false">Detail</button>
+                        <ul class="detail-lines" hidden>
+                          <li>run run-aaaaaaaa11111111</li>
+                          <li>phase reviewing</li>
+                        </ul>
+                      </div>
+                    </li>
+                    <li>
+                      <span class="answer-line">Name the stop (ex-2) — being developed; latest: the review returned 2 findings, and the developer is answering them</span>
+                      <div class="summary-detail">
+                        <button class="detail-toggle" type="button" data-detail="entry-2-1" aria-expanded="false">Detail</button>
+                        <ul class="detail-lines" hidden>
+                          <li>run run-bbbbbbbb22222222</li>
+                          <li>phase developing</li>
+                        </ul>
+                      </div>
+                    </li>
+                    <li>
+                      <span class="answer-line">Count the slots (ex-3) — being developed; no check or review result yet</span>
+                      <div class="summary-detail">
+                        <button class="detail-toggle" type="button" data-detail="entry-2-2" aria-expanded="false">Detail</button>
+                        <ul class="detail-lines" hidden>
+                          <li>run run-cccccccc33333333</li>
+                          <li>phase developing</li>
+                        </ul>
+                      </div>
+                    </li>
+                  </ul>
+                  <p class="show-all-line" hidden>
+                    <button class="show-all" type="button" data-show-all="summary:In progress">Show all 3</button>
+                  </p>
+                </dd>
+              </div>
+              <div class="answer">
+                <dt>
+                  <button class="fold" type="button" data-fold="summary:Blocked" aria-expanded="true">Blocked</button>
+                </dt>
+                <dd>
+                  <p class="answer-says">2 things waiting on somebody other than you</p>
+                  <ul class="answer-lines">
+                    <li class="grouped">
+                      <span class="answer-line">Run not finished, 3 times, on ex-4 (latest 18:00 PDT) — next: settle the run; waiting on the harness</span>
+                      <div class="summary-detail">
+                        <button class="detail-toggle" type="button" data-detail="entry-3-0" aria-expanded="false">Detail</button>
+                        <ul class="detail-lines" hidden>
+                          <li>run-dddddddd44444444: cleanup of the branch and worktree for ex-4 is not finished — the harness's — `yoyo reconcile` finishes the run's cleanup and records it (needs yoyo reconcile)</li>
+                          <li>run-eeeeeeee55555555: cleanup of the branch and worktree for ex-4 is not finished — the harness's — `yoyo reconcile` finishes the run's cleanup and records it (needs yoyo reconcile)</li>
+                          <li>run-ffffffff66666666: cleanup of the branch and worktree for ex-4 is not finished — the harness's — `yoyo reconcile` finishes the run's cleanup and records it (needs yoyo reconcile)</li>
+                        </ul>
+                      </div>
+                    </li>
+                    <li class="grouped">
+                      <span class="answer-line">2 wait on the development manager's decision about a stopped run — next: she decides what becomes of each stopped run; waiting on the development manager</span>
+                      <div class="summary-detail">
+                        <button class="detail-toggle" type="button" data-detail="entry-3-1" aria-expanded="false">Detail</button>
+                        <ul class="detail-lines" hidden>
+                          <li>Keep the branch (ex-5)</li>
+                          <li>Read the queue (ex-6)</li>
+                        </ul>
+                      </div>
+                    </li>
+                  </ul>
+                  <p class="show-all-line" hidden>
+                    <button class="show-all" type="button" data-show-all="summary:Blocked">Show all 2</button>
+                  </p>
+                </dd>
+              </div>
+              <div class="answer">
+                <dt>
+                  <button class="fold" type="button" data-fold="summary:Ended without landing" aria-expanded="true">Ended without landing</button>
+                </dt>
+                <dd>
+                  <p class="answer-says">4 runs</p>
+                  <ul class="answer-lines">
+                    <li class="grouped">
+                      <span class="answer-line">3 runs: the checks kept failing or could not run (latest 19:00 PDT)</span>
+                      <div class="summary-detail">
+                        <button class="detail-toggle" type="button" data-detail="entry-4-0" aria-expanded="false">Detail</button>
+                        <ul class="detail-lines" hidden>
+                          <li>recorded stop cause checks: 3</li>
+                        </ul>
+                      </div>
+                    </li>
+                    <li>
+                      <span class="answer-line">1 run: a check ran past its time limit (15:00 PDT)</span>
+                      <div class="summary-detail">
+                        <button class="detail-toggle" type="button" data-detail="entry-4-1" aria-expanded="false">Detail</button>
+                        <ul class="detail-lines" hidden>
+                          <li>recorded stop cause check-timeout: 1</li>
+                        </ul>
+                      </div>
+                    </li>
+                  </ul>
+                  <p class="show-all-line" hidden>
+                    <button class="show-all" type="button" data-show-all="summary:Ended without landing">Show all 2</button>
+                  </p>
+                </dd>
+              </div>
+              <div class="answer">
+                <dt>Cost</dt>
+                <dd>
+                  <p class="answer-says">$12.30 across 40 provider calls</p>
+                  <div class="summary-detail">
+                    <button class="detail-toggle" type="button" data-detail="answer-5" aria-expanded="false">Detail</button>
+                    <ul class="detail-lines" hidden>
+                      <li>run: $10.00 over 30 calls</li>
+                    </ul>
+                  </div>
+                </dd>
+              </div>
+            </dl>
+          </div>
+        </section>
+        <section id="managers" class="panel managers" data-state="ready" aria-labelledby="managers-heading">
+          <div class="panel-head">
+            <h2 id="managers-heading">Program managers</h2>
+            <p class="panel-note">
+              each management role that is unavailable, since when and why, and each program manager instance with its lane and its status, as
+              <code>yoyo status</code>
+              lists them under the four lines; each instance opens its current lane report
+            </p>
+          </div>
+          <div class="section-ready">
+            <ul id="managers-problems" class="degraded" hidden></ul>
+            <div id="managers-unavailable-block" class="folded-list" hidden>
+              <h3 id="managers-unavailable-head" class="list-head"></h3>
+              <ul id="managers-unavailable" class="usage-limits"></ul>
+              <p id="managers-unavailable-more" class="show-all-line" hidden></p>
+            </div>
+            <div id="managers-list-block" class="folded-list">
+              <h3 id="managers-list-head" class="list-head">
+                <button class="fold" type="button" data-fold="managers-list" aria-expanded="true">Instances (3)</button>
+              </h3>
+              <ul id="managers-list" class="held-list">
+                <li class="held manager tone-wrong edge-yours">
+                  <div class="held-head">
+                    <span class="held-kind">program manager</span>
+                    <span class="state-word tone-wrong">blocked</span>
+                  </div>
+                  <h3 class="held-title">access-pgm</h3>
+                  <dl class="held-facts">
+                    <div class="figure-row">
+                      <dt>Completed</dt>
+                      <dd>none in the last 24 hours</dd>
+                    </div>
+                    <div class="figure-row">
+                      <dt>Handed off</dt>
+                      <dd>none in the last 24 hours</dd>
+                    </div>
+                    <div class="figure-row">
+                      <dt>Blocked on a human</dt>
+                      <dd>
+                        <ul class="card-run-facts">
+                          <li>“Read the forge job logs behind pull request 866” (yoyodyne-ifd.434.15): grant the harness's token read access to the repository's Actions — a repository setting the harness's token cannot change; since Sep 18, 16:40 UTC; cleared when the act is recorded on report-00000000000000000000000000000077</li>
+                        </ul>
+                      </dd>
+                    </div>
+                    <div class="figure-row">
+                      <dt>Lane</dt>
+                      <dd>access</dd>
+                    </div>
+                    <div class="figure-row">
+                      <dt>Why</dt>
+                      <dd>blocked on a human for 1 thing</dd>
+                    </div>
+                    <div class="figure-row">
+                      <dt>Last pass</dt>
+                      <dd>completed 13:40 UTC</dd>
+                    </div>
+                    <div class="figure-row">
+                      <dt>Report</dt>
+                      <dd>written 13:40 UTC</dd>
+                    </div>
+                  </dl>
+                  <p class="manager-open">
+                    <button class="item-open manager-report" type="button" data-report="access-pgm">Open access-pgm's current report</button>
+                  </p>
+                </li>
+                <li class="held manager tone-wrong edge-waits">
+                  <div class="held-head">
+                    <span class="held-kind">program manager</span>
+                    <span class="state-word tone-wrong">blocked</span>
+                  </div>
+                  <h3 class="held-title">release-pgm</h3>
+                  <dl class="held-facts">
+                    <div class="figure-row">
+                      <dt>Completed</dt>
+                      <dd>none in the last 24 hours</dd>
+                    </div>
+                    <div class="figure-row">
+                      <dt>Handed off</dt>
+                      <dd>none in the last 24 hours</dd>
+                    </div>
+                    <div class="figure-row">
+                      <dt>Blocked on a human</dt>
+                      <dd>
+                        <ul class="card-run-facts">
+                          <li>“Read the forge job logs behind pull request 866” (yoyodyne-ifd.434.15): grant the harness's token read access to the repository's Actions — a repository setting the harness's token cannot change; since Sep 18, 16:40 UTC; cleared when the act is recorded on report-00000000000000000000000000000077</li>
+                        </ul>
+                      </dd>
+                    </div>
+                    <div class="figure-row">
+                      <dt>Lane</dt>
+                      <dd>release</dd>
+                    </div>
+                    <div class="figure-row">
+                      <dt>Why</dt>
+                      <dd>blocked on 1 open ask (exchange-0123456789abcdef); blocked on a human for 1 thing</dd>
+                    </div>
+                    <div class="figure-row">
+                      <dt>Last pass</dt>
+                      <dd>completed 13:40 UTC</dd>
+                    </div>
+                    <div class="figure-row">
+                      <dt>Report</dt>
+                      <dd>written 13:40 UTC</dd>
+                    </div>
+                  </dl>
+                  <p class="manager-open">
+                    <button class="item-open manager-report" type="button" data-report="release-pgm">Open release-pgm's current report</button>
+                  </p>
+                </li>
+                <li class="held manager tone-waiting edge-waits">
+                  <div class="held-head">
+                    <span class="held-kind">program manager</span>
+                    <span class="state-word tone-waiting">blocked</span>
+                  </div>
+                  <h3 class="held-title">writing-pgm</h3>
+                  <dl class="held-facts">
+                    <div class="figure-row">
+                      <dt>Completed</dt>
+                      <dd>none in the last 24 hours</dd>
+                    </div>
+                    <div class="figure-row">
+                      <dt>Handed off</dt>
+                      <dd>none in the last 24 hours</dd>
+                    </div>
+                    <div class="figure-row">
+                      <dt>Blocked on a human</dt>
+                      <dd>none</dd>
+                    </div>
+                    <div class="figure-row">
+                      <dt>Lane</dt>
+                      <dd>writing</dd>
+                    </div>
+                    <div class="figure-row">
+                      <dt>Why</dt>
+                      <dd>blocked on 1 open ask (exchange-0123456789abcdef); 1 blocker its report names that the record does not bear out</dd>
+                    </div>
+                    <div class="figure-row">
+                      <dt>Last pass</dt>
+                      <dd>completed 13:40 UTC</dd>
+                    </div>
+                    <div class="figure-row">
+                      <dt>Report</dt>
+                      <dd>written 13:40 UTC</dd>
+                    </div>
+                  </dl>
+                  <p class="manager-open">
+                    <button class="item-open manager-report" type="button" data-report="writing-pgm">Open writing-pgm's current report</button>
+                  </p>
+                </li>
+              </ul>
+              <p id="managers-list-more" class="show-all-line" hidden>
+                <button class="show-all" type="button" data-show-all="managers-list">Show all 3</button>
+              </p>
+            </div>
+          </div>
+        </section>
+        <div role="status">
+          <p id="empty-sections" class="empty-sections" tabindex="-1">Nothing to show in: Running now, Waiting, Where the work stands, Waiting on a decision, Problems, Spend, What finished.</p>
+        </div>
+      </div>
+    </main>
+    <script src="about:blank" data-note="the script ran once to produce this render; it is not loaded again here"></script>
+    <script src="assets/machine-bar.js" data-build></script>
+    <script src="about:blank" data-note="the script ran once to produce this render; it is not loaded again here"></script>
+    <script src="about:blank" data-note="the script ran once to produce this render; it is not loaded again here"></script>
+  </body>
+</html>

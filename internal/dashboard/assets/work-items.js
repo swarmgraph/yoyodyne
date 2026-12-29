@@ -396,14 +396,6 @@
 
   // ---- one row --------------------------------------------------------------------
 
-  // The colour a state word takes (docs/parts/dashboard-styles.md, State words),
-  // by the detail where the detail has one of its own.
-  var tones = {
-    "worked-on": "working", approved: "working", stopped: "wrong", merged: "landed",
-    paused: "waiting", "handed-back": "waiting",
-    "checks-answered": "wrong", unreadable: "wrong", "person-step": "wrong"
-  };
-
   function cell(className) {
     var made = make("td", className);
     made.setAttribute("role", "cell");
@@ -417,7 +409,8 @@
   }
 
   function row(item, state, detail) {
-    var made = make("tr", "work-item tone-" + (tones[detail.key] || tones[state.key] || "plain"));
+    var tone = pageWords.itemTone(state.key, detail.key);
+    var made = make("tr", "work-item tone-" + tone);
     made.setAttribute("role", "row");
 
     var what = cell("work-item-what");
@@ -429,7 +422,7 @@
     what.appendChild(make("p", "work-item-id", item.id + (item.placed_first ? " · " + item.placed_first : "")));
 
     var where = cell("work-item-state");
-    where.appendChild(make("span", "state-word", state.name));
+    where.appendChild(pageWords.stateWord(state.name, tone));
     where.appendChild(make("p", "work-item-detail", detail.name));
     if (item.step) {
       var bars = make("span", "work-item-bars");

@@ -460,6 +460,27 @@
       "decide": "closed"
     }
   },
+  "managers-blocked": {
+    "page": "ready",
+    "sections": {
+      "live": "hidden",
+      "paused": "hidden",
+      "pipeline": "hidden",
+      "waiting": "hidden",
+      "factory": "hidden",
+      "spend": "hidden",
+      "throughput": "hidden",
+      "yours": "empty",
+      "summary": "ready",
+      "managers": "ready"
+    },
+    "popups": {
+      "grouping": "closed",
+      "card": "closed",
+      "report": "closed",
+      "decide": "closed"
+    }
+  },
   "quiet": {
     "page": "ready",
     "sections": {
@@ -2215,6 +2236,27 @@
       "throughput": "ready",
       "managers": "ready",
       "reports": "ready"
+    },
+    "popups": {
+      "grouping": "closed",
+      "card": "closed",
+      "report": "ready",
+      "decide": "closed"
+    }
+  },
+  "report-blocked-on-you": {
+    "page": "ready",
+    "sections": {
+      "live": "hidden",
+      "paused": "hidden",
+      "pipeline": "hidden",
+      "waiting": "hidden",
+      "factory": "hidden",
+      "spend": "hidden",
+      "throughput": "hidden",
+      "yours": "empty",
+      "summary": "ready",
+      "managers": "ready"
     },
     "popups": {
       "grouping": "closed",

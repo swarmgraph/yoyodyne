@@ -148,7 +148,7 @@ func TestTheDocumentsPageLoadsNothingFromAnywhereElseAndNamesEveryStateInWords(t
 			t.Fatalf("documents.js does not name the state %q in words", state)
 		}
 	}
-	if !strings.Contains(script, `make("span", "document-state", state)`) || !strings.Contains(script, `var noCode = "covers no code";`) {
+	if !strings.Contains(script, `pageWords.stateWord(state, stateTones[state])`) || !strings.Contains(script, `var noCode = "covers no code";`) {
 		t.Fatal("documents.js does not write each state as words")
 	}
 	// Each name links to the document's own page in a tab of its own, and
@@ -175,7 +175,7 @@ func TestTheDocumentsPageLoadsNothingFromAnywhereElseAndNamesEveryStateInWords(t
 			t.Fatalf("documents.js does not carry %s", words)
 		}
 	}
-	for _, words := range []string{`make("span", "document-state", "kept waiting")`, `make("span", "document-state", "kept by your answer")`, `make("p", "", each.says + ".")`, "reading.held_problem"} {
+	for _, words := range []string{`pageWords.stateWord("kept waiting", "waiting")`, `pageWords.stateWord("kept by your answer", "waiting")`, `make("p", "", each.says + ".")`, "reading.held_problem"} {
 		if !strings.Contains(script, words) {
 			t.Fatalf("documents.js does not carry %s", words)
 		}

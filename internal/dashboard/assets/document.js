@@ -1325,7 +1325,7 @@
     element.classList.toggle("passage-threaded", passage.threaded);
     if (passage.answering) {
       var coming = document.createElement("span");
-      coming.className = "passage-mark passage-answer-mark";
+      coming.className = "passage-mark passage-answer-mark state-word tone-working";
       coming.textContent = "Answer on its way";
       element.insertBefore(coming, element.firstChild);
     }
@@ -1337,7 +1337,7 @@
     }
     if (passage.agreed) {
       var mark = document.createElement("span");
-      mark.className = "passage-mark";
+      mark.className = "passage-mark state-word tone-plain";
       mark.textContent = "Agreed";
       element.insertBefore(mark, element.firstChild);
     }
@@ -2906,7 +2906,9 @@
           }
           card.setAttribute("data-state", "ready");
           card.appendChild(paragraph("view-title", body.title + " (" + body.id + ")"));
-          card.appendChild(paragraph("view-line", "Status: " + pageWords.said("status", body.status) + ". Priority: P" + body.priority + "."));
+          var status = lineWithState("Status: ", pageWords.said("status", body.status), pageWords.tone("status", body.status));
+          status.appendChild(document.createTextNode(". Priority: P" + body.priority + "."));
+          card.appendChild(status);
           card.appendChild(paragraph("view-line waiting-item-text", "Description: " + (body.description || "none")));
         });
       }).catch(function (error) {
@@ -3136,15 +3138,16 @@
   // edit goes through the ask act to the role that moves it next, and decides
   // nothing.
 
-  // The outcomes an edit can end with, in words, and what each one names.
+  // The outcomes an edit can end with, in words, what each one names, and,
+  // where it is not grey, the colour of its state word.
   var outcomeWords = {
-    "already-true": ["Satisfied, with evidence", "Evidence, as the role wrote it and not checked: "],
+    "already-true": ["Satisfied, with evidence", "Evidence, as the role wrote it and not checked: ", "landed"],
     "existing-work": ["Covered by existing work", ""],
     "new-work": ["New work", ""],
     replaced: ["Superseded", "Replaced by "],
     declined: ["Declined, with a reason", "Why it was declined: "],
     "wording-only": ["Wording only", "The meaning is unchanged, so no work was made. "],
-    open: ["Open, with no outcome yet", "Who moves it next: "]
+    open: ["Open, with no outcome yet", "Who moves it next: ", "waiting"]
   };
   var outcomeReads = 0;
 
@@ -3252,7 +3255,7 @@
     }
     var words = outcomeWords[edit.outcome] || ["Not known: this outcome has no words on this page", ""];
     var names = edit.names || "";
-    item.appendChild(lineWithState("Outcome: ", words[0]));
+    item.appendChild(lineWithState("Outcome: ", words[0], words[2]));
     if (edit.outcome === "existing-work" || edit.outcome === "new-work") {
       item.appendChild(itemCard(names));
     } else if (edit.outcome === "replaced") {
@@ -3314,16 +3317,9 @@
     });
   }
 
-  function stateWord(words) {
-    var word = document.createElement("span");
-    word.className = "state-word";
-    word.textContent = words;
-    return word;
-  }
-
-  function lineWithState(lead, words) {
+  function lineWithState(lead, words, tone) {
     var p = paragraph("view-line", lead);
-    p.appendChild(stateWord(words));
+    p.appendChild(pageWords.stateWord(words, tone || "plain"));
     return p;
   }
 
@@ -3650,7 +3646,7 @@
     row.appendChild(itemCard(item.id, item.title));
     row.appendChild(stateLine(item));
     if (item.flag) {
-      row.appendChild(lineWithState("Needs attention: ", item.flag.state));
+      row.appendChild(lineWithState("Needs attention: ", item.flag.state, "waiting"));
       row.appendChild(paragraph("view-line", item.flag.says));
     }
     if (item.says) {
@@ -3664,7 +3660,7 @@
   }
 
   function stateLine(item) {
-    var line = lineWithState("State: ", item.state);
+    var line = lineWithState("State: ", item.state, pageWords.itemTone(item.state_key, item.detail_key));
     if (item.detail) {
       line.appendChild(document.createTextNode(": " + item.detail));
     }
@@ -3836,22 +3832,20 @@
   // document's own check can be in. The words are the server's
   // (readmodel.ReadPassageVerification), and one with no colour here is grey.
   var checkTones = {
-    Verified: "tone-landed",
-    Passed: "tone-landed",
-    "Partly met": "tone-waiting",
-    "Could not tell": "tone-waiting",
-    "Possible conflict": "tone-waiting",
-    "Not met": "tone-wrong",
-    Failed: "tone-wrong",
-    "Description found out of date": "tone-wrong",
-    "Not checked: a source could not be read": "tone-wrong",
-    "Not checked: a read was refused": "tone-wrong"
+    Verified: "landed",
+    Passed: "landed",
+    "Partly met": "waiting",
+    "Could not tell": "waiting",
+    "Possible conflict": "waiting",
+    "Not met": "wrong",
+    Failed: "wrong",
+    "Description found out of date": "wrong",
+    "Not checked: a source could not be read": "wrong",
+    "Not checked: a read was refused": "wrong"
   };
 
   function checkWord(words) {
-    var word = stateWord(words);
-    word.className += " " + (checkTones[words] || "tone-plain");
-    return word;
+    return pageWords.stateWord(words, checkTones[words] || "plain");
   }
 
   var verificationReads = 0;
@@ -4066,13 +4060,6 @@
     return item;
   }
 
-  // stepTones is the colour of each step (docs/parts/dashboard-styles.md, State
-  // words), beside its words in page-words.js.
-  var stepTones = {
-    "on-its-way": "waiting", "being-answered": "working", answered: "landed",
-    "not-sent": "wrong", "not-known-if-sent": "wrong", "not-answered": "wrong"
-  };
-
   // addStep says how far one of his messages has got and since when and, for
   // one that failed, why, what to do next, and a button that puts its words
   // back. A message from before messages had steps says nothing.
@@ -4080,11 +4067,12 @@
     if (!message.step) {
       return;
     }
-    var line = paragraph("thread-step tone-" + (stepTones[message.step] || "plain"), "");
-    line.appendChild(stateWord(pageWords.said("step", message.step)));
+    var tone = pageWords.tone("step", message.step);
+    var line = paragraph("thread-step", "");
+    line.appendChild(pageWords.stateWord(pageWords.said("step", message.step), tone));
     line.appendChild(document.createTextNode((message.step === "on-its-way" || message.step === "being-answered" ? " since " : " ") + pageWords.moment(message.step_at)));
     item.appendChild(line);
-    if (stepTones[message.step] !== "wrong") {
+    if (tone !== "wrong") {
       return;
     }
     if (message.step_reason) {

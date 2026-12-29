@@ -2,9 +2,10 @@
 // moment, the one way they write a duration, and the words they show for a
 // value the read model stores as a code. The dashboard page design pass sets all three
 // (docs/designs/dashboard-design.md, under "Rules for the page": labels in
-// ordinary words and times written one way). It touches no document, so
-// dashboard.js draws with it and testdata/page-words.test.js runs it under
-// Node, holding the table of words to the read model's own lists of values.
+// ordinary words and times written one way). It also holds the colour of each
+// state and makes the one shape a state word has. Nothing else in it touches a
+// document, so testdata/page-words.test.js runs it under Node, holding the
+// table of words to the read model's own lists of values.
 
 var pageWords = (function () {
   "use strict";
@@ -76,6 +77,58 @@ var pageWords = (function () {
       "not-answered": "Not answered"
     }
   };
+
+  // tones is the colour of the state word each of those values is drawn as
+  // (docs/parts/dashboard-styles.md, State words): working is blue, waiting
+  // amber, wrong red, landed green and plain grey. What waits on the operator
+  // is red whatever its value says, which the page decides where it knows it.
+  // A test fails on a value with none of the five.
+  var tones = {
+    phase: {
+      developing: "working", checking: "working", reviewing: "working", integrating: "working",
+      completing: "working", cleaning_up: "working", complete: "landed"
+    },
+    problem: { broken: "wrong", stalled: "wrong", blocked: "waiting", degraded: "waiting", leftover: "plain" },
+    manager: { blocked: "waiting", stale: "wrong", working: "working" },
+    epic: {
+      cancelled: "plain", "delivered-integrated": "landed", "delivered-handed-over": "landed", working: "working",
+      "out-of-budget": "wrong", "waiting-on-the-operator": "wrong", "blocked-outside-the-factory": "waiting"
+    },
+    status: { open: "plain", in_progress: "working", blocked: "waiting", deferred: "plain", closed: "plain" },
+    step: {
+      "on-its-way": "waiting", "being-answered": "working", answered: "landed",
+      "not-sent": "wrong", "not-known-if-sent": "wrong", "not-answered": "wrong"
+    }
+  };
+
+  // tone is the colour of one stored value's state word; a value the page has
+  // no words for says nothing good or bad, so it is grey.
+  function tone(list, value) {
+    var named = tones[list];
+    return named && Object.prototype.hasOwnProperty.call(named, value) ? named[value] : "plain";
+  }
+
+  // itemTones is the colour of a work item's state (readmodel.WorkItemStates),
+  // by the detail where the detail has one of its own, and grey where neither
+  // is here.
+  var itemTones = {
+    "worked-on": "working", approved: "working", stopped: "wrong", merged: "landed",
+    paused: "waiting", "handed-back": "waiting",
+    "checks-answered": "wrong", unreadable: "wrong", "person-step": "wrong"
+  };
+
+  function itemTone(state, detail) {
+    return itemTones[detail] || itemTones[state] || "plain";
+  }
+
+  // stateWord is a state in the one shape a state word has on every page, in
+  // one of the five colours above.
+  function stateWord(words, colour) {
+    var word = document.createElement("span");
+    word.className = "state-word tone-" + colour;
+    word.textContent = words;
+    return word;
+  }
 
   // said is the words for one stored value of the given list, and, for a
   // value the page has no words for, a sentence saying so rather than the
@@ -160,7 +213,7 @@ var pageWords = (function () {
     return plural(days, "day") + (hours % 24 ? " " + plural(hours % 24, "hour") : "");
   }
 
-  return { stored: stored, said: said, moment: moment, duration: duration };
+  return { stored: stored, tones: tones, said: said, tone: tone, itemTones: itemTones, itemTone: itemTone, stateWord: stateWord, moment: moment, duration: duration };
 })();
 
 if (typeof module !== "undefined" && module.exports) {
