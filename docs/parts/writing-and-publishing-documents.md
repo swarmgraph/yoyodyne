@@ -12,7 +12,7 @@ covers:
     - internal/artifact/publication.go
     - internal/artifact/section.go
     - internal/orchestrator/documentpublication.go
-checked_at: 8463f3305f07f2c272455dae887ae810fa2639f3
+checked_at: e69185dce540cc004e0de6c034d4d66672fefd06
 built: built
 parent: overview
 passages:
@@ -27,11 +27,11 @@ passages:
     - id: p6.3
       at: rules-that-must-hold/3
       words: 'Three approvers exist: the operator; the harness, only'
-      changed: 6
+      changed: 7
     - id: p6.4
       at: rules-that-must-hold/4
       words: A write is refused before anybody is asked
-      changed: 6
+      changed: 7
     - id: p6.5
       at: rules-that-must-hold/5
       words: A confirmed document never becomes an uncommitted change
@@ -41,25 +41,25 @@ passages:
       words: Every write goes through the confined repository writer,
       changed: 6
 status: active
-revision: 6
+revision: 7
 changed:
     action: amended
     by: architect
-    at: 2026-12-28T12:13:33.497887Z
-    reason: 'Carries two developer proposals from recording what became of each edit (yoyodyne-5hiji.6), bc3d393b and 8459023f. Rule 3 says a settle records no approval, and when the operator is still asked about one. Rule 4 adds the refusals that work brought: a changed agreed passage without exactly one outcome, an entry or name that leads nowhere, a settle of an edit that is not open or by a role that does not own the document, more than 50 open edits, and a file over its limit. Read against main at 8463f3305. Replaces the revision sent just before it, whose rule 3 left out the case where no reviewed run can carry a settle.'
+    at: 2026-12-29T03:00:08.463187Z
+    reason: Carries the approved change from owner document page piece 7b, where a role says what a change to an agreed passage affects (yoyodyne-daaaq), and answers report 45ca5329. Rule 3 says a revision that asks the owner a question is confirmed only by the operator's answer. Rule 4 adds the refusal of a missing or incomplete account of what a change affects. Sentences rule 4 repeated from the section above are cut to keep the file inside its limit. Read from the approved change at e188402d6.
     outcomes:
         - passage: p6.3
           outcome: already-true
-          names: 'Settling an open edit landed on main at 19adc8da6 (yoyodyne-5hiji.6): PrepareConfirmation in internal/artifact/publication.go confirms a settle whatever the setting, and ApproveWrite in internal/chat/document.go records no approval for one.'
+          names: 'Built by owner document page piece 7b, where a role says what a change affects (yoyodyne-daaaq), read at e188402d6: PrepareConfirmation in internal/artifact/publication.go does not confirm a revision that asks a question.'
         - passage: p6.4
           outcome: already-true
-          names: 'The refusals landed on main at 19adc8da6 (yoyodyne-5hiji.6): recordEdits and settle in internal/artifact/outcomes.go, CheckWrite in write.go, and outcomeWorkProblems in internal/chat/editsettling.go, with their tests.'
+          names: 'Built by owner document page piece 7b (yoyodyne-daaaq), read at e188402d6: WrittenProblems and AnswerProblems in internal/artifact/impact.go, and accountForImpact in internal/chat/documentimpact.go, with their tests.'
 approved:
     policy: approvals.designs
-    revision: 6
+    revision: 7
     by: harness
-    at: 2026-12-28T12:13:33.497887Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7512, for document-7512.1 under the automatic approval policy
+    at: 2026-12-29T03:00:08.463187Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7645, for document-7645.1 under the automatic approval policy
 ---
 # Writing, approving and publishing documents
 
@@ -80,8 +80,8 @@ It does four things:
 
 1. Who may write a kind is decided in code. The brief, the goals, the documents bounding the goals and the operating rules belong to the Lead Product Manager's capability; designs, specifications, decision records, part descriptions and guides to the architect's; invariants to the capability for invariants. The owner is read from the registry of which role holds which capability, and a kind whose capability is held by no role or by more than one has no owner. Every create, revision and ending goes through the one authorization check. Recording the operator's approval does not, because the operator is not one of the roles.
 2. A document is unapproved, approved as it stands, or amended since it was approved, and this is read from `approved` and `since`: no `approved` line is unapproved, `since` at zero is approved as it stands, and anything else is amended. The store works out `since` as it records each revision, in one place. Revisions that only gave goals identifiers, and rewordings the Lead Product Manager recorded as consistent with intent, do not raise it; for a document stating goals, a rewording is left out of the count only where the document stood approved before it.
-3. Three approvers exist: the operator; the harness, only under a named approval setting for designs, goals or the brief; and the Lead Product Manager, only for her own change marked consistent with intent whose reason opens with the work item that directed it. A document of the product's intent, meaning any of those four kinds or anything filed in the specification folder, is never confirmed by an automatic setting. Creating the goals or the brief, adding or removing a goal, and revising a goals document that was not approved as it stood are the operator's however they are marked. A settle changes no text, so it records no approval in the document, whatever the setting, and nobody is asked about it where a reviewed run can carry it. Where none can, it waits for the operator, because it is then written into the main checkout.
-4. A write is refused before anybody is asked about it wherever the answer cannot change: its shape, the role's authority, a new document filed anywhere but its own kind's folder (being inside some document folder is not enough, and a store not told where kinds are filed refuses), a new document naming no parent once the project has an overview (the overview and invariants aside), an id already taken, reviving a superseded or retired document, a section heading the document lacks or has twice, a covers pattern that cannot be read, holds pattern characters in its folder, or matches no file directly in its folder, text below the header that its kind refuses, agreed passages that cannot be matched for certain, a changed agreed passage without its outcome, a settle that names no open edit, and a file over its size limit. The text check is the one in `bodycheck.go`: a part description whose sections or size are wrong, and a goals document stating a goal with no identity whose words run over 400 bytes, because work could not name it, which the goal package registers. It runs on a creation and on a revision that carries text; for a revision of one section it judges the whole document that section would leave, and a revision carrying no text keeps the document's text, which is not judged again. The passage check is `MatchPassages` in `passagematch.go`, called from `Store.CheckWrite`: it refuses a revision whose agreed passages cannot be matched for certain with those the header recorded before, and a "passages" field that names a passage or identity that does not exist or contradicts a certain match. Its refusal names each passage left unmatched on either side, by its heading and first words, and says how to write the document again to settle it. The outcomes check is in `outcomes.go`: a revision gives exactly one outcome for each agreed passage it changes, adds or removes, and is refused for one with none or two, for an entry on a passage it did not change, for a role, passage, revision or work item named that does not exist, for new work created before the edit was made, and where it would leave more than 50 edits open. A settle is refused for an edit that is not open and from a role that does not own the document. A creation has no earlier passages, so it owes no outcomes, and an invariant carries no passage identities, so neither check applies to it and one giving outcomes is refused. A covers entry that is a plain file or folder naming nothing is not refused here; the header check run by the tests refuses it. The store repeats these checks when it writes, and the match and outcomes checks run again on the text actually recorded; only the work items an outcome names are checked by the conversation alone.
+3. Three approvers exist: the operator; the harness, only under a named approval setting for designs, goals or the brief; and the Lead Product Manager, only for her own change marked consistent with intent whose reason opens with the work item that directed it. A document of the product's intent, meaning any of those four kinds or anything filed in the specification folder, is never confirmed by an automatic setting. Creating the goals or the brief, adding or removing a goal, and revising a goals document that was not approved as it stood are the operator's however they are marked. A revision that asks the owner a question is confirmed only by the operator's answer, whatever its kind's setting says. A settle changes no text, so it records no approval in the document, whatever the setting, and nobody is asked about it where a reviewed run can carry it. Where none can, it waits for the operator, because it is then written into the main checkout.
+4. A write is refused before anybody is asked about it wherever the answer cannot change: its shape, the role's authority, a new document filed anywhere but its own kind's folder (being inside some document folder is not enough, and a store not told where kinds are filed refuses), a new document naming no parent once the project has an overview (the overview and invariants aside), an id already taken, reviving a superseded or retired document, a section heading the document lacks or has twice, a covers pattern that cannot be read, holds pattern characters in its folder, or matches no file directly in its folder, text below the header that its kind refuses, agreed passages that cannot be matched for certain, a changed agreed passage without its outcome, a missing or incomplete account of what a change affects, a settle that names no open edit, and a file over its size limit. The text check is the one in `bodycheck.go`: a part description whose sections or size are wrong, and a goals document stating a goal with no identity whose words run over 400 bytes. It runs on a creation and on a revision that carries text; for a revision of one section it judges the whole document that section would leave. The passage check is `MatchPassages` in `passagematch.go`: it refuses a revision whose agreed passages cannot be matched for certain with those the header recorded before, and a "passages" field that names a passage or identity that does not exist or contradicts a certain match. The outcomes check is in `outcomes.go`: a revision gives exactly one outcome for each agreed passage it changes, adds or removes, and is refused for one with none or two, for an entry on a passage it did not change, for a role, passage, revision or work item named that does not exist, for new work created before the edit was made, and where it would leave more than 50 edits open. The account check is in `impact.go` and `internal/chat/documentimpact.go`: a revision that changes agreed passages in more than wording has an entry for each, and answers once for everything the harness finds depends on them, up to 50. Where one of the four reasons applies, it asks exactly one question, saying what answering unblocks, and is not marked consistent with intent. A settle is refused for an edit that is not open and from a role that does not own the document. A creation has no earlier passages, so it owes no outcomes and no account, and an invariant carries no passage identities, so none of these checks applies to it and one giving either is refused. A covers entry that is a plain file or folder naming nothing is not refused here; the header check run by the tests refuses it. The store repeats these checks when it writes, and the match and outcomes checks run again on the text actually recorded; the conversation alone checks the work items an outcome names and whether an account answers for everything.
 5. A confirmed document never becomes an uncommitted change in the main checkout. It is prepared as the file a reviewed run lands, carrying a digest of the file it replaces, so a file changed underneath it is caught. The run sets the checked commit, only for a document that covers code, and the landed copy is compared with the confirmed one allowing that difference alone. Approval from the command line writes into the checkout only where no reviewed run can carry it: no reviewer configured, or intent kept in a companion repository.
 6. Every write goes through the confined repository writer, and the limits on a write are the ones the Documents part states.
 
