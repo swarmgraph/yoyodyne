@@ -176,6 +176,12 @@ type Request struct {
 	// command under the developer session's restrictions
 	// (DeveloperRestrictions.Wrap). Nil starts every check as it is.
 	Wrap func(execution.Command) (execution.Command, error)
+	// TellMachineFailures asks for a check the machine had no room to run to be
+	// told apart from one the change failed (Result.MachineShort and
+	// Result.FilledMachine, machineshort.go), for a caller that waits and runs
+	// it again. Every other caller gets each check judged with neither: one whose
+	// shell never started is an error and no result.
+	TellMachineFailures bool
 	// Yield starts every check at a lower priority than the harness's own
 	// processes, so it takes the machine's spare time (yield.go). Only the
 	// supervisor's runs on the branch's head ask for it.
@@ -446,7 +452,10 @@ func (r Runner) Run(ctx context.Context, request Request, sink func(execution.Ev
 			}
 			checkEnvironment = withTemporary(checkEnvironment, temporary.path)
 		}
-		machine := r.watchMachine(request.RunID)
+		var machine *machineWatch
+		if request.TellMachineFailures {
+			machine = r.watchMachine(request.RunID)
+		}
 		launched := execution.Command{
 			Name:    shell,
 			Args:    []string{"-c", command},
@@ -459,7 +468,7 @@ func (r Runner) Run(ctx context.Context, request Request, sink func(execution.Ev
 			OutputRecord: execution.EventLogOf(request.RunID),
 			Redactor:     redactor,
 			Gate:         gate,
-			Started:      func(process execution.StartedProcess) { machine.group.Store(int64(process.ProcessGroup)) },
+			Started:      machine.started,
 		}
 		if request.Yield {
 			launched = yielding(launched)

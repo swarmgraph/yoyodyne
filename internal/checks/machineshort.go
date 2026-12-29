@@ -23,7 +23,8 @@ import (
 // own processes were more than half of the user's: then the change filled the
 // machine and the failure is the change's (Result.FilledMachine). What is done
 // about a machine's failure is the caller's
-// (internal/orchestrator/machineshort.go).
+// (internal/orchestrator/machineshort.go), so none of this is asked for a caller
+// that does nothing about it (Request.TellMachineFailures).
 
 // cannotStartReasons are the operating system's words for having no room for
 // another process, in lower case. The list is closed: a line holding neither,
@@ -67,7 +68,8 @@ func (m MachineShortage) Says() string {
 }
 
 // machineWatch makes the first of a check's two readings, once, as its output
-// arrives, and judges both once it has ended.
+// arrives, and judges both once it has ended. A nil watch, which is that of a
+// request that did not ask, sees nothing.
 type machineWatch struct {
 	machine MachineReader
 	runID   string
@@ -90,9 +92,16 @@ func (w *machineWatch) read() execution.MachineReading {
 	return w.machine.Read(execution.CheckProcesses{RunID: w.runID, ProcessGroup: int(w.group.Load())})
 }
 
+// started notes the check's process group.
+func (w *machineWatch) started(process execution.StartedProcess) {
+	if w != nil {
+		w.group.Store(int64(process.ProcessGroup))
+	}
+}
+
 // add looks for the first line saying a program could not be started.
 func (w *machineWatch) add(text string) {
-	if w.line != "" {
+	if w == nil || w.line != "" {
 		return
 	}
 	for _, line := range strings.Split(text, "\n") {
@@ -110,7 +119,7 @@ func (w *machineWatch) add(text string) {
 // notStarted reports a check whose own process the machine had no room to
 // start, which prints nothing: the refusal to start it is the line.
 func (w *machineWatch) notStarted(err error) bool {
-	if !errors.Is(err, execution.ErrProcessNotStarted) {
+	if w == nil || !errors.Is(err, execution.ErrProcessNotStarted) {
 		return false
 	}
 	w.add(err.Error())
@@ -122,7 +131,7 @@ func (w *machineWatch) notStarted(err error) bool {
 // words for whoever is handed the failure. Both are empty for every other
 // failure.
 func (w *machineWatch) judge() (*MachineShortage, string) {
-	if w.line == "" {
+	if w == nil || w.line == "" {
 		return nil, ""
 	}
 	atEnd := w.read()

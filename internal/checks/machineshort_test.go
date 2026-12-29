@@ -2,6 +2,7 @@ package checks
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -39,7 +40,7 @@ var (
 func runSaying(t *testing.T, line string, machine MachineReader) Result {
 	t.Helper()
 	results, _, err := (Runner{Process: execution.OSProcessRunner{}, Machine: machine}).Run(context.Background(),
-		Request{RunID: "run-0123456789abcdef0123456789abcdef", Directory: t.TempDir(), Commands: []string{
+		Request{TellMachineFailures: true, RunID: "run-0123456789abcdef0123456789abcdef", Directory: t.TempDir(), Commands: []string{
 			fmt.Sprintf("echo '--- FAIL: TestGit (0.00s)'; echo '%s'; exit 1", line), "true",
 		}}, nil)
 	if err != nil || len(results) != 1 || results[0].Passed {
@@ -105,12 +106,30 @@ func (refusingProcess) Run(context.Context, execution.Command, execution.OutputO
 func TestACheckWhoseOwnShellCouldNotBeStartedIsTheMachinesFailure(t *testing.T) {
 	t.Parallel()
 
-	request := Request{RunID: "run-0123456789abcdef0123456789abcdef", Directory: t.TempDir(), Commands: []string{"true"}}
+	request := Request{TellMachineFailures: true, RunID: "run-0123456789abcdef0123456789abcdef", Directory: t.TempDir(), Commands: []string{"true"}}
 	results, _, err := (Runner{Process: refusingProcess{}, Machine: &readings{given: []execution.MachineReading{outOfProcesses}}}).Run(context.Background(), request, nil)
 	if err != nil || len(results) != 1 || results[0].MachineShort == nil {
 		t.Fatalf("Run() = %#v, %v; want the machine's failure", results, err)
 	}
 	if _, _, err := (Runner{Process: refusingProcess{}, Machine: &readings{}}).Run(context.Background(), request, nil); err == nil {
 		t.Fatal("Run() on a machine with room returned no error, want the refusal to start reported as before")
+	}
+}
+
+// A caller that does not wait for the machine is told of neither sign: a check
+// is judged on its exit and output alone, one whose shell never started is an
+// error with no result, and the machine is not read.
+func TestACallerThatDoesNotAskHasItsChecksJudgedWithoutTheMachine(t *testing.T) {
+	t.Parallel()
+
+	machine := &readings{given: []execution.MachineReading{outOfProcesses, outOfProcesses}}
+	request := Request{RunID: "run-0123456789abcdef0123456789abcdef", Directory: t.TempDir(), Commands: []string{"echo '" + shellCannotStart + "'; exit 1"}}
+	results, _, err := (Runner{Process: refusingProcess{}, Machine: machine}).Run(context.Background(), request, nil)
+	if !errors.Is(err, execution.ErrProcessNotStarted) || len(results) != 0 {
+		t.Fatalf("Run() = %#v, %v; want the refusal to start as an error and no result", results, err)
+	}
+	results, _, err = (Runner{Process: execution.OSProcessRunner{}, Machine: machine}).Run(context.Background(), request, nil)
+	if err != nil || len(results) != 1 || results[0].Passed || results[0].MachineShort != nil || len(machine.asked) != 0 {
+		t.Fatalf("Run() = %#v, %v with %d readings; want an ordinary failure and none", results, err, len(machine.asked))
 	}
 }

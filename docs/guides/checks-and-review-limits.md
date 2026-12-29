@@ -480,4 +480,6 @@ and a report naming the check. Neither hands the change back to its developer.
 
 The rule covers a run's checks before review and before landing, and the merge
 queue's. The tests of the environments a work item names, the checks run after a
-change lands, and the regular run on the main branch are judged as before.
+change lands, and the regular run on the main branch do not wait for the machine
+and are judged on their exit and output alone. One the machine could not start at
+all is recorded as not having run.

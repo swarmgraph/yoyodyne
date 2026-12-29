@@ -46,7 +46,7 @@ type MachineWait struct {
 	// check on this commit, the one going included.
 	WaitedSeconds int64 `json:"waited_seconds,omitempty"`
 	// NextLookAt is when the machine is next looked at, and nil once the check
-	// was started again, or where no wait was begun.
+	// was started again, or once every rerun is used.
 	NextLookAt *time.Time `json:"next_look_at,omitempty"`
 	// Reruns is how many times the check was started again.
 	Reruns int `json:"reruns,omitempty"`
@@ -70,8 +70,12 @@ func (w MachineWait) WaitSpent() bool { return w.Waited() >= MaxMachineWait }
 func (w MachineWait) RerunsSpent() bool { return w.Reruns >= MaxMachineReruns }
 
 // BeginWait begins the next wait at now, and refuses where the time is spent.
+// The check is then still waiting, with its next look due at once, so whoever
+// takes it up later looks at the machine, and counts a rerun, before running it.
 func (w *MachineWait) BeginWait(now time.Time) bool {
 	if w.WaitSpent() {
+		due := now.UTC()
+		w.NextLookAt = &due
 		return false
 	}
 	step := machineWaitStep

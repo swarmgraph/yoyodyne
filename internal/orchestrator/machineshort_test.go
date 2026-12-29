@@ -60,16 +60,25 @@ func (m *fedMachine) sleep(ctx context.Context, duration time.Duration) error {
 	return ctx.Err()
 }
 
-// sleptFor reports the waits adding up to want, less the real time spent
-// writing the record between them, which each wait is shortened by.
-func (m *fedMachine) sleptFor(want time.Duration) bool {
+// Now is the machine's own clock, which only its sleeps move.
+func (m *fedMachine) Now() time.Time {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	return time.Date(2026, 12, 28, 9, 0, 0, 0, time.UTC).Add(m.sleptLocked())
+}
+
+func (m *fedMachine) sleptLocked() time.Duration {
 	var total time.Duration
 	for _, slept := range m.slept {
 		total += slept
 	}
-	return total <= want && total > want*4/5
+	return total
+}
+
+func (m *fedMachine) trialStarts() int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.trials
 }
 
 // onMachine gives a pipeline the fed machine for its checks and its waits.
@@ -118,8 +127,8 @@ func TestACheckTheMachineFailedRunsAgainOnTheSameChangeAndSpendsNothing(t *testi
 			if len(state.ChecksPassed.Commands) != 2 || state.ChecksPassed.Commands[1] != after {
 				t.Fatalf("checks passed = %#v, want the check after it run too", state.ChecksPassed)
 			}
-			if !machine.sleptFor(13*time.Second) || machine.trials != 1 {
-				t.Fatalf("slept %v with %d trial starts, want 13s and one", machine.slept, machine.trials)
+			if machine.trialStarts() != 1 {
+				t.Fatalf("%d trial starts, want one", machine.trialStarts())
 			}
 		})
 	}
@@ -160,13 +169,13 @@ func TestARunStopsWithItsChangeKeptWhereTheMachineNeverHasRoom(t *testing.T) {
 	if outcome.Integration != nil || !tracker.Blocked || len(provider.RequestsForRole(domain.RoleReviewer)) != 0 {
 		t.Fatalf("outcome = %#v, blocked %t; want no review, nothing landed, and the item blocked", outcome, tracker.Blocked)
 	}
-	if !machine.sleptFor(runstate.MaxMachineWait) || machine.trials != 0 {
-		t.Fatalf("slept %v with %d trial starts, want 15 minutes and none", machine.slept, machine.trials)
-	}
 	assertSavedStopClass(t, store, outcome.RunID, runstate.CauseMachineCouldNotStart.StopClass())
 	state, err := store.Load(outcome.RunID)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if len(state.MachineWaits) != 1 || state.MachineWaits[0].Waited() != runstate.MaxMachineWait || state.MachineWaits[0].Reruns != 0 || machine.trialStarts() != 0 {
+		t.Fatalf("machine waits = %#v with %d trial starts, want 15 minutes and no rerun", state.MachineWaits, machine.trialStarts())
 	}
 	if state.RepairAttempts != 0 || state.ChecksPassed != nil || state.CheckFailure != nil || state.Environmental == nil || !state.Environmental.Refused {
 		t.Fatalf("state = repairs %d, passed %#v, failure %#v, environmental %#v; want nothing spent", state.RepairAttempts, state.ChecksPassed, state.CheckFailure, state.Environmental)
@@ -188,7 +197,7 @@ func machineFailed(command string) checks.Result {
 // waitingFixture is rerunFixture on a fed machine.
 func waitingFixture(machine *fedMachine, answers ...scriptedAnswer) (*activeRun, *scriptedChecks, checks.Request, []checks.Result) {
 	a, runner, _, request, stage := rerunFixture(answers...)
-	a.pipeline.Machine, a.pipeline.Sleep = machine, machine.sleep
+	a.pipeline.Machine, a.pipeline.Sleep, a.pipeline.Clock = machine, machine.sleep, machine
 	return a, runner, request, stage
 }
 
@@ -206,6 +215,24 @@ func TestACheckTheMachineFailsIsRunAgainThreeTimesAndNoMore(t *testing.T) {
 	}
 	if len(runner.requests) != 4 || short.wait.Reruns != 3 || !strings.Contains(err.Error(), "run again 3 times") {
 		t.Fatalf("asked %d times, wait %#v, error %q; want the first run and three more", len(runner.requests), short.wait, err)
+	}
+}
+
+// The waits are really slept, whole, on a clock only the sleeps move: 15 minutes
+// with a look at the machine after each, and nothing run meanwhile.
+func TestTheWaitsForTheMachineAreSleptWholeAndStopAtFifteenMinutes(t *testing.T) {
+	t.Parallel()
+
+	machine := &fedMachine{shortLooks: -1}
+	a, runner, request, _ := waitingFixture(machine, answer(machineFailed("make fmtcheck")))
+	began := machine.Now()
+	_, _, err := a.pipeline.runChecks(context.Background(), request, nil, a.machineLedger(context.Background()))
+	var short machineCouldNotStart
+	if !errors.As(err, &short) || !short.wait.Waiting() {
+		t.Fatalf("runChecks() error = %v, want the machine's stop with a look still due", err)
+	}
+	if slept := machine.Now().Sub(began); slept != runstate.MaxMachineWait || machine.looks != 19 || len(runner.requests) != 1 {
+		t.Fatalf("slept %s with %d looks and %d runs, want 15 minutes, 19 looks and the one run", slept, machine.looks, len(runner.requests))
 	}
 }
 

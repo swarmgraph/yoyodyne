@@ -26,8 +26,8 @@ import (
 //
 // The check's process has ended and its heavy-check place is given back before
 // any wait, and each rerun begins its limits afresh, so a wait counts against
-// none of them. The rule is "A check the machine could not start programs for"
-// in docs/designs/waiting-out-failures.md.
+// none of them. The rule is "A check that failed because the machine could
+// not start a program" in docs/designs/waiting-out-failures.md.
 
 // MachineRoom reads whether this machine has room to start a program, and
 // tries. It is satisfied by execution.Machine.
@@ -75,6 +75,7 @@ type machineLedger struct {
 // short ends the results in a check stopped by its caller without being
 // launched, as the runner ends a list stopped between two checks.
 func (p Pipeline) runChecks(ctx context.Context, request checks.Request, sink func(execution.Event) error, ledger machineLedger) ([]checks.Result, uint64, error) {
+	request.TellMachineFailures = true
 	last := request.LastSequence
 	var judged []checks.Result
 	// A wait an earlier process began is finished before its check runs again.

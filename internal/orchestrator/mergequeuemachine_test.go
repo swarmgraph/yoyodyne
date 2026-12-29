@@ -63,14 +63,73 @@ func TestAQueueStartsNothingAndKeepsItsPlacesWhileTheMachineHasNoRoom(t *testing
 	if landing, _, err := f.queue.Landing(queueKey, behind.EntryID); err != nil || landing.Handback != nil || f.landing().Handback != nil {
 		t.Fatalf("landing of the entry behind = %#v, %v; want nothing handed back", landing, err)
 	}
-	if f.checks.count != 1 || !machine.sleptFor(runstate.MaxMachineWait) || f.machineReports() != 1 {
-		t.Fatalf("checked %d times, slept %v, %d reports; want once, 15 minutes, and one report", f.checks.count, machine.slept, f.machineReports())
+	generations := f.generations()
+	if waits := generations[len(generations)-1].MachineWaits; f.checks.count != 1 || len(waits) != 1 || waits[0].Waited() != runstate.MaxMachineWait || f.machineReports() != 1 {
+		t.Fatalf("checked %d times, waits %#v, %d reports; want once, 15 minutes, and one report", f.checks.count, waits, f.machineReports())
 	}
-	machine.mu.Lock()
-	machine.shortLooks = 0
-	machine.mu.Unlock()
+	machine.setRoom(true)
 	if landed := f.pass(queueKey); f.landing().Completion == nil {
 		t.Fatalf("pass once the machine has room = %#v, want the entry landed", landed)
+	}
+}
+
+// setRoom says whether every later look finds the machine with room.
+func (m *fedMachine) setRoom(room bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.shortLooks = -1
+	if room {
+		m.shortLooks = 0
+	}
+}
+
+// Once the time for waiting is spent, a check that fails for the machine again
+// is still run only after a look finds room, and at most three times over: on
+// the candidate, and on the target branch itself.
+func TestAQueueWhoseWaitIsSpentStillLooksFirstAndStopsAtThreeReruns(t *testing.T) {
+	t.Parallel()
+
+	always := failsForTheMachine(t, 99, "fork/exec /usr/bin/git: resource temporarily unavailable")
+	for _, test := range []struct {
+		name, check string
+		// before is how many times the check runs before the machine fails it.
+		before int
+	}{
+		{"on the candidate", always, 0},
+		{"on the target branch", "if grep -qs implemented feature.txt; then echo broken; exit 1; fi; " + always, 1},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			machine := &fedMachine{shortLooks: -1}
+			f := shortQueue(t, 0, machine)
+			f.worker.Pipeline.Config.Checks = []string{test.check}
+			filer := &orchestratortest.RecordingFiler{}
+			f.worker.Pipeline.Filer = filer
+			f.promoter.Repair = &recordingRepair{}
+			waits := func(when string, runs int) {
+				t.Helper()
+				if waited := f.pass(queueKey); waited.Outcome != runstate.MergeQueuePassWaiting || f.checks.count != test.before+runs || f.landing().Handback != nil {
+					t.Fatalf("%s: pass = %#v after %d runs, handback %#v; want the queue waiting after %d", when, waited, f.checks.count, f.landing().Handback, test.before+runs)
+				}
+			}
+			waits("the time is spent", 1)
+			for rerun := 1; rerun <= 2; rerun++ {
+				machine.setRoom(true)
+				waits("the machine had room", 1+rerun)
+				machine.setRoom(false)
+				waits("the machine is short again", 1+rerun)
+			}
+			machine.setRoom(true)
+			f.pass(queueKey)
+			handback := f.landing().Handback
+			if handback == nil || handback.Continuation != runstate.MergeQueueReleased || !strings.Contains(handback.Reason, "run again 3 times") || f.checks.count != test.before+4 {
+				t.Fatalf("handback = %#v after %d runs, want the entry released after the third rerun", handback, f.checks.count)
+			}
+			if len(filer.Filed) != 0 {
+				t.Fatalf("filed %#v, want nothing", filer.Filed)
+			}
+		})
 	}
 }
 
