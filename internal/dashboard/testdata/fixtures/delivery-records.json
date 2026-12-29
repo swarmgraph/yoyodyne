@@ -1,0 +1,97 @@
+{
+  "items": [
+    {
+      "id": "yoyodyne-lend",
+      "title": "Neighbours borrow and return tools",
+      "status": "open"
+    },
+    {
+      "id": "yoyodyne-lend.1",
+      "title": "Remind a neighbour the day before a tool is due",
+      "status": "open",
+      "admitted_by": "development-manager",
+      "notes": "Serves passage: sample-goals p1.1 at revision 2"
+    },
+    {
+      "id": "yoyodyne-lend.2",
+      "title": "Lend a tool for a week",
+      "status": "closed",
+      "notes": "Serves passage: sample-goals p1.1 at revision 2"
+    },
+    {
+      "id": "yoyodyne-lend.3",
+      "title": "Say when a tool is due back",
+      "status": "closed",
+      "notes": "Serves passage: sample-goals p1.1 at revision 3"
+    },
+    {
+      "id": "yoyodyne-lend.4",
+      "title": "Collect tools kept too long",
+      "status": "open",
+      "notes": "Serves passage: sample-goals p1.9 at revision 1"
+    },
+    {
+      "id": "yoyodyne-lend.5",
+      "title": "Count the tools lent each week",
+      "status": "open",
+      "notes": "Goal served: [lend-tools] A neighbour can borrow a tool for a week"
+    },
+    {
+      "id": "yoyodyne-ifd.432.1",
+      "title": "Offer a tool first to the one who asked first",
+      "status": "open",
+      "notes": "Serves passage: sample-goals p2.1 at revision 2"
+    },
+    {
+      "id": "yoyodyne-ifd.432.5",
+      "title": "Show who asked for a tool first",
+      "status": "open",
+      "notes": "Serves passage: sample-goals p2.1 at revision 2"
+    },
+    {
+      "id": "yoyodyne-door",
+      "title": "Paint the shed door",
+      "status": "open",
+      "notes": "It serves no passage."
+    }
+  ],
+  "epics": [
+    {
+      "ID": "yoyodyne-lend",
+      "Items": [
+        "yoyodyne-lend.1",
+        "yoyodyne-lend.2",
+        "yoyodyne-lend.3",
+        "yoyodyne-ifd.432.1"
+      ]
+    }
+  ],
+  "goals": [
+    {
+      "identity": "lend-tools",
+      "statement": "A neighbour can borrow a tool for a week and is told when it is due back.",
+      "artifact_id": "sample-goals",
+      "in_force": true
+    },
+    {
+      "identity": "fair-queue",
+      "statement": "When two neighbours ask for the same tool, the one who asked first is offered it first.",
+      "artifact_id": "sample-goals",
+      "in_force": true
+    }
+  ],
+  "landed": {
+    "yoyodyne-lend.2": {
+      "id": "4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d",
+      "at": "2026-12-18T17:30:00Z"
+    }
+  },
+  "merges": [
+    {
+      "id": "9e9e9e9e9e9e9e9e9e9e9e9e9e9e9e9e9e9e9e9e",
+      "at": "2026-12-21T19:05:00Z",
+      "Subject": "yoyodyne: merge queue candidate for yoyodyne-lend.3 Say when a tool is due back"
+    }
+  ],
+  "older": 4704
+}

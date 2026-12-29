@@ -35,14 +35,18 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/dashboard"
 	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
+	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/goal"
 	"github.com/mason-bryant/yoyodyne/internal/machinedash"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
+	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
 // scenario is one dashboard's worth of answers: which fixture each reading is
@@ -321,6 +325,81 @@ func (r fixtureReader) WorkItemTitles(ctx context.Context) (*readmodel.WorkItemT
 	return readmodel.NewWorkItemTitles(items), ctx.Err()
 }
 
+// deliveryFixture is what delivery-records.json holds: the work linked to the
+// sample documents' passages, the epics it is in and what landed for it.
+type deliveryFixture struct {
+	Items []struct {
+		ID, Title, Status, Notes string
+		AdmittedBy               domain.AgentRole `json:"admitted_by"`
+	}
+	Epics  []readmodel.EpicItems
+	Goals  []goal.Goal
+	Merges []doccoverage.Merge
+	Older  int
+	// Landed is the merge queue's record of a landing for each item.
+	Landed map[string]doccoverage.Commit
+}
+
+// DeliveryRecords answers from delivery-records.json, and each record holds
+// nothing where the fixtures have none.
+func (r fixtureReader) DeliveryRecords() readmodel.DeliveryRecords {
+	held := sync.OnceValues(func() (deliveryFixture, error) {
+		var fixture deliveryFixture
+		if err := load(r.dir, "delivery-records", &fixture); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return deliveryFixture{}, err
+		}
+		return fixture, nil
+	})
+	return readmodel.DeliveryRecords{
+		Items: func(context.Context) ([]beads.WorkItem, error) {
+			fixture, err := held()
+			var items []beads.WorkItem
+			for _, each := range fixture.Items {
+				item := beads.WorkItem{ID: each.ID, Title: each.Title, Status: each.Status, Notes: each.Notes}
+				item.Origin.AdmittedBy = each.AdmittedBy
+				items = append(items, item)
+			}
+			return items, err
+		},
+		Epics: func() ([]readmodel.EpicItems, error) { fixture, err := held(); return fixture.Epics, err },
+		Goals: func() (goal.Set, error) {
+			fixture, err := held()
+			return goal.Set{Sources: []string{"sample-goals"}, Goals: fixture.Goals}, err
+		},
+		Queues: func() (readmodel.MergeQueues, error) {
+			fixture, err := held()
+			return fixtureQueues{landed: fixture.Landed}, err
+		},
+		Merges: func(context.Context, string, int) ([]doccoverage.Merge, int, error) {
+			fixture, err := held()
+			return fixture.Merges, fixture.Older, err
+		},
+	}
+}
+
+// fixtureQueues is one merge queue holding a landing for each item given.
+type fixtureQueues struct {
+	readmodel.MergeQueues
+	landed map[string]doccoverage.Commit
+}
+
+func (q fixtureQueues) Keys() ([]runstate.MergeQueueKey, error) {
+	return []runstate.MergeQueueKey{{TargetBranch: "main"}}, nil
+}
+
+func (q fixtureQueues) Entries(runstate.MergeQueueKey) ([]runstate.MergeQueueEntry, error) {
+	var entries []runstate.MergeQueueEntry
+	for item := range q.landed {
+		entries = append(entries, runstate.MergeQueueEntry{EntryID: item, WorkItemID: item})
+	}
+	return entries, nil
+}
+
+func (q fixtureQueues) Landing(_ runstate.MergeQueueKey, item string) (runstate.MergeQueueLanding, bool, error) {
+	landed, found := q.landed[item]
+	return runstate.MergeQueueLanding{Completion: &runstate.MergeQueueCompletion{Landed: landed.ID, QueueAt: landed.At}}, found, nil
+}
+
 // Delivery answers no scenario's delivery page yet: that page is drawn by its
 // own work, and until then every scenario's delivery reading is the empty one.
 func (r fixtureReader) Delivery(ctx context.Context) (readmodel.Delivery, error) {
@@ -386,6 +465,13 @@ func reader(dir string, s scenario) (dashboard.Reader, error) {
 		if err := load(dir, s.standing, &r.standing); err != nil {
 			return nil, err
 		}
+	}
+	if s.documents != "" {
+		items, err := r.DeliveryRecords().Items(context.Background())
+		if err != nil {
+			return nil, err
+		}
+		r.standing.NameServedPassages(items)
 	}
 	if s.epics != "" {
 		r.standing.Epics = &readmodel.Epics{}

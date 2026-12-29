@@ -16,11 +16,13 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 	"testing/fstest"
 
+	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
 	"github.com/mason-bryant/yoyodyne/internal/outsidefile"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
@@ -398,6 +400,70 @@ func TestWhatBecameOfAPassagesEditsIsReadBehindTheToken(t *testing.T) {
 	}
 }
 
+// The work that carries out a passage, what the passage said at a revision, and
+// the document's flagged work are served to the token alone.
+func TestThePassagesDeliveryIsReadBehindTheToken(t *testing.T) {
+	t.Parallel()
+	reading := documentsFixture()
+	const path = "docs/designs/merge-queue.md"
+	text := func(revision, words string) string {
+		return "---\nid: merge-queue\nkind: design\ntitle: The merge queue\npassages:\n    - id: p1.1\n      at: decision/1\n      words: One promotion holds\n      changed: " + revision +
+			"\nstatus: active\nrevision: " + revision + "\nchanged:\n    action: amended\n    by: architect\n    at: 2026-12-0" + revision + "T10:00:00Z\n    reason: why\n---\n# The merge queue\n\n## Decision\n\n- One promotion holds a " + words + ".\n"
+	}
+	w := serve(t, stubReader{standing: standingWith("title"), documents: reading,
+		work:     []beads.WorkItem{{ID: "ex-1", Title: "Hold one lease", Status: "open", Notes: "Serves passage: merge-queue p1.1 at revision 1"}},
+		landings: map[string][]doccoverage.Commit{path: {{ID: "two"}, {ID: "one"}}},
+		texts:    map[string]string{reading.Commit + ":" + path: text("2", "lease"), "two:" + path: text("2", "lease"), "one:" + path: text("1", "lock")}})
+	const address = "/api/documents/merge-queue/delivery"
+	for asked, expected := range map[string]string{
+		address + "?passage=p1.1":            `"title":"Hold one lease"`,
+		address + "?passage=decision/1":      `"says":"Recorded by the work item, at revision 1."`,
+		address + "?passage=p1.1&revision=1": `"words":"One promotion holds a lock.","says":"Its words have changed since."`,
+		address:                              `"state":"Based on an older revision"`,
+	} {
+		if response, body := w.get(asked, nil); response.StatusCode != http.StatusUnauthorized || strings.Contains(body, "lease") {
+			t.Fatalf("%s without the token: %d %s", asked, response.StatusCode, body)
+		}
+		if response, body := w.get(asked, bearer(w.server.Token())); response.StatusCode != http.StatusOK || !strings.Contains(body, expected) {
+			t.Fatalf("%s with the token: %d %s lacks %s", asked, response.StatusCode, body, expected)
+		}
+		if response, _ := w.request(http.MethodPost, asked, bearer(w.server.Token())); response.StatusCode != http.StatusMethodNotAllowed {
+			t.Fatalf("POST %s: %d", asked, response.StatusCode)
+		}
+	}
+	for asked, want := range map[string]int{
+		"/api/documents/nobody/delivery?passage=p1.1": http.StatusNotFound, "/api/documents/nobody/delivery": http.StatusNotFound,
+		address + "?passage=p9.9": http.StatusNotFound, address + "?passage=x": http.StatusBadRequest, address + "?revision=1": http.StatusBadRequest,
+		address + "?passage=p1.1&revision=-1": http.StatusBadRequest, address + "?passage=p1.1&revision=x": http.StatusBadRequest,
+		address + "?passage=decision/1&revision=1": http.StatusBadRequest,
+	} {
+		if response, body := w.get(asked, bearer(w.server.Token())); response.StatusCode != want {
+			t.Fatalf("%s: %d %s, want %d", asked, response.StatusCode, body, want)
+		}
+	}
+}
+
+// A document whose id is the last part of the delivery address is still served
+// at its own address, and its delivery one part further.
+func TestADocumentCalledDeliveryIsServedAtItsOwnAddress(t *testing.T) {
+	t.Parallel()
+	const path = "docs/designs/delivery.md"
+	reading := documentsFixture()
+	reading.Tree = append(reading.Tree, readmodel.TreeDocument{ID: "delivery", Title: "Delivery", Kind: "design", Path: path, Parent: "overview", Level: 2, Address: "/documents/delivery"})
+	w := serve(t, stubReader{standing: standingWith("title"), documents: reading, texts: map[string]string{
+		reading.Commit + ":" + path: "---\nid: delivery\nkind: design\n---\n# Delivery\n\nHow work is delivered.\n",
+	}})
+	for asked, want := range map[string]struct{ holds, lacks string }{
+		"/api/documents/delivery":          {holds: `"text":"# Delivery\n\nHow work is delivered.\n"`, lacks: `"flagged"`},
+		"/api/documents/delivery/delivery": {holds: `"flagged"`, lacks: `"text"`},
+	} {
+		response, body := w.get(asked, bearer(w.server.Token()))
+		if response.StatusCode != http.StatusOK || !strings.Contains(body, want.holds) || strings.Contains(body, want.lacks) {
+			t.Fatalf("%s: %d %s, want %s and not %s", asked, response.StatusCode, body, want.holds, want.lacks)
+		}
+	}
+}
+
 func TestThePageForOneDocumentLoadsNothingFromAnywhereElse(t *testing.T) {
 	t.Parallel()
 	w := serve(t, stubReader{standing: standingWith("title")})
@@ -430,13 +496,13 @@ func TestThePageForOneDocumentLoadsNothingFromAnywhereElse(t *testing.T) {
 			`root + "api/passage-thread?document=" + encodeURIComponent(shown.id) + "&passage=" + encodeURIComponent(passage.address) + byIdentity`,
 			`root + "api/passage-links?at=" + encodeURIComponent(key)`,
 			`root + "api/document-changes?document=" + encodeURIComponent(id)`,
-			`root + "api/documents/" + encodeURIComponent(id) + path`:
+			`root + "api/documents/" + encodeURIComponent(of || id) + path`:
 		default:
 			t.Fatalf("document.js fetches %s, not this origin's reading of one document, the tree, the search, the standing or a work item, or an act", fetched[1])
 		}
 	}
 	for _, read := range regexp.MustCompile(`readOf\("([^"]*)"`).FindAllStringSubmatch(script, -1) {
-		if read[1] != "/impact?passage=" && read[1] != "/outcomes?passage=" {
+		if !slices.Contains([]string{"/impact?passage=", "/outcomes?passage=", "/delivery?passage=", "/delivery"}, read[1]) {
 			t.Fatalf("document.js reads %s of the document", read[1])
 		}
 	}
@@ -496,10 +562,10 @@ func TestThePageForOneDocumentLoadsNothingFromAnywhereElse(t *testing.T) {
 			t.Fatalf("document-examples.js carries %q; it is data and reaches nothing", forbidden)
 		}
 	}
-	// Changes, Conflicts and what became of a passage's edits are drawn from
-	// records: no example is kept for any, and none of their sections carries
+	// Changes, Conflicts, what became of a passage's edits and its delivery are
+	// drawn from records: no example is kept for any, and none of their sections carries
 	// the example heading.
-	for _, area := range []string{"changes", "conflicts", "outcome"} {
+	for _, area := range []string{"changes", "conflicts", "outcome", "delivery"} {
 		start := strings.Index(page, `<section id="`+area+`"`)
 		if start < 0 {
 			t.Fatalf("the page for one document has no %s section", area)

@@ -57,6 +57,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/gitworktree"
+	"github.com/mason-bryant/yoyodyne/internal/goal"
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
@@ -773,6 +774,47 @@ func (r dashboardReader) WaitingOverlaps(ctx context.Context, document string) (
 func (r dashboardReader) WorkItemTitles(ctx context.Context) (*readmodel.WorkItemTitles, error) {
 	ctx = beads.ForPageRefresh(ctx)
 	return readmodel.ReadWorkItemTitles(ctx, standingSources(r.configPath))
+}
+
+// DeliveryRecords is the tracker, the epics the operator named, the recorded
+// goals, the merge queues and the merge commits, each read when it is asked for.
+func (r dashboardReader) DeliveryRecords() readmodel.DeliveryRecords {
+	sources := sync.OnceValue(func() readmodel.Sources { return standingSources(r.configPath) })
+	return readmodel.DeliveryRecords{
+		Items: func(ctx context.Context) ([]beads.WorkItem, error) {
+			return readmodel.ReadEveryWorkItem(beads.ForPageRefresh(ctx), sources())
+		},
+		Epics: func() ([]readmodel.EpicItems, error) {
+			if sources().Epics == nil {
+				return nil, errors.New("the epics could not be read: the state root could not be resolved")
+			}
+			return readmodel.NamedEpicItems(sources().Epics)
+		},
+		Goals: func() (goal.Set, error) {
+			resolved, err := loadConfiguration(r.configPath)
+			if err != nil {
+				return goal.Set{}, err
+			}
+			repository, err := resolvePath(config.ProjectDirectory(resolved.Path), resolved.Config.Product.Repository)
+			if err != nil {
+				return goal.Set{}, fmt.Errorf("resolve product repository: %w", err)
+			}
+			return loadGoals(repository, resolved.Config.Product)
+		},
+		Queues: func() (readmodel.MergeQueues, error) {
+			if sources().MergeQueues == nil {
+				return nil, errors.New("the merge queues' records could not be opened")
+			}
+			return sources().MergeQueues, nil
+		},
+		Merges: func(ctx context.Context, commit string, limit int) ([]doccoverage.Merge, int, error) {
+			git, err := r.repositoryGit()
+			if err != nil {
+				return nil, 0, err
+			}
+			return git.Merges(ctx, commit, limit)
+		},
+	}
 }
 
 // waitingOverlaps is WaitingOverlaps over the writes and the tracker it reads.

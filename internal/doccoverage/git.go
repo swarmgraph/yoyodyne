@@ -432,6 +432,48 @@ func (g Git) Landings(ctx context.Context, to, path string, limit int) ([]Commit
 	return listedCommits(out)
 }
 
+// Merge is one merge commit and the first line of its message.
+type Merge struct {
+	Commit
+	Subject string
+}
+
+// Merges lists the merge commits to descends from, newest first and at most
+// limit of them, and how many older ones there are.
+func (g Git) Merges(ctx context.Context, to string, limit int) ([]Merge, int, error) {
+	out, err := g.run(ctx, "log", "--merges", "--format=%H %ct %s", "--max-count="+strconv.Itoa(limit), to)
+	if err != nil {
+		return nil, 0, err
+	}
+	var merges []Merge
+	for _, line := range strings.Split(strings.TrimSpace(out), "\n") {
+		fields := strings.SplitN(strings.TrimSpace(line), " ", 3)
+		if len(fields) < 2 {
+			continue
+		}
+		commits, err := listedCommits(fields[0] + " " + fields[1])
+		if err != nil {
+			return nil, 0, err
+		}
+		merge := Merge{Commit: commits[0]}
+		if len(fields) == 3 {
+			merge.Subject = fields[2]
+		}
+		merges = append(merges, merge)
+	}
+	if len(merges) < limit {
+		return merges, 0, nil
+	}
+	if out, err = g.run(ctx, "rev-list", "--merges", "--count", to); err != nil {
+		return nil, 0, err
+	}
+	all, err := strconv.Atoi(strings.TrimSpace(out))
+	if err != nil {
+		return nil, 0, fmt.Errorf("read how many merge commits there are: %w", err)
+	}
+	return merges, max(0, all-len(merges)), nil
+}
+
 // listedCommits reads git log's lines of a commit and its time.
 func listedCommits(out string) ([]Commit, error) {
 	var commits []Commit
