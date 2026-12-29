@@ -26,22 +26,22 @@ covers:
     - internal/dashboard/fixtureserver
     - internal/dashboard/testdata/render.js
     - internal/readmodel/decisions.go
-checked_at: 175fc56fe42f69cd84cb709e0cc170ec8a6bac5d
+checked_at: 9eda0eea270ffeae2775b62a8c17f0d1c3fb9870
 built: built
 parent: dashboard
 status: active
-revision: 4
+revision: 5
 changed:
     action: amended
     by: architect
-    at: 2026-12-26T04:36:38.351474Z
-    reason: The guide said the dashboard binds 127.0.0.1 and nothing else. The code (internal/dashboard/server.go LoopbackBind, internal/cli/dashboard.go) accepts any configured loopback bind address and refuses a non-loopback one, naming the default. Only that sentence changes.
+    at: 2026-12-29T13:31:32.166375Z
+    reason: 'yoyodyne-46bsa: how to run the dashboard''s browser tests now has a guide of its own, on main at 3eeac684f. The link to those tests opens that guide instead of the old section of the guide on running the checks. Nothing else changes.'
 approved:
     policy: approvals.designs
-    revision: 4
+    revision: 5
     by: harness
-    at: 2026-12-26T04:36:38.351474Z
-    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 63, for document-63.1 under the automatic approval policy
+    at: 2026-12-29T13:31:32.166375Z
+    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 77, for document-77.1 under the automatic approval policy
 ---
 # Reading the dashboard page: what each section shows
 
@@ -831,7 +831,7 @@ server and the real policy in front of it, `go run ./internal/dashboard/fixtures
 serves one dashboard per scenario on a loopback port of its own and prints each
 URL with its token; `-scenario name`, given once or more, serves only those,
 and `-json` prints each as a line of JSON for a program to read, which is how
-[the dashboard's browser tests](developing-yoyo/running-the-checks.md#running-the-dashboards-browser-tests)
+[the dashboard's browser tests](running-the-dashboards-browser-tests.md)
 start it.
 
 **It is a projection and nothing else.** It reads the same durable records the
