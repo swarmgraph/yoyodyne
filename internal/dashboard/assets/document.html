@@ -88,13 +88,13 @@
         <p id="document-behind" class="reading-notice" role="status" hidden><span id="document-behind-words"></span> <button type="button" id="document-new-token" hidden>Enter the new token</button></p>
       </div>
       <div class="side-box">
+      <div class="side-head">
+      <h2 id="side-heading"></h2>
       <button type="button" id="side-switch" class="tree-switch side-switch" aria-controls="side" aria-describedby="side-news" aria-label="Show the conversation" title="Show the conversation"><svg class="tree-switch-icon" viewBox="0 0 20 16" width="20" height="16" aria-hidden="true"><rect x="1" y="1" width="18" height="14" rx="3"/><path d="M13.5 4.5v7"/></svg><span id="side-news" class="side-news" hidden></span></button>
+      </div>
       <p id="side-heard" class="side-heard" role="status"></p>
       <div id="side-width" class="sidebar-width" role="separator" tabindex="0" aria-orientation="vertical" aria-controls="side" aria-label="Width of the conversation" hidden></div>
       <aside id="side" class="reader-side" aria-labelledby="side-heading" hidden>
-        <div class="side-head">
-          <h2 id="side-heading"></h2>
-        </div>
         <blockquote id="side-quote" class="side-quote"></blockquote>
         <section id="waiting" class="waiting-area" data-state="loading" hidden>
           <p id="waiting-says" class="note" role="status"></p>
@@ -150,10 +150,11 @@
           <div id="conflicts-groups"></div>
         </section>
         <section id="impact" class="record-area" hidden>
+          <p id="impact-kept" class="note" role="status"></p>
+          <ol id="impact-asks" class="view-entries" aria-label="Questions that need your answer"></ol>
           <h3>What a change to it would affect</h3>
           <div id="impact-affects"></div>
           <h3 id="impact-waiting-head">Changes to it still waiting, and what each asks you</h3>
-          <p id="impact-kept" class="note" role="status"></p>
           <p id="impact-waiting-says" class="note" role="status" tabindex="0"></p>
           <div id="impact-waiting" tabindex="-1"></div>
           <h3>Who decides a change to it</h3>

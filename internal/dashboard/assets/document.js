@@ -87,8 +87,9 @@
 // hold as there (dashboard.js): the token goes in the Authorization header of
 // a request to this origin and nowhere else, every value goes into the page
 // as text, and the only styles set here are where the passage menu opens, its
-// left and top, the widths of the two sidebars, and which row of the graph each
-// node and link's words are in.
+// left and top, the widths of the two sidebars, the room a notice asks for at the
+// foot of an open panel, and which row of the graph each node and link's words
+// are in.
 
 (function () {
   "use strict";
@@ -2204,10 +2205,10 @@
     }
   }
 
-  // panelIntoView brings the top of the open panel to the top of the window,
-  // below any notice, which on a narrow window sits above the panel.
+  // panelIntoView brings the top of the open panel, with its heading and
+  // button, to the top of the window.
   function panelIntoView() {
-    (window.innerWidth < 900 && notices.offsetHeight > 0 ? reader : side).scrollIntoView({ block: "start" });
+    side.parentNode.scrollIntoView({ block: "start" });
   }
 
   // closePanel hides the sidebar, with the passage it is about in view and
@@ -3206,7 +3207,8 @@
   // the server says it (readmodel.ReadPassageImpact). What is drawn goes in an
   // element of its own, so an answer that arrives after another passage's list
   // was asked for reaches nothing on the page.
-  // then, where given, is told the answer, or null where there is none.
+  // then, where given, is told the answer, or null where there is none, and the
+  // element each of its notes was drawn in.
   function drawAffects(into, passage, then) {
     var drawn = document.createElement("div");
     clear(into);
@@ -3240,29 +3242,32 @@
       if (impact.affects.length > 0) {
         drawn.appendChild(list);
       }
-      (impact.left_out ? [impact.left_out] : []).concat(impact.notes).forEach(function (words) {
-        drawn.appendChild(paragraph("view-line", words));
-      });
+      if (impact.left_out) {
+        drawn.appendChild(paragraph("view-line", impact.left_out));
+      }
+      var notes = impact.notes.map(function (words) { return drawn.appendChild(paragraph("view-line", words)); });
       if (then) {
-        then(impact);
+        then(impact, notes);
       }
     }).catch(function (error) {
       say("error", "What a change to it would affect could not be read: " + error.message + ". Opening this again asks again.");
       if (then) {
-        then(null);
+        then(null, []);
       }
     });
   }
 
-  // drawImpact says what a change to the passage would affect, what each change
-  // to it still waiting says of that, with the question it asks him, and what
-  // the earlier ones said, from the document's history.
+  // drawImpact says first what question a waiting change asks him, where one
+  // does, then what a change to the passage would affect, what each change to it
+  // still waiting says of that, and what the earlier ones said, from the
+  // document's history.
   var impactReads = 0;
   function drawImpact() {
     impactReads += 1;
     var asked = impactReads;
     var passage = panelFor;
-    function still(then) { return function (answer) { if (asked === impactReads) { then(answer); } }; }
+    function still(then) { return function (answer, notes) { if (asked === impactReads) { then(answer, notes); } }; }
+    clear(document.getElementById("impact-asks"));
     fill("impact-decides", whoDecides);
     impactSays("waiting", "Reading what the changes still waiting say of it.");
     drawAffects(document.getElementById("impact-affects"), passage, still(listWaitingAccounts));
@@ -3283,9 +3288,7 @@
   }
 
   // tenRows draws a list in a box: its first changeRows rows, and a button that
-  // shows the rest. A row marked data-asks holds a question that needs his
-  // answer, and is never hidden. It returns what folds the list away, or opens
-  // it again.
+  // shows the rest. It returns what folds the list away, or opens it again.
   function tenRows(box, list, rows, noun) {
     var whole = rows.length <= changeRows;
     var open = true;
@@ -3296,7 +3299,7 @@
     });
     function draw() {
       rows.forEach(function (row, at) {
-        row.hidden = !row.hasAttribute("data-asks") && (!open || (!whole && at >= changeRows));
+        row.hidden = !open || (!whole && at >= changeRows);
       });
       more.hidden = whole || !open;
     }
@@ -3308,8 +3311,9 @@
   }
 
   // foldingRows draws one of the impact panel's two lists, with its heading as
-  // the button that folds it. partly says the list may lack some.
-  function foldingRows(list, rows, noun, partly) {
+  // the button that folds it. partly says the list may lack some, and head is
+  // the heading's words where they are not the list's usual ones.
+  function foldingRows(list, rows, noun, partly, head) {
     if (rows.length === 0) {
       return;
     }
@@ -3317,7 +3321,7 @@
     entries.className = "view-entries";
     var fold = tenRows(document.getElementById("impact-" + list), entries, rows, noun);
     var heading = document.getElementById("impact-" + list + "-head");
-    var button = actionButton(impactHeads[list] + ": " + (partly ? "at least " : "") + rows.length, function () {
+    var button = actionButton((head || impactHeads[list]) + ": " + (partly ? "at least " : "") + rows.length, function () {
       var opening = button.getAttribute("aria-expanded") === "false";
       button.setAttribute("aria-expanded", String(opening));
       fold(opening);
@@ -3329,45 +3333,76 @@
     heading.appendChild(button);
   }
 
-  function listWaitingAccounts(impact) {
+  // listWaitingAccounts draws each waiting change once: one that asks him
+  // something at the top of the panel, under the passage, and never folded away
+  // (impact-asks), and the rest in their own list. notes is where each of the
+  // answer's notes stands.
+  function listWaitingAccounts(impact, notes) {
     if (!impact) {
       impactSays("waiting", "What the changes still waiting say of it could not be read. Opening this panel again asks again.");
       return;
     }
     var partly = impact.waiting_unread;
+    var asking = impact.waiting.filter(function (account) { return account.question; });
+    var others = impact.waiting.filter(function (account) { return !account.question; });
     impactSays("waiting", (impact.waiting.length === 0 ? "No change to this passage that says what it affects " + (partly ? "was found waiting." : "is waiting.") :
       (partly ? "At least " : "") + plural(impact.waiting.length, "change") + " to this passage still waiting.") +
+      (asking.length > 0 ? " Needing your answer, at the top of this panel: " + asking.length + "." : "") +
       (partly ? " Not every waiting change could be read. Opening this panel again asks again." : ""));
-    foldingRows("waiting", impact.waiting.map(function (account) {
+    function entry() {
       var item = document.createElement("li");
       item.className = "view-entry";
-      item.appendChild(paragraph("view-when", (account.write_id ? "A revision written by the " : "A change proposed by the ") + account.by + (account.at ? ", " + pageWords.moment(account.at) : "")));
-      if (account.question) {
-        item.setAttribute("data-asks", "");
-        item.appendChild(paragraph("view-title", "Needs your answer: " + account.question.asks));
-        item.appendChild(paragraph("view-line", "Why it is yours: " + account.question.because + "."));
-        item.appendChild(paragraph("view-line", "What answering unblocks: " + account.question.unblocks));
-        if (account.write_id) {
-          var controls = document.createElement("div");
-          controls.setAttribute("data-write", account.write_id);
-          item.appendChild(controls);
-        } else {
-          item.appendChild(paragraph("view-line", "You are asked when the role that owns this document writes the change into it."));
-        }
+      return item;
+    }
+    function madeBy(account) {
+      return paragraph("view-when", (account.write_id ? "A revision written by the " : "A change proposed by the ") + account.by + (account.at ? ", " + pageWords.moment(account.at) : ""));
+    }
+    var asks = document.getElementById("impact-asks");
+    asking.forEach(function (account) {
+      var item = asks.appendChild(entry());
+      item.appendChild(paragraph("view-title", "Needs your answer: " + account.question.asks));
+      item.appendChild(paragraph("view-line", "Why it is yours: " + account.question.because + "."));
+      item.appendChild(paragraph("view-line", "What answering unblocks: " + account.question.unblocks));
+      (impact.bearing || []).forEach(function (bears) {
+        item.appendChild(wayToNote(bears.says, notes[bears.note]));
+      });
+      if (account.write_id) {
+        var controls = document.createElement("div");
+        controls.setAttribute("data-write", account.write_id);
+        item.appendChild(controls);
       } else {
-        item.appendChild(paragraph("view-title", "Asks you nothing"));
+        item.appendChild(paragraph("view-line", "You are asked when the role that owns this document writes the change into it."));
       }
+      item.appendChild(madeBy(account));
+      accountInto(item, account);
+    });
+    foldingRows("waiting", others.map(function (account) {
+      var item = entry();
+      item.appendChild(madeBy(account));
+      item.appendChild(paragraph("view-title", "Asks you nothing"));
       accountInto(item, account);
       return item;
-    }), "waiting changes", partly);
+    }), "waiting changes", partly, asking.length > 0 ? "Other changes to it still waiting" : "");
     drawAnswering();
+  }
+
+  // wayToNote is the one line beside a question that names a note bearing on
+  // it, and goes to the note where it stands lower in the panel.
+  function wayToNote(says, note) {
+    var line = actionButton(says, function () {
+      note.tabIndex = -1;
+      note.scrollIntoView({ block: "center" });
+      note.focus({ preventScroll: true });
+    });
+    line.className = "item-open note-way";
+    return line;
   }
 
   // drawAnswering puts approve, decline and talking it through beside each
   // question that waits on him now, or says that it does not. Controls already
   // drawn for the same decision stay, so words being written in them stay.
   function drawAnswering() {
-    document.querySelectorAll("#impact-waiting [data-write]").forEach(function (into) {
+    document.querySelectorAll("#impact-asks [data-write]").forEach(function (into) {
       var listed = (waiting.entries || []).filter(function (each) {
         return each.decision && each.decision.kind === "document" && each.decision.id === into.getAttribute("data-write") &&
           (each.entry.document_approval || {}).document === shown.id;
@@ -3805,8 +3840,8 @@
   function boxInView() {
     function wholly() {
       var box = threadBox.getBoundingClientRect();
-      var above = window.innerWidth < 900 ? Math.max(0, notices.getBoundingClientRect().bottom) : 0;
-      return box.top >= above && box.bottom <= window.innerHeight;
+      var panel = side.getBoundingClientRect();
+      return box.top >= Math.max(0, panel.top) && box.bottom <= Math.min(window.innerHeight, panel.bottom);
     }
     if (wholly()) {
       return;
@@ -4422,17 +4457,29 @@
 
   // notice shows a notice with its words, or hides it where there are none.
   // With a panel open on a narrow window the notices take room above the
-  // panel, so the window is scrolled by as much as the panel moved, and what
-  // is being read or written stays where it is.
+  // panel, so the panel is scrolled by as much as it moved, and what is being
+  // read or written stays where it is. Where the panel holds too little to be
+  // scrolled that far, it is given the room it lacks at its foot
+  // (--notice-room, dashboard.css).
   function notice(line, words) {
     if (line.hidden ? words === "" : line.firstElementChild.textContent === words) {
       return;
     }
-    var held = side.hidden ? reader : side;
-    var top = held.getBoundingClientRect().top;
+    var top = side.getBoundingClientRect().top;
+    var scrolled = side.scrollTop;
     line.firstElementChild.textContent = words;
     line.hidden = words === "";
-    window.scrollBy(0, held.getBoundingClientRect().top - top);
+    if (side.hidden) {
+      return;
+    }
+    scrolled += side.getBoundingClientRect().top - top;
+    // With as much room as the panel is tall, its content's own height can be
+    // told however little it holds.
+    var tall = side.clientHeight;
+    reader.style.setProperty("--notice-room", tall + "px");
+    var lacks = scrolled + tall - (side.scrollHeight - tall);
+    reader.style.setProperty("--notice-room", (scrolled > 0 ? Math.max(0, Math.ceil(lacks)) : 0) + "px");
+    side.scrollTop = scrolled;
   }
 
   // tokenRefused says the page has stopped keeping itself up to date, because

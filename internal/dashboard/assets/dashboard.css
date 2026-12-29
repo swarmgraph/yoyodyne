@@ -1,8 +1,9 @@
 /* The page's own style, served from this origin because the policy allows
    style from nowhere else. Nothing in the shell sets a style inline, and a
-   script sets only two things, both on a document's page (document.js): where
-   its menu opens, by left and top, and how wide its two sidebars are, by
-   --tree-width and --side-width.
+   script sets only three things, all on a document's page (document.js): where
+   its menu opens, by left and top, how wide its two sidebars are, by
+   --tree-width and --side-width, and the room a notice asks for at the foot of
+   an open panel, by --notice-room.
 
    Two rules run through it. Every distinction survives without colour — a
    state is a word as well as a tint, a problem is "Could not be read" as well
@@ -2057,6 +2058,13 @@ span.tree-caret {
   grid-template-columns: minmax(12rem, var(--tree-width, 14rem)) minmax(min(24rem, 100% - 32rem), 1fr) minmax(17rem, var(--side-width, 20rem));
 }
 
+/* The page ends 1rem below an open panel rather than the 4rem the body leaves,
+   as far as the panel stands from the top of the window, so scrolling the page
+   to its end never takes the panel's button out of the window. */
+.reader[data-panel="open"] {
+  margin-bottom: -3rem;
+}
+
 /* The script sets the two widths he chose, --tree-width and --side-width, on
    the reader. Each column is never narrower than its first figure, so a
    window too small for both widths takes the room from them and not from the
@@ -2114,13 +2122,39 @@ span.tree-caret {
   margin-right: -1.5rem;
 }
 
-/* The conversation's sidebar and what goes with it: its button in its top
-   right corner, and its edge in the gap on its left. Hidden, only the button
-   is left, at the right edge of the text and in view as the text scrolls. */
+/* The conversation's sidebar and what goes with it: a row with its heading and
+   its button, the panel under that row, which scrolls by itself so nothing in
+   it passes under the button, and its edge in the gap on its left. Hidden, only
+   the button is left, at the right edge of the text and in view as the text
+   scrolls. */
 .side-box {
   position: sticky;
   top: 1rem;
   z-index: 5;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 2rem);
+}
+
+.side-head {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.reader[data-panel="open"] .side-head {
+  margin-bottom: 0.5rem;
+}
+
+.side-head h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.reader[data-panel="closed"] .side-head h2 {
+  display: none;
 }
 
 .reader[data-panel="closed"] > .side-box {
@@ -2136,15 +2170,9 @@ span.tree-caret {
 }
 
 .side-switch {
+  flex: none;
   align-items: center;
   gap: 0.4rem;
-}
-
-.reader[data-panel="open"] .side-switch {
-  position: absolute;
-  top: 0.6rem;
-  right: 0.9rem;
-  z-index: 1;
 }
 
 .side-news {
@@ -2535,18 +2563,13 @@ span.tree-caret {
 }
 
 .reader-side {
-  max-height: calc(100vh - 2rem);
+  flex: 0 1 auto;
+  min-height: 0;
   overflow: auto;
   background: var(--panel);
   border: 1px solid var(--rule);
   border-radius: var(--radius);
   padding: 0.75rem;
-}
-
-/* The heading leaves the corner to the button. */
-.side-head {
-  min-height: 2.2rem;
-  padding-right: 3rem;
 }
 
 .side-quote {
@@ -2840,6 +2863,23 @@ span.tree-caret {
   padding: 0.4rem 0;
 }
 
+/* A question that needs his answer opens the impact panel, straight under the
+   passage. A line beside it names a note that bears on it, and leads there. */
+#impact-asks:empty {
+  margin: 0;
+}
+
+#impact-asks > .view-entry:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.note-way {
+  display: block;
+  min-height: 1.5rem;
+  font-size: 0.9rem;
+}
+
 .view-when {
   color: var(--ink-soft);
   font-size: 0.9rem;
@@ -2901,15 +2941,22 @@ span.tree-caret {
     grid-area: 3 / 1;
   }
 
-  /* With a panel open the notices stand above it, at the top of the window,
-     away from the message box and its Send button. */
+  /* An open panel is the page: the notices stand at the top of the window,
+     away from the message box and its Send button, its heading and button stay
+     under them, and it scrolls between those and the foot of the window. */
   .reader[data-panel="open"] {
-    display: block;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    align-items: stretch;
+    height: calc(100vh - 1rem);
+    height: calc(100dvh - 1rem);
   }
 
   .reader[data-panel="open"] > .reading-notices {
-    top: 0;
-    bottom: auto;
+    flex: none;
+    align-self: stretch;
+    position: static;
   }
 
   .reading {
@@ -2930,10 +2977,16 @@ span.tree-caret {
   .reader[data-panel="open"] > .side-box {
     position: relative;
     top: 0;
+    flex: 0 1 auto;
+    min-height: 0;
+    max-height: none;
+    padding-top: 0.25rem;
   }
 
+  /* Room for the panel to scroll by as much as a notice moved it (notice,
+     document.js). */
   .reader-side {
-    max-height: none;
+    padding-bottom: calc(0.75rem + var(--notice-room, 0px));
   }
 
   /* On a narrow window the panel is the page, so the thread takes less of it
