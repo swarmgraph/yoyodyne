@@ -255,10 +255,10 @@
                 <button class="fold" type="button" data-fold="cards" aria-expanded="true">Runs and turns being worked on (2)</button>
               </h3>
               <ul id="cards" class="cards">
-                <li class="card card-run">
+                <li class="card card-run tone-working">
                   <div class="card-head">
                     <span class="card-kind">developer run</span>
-                    <span class="phase">developing</span>
+                    <span class="state-word tone-working">developing</span>
                   </div>
                   <h3 class="card-title">
                     <button class="item-open" type="button" data-item="yoyodyne-ifd.141.3">Dashboard 3 of 3: the page, five sections, with its empty, loading, and error states</button>
@@ -273,10 +273,10 @@
                   <p class="card-provenance">claude-code · claude-opus-5 · account default</p>
                   <p class="card-id">started 13:53 UTC · run-c07d6849e1f55fd7b982600b8f97a303</p>
                 </li>
-                <li class="card card-run">
+                <li class="card card-run tone-working">
                   <div class="card-head">
                     <span class="card-kind">developer run</span>
-                    <span class="phase">in review</span>
+                    <span class="state-word tone-working">in review</span>
                   </div>
                   <h3 class="card-title">
                     <button class="item-open" type="button" data-item="yoyodyne-ifd.201">The heartbeat names the forge when a merge is queued</button>
@@ -325,10 +325,10 @@
                 <button class="fold" type="button" data-fold="paused-cards" aria-expanded="true">Runs in flight not being worked on (1)</button>
               </h3>
               <ul id="paused-cards" class="cards">
-                <li class="card card-wait card-run-no-process">
+                <li class="card card-wait card-run-no-process tone-wrong edge-waits">
                   <div class="card-head">
                     <span class="card-kind">developer run, waiting</span>
-                    <span class="phase">not being worked on</span>
+                    <span class="state-word tone-wrong">not being worked on</span>
                   </div>
                   <h3 class="card-title">
                     <button class="item-open" type="button" data-item="yoyodyne-ifd.230">A deploy restart does not idle developer slots</button>
@@ -385,10 +385,10 @@
                   <button class="fold" type="button" data-fold="problems:degraded" aria-expanded="true">Slowed (1): work running slower or limited, including work held until the AI provider has capacity</button>
                 </h3>
                 <ul class="held-list">
-                  <li class="held problem problem-degraded">
+                  <li class="held problem problem-degraded tone-waiting">
                     <div class="held-head">
                       <span class="held-kind">held on provider capacity</span>
-                      <span class="held-state">slowed</span>
+                      <span class="state-word tone-waiting">slowed</span>
                     </div>
                     <h3 class="held-title">the Lead Product Manager's conversation, chat-91253e0e, is waiting on the provider: 3 turn(s) refused on an exhausted usage limit (seven_day) since 2026-09-19 05:02 PDT; it resets at 2026-09-19 11:50 PDT</h3>
                     <dl class="held-facts">
@@ -570,10 +570,10 @@
                 <button class="fold" type="button" data-fold="managers-list" aria-expanded="true">Instances (1)</button>
               </h3>
               <ul id="managers-list" class="held-list">
-                <li class="held manager manager-stale">
+                <li class="held manager tone-wrong">
                   <div class="held-head">
                     <span class="held-kind">program manager</span>
-                    <span class="manager-status">behind on its passes</span>
+                    <span class="state-word tone-wrong">behind on its passes</span>
                   </div>
                   <h3 class="held-title">factory-pgm</h3>
                   <dl class="held-facts">

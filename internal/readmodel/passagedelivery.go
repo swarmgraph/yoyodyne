@@ -127,6 +127,10 @@ type DeliveryItem struct {
 	Title  string `json:"title"`
 	State  string `json:"state"`
 	Detail string `json:"detail,omitempty"`
+	// StateKey and DetailKey are what the work items page keys the state's
+	// colour by, empty where that page has not placed the item.
+	StateKey  WorkItemStateKey  `json:"state_key,omitempty"`
+	DetailKey WorkItemDetailKey `json:"detail_key,omitempty"`
 	// Says is which side recorded the link, and at which revision.
 	Says   string            `json:"says"`
 	Flag   *DeliveryFlag     `json:"flag,omitempty"`
@@ -158,11 +162,14 @@ type DeliveryLanding struct {
 
 // DeliveryEpic is one epic and each passage it serves.
 type DeliveryEpic struct {
-	ID       string            `json:"id"`
-	Title    string            `json:"title"`
-	State    string            `json:"state"`
-	Detail   string            `json:"detail,omitempty"`
-	Passages []DeliveryPassage `json:"passages"`
+	ID     string `json:"id"`
+	Title  string `json:"title"`
+	State  string `json:"state"`
+	Detail string `json:"detail,omitempty"`
+	// StateKey and DetailKey are as on DeliveryItem.
+	StateKey  WorkItemStateKey  `json:"state_key,omitempty"`
+	DetailKey WorkItemDetailKey `json:"detail_key,omitempty"`
+	Passages  []DeliveryPassage `json:"passages"`
 }
 
 // DeliveryPassage is one passage an epic's work serves, at the revision its
@@ -445,6 +452,7 @@ func (d *deliveryReading) item(id string) DeliveryItem {
 	switch {
 	case d.noItems:
 		listed.Title, listed.State = "A work item whose title could not be read", "State could not be read"
+		listed.DetailKey = DetailUnreadable
 		return listed
 	case !held:
 		listed.Title, listed.State = "A work item the tracker does not hold", "State not known"
@@ -461,7 +469,7 @@ func (d *deliveryReading) item(id string) DeliveryItem {
 			if state.Key != row.State || state.Finished != listed.closed {
 				continue
 			}
-			listed.State = state.Name
+			listed.State, listed.StateKey, listed.DetailKey = state.Name, row.State, row.Detail
 			for _, detail := range state.Details {
 				if detail.Key == row.Detail && detail.Name != state.Name {
 					listed.Detail = detail.Name
@@ -492,7 +500,7 @@ func (d *deliveryReading) epics(ctx context.Context, here artifact.PassageReadin
 			continue
 		}
 		listed := d.item(epic.ID)
-		entry := DeliveryEpic{ID: epic.ID, Title: listed.Title, State: listed.State, Detail: listed.Detail, Passages: []DeliveryPassage{}}
+		entry := DeliveryEpic{ID: epic.ID, Title: listed.Title, State: listed.State, Detail: listed.Detail, StateKey: listed.StateKey, DetailKey: listed.DetailKey, Passages: []DeliveryPassage{}}
 		add := func(served DeliveryPassage) {
 			if !slices.ContainsFunc(entry.Passages, func(each DeliveryPassage) bool {
 				return each.Document == served.Document && each.Passage == served.Passage && each.Says == served.Says
