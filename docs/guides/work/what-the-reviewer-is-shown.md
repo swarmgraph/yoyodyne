@@ -385,7 +385,11 @@ told how to file a report only where it holds the reporting tool, which it does
 unless the project took that tool away from the reviewer agent ([narrowing one
 agent's tools](../configuration/configuration-roles.md#narrowing-one-agents-tools));
 one without it is told to reply with its verdict alone, and nothing it noticed
-beyond the verdict is collected. It is a provider invocation like any other the harness
+beyond the verdict is collected. Most reports are about something outside the
+change. One kind is about the change itself: it meets its conditions and would
+still confuse or mislead the person using it. The reviewer reports that to the
+Lead Product Manager, and the report never sends the change back or holds up its
+approval. A branch review is a provider invocation like any other the harness
 makes, so it records the event stream every other one records: it can be
 followed while it runs with
 [`yoyo status --follow`](../following-a-run.md#following-a-run-a-conversation-or-a-branch-review), and what
