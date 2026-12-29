@@ -9,7 +9,7 @@ covers:
     - internal/machinedash/assets/*.css
     - internal/machinedash/assets/*.js
     - internal/machinedash/assets/*.html
-checked_at: 7c462a125ec0b2c84b6fc568e6fdeb0afad8a0a9
+checked_at: 2978daa42e4643fa002f5329f07f0dced23fedd7
 built: partly built
 parent: dashboard
 passages:
@@ -86,18 +86,18 @@ passages:
       words: What a change is held to. A new
       changed: 0
 status: active
-revision: 4
+revision: 5
 changed:
     action: amended
     by: architect
-    at: 2026-12-29T06:00:59.920687Z
-    reason: 'yoyodyne-7ij4v: the header now names the page files this document is for, so a run or a review of one is handed it without the work item naming it. It waited until every running service was on a build that also hands over each part above the closest one (yoyodyne-p0bo6); since 21:43 PST on December 28, 2026 all of them run build 110c486da, which contains it. The files of the page across factories are named by kind rather than by folder, because the dashboard part names that folder and two parts may not name the same one. No rule changes.'
+    at: 2026-12-29T10:59:28.399164Z
+    reason: 'Makes room under the size limit. The front page''s one line for empty sections (yoyodyne-8a8zs.10) and the steps of a sent message (yoyodyne-5qju6) each fit alone, but together would put this document 35 bytes over its limit, as follows from report-2abcb57a0bb37eb87ef1689561e8db5e. Three sentences go, each already said elsewhere in the document: rule 17 says what happens to an empty section and that one with a filter keeps its place, and the opening says a change to a page file is handed the dashboard part too. No rule changes. The lists of state words, left edges and parts move to a document of their own once the changes now editing them have landed.'
 approved:
     policy: approvals.designs
-    revision: 4
+    revision: 5
     by: harness
-    at: 2026-12-29T06:00:59.920687Z
-    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 23, for document-23.1 under the automatic approval policy
+    at: 2026-12-29T10:59:28.399164Z
+    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 49, for document-49.1 under the automatic approval policy
 ---
 # Dashboard styles
 
@@ -264,8 +264,8 @@ Say who acts next and what happens then. Never show a stored value as it is stor
 
 ## What it connects to
 
-- [The dashboard part](dashboard.md) says what the server does, and holds the rules on access, tokens and acts. A change to a page file is held to both.
-- [The dashboard design](../designs/dashboard-design.md) sets the front page's sections, their order and the reasons for its rules. [Every work item and its state](../designs/every-work-item-and-its-state.md) sets the order once the view of work items is on the front page. Rule 17 changes neither order. It takes an empty section out of view and puts the one line after the last section. The view of work items has a filter, so it keeps its place.
+- [The dashboard part](dashboard.md) says what the server does, and holds the rules on access, tokens and acts.
+- [The dashboard design](../designs/dashboard-design.md) sets the front page's sections, their order and the reasons for its rules. [Every work item and its state](../designs/every-work-item-and-its-state.md) sets the order once the view of work items is on the front page. Rule 17 changes neither order.
 - [The document tree as the specification](../designs/document-tree-as-the-specification.md) sets what the document page shows.
 
 ## Where its code is
