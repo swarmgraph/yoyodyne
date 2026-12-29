@@ -301,7 +301,8 @@ func openTestPublishingSession(t *testing.T, root, repository string, provider c
 func TestAskingFirstReachesTheRoleThatRaisedItAndDecidesNothing(t *testing.T) {
 	t.Parallel()
 	configPath := writeConfig(t, validConfig)
-	actor := newDashboardActor(context.Background(), configPath, io.Discard)
+	actor := pageTestActor(t, context.Background(), t.TempDir())
+	actor.configPath = configPath
 	var mu sync.Mutex
 	asked := make(chan string, 2)
 	actor.converse = func(_ context.Context, role domain.AgentRole, request conversationRequest, _ io.Reader, _, _ io.Writer) int {
@@ -348,7 +349,8 @@ func TestAskingFirstReachesTheRoleThatRaisedItAndDecidesNothing(t *testing.T) {
 func TestAnEditFromTheDocumentPageReachesTheLeadProductManagersMainConversation(t *testing.T) {
 	t.Parallel()
 	configPath := writeConfig(t, validConfig)
-	actor := newDashboardActor(context.Background(), configPath, io.Discard)
+	actor := pageTestActor(t, context.Background(), t.TempDir())
+	actor.configPath = configPath
 	asked := make(chan string, 1)
 	actor.converse = func(_ context.Context, role domain.AgentRole, request conversationRequest, _ io.Reader, _, _ io.Writer) int {
 		if !request.mainThread || request.mayGoAside(preparedChat{}) {
@@ -393,7 +395,8 @@ func TestAnAskForNewsReachesTheRoleThatMovesTheEditNext(t *testing.T) {
 	} {
 		// Each ask has an actor of its own, since one to a role still being
 		// answered refuses the next.
-		actor := newDashboardActor(context.Background(), configPath, io.Discard)
+		actor := pageTestActor(t, context.Background(), t.TempDir())
+		actor.configPath = configPath
 		asked := make(chan string, 1)
 		actor.converse = func(_ context.Context, role domain.AgentRole, request conversationRequest, _ io.Reader, _, _ io.Writer) int {
 			asked <- string(role) + "|" + request.agentName + "|" + request.message

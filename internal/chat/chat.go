@@ -1296,6 +1296,9 @@ type Session struct {
 	// there is none; recordedAs is what the record named it by.
 	recordedMessage string
 	recordedAs      runstate.UnansweredMessage
+	// pageMessage is the mark of that message where it was sent from a
+	// document's page, and nil otherwise.
+	pageMessage *runstate.PageMessageMark
 }
 
 // proposalRecord is one proposal and whether the operator has finished with it.
@@ -3738,7 +3741,7 @@ func (s *Session) rebuildAfterWait(ctx context.Context, t *conversationTurn, mes
 	s.carried = nil
 	s.turnBegan = t.lastSequence
 	// A message somebody else sent during the wait is the last on the log now.
-	if err := s.sayTriedAgain(); err != nil {
+	if err := s.sayTriedAgain(false); err != nil {
 		return err
 	}
 	s.turnOperatorSequence = t.operatorSequence
@@ -4145,6 +4148,9 @@ func (s *Session) messagePayload(text string, afterTurn int) map[string]any {
 		payload[messageFromPerson] = "the console"
 	case s.personVia != "":
 		payload[messageFromPerson] = s.personVia
+	}
+	if s.pageMessage != nil {
+		payload[runstate.PageMessageField] = *s.pageMessage
 	}
 	return payload
 }

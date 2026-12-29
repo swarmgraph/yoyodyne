@@ -3753,6 +3753,9 @@
       var arrived = sent && (sent.yours !== null ? yours > sent.yours : messages.some(function (message) {
         return message.from === "you" && Date.parse(message.at) >= sent.since - 10000;
       }));
+      // A message sent before the page was opened or refreshed, still kept by
+      // the dashboard until her conversation holds it.
+      var onItsWay = messages.some(function (message) { return message.step === "on-its-way" && !message.to; });
       if (sent && arrived && !thread.waiting) {
         awaiting = sent = null;
       }
@@ -3760,7 +3763,7 @@
         awaiting = sent = null;
         said += " Your last message has not reached her conversation after 15 minutes, so this page has stopped waiting for it; `yoyo chat` shows her conversation.";
       }
-      if (thread.waiting || sent) {
+      if (thread.waiting || sent || onItsWay) {
         said += " Her answer to your last message is still to come; each part appears here as it arrives, and this thread is read again every 4 seconds while it is open.";
         showAnswering(thread.waiting
           ? "The Lead Product Manager is answering. Each part of her answer appears above as it arrives."

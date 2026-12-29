@@ -58,7 +58,7 @@ func TestAPersonsMessageIsRecordedBeforeTheTrackerAnswersFromEverySurface(t *tes
 		},
 		"the dashboard": func(t *testing.T, prepared preparedChat) func() bool {
 			ended := make(chan int, 1)
-			actor := newDashboardActor(context.Background(), filepath.Join(t.TempDir(), "none.yaml"), io.Discard)
+			actor := pageTestActor(t, context.Background(), prepared.parts.stateRoot)
 			actor.converse = func(ctx context.Context, _ domain.AgentRole, request conversationRequest, stdin io.Reader, stdout, stderr io.Writer) int {
 				code := converseWith(ctx, prepared, request, stdin, stdout, stderr)
 				ended <- code

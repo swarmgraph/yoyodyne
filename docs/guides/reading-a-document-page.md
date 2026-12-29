@@ -167,9 +167,19 @@ repository or the tracker between them; each part appears in the thread as it
 arrives, in order, and the thread reads itself again every 4 seconds while she
 answers, with the sidebar shown or hidden. The ring goes only when her whole
 answer has ended, which is when her conversation is no longer held for your
-message. A message that has not reached her conversation after 15 minutes stops
-the waiting, and the thread says so. A refusal, such as from the shared token,
-is said under the box, the ring goes, and nothing is sent.
+message. A refusal, such as from the shared token, is said under the box, the
+ring goes, and nothing is sent.
+
+Once the page says your message was sent, the dashboard has written it to a
+file on this machine, and it is in the passage's thread from then on: after a
+refresh, in another tab, in another browser signed in as you, and after the
+dashboard restarts. The file is removed once her conversation holds the
+message. A dashboard that stops before then sends the message when it runs
+again, and sends it once. It looks for messages still to send when it starts
+and every 15 seconds. It does not send one accepted more than a day ago, nor
+one it cannot tell her conversation already holds; that message stays in the
+thread for seven days, and `/api/passage-thread` gives the step it reached and
+why. A message that cannot be written to the file is refused.
 
 You can also ask about words you highlight in the formatted text. With words
 highlighted, a small **Ask about this** button appears in the text straight

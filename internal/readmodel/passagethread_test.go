@@ -22,6 +22,18 @@ type threadConversations struct {
 	// unheld an error asking whether it is.
 	held   map[string]bool
 	unheld error
+	// kept is the messages in the dashboard's folder, and waits the turns
+	// waiting for a provider.
+	kept  []runstate.PageMessage
+	waits []runstate.ConversationWait
+}
+
+func (c threadConversations) PageMessages() ([]runstate.PageMessage, []string, error) {
+	return c.kept, nil, nil
+}
+
+func (c threadConversations) WaitingTurns() ([]runstate.ConversationWait, error) {
+	return c.waits, nil
 }
 
 func (c threadConversations) Recorded() ([]runstate.Conversation, error) { return c.recorded, nil }
@@ -33,7 +45,7 @@ func (c threadConversations) InFlight(identity runstate.ConversationIdentity) (b
 	return c.held[identity.Agent], nil
 }
 
-// TurnsAsked answers with the whole log, which threadIn reads to the same
+// TurnsAsked answers with the whole log, which threadOf reads to the same
 // thread as the kept reading the store answers with
 // (TestAThreadReadThroughTheStoreInStepsIsTheThreadOfTheWholeLog).
 func (c threadConversations) TurnsAsked(id, _ string, _ func(execution.Event) bool) ([]execution.Event, []runstate.SkippedLine, error) {
@@ -156,6 +168,14 @@ type storeLogs struct {
 }
 
 func (s storeLogs) Recorded() ([]runstate.Conversation, error) { return s.recorded, nil }
+
+func (s storeLogs) PageMessages() ([]runstate.PageMessage, []string, error) {
+	return s.store.PageMessages()
+}
+
+func (s storeLogs) WaitingTurns() ([]runstate.ConversationWait, error) {
+	return s.store.WaitingTurns()
+}
 
 func (s storeLogs) InFlight(identity runstate.ConversationIdentity) (bool, error) {
 	return s.store.InFlight(identity)

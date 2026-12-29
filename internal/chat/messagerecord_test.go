@@ -292,3 +292,28 @@ func TestOnlyAnAnswerToSomethingWaitingMayDecide(t *testing.T) {
 		}
 	}
 }
+
+// The same words sent from a document's page after they went unanswered are the
+// same message to the conversation, and are written again at once, with nothing
+// between, so the log holds the identity they were sent with this time.
+func TestTheSameWordsFromAPageAreWrittenAgainUnderTheirNewIdentity(t *testing.T) {
+	provider := &fakeBackend{errs: []error{errors.New("the provider went away")}, results: []backendapi.RunResult{{}, {SessionID: "session-1", FinalText: "Done."}}}
+	session := openTestSession(t, testOptions(t, provider))
+	session.FromPerson("the dashboard")
+	for _, id := range []string{"page-1", "page-2"} {
+		if err := session.RecordPageMessage("carry on", runstate.PageMessageMark{ID: id, AcceptedAt: fixedClock{}.Now()}); err != nil {
+			t.Fatal(err)
+		}
+		_, err := session.Send(context.Background(), "carry on")
+		if (err != nil) != (id == "page-1") {
+			t.Fatalf("Send() of %s = %v", id, err)
+		}
+	}
+	found := messageEvents(t, session)
+	if got, want := eventTypes(found), []string{"operator.message", "message.unanswered", "message.tried_again"}; !slices.Equal(got, want) {
+		t.Fatalf("the log holds %q, want %v", found, want)
+	}
+	if !strings.Contains(found[0], `"id":"page-1"`) || !strings.Contains(found[2], `"id":"page-2"`) {
+		t.Errorf("the log holds %q, want each identity on its own line", found)
+	}
+}

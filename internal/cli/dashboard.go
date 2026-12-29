@@ -178,7 +178,8 @@ func serveDashboard(ctx context.Context, args []string, stdout, stderr io.Writer
 	// token of their own and carried out by the verbs' own code. A person whose
 	// token cannot be read is said here and left unbound, so the page goes on
 	// reading and refuses that person's acts with the reason.
-	server.SetActor(newDashboardActor(ctx, *configPath, stderr))
+	actor := newDashboardActor(ctx, *configPath, stderr)
+	server.SetActor(actor)
 	server.SetThreads(dashboardThreads{configPath: *configPath})
 	// While the state is being moved to the new home, every act is refused
 	// with a message saying so; the pages go on reading.
@@ -315,6 +316,10 @@ func serveDashboard(ctx context.Context, args []string, stdout, stderr io.Writer
 			fmt.Fprintf(stderr, "the dashboard's record could not be removed: %v\n", err)
 		}
 	}()
+
+	// Messages from document pages that a dashboard before this one accepted and
+	// did not send are sent from here on.
+	go actor.keepSending()
 
 	if serve.ServesOwn() {
 		fmt.Fprintf(stdout, "dashboard for %s serving at %s\n", productID, url)

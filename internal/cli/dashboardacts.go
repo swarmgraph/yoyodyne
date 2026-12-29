@@ -23,7 +23,9 @@ package cli
 // `yoyo agent chat <agent> --message` sends, and decides nothing. It is sent in
 // the background, under the dashboard's own lifetime, because a turn takes
 // minutes and a page cannot hold a request open that long; the answer is in
-// that conversation, where every answer the role gives is.
+// that conversation, where every answer the role gives is. A message about a
+// passage of a document is kept on disk until that conversation holds it
+// (pagemessages.go).
 
 import (
 	"context"
@@ -32,6 +34,7 @@ import (
 	"io"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/amendment"
 	"github.com/mason-bryant/yoyodyne/internal/artifact"
@@ -60,6 +63,9 @@ type dashboardActor struct {
 	// decideInConversation carries out one decision in an agent's
 	// conversation; it is decideInConversation everywhere but a test.
 	decideInConversation func(ctx context.Context, configPath string, decision readmodel.OperatorDecision, approve bool, reason string, stderr io.Writer) (string, error)
+	// records opens what keeps the messages sent from a document's page; it is
+	// openPageMessageRecords everywhere but a test.
+	records func() (pageMessageRecords, error)
 }
 
 var _ dashboard.Actor = (*dashboardActor)(nil)
@@ -68,6 +74,7 @@ func newDashboardActor(lifetime context.Context, configPath string, stderr io.Wr
 	return &dashboardActor{
 		configPath: configPath, lifetime: lifetime, stderr: stderr, asking: map[string]bool{},
 		converse: converse,
+		records:  func() (pageMessageRecords, error) { return openPageMessageRecords(configPath) },
 		decideInConversation: func(ctx context.Context, configPath string, decision readmodel.OperatorDecision, approve bool, reason string, stderr io.Writer) (string, error) {
 			return decideInConversation(ctx, lifetime, configPath, decision, approve, reason, stderr)
 		},
@@ -265,20 +272,16 @@ func (a *dashboardActor) Ask(ctx context.Context, decision readmodel.OperatorDec
 		return "", fmt.Errorf("the question is %d bytes with what it is about, and a message is at most %d", len(message), chat.MaxOperatorMessageBytes)
 	}
 	role, agent, fallback := a.askWhom(decision.AskRole, decision.AskAgent, "that raised it")
-	key := string(role) + ":" + agent
-	a.mu.Lock()
-	if a.asking[key] {
-		a.mu.Unlock()
-		return "", fmt.Errorf("a question from this dashboard to the %s is still being answered; ask again once it has been", role.Title())
+	records, err := a.records()
+	if err != nil {
+		return "", err
 	}
-	a.asking[key] = true
-	a.mu.Unlock()
+	key, err := a.beginAsk(records, role, agent, "ask again")
+	if err != nil {
+		return "", err
+	}
 	go func() {
-		defer func() {
-			a.mu.Lock()
-			delete(a.asking, key)
-			a.mu.Unlock()
-		}()
+		defer a.ended(key)
 		code := a.converse(a.lifetime, role, conversationRequest{agentName: agent, configPath: a.configPath, message: message, jsonOutput: true}, strings.NewReader(""), io.Discard, a.stderr)
 		if code != 0 {
 			fmt.Fprintf(a.stderr, "the question from the dashboard about %s %s was not answered by the %s; its conversation says why\n", decision.Label, decision.ID, role.Title())
@@ -299,7 +302,8 @@ func (a *dashboardActor) Ask(ctx context.Context, decision readmodel.OperatorDec
 // AskAboutPassage sends a question about one passage of a document, or an
 // edit to it, to the Lead Product Manager's main conversation as the person's
 // own message, as `yoyo chat --message` sends it, in the background as Ask
-// does. The message is written by readmodel.PassageMessage, whose shape the
+// does. It is on disk before this returns, and an error is that nothing was
+// kept and nothing will be sent. The message is written by readmodel.PassageMessage, whose shape the
 // thread beside the passage is read back by, and it never goes to a side
 // thread, which that reading does not look in. An ask for news of an open edit
 // goes to the role it names instead, whose conversation holds the answer.
@@ -308,7 +312,11 @@ func (a *dashboardActor) AskAboutPassage(ctx context.Context, ask readmodel.Pass
 	if acting, ok := dashboard.ActingFrom(ctx); ok && acting.ThroughMachine {
 		ask.Asker = acting.Person + ", through " + dashboard.ThroughMachine + ","
 	}
-	message := readmodel.PassageMessage(ask)
+	records, err := a.records()
+	if err != nil {
+		return "", err
+	}
+	message := records.redactor.Redact(readmodel.PassageMessage(ask))
 	if len(message) > chat.MaxOperatorMessageBytes {
 		return "", fmt.Errorf("the message is %d bytes with the passage it is about, and a message is at most %d", len(message), chat.MaxOperatorMessageBytes)
 	}
@@ -316,31 +324,26 @@ func (a *dashboardActor) AskAboutPassage(ctx context.Context, ask readmodel.Pass
 	if ask.To != "" && ask.To != domain.RoleProductManager {
 		role, agent, fallback = a.askWhom(ask.To, string(ask.To), "that moves the edit next")
 	}
-	key := string(role) + ":" + agent
-	a.mu.Lock()
-	if a.asking[key] {
-		a.mu.Unlock()
-		return "", fmt.Errorf("a message from this dashboard to the %s is still being answered; send this once it has been", role.Title())
+	key, err := a.beginAsk(records, role, agent, "send this")
+	if err != nil {
+		return "", err
 	}
-	a.asking[key] = true
-	a.mu.Unlock()
-	what := "question about"
+	acting, _ := dashboard.ActingFrom(ctx)
+	held, err := records.messages.Accept(runstate.PageMessage{
+		AcceptedAt: time.Now(), By: acting.Person, Document: ask.Document, Passage: ask.Address, Identity: ask.Identity,
+		Role: role, Agent: agent, Message: message,
+	})
+	if err != nil {
+		a.ended(key)
+		return "", fmt.Errorf("the message could not be kept on this machine, so it was not accepted: %w", err)
+	}
+	what := "a question about"
 	if ask.IsEdit() {
-		what = "edit to"
+		what = "an edit to"
 	}
-	go func() {
-		defer func() {
-			a.mu.Lock()
-			delete(a.asking, key)
-			a.mu.Unlock()
-		}()
-		code := a.converse(a.lifetime, role, conversationRequest{agentName: agent, configPath: a.configPath, message: message, jsonOutput: true, mainThread: true}, strings.NewReader(""), io.Discard, a.stderr)
-		if code != 0 {
-			fmt.Fprintf(a.stderr, "the %s passage %s of %s, sent from the dashboard, was not answered by the %s; its conversation says why\n", what, ask.Address, ask.Document, role.Title())
-		}
-	}()
+	go a.sendKept(records, held, key)
 	subject := what + " passage " + ask.Address + " of " + ask.Document
-	noteActThroughMachine(ctx, a.configPath, a.stderr, intervention.KindMessage, ask.Document, "sent the "+role.Title()+" an "+subject)
+	noteActThroughMachine(ctx, a.configPath, a.stderr, intervention.KindMessage, ask.Document, "sent the "+role.Title()+" "+subject)
 	if role != domain.RoleProductManager {
 		return fmt.Sprintf("asked the %s for news in its conversation; its answer is recorded there and read with `yoyo agent chat %s`, and nothing was decided", role.Title(), agent), nil
 	}

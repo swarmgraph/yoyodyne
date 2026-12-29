@@ -5,13 +5,15 @@ package readmodel
 // owner asked about the passage and the edits he submitted to it, and the Lead
 // Product Manager's replies, read back from her conversation.
 //
-// Nothing about a thread is stored apart from the conversation. A question or
-// an edit from the page is an ordinary message in her conversation, written in
-// the shape PassageMessage gives it, and the thread is every such message
-// about the same document and passage with everything she said in answer to
-// it, across every turn the answer took. So
+// A question or an edit from the page is an ordinary message in her
+// conversation, written in the shape PassageMessage gives it, and the thread is
+// every such message about the same document and passage with everything she
+// said in answer to it, across every turn the answer took. Until her
+// conversation holds a message, the dashboard keeps it in a file of its own
+// (runstate.PageMessageStore), and the thread shows it from there. So
 // reopening the page, or restarting the dashboard, shows the thread where it
 // was, and a message that reached her any other way is never in it.
+// How far each message has got is worked out in passagesteps.go.
 
 import (
 	"encoding/json"
@@ -196,6 +198,15 @@ type PassageThreadMessage struct {
 	// Highlight is the words the owner highlighted that a question was about,
 	// exactly as sent.
 	Highlight string `json:"highlight,omitempty"`
+	// ID is the identity the dashboard gave a message of the owner's as it
+	// accepted it, and AcceptedAt when that was. A message from before messages
+	// had identities has neither, and no step.
+	ID         string    `json:"id,omitempty"`
+	AcceptedAt time.Time `json:"accepted_at,omitzero"`
+	// To is the role a message no conversation holds yet goes to, where that is
+	// not the Lead Product Manager.
+	To domain.AgentRole `json:"to,omitempty"`
+	PassageStep
 }
 
 // PassageConversations is the Lead Product Manager's conversations and their
@@ -205,9 +216,13 @@ type PassageThreadMessage struct {
 // page does every few seconds while she is answering, does not read her whole
 // log again. InFlight reads only the stamp of the process holding the
 // conversation, which holds it from the message being recorded until the last
-// turn of its answer has ended.
+// turn of its answer has ended. WaitingTurns is the turns that have put their
+// conversation down while they wait for a provider. PageMessages is the
+// messages no conversation is known to hold yet.
 type PassageConversations interface {
 	Recorded() ([]runstate.Conversation, error)
+	PageMessages() ([]runstate.PageMessage, []string, error)
+	WaitingTurns() ([]runstate.ConversationWait, error)
 	TurnsAsked(conversationID, reading string, asks func(execution.Event) bool) ([]execution.Event, []runstate.SkippedLine, error)
 	InFlight(identity runstate.ConversationIdentity) (bool, error)
 }
@@ -234,79 +249,132 @@ func fromThePage(event execution.Event) bool {
 // at all.
 func ReadPassageThread(conversations PassageConversations, document, address, identity string) (PassageThread, error) {
 	thread := PassageThread{Document: document, Passage: address, Identity: identity, Messages: []PassageThreadMessage{}}
-	logs, unread, err := pageMessageLogs(conversations)
+	reading, err := readPageMessages(conversations)
 	if err != nil {
 		return PassageThread{}, err
 	}
-	thread.Unread = unread
-	for _, log := range logs {
-		messages, answering, turnOpen := threadIn(log.events, document, address, identity)
-		thread.Messages = append(thread.Messages, messages...)
-		if !answering {
-			continue
+	for _, kept := range reading.kept {
+		if message, ok := passageMessageIn(kept.Message, document, address, identity); ok {
+			thread.Messages = append(thread.Messages, keptThreadMessage(message, kept))
 		}
-		held, err := conversations.InFlight(log.conversation.Identity())
-		if err != nil {
-			// Without the stamp, a turn of her answer begun and not yet ended
-			// is the one sign left that more of it is coming.
-			thread.Unread = append(thread.Unread, fmt.Sprintf("whether conversation %s is still being answered could not be read: %v", log.conversation.ConversationID, err))
-			held = turnOpen
-		}
-		thread.Waiting = thread.Waiting || held
 	}
+	for _, log := range reading.logs {
+		messages, answering := log.threadOf(document, address, identity)
+		thread.Messages = append(thread.Messages, messages...)
+		thread.Waiting = thread.Waiting || answering && log.held()
+	}
+	thread.Unread = reading.unread
 	sort.SliceStable(thread.Messages, func(i, j int) bool { return thread.Messages[i].At.Before(thread.Messages[j].At) })
 	return thread, nil
+}
+
+// pageMessages is every message sent from a document's page, and what could
+// not be read of them, in words.
+type pageMessages struct {
+	conversations PassageConversations
+	// kept is the messages in the dashboard's folder that no log read here
+	// holds.
+	kept   []runstate.PageMessage
+	logs   []*pageMessageLog
+	unread []string
+	// waits is the turns waiting for a provider, read once they are asked for.
+	waits     []runstate.ConversationWait
+	waitsRead bool
 }
 
 // pageMessageLog is what the kept reading of one of her conversations' logs
 // holds: the messages from a document's page, and the answers to them.
 type pageMessageLog struct {
+	reading      *pageMessages
 	conversation runstate.Conversation
-	events       []execution.Event
+	exchanges    []passageExchange
+	unanswered   map[uint64]unansweredLine
+	// heldBefore is the conversation held as its log was about to be read, and
+	// heldAfter the same asked again afterwards, once it is asked for.
+	heldBefore bool
+	heldAfter  *bool
 }
 
-// pageMessageLogs reads every conversation the Lead Product Manager holds
-// through its kept reading, with what could not be read, in words.
-func pageMessageLogs(conversations PassageConversations) (logs []pageMessageLog, unread []string, err error) {
+// readPageMessages reads the dashboard's folder of messages first and then
+// every conversation the Lead Product Manager holds through its kept reading,
+// so a message moving from the one to the other in between is never missed. One
+// found in both is taken from the log.
+func readPageMessages(conversations PassageConversations) (*pageMessages, error) {
+	reading := &pageMessages{conversations: conversations}
+	folder, unread, err := conversations.PageMessages()
+	reading.unread = unread
+	if err != nil {
+		reading.unread = append(reading.unread, fmt.Sprintf("the messages on their way could not be read: %v", err))
+	}
+	if err := reading.readLogs(); err != nil {
+		return nil, err
+	}
+	logged := make(map[string]bool)
+	for _, log := range reading.logs {
+		for _, exchange := range log.exchanges {
+			logged[exchange.mark.ID] = true
+		}
+	}
+	for _, kept := range folder {
+		if !logged[kept.ID] {
+			reading.kept = append(reading.kept, kept)
+		}
+	}
+	return reading, nil
+}
+
+func (p *pageMessages) readLogs() error {
+	conversations := p.conversations
 	recorded, err := conversations.Recorded()
 	if err != nil {
-		return nil, nil, fmt.Errorf("the Lead Product Manager's conversations could not be read: %w", err)
+		return fmt.Errorf("the Lead Product Manager's conversations could not be read: %w", err)
 	}
 	for _, conversation := range recorded {
 		if conversation.Role != domain.RoleProductManager || conversation.ConversationID == "" {
 			continue
 		}
+		// A failure here is said where the answer matters (held).
+		heldBefore, _ := conversations.InFlight(conversation.Identity())
 		events, skipped, err := conversations.TurnsAsked(conversation.ConversationID, passageThreadReading, fromThePage)
 		if errors.Is(err, fs.ErrNotExist) {
 			continue
 		}
 		if err != nil {
-			unread = append(unread, fmt.Sprintf("the log of conversation %s could not be read: %v", conversation.ConversationID, err))
+			p.unread = append(p.unread, fmt.Sprintf("the log of conversation %s could not be read: %v", conversation.ConversationID, err))
 			continue
 		}
 		for _, line := range skipped {
-			unread = append(unread, fmt.Sprintf("line %d of the log of conversation %s could not be read: %s", line.Line, conversation.ConversationID, line.Problem))
+			p.unread = append(p.unread, fmt.Sprintf("line %d of the log of conversation %s could not be read: %s", line.Line, conversation.ConversationID, line.Problem))
 		}
-		logs = append(logs, pageMessageLog{conversation: conversation, events: events})
+		exchanges, unanswered := exchangesIn(events)
+		p.logs = append(p.logs, &pageMessageLog{reading: p, conversation: conversation,
+			exchanges: exchanges, unanswered: unanswered, heldBefore: heldBefore})
 	}
-	return logs, unread, nil
+	return nil
 }
 
-// threadIn is the thread's messages in one conversation's log, read whole or
-// as TurnsAsked keeps it, which gives the same answer. It also reports whether
-// the latest operator message is the owner's about this passage, which she may
-// still be answering, and whether a turn of that answer has begun and not yet
-// ended.
-func threadIn(events []execution.Event, document, address, identity string) (found []PassageThreadMessage, answering, turnOpen bool) {
-	for _, exchange := range exchangesIn(events) {
+// threadOf is the thread's messages in one conversation's log, and whether the
+// latest operator message is the owner's about this passage, which she may
+// still be answering. Lines carrying one identity are one message, with the
+// replies after each of them.
+func (l *pageMessageLog) threadOf(document, address, identity string) (found []PassageThreadMessage, answering bool) {
+	seen := make(map[string]bool)
+	for _, exchange := range l.exchanges {
 		message, ok := passageMessageIn(exchange.text, document, address, identity)
-		if ok {
-			message.At = exchange.at
-			found = append(append(found, message), exchange.replies...)
+		answering = ok
+		if !ok {
+			continue
 		}
-		answering, turnOpen = ok, ok && exchange.turnOpen
+		if id := exchange.mark.ID; id == "" || !seen[id] {
+			seen[id] = true
+			message.At = exchange.at
+			message.ID, message.AcceptedAt = id, exchange.mark.AcceptedAt
+			message.PassageStep = l.stepOf(exchange)
+			found = append(found, message)
+		}
+		found = append(found, exchange.replies...)
 	}
-	return found, answering, turnOpen
+	return found, answering
 }
 
 // passageExchange is one operator message in a log and everything she said in
@@ -315,8 +383,15 @@ type passageExchange struct {
 	text    string
 	at      time.Time
 	replies []PassageThreadMessage
-	// turnOpen is a turn of the answer begun and not yet ended.
+	// turnOpen is a turn of the answer begun and not yet ended, and ended when
+	// the latest turn of it that completed did.
 	turnOpen bool
+	ended    time.Time
+	// sequence is the line's own number, and message the number of the line
+	// that first recorded the message, which differ where it was tried again.
+	sequence, message uint64
+	// mark is the identity a message sent from the page carries.
+	mark runstate.PageMessageMark
 }
 
 // exchangesIn is a log's operator messages in order, each with her answer. Her
@@ -325,15 +400,23 @@ type passageExchange struct {
 // turns, and the turns after the first hand her back what the one before asked
 // for, such as a reading of the repository, with no message of their own. So
 // each part shows as it is recorded. A turn that failed said nothing that
-// counts, so its replies are taken back.
-func exchangesIn(events []execution.Event) []passageExchange {
+// counts, so its replies are taken back. Beside them is the latest line saying
+// each message went unanswered, by the message's number.
+func exchangesIn(events []execution.Event) ([]passageExchange, map[uint64]unansweredLine) {
 	var exchanges []passageExchange
+	unanswered := make(map[uint64]unansweredLine)
 	// turnFrom is where the replies of the turn under way begin.
 	turnFrom := 0
 	for _, event := range events {
 		if event.Type == execution.EventOperatorMessage {
-			exchanges = append(exchanges, passageExchange{text: eventMessage(event), at: event.Timestamp, turnOpen: true})
+			mark, _ := runstate.PageMessageMarkOf(event)
+			exchanges = append(exchanges, passageExchange{text: eventMessage(event), at: event.Timestamp, turnOpen: true,
+				sequence: event.Sequence, message: messageNumber(event), mark: mark})
 			turnFrom = 0
+			continue
+		}
+		if event.Type == execution.EventMessageUnanswered {
+			unanswered[messageNumber(event)] = unansweredLine{sequence: event.Sequence, at: event.Timestamp, reason: unansweredReason(event)}
 			continue
 		}
 		if len(exchanges) == 0 {
@@ -350,10 +433,10 @@ func exchangesIn(events []execution.Event) []passageExchange {
 			latest.replies = latest.replies[:turnFrom]
 			latest.turnOpen = false
 		case execution.EventRunCompleted:
-			latest.turnOpen, turnFrom = false, len(latest.replies)
+			latest.turnOpen, turnFrom, latest.ended = false, len(latest.replies), event.Timestamp
 		}
 	}
-	return exchanges
+	return exchanges, unanswered
 }
 
 // PassageWithThread is one passage of a document that has a thread.
@@ -362,6 +445,11 @@ type PassageWithThread struct {
 	// RepliedAt is when her latest reply in the thread was recorded, left out
 	// where she has not replied.
 	RepliedAt *time.Time `json:"replied_at,omitempty"`
+	// PassageStep is the step of the owner's latest message about it that has
+	// one, and AnswerOnItsWay says any message about it is on its way or being
+	// answered.
+	PassageStep
+	AnswerOnItsWay bool `json:"answer_on_its_way,omitempty"`
 }
 
 // ReadPassagesWithThreads names, of the passages given, those whose thread
@@ -370,14 +458,35 @@ type PassageWithThread struct {
 // answered in words beside what could; an error is the conversations not being
 // readable at all.
 func ReadPassagesWithThreads(conversations PassageConversations, document string, passages []artifact.Passage) ([]PassageWithThread, []string, error) {
-	logs, unread, err := pageMessageLogs(conversations)
+	reading, err := readPageMessages(conversations)
 	if err != nil {
 		return nil, nil, err
 	}
 	latest := make(map[string]time.Time)
 	threaded := make(map[string]bool)
-	for _, log := range logs {
-		for _, exchange := range exchangesIn(log.events) {
+	steps := make(map[string]PassageWithThread)
+	sentAt := make(map[string]time.Time)
+	takeStep := func(address string, at time.Time, step PassageStep) {
+		if step.Step == "" {
+			return
+		}
+		held := steps[address]
+		held.AnswerOnItsWay = held.AnswerOnItsWay || step.Step == StepOnItsWay || step.Step == StepBeingAnswered
+		if !at.Before(sentAt[address]) {
+			held.PassageStep, sentAt[address] = step, at
+		}
+		steps[address] = held
+	}
+	for _, kept := range reading.kept {
+		for _, passage := range passages {
+			if message, ok := passageMessageIn(kept.Message, document, passage.Address, passage.ID); ok {
+				threaded[passage.Address] = true
+				takeStep(passage.Address, kept.AcceptedAt, keptThreadMessage(message, kept).PassageStep)
+			}
+		}
+	}
+	for _, log := range reading.logs {
+		for _, exchange := range log.exchanges {
 			// Most messages kept are about other documents, so each is held
 			// to this one before it is held to every passage.
 			if !strings.Contains(exchange.text, "\n"+fieldDocument+document+" (") {
@@ -388,6 +497,7 @@ func ReadPassagesWithThreads(conversations PassageConversations, document string
 					continue
 				}
 				threaded[passage.Address] = true
+				takeStep(passage.Address, exchange.at, log.stepOf(exchange))
 				if last := len(exchange.replies) - 1; last >= 0 && exchange.replies[last].At.After(latest[passage.Address]) {
 					latest[passage.Address] = exchange.replies[last].At
 				}
@@ -399,13 +509,14 @@ func ReadPassagesWithThreads(conversations PassageConversations, document string
 		if !threaded[passage.Address] {
 			continue
 		}
-		each := PassageWithThread{Address: passage.Address}
+		each := steps[passage.Address]
+		each.Address = passage.Address
 		if at, replied := latest[passage.Address]; replied {
 			each.RepliedAt = &at
 		}
 		found = append(found, each)
 	}
-	return found, unread, nil
+	return found, reading.unread, nil
 }
 
 // passageMessageIn reads a message from the page about this document and

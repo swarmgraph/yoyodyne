@@ -47,6 +47,18 @@ func (s *Session) RecordMessage(message string) error {
 	return s.recordAhead(trimmed)
 }
 
+// RecordPageMessage is RecordMessage for a message sent from a document's page,
+// whose log line carries the mark the dashboard gave it, so that a later
+// dashboard can tell that it arrived (runstate.PageMessageStore).
+func (s *Session) RecordPageMessage(message string, mark runstate.PageMessageMark) error {
+	s.pageMessage = &mark
+	err := s.RecordMessage(message)
+	if err != nil {
+		s.pageMessage = nil
+	}
+	return err
+}
+
 // recordAhead records a message before its turn is built, or takes up the one
 // recorded where this is it being tried again.
 func (s *Session) recordAhead(message string) error {
@@ -60,7 +72,10 @@ func (s *Session) recordAhead(message string) error {
 	at := slices.IndexFunc(s.state.UnansweredMessages, func(m runstate.UnansweredMessage) bool { return m.Digest == digest })
 	if at >= 0 {
 		s.recordedMessage, s.recordedAs = message, s.state.UnansweredMessages[at]
-		return s.sayTriedAgain()
+		// A message sent again from a document's page has an identity of its own,
+		// and without this line it would never reach the log: the message would
+		// be taken for one that never arrived.
+		return s.sayTriedAgain(s.pageMessage != nil)
 	}
 	// Named before it is recorded, because the event's own save of the record is
 	// the one that has to name it.
@@ -126,10 +141,11 @@ func (s *Session) unansweredHere() (runstate.UnansweredMessage, bool) {
 }
 
 // sayTriedAgain puts on the log that the answer about to be written is to the
-// message this session recorded, where another message has followed that one.
-func (s *Session) sayTriedAgain() error {
+// message this session recorded, where another message has followed that one,
+// or always where the caller says so.
+func (s *Session) sayTriedAgain(always bool) error {
 	waiting, ok := s.unansweredHere()
-	if !ok || !waiting.MessageSince {
+	if !ok || !waiting.MessageSince && !always {
 		return nil
 	}
 	s.setUnanswered(func(m runstate.UnansweredMessage) (runstate.UnansweredMessage, bool) {
@@ -147,7 +163,7 @@ func (s *Session) sayTriedAgain() error {
 // answered has the reason put on the log.
 func (s *Session) settleRecordedMessage(failure error) error {
 	waiting, ok := s.unansweredHere()
-	s.recordedMessage, s.recordedAs = "", runstate.UnansweredMessage{}
+	s.recordedMessage, s.recordedAs, s.pageMessage = "", runstate.UnansweredMessage{}, nil
 	// A message stopped while the conversation was put down has nothing to write
 	// to; whoever takes the conversation back says what stopped it (speak).
 	if held, holds := s.options.Hold.(interface{ Held() bool }); !ok || holds && !held.Held() {

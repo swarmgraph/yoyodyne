@@ -239,6 +239,9 @@ type conversationRequest struct {
 	// conversation's log as the thread beside its passage, so it may not go
 	// where that reading does not look.
 	mainThread bool
+	// page is the sending of a message kept from a document's page, told what
+	// becomes of it (pagemessages.go), and nil for any other message.
+	page *pageSend
 }
 
 // converse holds one conversation with one role: a single message and its reply,
@@ -255,6 +258,7 @@ type conversationRequest struct {
 func converse(ctx context.Context, role domain.AgentRole, request conversationRequest, stdin io.Reader, stdout, stderr io.Writer) int {
 	prepared, err := prepareChat(ctx, role, request.agentName, request.configPath, stderr)
 	if err != nil {
+		request.page.failed(err)
 		return reportChatFailure(stdout, stderr, request.jsonOutput, role, nil, err)
 	}
 	return converseWith(ctx, prepared, request, stdin, stdout, stderr)
@@ -273,6 +277,9 @@ func converseWith(ctx context.Context, prepared preparedChat, request conversati
 	if request.message != "" && (request.sideThread != "" || !chat.IsCommand(request.message)) {
 		if refused := chat.MovingRefusal(prepared.parts.moving); refused != "" {
 			fmt.Fprintln(stderr, refused)
+			if request.page != nil {
+				request.page.waits = true
+			}
 			return 1
 		}
 	}
@@ -307,14 +314,30 @@ func converseWith(ctx context.Context, prepared preparedChat, request conversati
 		hold, err = prepared.claim(ctx, true, stderr)
 	}
 	if err != nil {
+		request.page.failed(err)
 		return reportChatFailure(stdout, stderr, request.jsonOutput, role, nil, err)
 	}
 	defer hold.Release()
 	session, err := prepared.open(ctx, hold, request.fresh, true, stderr)
 	if err != nil {
+		request.page.failed(err)
 		return reportChatFailure(stdout, stderr, request.jsonOutput, role, nil, err)
 	}
 
+	if request.page != nil {
+		// It is about a passage and never a command or a decision, whatever its
+		// words, so it goes straight onto the log and to the role.
+		if personAtCommandLine() {
+			session.FromPerson(viaCommandLine)
+		}
+		if !request.page.record(session) {
+			if request.page.failure != nil {
+				return reportChatFailure(stdout, stderr, request.jsonOutput, role, nil, request.page.failure)
+			}
+			return 0
+		}
+		return answerChatMessage(beads.ForPersonsTurn(ctx), session, role, request.message, request.jsonOutput, stdout, stderr)
+	}
 	if request.message != "" {
 		return runChatMessage(ctx, session, role, request.message, request.jsonOutput, stdout, stderr)
 	}
@@ -405,6 +428,12 @@ func runChatMessage(ctx context.Context, session *chat.Session, role domain.Agen
 	if err := session.RecordMessage(message); err != nil {
 		return reportChatFailure(stdout, stderr, jsonOutput, role, nil, err)
 	}
+	return answerChatMessage(ctx, session, role, message, jsonOutput, stdout, stderr)
+}
+
+// answerChatMessage has the role answer a message already recorded, and writes
+// the answer.
+func answerChatMessage(ctx context.Context, session *chat.Session, role domain.AgentRole, message string, jsonOutput bool, stdout, stderr io.Writer) int {
 	// A one-shot message resumes the same recorded conversation an interactive
 	// one does, and carries the same risk of answering from a picture taken hours
 	// ago. It is said on stderr because stdout is the reply and, with --json, a
