@@ -8,22 +8,22 @@ covers:
     - internal/beads
     - internal/maintain
     - internal/dolttool
-checked_at: e5d41c84b494110a4b57a1fac30cb831065a0098
+checked_at: 95e941f12d33b4e13ed4b67434684a6f43f3e002
 built: partly built
 parent: tracker
 status: active
-revision: 15
+revision: 16
 changed:
     action: amended
     by: architect
-    at: 2026-12-24T21:06:44.874433Z
-    reason: 'Condition 3 was restated on December 24 (revision on main at 7928a72c): bd 1.3.4 reads no server settings from .beads/.env, so no local setting is left. Build piece 9 still said the local setting is written, which the reviewer reported. It now says what condition 3 holds instead, and the reviewer''s checklist matches.'
+    at: 2026-12-28T23:38:51.159822Z
+    reason: The reviewer of recording a person's message before any slow reading (yoyodyne-77pir) reported (report-f6d98a28ef845218b1aaaa39a1571736) that this section still says the harness's tracker calls are served in the order asked. A reading for a person's turn now goes ahead of readings that only refresh a page, so the sentence points at rule 3 of the tracker part, which gives the order. That the line stays in place with the server is unchanged.
 approved:
     policy: approvals.designs
-    revision: 15
+    revision: 16
     by: harness
-    at: 2026-12-24T21:06:44.874433Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6887, for document-6887.1 under the automatic approval policy
+    at: 2026-12-28T23:38:51.159822Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7616, for document-7616.1 under the automatic approval policy
 ---
 # Keeping the tracker store small
 
@@ -182,7 +182,7 @@ The harness opens the tracker store through bd's server mode, provided all four 
 ### Running the server
 
 - **Who runs it.** The supervisor starts, stops and restarts the server together with the scheduler, the dashboard, Slack and maintenance, and moves it onto each new build with them, as the operating rule for the product's parts requires. It records the server's process number, port and start time in the harness's state.
-- **Who calls it.** The one tracker reader and writer connects to the server for every call the harness makes, passing the server settings in bd's environment. The line that serves the harness's calls in the order asked stays as it is; whether the server lets it be loosened is a later ruling, from measurements.
+- **Who calls it.** The one tracker reader and writer connects to the server for every call the harness makes, passing the server settings in bd's environment. The line that serves the harness's calls one at a time, in the order [rule 3 of the tracker part](../parts/tracker.md#rules-that-must-hold) gives, stays as it is; whether the server lets it be loosened is a later ruling, from measurements.
 - **While it is down.** The tracker reader and writer opens the store directly, as it does today, only when the supervisor's record says the server is stopped and no server process is running. Where it cannot tell, such as a record that says running and a connection refused, it never opens the store directly: the call waits in the line for the server's restart up to the call's own bound, and then reads as unanswered. Before the supervisor starts the server it takes the tracker's write lock, so no direct opening by the harness is in progress when the server opens the store, and it checks for processes outside the harness as condition 3 says.
 - **Programs outside the harness.** A person's bd and a program that shows the tracker on this machine open the store directly, as condition 3 says: they wait while the server runs, and the server is not started while one holds the store. `yoyo doctor` reports any process outside the harness found holding the store's files directly, naming its command and process number.
 - **What anyone can see.** `yoyo status` and the dashboard say how the tracker is reached: through its server since a time, or opening the store directly and why, including a process outside the harness holding the store.
