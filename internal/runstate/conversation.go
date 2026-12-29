@@ -629,6 +629,9 @@ type PendingWrite struct {
 	Settle   []artifact.SettledEdit    `json:"settle,omitempty"`
 	// Impact is what the write affects; see artifact.Impact.
 	Impact *artifact.Impact `json:"impact,omitempty"`
+	// Evidence is what the write names as evidence, kept as read; see
+	// artifact.Write.Evidence.
+	Evidence []artifact.EvidenceChange `json:"evidence,omitempty"`
 	// Unanswered says the harness recorded this write and has not yet told its
 	// owning role where it stands. Every write is answered by the end of the
 	// role's next turn — confirmed, refused with the reason, or waiting with
@@ -1123,12 +1126,12 @@ func (w PendingWrite) EditsMadeAt() time.Time {
 }
 
 // PendingWriteStoredBytes is what the record stores for these documents: each
-// body, what it says of its passages' outcomes and what it affects, and for a document confirmed
+// body, what it says of its passages' outcomes, evidence and what it affects, and for a document confirmed
 // for publication the confirmed file as well.
 func PendingWriteStoredBytes(writes []PendingWrite) int {
 	total := 0
 	for _, write := range writes {
-		total += len(write.Body) + artifact.OutcomeBytes(write.Outcomes, write.Settle) + write.Impact.Bytes()
+		total += len(write.Body) + artifact.OutcomeBytes(write.Outcomes, write.Settle) + write.Impact.Bytes() + artifact.EvidenceBytes(write.Evidence)
 		if write.Publication != nil {
 			total += len(write.Publication.Candidate.Content)
 		}

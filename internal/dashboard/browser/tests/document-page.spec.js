@@ -14,13 +14,13 @@
 //
 // It holds the page to every criterion of section 7 for the areas the first
 // two pieces build, the panels beside a selected passage
-// among them, and to the two rules of section 8: every area drawn from the
-// example file carries the heading "Example, not from your records", and an
-// action taken in one sends nothing. The list of what waits on the owner is
+// among them, and to section 8's rule that nothing made from real records
+// carries the heading "Example, not from your records", which no area now
+// does. The list of what waits on the owner is
 // drawn from real records, on the documents-waiting and documents-unreadable
 // samples, and is held to never carrying that heading; so are the thread
-// beside a passage and the editor in place (piece 3), what became of a passage's edits, its delivery, and the graph, Changes and
-// Conflicts (piece 4), read from the sample's documents; the thread and the editor's reading of her
+// beside a passage and the editor in place (piece 3), what became of a passage's edits, its delivery, whether it has been checked, and the graph, Changes and
+// Conflicts, read from the sample's documents; the thread and the editor's reading of her
 // conversation and whose posts to the ask act each test answers itself.
 "use strict";
 
@@ -37,9 +37,9 @@ const exampleHeading = "Example, not from your records";
 // The four panels beside a selected passage, by the action that opens each
 // and the area it draws.
 const panels = [
-  { action: "What an edit would affect", area: "impact", heading: "What an edit to this passage would affect", real: true },
-  { action: "What became of its edits", area: "outcome", heading: "What became of the edits to this passage", real: true },
-  { action: "Its delivery", area: "delivery", heading: "The delivery of this passage", real: true },
+  { action: "What an edit would affect", area: "impact", heading: "What an edit to this passage would affect" },
+  { action: "What became of its edits", area: "outcome", heading: "What became of the edits to this passage" },
+  { action: "Its delivery", area: "delivery", heading: "The delivery of this passage" },
   { action: "How it is checked", area: "verification", heading: "How this passage is checked" },
 ];
 
@@ -86,44 +86,6 @@ async function contrast(locator) {
     const b = luminance(background);
     return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
   });
-}
-
-// unlabelledExamples is every piece of text on screen that came from the
-// example file and is not inside a visible area headed as an example. Only
-// the file's sentences and names are looked for, not a short word such as
-// who a message is from, which the page may also say of real records.
-async function unlabelledExamples(page) {
-  return page.evaluate((heading) => {
-    const examples = window.documentExamples;
-    const said = [];
-    (function walk(value) {
-      if (typeof value === "string") {
-        if (value.length > 30 && value !== examples.heading) {
-          said.push(value);
-        }
-      } else if (value && typeof value === "object") {
-        Object.keys(value).forEach((key) => walk(value[key]));
-      }
-    })(examples);
-    const found = [];
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      const holder = node.parentElement;
-      if (!holder || !holder.checkVisibility()) {
-        continue;
-      }
-      const words = node.textContent;
-      if (!said.some((example) => words.indexOf(example) >= 0 || (words.trim().length > 30 && example.indexOf(words.trim()) >= 0))) {
-        continue;
-      }
-      const area = holder.closest("[data-example]");
-      const title = area && area.querySelector(".example-heading");
-      if (!title || !title.checkVisibility() || title.textContent !== heading) {
-        found.push(words.trim());
-      }
-    }
-    return found;
-  }, exampleHeading);
 }
 
 // routeThread answers the page's readings of the thread beside a passage
@@ -737,7 +699,7 @@ for (const size of sizes) {
       await expect(page.locator("#document-check")).toHaveText(
         "Checked against the code: needs update, because the last check found the tree page described as unbuilt.");
       await expect(page.locator("#document-passages")).toHaveText(
-        "Its passages: never verified, because no test, check or review has been named against any passage yet.");
+        "Its passages: select an agreed one and choose How it is checked to see whether it has been.");
       await openDocument(page, "sample-goals");
       await expect(page.locator("#document-check")).toContainText("Checked against the code: it covers no code, so it is not checked against the code.");
       await openDocument(page, "overview");
@@ -2849,7 +2811,7 @@ for (const size of sizes) {
         await page.keyboard.press("Enter");
         const area = page.locator("#" + panel.area);
         await expect(area, panel.area).toBeVisible();
-        await expect(area.locator(".example-heading")).toHaveText(panel.real ? [] : [exampleHeading]);
+        await expect(area).not.toContainText(exampleHeading);
         await expect(page.locator("#side-heading")).toHaveText(panel.heading);
         await expect(page.locator("#side-switch")).toBeFocused();
         await expect(page.locator("#side-quote")).toContainText("Every branch opens and closes with a caret.");
@@ -2878,7 +2840,7 @@ for (const size of sizes) {
       ["the editor", "Suggest an edit", ".passage-editor .editor-affects"],
       ["the impact panel", "What an edit would affect", "#impact-affects"],
     ];
-    const checksNotKnown = "It is not known whether the running product already does what the new wording says, because no check is recorded against this passage.";
+    const checksNotKnown = "It is not known whether the running product already does what the new wording says, because no evidence is named for this passage.";
     for (const [place, action, area] of places) {
       test("what an edit would affect is said from real records in " + place + ", in words and never by address", async ({ page }) => {
         // The two agreed goals sit under the line of the brief that leads to them.
@@ -2894,7 +2856,6 @@ for (const size of sizes) {
         await expect(affects).toContainText(checksNotKnown);
         expect(await affects.innerText()).not.toMatch(/[a-z0-9-]+\/\d+\b/);
         expect(await affects.evaluate((shown) => shown.closest("[data-example]") === null), "it is no example").toBe(true);
-        expect(await unlabelledExamples(page)).toEqual([]);
         expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), "nothing runs off the side").toBeLessThanOrEqual(0);
         await affects.getByRole("link").first().click();
         await expect(page).toHaveURL(/\/documents\/sample-goals#goals\/1$/);
@@ -2914,7 +2875,7 @@ for (const size of sizes) {
         await choose(page, action);
         await expect(affects.locator("li")).toHaveText(["Work already admitted: Draw the document tree on the Design Documents page (yoyodyne-ifd.219). " +
           "The change to this document waiting to be published overlaps it: the document names this item."]);
-        await expect(affects).toContainText(checksNotKnown);
+        await expect(affects).toContainText("the new wording says, because the document's header, which names the evidence for its passages, could not be read.");
 
         let answer = { status: 200, json: { commit: "abc", says: "A change to this passage would affect 57 agreed passages.",
           affects: Array.from({ length: 50 }, (_, at) => ({ name: "Agreed passage: Rule " + (at + 1), why: "It links to the section this passage is in.", address: "/documents/sample-goals#goals/1" })),
@@ -2938,7 +2899,6 @@ for (const size of sizes) {
         await route.fulfill({ contentType: "application/json", body: JSON.stringify(body.verdict ? { decided: true, person: "mason", done: "declined document-12.1" } : { person: "mason", done: "asked the Lead Product Manager" }) });
       });
       await openDocument(page, "sample-goals", "documents-waiting");
-      expect(await page.evaluate(() => "impactPanel" in window.documentExamples), "the example file holds nothing for it").toBe(false);
       await pick(page.locator("li.passage", { hasText: "A neighbour can borrow a tool" }));
       await choose(page, "What an edit would affect");
       const impact = page.locator("#impact");
@@ -3042,8 +3002,9 @@ for (const size of sizes) {
       });
       await hideSide(page);
       await choose(page, "What an edit would affect");
-      await expect(question.locator(".note-way")).toHaveText(["Not read: the text of 3 documents", "Not known: if it is already built", ...bearing.map((each) => each.says)]);
-      expect(says[1], "the reading's own notes that bear on the question").toEqual(["The text of 3 documents could not be read, so agreed passages there may be missing.", checksNotKnown]);
+      await expect(question.locator(".note-way")).toHaveText(["Not read: the text of 3 documents", "The passage as it reads now: partly met", ...bearing.map((each) => each.says)]);
+      expect(says[1], "the reading's own notes that bear on the question").toEqual(["The text of 3 documents could not be read, so agreed passages there may be missing.",
+        "As it reads now, this passage is partly met. Of 4 pieces of evidence named for this passage, 1 passed, 3 are not checked (its latest result is older than the wording; the check was skipped; no result yet)."]);
       const under = (await box(question)).bottom;
       for (const note of says[0].concat(notes)) {
         const line = page.locator("#impact-affects p", { hasText: note });
@@ -3217,7 +3178,6 @@ for (const size of sizes) {
     test("the outcome panel shows a passage's recorded outcomes from its document's history, and never the example heading", async ({ page }) => {
       await inDecember2026(page);
       await openDocument(page, "sample-goals");
-      expect(await page.evaluate(() => "outcomes" in window.documentExamples), "the example file holds nothing for it").toBe(false);
       await pick(page.locator("li.passage", { hasText: "A neighbour can borrow a tool" }));
       await choose(page, "What became of its edits");
       const outcome = page.locator("#outcome");
@@ -3313,27 +3273,105 @@ for (const size of sizes) {
       expect(sent[0].passage).toMatchObject({ document: "sample-goals", revision: "3", identity: "p1.1", news_of: 3 });
     });
 
-    test("the verification panel says uncertainty, a skipped check and missing evidence in their own words, never as verified", async ({ page }) => {
-      await openDocument(page, "documents-pass");
-      await pick(page.locator("p.passage", { hasText: "Every branch opens and closes" }));
-      await choose(page, "How it is checked");
-      await expect(page.locator("#verification-state")).toHaveText(
-        "This passage, on the evidence below: Partly met. It is not verified while any part of it is not checked.");
-      const states = page.locator("#verification-entries .state-word");
-      await expect(states).toHaveText([
-        "Verified",
-        "Not checked: the check was skipped",
-        "Not checked: there is no evidence",
-        "Not settled: a possible conflict, uncertain until evidence settles it",
-        "A description checked against the code, not a verification",
-      ]);
-      // Only the one entry with passing evidence says verified.
-      const said = await states.allTextContents();
-      expect(said.filter((words) => /^verified/i.test(words))).toEqual(["Verified"]);
+    test("the verification panel says from real records whether a passage has been checked, and why not", async ({ page }) => {
+      await inDecember2026(page);
+      await openDocument(page, "sample-goals");
+      await pick(page.locator("li.passage", { hasText: "A neighbour can borrow a tool" }));
+      await choose(page, "Its delivery");
+      // The delivery panel's line leads here, for the same passage.
+      await page.getByRole("button", { name: "See how it is checked" }).press("Enter");
+      const area = page.locator("#verification");
+      await expect(area).toHaveAttribute("data-state", "ready");
+      await expect(page.locator("#side-quote")).toContainText("A neighbour can borrow a tool");
+      await expect(page.locator("#verification-state")).toHaveText("This passage: Partly met");
+      await expect(page.locator("#verification-says")).toHaveText("Of 4 pieces of evidence named for this passage, 1 passed, 3 are not checked (its latest result is older than the wording; the check was skipped; no result yet).");
+      await expect(page.locator("#verification-entries .state-word")).toHaveText(
+        ["Passed", "Not checked: its latest result is older than the wording", "Not checked: the check was skipped", "Not checked: no result yet"]);
       const entries = page.locator("#verification-entries .view-entry");
-      await expect(entries.nth(0)).toContainText("ago, against the running service.");
-      await expect(entries.nth(1)).toContainText("ago, against a branch.");
-      await expect(entries.nth(2)).toContainText("Never checked, so it has no age.");
+      await expect(entries.nth(0)).toContainText("loan length. A check of the main branch: make lending-check, for the test TestALoanIsAWeek in it");
+      await expect(entries.nth(0)).toContainText("The test TestALoanIsAWeek was passed as part of its check.");
+      await expect(entries.nth(0)).toContainText(/Recorded Dec 21, 10:00 P[SD]T, 7 days.* ago, on the main branch, on this machine, at commit 8d8d8d8d8d8d\./);
+      await expect(entries.nth(1)).toContainText("It passed, but revision 3 has changed this passage since, so that result does not count.");
+      await expect(entries.nth(2)).toContainText("The forge reports it skipped, after one request to run it again: asked.");
+      await expect(entries.nth(2)).toContainText("on the main branch, on the forge");
+      await expect(entries.nth(2).getByRole("link", { name: "Open this check on the forge" })).toBeVisible();
+      await expect(entries.nth(3)).toContainText("A judgment: Whether the notice reads clearly");
+      await expect(page.locator("#verification-beside")).toContainText("Revision 2 recorded this passage as already true and gave its evidence in words: “the loan check passed for a loan of a week” Nothing checked that evidence");
+      expect((await area.innerText()).match(/\d\d:\d\d(?! P[SD]T)/g)).toBeNull();
+      await expect(area).not.toContainText(/verified/i);
+      await expect(area).not.toContainText(exampleHeading);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), "nothing runs off the side").toBeLessThanOrEqual(0);
+      await hideSide(page);
+
+      await pick(page.locator("li.passage", { hasText: "the one who asked first" }));
+      await choose(page, "How it is checked");
+      await expect(page.locator("#verification-state")).toHaveText("This passage: Verified");
+      await expect(page.locator("#verification-entries .state-word")).toHaveText(["Passed"]);
+      await hideSide(page);
+      await choose(page, "What an edit would affect");
+      await expect(page.locator("#impact-affects")).toContainText("As it reads now, this passage is verified. Of 1 piece of evidence named for this passage, 1 passed.");
+      await expect(page.locator("#impact-affects")).not.toContainText("It is not known whether the running product");
+      await hideSide(page);
+      await choose(page, "Suggest an edit");
+      await expect(page.locator(".passage-editor .editor-affects")).toContainText("As it reads now, this passage is verified.");
+    });
+
+    test("the verification panel says every state and every reason in words, and calls nothing verified without a passed result", async ({ page }) => {
+      await openDocument(page, "sample-goals");
+      let answer;
+      await page.route("**/api/documents/sample-goals/verification?*", (route) => route.fulfill(answer));
+      const reading = (state, evidence, more) => ({ json: Object.assign({ commit: "8f2c4e1a9b7d3c5e6f708192a3b4c5d6e7f80912", passage: "p1.1", agreed: true, standing: { state, says: "Why it is so." }, evidence }, more) });
+      const entry = (state, reason) => ({ name: "a name", what: "A check of the main branch: make race", state, reason, says: "What came of it." });
+      const reasons = ["no result yet", "its latest result is older than the wording", "the check could not run", "the check was skipped", "a source could not be read", "a read was refused"];
+      const area = page.locator("#verification");
+      const states = page.locator("#verification-entries .state-word");
+      await pick(page.locator("li.passage", { hasText: "A neighbour can borrow a tool" }));
+      for (const [state, evidence, said] of [
+        ["Verified", [entry("Passed")], ["Passed"]],
+        ["Partly met", [entry("Passed"), entry("Failed")], ["Passed", "Failed"]],
+        ["Not met", [entry("Failed")], ["Failed"]],
+        ["Not checked", [], []],
+        ["Not checked", reasons.map((reason) => entry("Not checked", reason)), reasons.map((reason) => "Not checked: " + reason)],
+      ]) {
+        answer = reading(state, evidence);
+        await choose(page, "How it is checked");
+        await expect(page.locator("#verification-state")).toHaveText("This passage: " + state);
+        await expect(states).toHaveText(said);
+        await expect(page.locator("#verification-says")).toHaveText("Why it is so.");
+        expect(/verified/i.test(await area.innerText()), state).toBe(state === "Verified");
+        for (const word of await area.locator(".state-word").all()) {
+          expect(await contrast(word), state).toBeGreaterThanOrEqual(4.5);
+        }
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), "nothing runs off the side").toBeLessThanOrEqual(0);
+        await hideSide(page);
+      }
+
+      // A description checked and a possible conflict say what they are, and
+      // neither says verified.
+      answer = reading("Not checked", [], {
+        description: { what: "This document against the code it describes", state: "Checked as a description only", says: "It was checked against the code and found still true.", at: "2026-12-20T18:00:00Z", commit: "abc", of: "the main branch" },
+        conflicts: [{ says: "A check of the documents found that this passage may contradict Rules, which says: “A day.”", other: "Rules", address: "/documents/sample-goals#goals/2", at: "2026-12-20T18:00:00Z" }],
+      });
+      await choose(page, "How it is checked");
+      const beside = page.locator("#verification-beside");
+      await expect(beside.locator("h3")).toHaveText(["A possible conflict", "The document's own check"]);
+      await expect(beside.locator(".state-word")).toHaveText(["Possible conflict", "Checked as a description only"]);
+      await expect(beside).toContainText("It does not change the state above.");
+      await expect(beside).toContainText("never counts toward the state above.");
+      await expect(area).not.toContainText(/verified/i);
+      await hideSide(page);
+
+      for (const [next, state, words] of [
+        [{ json: { commit: "abc", passage: "p1.1", agreed: false, evidence: [] } }, "empty", "This passage is not agreed. Evidence is named only for an agreed passage."],
+        [{ status: 503, json: { error: "git did not answer" } }, "error", "Whether this passage has been checked could not be read: git did not answer. Opening this panel again asks again."],
+      ]) {
+        answer = next;
+        await choose(page, "How it is checked");
+        await expect(area).toHaveAttribute("data-state", state);
+        await expect(page.locator("#verification-says")).toHaveText(words);
+        await expect(area.locator(".state-word")).toHaveCount(0);
+        await hideSide(page);
+      }
     });
 
     test("the delivery panel lists a passage's epics, open work and landed changes from records, each saying which side recorded it", async ({ page }) => {
@@ -3345,7 +3383,7 @@ for (const size of sizes) {
       await expect(delivery).toHaveAttribute("data-state", "ready");
       await expect(delivery.locator("h3")).toHaveText(["Epics: 1", "Open work: 1", "Landed changes: at least 2", "Work attributed to this goal: 1", "Work naming a passage this document no longer has: 1"]);
       await expect(page.locator("#delivery-says")).toHaveText("Only the newest 1,000 merge commits were read for changes the merge queue's record does not name: 4,704 older ones were not.");
-      await expect(page.locator("#delivery-checks")).toHaveText("No check is yet recorded against this passage.");
+      await expect(page.locator("#delivery-checks")).toHaveText("Whether it has been checked: Partly met Of 4 pieces of evidence named for this passage, 1 passed, 3 are not checked (its latest result is older than the wording; the check was skipped; no result yet). See how it is checked");
 
       const open = page.locator("#delivery-open .view-entry");
       await expect(open).toContainText("Remind a neighbour the day before a tool is due (yoyodyne-lend.1)");
@@ -3371,7 +3409,6 @@ for (const size of sizes) {
       expect((await delivery.innerText()).match(/\d\d:\d\d(?! P[SD]T)/g)).toBeNull();
       expect(await delivery.innerText()).not.toMatch(/\d{4}-\d{2}-\d{2}/);
       await expect(delivery).not.toContainText(exampleHeading);
-      expect(await page.evaluate(() => "delivery" in window.documentExamples)).toBe(false);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), "nothing runs off the side").toBeLessThanOrEqual(0);
 
       // Its heading folds a list.
@@ -3428,7 +3465,7 @@ for (const size of sizes) {
 
     test("a delivery says what it left out, what it could not read, and that nothing is linked", async ({ page }) => {
       await openDocument(page, "sample-goals");
-      const none = { commit: "8f2c4e1a9b7d3c5e6f708192a3b4c5d6e7f80912", passage: "p1.1", agreed: true, epics: [], open: [], landed: [], closed: [], attributed: [], removed: [], checks: "No check is yet recorded against this passage." };
+      const none = { commit: "8f2c4e1a9b7d3c5e6f708192a3b4c5d6e7f80912", passage: "p1.1", agreed: true, epics: [], open: [], landed: [], closed: [], attributed: [], removed: [], checks: { state: "Not checked", says: "No evidence is named for this passage yet, so nothing has been checked for it." } };
       const rows = Array.from({ length: 12 }, (_, at) => ({ id: "ex-" + at, title: "Lend tool " + at, state: "Being worked on", detail: "In review", says: "Recorded by the work item, at revision 3." }));
       let answer = { json: Object.assign({}, none, { open: rows, left_out: 7, merges_not_read: 4704, commits_not_read: 1, unread: ["the merge commits on the main branch: git was stopped"] }) };
       await page.route("**/api/documents/sample-goals/delivery?*", (route) => route.fulfill(answer));
@@ -3464,7 +3501,7 @@ for (const size of sizes) {
       const item = (id) => ({ id: id, title: "Lend a tool", state: "Not finished", says: "Recorded by the work item, at revision 3." });
       const full = { commit: "8f2c4e1a9b7d3c5e6f708192a3b4c5d6e7f80912", passage: "p1.1", agreed: true, goal: true,
         epics: [Object.assign(item("ex-epic"), { says: "", passages: [{ document: "sample-goals", passage: "p1.1", name: "A passage", revision: 3, says: "Recorded by the work item, at revision 3." }] })],
-        open: Array.from({ length: 100 }, (_, at) => item("ex-" + at)), landed: [], closed: [], attributed: [], removed: [item("ex-gone")], checks: "No check is yet recorded against this passage." };
+        open: Array.from({ length: 100 }, (_, at) => item("ex-" + at)), landed: [], closed: [], attributed: [], removed: [item("ex-gone")], checks: { state: "Not checked", says: "No evidence is named for this passage yet, so nothing has been checked for it." } };
       let answer;
       await page.route("**/api/documents/sample-goals/delivery?*", (route) => route.fulfill({ json: answer }));
       await pick(page.locator("li.passage", { hasText: "A neighbour can borrow a tool" }));
@@ -3707,24 +3744,8 @@ for (const size of sizes) {
       await expect(page.locator("#waiting")).toContainText("It is a decision, but the decisions could not be read, so it is decided from the main page.");
     });
 
-    test("every area drawn from the example file carries its heading", async ({ page }) => {
-      await openDocument(page, "documents-pass");
-      expect(await unlabelledExamples(page)).toEqual([]);
-      await pick(page.locator("p.passage", { hasText: "Every branch opens and closes" }));
-      for (const action of panels.map((panel) => panel.action)) {
-        await choose(page, action);
-        expect(await unlabelledExamples(page), action).toEqual([]);
-        await hideSide(page);
-      }
-      // The check itself fails on an example shown without its heading.
-      await choose(page, "How it is checked");
-      await page.locator("#verification .example-heading").evaluate((heading) => heading.remove());
-      expect((await unlabelledExamples(page)).length).toBeGreaterThan(0);
-    });
-
     test("the graph and its list form are drawn from real records and never carry the example heading", async ({ page }) => {
       await openDocument(page, "documents-pass");
-      expect(await page.evaluate(() => "graph" in window.documentExamples), "the example file holds nothing for the graph").toBe(false);
       await pick(page.locator("p.passage", { hasText: "Every branch opens and closes" }));
       await choose(page, "What it connects to");
       const graph = page.locator("#graph");
@@ -3733,12 +3754,10 @@ for (const size of sizes) {
       await expect(graph.locator(".example-heading")).toHaveCount(0);
       await expect(graph).not.toHaveAttribute("data-example");
       await expect(page.locator("#side .example-heading:visible")).toHaveCount(0);
-      expect(await unlabelledExamples(page)).toEqual([]);
     });
 
     test("Changes and Conflicts are drawn from real records and never carry the example heading", async ({ page }) => {
       await openDocument(page, "documents-pass");
-      expect(await page.evaluate(() => ["changes", "conflicts"].filter((area) => area in window.documentExamples)), "the example file holds nothing for either").toEqual([]);
       for (const [name, area, drawn] of [["Changes since you last looked", "#changes", "#changes-new .view-change"], ["Conflicts", "#conflicts", "#conflicts .view-entry"]]) {
         await page.getByRole("button", { name, exact: true }).click();
         await expect(page.locator(drawn).first()).toBeVisible();
@@ -3746,7 +3765,6 @@ for (const size of sizes) {
         await expect(page.locator(area + " .example-heading")).toHaveCount(0);
         await expect(page.locator(area)).not.toHaveAttribute("data-example");
         await expect(page.locator("#side .example-heading:visible")).toHaveCount(0);
-        expect(await unlabelledExamples(page), name).toEqual([]);
         await hideSide(page);
       }
     });
@@ -3767,37 +3785,6 @@ for (const size of sizes) {
       await expect(editor).not.toContainText(exampleHeading);
       await expect(editor.locator(".example-heading")).toHaveCount(0);
       await expect(editor).not.toHaveAttribute("data-example");
-      expect(await unlabelledExamples(page)).toEqual([]);
-    });
-
-    test("an action on example data is kept in the browser, says so, and sends no request", async ({ page }) => {
-      const sent = [];
-      let origin = "";
-      page.on("request", (request) => sent.push(request.url()));
-      await openDocument(page, "documents-pass");
-      origin = new URL(page.url()).origin;
-      // Nothing the page loaded came from anywhere but the dashboard itself.
-      expect(sent.filter((url) => new URL(url).origin !== origin)).toEqual([]);
-      sent.length = 0;
-
-      await pick(page.locator("p.passage", { hasText: "Every branch opens and closes" }));
-
-      // The one example panel beside a passage: asking for a check to run
-      // again is kept here and says so.
-      const kept = "Kept in this browser only: this area is an example, so nothing was sent and nothing was recorded.";
-      await choose(page, "How it is checked");
-      await page.getByRole("button", { name: "Ask for this check to run again" }).click();
-      await expect(page.locator("#verification-kept")).toHaveText(kept);
-      await expect(page.locator("#verification-entries")).toContainText("You asked for it to run again, kept in this browser.");
-
-      expect(sent.filter((url) => new URL(url).pathname.indexOf("/api/acts/") >= 0), "requests to the act addresses").toEqual([]);
-      // A browser asking for its own tab icon is not the page asking, and
-      // nor are the readings the page takes again by itself every few
-      // seconds to keep up to date.
-      const byItself = ["/api/standing", "/api/documents", "/api/documents/documents-pass"];
-      expect(sent.filter((url) => new URL(url).pathname !== "/favicon.ico" &&
-        (new URL(url).origin !== origin || (new URL(url).pathname.indexOf("/assets/") !== 0 && byItself.indexOf(new URL(url).pathname) < 0))),
-        "requests to anything but the page's own files and its own readings").toEqual([]);
     });
 
     test("a first reading still under way is said as loading, asked again by itself, and turns into the document without a reload", async ({ page }) => {

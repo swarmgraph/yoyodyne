@@ -10,6 +10,7 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/artifact"
 	"github.com/mason-bryant/yoyodyne/internal/beads"
+	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
 )
 
 func impactOf(t *testing.T, reading DesignDocuments, id, address string, waiting WaitingOverlaps, failure error) PassageImpact {
@@ -21,7 +22,7 @@ func impactOf(t *testing.T, reading DesignDocuments, id, address string, waiting
 				t.Errorf("overlaps were asked of %s, want %s", document, id)
 			}
 			return waiting, failure
-		}, noTitles)
+		}, noTitles, noLandings, VerificationRecords{})
 	if err != nil {
 		t.Fatalf("ReadPassageImpact(%s, %s): %v", id, address, err)
 	}
@@ -38,6 +39,10 @@ func impactOf(t *testing.T, reading DesignDocuments, id, address string, waiting
 	return impact
 }
 
+func noLandings(context.Context, string, string, int) ([]doccoverage.Commit, error) {
+	return nil, nil
+}
+
 func affected(impact PassageImpact) []string {
 	found := []string{}
 	for _, line := range impact.Affects {
@@ -46,7 +51,7 @@ func affected(impact PassageImpact) []string {
 	return found
 }
 
-const checksNotKnown = "It is not known whether the running product already does what the new wording says, because no check is recorded against this passage."
+const checksNotKnown = "It is not known whether the running product already does what the new wording says, because no evidence is named for this passage."
 
 // The agreed passages that name a passage as what they support, link to it, or
 // sit under it are what a change to it affects, and nothing not agreed is.
@@ -73,7 +78,7 @@ func TestAChangeAffectsTheAgreedPassagesThatDependOnThePassage(t *testing.T) {
 		"No change to this document is waiting to be published, so there is none to compare with admitted work yet.",
 		"1 other document names this document as a whole rather than this passage, and so is not listed. What it connects to, for the whole document, shows it.",
 		"The text of 1 document could not be read, so agreed passages there may be missing.",
-		checksNotKnown,
+		strings.Replace(checksNotKnown, "no evidence is named for this passage", "the document's header, which names the evidence for its passages, could not be read", 1),
 	}; !slices.Equal(first.Notes, want) {
 		t.Errorf("notes:\n%s", strings.Join(first.Notes, "\n"))
 	}
@@ -92,7 +97,7 @@ func TestAChangeAffectsTheAgreedPassagesThatDependOnThePassage(t *testing.T) {
 	}
 	for _, at := range [][2]string{{"nobody", "goals/1"}, {"brief", "goals/9"}} {
 		if _, err := ReadPassageImpact(context.Background(), reading, at[0], at[1],
-			func(context.Context, string, string) ([]byte, error) { return nil, errors.New("not there") }, nil, nil); !errors.Is(err, ErrNoSuchLinkNode) {
+			func(context.Context, string, string) ([]byte, error) { return nil, errors.New("not there") }, nil, nil, noLandings, VerificationRecords{}); !errors.Is(err, ErrNoSuchLinkNode) {
 			t.Errorf("%v: %v, want ErrNoSuchLinkNode", at, err)
 		}
 	}
@@ -206,12 +211,12 @@ func TestAWaitingAccountIsShownOnThePassagesItNames(t *testing.T) {
 			Passages: []artifact.PassageImpact{{Passage: "goals/1", Answers: []artifact.ImpactAnswer{{Document: "rules", Passage: "rules-1/1", Why: "It holds."}}}},
 			Question: &artifact.ImpactQuestion{Asks: "May it?", Reason: artifact.ImpactLeavesContradiction, Unblocks: "the rules"}}}}}, nil
 	}
-	named, err := ReadPassageImpact(context.Background(), reading, "brief", "goals/1", read, overlaps, noTitles)
+	named, err := ReadPassageImpact(context.Background(), reading, "brief", "goals/1", read, overlaps, noTitles, noLandings, VerificationRecords{})
 	if err != nil || len(named.Waiting) != 1 || named.Waiting[0].Answers[0].Name != "Operating rules (rules), under “Rules”: “Nobody pays twice.”" ||
 		named.Waiting[0].Question.Because != "it leaves two agreed passages contradicting each other" {
 		t.Fatalf("waiting = %+v, %v", named.Waiting, err)
 	}
-	if other, err := ReadPassageImpact(context.Background(), reading, "goals", "goals-1/1", read, overlaps, noTitles); err != nil || len(other.Waiting) != 0 {
+	if other, err := ReadPassageImpact(context.Background(), reading, "goals", "goals-1/1", read, overlaps, noTitles, noLandings, VerificationRecords{}); err != nil || len(other.Waiting) != 0 {
 		t.Fatalf("on a passage it does not name: %+v, %v", other.Waiting, err)
 	}
 }

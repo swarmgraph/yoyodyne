@@ -303,7 +303,10 @@ type Artifact struct {
 	// that says nothing of either keeps both as read (outcomes.go).
 	OpenEdits []OpenEdit    `yaml:"open_edits,omitempty" json:"open_edits,omitempty"`
 	Settled   []SettledEdit `yaml:"settled,omitempty" json:"settled,omitempty"`
-	Status    Status        `yaml:"status" json:"status"`
+	// Evidence is what is named as evidence for each agreed passage, kept and
+	// written back exactly as read (evidence.go).
+	Evidence []EvidenceEntry `yaml:"evidence,omitempty" json:"evidence,omitempty"`
+	Status   Status          `yaml:"status" json:"status"`
 	// Base is what a short header records, for a document read from one: its
 	// latest revision's number, changed and amended lines, latest approval and
 	// the count since it (header.go). It is nil for a document read from a
@@ -379,6 +382,7 @@ func (a Artifact) Validate() error {
 	problems = append(problems, a.builtProblems()...)
 	problems = append(problems, a.parentProblems()...)
 	problems = append(problems, a.editProblems()...)
+	problems = append(problems, a.evidenceProblems()...)
 	if a.Base != nil {
 		problems = append(problems, a.Base.validate()...)
 	}

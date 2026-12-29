@@ -1,0 +1,73 @@
+{
+  "commits": [
+    "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+    "6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b",
+    "7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c",
+    "8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d"
+  ],
+  "runs": [
+    {
+      "schema_version": 1,
+      "product_id": "yoyodyne",
+      "branch": "main",
+      "commit": "7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c",
+      "started_at": "2026-12-17T18:00:00Z",
+      "ended_at": "2026-12-17T18:00:00Z",
+      "outcome": "passed",
+      "checks": [
+        {
+          "command": "make notice-check",
+          "outcome": "passed",
+          "took": 1000000000
+        },
+        {
+          "command": "make queue-check",
+          "outcome": "failed",
+          "took": 1000000000
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "product_id": "yoyodyne",
+      "branch": "main",
+      "commit": "8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d",
+      "started_at": "2026-12-21T18:00:00Z",
+      "ended_at": "2026-12-21T18:00:00Z",
+      "outcome": "passed",
+      "checks": [
+        {
+          "command": "make lending-check",
+          "outcome": "passed",
+          "took": 1000000000
+        },
+        {
+          "command": "make queue-check",
+          "outcome": "passed",
+          "took": 1000000000
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "product_id": "yoyodyne",
+      "branch": "main",
+      "commit": "8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d",
+      "started_at": "2026-12-21T19:00:00Z",
+      "ended_at": "2026-12-21T19:00:00Z",
+      "outcome": "passed",
+      "checks": [
+        {
+          "command": "notice-sent",
+          "outcome": "could-not-run",
+          "took": 1000000000,
+          "skipped": true,
+          "url": "https://github.com/owner/product/actions/runs/7",
+          "detail": "the forge reports it skipped, after one request to run it again: asked"
+        }
+      ],
+      "from": "forge"
+    }
+  ],
+  "documents": {}
+}

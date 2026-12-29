@@ -891,6 +891,10 @@ func TestASavedWriteComesBackWithEveryFieldItWasWrittenWith(t *testing.T) {
 			Question: &artifact.ImpactQuestion{Asks: "May two borrow?", Reason: artifact.ImpactGoalsAdmit, Unblocks: "the queue"},
 		},
 		MadeAt: fixedClock{}.Now(),
+		Evidence: []artifact.EvidenceChange{
+			{EvidenceEntry: artifact.EvidenceEntry{Name: "lending check", Passage: "p2.1", Kind: artifact.EvidenceCheck, Names: "make race", Test: "TestLending"}},
+			{EvidenceEntry: artifact.EvidenceEntry{Name: "old reading", Passage: "p1.1", Kind: artifact.EvidenceOutside, Names: "the forge", Reader: domain.RoleArchitect}, Remove: true},
+		},
 	}
 	fields := reflect.ValueOf(write)
 	for index := range fields.NumField() {
