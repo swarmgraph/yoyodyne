@@ -662,15 +662,15 @@ type Client struct {
 	// for a time (turnkind.go). A context that says what a call is for decides
 	// instead. The readings of one picture are made under OnePicture.
 	RefreshesPages bool
-	// unshared makes this client read the open and ready listings afresh rather
-	// than from the ones this process shares (sharedlistings.go). It is set on the
-	// client a write reads through (live).
+	// unshared makes this client ask the tracker rather than use an answer the
+	// harness's processes share (sharedanswers.go). It is set on the client a
+	// write reads through (live).
 	unshared bool
-	// listingGeneration is the count of writes a shared listing's read was begun
-	// under, plus one, and zero on every other read. It keeps a read begun after a
-	// write from joining one begun before it (runListing).
-	listingGeneration uint64
-	// listingClock is how a shared listing tells its age. Nil is time.Now; it is
+	// listingGeneration names the writes a shared listing's read was begun after
+	// (listingGenerationOf), and is empty on every other read. It keeps a read
+	// begun after a write from joining one begun before it (runListing).
+	listingGeneration string
+	// listingClock is how a shared answer tells its age. Nil is time.Now; it is
 	// set only by this package's tests.
 	listingClock func() time.Time
 }
@@ -2392,6 +2392,9 @@ func (c Client) runWithInput(ctx context.Context, limit time.Duration, input io.
 	if binary == "" {
 		binary = "bd"
 	}
+	if data, kept := c.sharedAnswer(args); kept {
+		return data, nil
+	}
 	asked := waitingSince(ctx)
 	environment, leave, err := c.enterStore(ctx, c.kindOf(ctx, args[0]))
 	if err != nil {
@@ -2401,6 +2404,12 @@ func (c Client) runWithInput(ctx context.Context, limit time.Duration, input io.
 		return nil, err
 	}
 	defer leave()
+	// Another process may have asked the same thing while this call waited.
+	if data, kept := c.sharedAnswer(args); kept {
+		now := time.Now()
+		c.logCall(LoggedCall{At: now, For: Caller(ctx), Call: observedCall(args), Verb: args[0], Waited: now.Sub(asked), Shared: true})
+		return data, nil
+	}
 	command := execution.Command{
 		Name:           binary,
 		Args:           args,
@@ -2420,13 +2429,13 @@ func (c Client) runWithInput(ctx context.Context, limit time.Duration, input io.
 	if c.Reads != nil && !readsOnly(args[0]) {
 		c.Reads.forget(args)
 	}
-	// A command that may change the store clears the shared open and ready
-	// listings before it runs and again once it has ended, so neither is kept
-	// from before it or from while it ran (sharedlistings.go).
+	// A command that may change the store clears the answers the harness's
+	// processes share before it runs and again once it has ended, so none is
+	// used from before it or from while it ran (sharedanswers.go).
 	if !readsOnly(args[0]) {
-		c.clearSharedListings()
-		defer c.clearSharedListings()
+		defer c.clearSharedAnswers(limit)()
 	}
+	mark, begun := c.answerMark(args), c.listingNow()
 	var raw boundedExportOutput
 	if args[0] == "export" {
 		command.RawStdout = &raw
@@ -2483,7 +2492,9 @@ func (c Client) runWithInput(ctx context.Context, limit time.Duration, input io.
 	if command.RawStdout != nil {
 		return raw.Bytes(), nil
 	}
-	return []byte(result.Stdout), nil
+	data := []byte(result.Stdout)
+	c.keepAnswer(args, mark, begun, data)
+	return data, nil
 }
 
 // logUnmade logs a call that waited out its bound behind the harness's other

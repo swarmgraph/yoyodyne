@@ -24,7 +24,7 @@ type listingKey struct {
 	command string
 	// generation is the client's listingGeneration: a read made for a shared
 	// listing after a write never joins one made before it (sharedlistings.go).
-	generation uint64
+	generation string
 }
 
 // listingFlight is a listing being read, and everything a second request for

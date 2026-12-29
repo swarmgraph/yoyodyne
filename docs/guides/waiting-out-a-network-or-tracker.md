@@ -459,9 +459,23 @@ then waiting on bd at a time. A
 ticket left by a process that died is removed by the next caller. A call whose
 turn does not come within its two minutes is not made, says that the harness's
 calls ahead of it did not finish and what held the turn ahead, and is logged
-as stopped at its limit. A `bd` someone runs at a terminal, or another program
-reading the store, takes no ticket and still meets bd's own lock. The maintenance pass reads it to
-count the harness's own calls over an hour by caller, on each measurement of
+as stopped at its limit.
+
+**The harness's processes share the tracker's recent answers.** The list of
+unfinished items, the list of ready items, and a read of several items in one
+call are each kept for 30 seconds, so the scheduler and the dashboard asking for
+the same thing pay for it once. A write by any harness process ends the use of
+every answer kept before it, and a call that has waited in line looks again
+before it starts bd. A call answered that way is logged with `shared` set, the
+time it waited, and no time taken. A claim, and any other write, still reads its
+item from the tracker first. The answers are in the store's
+`yoyodyne-writes/shared-answers/`, readable only by the user the harness runs
+as and never committed; deleting that folder is safe. A change made by a `bd`
+someone runs at a terminal can take up to 30 seconds to show.
+
+A `bd` someone runs at a terminal, or another program
+reading the store, takes no ticket and still meets bd's own lock. The maintenance pass reads the
+log of calls to count the harness's own calls over an hour by caller, on each measurement of
 the store, and to check how long the listings took, on every pass. Calls on a
 measurement's copy of the store are not logged, and nor is the export the
 pre-commit hook takes, which loads no configuration. A record
