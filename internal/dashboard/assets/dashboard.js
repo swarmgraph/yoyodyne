@@ -252,6 +252,171 @@ var standingWarningAgeSeconds = 5 * 60;
     document.getElementById(id + "-empty").textContent = state === "empty" ? (text || "") : "";
   }
 
+  // ---- sections with nothing in them ----------------------------------------
+
+  // foldable is every section that can leave its place while it has nothing in
+  // it, in the page's order, with the reading it is drawn from (Dashboard styles,
+  // rule 17). Waiting on you is not here, because its being empty is
+  // news, and neither is the summary, because its period is chosen on it. The
+  // sections shown only where the product has what they list hide themselves,
+  // and are not named; Open epics is the exception, in epic mode with no epic
+  // open. listed is whether what the section shows comes from the tracker's
+  // listing of open work, which can be older than the standing carrying it.
+  var foldable = [
+    { id: "epics", reading: "standing" },
+    { id: "live", reading: "standing" },
+    { id: "paused", reading: "standing" },
+    { id: "pipeline", reading: "standing", listed: true },
+    { id: "waiting", reading: "standing", listed: true },
+    { id: "factory", reading: "standing", listed: true },
+    { id: "spend", reading: "spend" },
+    { id: "throughput", reading: "throughput" },
+    { id: "managers", reading: "standing" }
+  ];
+  var emptyLine = document.getElementById("empty-sections");
+  // namedOnLine is the sections the line names now, by id.
+  var namedOnLine = [];
+
+  // oldReading is when the reading named was taken, as the page says a moment,
+  // where it is out of date, and "" where it is current. A reading is out of
+  // date where the last ask for it failed, where the dashboard says so of it,
+  // or, for what the tracker lists, where the tracker's latest listing failed.
+  function oldReading(name, listed) {
+    var reading = model[name];
+    if (!reading) {
+      return "";
+    }
+    var snapshot = reading.snapshot;
+    if (model[name + "Error"] || (snapshot && (snapshot.stale || snapshot.failure))) {
+      return moment(reading.observed_at);
+    }
+    var listing = listed && reading.tracker_listing;
+    return listing && listing.failure ? moment(listing.taken_at) : "";
+  }
+
+  // emptySection puts a foldable section in its empty state. Its sentence is
+  // read only where the section keeps its place, which is where the reading is
+  // out of date, so it then says when it was read.
+  function emptySection(id, text) {
+    var from = foldable.filter(function (each) { return each.id === id; })[0];
+    var old = oldReading(from.reading, from.listed);
+    section(id, "empty", text + (old ? " That was read at " + old + " and is out of date, so it may not be so now." : ""));
+  }
+
+  // foldEmptySections hides every section that was read and has nothing in it
+  // and names them together on the one line at the foot, and shows again, in
+  // its own place, each that has something. The line's words change only when
+  // the sections do, so a screen reader is told a change and not every poll.
+  function foldEmptySections() {
+    namedOnLine = foldable.filter(function (each) {
+      var node = document.getElementById(each.id);
+      var empty = node.getAttribute("data-state") === "empty" && !oldReading(each.reading, each.listed) &&
+        // Spend shows the provider usage readings whatever the spend is.
+        !(each.id === "spend" && document.getElementById("usage-limits").firstChild);
+      // Open epics is hidden and shown by renderEpics, by the mode.
+      if (empty || each.id !== "epics") {
+        setHidden(node, empty);
+      }
+      return empty;
+    }).map(function (each) { return each.id; });
+    var says = namedOnLine.length === 0 ? "" : "Nothing to show in: " + namedOnLine.map(function (id) {
+      return document.getElementById(id + "-heading").textContent.trim();
+    }).join(", ") + ".";
+    if (emptyLine.textContent !== says) {
+      emptyLine.textContent = says;
+    }
+    setHidden(emptyLine, says === "");
+  }
+
+  // ---- keeping the keyboard's place -------------------------------------------
+
+  // Drawing the page again removes the button the keyboard was on, and a
+  // section can leave or return under it. focusHeld is taken before the page
+  // is drawn, and keepFocus puts the focus after it on the same control where
+  // it is still shown, else on its section's heading, and else on the line
+  // that names the section now. None of it scrolls the page.
+  var controlKeys = ["id", "data-fold", "data-show-all", "data-item", "data-grouping", "data-entry", "data-report", "data-decide", "data-decide-step", "data-detail"];
+
+  function controlKey(node) {
+    return controlKeys.map(function (name) { return node.getAttribute(name) || ""; }).join("\n");
+  }
+
+  // isShown is whether nothing around node hides it: a hidden attribute, or a
+  // panel or pop-up that is in another of its four states.
+  function isShown(node) {
+    var state = "";
+    for (; node && node !== page; node = node.parentNode) {
+      if (node.getAttribute("hidden") !== null) {
+        return false;
+      }
+      var within = /(?:^| )section-(loading|error|empty|ready)(?: |$)/.exec(node.className);
+      if (within) {
+        state = within[1];
+      } else if (state && node.getAttribute("data-state")) {
+        if (node.getAttribute("data-state") !== state) {
+          return false;
+        }
+        state = "";
+      }
+    }
+    return Boolean(node);
+  }
+
+  function sameControls(panel, key) {
+    return Array.prototype.filter.call(panel.getElementsByTagName("button"), function (button) { return controlKey(button) === key; });
+  }
+
+  function focusHeld() {
+    var control = document.activeElement;
+    if (control === emptyLine) {
+      return { line: true, named: namedOnLine };
+    }
+    var panel = control;
+    while (panel && !(panel.tagName && panel.tagName.toLowerCase() === "section" && panel.id)) {
+      panel = panel.parentNode;
+    }
+    if (!panel) {
+      return null;
+    }
+    var key = controlKey(control);
+    return { control: control, panel: panel, key: key, at: sameControls(panel, key).indexOf(control) };
+  }
+
+  function focusOn(node) {
+    if (node.getAttribute("tabindex") === null && node.tagName.toLowerCase() !== "button") {
+      node.setAttribute("tabindex", "-1");
+    }
+    node.focus({ preventScroll: true });
+  }
+
+  // focusTheLine is where the focus goes when what held it has left the page:
+  // the line, or the first section's heading, which never leaves, where no
+  // section is empty.
+  function focusTheLine() {
+    focusOn(emptyLine.getAttribute("hidden") === null ? emptyLine : document.getElementById("yours-heading"));
+  }
+
+  function keepFocus(held) {
+    if (!held) {
+      return;
+    }
+    if (held.line) {
+      if (emptyLine.getAttribute("hidden") !== null) {
+        focusOn(document.getElementById((held.named[0] || "yours") + "-heading"));
+      }
+      return;
+    }
+    if (!isShown(held.panel)) {
+      focusTheLine();
+      return;
+    }
+    if (held.control.isConnected && isShown(held.control)) {
+      return;
+    }
+    var same = sameControls(held.panel, held.key).filter(isShown);
+    focusOn(same[held.at] || same[0] || document.getElementById(held.panel.id + "-heading"));
+  }
+
   function listProblems(id, problems) {
     var list = document.getElementById(id);
     clear(list);
@@ -688,11 +853,14 @@ var standingWarningAgeSeconds = 5 * 60;
     var epics = standing && standing.epics ? standing.epics : null;
     setHidden(panel, !epics || epics.mode !== "epic");
     if (!epics || epics.mode !== "epic") {
+      // Left in no state it was drawn in, so it is not taken for a section
+      // with nothing in it, which the line at the foot would name.
+      section("epics", "loading");
       return;
     }
     var open = epics.open || [];
     if (open.length === 0) {
-      section("epics", "empty", epics.none_open_says || "No epic you named is open.");
+      emptySection("epics", epics.none_open_says || "No epic you named is open.");
       return;
     }
     counted.textContent = ": " + open.length;
@@ -936,6 +1104,8 @@ var standingWarningAgeSeconds = 5 * 60;
     var yours = yoursGroup(standing);
     if (standing && standing.needs_human_problem && (!yours || yours.count === 0)) {
       link.textContent = "Waiting on you: could not be read";
+    } else if (yours && yours.count === 0 && oldReading("standing", true)) {
+      link.textContent = "Waiting on you: the last reading is out of date";
     } else {
       link.textContent = yours ? "Waiting on you: " + yours.count : "Waiting on you";
     }
@@ -1171,7 +1341,7 @@ var standingWarningAgeSeconds = 5 * 60;
       return;
     }
     if (spentNothing(spend)) {
-      section("spend", "empty", nothingSpent(spend));
+      emptySection("spend", nothingSpent(spend));
       return;
     }
     var staleFigures = document.getElementById("spend-stale");
@@ -1352,7 +1522,7 @@ var standingWarningAgeSeconds = 5 * 60;
     var idle = (standing.developer_slots || []).filter(function (slot) { return !slot.run_id && !slot.work_item_id; });
     clear(document.getElementById("live-list"));
     if (running.length === 0 && working.length === 0 && idle.length === 0 && !standing.running_problem && !standing.working_problem) {
-      section("live", "empty", "Nothing is being worked on, and no conversation has a turn in flight.");
+      emptySection("live", "Nothing is being worked on, and no conversation has a turn in flight.");
       return;
     }
     listProblems("live-problems", [standing.running_problem, standing.working_problem]);
@@ -1431,7 +1601,7 @@ var standingWarningAgeSeconds = 5 * 60;
     }
     var waiting = (standing.running || []).filter(function (run) { return run.waiting; }).concat(standing.paused_runs || []);
     if (waiting.length === 0) {
-      section("paused", "empty", "No run in flight is waiting on anything.");
+      emptySection("paused", "No run in flight is waiting on anything.");
       return;
     }
     var cards = document.getElementById("paused-cards");
@@ -1509,7 +1679,7 @@ var standingWarningAgeSeconds = 5 * 60;
       return;
     }
     if (standing.admitted === 0) {
-      section("pipeline", "empty", "The backlog is empty: nothing is admitted.");
+      emptySection("pipeline", "The backlog is empty: nothing is admitted.");
       return;
     }
     var refused = standing.not_startable;
@@ -1634,10 +1804,12 @@ var standingWarningAgeSeconds = 5 * 60;
       return;
     }
     var week = windowNamed(throughput, "last 7 days");
-    var quiet = week &&
+    // A run record that would not read may be of a run in these days, so
+    // nothing ran is said only where every record was read.
+    var quiet = week && (throughput.unreadable_runs || []).length === 0 &&
       week.started === 0 && week.landed === 0 && week.succeeded === 0 && week.stopped === 0 && week.cancelled === 0 && week.timed_out === 0 && week.failed === 0;
     if (quiet) {
-      section("throughput", "empty", "Nothing ran in the last 7 days, from " + week.since + ".");
+      emptySection("throughput", "Nothing ran in the last 7 days, from " + week.since + ".");
       return;
     }
     // A run record that would not read is counted in no window, and is named
@@ -1822,7 +1994,7 @@ var standingWarningAgeSeconds = 5 * 60;
       return;
     }
     if (instances.length === 0 && unavailable.length === 0 && !standing.role_availability_problem) {
-      section("managers", "empty", "No instance of the program manager role is configured, and none has a restart request open.");
+      emptySection("managers", "No instance of the program manager role is configured, and none has a restart request open.");
       return;
     }
     listProblems("managers-problems", [standing.program_managers_problem, standing.role_availability_problem]);
@@ -2282,7 +2454,10 @@ var standingWarningAgeSeconds = 5 * 60;
       section("yours", "error", standing.needs_human_problem, whatToDoAboutTheStanding());
       return;
     }
-    counted.textContent = yours ? ": " + yours.count : "";
+    // Nothing waiting is said only of a current reading: an older one says
+    // when it was read, and gives no count of zero.
+    var old = oldReading("standing", true);
+    counted.textContent = yours && (yours.count > 0 || !old) ? ": " + yours.count : "";
     // The window says why where the decisions could not be read, so the
     // button is offered then too.
     if (waitingDecisions().length > 0 || standing.operator_decisions_problem) {
@@ -2296,7 +2471,9 @@ var standingWarningAgeSeconds = 5 * 60;
     setHidden(decide, decide.firstChild === null);
     listProblems("yours-problems", [standing.needs_human_problem]);
     if ((!yours || yours.count === 0) && decide.firstChild === null && !standing.needs_human_problem) {
-      section("yours", "empty", "Nothing waits on you.");
+      section("yours", "empty", old
+        ? "Nothing waited on you at " + old + ", when this was last read. That reading is out of date, so something may wait on you now."
+        : "Nothing waits on you.");
       return;
     }
     if (yours && yours.count > 0) {
@@ -2324,7 +2501,7 @@ var standingWarningAgeSeconds = 5 * 60;
     }
     var everything = standing.needs_human_problem ? "—" : String((standing.needs_human || []).filter(function (entry) { return !entry.outside_epics; }).length);
     if (groups.length === 0 && everything === "0") {
-      section("waiting", "empty", "Nothing waits on a decision by a role, on other work, or on the harness.");
+      emptySection("waiting", "Nothing waits on a decision by a role, on other work, or on the harness.");
       return;
     }
     listProblems("waiting-problems", [standing.needs_human_problem]);
@@ -2410,7 +2587,7 @@ var standingWarningAgeSeconds = 5 * 60;
       return;
     }
     if (problems.length === 0) {
-      section("factory", "empty", "Nothing is down, stalled, or slowed, and no work is held on provider capacity.");
+      emptySection("factory", "Nothing is down, stalled, or slowed, and no work is held on provider capacity.");
       return;
     }
     listProblems("factory-problems", [standing.problems_problem]);
@@ -2564,8 +2741,9 @@ var standingWarningAgeSeconds = 5 * 60;
   }
 
   // close hides a pop-up and gives focus back to what opened it — the very
-  // element where it is still on the page, and otherwise the element now
-  // carrying the key it carried, drawn by a poll since.
+  // element where it is still shown, and otherwise the element now carrying
+  // the key it carried, drawn by a poll since. Where neither is, its section
+  // has nothing in it any more, and the focus goes to the line naming it.
   function close(popup, which) {
     setHidden(popup, true);
     var back = openers[which];
@@ -2573,13 +2751,13 @@ var standingWarningAgeSeconds = 5 * 60;
     if (!back) {
       return;
     }
-    var target = back.element.isConnected ? back.element : null;
-    if (!target) {
-      var current = (openersByKey[back.kind + "=" + back.key] || []).filter(function (each) { return each.isConnected; });
-      target = current.length > 0 ? current[0] : null;
-    }
+    var target = [back.element].concat(openersByKey[back.kind + "=" + back.key] || []).filter(function (each) {
+      return each.isConnected && isShown(each);
+    })[0];
     if (target) {
       target.focus();
+    } else {
+      focusTheLine();
     }
   }
 
@@ -4305,6 +4483,7 @@ var standingWarningAgeSeconds = 5 * 60;
     }
     show("ready");
     openAddressed();
+    var held = focusHeld();
     renderHeader();
     renderYours();
     renderEpics();
@@ -4323,6 +4502,8 @@ var standingWarningAgeSeconds = 5 * 60;
     renderRaised();
     renderMCP();
     renderIntake();
+    foldEmptySections();
+    keepFocus(held);
     // An open grouping, and an open entry card, are drawn again from the
     // reading just taken, so each stays as live as what it was opened from.
     renderGrouping();
