@@ -204,6 +204,27 @@ func TestARunawayCheckIsStoppedWhole(t *testing.T) {
 	}
 }
 
+// The check ends as soon as it is stopped, while processes its relay was still
+// starting, which carry the run's identifier, go on appearing.
+func TestACheckThatEndsDuringItsStopLeavesNothingOverTheLimit(t *testing.T) {
+	limit := 12
+	if runtime.GOOS == "linux" {
+		limit = 60
+	}
+	for range 4 {
+		command := watchedSession(watchHelperVariable+"=relay \"$WATCH_TEST_BINARY\" -test.run='^TestRunWatchHelper$'; sleep 60", limit)
+		command.Watch.Check, command.Watch.Text, command.Watch.Whose = true, "make test", StoppedCheck
+		result, err := (OSProcessRunner{watch: quickWatch()}).Run(context.Background(), command, nil)
+		if _, ended := result.EndingStop(); err != nil || !ended {
+			t.Fatalf("result = %+v, %v, want the check stopped", result, err)
+		}
+		if held := stillHeld(t); held > limit {
+			t.Fatalf("%d processes of the run are still running, more than its limit", held)
+		}
+		(RunProcesses{TermWait: 5 * time.Second}).Stop(context.Background(), RunProcessesRequest{RunID: watchedRun})
+	}
+}
+
 func TestWhatASessionLeavesAfterItsReply(t *testing.T) {
 	leaving := func(count int) Command {
 		command := watchedSession("i=0; while [ $i -lt "+strconv.Itoa(count)+" ]; do sleep 60 & i=$((i+1)); done; echo done", 12)

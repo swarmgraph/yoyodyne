@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"sync"
 	"syscall"
@@ -311,7 +312,7 @@ func (w *runWatch) stop(run string, reading watchReading, machine int) {
 		left = w.stopCommands(run, reading, chosen)
 	}
 	stillOver := false
-	if after, err := w.reading(); err == nil {
+	if after, err := w.reading(reading.watched...); err == nil {
 		stillOver = after.held[run] > limit
 		// The next rise is measured from what is left now.
 		w.lastTotal = after.total
@@ -366,7 +367,7 @@ func (w *runWatch) stopCommands(run string, first watchReading, commands []*runC
 	for {
 		paused := map[int]bool{}
 		for range pauseRounds {
-			now, err := w.reading()
+			now, err := w.reading(first.watched...)
 			if err != nil {
 				break
 			}
@@ -510,13 +511,21 @@ func (w *runWatch) machine() int {
 	return userProcessLimit()
 }
 
-func (w *runWatch) reading() (watchReading, error) {
+// reading is a full reading for everything being watched now, and for all of
+// still, which a stop gives as what was watched when it began. A session or
+// check that has ended since is what its late children belong to.
+func (w *runWatch) reading(still ...*watchedProcess) (watchReading, error) {
 	entries, err := w.reads().list()
 	if err != nil {
 		return watchReading{}, err
 	}
 	w.mu.Lock()
-	watched := append([]*watchedProcess(nil), w.watched...)
+	watched := append([]*watchedProcess(nil), still...)
+	for _, process := range w.watched {
+		if !slices.Contains(still, process) {
+			watched = append(watched, process)
+		}
+	}
 	w.mu.Unlock()
 	lineage := w.lineage
 	if lineage == nil {
@@ -638,6 +647,8 @@ func (c watchedCommand) take(result *ProcessResult) bool {
 type watchReading struct {
 	tree  *processTree
 	total int
+	// watched is the sessions and checks the reading was made for.
+	watched []*watchedProcess
 	// runs is every run with something watched, in the order it was started,
 	// watches what is watched for each, and held how much each holds.
 	runs    []string
@@ -667,7 +678,7 @@ type processPlace struct {
 
 func newWatchReading(entries []processEntry, watched []*watchedProcess, excluded map[int]bool) watchReading {
 	r := watchReading{
-		tree: newProcessTree(entries), total: processCount(entries),
+		tree: newProcessTree(entries), total: processCount(entries), watched: watched,
 		watches: map[string][]*watchedProcess{}, held: map[string]int{},
 		groups: map[int]*watchedProcess{}, excluded: excluded, harnessGroups: map[int]bool{},
 	}

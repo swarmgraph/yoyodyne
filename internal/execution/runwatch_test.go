@@ -390,6 +390,75 @@ func TestAProcessListedOnlyAfterTheKillIsStoppedToo(t *testing.T) {
 	}
 }
 
+// endsMidStop has process end while the stop under way is still waiting on what
+// it killed, as Run does when a command's output closes, and returns once it is
+// no longer being watched.
+func endsMidStop(watching *runWatch, process *watchedProcess) (ended <-chan struct{}) {
+	done := make(chan struct{})
+	go func() { watching.end(process); close(done) }()
+	for {
+		watching.mu.Lock()
+		watched := slices.Contains(watching.watched, process)
+		watching.mu.Unlock()
+		if !watched {
+			return done
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
+// A check that is stopped whole ends while its own stop is still looking for
+// late children, and a session may end during a stop too. What was being watched
+// when the stop began still says whose a late child is.
+func TestAStopGoesOnWhenWhatItWatchedEnds(t *testing.T) {
+	t.Parallel()
+
+	for name, test := range map[string]struct {
+		request ProcessWatch
+		// killed is the process whose kill the session or check ends at, and
+		// left what is running once the stop has finished.
+		killed int
+		left   []int
+	}{
+		"a check":   {ProcessWatch{RunID: "run-a", Limit: 10, Whose: StoppedCheck, Check: true, Text: "make test"}, 100, []int{400, 401, 500, 600}},
+		"a session": {sessionWatch(15), 205, []int{300, 301, 302, 400, 401, 500, 600}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			table := sessionTable()
+			watching := watchOver(table, 0)
+			watching.goneWithin = 30 * time.Second // the table answers at once
+			process := watching.add(test.request, StartedProcess{PID: 100})
+			var ended <-chan struct{}
+			table.onKill = func(pid int, table *watchedTable) {
+				if pid != test.killed {
+					return
+				}
+				delete(table.entries, 100)
+				delete(table.entries, 101)
+				table.put(processEntry{PID: 260, Parent: 1, Group: 200, Command: "git", Environment: markedFor("run-a")})
+				ended = endsMidStop(watching, process)
+				// The run's next check starts, which is no part of what is stopped.
+				table.put(processEntry{PID: 600, Parent: 1, Group: 600, Command: "sh", Environment: markedFor("run-a")})
+				next := &watchedProcess{ProcessWatch: ProcessWatch{RunID: "run-a", Limit: 10, Whose: StoppedCheck, Check: true}, pid: 600, start: "first", ready: make(chan struct{}, 1)}
+				watching.mu.Lock()
+				watching.watched = append(watching.watched, next)
+				watching.mu.Unlock()
+			}
+			watching.look()
+			if ended == nil {
+				t.Fatal("nothing was stopped")
+			}
+			<-ended
+			if got := table.running(); !slices.Equal(got, test.left) {
+				t.Fatalf("running afterwards: %v, want %v", got, test.left)
+			}
+			if stop, _ := onlyStop(t, process); len(stop.Left) != 0 {
+				t.Fatalf("stop = %+v", stop)
+			}
+		})
+	}
+}
+
 func TestANumberHandedToAnotherProcessIsLeftAlone(t *testing.T) {
 	t.Parallel()
 
