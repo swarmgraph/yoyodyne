@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>yoyodyne — yoyo dashboard</title>
+    <link rel="stylesheet" href="../../assets/dashboard.css">
+  </head>
+  <body>
+    <p class="render-note">Opened over the managers-blocked render, which is not repeated here.</p>
+    <div id="report" class="popup" role="dialog" aria-modal="true" aria-labelledby="report-heading" data-state="ready">
+      <div id="report-backdrop" class="popup-backdrop"></div>
+      <div class="popup-card">
+        <div class="popup-head">
+          <div>
+            <h2 id="report-heading" class="popup-title">access-pgm</h2>
+            <p id="report-note" class="popup-note">lane access · read 14:05 UTC</p>
+          </div>
+          <button type="button" id="report-close" class="popup-close">Close</button>
+        </div>
+        <div class="section-ready">
+          <dl id="report-fields" class="card-fields">
+            <div class="card-field">
+              <dt>Completed</dt>
+              <dd class="card-none">none in the last 24 hours</dd>
+            </div>
+            <div class="card-field">
+              <dt>Handed off</dt>
+              <dd class="card-none">none in the last 24 hours</dd>
+            </div>
+            <div class="card-field">
+              <dt>Blocked on a human</dt>
+              <dd>
+                <ul class="card-run-facts">
+                  <li>“Read the forge job logs behind pull request 866” (yoyodyne-ifd.434.15): grant the harness's token read access to the repository's Actions — a repository setting the harness's token cannot change; since Sep 18, 16:40 UTC; cleared when the act is recorded on report-00000000000000000000000000000077</li>
+                </ul>
+              </dd>
+            </div>
+            <div class="card-field">
+              <dt>Status</dt>
+              <dd class="manager-line">
+                <span class="state-word tone-wrong">blocked</span>
+                <span class="manager-why">blocked on a human for 1 thing</span>
+              </dd>
+            </div>
+            <div class="card-field">
+              <dt>Lane</dt>
+              <dd>access</dd>
+            </div>
+            <div class="card-field">
+              <dt>Missed pass</dt>
+              <dd class="card-none">none since its last completed pass</dd>
+            </div>
+            <div class="card-field card-field-prose">
+              <dt>Summary</dt>
+              <dd>The access lane waits on one repository setting, which only the operator can change.</dd>
+            </div>
+            <div class="card-field">
+              <dt>Remaining</dt>
+              <dd class="card-none">nothing remains, the report says</dd>
+            </div>
+            <div class="card-field">
+              <dt>Blockers</dt>
+              <dd class="card-none">none the record bears out</dd>
+            </div>
+            <div class="card-field">
+              <dt>Not blockers</dt>
+              <dd class="card-none">none: the record bears out every blocker it names</dd>
+            </div>
+            <div class="card-field">
+              <dt>Written</dt>
+              <dd>13:40 UTC, version 3, by an operator's turn in chat-00000000000000000000000000000002 turn 5</dd>
+            </div>
+            <div class="card-field">
+              <dt>Last pass</dt>
+              <dd>completed 13:40 UTC</dd>
+            </div>
+            <div class="card-field">
+              <dt>Restart requests</dt>
+              <dd class="card-none">none open</dd>
+            </div>
+          </dl>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

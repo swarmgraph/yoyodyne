@@ -899,7 +899,11 @@ var standingWarningAgeSeconds = 5 * 60;
   // when the page loads.
   function epicCard(epic, itemsProblem) {
     var key = "epic-" + epic.work_item_id;
-    var card = el("article", "epic-card");
+    // An epic whose state could not be worked out is drawn as anything that
+    // could not be read.
+    var tone = epic.state ? pageWords.tone("epic", epic.state) : "wrong";
+    var card = el("article", "epic-card tone-" + tone +
+      (epic.state === "waiting-on-the-operator" ? " edge-yours" : epic.state === "blocked-outside-the-factory" ? " edge-waits" : ""));
     card.setAttribute("id", key);
     card.setAttribute("data-epic", epic.work_item_id);
     card.setAttribute("aria-labelledby", key + "-title");
@@ -909,15 +913,16 @@ var standingWarningAgeSeconds = 5 * 60;
     title.appendChild(el("span", "card-id", " " + epic.work_item_id));
     card.appendChild(title);
 
-    // Its state, always in words: the colour beside them only repeats them.
-    var state = el("p", "epic-state" + (epic.state ? " epic-state-" + epic.state : " epic-state-unknown"));
+    // Its state, always in words: the colour and the edge only repeat them.
+    var state = el("p", "epic-state");
     if (epic.state) {
-      state.textContent = capitalised(pageWords.said("epic", epic.state)) + ".";
+      state.appendChild(pageWords.stateWord(capitalised(pageWords.said("epic", epic.state)) + ".", tone));
       if (epic.budget) {
-        state.textContent += " The next start is refused by its budget: " + epic.budget;
+        state.appendChild(el("span", null, " The next start is refused by its budget: " + epic.budget));
       }
     } else {
-      state.textContent = "Where it stands could not be worked out: " + (epic.state_problem || "the reading says no more");
+      state.appendChild(pageWords.stateWord("Where it stands could not be worked out", tone));
+      state.appendChild(el("span", null, ": " + (epic.state_problem || "the reading says no more")));
     }
     card.appendChild(state);
     if (named(epic.delivered_before)) {
@@ -1368,10 +1373,11 @@ var standingWarningAgeSeconds = 5 * 60;
   // it holds no developer slot, and it often has no work item. Its card says
   // what it publishes and is titled as what it is.
   function runCard(run) {
-    var card = el("li", run.no_process ? "card card-run card-run-no-process" : "card card-run");
+    var tone = run.no_process ? "wrong" : pageWords.tone("phase", run.phase || "developing");
+    var card = el("li", "card card-run" + (run.no_process ? " card-run-no-process" : "") + " tone-" + tone);
     var head = el("div", "card-head");
     head.appendChild(el("span", "card-kind", run.document_publication ? "document publication" : "developer run"));
-    head.appendChild(el("span", "phase", phaseOf(run)));
+    head.appendChild(pageWords.stateWord(phaseOf(run), tone));
     card.appendChild(head);
     // The title and the id each open the item's card: two things to click on
     // because a reader's eye lands on either.
@@ -1418,15 +1424,16 @@ var standingWarningAgeSeconds = 5 * 60;
   // GitHub's checks, other work, a hold, the shared remote, or nothing its
   // record names, and the card says which in the read model's words (the
   // run's waiting), with since when. Which runs wait is the read model's
-  // answer, never the page's. Only a wait whose commit GitHub has already
-  // decided, and that nothing has taken up, is drawn as a problem.
+  // answer, never the page's. A wait whose commit GitHub has already decided,
+  // and that nothing has taken up, is drawn as a problem.
   function waitCard(run) {
-    // A run with no process behind it keeps the no-process drawing it has
-    // always had, now in Waiting: it is the wait nobody planned.
-    var card = el("li", "card card-wait" + (run.ci_decided ? " card-wait-decided" : "") + (run.no_process ? " card-run-no-process" : ""));
+    // A run with no process behind it is the wait nobody planned, so it is
+    // drawn as a problem too.
+    var tone = run.ci_decided || run.no_process ? "wrong" : "waiting";
+    var card = el("li", "card card-wait" + (run.ci_decided ? " card-wait-decided" : "") + (run.no_process ? " card-run-no-process" : "") + " tone-" + tone + " edge-waits");
     var head = el("div", "card-head");
     head.appendChild(el("span", "card-kind", run.document_publication ? "document publication, waiting" : "developer run, waiting"));
-    head.appendChild(el("span", "phase", "not being worked on"));
+    head.appendChild(pageWords.stateWord("not being worked on", tone));
     card.appendChild(head);
     var title = el("h3", "card-title");
     var meta = el("p", "card-meta");
@@ -1460,10 +1467,10 @@ var standingWarningAgeSeconds = 5 * 60;
   }
 
   function turnCard(turn) {
-    var card = el("li", "card card-turn");
+    var card = el("li", "card card-turn tone-working");
     var head = el("div", "card-head");
     head.appendChild(el("span", "card-kind", "conversation"));
-    head.appendChild(el("span", "phase", "a turn in flight"));
+    head.appendChild(pageWords.stateWord("a turn in flight", "working"));
     card.appendChild(head);
     card.appendChild(el("h3", "card-title", turn.agent));
     var meta = el("p", "card-meta");
@@ -1832,28 +1839,6 @@ var standingWarningAgeSeconds = 5 * 60;
 
   // ---- the program managers ------------------------------------------------
 
-  // managerStatuses is the read model's code for an instance's status, each
-  // with the class its badge is tinted by; the badge says the status in the
-  // words page-words.js gives it. The words are always in the badge, so
-  // the tint is never the only thing that tells two instances apart; beside it
-  // the rule is solid for a working instance, dashed for a blocked one, and
-  // dotted for a stale one. A test holds this list to the model's.
-  var managerStatuses = [
-    { status: "blocked", className: "manager-blocked" },
-    { status: "stale", className: "manager-stale" },
-    { status: "working", className: "manager-working" }
-  ];
-
-  function managerClass(status) {
-    var found = null;
-    managerStatuses.forEach(function (named) {
-      if (named.status === status) {
-        found = named;
-      }
-    });
-    return found ? found.className : "manager-unknown";
-  }
-
   // missedPassSays is an instance's missed pass as `yoyo status` says it on the
   // instance's line: what the read model calls the miss, when, who ends it,
   // and the record's account of the cause. The time is the reader's own
@@ -1937,15 +1922,34 @@ var standingWarningAgeSeconds = 5 * 60;
     return row;
   }
 
-  function managerBadge(status) {
-    return el("span", "manager-status", pageWords.said("manager", status));
+  // managerWaitsOnYou is whether a blocked instance waits on the operator, by
+  // who the read model says moves each thing it waits on: "only" where nothing
+  // else holds it, "also" where something else does too, and "" where nothing
+  // is the operator's or the instance's status is another. An open ask is never
+  // the operator's.
+  function managerWaitsOnYou(instance) {
+    var blocks = instance.blocked_on_a_human || [];
+    var yours = blocks.filter(function (block) { return block.mover === "operator"; });
+    if (instance.status !== "blocked" || yours.length === 0) {
+      return "";
+    }
+    return yours.length === blocks.length && (instance.blockers || []).length === 0 ? "only" : "also";
+  }
+
+  function managerTone(instance) {
+    return managerWaitsOnYou(instance) ? "wrong" : pageWords.tone("manager", instance.status);
+  }
+
+  function managerBadge(instance) {
+    return pageWords.stateWord(pageWords.said("manager", instance.status), managerTone(instance));
   }
 
   function managerRow(instance) {
-    var row = el("li", "held manager " + managerClass(instance.status));
+    var row = el("li", "held manager tone-" + managerTone(instance) +
+      (managerWaitsOnYou(instance) === "only" ? " edge-yours" : instance.status === "blocked" ? " edge-waits" : ""));
     var head = el("div", "held-head");
     head.appendChild(el("span", "held-kind", "program manager"));
-    head.appendChild(managerBadge(instance.status));
+    head.appendChild(managerBadge(instance));
     row.appendChild(head);
     row.appendChild(el("h3", "held-title", instance.agent));
     var facts = el("dl", "held-facts");
@@ -2238,17 +2242,23 @@ var standingWarningAgeSeconds = 5 * 60;
     return moment(problem.since) + (named(problem.latest) ? "; latest " + moment(problem.latest) : "");
   }
 
-  // problemRow is one problem as a row. stateSays, where given, is said in
-  // place of the problem's kind, as a report not yet handled is never said to
-  // be blocked.
-  function problemRow(problem, stateSays) {
+  // problemRow is one problem as a row. report, where given, is the state a
+  // report not yet handled is said to be in, and its colour, in place of the
+  // problem's kind, as one is never said to be blocked. onYou says the row is
+  // in the operator's own group, whose every entry waits on a step of the
+  // operator's even where the decision is a role's.
+  function problemRow(problem, report, onYou) {
     var entry = problem.entry;
     var yours = entry.mover === "operator" && !entry.no_step;
-    var row = el("li", "held problem problem-" + (stateSays ? "report" : problem.kind) + (yours ? " problem-yours" : ""));
+    // What waits on the operator is red with a double edge; a report or a
+    // decision waiting on a role has a dotted one.
+    var tone = onYou || yours ? "wrong" : report ? report.tone : pageWords.tone("problem", problem.kind);
+    var row = el("li", "held problem problem-" + (report ? "report" : problem.kind) + " tone-" + tone +
+      (onYou || yours ? " edge-yours" : report || problem.kind === "blocked" ? " edge-waits" : ""));
     var head = el("div", "held-head");
     head.appendChild(el("span", "held-kind", entry.label));
     var kindSays = pageWords.said("problem", problem.kind);
-    head.appendChild(el("span", "held-state", stateSays || (yours ? kindSays + ", yours" : kindSays)));
+    head.appendChild(pageWords.stateWord(report ? report.says : (yours ? kindSays + ", yours" : kindSays), tone));
     row.appendChild(head);
     row.appendChild(el("h3", "held-title", saidWhat(entry)));
     var facts = el("dl", "held-facts");
@@ -2383,7 +2393,7 @@ var standingWarningAgeSeconds = 5 * 60;
       if (!problem) {
         return;
       }
-      var row = problemRow(problem);
+      var row = problemRow(problem, null, group.key === "yours");
       if (entry.waits_on) {
         var waits = el("p", "held-reason", "Waits on ");
         waits.appendChild(itemOpener(entry.waits_on, itemName(entry.waits_on, "")));
@@ -2556,7 +2566,9 @@ var standingWarningAgeSeconds = 5 * 60;
         if (!problem) {
           return;
         }
-        list.appendChild(problemRow(problem, entry.critical ? "critical report not yet handled" : "report not yet handled"));
+        list.appendChild(entry.critical
+          ? problemRow(problem, { says: "critical report not yet handled", tone: "wrong" })
+          : problemRow(problem, { says: "report not yet handled", tone: "waiting" }));
       });
       details.appendChild(list);
       var more = el("p", "show-all-line");
@@ -3126,12 +3138,19 @@ var standingWarningAgeSeconds = 5 * 60;
 
   // ---- the card
 
-  // field is one labeled line of the card. Prose keeps its line breaks; a
+  // field is one labeled line of the card. A value is its words, or the
+  // element that says them, such as a state word. Prose keeps its line breaks; a
   // field the item has nothing in says "none" in words, so a blank is never
   // mistaken for a field the page did not read.
   function field(label, value, className) {
     var row = el("div", "card-field" + (className ? " " + className : ""));
     row.appendChild(el("dt", null, label));
+    if (value && typeof value === "object") {
+      var holds = el("dd");
+      holds.appendChild(value);
+      row.appendChild(holds);
+      return row;
+    }
     var body = el("dd", value === "" || value === null || value === undefined ? "card-none" : null, value === "" || value === null || value === undefined ? "none" : value);
     row.appendChild(body);
     return row;
@@ -3224,7 +3243,7 @@ var standingWarningAgeSeconds = 5 * 60;
     clear(fields);
     fields.appendChild(field("Id", item.id, "card-field-id"));
     fields.appendChild(field("Title", item.title));
-    fields.appendChild(field("Status", item.status ? pageWords.said("status", item.status) : ""));
+    fields.appendChild(field("Status", item.status ? pageWords.stateWord(pageWords.said("status", item.status), pageWords.tone("status", item.status)) : ""));
     // Who holds the item now, in the read model's own words.
     fields.appendChild(field("Held by", item.held_by ? item.held_by.says : ""));
     fields.appendChild(field("Priority", item.priority === undefined || item.priority === null ? "" : "P" + item.priority + " (0 is the most urgent, 4 the least)"));
@@ -3789,8 +3808,8 @@ var standingWarningAgeSeconds = 5 * 60;
     });
     var status = el("div", "card-field");
     status.appendChild(el("dt", null, "Status"));
-    var word = el("dd", "manager-line " + managerClass(instance.status));
-    word.appendChild(managerBadge(instance.status));
+    var word = el("dd", "manager-line");
+    word.appendChild(managerBadge(instance));
     var why = managerWhy(instance, true);
     if (why) {
       word.appendChild(el("span", "manager-why", why));

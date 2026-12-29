@@ -44,6 +44,22 @@ Object.keys(lists).forEach((list) => {
   });
 });
 
+// The colours are those of docs/parts/dashboard-styles.md, State words.
+check("every value in the table of words has one of the five colours, and no other value has one", () => {
+  Object.keys(words.stored).forEach((list) => {
+    Object.keys(words.stored[list]).forEach((value) => {
+      const tone = words.tones[list] && words.tones[list][value];
+      assert.ok(["working", "waiting", "wrong", "landed", "plain"].includes(tone), `${list} ${value} has the colour ${tone}`);
+      assert.strictEqual(words.tone(list, value), tone);
+    });
+  });
+  Object.keys(words.tones).forEach((list) => {
+    assert.deepStrictEqual(Object.keys(words.tones[list]).sort(), Object.keys(words.stored[list]).sort(), list);
+  });
+  assert.strictEqual(words.tone("problem", "stalled"), "wrong", "Stalled is red");
+  assert.strictEqual(words.tone("phase", "rebasing"), "plain", "a value with no words says nothing good or bad");
+});
+
 check("a value with no words is said so, never shown as its code", () => {
   assert.strictEqual(words.said("phase", "rebasing"), "a value the page has no words for");
   assert.strictEqual(words.said("nothing-like-it", "x"), "a value the page has no words for");

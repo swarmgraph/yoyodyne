@@ -133,6 +133,9 @@ func TestADeliveryListsWorkLinkedByEitherSideAndSaysWhich(t *testing.T) {
 	if got := listed(delivery.Open); got != want {
 		t.Fatalf("open work:\n%s\nwant:\n%s", got, want)
 	}
+	if placed, not := delivery.Open[2], delivery.Open[0]; placed.StateKey != WorkItemWorkedOn || placed.DetailKey != DetailInReview || not.StateKey != "" || not.DetailKey != "" {
+		t.Fatalf("the keys the colour comes from: %+v, and %+v for an item not placed", placed, not)
+	}
 	if delivery.Open[2].Detail != "In review" || delivery.Checks != NoCheckRecorded || len(delivery.Unread) != 0 {
 		t.Fatalf("delivery = %+v", delivery)
 	}

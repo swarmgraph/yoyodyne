@@ -252,10 +252,10 @@
                 <button class="fold" type="button" data-fold="cards" aria-expanded="true">Runs and turns being worked on (1)</button>
               </h3>
               <ul id="cards" class="cards">
-                <li class="card card-run">
+                <li class="card card-run tone-working">
                   <div class="card-head">
                     <span class="card-kind">developer run</span>
-                    <span class="phase">running the checks</span>
+                    <span class="state-word tone-working">running the checks</span>
                   </div>
                   <h3 class="card-title">
                     <button class="item-open" type="button" data-item="yoyodyne-ifd.372">Checks still running</button>
@@ -323,10 +323,10 @@
                   <button class="fold" type="button" data-fold="problems:stalled" aria-expanded="true">Stalled (3): work that should be moving and is not</button>
                 </h3>
                 <ul class="held-list">
-                  <li class="held problem problem-stalled">
+                  <li class="held problem problem-stalled tone-wrong">
                     <div class="held-head">
                       <span class="held-kind">run not finished</span>
-                      <span class="held-state">stalled</span>
+                      <span class="state-word tone-wrong">stalled</span>
                     </div>
                     <h3 class="held-title">cleanup of the branch and worktree for yoyodyne-ifd.435.1 is not finished: remove worktree: directory busy</h3>
                     <dl class="held-facts">
@@ -352,10 +352,10 @@
                       </div>
                     </dl>
                   </li>
-                  <li class="held problem problem-stalled">
+                  <li class="held problem problem-stalled tone-wrong">
                     <div class="held-head">
                       <span class="held-kind">merge stuck</span>
-                      <span class="held-state">stalled</span>
+                      <span class="state-word tone-wrong">stalled</span>
                     </div>
                     <h3 class="held-title">merge of pull request 700 for yoyodyne-ifd.363 is queued; checks failing: build (naming no file); head abc level with main; read 2026-09-19 07:50 PDT</h3>
                     <dl class="held-facts">
@@ -381,10 +381,10 @@
                       </div>
                     </dl>
                   </li>
-                  <li class="held problem problem-stalled">
+                  <li class="held problem problem-stalled tone-wrong">
                     <div class="held-head">
                       <span class="held-kind">merge stuck</span>
-                      <span class="held-state">stalled</span>
+                      <span class="state-word tone-wrong">stalled</span>
                     </div>
                     <h3 class="held-title">merge of pull request 732 for yoyodyne-ifd.435.1 was dropped by the forge: build failed</h3>
                     <dl class="held-facts">
@@ -420,10 +420,10 @@
                   <button class="fold" type="button" data-fold="problems:leftover" aria-expanded="false">Cleanup after finished work (1): on closed items, or cleanups handed to the development manager; none of it counts as stalled</button>
                 </h3>
                 <ul class="held-list" hidden>
-                  <li class="held problem problem-leftover">
+                  <li class="held problem problem-leftover tone-plain">
                     <div class="held-head">
                       <span class="held-kind">run not finished</span>
-                      <span class="held-state">cleanup after finished work</span>
+                      <span class="state-word tone-plain">cleanup after finished work</span>
                     </div>
                     <h3 class="held-title">cleanup of the branch and worktree for yoyodyne-ifd.222 is not finished: remove worktree: directory busy</h3>
                     <dl class="held-facts">
