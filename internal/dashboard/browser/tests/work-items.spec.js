@@ -2,8 +2,8 @@
 // work-items sample, which has an item in every detail of every state
 // (internal/dashboard/fixtureserver/workitems.go): what each row says, what the
 // filter hides at first and says it hides, the filter by keyboard and the
-// choice the browser keeps, a search over hidden items, and a list that is out
-// of date. work-items-old is the same list from a listing that has since failed.
+// choice the browser keeps, a search over hidden items, the three orders and
+// the reader's place when a reading moves rows, and a list that is out of date. work-items-old is the same list from a listing that has since failed.
 "use strict";
 
 const { test, expect } = require("@playwright/test");
@@ -164,6 +164,305 @@ test("a search that matches only hidden items says so and offers to show them", 
   await page.locator("#work-items-search").fill("");
   await expect(rows(page)).toHaveCount(17);
   await expect(page.locator("#work-items-filter")).toHaveText("Filter");
+});
+
+const order = (page) => page.locator("#work-items-order");
+const sort = (page) => page.getByLabel("Sort by");
+const headings = (page) => page.locator("#work-items-rows h3");
+const items = (page) => page.locator("#work-items-rows > .work-item");
+const drawnIds = (page) => items(page).evaluateAll((all) => all.map((each) => each.getAttribute("data-item")));
+
+// change puts the dashboard's answers through a test's own function, so a test
+// can bring in a reading of its choosing.
+async function change(page, by) {
+  await page.route("**/api/work-items*", async (route) => {
+    const answer = await route.fetch();
+    const body = await answer.json();
+    by(body, new URL(route.request().url()).searchParams.get("finished") === "1");
+    await route.fulfill({ response: answer, json: body });
+  });
+}
+
+// atFirst is the rows of an answer the first setting of the filter shows.
+function atFirst(body) {
+  const shown = new Set(body.states.flatMap((state) => state.details).filter((detail) => !detail.hidden).map((detail) => detail.key));
+  return body.items.filter((item) => shown.has(item.detail));
+}
+
+const byPriority = (a, b) => a.priority - b.priority || a.order - b.order;
+const byTime = (a, b) => !a.since - !b.since || (a.since ? Date.parse(a.since) - Date.parse(b.since) : 0) || byPriority(a, b);
+
+test("each order draws the filtered and searched rows its own way, and names itself", async ({ page }) => {
+  let sent;
+  await change(page, (body) => {
+    // Times that follow neither the priority nor the backlog, some the same.
+    body.items.forEach((item, at) => {
+      if (item.since) {
+        item.since = new Date(Date.parse(body.observed_at) - ((at * 7) % 5 + 1) * 3600000).toISOString();
+      }
+    });
+    sent = body;
+  });
+  await openItems(page);
+  await expect(sort(page).locator("option")).toHaveText(["Priority", "State", "Time in state"]);
+  await expect(order(page)).toHaveAttribute("role", "status");
+  await page.locator("#work-items-filter").click();
+  await page.locator("#show-p1").uncheck();
+  await page.keyboard.press("Escape");
+  await page.locator("#work-items-search").fill("example item");
+
+  const states = sent.states.map((state) => state.key);
+  const passing = atFirst(sent).filter((item) => item.priority !== 1 && /example item/i.test(item.title));
+  const byState = (a, b) => states.indexOf(a.state) - states.indexOf(b.state) || byPriority(a, b);
+  const seen = [];
+  for (const [value, words, compare] of [
+    ["priority", "In priority order.", byPriority],
+    ["state", "In order of state, and by priority within each.", byState],
+    ["time", "Longest in their state first.", byTime],
+    ["priority", "In priority order.", byPriority],
+  ]) {
+    if (value !== "priority" || seen.length > 0) {
+      await sort(page).selectOption(value);
+    }
+    await expect(order(page)).toHaveText(words);
+    const ids = await drawnIds(page);
+    expect(ids, value).toEqual([...passing].sort(compare).map((item) => item.id));
+    seen.push(ids.join());
+  }
+  expect(new Set(seen).size, "the sample tells the three orders apart").toBe(3);
+  await expect(headings(page)).toHaveCount(0);
+});
+
+test("state order follows the page's list of states, and each heading counts every row", async ({ page }) => {
+  await openItems(page);
+  await sort(page).selectOption("state");
+  await page.locator("#work-items-filter").click();
+  await page.locator("#filter-everything").click();
+  await expect(says(page)).toContainText("The filter hides none.");
+  // The menu's own list is the page's list of states, with their counts.
+  const listed = await page.locator("#work-items-menu .work-items-choice label").evaluateAll((all) => all.map((each) => {
+    const [name, count] = [...each.querySelectorAll("span")].map((span) => span.textContent);
+    return name.replace(/^\d+\. /, "") + ": " + count + (count === "1" ? " item" : " items");
+  }));
+  await page.keyboard.press("Escape");
+  await expect(items(page)).toHaveCount(100);
+  const first = await headings(page).allTextContents();
+  expect(first, "a heading counts the rows not drawn yet").toEqual(listed.slice(0, first.length));
+  expect(first.length).toBeLessThan(listed.length);
+  await noSidewaysScroll(page);
+
+  await page.locator("#work-items-next").click();
+  await expect(items(page).nth(100).getByRole("link").first()).toBeFocused();
+  await expect(items(page)).toHaveCount(191);
+  await expect(headings(page)).toHaveText(listed);
+  // The rows under each heading are its own, by priority.
+  const groups = await page.locator("#work-items-rows").evaluate((body) => {
+    const found = [];
+    for (const each of body.children) {
+      if (each.matches(".work-items-heading")) {
+        found.push({ name: each.textContent.split(":")[0], states: [], priorities: [] });
+      } else {
+        found.at(-1).states.push(each.querySelector(".state-word").textContent);
+        found.at(-1).priorities.push(Number(each.querySelector(".work-item-title").textContent[1]));
+      }
+    }
+    return found;
+  });
+  for (const group of groups) {
+    expect(new Set(group.states), group.name).toEqual(new Set([group.name]));
+    expect(group.priorities, group.name).toEqual([...group.priorities].sort());
+  }
+
+  // Another order starts again from the first hundred rows.
+  await sort(page).selectOption("time");
+  await expect(items(page)).toHaveCount(100);
+});
+
+test("time order puts the longest first, and items with no recorded time last under their words", async ({ page }) => {
+  let sent;
+  await change(page, (body) => {
+    // One more with no time, filed before everything: its filing is not used.
+    const other = body.items.find((item) => item.state === "stopped");
+    delete other.since;
+    other.filed = "2020-01-01T00:00:00Z";
+    sent = body;
+  });
+  await openItems(page);
+  await sort(page).selectOption("time");
+  await expect(headings(page)).toHaveText(["Time in state not recorded: 2 items"]);
+  expect(await drawnIds(page)).toEqual(atFirst(sent).sort(byTime).map((item) => item.id));
+  const under = page.locator("#work-items-rows > .work-items-heading ~ .work-item");
+  await expect(under).toHaveCount(2);
+  await expect(under.first()).toContainText("since: not recorded");
+  await expect(under.last()).toContainText("since: not recorded");
+  await expect(rows(page).last()).toContainText("since: not recorded");
+});
+
+test("the order works by keyboard and is kept, and one the page does not know is read as priority", async ({ page }) => {
+  await openItems(page);
+  await sort(page).focus();
+  await page.keyboard.press("s");
+  await expect(sort(page)).toHaveValue("state");
+  await expect(sort(page)).toBeFocused();
+  await expect(order(page)).toHaveText("In order of state, and by priority within each.");
+  await page.reload();
+  await expect(sort(page)).toHaveValue("state");
+  await expect(headings(page).nth(1)).toHaveText("Being worked on: 8 items");
+  await expect(order(page)).toHaveText("In order of state, and by priority within each.");
+
+  for (const unknown of ["constructor", "scheduler"]) {
+    await page.evaluate((value) => window.localStorage.setItem("yoyo-work-items-sort", value), unknown);
+    await page.reload();
+    await expect(items(page)).toHaveCount(17);
+    await expect(sort(page)).toHaveValue("priority");
+    await expect(order(page)).toHaveText("In priority order.");
+    await expect(headings(page)).toHaveCount(0);
+  }
+});
+
+test("a heading says its merged rows are still being read, or could not be", async ({ page }) => {
+  await page.clock.install();
+  let answer = "wait";
+  const waiting = [];
+  await page.route("**/api/work-items?finished=1", (route) => {
+    if (answer === "wait") {
+      waiting.push(route);
+      return undefined;
+    }
+    return answer === "fail" ? route.fulfill({ status: 503, json: { error: "the tracker is locked" } }) : route.continue();
+  });
+  await openItems(page);
+  await sort(page).selectOption("state");
+  await page.locator("#work-items-filter").click();
+  await page.locator("#show-merged").check();
+  await expect(headings(page).last()).toHaveText("Merged: still being read");
+  await expect(headings(page).nth(1)).toHaveText("Being worked on: 8 items");
+  await sort(page).selectOption("time");
+  await expect(headings(page)).toHaveText(["Time in state not recorded: the merged and closed items are still being read"]);
+  await sort(page).selectOption("state");
+
+  // With nothing else to show, the heading stands and nothing says none match.
+  await page.locator("#work-items-search").fill("merged, with");
+  await expect(headings(page)).toHaveText(["Merged: still being read"]);
+  await expect(headings(page)).toBeVisible();
+  await expect(page.locator("#work-items-empty")).toBeHidden();
+
+  // It stands too where the rows above it are exactly the hundred drawn.
+  await page.locator("#work-items-search").fill("");
+  await change(page, (body) => { body.items = body.items.filter((item) => item.state === "ready").slice(0, 100); });
+  await page.locator("#show-ready").check();
+  await page.keyboard.press("Escape");
+  await page.clock.runFor(31000);
+  await expect(items(page)).toHaveCount(100);
+  await expect(headings(page)).toHaveText(["Ready, not started: 100 items", "Merged: still being read"]);
+  await page.unroute("**/api/work-items*");
+  await page.locator("#work-items-search").fill("merged, with");
+
+  answer = "fail";
+  await expect.poll(() => waiting.length).toBe(1);
+  await waiting[0].fulfill({ status: 503, json: { error: "the tracker is locked" } });
+  await expect(headings(page)).toHaveText(["Merged: could not be read"]);
+  await expect(says(page)).toContainText("the tracker is locked");
+
+  answer = "send";
+  await page.clock.runFor(31000);
+  await expect(headings(page)).toHaveText(["Merged: 40 items"]);
+  await expect(items(page)).toHaveCount(40);
+});
+
+test("a reading that moves rows leaves the row at the top and the focus where they were", async ({ page }) => {
+  await page.clock.install();
+  let edit = () => {};
+  await change(page, (body) => edit(body));
+  await openItems(page);
+  await page.locator("#work-items-filter").click();
+  await page.locator("#show-ready").check();
+  await page.keyboard.press("Escape");
+  await page.locator("#work-items-next").click();
+  await expect(items(page)).toHaveCount(141);
+
+  // topRow is the first row any of which is in the window, and where it is.
+  const topRow = () => items(page).evaluateAll((all) => {
+    const found = all.find((each) => each.getBoundingClientRect().bottom > 0);
+    return { id: found.getAttribute("data-item"), at: found.getBoundingClientRect().top };
+  });
+  const placeOf = (id) => page.locator(`[data-item="${id}"]`).evaluate((each) => each.getBoundingClientRect().top);
+  const focusedRow = () => page.evaluate(() => {
+    const within = document.activeElement.closest(".work-item");
+    return within && within.getAttribute("data-item");
+  });
+  const read = async (by) => {
+    edit = by;
+    const came = page.waitForResponse("**/api/work-items");
+    await page.clock.runFor(31000);
+    await came;
+  };
+  const drawn = (words) => expect(row(page, words)).toHaveCount(1);
+
+  const ids = await drawnIds(page);
+  await page.locator(`[data-item="${ids[62]}"] a`).first().focus();
+  await page.locator(`[data-item="${ids[60]}"]`).evaluate((each) => window.scrollBy(0, each.getBoundingClientRect().top + 10));
+  const before = await topRow();
+  expect(before.id).toBe(ids[60]);
+
+  // Rows above it leave, and others from below come in above it.
+  await read((body) => {
+    body.items = body.items.filter((item) => !ids.slice(3, 10).includes(item.id));
+    body.items.filter((item) => ids.slice(120, 140).includes(item.id)).forEach((item) => { item.priority = 0; item.order = -1; });
+    body.items.find((item) => item.id === ids[110]).title = "The second reading";
+  });
+  await drawn("The second reading");
+  let now = await topRow();
+  expect(now.id).toBe(before.id);
+  expect(Math.abs(now.at - before.at)).toBeLessThan(1);
+  expect(await focusedRow()).toBe(ids[62]);
+  expect((await drawnIds(page)).indexOf(before.id)).not.toBe(60);
+
+  // The top row and the focused one go: the next of each takes its place.
+  await read((body) => {
+    body.items = body.items.filter((item) => ![ids[60], ids[62]].includes(item.id));
+    body.items.find((item) => item.id === ids[110]).title = "The third reading";
+  });
+  await drawn("The third reading");
+  now = await topRow();
+  expect(now.id).toBe(ids[61]);
+  expect(Math.abs(now.at - before.at)).toBeLessThan(1);
+  expect(await focusedRow()).toBe(ids[63]);
+
+  // Moved past the rows drawn, the top row is still drawn, and still there.
+  await sort(page).selectOption("time");
+  await expect(items(page)).toHaveCount(100);
+  const timed = await drawnIds(page);
+  await page.locator(`[data-item="${timed[50]}"] a`).first().focus();
+  await page.locator(`[data-item="${timed[50]}"]`).evaluate((each) => window.scrollBy(0, each.getBoundingClientRect().top + 10));
+  const held = await placeOf(timed[50]);
+  await read((body) => {
+    const dated = body.items.filter((item) => ids.includes(item.id)).sort(byTime);
+    dated.find((item) => item.id === timed[50]).since = dated[110].since;
+  });
+  await expect(items(page)).not.toHaveCount(100);
+  expect((await drawnIds(page)).indexOf(timed[50])).toBeGreaterThanOrEqual(100);
+  expect(Math.abs(await placeOf(timed[50]) - held)).toBeLessThan(1);
+  expect(await focusedRow()).toBe(timed[50]);
+
+  // A reading that fails puts a notice above the rows, and moves none of them.
+  await page.route("**/api/work-items*", (route) => route.abort());
+  await page.clock.runFor(31000);
+  await expect(page.locator("#work-items-stale")).toContainText("the dashboard could not be reached");
+  expect(Math.abs(await placeOf(timed[50]) - held)).toBeLessThan(1);
+});
+
+test("the order stands beside the filter and is large enough to tap", async ({ page }) => {
+  await openItems(page);
+  const chooser = await sort(page).boundingBox();
+  const filter = await page.locator("#work-items-filter").boundingBox();
+  expect(chooser.height).toBeGreaterThanOrEqual(24);
+  expect(Math.abs(chooser.y + chooser.height - filter.y - filter.height), "on one line with the filter").toBeLessThan(2);
+  for (const value of ["state", "time"]) {
+    await sort(page).selectOption(value);
+    await expect(headings(page).first()).toBeVisible();
+    await noSidewaysScroll(page);
+  }
 });
 
 test("the finished items are asked for only when wanted, and once", async ({ page }) => {

@@ -39,7 +39,7 @@ This guide is for an operator reading the dashboard's pages beyond its main one:
 
 The link "Every work item" in the main page's header opens the work items page,
 at `/work-items`. It lists every item the tracker holds, each in exactly one
-state, in priority order and in the backlog's own order within a priority. It
+state, in priority order until you [choose another](#sorting-the-work-items). It
 uses the main page's token, reads `/api/work-items` when it opens and every 30
 seconds after, and changes nothing.
 
@@ -74,6 +74,34 @@ number of items in each state, detail and priority over all of them.
 `/api/work-items?finished=1` sends the merged and closed items too, which the page
 asks for only when a filter or a search needs them, and at most once every five
 minutes.
+
+### Sorting the work items
+
+**Sort by**, beside the filter, has three orders, and the line under the page's
+heading says which is in use:
+
+- **Priority**, the first setting: the most urgent first, and the backlog's own
+  order within a priority.
+- **State**: the states in the order the filter lists them, each under a heading
+  with its name and how many of its items pass the filter and the search, those
+  not drawn yet included. Within a state the order is as under Priority.
+- **Time in state**: the longest in its state first. Items that entered their
+  state at the same time are in priority order. Items with no recorded time come
+  last, under a heading that says so and how many there are; the day an item was
+  filed is never used in its place.
+
+Where merged or closed items belong under a heading and are still being read, or
+could not be read, the heading says that in place of a number. The order works
+together with the filter, the search and the button for the next hundred rows,
+and choosing another starts again from the first hundred. This browser keeps
+your choice. No order can be reversed.
+
+When the page reads the list again while you are part way down it, the row at
+the top of the window stays where it is on the screen, and the keyboard's focus
+stays on its row, even where rows around them have moved. If that row is gone,
+the next one takes its place. A row that has moved to the very end of the list
+can only be held as far as the page scrolls. While the top of the list is in view, the page
+does not move, and a new first row appears there.
 
 ## The backlog page
 
