@@ -1,0 +1,365 @@
+---
+id: running-the-dashboards-browser-tests
+kind: guide
+title: Running the dashboard's browser tests
+covers:
+    - scripts/dashboard-browser.paths
+    - internal/dashboard/browser
+    - internal/dashboard/fixtureserver
+checked_at: 0e2b1aaa182c04aa823bee7df614f3266ea1b470
+built: built
+parent: running-the-checks
+status: active
+revision: 0
+changed:
+    action: created
+    by: architect
+    at: 2026-12-29T12:58:20.552109Z
+    reason: The guide on running the checks is nearly at its size limit, and approved page changes have been sent back from the merge queue for it. The part on the dashboard's browser tests, which page changes keep adding to, becomes a guide of its own. Text is moved, no fact is dropped, and the long paragraph on the document page's tests is set out as a list.
+approved:
+    policy: approvals.designs
+    revision: 0
+    by: harness
+    at: 2026-12-29T12:58:20.552109Z
+    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 53, for document-53.1 under the automatic approval policy
+---
+# Running the dashboard's browser tests
+
+Part of: overview > checks > running-the-checks
+
+For someone changing the dashboard's pages who needs to run the tests that open
+them in a real browser. It answers what to install, which commands run the
+tests, which samples they open, what each test file checks, what happens when a
+test cannot run, and which run decides a change. [Running yoyo's
+checks](developing-yoyo/running-the-checks.md) covers every other check, and
+[the design](../designs/dashboard-design.md#browser-tests) says what these tests
+check and why.
+
+A change that adds or alters a browser test describes it here, under [what each
+test file checks](#what-each-test-file-checks).
+
+The dashboard's [render tests](developing-yoyo/running-the-checks.md#what-a-checkout-needs-besides-go)
+run the page's script against an imitation of a browser, so they never load the
+stylesheet or lay the page out. The browser tests under
+`internal/dashboard/browser` open the real page in Chromium, with no window, at
+two sizes: a desktop window 1440 by 900 pixels and a phone window 390 by 844
+pixels with a touch screen. `tests/document-page.spec.js` sets its own two
+sizes, as below.
+
+## Installing what they need
+
+They use Playwright Test, pinned at exactly 1.56.1 in that folder's own
+`package.json`, with no lock file, and their packages live in that folder's
+own `node_modules`, which Git ignores. Install them once in your checkout, and
+again whenever `package.json` changes:
+
+```sh
+cd internal/dashboard/browser
+npm install --no-package-lock --ignore-scripts
+npx playwright install chromium
+```
+
+The second command installs the one Chromium build that Playwright release
+was made for, outside the checkout.
+
+## Running them
+
+From the top of the checkout:
+
+```sh
+make dashboard-browser              # every test, in both windows
+make dashboard-browser-ready        # the readiness test alone, in the desktop window
+make dashboard-browser-one-process  # every test, in both windows, Chromium as one process
+```
+
+Playwright's setup (`setup.js`) builds the sample data server,
+`internal/dashboard/fixtureserver`, with the `go` the Makefile uses, starts it
+with `-json` and `-scenario` for the samples the tests open, and stops it when
+the tests end; the server also stops when the setup's process closes its
+standard input, so a killed run does not leave it serving. Each test puts the
+sample's token in the page's local storage first, as if a person had entered it
+once. Nothing they write lands in the checkout: the built server, Playwright's
+results and any screenshot of a failure go to
+`$YOYODYNE_TEST_SCRATCH/dashboard-browser` where the harness sets that folder,
+and to a new temporary folder anywhere else.
+
+## The samples they open
+
+The saved samples are short, and a list that never shortens looks fine with
+three rows, so the server also offers a `long` sample, built when it starts
+rather than saved (`internal/dashboard/fixtureserver/long.go`). It repeats the
+busy sample's entries with new identifiers until every list the main page
+draws as rows holds at least 50 entries, and the merge queue 60 with a third
+handed back; some repeats carry a 240-character title or an unbroken path of
+more than 80 characters, and each repeat's times move back, so the sample spans
+several days. It is in epic mode with the three open epics of
+`testdata/fixtures/epics-cards.json`, so it shows the Open epics section too.
+The readiness test runs on it and on the `quiet` sample. Its Go tests hold every
+list to its length, and every list of the standing the page's script reads to
+being lengthened or named in `longExempt` with the reason it is never long, so
+a new list cannot stay short unnoticed. To look at it in your own browser, run
+`go run ./internal/dashboard/fixtureserver -scenario long`.
+
+Two more samples are the quiet page with other epics: `epics`, in epic mode with
+the open epics of `epics-cards.json`, and `goal`, in goal mode.
+
+One file, `tests/onedashboard.spec.js`, opens the one dashboard's page
+(`internal/machinedash/assets`) rather than a factory's. Its tests of the
+token need no sample: each serves the page's files from the checkout and
+answers its readings itself, so it can refuse a token or change the token it
+accepts as a restart would. They check what the page says when it asks for a
+token on a first visit, after a token typed in is refused, and after a kept
+token stops working because the one dashboard restarted. Its last test opens the
+`one-dashboard` sample, which is the `work-items` sample behind a real one
+dashboard as its factory `yoyodyne`
+(`internal/dashboard/fixtureserver/onedashboard.go`), and follows the front
+page's link to every work item there.
+
+## What each test file checks
+
+Besides the readiness test, these checks run. The first four run in both
+windows, with one test for each list or section so a failure names
+what it found:
+
+- `tests/order.spec.js`: on the busy and long samples, the main page's sections
+  appear in the order `sections.json` lists, by each heading's name without any
+  count, and the long sample shows every section listed. The file records the
+  design's order; a change that reorders the page changes it.
+- `tests/folding.spec.js`: on the long sample, every list `lists.js` names has
+  one button in its heading carrying `aria-expanded`, which folds and unfolds
+  its rows and opens no pop-up.
+- `tests/rows.spec.js`: on the long sample, no list shows more than 10 rows on
+  load, and a longer one has a "Show all N" button that shows the rest.
+- `tests/fit.spec.js`: on the long sample, the page does not scroll sideways
+  and nothing in its header or in any section reaches past the window's right
+  edge.
+- `tests/documents.spec.js`: on the `documents` sample, whose reading is
+  `internal/dashboard/testdata/fixtures/documents-tree.json` and whose one
+  document's text is under `testdata/fixtures/documents`, the Design Documents
+  page's tree: the summary of how much needs work; that branches open and
+  close with their caret and start closed below level 1; that each line shows
+  its built value, state, then size against its limit; the filter and
+  the switch for only what can be worked now; that each name links to
+  `/documents/<id>` in a tab of its own, and nothing on the page cancels a
+  click made with Cmd, Ctrl or the middle button; that the page there shows
+  the document's header and text and the commit; that an id naming no document
+  gets the answer for a path the dashboard does not serve; and the switch
+  between the formatted text and the text as written. That last test asks the
+  page whether the build carries the Markdown library. Where it does, the page
+  must open Formatted, with headings, lists, a table, code and links drawn;
+  show HTML in the text as text and never run it; take each kind of link to
+  the right place; and switch to Raw, keep `?view=raw` across a reload, and switch
+  back. Where it does not, the page must show Raw and say the formatted view is
+  not available. These run in both windows, except the test that clicks a name
+  with Ctrl or Cmd held and follows the new tab: it runs only in the desktop
+  window of `make dashboard-browser`. The one-process run counts it as skipped,
+  because Chromium as one process closes when a second page opens.
+- `tests/epics.spec.js`: on the `epics` sample, in both windows, the Open
+  epics cards: an epic with work running shows its bar, its counts and the
+  members running now by title; a finished epic is a short card whose history
+  is folded under one control, each list in it showing 10 rows before its Show
+  all; an epic waiting on the operator says so in words and lists his waits
+  first; the section comes straight after Waiting on you, one card for each
+  open epic in the read model's order, and the header names no epic. The `goal`
+  sample shows no cards. The last test checks the layout: cards side by side,
+  at most three to a row, each about 45 to 75 characters wide, in the desktop
+  window, and one column in the phone window.
+- `tests/empty-sections.spec.js`: in both windows, on the `quiet`, `busy` and
+  `goal` samples, the line at the foot of the main page naming its empty
+  sections, sections leaving and returning without a reload, and what a screen
+  reader and the keyboard meet.
+- `tests/work-items.spec.js`: in both windows, the work items page's rows,
+  filter and search.
+- `tests/page-style.spec.js`: in both windows, that Waiting on a decision has
+  its content under its heading, in the colour other sections use, and the
+  line saying a page is reading keeps its look; that, in the light and the
+  dark colours, every link on a document's page is the dashboard's blue and
+  underlined, and every box to write in there has the dashboard's style and
+  ordinary text; and that the Design Documents, backlog and delivery pages say
+  when they were read in the reader's zone, named, with no seconds.
+- `tests/document-page.spec.js`: the page for one document, as [the next
+  section](#the-document-pages-tests) says.
+
+`lists.js` says how each test finds a list (its part of the page, its heading
+and its rows) and how many entries the long sample gives it, so a change that
+moves a list or its heading changes it there.
+
+### The document page's tests
+
+`tests/document-page.spec.js` opens, on the `documents` sample, the page for one
+document read as the product's specification, against section 7 and the two
+rules of section 8 of
+[the owner document page design](../designs/document-tree-as-the-specification.md).
+
+Every test but one runs twice, at 1366 by 850 and at 390 by 844 pixels, the
+sizes the design names, both in the desktop project, so the phone project skips
+them. The other runs once, in the desktop project at its own window size,
+because the size does not matter to it. The tests open the sample's design and
+`sample-goals`, a goals document kept under `testdata/fixtures/documents` for
+its agreed Goals section, and the one run once opens all five documents kept
+there.
+
+Reading the document:
+
+- the text's size, line height, measure and contrast and its three heading
+  sizes; the Agreed mark; the lines about the document set apart from its text;
+- that only the selected passage shows its small button and no passage is named
+  by its address, with Tab and Enter selecting;
+- the menu of actions, by a right click and by that button, and where the
+  browser's own is kept;
+- the stage and the check against the code in words; search; a copied link and
+  the return to the passage last read;
+- in the test run once, that each of those five documents shows the passages
+  `/api/documents/<id>` names, by address, order and Agreed mark, including
+  those around the code block, table and nested list in `documents-pass`.
+
+The sidebars:
+
+- the tree, each name indented under its parent, in title order and wrapped
+  under itself, and its hide button, which is remembered; the folding tree with
+  the read model's counts, as on the Design Documents page, and each problem
+  with who fixes it;
+- each sidebar's width, by drag and by keyboard, its limits and that it is
+  remembered; that no sidebar's button lies over words;
+- the button that hides the conversation, and an answer said on it.
+
+The conversation, the graph and editing:
+
+- the thread, the graph with its list form, and editing in place, each opened
+  and closed by keyboard;
+- asking about highlighted words, by the button Tab reaches and from the menu;
+  a highlight over several passages sent whole about the passage it starts in;
+- passages marked Thread and opened by a click; that a click never drops or
+  misdirects unsent words;
+- an answer in three parts, each shown as it arrives, with the indicator on from
+  sending until the answer ends;
+- each sent message's step, also after a reload, and a failed one's words put
+  back;
+- that a question for the owner opens the impact panel, its buttons in view;
+- that the thread sets your messages and hers apart by side, rule and colour,
+  also with forced colours.
+
+The panels:
+
+- Changes and Conflicts, opened and closed by keyboard, Changes also while its
+  history is still being read and Conflicts also where none is recorded, drawn
+  from the sample's records and never headed as an example; each entry with a
+  passage opening it in place, selected and in view; what was marked as seen
+  kept over a reload; and the kinds of conflict nothing checks said to be
+  unchecked;
+- the impact, outcome, delivery and verification panels, each opened and closed
+  by keyboard beside the passage it quotes, every outcome and state in its own
+  words, and only passing evidence called verified;
+- that every area drawn from the example file carries its heading, and an action
+  there sends no request;
+- that the side panels' plain notes are not in the problem colour.
+
+Readings that are slow, fail or repeat:
+
+- that a first reading under way is said as loading and becomes the document
+  without a reload, while a failed one is said as an error;
+- that replies, passage marks and the count of what waits on you update without
+  a reload, and a changed text is offered in words without moving what is read
+  or covering the message box, on Playwright's clock;
+- that those readings leave an opened work item, a half-written reason and the
+  focus alone, keep what was last read when one fails, say when the token is
+  refused, and stop while the tab is hidden.
+
+## Every check passes on the page as it is
+
+Every check must pass on the page as it is, with none marked as expected to
+fail on `main`: `internal/dashboard/browsermarks_test.go`, run by
+`make test`, fails, naming the file and line, on any entry in a spec's `marks`
+or any direct call to Playwright's `test.fail` under
+`internal/dashboard/browser/tests`. A new check that today's page fails lands
+in the same change as the fix for it; where that fix is too much for the
+change, leave the check out and report the problem with the check it would add,
+so both are admitted as work of their own. Never skip or delete a check to make
+the suite pass. Each spec may keep its empty `marks` and the helper that applies
+them, so you can use a mark on your own branch while you work, as long as none is
+left when you hand the change over; a mark naming no test stops the spec from
+loading.
+
+## When they cannot run, or ran nothing
+
+Where Node, the packages, or Chromium is missing, each target exits non-zero
+with a line starting `yoyo check could not run:` naming what is missing and the
+command that installs it. The harness reads that as a check that could not run,
+not one that failed, so it spends no repair attempt.
+
+A run that checked nothing fails. The tests' own reporter, `count.js`, ends
+every run with a line saying how many tests ran and how they ended, then one for
+each sample a test opened, and one for tests that ended before opening any, such
+as one whose browser did not start:
+
+```
+dashboard browser tests: 109 tests ran: 109 passed, 0 marked as expected to fail and still failing, 0 failed, 1 skipped
+  on the busy sample: 2 tests ran: 2 passed, 0 marked as expected to fail and still failing, 0 failed
+  on the documents sample: 11 tests ran: 11 passed, 0 marked as expected to fail and still failing, 0 failed
+  on the long sample: 95 tests ran: 95 passed, 0 marked as expected to fail and still failing, 0 failed
+  on the quiet sample: 1 test ran: 1 passed, 0 marked as expected to fail and still failing, 0 failed
+```
+
+Where no test ran, or the browser did not start or closed under a test, it
+prints a line starting `the dashboard browser check failed:` naming the cause,
+and the run fails even where Playwright would have passed it, by counting a
+browser that went away as the failure a marked test expects. In the one-process
+run below, that says nothing against the change, so the reporter prints a line
+starting `the dashboard browser run could not start Chromium as one process:`
+where Chromium would not start, and fails only a run in which no test ran. Only
+each test's last attempt counts, so one that passed on a retry (`--retries`)
+counts as passing. The reporter also writes how many tests ran to the file the
+Makefile names in `DASHBOARD_BROWSER_COUNT`, and each target fails with the same
+opening words where the tests exit zero without writing a number above zero
+there, so a run whose reporter never ended cannot pass either.
+
+All the output, Playwright's list of tests included, is kept in the run's event
+log, `runs/<run>.events.jsonl` under the product's folder in the harness's state
+directory. Where the tests run as a check and pass, the run record keeps their
+closing lines, the counts among them, in `checks_passed.ran`; where they run as
+the test of the environment that provides a browser, it keeps their last 200
+lines with that test's result, passed or not
+([what a run keeps of a check's output](configuration/runs.md#what-a-run-keeps-of-a-checks-output)).
+
+`internal/composition` holds all three targets to that, over a stand-in
+`node`: missing tools as a check that could not run, and tests that exit zero
+having run none, or without saying how many ran, as a failure. It holds only the
+one-process target to setting `DASHBOARD_BROWSER_ONE_PROCESS` to 1, and
+`scripts/dashboard-browser.paths` to choosing the tests for a change to
+`internal/dashboard`, to the one dashboard's page under
+`internal/machinedash/assets`, or to the list itself, and for nothing else.
+
+## Running them inside a developer's sandbox
+
+A developer may run them as one process, as its own evidence; the harness's
+run decides. Inside the developer's sandbox Chromium cannot create the
+socket file it makes as it starts, so it starts only with its
+`--single-process` option. `make dashboard-browser-one-process` runs every test
+in both windows with `DASHBOARD_BROWSER_ONE_PROCESS` set to 1, which is the only
+thing that makes `playwright.config.js` add that option. A developer whose
+change touches `internal/dashboard` runs it before submitting and records the
+result as its own evidence.
+
+As one process, Chromium closes when a second page opens, and Playwright opens
+one for every test, so in this run alone `playwright.config.js` has each worker
+keep one page for all its tests: Playwright's context reuse sends it to
+`about:blank` and clears its cookies and storage between tests. A test that
+fails still ends its worker, and the next test starts a new browser. So the
+change is answerable for every test that fails here, and the target fails,
+naming it.
+
+At the end, `oneprocess.js` prints how many tests ran and how many failed, says
+that the page was kept, and names apart any test that still ended with
+`Target page, context or browser has been closed`. Such a test means keeping
+one page stopped working, most likely after a Playwright upgrade, and says
+nothing about the change; it spends no repair attempt.
+
+## Which run decides a change
+
+The run that decides a change is the harness's own, outside that sandbox, once
+`.yoyodyne/config.yaml` names the checks: `make dashboard-browser` as the path
+check over `scripts/dashboard-browser.paths`, and as the test of the
+environment that provides a browser, with `make dashboard-browser-ready` as its
+readiness check. That configuration, and the installs on this machine, are the
+operator's; [the design](../designs/dashboard-design.md#browser-tests) says
+what it holds.
