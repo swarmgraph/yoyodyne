@@ -8,22 +8,22 @@ covers:
     - internal/beads
     - internal/maintain
     - internal/dolttool
-checked_at: 95e941f12d33b4e13ed4b67434684a6f43f3e002
+checked_at: 43885e2159413bc60849b6c9f4e31d1bf5550ff0
 built: partly built
 parent: tracker
 status: active
-revision: 16
+revision: 17
 changed:
     action: amended
     by: architect
-    at: 2026-12-28T23:38:51.159822Z
-    reason: The reviewer of recording a person's message before any slow reading (yoyodyne-77pir) reported (report-f6d98a28ef845218b1aaaa39a1571736) that this section still says the harness's tracker calls are served in the order asked. A reading for a person's turn now goes ahead of readings that only refresh a page, so the sentence points at rule 3 of the tracker part, which gives the order. That the line stays in place with the server is unchanged.
+    at: 2026-12-29T21:27:39.110198Z
+    reason: 'The first build of the shared listings kept them in each process''s own memory, so the scheduler and the dashboard each paid for the same list. The change sharing the tracker''s answers between programs (yoyodyne-p1oks) shares them between every harness process on the machine, with a read of several items in one call. This writes the approved change 2bc99d45: point 3 of the writes that change, the passage on shared listings, build piece 10 and the reviewer''s checks now say so, checked against internal/beads/sharedanswers.go at c8bb26fe7. Nothing else changes.'
 approved:
     policy: approvals.designs
-    revision: 16
+    revision: 17
     by: harness
-    at: 2026-12-28T23:38:51.159822Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7616, for document-7616.1 under the automatic approval policy
+    at: 2026-12-29T21:27:39.110198Z
+    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 174, for document-174.1 under the automatic approval policy
 ---
 # Keeping the tracker store small
 
@@ -55,7 +55,7 @@ The version of `dolt` the harness installs was chosen on November 22, 2026, on t
 
 1. A note saying a recurring pass left an item is written the first time a pass leaves it, and again only when one of these happens: the reason given changes; the same reason is given a second time in a row; or the same reason is given for the first time after the pass has been told to decide the item or ask about it. Those two later notes carry wording the first note does not, which the rules for an item a pass keeps leaving promise, so an unchanged reason writes at most three notes. Every other repeat with the same reason is counted in the harness's own state and shown wherever the note is shown, as "left again N times since" with the time of the latest. One ruling item collected about fifty such notes in three days; each was a write to the store and kept forever in its history.
 2. The automatic export no longer runs inside every write. The tracker reader and writer writes the export at most once every five minutes when something has changed, and always before any commit that carries the export, so what is committed is never older than the store.
-3. The dashboard's open and ready listings come from one shared listing refreshed at most once a minute, not from a tracker read on every page refresh. A reader that fails keeps the last good listing and its time, as the dashboard already does for its other sections. Build piece 10 widens this to every caller of those two listings.
+3. The dashboard's open and ready listings come from one shared listing refreshed at most once a minute, not from a tracker read on every page refresh. A reader that fails keeps the last good listing and its time, as the dashboard already does for its other sections. Build piece 10 widens this to every caller of those two listings, in every harness process on the machine.
 4. A value the harness keeps on an item to describe its present state, such as the reason a ready item has not started, is worded so that it stays the same while that state does. It names nothing that changes from one scheduling pass to the next while the item's own state does not, such as which item another developer slot took, a time, or a count. Where the new wording would be the same as what is kept, the harness writes nothing. The developer of the fix for the store's regrowth (yoyodyne-ifd.428.238) measured that nearly half of the 20,554 commits after the rebuild of November 19, 2026 were one such reason, rewritten only because it named the item another slot had taken; the figures are in that item's diagnosis, `docs/history/diagnoses/yoyodyne-ifd-428-238-store-regrowth.md`. For each value the harness keeps this way, a test shows that two passes with the item's state unchanged write the value at most once. A reviewer checks that no new value of this kind names anything outside the item's own state.
 
 Rejected: removing notes the harness writes, or merging old notes into one. Notes are append only by the operator's standing rule, and the chain of reasons runs through them.
@@ -190,7 +190,9 @@ The harness opens the tracker store through bd's server mode, provided all four 
 
 ### When server mode is not adopted, and meanwhile
 
-However server mode turns out, the number of calls behind a listing comes down. The tracker reader and writer keeps one shared listing of open items and one of ready items. Any write it makes clears both, and the next caller of either reads it afresh; neither is ever more than 30 seconds old. Every caller of those two listings, the scheduler's pull, reconcile, status, the dashboard and the recurring passes, gets the shared listing, so callers within the same 30 seconds with no write between them cost no bd call. A claim, and any write, still reads the item it acts on itself first, so a listing up to 30 seconds old never decides what is changed. This is built now and does not wait on the measurement.
+However server mode turns out, the number of calls behind a listing comes down. The tracker reader and writer keeps three shared answers: one listing of open items, one of ready items, and a read of several items in one call. Every harness process on the machine that reaches the store shares them. A write by any of those processes ends the use of all three, and the next caller of any reads it afresh; none is ever used once it is more than 30 seconds old. Every caller of the two listings, the scheduler's pull, reconcile, status, the dashboard and the recurring passes, gets the shared one, so callers in any process within the same 30 seconds with no write between them cost no bd call. A call that waited in the line looks for a shared answer again when its turn comes. A claim, and any write, still reads the item it acts on itself first, so a shared answer up to 30 seconds old never decides what is changed. This does not wait on the measurement.
+
+The first build kept the two listings in each process's own memory, so the scheduler and the dashboard each paid for the same one, and a write by one did not clear the other's. Sharing them between processes, with the read of several items, is the change that shares the tracker's answers between programs (yoyodyne-p1oks), of December 29, 2026.
 
 If, with this in place and server mode adopted or refused, either listing still runs past 10 seconds in two weekly measurements in a row, the architect looks at the limit again with those figures. Nothing raises the limit before then.
 
@@ -221,9 +223,9 @@ Each is admitted under the work that gives reads of the harness's present state 
 7. The measurement of server mode, first: on a copy of the live store, using the `dolt` 2.7.6 the operator installed on this machine on November 21, 2026, conditions 1, 2 and 3 are each checked as written above, and the figures and the outcome, adopted or not with the condition that failed, are recorded in the slow listings diagnosis, with the `dolt` and bd versions used. It changes nothing on the live factory.
 8. Only if piece 7 adopts server mode: the harness's setup installs `dolt` 2.7.6, pinned and checked by checksum, and `yoyo doctor` reports it missing or at another version.
 9. Only if piece 7 adopts server mode, after piece 8: the supervisor runs the server with the product's other parts; the tracker reader and writer connects through it, passing the server settings in bd's environment, and opens the store directly only while the server is known to be stopped; no local setting is written, and the supervisor takes out of `.beads/.env` the lines it wrote there before; before each start or restart the supervisor checks for processes outside the harness holding the store's files and does not start the server while one does; the live rebuild stops and starts the server within its bound; doctor names outside processes holding the store's files; status and the dashboard say how the tracker is reached.
-10. Now, independent of pieces 7 to 9: the shared listings of open and ready items in the tracker reader and writer, cleared by any write it makes and never more than 30 seconds old, used by every caller of those listings, with claims and writes reading their item afresh. It widens piece 3.
+10. Now, independent of pieces 7 to 9: the shared listings of open and ready items, and a shared read of several items in one call, in the tracker reader and writer. Every harness process on the machine that reaches the store shares them, a write by any of those processes clears them, and none is used once it is more than 30 seconds old. Every caller of the two listings uses the shared ones, with claims and writes reading their item afresh. It widens piece 3.
 
-A reviewer can check each piece against this design alone: the comparison covers items, notes, dependencies, labels and comments; nothing lists work items to decide a rebuild is due; no rebuild runs when the rehearsal exceeds 60 seconds; the live store is never left missing; no step holds new starts or waits for runs in flight; server mode is never adopted without the figures for all four conditions recorded; the version setup installs and doctor checks is 2.7.6; no developer run is given the server's address or password; nothing the harness writes puts server settings in `.beads/.env` or any other file; the server is never started while a process outside the harness holds the store's files; the store is never opened directly while the server might hold it; and no write is decided from a shared listing.
+A reviewer can check each piece against this design alone: the comparison covers items, notes, dependencies, labels and comments; nothing lists work items to decide a rebuild is due; no rebuild runs when the rehearsal exceeds 60 seconds; the live store is never left missing; no step holds new starts or waits for runs in flight; server mode is never adopted without the figures for all four conditions recorded; the version setup installs and doctor checks is 2.7.6; no developer run is given the server's address or password; nothing the harness writes puts server settings in `.beads/.env` or any other file; the server is never started while a process outside the harness holds the store's files; the store is never opened directly while the server might hold it; an answer read before a write by any harness process is never handed out after it; and no write is decided from a shared answer.
 
 ## Assumptions
 
