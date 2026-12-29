@@ -1698,6 +1698,9 @@ func (a Attention) ownershipRecord() ownership.Record {
 			record.Role, record.FundamentalIntent = a.DocumentApproval.Owner, a.DocumentApproval.ProductIntent
 			record.DocumentKind = a.DocumentApproval.DocumentKind
 			record.HarnessConfirms = a.DocumentApproval.HarnessConfirms
+			if asked := a.DocumentApproval.Question; asked != nil {
+				record.Question = asked.Because
+			}
 			record.Command = a.DocumentApproval.approveCommand()
 			if a.DocumentApproval.Placement != nil {
 				record.Hand, record.Command = ownership.HandDocumentPlacement, a.DocumentApproval.placementCommand()

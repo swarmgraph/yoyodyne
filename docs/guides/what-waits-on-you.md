@@ -180,7 +180,10 @@ and it leaves the line once its conversation finds it there. Every
 other entry waits for your approval. One of those stating
 the product's intent — the brief, the goals and non-goals, the operating
 rules — is under **Waiting on the operator**, for a change of fundamental
-intent. Any other document waits on you only because the project's approval
+intent. So is one of any kind that [asks you a
+question](documents/writing-a-document.md#what-a-change-to-an-agreed-passage-affects):
+the entry gives the question and why it is yours, approving is go ahead, and
+declining is no. Any other document waits on you only because the project's approval
 setting for its kind asks for a person, which is no reason on the operator's
 closed list, so it stays its owning role's and is listed under **A role's
 decision that needs your hand** — the architect's, for a design — saying

@@ -979,6 +979,41 @@ func TestALongAmendmentRefusalIsFoldedToWhatTheStateWillTake(t *testing.T) {
 	}
 }
 
+// A proposed change's account is held to what the harness finds depends on the
+// passages it names and the open work that cites the document.
+func TestAProposalsAccountAnswersForWhatItsChangeAffects(t *testing.T) {
+	t.Parallel()
+
+	repository := pipelineRepository(t)
+	writeGoalsArtifact(t, repository)
+	writeArtifact(t, repository, filepath.Join("docs", "designs", "recovery.md"), "---\nid: recovery\nkind: design\ntitle: Recovery\nstatus: active\nrevisions:\n    - action: created\n      by: architect\n      at: 2026-08-17T12:00:00Z\n      reason: r\n---\n\n# Recovery\n\n## Decision\n\nIt serves [the goal](../product/v1-goals.md#goals).\n")
+	pipeline, _ := newPipeline(t, repository, openWorkTracker{&orchestratortest.Tracker{}, []beads.WorkItem{{ID: "yoyodyne-one", Title: "Resume a run", Status: "open", Description: "see v1-goals"}}}, nil, []string{"true"})
+	run := &activeRun{pipeline: pipeline}
+	entry := amendment.Entry{Artifact: "v1-goals", Change: "x", Why: "y", Impact: &artifact.Impact{Passages: []artifact.PassageImpact{{Passage: "goals/1"}}}}
+	err := run.accountsForChange(entry)
+	for _, want := range []string{`{"document":"recovery","passage":"decision/1"}`, `{"item":"yoyodyne-one"}`} {
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Fatalf("accountsForChange() = %v, want %s named", err, want)
+		}
+	}
+	entry.Impact.Passages[0].Answers = []artifact.ImpactAnswer{{Document: "recovery", Passage: "decision/1", Why: "It holds."}, {Item: "yoyodyne-one", Why: "It holds."}}
+	if err := run.accountsForChange(entry); err != nil {
+		t.Fatal(err)
+	}
+	entry.Impact.Passages[0].Passage = "goals/7"
+	if err := run.accountsForChange(entry); err == nil || !strings.Contains(err.Error(), "v1-goals has no agreed passage of that name") {
+		t.Fatalf("accountsForChange() = %v", err)
+	}
+}
+
+// openWorkTracker is a tracker that can list its open work.
+type openWorkTracker struct {
+	*orchestratortest.Tracker
+	open []beads.WorkItem
+}
+
+func (l openWorkTracker) List(context.Context, string) ([]beads.WorkItem, error) { return l.open, nil }
+
 // amendmentBlock renders what an agent writes when it proposes a change, the way
 // the contract asks for it: after everything else it says.
 func amendmentBlock(proposals ...string) string {

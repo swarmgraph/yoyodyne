@@ -337,8 +337,8 @@ func TestTheFixturesAreTheReadModelsShape(t *testing.T) {
 			var overlaps map[string]readmodel.WaitingOverlaps
 			strict(t, name, body, &overlaps)
 			for document, waiting := range overlaps {
-				if waiting.Waiting == 0 || len(waiting.Work) == 0 {
-					t.Fatalf("fixture %s names %s, which has nothing waiting that overlaps work", name, document)
+				if waiting.Waiting == 0 || len(waiting.Work)+len(waiting.Changes) == 0 {
+					t.Fatalf("fixture %s names %s, which has nothing waiting that overlaps work or says what it affects", name, document)
 				}
 			}
 		case strings.HasPrefix(name, "epics-"):

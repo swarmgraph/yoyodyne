@@ -1,6 +1,7 @@
 package amendment
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -110,17 +111,36 @@ func TestAProposalCannotCarryAReplacementDocument(t *testing.T) {
 	}
 }
 
-// The account of what a change affects is kept on a recorded proposal and is no
-// part of what an agent's block may say.
-func TestAProposalBlockCannotCarryAnImpact(t *testing.T) {
+// A proposed change carries the account a revision does, held to the same words,
+// and to what the harness finds the change affects before it is recorded.
+func TestAProposalCarriesAnAccountHeldToTheSameChecks(t *testing.T) {
 	t.Parallel()
 
-	const block = `{"proposals":[{"artifact":"v1-design","change":"x","why":"y"%s}]}`
-	if _, err := Decode(fmt.Sprintf(block, "")); err != nil {
-		t.Fatalf("the block without the field was refused: %v", err)
+	const block = `{"proposals":[{"artifact":"v1-design","change":"x","why":"y","impact":{"passages":[{"passage":"p1.1","answers":[{"item":"x","reason":"goals-admit"}]}],"question":%s}}]}`
+	const asks = `{"asks":"May it?","reason":"goals-admit","unblocks":"the work"}`
+	for question, says := range map[string]string{"null": "has no question", "[" + asks + "]": "asks more than one question", `{"asks":"May it?","reason":"goals-admit"}`: "question.unblocks is required"} {
+		if _, err := Decode(fmt.Sprintf(block, question)); err == nil || !strings.Contains(err.Error(), says) {
+			t.Errorf("%s: %v, want %q", question, err, says)
+		}
 	}
-	if _, err := Decode(fmt.Sprintf(block, `,"impact":{"follows":["z"]}`)); err == nil || !strings.Contains(err.Error(), "impact") {
-		t.Fatalf("a proposal naming impact was not refused by name: %v", err)
+	entries, err := Decode(fmt.Sprintf(block, asks))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var refusal error
+	collect := func() ([]Proposal, error) {
+		return Collect(entries, developerAttribution(), testArtifacts(), func(entry Entry) error { return refusal }, time.Now())
+	}
+	collected, err := collect()
+	if err != nil || len(collected) != 1 || collected[0].Impact.Asked() == nil || !strings.Contains(collected[0].Render(), "asks the operator, because it would change what a goal admits or refuses: May it?") {
+		t.Fatalf("Collect() = %#v, %v", collected, err)
+	}
+	if collected[0].ReservedForOperator() {
+		t.Fatal("the proposal was made the operator's; the revision that carries it asks the question")
+	}
+	refusal = errors.New("impact does not answer for rule 2")
+	if collected, err = collect(); len(collected) != 0 || err == nil || !strings.Contains(err.Error(), "v1-design: impact does not answer for rule 2") {
+		t.Fatalf("Collect() = %#v, %v", collected, err)
 	}
 }
 
@@ -145,6 +165,7 @@ func TestCollectResolvesTheDocumentToTheRoleThatOwnsIt(t *testing.T) {
 		[]Entry{{Artifact: "v1-design", Change: "say which ordering holds", Why: "the item cannot satisfy both"}},
 		developerAttribution(),
 		testArtifacts(),
+		nil,
 		raised,
 	)
 	if err != nil {
@@ -183,7 +204,7 @@ func TestCollectRecordsTheRevisionTheChangeWasWrittenAgainst(t *testing.T) {
 			{Artifact: "v1-design", Change: "say which ordering holds", Why: "the item cannot satisfy both"},
 			{Artifact: "v1-goals", Change: "say what an empty queue means", Why: "the goal does not say", Intent: artifact.IntentConsistent},
 		},
-		developerAttribution(), revised, time.Date(2026, 12, 21, 9, 0, 0, 0, time.UTC),
+		developerAttribution(), revised, nil, time.Date(2026, 12, 21, 9, 0, 0, 0, time.UTC),
 	)
 	if err != nil || len(collected) != 2 {
 		t.Fatalf("Collect() = %#v, %v", collected, err)
@@ -239,6 +260,7 @@ func TestAProposalToADocumentNobodyRecordsReachesNobody(t *testing.T) {
 		[]Entry{{Artifact: "invented-design", Change: "x", Why: "y"}},
 		developerAttribution(),
 		testArtifacts(),
+		nil,
 		time.Now(),
 	)
 	if err == nil {
@@ -265,6 +287,7 @@ func TestTheOwnerOfADocumentAmendsItRatherThanProposing(t *testing.T) {
 			ProductID: "yoyodyne", RepositoryID: "yoyodyne",
 		},
 		testArtifacts(),
+		nil,
 		time.Now(),
 	)
 	if err == nil || len(collected) != 0 {
@@ -288,6 +311,7 @@ func TestOneUnusableProposalDoesNotLoseTheOneBesideIt(t *testing.T) {
 		},
 		developerAttribution(),
 		testArtifacts(),
+		nil,
 		time.Now(),
 	)
 	if err == nil {

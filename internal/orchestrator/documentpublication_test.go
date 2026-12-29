@@ -1843,7 +1843,7 @@ func TestASettleFromConversationLandsThroughIndependentReviewUnderAHumanSetting(
 	original := provider.Respond
 	replies := []string{
 		linkingDesign("recovery-design", "# Recovery\n\nSee [the base design](base-design.md).\n\n## Decision\n\nA stopped run is retried once.", "drafted", "create", `"kind":"design","directory":"docs/designs",`),
-		fmt.Sprintf("Revised.\n%s\n{\"documents\":[{\"action\":\"revise\",\"id\":\"recovery-design\",\"section\":\"Decision\",\"body\":\"A stopped run is retried twice.\",\"reason\":\"once is too few\",\"outcomes\":[{\"passage\":\"p0.1\",\"outcome\":\"open\",\"names\":\"development-manager\"}]}]}\n```", artifact.WriteFence),
+		fmt.Sprintf("Revised.\n%s\n{\"documents\":[{\"action\":\"revise\",\"id\":\"recovery-design\",\"section\":\"Decision\",\"body\":\"A stopped run is retried twice.\",\"reason\":\"once is too few\",\"outcomes\":[{\"passage\":\"p0.1\",\"outcome\":\"open\",\"names\":\"development-manager\"}],\"impact\":{\"passages\":[{\"passage\":\"p0.1\"}]}}]}\n```", artifact.WriteFence),
 		fmt.Sprintf("Settled.\n%s\n{\"documents\":[{\"action\":\"settle\",\"id\":\"recovery-design\",\"settle\":[{\"revision\":1,\"passage\":\"p0.1\",\"outcome\":\"declined\",\"names\":\"twice costs too much\"}],\"reason\":\"the owner said so\"}]}\n```", artifact.WriteFence),
 	}
 	provider.Respond = func(request backend.RunRequest) (backend.RunResult, error) {

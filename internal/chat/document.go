@@ -348,6 +348,12 @@ func (s *Session) refuseWrites(ctx context.Context, writes []artifact.Write) err
 	if err := refuseMaskedValues(writes); err != nil {
 		return err
 	}
+	// A settle joined to a waiting revision leaves that revision's account as
+	// it was checked when it was written.
+	settles := map[int]bool{}
+	for index, write := range writes {
+		settles[index] = write.Action == artifact.WriteSettle
+	}
 	if err := s.joinSettles(writes); err != nil {
 		return err
 	}
@@ -382,7 +388,20 @@ func (s *Session) refuseWrites(ctx context.Context, writes []artifact.Write) err
 			return err
 		}
 	}
-	return s.refuseWorkItemReferences(ctx, writes)
+	if err := s.refuseWorkItemReferences(ctx, writes); err != nil {
+		return err
+	}
+	// Last, so what an account answers for is of passages already matched and
+	// outcomes already checked.
+	for index := range writes {
+		if settles[index] {
+			continue
+		}
+		if err := s.accountForImpact(ctx, &writes[index]); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // refuseUnnamedMarks refuses a revision of the product's intent marked
@@ -431,6 +450,11 @@ func refuseMaskedValues(writes []artifact.Write) error {
 				found = append(found, fmt.Sprintf("what settle names for %s", edit.Passage))
 			}
 		}
+		write.Impact.EachText(func(_, place string, text *string) {
+			if strings.Contains(*text, execution.RedactedMarker) {
+				found = append(found, "impact "+place)
+			}
+		})
 		for number, line := range strings.Split(write.Body, "\n") {
 			if strings.Contains(line, execution.RedactedMarker) {
 				found = append(found, fmt.Sprintf("body line %d: %s", number+1, strings.TrimSpace(line)))
@@ -1031,6 +1055,15 @@ func (s *Session) DeclineWrite(writeID, reason string) error {
 		record.pending.ID, strings.TrimSpace(record.pending.Write.ID), trimmed)
 	s.noteHandStep(intervention.KindDecline, nil, "", strings.TrimSpace(record.pending.Write.ID),
 		fmt.Sprintf("declined document %s", record.pending.ID))
+	// A decline of a question is its answer, so it is carried whole beside what
+	// the role has not been told, rather than in a notice cut to one line.
+	if asked := record.pending.Write.Impact.Asked(); asked != nil {
+		told := fmt.Sprintf("# The operator's answer to document %s\n\nYour revision of %s asked the operator a question, and the operator declined it, so nothing of it was recorded and it is yours again.\n\nQuestion:\n%s\nThe operator's reason:\n%s\n",
+			record.pending.ID, strings.TrimSpace(record.pending.Write.ID), verbatim(asked.Asks), verbatim(trimmed))
+		if err := s.carryResults(told); err != nil {
+			return fmt.Errorf("carry the answer to document %s to the %s: %w", record.pending.ID, RoleTitle(s.state.Role), err)
+		}
+	}
 	return nil
 }
 
@@ -1326,6 +1359,9 @@ func (p PendingWrite) body() []string {
 	}
 	for _, edit := range p.Write.Settle {
 		lines = append(lines, fmt.Sprintf("open edit of %s in revision %d: %s", edit.Passage, edit.Revision, outcomeSaid(edit.Outcome, edit.Names)))
+	}
+	if asked := p.Write.Impact.Asked(); asked != nil {
+		lines = append(lines, "asks you: "+asked.Asks, "yours because: "+asked.Reason.Says(), "answering unblocks: "+asked.Unblocks)
 	}
 	lines = append(lines, "because: "+strings.TrimSpace(p.Write.Reason), "", strings.TrimSpace(p.Write.Body))
 	return lines
