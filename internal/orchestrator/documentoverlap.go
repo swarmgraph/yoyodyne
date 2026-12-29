@@ -24,6 +24,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/designagreement"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/oneline"
+	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 	"github.com/mason-bryant/yoyodyne/internal/report"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
@@ -145,6 +146,20 @@ func AllDocumentOverlaps(writes []runstate.PendingWrite, items []beads.WorkItem)
 		return strings.Compare(a.Item.ID, b.Item.ID)
 	})
 	return found
+}
+
+// OverlappedByWrite is the open work one document write overlaps, as the check
+// of what a change affects reads it, over the tracker given.
+func OverlappedByWrite(ctx context.Context, tracker RecurringOpenWork, writes ...runstate.PendingWrite) ([]readmodel.OverlappedWork, error) {
+	items, err := tracker.List(ctx, "")
+	if err != nil {
+		return nil, err
+	}
+	var found []readmodel.OverlappedWork
+	for _, overlap := range AllDocumentOverlaps(writes, items) {
+		found = append(found, readmodel.OverlappedWork{ID: overlap.Item.ID, Title: overlap.Item.Title, Why: overlap.Why})
+	}
+	return found, nil
 }
 
 // maxListedOverlaps and maxOverlapItemBytes bound the listing a pass is handed.

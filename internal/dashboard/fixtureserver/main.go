@@ -38,6 +38,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/dashboard"
 	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
@@ -296,6 +297,21 @@ func (r fixtureReader) WaitingOverlaps(ctx context.Context, document string) (re
 		return readmodel.WaitingOverlaps{}, err
 	}
 	return answers[document], ctx.Err()
+}
+
+// WorkItemTitles answers from the title each item-<id>.json holds.
+func (r fixtureReader) WorkItemTitles(ctx context.Context) (*readmodel.WorkItemTitles, error) {
+	held, err := filepath.Glob(filepath.Join(r.dir, "item-*.json"))
+	if err != nil {
+		return nil, err
+	}
+	items := make([]beads.WorkItem, len(held))
+	for i, path := range held {
+		if err := load(r.dir, strings.TrimSuffix(filepath.Base(path), ".json"), &items[i]); err != nil {
+			return nil, err
+		}
+	}
+	return readmodel.NewWorkItemTitles(items), ctx.Err()
 }
 
 // Delivery answers no scenario's delivery page yet: that page is drawn by its

@@ -231,6 +231,10 @@ type Reader interface {
 	// account of what a change to a passage would affect. An error costs the
 	// answer that work, which it then says.
 	WaitingOverlaps(ctx context.Context, document string) (readmodel.WaitingOverlaps, error)
+	// WorkItemTitles lists every work item's title, closed work included, for
+	// the work an account of what a change affects names. It is asked for only
+	// where one names work whose title is not already read.
+	WorkItemTitles(ctx context.Context) (*readmodel.WorkItemTitles, error)
 }
 
 // Server is one dashboard process: the token it generated or was handed, the
@@ -951,7 +955,7 @@ func (s *Server) servePassageImpact(writer http.ResponseWriter, request *http.Re
 		return
 	}
 	reading, _ := latest.(readmodel.DesignDocuments)
-	impact, err := readmodel.ReadPassageImpact(request.Context(), reading, id, address, s.reader.DocumentText, s.reader.WaitingOverlaps)
+	impact, err := readmodel.ReadPassageImpact(request.Context(), reading, id, address, s.reader.DocumentText, s.reader.WaitingOverlaps, s.reader.WorkItemTitles)
 	if errors.Is(err, readmodel.ErrNoSuchLinkNode) {
 		refuse(writer, request, http.StatusNotFound, "the dashboard's latest reading of the documents holds no such passage; the document may have changed since this page read it")
 		return
@@ -1068,7 +1072,7 @@ func (s *Server) serveDocumentOutcomes(writer http.ResponseWriter, request *http
 		return
 	}
 	reading, _ := latest.(readmodel.DesignDocuments)
-	outcomes, err := readmodel.ReadPassageOutcomes(request.Context(), reading, id, passage, s.reader.DocumentLandings, s.reader.DocumentText)
+	outcomes, err := readmodel.ReadPassageOutcomes(request.Context(), reading, id, passage, s.reader.DocumentLandings, s.reader.DocumentText, s.reader.WorkItemTitles)
 	switch {
 	case errors.Is(err, readmodel.ErrNoSuchDocument):
 		refuse(writer, request, http.StatusNotFound, "nothing is served at that path")

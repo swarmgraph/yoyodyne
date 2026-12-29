@@ -279,6 +279,8 @@ type Draft struct {
 	// Outcomes is what the role says of the new document's agreed passages;
 	// a creation needs none (outcomes.go).
 	Outcomes []PassageOutcome
+	// Impact is the role's account of what it affects, where it gives one.
+	Impact *Impact
 	// MadeAt is when the role wrote it, where that is known (Write.MadeAt).
 	MadeAt time.Time
 }
@@ -327,6 +329,8 @@ type Amendment struct {
 	// revision records beside it (outcomes.go).
 	Outcomes []PassageOutcome
 	Settle   []SettledEdit
+	// Impact is the role's account of what the revision affects (impact.go).
+	Impact *Impact
 	// MadeAt is when the role wrote it, where that is known (Write.MadeAt).
 	MadeAt time.Time
 }
@@ -398,7 +402,7 @@ func (s Store) prepareCreate(role domain.AgentRole, draft Draft, now time.Time) 
 	if created.Passages, err = MatchPassages(created.ID, created.Kind, nil, "", PlacePartOf("\n"+body+"\n", ParentChain(set, created)), draft.Passages, created.RevisionNumber()); err != nil {
 		return Artifact{}, "", err
 	}
-	if err := created.recordEdits(Artifact{}, "", body, draft.Outcomes, draft.MadeAt); err != nil {
+	if err := created.recordEdits(Artifact{}, "", body, draft.Outcomes, draft.Impact, draft.MadeAt); err != nil {
 		return Artifact{}, "", fmt.Errorf("artifact %q: %w", created.ID, err)
 	}
 	if err := created.Validate(); err != nil {
@@ -506,7 +510,7 @@ func (s Store) prepareAmend(role domain.AgentRole, id string, amendment Amendmen
 	// A revision that only places the document is recorded as the placement it
 	// is, whatever the write called it (placement.go).
 	action := ActionAmended
-	if len(amendment.Outcomes) == 0 && isPlacement(existing, before, amended, body) {
+	if len(amendment.Outcomes) == 0 && amendment.Impact == nil && isPlacement(existing, before, amended, body) {
 		action = ActionPlaced
 	}
 	amended.Revisions = append(append([]Revision(nil), existing.Revisions...), Revision{
@@ -545,7 +549,7 @@ func (s Store) prepareAmend(role domain.AgentRole, id string, amendment Amendmen
 		if err := checkBody(amended.Kind, body); err != nil {
 			return Artifact{}, "", fmt.Errorf("amending artifact %q: %w", id, err)
 		}
-		if err := amended.recordEdits(existing, before, body, amendment.Outcomes, amendment.MadeAt); err != nil {
+		if err := amended.recordEdits(existing, before, body, amendment.Outcomes, amendment.Impact, amendment.MadeAt); err != nil {
 			return Artifact{}, "", fmt.Errorf("artifact %q: %w", id, err)
 		}
 	}
@@ -622,9 +626,17 @@ func (s Store) loadOne(id string) (recorded Artifact, body string, err error) {
 		}
 		return Artifact{}, "", fmt.Errorf("no artifact %q is recorded in %s", id, strings.Join(set.Homes, ", "))
 	}
+	if body, err = s.Text(found); err != nil {
+		return Artifact{}, "", err
+	}
+	return found, body, nil
+}
+
+// Text is a recorded document's text, everything below its frontmatter.
+func (s Store) Text(found Artifact) (string, error) {
 	root, err := resolveRoot(s.RepositoryRoot)
 	if err != nil {
-		return Artifact{}, "", err
+		return "", err
 	}
 	// Resolved rather than joined, for the reason Load's walk is: the document
 	// this reads is the one the mutation below will write back over, and a
@@ -632,17 +644,17 @@ func (s Store) loadOne(id string) (recorded Artifact, body string, err error) {
 	// backwards.
 	location, err := root.Resolve(found.Path)
 	if err != nil {
-		return Artifact{}, "", err
+		return "", err
 	}
 	content, err := os.ReadFile(location)
 	if err != nil {
-		return Artifact{}, "", fmt.Errorf("read artifact %q: %w", found.Path, err)
+		return "", fmt.Errorf("read artifact %q: %w", found.Path, err)
 	}
-	_, body, err = splitDocument(string(content))
+	_, body, err := splitDocument(string(content))
 	if err != nil {
-		return Artifact{}, "", fmt.Errorf("read artifact %q: %w", found.Path, err)
+		return "", fmt.Errorf("read artifact %q: %w", found.Path, err)
 	}
-	return found, body, nil
+	return body, nil
 }
 
 // path returns where an artifact lands, absolute and repository-relative. The id

@@ -363,3 +363,28 @@ func TestADocumentTheHarnessConfirmsIsNeverTheOperatorsDecision(t *testing.T) {
 		t.Errorf("encoded entry %s does not say the harness confirms it", encoded)
 	}
 }
+
+// A design whose account asks a question is the operator's to answer, whatever
+// its kind's setting is, and it is listed as a decision saying the question, why
+// it is the operator's and what answering unblocks, in words.
+func TestADesignThatAsksAQuestionIsTheOperatorsDecision(t *testing.T) {
+	t.Parallel()
+
+	design := waitingDesign("document-7.1", 20*time.Minute)
+	design.Impact = &artifact.Impact{Question: &artifact.ImpactQuestion{Asks: "May a loan be ten days?", Reason: artifact.ImpactDependentWeakened, Unblocks: "the reminders"}}
+	sources := quietSources()
+	sources.Conversations = documentConversations(map[domain.AgentRole][]runstate.PendingWrite{domain.RoleArchitect: {design, waitingDesign("document-7.2", time.Minute)}})
+	decisions, problem := ReadOperatorDecisions(sources)
+	if problem != "" || len(decisions) != 1 || decisions[0].ID != "document-7.1" {
+		t.Fatalf("decisions = %#v, %q; want the design with the question alone", decisions, problem)
+	}
+	for _, want := range []string{"May a loan be ten days?", "because it weakens or removes an agreed passage", "go ahead: the reminders"} {
+		if !strings.Contains(decisions[0].Account.WhyYours, want) {
+			t.Errorf("why yours = %q, want %q", decisions[0].Account.WhyYours, want)
+		}
+	}
+	entries := documentEntries(ReadStanding(context.Background(), sources))
+	if why := entries[0].Whose(); entries[0].Mover != ownership.MoverOperator || !strings.Contains(why, "a question only the operator answers") {
+		t.Errorf("owner = %+v, %q", entries[0].Ownership, why)
+	}
+}
