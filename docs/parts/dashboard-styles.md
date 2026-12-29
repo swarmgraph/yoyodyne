@@ -4,6 +4,12 @@ kind: part
 title: 'Dashboard styles: the rules, colours, sizes, state words and parts every page is built from'
 supports:
     - dashboard-design
+covers:
+    - internal/dashboard/assets
+    - internal/machinedash/assets/*.css
+    - internal/machinedash/assets/*.js
+    - internal/machinedash/assets/*.html
+checked_at: 7c462a125ec0b2c84b6fc568e6fdeb0afad8a0a9
 built: partly built
 parent: dashboard
 passages:
@@ -80,22 +86,18 @@ passages:
       words: What a change is held to. A new
       changed: 0
 status: active
-revision: 3
+revision: 4
 changed:
     action: amended
     by: architect
-    at: 2026-12-28T20:34:33.39709Z
-    reason: 'Rule 3 allowed no exception to showing ten rows, while the dashboard design and the design for every work item and its state both say that the view of every work item shows 100 rows at a time. The developer who builds that view (yoyodyne-8a8zs.1) is told to follow this document, so the two instructions contradicted each other. Rule 3 now names the one exception. Rejected: dropping the limit of ten for every list, because it is what keeps the other pages short. No other rule changes.'
-    outcomes:
-        - passage: p0.3
-          outcome: existing-work
-          names: yoyodyne-8a8zs.1
+    at: 2026-12-29T06:00:59.920687Z
+    reason: 'yoyodyne-7ij4v: the header now names the page files this document is for, so a run or a review of one is handed it without the work item naming it. It waited until every running service was on a build that also hands over each part above the closest one (yoyodyne-p0bo6); since 21:43 PST on December 28, 2026 all of them run build 110c486da, which contains it. The files of the page across factories are named by kind rather than by folder, because the dashboard part names that folder and two parts may not name the same one. No rule changes.'
 approved:
     policy: approvals.designs
-    revision: 3
+    revision: 4
     by: harness
-    at: 2026-12-28T20:34:33.39709Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7567, for document-7567.1 under the automatic approval policy
+    at: 2026-12-29T06:00:59.920687Z
+    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 23, for document-23.1 under the automatic approval policy
 ---
 # Dashboard styles
 
@@ -107,7 +109,7 @@ Every page the dashboard serves is built from the parts, colours and sizes liste
 
 The operator asked for this document on December 28, 2026, and its tables are the ones he was shown that day, checked against the page files at main 63920daee2d2. The reasons behind the rules are in [the dashboard design](../designs/dashboard-design.md#rules-for-the-page) and [the document page's design](../designs/document-tree-as-the-specification.md#7-the-document-page).
 
-It is for the page files in `internal/dashboard/assets` and `internal/machinedash/assets`. Its header names neither yet, so the work items that build these rules name this document. Once it does, a run or a review of a page file is handed this document and [the dashboard part](dashboard.md) above it, with its rules on access.
+It covers the page files in `internal/dashboard/assets` and `internal/machinedash/assets`. A run or a review of a page file is handed this document and [the dashboard part](dashboard.md) above it, with its rules on access.
 
 ### Colours
 
