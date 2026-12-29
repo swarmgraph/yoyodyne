@@ -166,7 +166,8 @@ const (
 	// actionServes records which agreed passages of the product's documents an
 	// item already in the backlog serves, each at its document's current
 	// revision, as "passages" on a creation records them at admission. It adds
-	// those lines to the notes and changes nothing else. See passageserving.go.
+	// those lines to the notes, and one for each passage "ended" names as no
+	// longer served, and changes nothing else. See passageserving.go.
 	actionServes = "serves"
 	actionUpdate = "update"
 	// actionLabel adds one label to an item or takes one off. It is its own
@@ -338,7 +339,7 @@ var trackerActionArguments = map[string][]string{
 	actionSurvey:         {"offset", "text"},
 	actionCreate:         {"title", "description", "goal", "parent", "priority", "class", "kind", "executor", "parked", "directive", "report", "labels", "distinct_from", "relevant_goals", "corrects", "epic_check", "epic_comment", "epic_finding", "epic_build_piece", "passages"},
 	actionAttribute:      {"goal"},
-	actionServes:         {"passages"},
+	actionServes:         {"passages", "ended"},
 	actionUpdate:         {"title", "description", "note", "executor", "relevant_goals", "kind", "corrects"},
 	actionLabel:          {"add", "remove"},
 	actionReparent:       {"parent"},
@@ -580,6 +581,9 @@ type TrackerAction struct {
 	// Passages are the agreed passages the work serves, and are taken by a
 	// creation, where they are optional, and by "serves" (passageserving.go).
 	Passages []ServedPassage `json:"passages,omitempty"`
+	// Ended are the passages the item no longer serves, and are taken by "serves"
+	// alone.
+	Ended []ServedPassage `json:"ended,omitempty"`
 	// Parent is a pointer so that detaching an item is expressible: an empty
 	// parent removes the one the tracker records, and an absent one leaves it
 	// alone.
@@ -1891,6 +1895,9 @@ func (a TrackerAction) arguments() []string {
 	if len(a.Passages) > 0 {
 		carried = append(carried, "passages")
 	}
+	if len(a.Ended) > 0 {
+		carried = append(carried, "ended")
+	}
 	if a.Parent != nil {
 		carried = append(carried, "parent")
 	}
@@ -2749,7 +2756,7 @@ func (s *Session) carryOutTrackerAction(ctx context.Context, outcome *TrackerOut
 			// that wording leaves the attribution alone — which is the whole of what
 			// identity is for, and it has to be true of the moment the item is made
 			// or it is true of nothing.
-			Notes:  s.trackerProvenance(creation.note, action.Reason) + "\n\n" + s.options.Goals.NoteFor(action.Goal) + passagesNote(serving) + s.classNote(action.Class) + directiveNote(prompting) + reportNote(cited) + distinctionNote(distinct, action.DistinctFrom) + s.correctionNote(corrected) + lane + s.parkedNote(action.Parked),
+			Notes:  s.trackerProvenance(creation.note, action.Reason) + "\n\n" + s.options.Goals.NoteFor(action.Goal) + passagesNote(serving, nil) + s.classNote(action.Class) + directiveNote(prompting) + reportNote(cited) + distinctionNote(distinct, action.DistinctFrom) + s.correctionNote(corrected) + lane + s.parkedNote(action.Parked),
 			Parent: action.parent(),
 			// The executor is set as the item is admitted rather than after it,
 			// because the harness may choose an item the moment it is in the queue: a

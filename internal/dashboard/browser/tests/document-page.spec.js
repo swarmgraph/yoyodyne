@@ -3384,7 +3384,6 @@ for (const size of sizes) {
       await openDocument(page, "sample-goals");
       await pick(page.locator("li.passage", { hasText: "When two neighbours ask" }));
       await choose(page, "Its delivery");
-      await expect(page.locator("#delivery-open .view-entry", { hasText: "Offer a tool first" })).toContainText("Recorded by both: the work item, at revision 2, and the document, for its revision 2.");
       const epic = page.locator("#delivery-epics > .view-entries > .view-entry");
       await expect(epic).toContainText("Neighbours borrow and return tools (yoyodyne-lend)");
       await expect(epic.getByRole("button", { name: /^Open it at revision/ })).toHaveText(["Open it at revision 2", "Open it at revision 2", "Open it at revision 3"]);
@@ -3409,6 +3408,22 @@ for (const size of sizes) {
       await expect(page.locator("#side")).toBeHidden();
       await expect(page.locator("li.passage", { hasText: "A neighbour can borrow a tool" })).toBeFocused();
       await expect(page.locator("#passage-note")).toContainText("which the epic “Neighbours borrow and return tools” serves.");
+    });
+
+    test("a link only the document still records says the work item has ended it, and carries no mark", async ({ page }) => {
+      await openDocument(page, "sample-goals");
+      await pick(page.locator("li.passage", { hasText: "When two neighbours ask" }));
+      await choose(page, "Its delivery");
+      const open = page.locator("#delivery-open .view-entry");
+      await expect(open).toHaveCount(2);
+      const ended = open.filter({ hasText: "Offer a tool first" });
+      await expect(ended).toContainText("Recorded by the document only, for its revision 2. The work item has since recorded that it no longer serves this passage.");
+      await expect(ended).toContainText("State: Not finished");
+      await expect(ended).not.toContainText("Needs attention");
+      const served = open.filter({ hasText: "Show who asked for a tool first" });
+      await expect(served).toContainText("Recorded by the work item, at revision 2.");
+      await expect(served).not.toContainText("no longer serves");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), "nothing runs off the side").toBeLessThanOrEqual(0);
     });
 
     test("a delivery says what it left out, what it could not read, and that nothing is linked", async ({ page }) => {
@@ -3484,7 +3499,7 @@ for (const size of sizes) {
       await expect(flagged.filter({ visible: true })).toHaveCount(2);
       const older = flagged.filter({ hasText: "Remind a neighbour" });
       await expect(older).toContainText("last recorded against revision 2, and revision 3 has changed the passage's words since. The development manager moves it next");
-      await expect(flagged.filter({ hasText: "Collect tools kept too long" })).toContainText("The Lead Product Manager decides next whether the work is still wanted");
+      await expect(flagged.filter({ hasText: "Collect tools kept too long" })).toContainText("The Lead Product Manager moves it next, by recording that the work no longer serves the passage, or by closing the item.");
       await expect(flagged.filter({ hasText: "Collect tools kept too long" }).getByRole("button", { name: /^Open the passage/ })).toHaveCount(0);
       await older.getByRole("button", { name: /^Open the passage/ }).click();
       await expect(page.locator("#side")).toBeHidden();

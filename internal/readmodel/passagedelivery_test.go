@@ -295,7 +295,7 @@ func TestWorkNamingARemovedPassageIsFlaggedWithTheRevisionThatRemovedIt(t *testi
 			t.Fatalf("flagged = %+v", flagged)
 		}
 		if flag := flagged[0].Flag; !strings.Contains(flag.Says, "recorded against revision 2, and revision 3 removed the passage") || !strings.Contains(flag.Passage, "A fee is paid each year.") ||
-			flag.Open != "" || flag.Next != "Lead Product Manager" || !strings.Contains(flag.Says, "The Lead Product Manager decides next") {
+			flag.Open != "" || flag.Next != "Lead Product Manager" || !strings.Contains(flag.Says, "The Lead Product Manager moves it next, by recording that the work no longer serves the passage") {
 			t.Fatalf("flag = %+v", flag)
 		}
 		if flag := flagged[1].Flag; !strings.Contains(flag.Says, "Which revision removed it was not found in its latest 100 changes.") {
@@ -432,5 +432,47 @@ func TestAGoalIsMatchedByItsIdentifierAndOtherwiseByItsWords(t *testing.T) {
 	}
 	if isGoal(plain, "other", "A tool is lent.") {
 		t.Error("a goal of another document matched")
+	}
+}
+
+// Recording that the work no longer serves the passage ends either flag while
+// the item stays open, and naming the passage again links it again.
+func TestAnEndedLinkEndsItsFlagWhileTheItemStaysOpen(t *testing.T) {
+	t.Parallel()
+
+	for name, test := range map[string]struct{ passage, state string }{
+		"an older revision": {"p1.1", "Based on an older revision"},
+		"a removed passage": {"p7.7", "Serves a removed passage"},
+	} {
+		world := &deliveryWorld{versions: []string{agreedAt(4, 3, "three weeks", "", "")},
+			items: []beads.WorkItem{workItem("ex-1", "Lend a ladder", "open", serving(test.passage, 2))}}
+		if flagged := world.document(t).Flagged; len(flagged) != 1 || flagged[0].Flag.State != test.state || !strings.Contains(flagged[0].Flag.Says, "no longer serves") {
+			t.Fatalf("%s: flagged = %+v", name, flagged)
+		}
+		world.items[0].Notes += "\n" + goal.ServedPassage{Document: "lending", Passage: test.passage}.EndedNote()
+		delivery, conflicts := world.passage(t), world.document(t)
+		if len(conflicts.Flagged)+len(delivery.Open)+len(delivery.Removed) != 0 || world.items[0].Status != "open" {
+			t.Errorf("%s ended: flagged = %s\nopen = %s\nremoved = %s", name, listed(conflicts.Flagged), listed(delivery.Open), listed(delivery.Removed))
+		}
+		world.items[0].Notes += "\n" + serving(test.passage, 2)
+		if flagged := world.document(t).Flagged; len(flagged) != 1 {
+			t.Errorf("%s named again: flagged = %s", name, listed(flagged))
+		}
+	}
+}
+
+func TestALinkOnlyTheDocumentStillRecordsSaysTheWorkEndedIt(t *testing.T) {
+	t.Parallel()
+
+	world := &deliveryWorld{versions: []string{agreedAt(3, 3, "three weeks", outcomeLine("new-work", "ex-1"), "")},
+		items: []beads.WorkItem{workItem("ex-1", "Lend a ladder", "open", serving("p1.1", 2)+"\n"+goal.ServedPassage{Document: "lending", Passage: "p1.1"}.EndedNote())},
+		epics: []EpicItems{{ID: "ex-epic", Items: []string{"ex-1"}}}}
+	const says = "Recorded by the document only, for its revision 3. The work item has since recorded that it no longer serves this passage."
+	delivery := world.passage(t)
+	if len(delivery.Open) != 1 || delivery.Open[0].Says != says || delivery.Open[0].Flag != nil {
+		t.Errorf("open = %+v", delivery.Open)
+	}
+	if len(delivery.Epics) != 1 || len(delivery.Epics[0].Passages) != 1 || delivery.Epics[0].Passages[0].Says != says {
+		t.Errorf("epics = %+v", delivery.Epics)
 	}
 }

@@ -250,6 +250,8 @@ The panels:
 - the impact, outcome, delivery and verification panels, each opened and closed
   by keyboard beside the passage it quotes, every outcome and state in its own
   words, and only passing evidence called verified;
+- that the delivery panel says so where only the document still records a link
+  the work item has ended;
 - that every area drawn from the example file carries its heading, and an action
   there sends no request;
 - that the side panels' plain notes are not in the problem colour.

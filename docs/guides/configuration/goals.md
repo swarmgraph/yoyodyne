@@ -515,7 +515,22 @@ the same revision adds nothing; at a later revision it adds a line, and the
 newest line for a passage is the one that counts. An item is read as serving the
 ten passages named most recently.
 
-A passage is refused where the target branch does not hold the document or the
+The same two roles end a link with `serves` too, by naming the passage in
+`ended`, at most ten at a time, with the reason. They do so when the work goes on
+and the document no longer has the passage, or its words have changed so that the
+work no longer carries them out. One action may give `passages`, `ended` or both,
+and is refused where one passage is in both. The harness adds
+`No longer serves passage: v1-goals p12.3` to the notes and changes nothing
+earlier in them. The newest line of either kind decides, so a passage ended by
+mistake is named again in `passages`. An ended passage takes none of the ten
+places, so an older passage that was past the ten counts again.
+
+An ending is checked against what the item says it serves, and not against the
+document. A passage the item does not serve now is refused, naming the item and
+the passage; one the document no longer has can be ended, and so can one with a
+question waiting on you.
+
+A passage in `passages` is refused where the target branch does not hold the document or the
 passage. It is also refused while a change to it asks you a question you have not
 answered: the refusal quotes the question, and the work can be linked once you
 have answered. Naming a goal is never refused for that reason, so work that names
@@ -524,7 +539,8 @@ only its goal is not held up.
 The document's writer names the same work from the other side, in
 [what became of each edit](../documents/writing-a-document.md). A revision that
 names an item serving other passages of the document, and not the edited one, goes
-back to its writer. An item that names no passage of the document is accepted.
+back to its writer. An item that names no passage of the document is accepted, and
+a passage it no longer serves is not one it names.
 
 ## What a change upstream leaves stale
 
