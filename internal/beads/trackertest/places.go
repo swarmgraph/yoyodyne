@@ -7,8 +7,10 @@ import (
 )
 
 // atOnce is how many tests of one test program hold a scratch tracker at a
-// time. MEASUREMENT
-const atOnce = 2
+// time. Two left internal/beads waiting on itself: in a whole `make test` it
+// took 1,816 seconds, against 1,272 with four and 837 with no limit, and
+// readings of a tracker the size of the real one took about as long with either.
+const atOnce = 4
 
 var program = newPlaces(atOnce)
 
