@@ -22,6 +22,7 @@ type watchedTable struct {
 	briefs    int
 	onList    func(reading int, table *watchedTable)
 	unkilled  map[int]bool
+	onKill    func(pid int, table *watchedTable)
 	argued    map[int][]string
 	signalled map[int][]syscall.Signal
 }
@@ -77,6 +78,9 @@ func (w *watchedTable) send(pid int, signal syscall.Signal) error {
 	w.signalled[pid] = append(w.signalled[pid], signal)
 	if signal == syscall.SIGKILL && !w.unkilled[pid] {
 		delete(w.entries, pid)
+		if w.onKill != nil {
+			w.onKill(pid, w)
+		}
 	}
 	return nil
 }
@@ -95,10 +99,13 @@ func (w *watchedTable) running() []int {
 func markedFor(run string) []string { return []string{RunIdentityVariable + "=" + run} }
 
 // watchOver is a watch over the table that looks only when a test has it look.
+// It takes no process of the table for the harness's own: this test process's
+// real number may be one the test made up.
 func watchOver(table *watchedTable, machine int) *runWatch {
 	return &runWatch{
 		table: table, signal: table.send, machineLimit: func() int { return machine },
-		every: time.Hour, goneWithin: 50 * time.Millisecond,
+		lineage: func([]processEntry) map[int]bool { return nil },
+		every:   time.Hour, goneWithin: 50 * time.Millisecond,
 	}
 }
 
@@ -181,6 +188,69 @@ func TestARunUnderItsLimitHasNothingStopped(t *testing.T) {
 	}
 }
 
+// A command that calls itself is one chain, each process the child of the last,
+// and macOS withholds the environment of the shells it is made of, so nothing
+// nearer than the session says whose it is.
+func TestACommandThatCallsItselfIsStoppedHoweverLongItsChain(t *testing.T) {
+	t.Parallel()
+
+	const chain, top = 8000, 10_000_000
+	table := newWatchedTable(
+		processEntry{PID: 100, Parent: 1, Group: 100, Command: "sh", Environment: markedFor("run-a")},
+		processEntry{PID: 101, Parent: 100, Group: 100, Command: "claude"},
+		processEntry{PID: top, Parent: 101, Group: top, Command: "sh"},
+	)
+	for pid := top + 1; pid < top+chain; pid++ {
+		table.put(processEntry{PID: pid, Parent: pid - 1, Group: top, Command: "sh"})
+	}
+	last := top + chain
+	table.onList = func(reading int, table *watchedTable) {
+		if reading == 2 || reading == 3 { // it goes on growing until it is paused
+			table.put(processEntry{PID: last, Parent: last - 1, Group: top, Command: "sh"})
+			last++
+		}
+	}
+	watching := watchOver(table, 0)
+	watching.goneWithin = 30 * time.Second // the table answers at once
+	process := watching.add(sessionWatch(1333), StartedProcess{PID: 100})
+
+	// The work of a stop is held to the number of processes: a few parents
+	// looked up for each, and never a climb from each.
+	reading := newWatchReading(table.all(), []*watchedProcess{process}, nil)
+	commands := reading.commands("run-a")
+	if len(commands) != 1 || commands[0].count != chain || commands[0].top.PID != top {
+		t.Fatalf("%d commands, want the one chain of %d under its first process", len(commands), chain)
+	}
+	if below := reading.tree.below(map[int]processEntry{top: commands[0].top}); len(below) != chain-1 {
+		t.Fatalf("%d processes below the first of the chain, want %d", len(below), chain-1)
+	}
+	if most := 5 * len(table.all()); reading.tree.followed > most {
+		t.Fatalf("%d parents looked up for %d processes, want at most %d", reading.tree.followed, len(table.all()), most)
+	}
+
+	watching.look()
+	if got, want := table.running(), []int{100, 101}; !slices.Equal(got, want) {
+		t.Fatalf("%d processes running afterwards, want the session's own two", len(got))
+	}
+	if stop, ended := onlyStop(t, process); ended || stop.Held != chain || len(stop.Left) != 0 {
+		t.Fatalf("stop = %+v, ended %t", stop, ended)
+	}
+	if last != top+chain+2 {
+		t.Fatalf("the chain grew to %d, want it to have grown twice before it was paused", last)
+	}
+}
+
+// Processes whose parents form a loop, as a list read while numbers are handed
+// on can show, are read once and belong to nobody.
+func TestALoopOfParentsEndsTheReading(t *testing.T) {
+	t.Parallel()
+
+	reading := newWatchReading([]processEntry{{PID: 200, Parent: 201, Group: 200}, {PID: 201, Parent: 200, Group: 200}, {PID: 202, Parent: 202, Group: 202}}, nil, nil)
+	if len(reading.tree.order) != 3 || len(reading.placed) != 0 {
+		t.Fatalf("order = %v, placed = %v, want each process once and none placed", reading.tree.order, reading.placed)
+	}
+}
+
 // Each process outlives the one that started it, so none descends from the
 // session: in the session's group, in one group of the command's own, and each
 // in a group of its own.
@@ -242,6 +312,29 @@ func TestAReusedGroupNumberIsNotTheRuns(t *testing.T) {
 	}
 }
 
+// The harness's own process may run inside a run, so what it descends from, and
+// what shares its group, can look like part of a command.
+func TestTheHarnessIsNeverStopped(t *testing.T) {
+	t.Parallel()
+
+	table := sessionTable()
+	table.put(processEntry{PID: 270, Parent: 200, Group: 270, Command: "yoyo", Environment: markedFor("run-a")})
+	table.put(processEntry{PID: 271, Parent: 1, Group: 270, Command: "git"})
+	table.put(processEntry{PID: 272, Parent: 1, Group: 270, Command: "git", Environment: markedFor("run-a")})
+	watching := watchOver(table, 0)
+	watching.lineage = func([]processEntry) map[int]bool { return map[int]bool{270: true, 200: true} }
+	watching.add(sessionWatch(10), StartedProcess{PID: 100})
+	watching.look()
+	for _, pid := range []int{200, 270, 271} {
+		if got := table.signalled[pid]; got != nil {
+			t.Errorf("signals to %d = %v, want none", pid, got)
+		}
+	}
+	if got := table.signalled[205]; len(got) == 0 {
+		t.Error("the command was not stopped")
+	}
+}
+
 func TestAProcessThatAppearsBeforeThePauseIsStoppedToo(t *testing.T) {
 	t.Parallel()
 
@@ -265,6 +358,35 @@ func TestAProcessThatAppearsBeforeThePauseIsStoppedToo(t *testing.T) {
 		if got := table.signalled[pid]; !slices.Equal(got, []syscall.Signal{pauseSignal, syscall.SIGKILL}) {
 			t.Fatalf("signals to %d = %v, want a pause and then a kill", pid, got)
 		}
+	}
+}
+
+// A process that was starting another when it was paused finishes starting it,
+// and that one is listed only once its parent has been killed. With its parent
+// gone and its environment withheld, only the command's group says whose it is.
+func TestAProcessListedOnlyAfterTheKillIsStoppedToo(t *testing.T) {
+	t.Parallel()
+
+	table := sessionTable()
+	table.onKill = func(pid int, table *watchedTable) {
+		switch pid {
+		case 205:
+			table.put(processEntry{PID: 260, Parent: 1, Group: 200, Command: "sh"})
+			table.put(processEntry{PID: 261, Parent: 260, Group: 261, Command: "sh"})
+			table.put(processEntry{PID: 262, Parent: 1, Group: 200, Command: "git", Environment: markedFor("run-b")})
+		case 260:
+			table.put(processEntry{PID: 263, Parent: 1, Group: 200, Command: "sh"})
+		}
+	}
+	watching := watchOver(table, 0)
+	watching.goneWithin = 30 * time.Second // the table answers at once
+	process := watching.add(sessionWatch(15), StartedProcess{PID: 100})
+	watching.look()
+	if got, want := table.running(), []int{100, 101, 262, 300, 301, 302, 400, 401, 500}; !slices.Equal(got, want) {
+		t.Fatalf("running afterwards: %v, want %v", got, want)
+	}
+	if stop, ended := onlyStop(t, process); ended || len(stop.Left) != 0 {
+		t.Fatalf("stop = %+v, ended %t", stop, ended)
 	}
 }
 

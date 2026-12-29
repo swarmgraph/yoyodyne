@@ -115,6 +115,7 @@ type runWatch struct {
 	table        watchTable
 	signal       func(pid int, signal syscall.Signal) error
 	machineLimit func() int
+	lineage      func([]processEntry) map[int]bool
 	every        time.Duration
 	fullEvery    time.Duration
 	goneWithin   time.Duration
@@ -343,85 +344,82 @@ func (w *runWatch) stop(run string, reading watchReading, machine int) {
 }
 
 // stopCommands pauses every process of the commands, reads the list again and
-// pauses what appeared in between until nothing new does, kills them all, and
-// returns what is still running after that. The list is read again before every
-// round of signals, and a number whose process started at another time than the
-// one that was read is left alone.
+// pauses what appeared in between until nothing new does, and kills them all.
+// It then looks again, because a process part way through starting another when
+// it was paused still finishes starting it, and that one is listed only
+// afterwards; once those it killed are gone, every process they started is
+// listed. It returns what is still running at the end. The list is read again
+// before every round of signals, and a number whose process started at another
+// time than the one that was read is left alone.
 func (w *runWatch) stopCommands(run string, first watchReading, commands []*runCommand) []LeftProcess {
-	targets := map[int]processEntry{}
-	keys := map[string]bool{}
-	orphans := false
-	take := func(entry processEntry) {
-		targets[entry.PID] = entry
-		// What a target's group is left with when its parents have ended is
-		// the target's command still.
-		keys[groupKey(entry.Group)] = true
-	}
+	stopping := &stoppedCommands{run: run, first: first, targets: map[int]processEntry{}, keys: map[string]bool{}, groups: map[int]bool{}}
 	for _, command := range commands {
-		keys[command.key] = true
-		orphans = orphans || command.orphans
+		stopping.keys[command.key] = true
+		stopping.orphans = stopping.orphans || command.orphans
 		for _, member := range command.members {
-			if !member.Gone {
-				take(member)
-			}
+			stopping.take(member)
 		}
 	}
+	targets := stopping.targets
 	refused := map[int]string{}
-	paused := map[int]bool{}
-	for range pauseRounds {
-		now, err := w.reading()
-		if err != nil {
-			break
-		}
-		for _, command := range now.commands(run) {
-			for _, member := range command.members {
-				known, listed := first.byPID[member.PID]
-				appeared := !listed || known.Start != member.Start
-				mine := keys[command.key] || now.descendsFrom(member, targets) ||
-					command.orphans && (keys[groupKey(member.Group)] || orphans && appeared)
-				if mine && !member.Gone {
-					take(member)
-				}
-			}
-		}
-		found := false
-		for pid, target := range targets {
-			if paused[pid] || !now.stillRuns(target) {
-				continue
-			}
-			paused[pid], found = true, true
-			if err := w.sends(pid, pauseSignal); err != nil && !errors.Is(err, syscall.ESRCH) {
-				refused[pid] = signalRefusal(err)
-			}
-		}
-		if !found {
-			break
-		}
-	}
-	killed := map[int]bool{}
-	deadline := time.Now().Add(orDefault(w.goneWithin, goneWithin))
+	var deadline time.Time
 	for {
-		entries, err := w.reads().brief()
-		if err == nil {
-			now := newWatchReading(entries, nil)
+		paused := map[int]bool{}
+		for range pauseRounds {
+			now, err := w.reading()
+			if err != nil {
+				break
+			}
+			stopping.find(now)
+			found := false
 			for pid, target := range targets {
-				if !now.stillRuns(target) {
-					delete(targets, pid)
+				if paused[pid] || !now.stillRuns(target) {
 					continue
 				}
-				if killed[pid] {
-					continue
-				}
-				killed[pid] = true
-				if err := w.sends(pid, syscall.SIGKILL); err != nil && !errors.Is(err, syscall.ESRCH) {
+				paused[pid], found = true, true
+				if err := w.sends(pid, pauseSignal); err != nil && !errors.Is(err, syscall.ESRCH) {
 					refused[pid] = signalRefusal(err)
 				}
 			}
+			if !found {
+				break
+			}
 		}
-		if len(targets) == 0 || !time.Now().Before(deadline) {
+		if len(targets) == 0 {
 			break
 		}
-		time.Sleep(20 * time.Millisecond)
+		if deadline.IsZero() {
+			deadline = time.Now().Add(orDefault(w.goneWithin, goneWithin))
+		}
+		killed := map[int]bool{}
+		for {
+			// What was killed is always looked at once more, however late it is.
+			last := !time.Now().Before(deadline)
+			entries, err := w.reads().brief()
+			if err == nil {
+				now := newWatchReading(entries, nil, nil)
+				for pid, target := range targets {
+					if !now.stillRuns(target) {
+						delete(targets, pid)
+						continue
+					}
+					if killed[pid] {
+						continue
+					}
+					killed[pid], last = true, false
+					if err := w.sends(pid, syscall.SIGKILL); err != nil && !errors.Is(err, syscall.ESRCH) {
+						refused[pid] = signalRefusal(err)
+					}
+				}
+			}
+			if len(targets) == 0 || last {
+				break
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+		if !time.Now().Before(deadline) {
+			break
+		}
 	}
 	left := make([]LeftProcess, 0, len(targets))
 	for pid, target := range targets {
@@ -433,6 +431,59 @@ func (w *runWatch) stopCommands(run string, first watchReading, commands []*runC
 	}
 	sort.Slice(left, func(i, j int) bool { return left[i].PID < left[j].PID })
 	return left[:min(len(left), maxStopLeft)]
+}
+
+// stoppedCommands is the commands of a run being stopped: the processes still
+// to be stopped, and what tells one of theirs in a later reading.
+type stoppedCommands struct {
+	run     string
+	first   watchReading
+	targets map[int]processEntry
+	// keys names the commands, and the group each of their processes is in:
+	// what a group is left with when its parents have ended is the command's
+	// still. orphans says one of them was made of such processes.
+	keys    map[string]bool
+	groups  map[int]bool
+	orphans bool
+}
+
+func (s *stoppedCommands) take(entry processEntry) {
+	if entry.Gone {
+		return
+	}
+	s.targets[entry.PID] = entry
+	s.keys[groupKey(entry.Group)] = true
+	// A group that holds a session, or the harness itself, is not the command's
+	// alone.
+	if s.first.groups[entry.Group] == nil && !s.first.harnessGroups[entry.Group] {
+		s.groups[entry.Group] = true
+	}
+}
+
+// find takes every process of the commands in a new reading.
+func (s *stoppedCommands) find(now watchReading) {
+	for _, command := range now.commands(s.run) {
+		for _, member := range command.members {
+			known, listed := s.first.tree.byPID[member.PID]
+			appeared := !listed || known.Start != member.Start
+			if s.keys[command.key] || command.orphans && (s.keys[groupKey(member.Group)] || s.orphans && appeared) {
+				s.take(member)
+			}
+		}
+	}
+	// One that carries no sign, its parent ended, is known by the command's own
+	// group: macOS withholds the environment of the shells a command is made of.
+	for _, entry := range now.tree.order {
+		if s.groups[entry.Group] && now.unsigned(entry) {
+			s.take(entry)
+		}
+	}
+	below := now.tree.below(s.targets)
+	for _, entry := range now.tree.order {
+		if place, placed := now.placed[entry.PID]; below[entry.PID] && (now.unsigned(entry) || placed && place.run == s.run) {
+			s.take(entry)
+		}
+	}
 }
 
 // maxStopLeft bounds how many processes one stop names as still running.
@@ -467,7 +518,11 @@ func (w *runWatch) reading() (watchReading, error) {
 	w.mu.Lock()
 	watched := append([]*watchedProcess(nil), w.watched...)
 	w.mu.Unlock()
-	return newWatchReading(entries, watched), nil
+	lineage := w.lineage
+	if lineage == nil {
+		lineage = ownLineage
+	}
+	return newWatchReading(entries, watched, lineage(entries)), nil
 }
 
 // textOf is the command as it was typed, as nearly as it can be read.
@@ -581,27 +636,47 @@ func (c watchedCommand) take(result *ProcessResult) bool {
 
 // watchReading is one full reading, with whose each process is.
 type watchReading struct {
-	byPID    map[int]processEntry
-	excluded map[int]bool
-	total    int
+	tree  *processTree
+	total int
 	// runs is every run with something watched, in the order it was started,
 	// watches what is watched for each, and held how much each holds.
 	runs    []string
 	watches map[string][]*watchedProcess
 	held    map[string]int
-	signs   runSigns
-	groups  map[int]*watchedProcess
+	// groups is what is watched, by the process group the harness made for it.
+	groups map[int]*watchedProcess
+	// placed is where each process that belongs to a run stands in it.
+	placed map[int]processPlace
+	// excluded is the harness's own process and those it descends from, and
+	// harnessGroups the groups they are in.
+	excluded      map[int]bool
+	harnessGroups map[int]bool
 }
 
-func newWatchReading(entries []processEntry, watched []*watchedProcess) watchReading {
+// processPlace is where a process stands in its run: the session or check it
+// belongs to, whether it is one of its session's own programs, its highest
+// running ancestor in the run that is not one, and whether the parents of that
+// ancestor have ended.
+type processPlace struct {
+	run    string
+	of     *watchedProcess
+	own    bool
+	top    processEntry
+	orphan bool
+}
+
+func newWatchReading(entries []processEntry, watched []*watchedProcess, excluded map[int]bool) watchReading {
 	r := watchReading{
-		byPID: make(map[int]processEntry, len(entries)), excluded: ownLineage(entries), total: processCount(entries),
+		tree: newProcessTree(entries), total: processCount(entries),
 		watches: map[string][]*watchedProcess{}, held: map[string]int{},
-		signs: runSigns{groups: map[int]string{}}, groups: map[int]*watchedProcess{},
+		groups: map[int]*watchedProcess{}, excluded: excluded, harnessGroups: map[int]bool{},
 	}
-	for _, entry := range entries {
-		r.byPID[entry.PID] = entry
+	for pid := range r.excluded {
+		if entry, listed := r.tree.byPID[pid]; listed {
+			r.harnessGroups[entry.Group] = true
+		}
 	}
+	signs := runSigns{groups: map[int]string{}}
 	for _, process := range watched {
 		if len(r.watches[process.RunID]) == 0 {
 			r.runs = append(r.runs, process.RunID)
@@ -610,17 +685,93 @@ func newWatchReading(entries []processEntry, watched []*watchedProcess) watchRea
 		// The harness makes the group, and its number is its leader's. A leader
 		// that started at another time is a process that was handed the number
 		// after the whole group had ended.
-		if leader, runs := r.byPID[process.pid]; runs && leader.Start != process.start {
+		if leader, runs := r.tree.byPID[process.pid]; runs && leader.Start != process.start {
 			continue
 		}
-		r.groups[process.pid], r.signs.groups[process.pid] = process, process.RunID
+		r.groups[process.pid], signs.groups[process.pid] = process, process.RunID
 	}
-	for _, entry := range entries {
-		if run, found := r.runOf(entry); found && len(r.watches[run]) > 0 {
-			r.held[run] += entry.count()
+	r.place(signs.runs(r.tree))
+	for pid, place := range r.placed {
+		if len(r.watches[place.run]) > 0 {
+			r.held[place.run] += r.tree.byPID[pid].count()
 		}
 	}
 	return r
+}
+
+// place works out where every process stands in its run, each from where its
+// parent does. The harness's own process and those it descends from belong to no
+// run.
+func (r *watchReading) place(runs map[int]string) {
+	r.placed = make(map[int]processPlace, len(runs))
+	own := map[int]bool{}
+	// nearest is, for each process, what is watched of each run whose group it
+	// or the closest process above it is in. One that adds nothing shares its
+	// parent's.
+	nearest := make(map[int]map[string]*watchedProcess, len(r.tree.order))
+	for _, entry := range r.tree.order {
+		parent, listed := r.tree.parent(entry)
+		var above map[string]*watchedProcess
+		if listed {
+			above = nearest[parent.PID]
+		}
+		leads := r.groups[entry.Group]
+		if leads != nil && above[leads.RunID] != leads {
+			with := map[string]*watchedProcess{leads.RunID: leads}
+			for run, process := range above {
+				if run != leads.RunID {
+					with[run] = process
+				}
+			}
+			above = with
+		}
+		nearest[entry.PID] = above
+		// One of a session's own programs is the process the harness started, or
+		// one below it in the same group, in an unbroken line, whose program the
+		// adapter names as its own.
+		own[entry.PID] = leads != nil && !leads.Check && (entry.PID == leads.pid ||
+			namesProgram(leads.OwnPrograms, entry.Command) && listed &&
+				(parent.PID == leads.pid || parent.Group == entry.Group && own[parent.PID]))
+
+		run, signed := runs[entry.PID]
+		if !signed || r.excluded[entry.PID] {
+			continue
+		}
+		place := processPlace{run: run, of: above[run], own: own[entry.PID], top: entry, orphan: true}
+		if place.of == nil {
+			place.of = r.sessionOf(run)
+		}
+		if over, placed := r.placed[parent.PID]; listed && !parent.Gone && placed && over.run == run {
+			if over.own {
+				place.orphan = false
+			} else {
+				place.top, place.orphan = over.top, over.orphan
+			}
+		}
+		r.placed[entry.PID] = place
+	}
+}
+
+// unsigned reports a process that no sign says is any run's, and that is not
+// the harness's own or one it descends from.
+func (r watchReading) unsigned(entry processEntry) bool {
+	_, placed := r.placed[entry.PID]
+	return !placed && !r.excluded[entry.PID] && entry.PID > 1
+}
+
+// sessionOf is what a process of the run belongs to where neither its group nor
+// those above it say: the run's session, or its check where it has no session
+// going, and nil where nothing of the run is watched.
+func (r *watchReading) sessionOf(run string) *watchedProcess {
+	for _, process := range r.watches[run] {
+		if !process.Check {
+			return process
+		}
+	}
+	if len(r.watches[run]) == 0 {
+		return nil
+	}
+	return r.watches[run][0]
 }
 
 // limit is the run's own limit on this machine.
@@ -628,34 +779,11 @@ func (r watchReading) limit(run string, machine int) int {
 	return RunProcessLimit(r.watches[run][0].Limit, machine)
 }
 
-// runOf is the run a process belongs to. The harness's own process, those it
-// descends from, and process 1 belong to none.
-func (r watchReading) runOf(entry processEntry) (string, bool) {
-	if entry.PID <= 1 || r.excluded[entry.PID] {
-		return "", false
-	}
-	return r.signs.runOf(r.byPID, entry)
-}
-
 // stillRuns reports a process still running under the number and start time it
 // was read with.
 func (r watchReading) stillRuns(entry processEntry) bool {
-	now, listed := r.byPID[entry.PID]
+	now, listed := r.tree.byPID[entry.PID]
 	return listed && !now.Gone && now.Start == entry.Start
-}
-
-func (r watchReading) descendsFrom(entry processEntry, targets map[int]processEntry) bool {
-	for range len(r.byPID) {
-		parent, listed := r.byPID[entry.Parent]
-		if !listed || parent.PID <= 1 {
-			return false
-		}
-		if target, targeted := targets[parent.PID]; targeted && target.Start == parent.Start {
-			return true
-		}
-		entry = parent
-	}
-	return false
 }
 
 // runCommand is one command of a run with everything it started. key names it
@@ -681,18 +809,15 @@ func groupKey(group int) string { return fmt.Sprintf("group %d", group) }
 // process in it.
 func (r watchReading) commands(run string) []*runCommand {
 	found := map[string]*runCommand{}
-	for _, entry := range r.byPID {
-		if of, runs := r.runOf(entry); !runs || of != run {
+	for pid, place := range r.placed {
+		if place.run != run || !place.of.Check && place.own {
 			continue
 		}
-		of := r.watchOf(run, entry)
-		if !of.Check && r.sessionsOwn(entry) {
-			continue
-		}
+		entry, of := r.tree.byPID[pid], place.of
 		top, orphan := entry, false
 		key := fmt.Sprintf("check %d", of.pid)
 		if !of.Check {
-			top, orphan = r.top(run, entry)
+			top, orphan = place.top, place.orphan
 			key = groupKey(top.Group)
 			// A command that shares its session's group is known by its highest
 			// process while that process runs under the session.
@@ -740,71 +865,6 @@ func (r watchReading) commands(run string) []*runCommand {
 		return commands[i].top.PID < commands[j].top.PID
 	})
 	return commands
-}
-
-// watchOf is the session or check a process belongs to: the one whose first
-// process it descends from or whose group it is in, and where neither says, the
-// run's session, or its check where it has no session going.
-func (r watchReading) watchOf(run string, entry processEntry) *watchedProcess {
-	for range len(r.byPID) {
-		if process := r.groups[entry.Group]; process != nil && process.RunID == run {
-			return process
-		}
-		parent, listed := r.byPID[entry.Parent]
-		if !listed {
-			break
-		}
-		entry = parent
-	}
-	for _, process := range r.watches[run] {
-		if !process.Check {
-			return process
-		}
-	}
-	return r.watches[run][0]
-}
-
-// top is the process's highest running ancestor in the run that is not one of
-// its session's own programs, and whether the parents of that one have ended.
-func (r watchReading) top(run string, entry processEntry) (processEntry, bool) {
-	for range len(r.byPID) {
-		parent, listed := r.byPID[entry.Parent]
-		if !listed || parent.Gone {
-			return entry, true
-		}
-		if of, runs := r.runOf(parent); !runs || of != run {
-			return entry, true
-		}
-		if r.sessionsOwn(parent) {
-			return entry, false
-		}
-		entry = parent
-	}
-	return entry, true
-}
-
-// sessionsOwn reports one of a session's own programs: the process the harness
-// started, or one below it in the same group, in an unbroken line, whose
-// program the adapter names as its own.
-func (r watchReading) sessionsOwn(entry processEntry) bool {
-	process := r.groups[entry.Group]
-	if process == nil || process.Check {
-		return false
-	}
-	for range len(r.byPID) {
-		if entry.PID == process.pid {
-			return true
-		}
-		if entry.Group != process.pid || !namesProgram(process.OwnPrograms, entry.Command) {
-			return false
-		}
-		parent, listed := r.byPID[entry.Parent]
-		if !listed {
-			return false
-		}
-		entry = parent
-	}
-	return false
 }
 
 // kernelNameLength is how much of a program's name Linux keeps.

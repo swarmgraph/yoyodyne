@@ -23,7 +23,8 @@ const watchHelperVariable = "GO_WANT_WATCH_HELPER"
 // TestRunWatchHelper is the test binary as a helper. "relay" starts sleepers
 // one after another, each through a launcher that ends at once, so that no
 // sleeper has a running parent of the run; "launch" is that launcher, and puts
-// its sleeper in a session of its own; "sleep" sleeps for a minute.
+// its sleeper in a session of its own; "grouped" runs the shell command in CHAIN
+// in a process group of its own; "sleep" sleeps for a minute.
 func TestRunWatchHelper(t *testing.T) {
 	again := func(mode string, attributes *syscall.SysProcAttr) *exec.Cmd {
 		command := exec.Command(os.Args[0], "-test.run=^TestRunWatchHelper$")
@@ -41,6 +42,11 @@ func TestRunWatchHelper(t *testing.T) {
 		if err := again("sleep", &syscall.SysProcAttr{Setsid: true}).Start(); err != nil {
 			os.Exit(2)
 		}
+		os.Exit(0)
+	case "grouped":
+		command := exec.Command("/bin/sh", "-c", os.Getenv("CHAIN"), "chain", "0")
+		command.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+		_ = command.Run()
 		os.Exit(0)
 	case "sleep":
 		time.Sleep(time.Minute)
@@ -143,6 +149,29 @@ func TestARunawayCommandIsStoppedAndItsSessionGoesOn(t *testing.T) {
 			(RunProcesses{TermWait: 5 * time.Second}).Stop(context.Background(), RunProcessesRequest{RunID: watchedRun})
 			if !alive(theirs) || !alive(nobodys) {
 				t.Fatalf("another run's process runs: %t; one that is nobody's: %t", alive(theirs), alive(nobodys))
+			}
+		})
+	}
+}
+
+// Each process of the chain is the child of the last. One that outlived the
+// stop would hold the session's output open for a minute and time it out. The
+// chain is tried a few times, because one part way through starting another as
+// it is paused is a matter of timing.
+func TestACommandThatCallsItselfIsStoppedWhole(t *testing.T) {
+	const chain = `export CHAIN='[ $1 -lt 60 ] && /bin/sh -c "$CHAIN" chain $(($1+1)); sleep 60'; `
+	for name, start := range map[string]string{
+		"in its session's group": `/bin/sh -c "$CHAIN" chain 0`,
+		// As both providers run a command.
+		"in a group of its own": watchHelperVariable + `=grouped "$WATCH_TEST_BINARY" -test.run='^TestRunWatchHelper$'`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			for range 4 {
+				script := "( " + chain + start + " ) & wait $!; echo the session went on"
+				result, err := (OSProcessRunner{watch: quickWatch()}).Run(context.Background(), watchedSession(script, 30), nil)
+				if err != nil || result.Status != ProcessSucceeded || len(result.Stops) == 0 || !strings.Contains(result.Stdout, "the session went on") {
+					t.Fatalf("result = %+v, %v, want the whole chain stopped and the session gone on", result, err)
+				}
 			}
 		})
 	}
