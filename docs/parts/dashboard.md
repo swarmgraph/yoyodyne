@@ -5,7 +5,7 @@ title: 'Dashboard: the local web page that shows what the harness is doing and t
 covers:
     - internal/dashboard
     - internal/machinedash/assets
-checked_at: c845b15c339fa4cc9b011920663bfabbb21cec72
+checked_at: 2cbed6174981fc363dd72919a49aa217d6efb87e
 parent: overview
 passages:
     - id: p12.1
@@ -53,18 +53,18 @@ passages:
       words: The rules on readiness, the one dashboard's port
       changed: 12
 status: active
-revision: 12
+revision: 13
 changed:
     action: amended
     by: architect
-    at: 2026-12-28T18:30:49.326309Z
-    reason: 'yoyodyne-8a8zs.6: the dashboard styles part landed on December 28, 2026 naming this part as its parent, and this part did not link to it. This adds the link and says a change to a page file is held to that document. It also adds the page files of the page across factories (internal/machinedash/assets) to the code this part lists, because a part under another may list only code its parent lists and the styles part has to list them. Other lines in the section are shorter, with the same meaning, to stay under the size limit.'
+    at: 2026-12-29T06:54:50.471125Z
+    reason: The dashboard part was within 400 bytes of its size limit, so two changes that each fit could fail together once merged, as the developer of the delivery panel (yoyodyne-9am1y) reported in report-e8aa81c0038c70467d64630b1d2eb18d. The new part Dashboard readings landed on December 28, 2026 at main 2cbed6174 with the text on when each reading is built and the traps about them. This revision links to it and drops that text here. No rule changes, and the paragraph listing the readings is unchanged.
 approved:
     policy: approvals.designs
-    revision: 12
+    revision: 13
     by: harness
-    at: 2026-12-28T18:30:49.326309Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7540, for document-7540.1 under the automatic approval policy
+    at: 2026-12-29T06:54:50.471125Z
+    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 33, for document-33.1 under the automatic approval policy
 ---
 # Dashboard
 
@@ -72,7 +72,7 @@ Part of: overview
 
 This description was written on December 3, 2026 from six code files in the dashboard folder at main 63886c302fce: the server, the readings it keeps, the operator's acts, the access token, readiness, and the code that shares a port with the dashboard being replaced. On December 22, 2026 the code that serves the one dashboard (`machine.go`) was read at main 0212cfaed. The other code files in that folder (the chart library check, the node code, the listening code for platforms that cannot share a port, and the platform port option numbers), its tests, and the page's own script and style were not read, and nothing here describes them.
 
-Since December 27, 2026 the code for the tokens, readiness, sharing the port between builds, and the one dashboard is described in its own part under this one, [Dashboard tokens, readiness, and serving the one dashboard](dashboard-tokens-and-the-one-dashboard.md), which took this part's last three rules, its connections on token stores and the supervisor, its paragraph on whom it serves, and four of its traps, word for word.
+Since December 27, 2026 the code for the tokens, readiness, sharing the port between builds, and the one dashboard is described in its own part under this one, [Dashboard tokens, readiness, and serving the one dashboard](dashboard-tokens-and-the-one-dashboard.md), which took this part's last three rules, its connections on token stores and the supervisor, its paragraph on whom it serves, and four of its traps, word for word. Since December 28, 2026 how the readings are built and kept is described in [Dashboard readings](dashboard-readings.md), which took this part's text on when each is built and the traps about them.
 
 ## What the part does
 
@@ -84,7 +84,7 @@ The readings it serves are: the standing (what is running and waiting), the owne
 
 Whom it serves, its own port, the one dashboard, or both, is set by `services.dashboard.serve`, as [the part on tokens, readiness and the one dashboard](dashboard-tokens-and-the-one-dashboard.md) says.
 
-This part covers the whole dashboard folder. Where [the part on tokens, readiness and the one dashboard](dashboard-tokens-and-the-one-dashboard.md) names a file by itself, that entry is the more specific one and decides, so the token, readiness, port sharing and one dashboard files are described there once it lists them.
+This part covers the whole dashboard folder. Where a part under it names a file by itself, that entry is the more specific one and decides. [Dashboard readings](dashboard-readings.md) lists `snapshot.go`. The token, readiness, port sharing and one dashboard files are described in [the part on tokens, readiness and the one dashboard](dashboard-tokens-and-the-one-dashboard.md) once it lists them.
 
 ## Rules that must hold
 
@@ -103,7 +103,7 @@ The rules on readiness, the one dashboard's port and its secret, and the person 
 
 ## What it connects to
 
-- **The parts under this one.** [Dashboard tokens, readiness, and serving the one dashboard](dashboard-tokens-and-the-one-dashboard.md) says where the dashboard's tokens are kept, how the supervisor confirms a new dashboard is ready before stopping the old one, and how it serves the one dashboard. [Dashboard styles](dashboard-styles.md) holds the rules, colours, sizes, state words and parts every page is built from; a change to a page file is held to it. This part names the one dashboard's own page files, `internal/machinedash/assets`, only because the styles are for them too, and describes nothing else of them.
+- **The parts under this one.** [Dashboard tokens, readiness, and serving the one dashboard](dashboard-tokens-and-the-one-dashboard.md) says where the dashboard's tokens are kept, how the supervisor confirms a new dashboard is ready before stopping the old one, and how it serves the one dashboard. [Dashboard readings](dashboard-readings.md) says how often each reading is built, how long a build may take, what is kept between builds, and what a page is told while a reading is late. [Dashboard styles](dashboard-styles.md) holds the rules, colours, sizes, state words and parts every page is built from; a change to a page file is held to it. This part names the one dashboard's own page files, `internal/machinedash/assets`, only because the styles are for them too, and describes nothing else of them.
 - **The designs under this part.** [The dashboard design](../designs/dashboard-design.md) is the design the dashboard is built from: one read model that every surface shows, a local page that takes only the operator's own decisions, the page's sections and their order, the Blocked list in groups, and how the page's layout is checked in a real browser and who runs those checks. [The work item references design](../designs/work-item-references.md) says how a work item named in a role's text is kept, found, and shown with its title. [The one dashboard design](../designs/one-dashboard.md) says how one process of the director's serves every factory on the machine at one address and passes each factory's pages and acts to that factory's own dashboard. [The document tree as the specification design](../designs/document-tree-as-the-specification.md) says how an owner works from the document tree on a document's page: the agreed passages, discussing and editing one, what it depends on and what a change to it affects, and its outcomes and verification.
 - **The decisions under this part.** [Saved readings of conversation logs are limited by age and size](../decisions/kept-log-readings-are-bounded.md) in every process. [What the dashboard keeps of run records and logs](../decisions/kept-run-records-are-bounded-by-work-in-flight.md) is limited by the runs still in progress, not by age or size.
 - **The guides under this part.** [Running the dashboard](../guides/running-the-dashboard.md): starting it, its token, and each JSON answer it serves. [Reading the dashboard page](../guides/reading-the-dashboard-page.md): the main page's sections. [Reading a document's page](../guides/reading-a-document-page.md): one document's page.
@@ -115,7 +115,7 @@ The rules on readiness, the one dashboard's port and its secret, and the person 
 
 ## Where its code is
 
-The dashboard folder under the code folder. The server file holds the request checks, the routes, and the page shells; the readings file holds the background building of each polled reading; the acts file holds persons, grants and the three acts. The files for the tokens, readiness, sharing the port between builds, and the one dashboard are described in [the part on tokens, readiness and the one dashboard](dashboard-tokens-and-the-one-dashboard.md#where-its-code-is). Each polled reading is rebuilt on its own clock, waiting from the end of one build to the start of the next: the standing every ten seconds; the throughput, spend, delivery measures and documents every minute; what the spend accomplished every fifteen minutes. Every build has a deadline: two minutes for the standing, which the read model sets, five for a reading taken every minute, and ten for what the spend accomplished. A build still running at its deadline is recorded as failed then, naming the step it was on, and its context is cancelled; the next build still waits for it to end. What it returns once stopped, a half-built reading or the stop as its error, is set aside, so the failure stays beside the last whole reading until the next build on schedule takes one. Each reading names its steps as it goes through the read model's record of build steps (`buildsteps.go` in the read model folder): the standing at about twenty, the others at their main stages, such as pricing the event logs for the spend. Between builds of the standing the dashboard keeps what it read of the run records, the sweep log, the cost log, the report pile, the watch log, the docket, and each named epic's run prices (`keptstanding.go` in the read model folder, and `keptreading.go` and `keptlogs.go` in the run state folder). A build reads again only a record or log whose file changed, or just the lines appended to an append-only log, and a run's price only once a file it was priced from changed, so each build still reads what is on disk when it reads.
+The dashboard folder under the code folder. The server file holds the request checks, the routes, and the page shells; the acts file holds persons, grants and the three acts. The file that builds the readings in the background is described in [Dashboard readings](dashboard-readings.md#where-its-code-is). The files for the tokens, readiness, sharing the port between builds, and the one dashboard are described in [the part on tokens, readiness and the one dashboard](dashboard-tokens-and-the-one-dashboard.md#where-its-code-is).
 
 ## How to test it
 
@@ -125,10 +125,5 @@ The page's layout is checked in a real browser by the tests under the browser fo
 
 ## Known traps
 
-- A reading nobody has asked for in five minutes stops being built. The next request is served the last reading with its age and starts the building again.
-- Until the first build of a reading ends, a request waits at most four seconds and is then refused, saying how long the first build has been under way. That refusal carries `first_reading_under_way` and a `Retry-After` of three seconds, so the page says the reading is in progress and asks again by itself; a first build that failed is refused without them. Only the standing starts building as soon as the dashboard starts.
-- A reading is marked stale only when it is older than twice the sum of its interval and its latest build time, so a reading that is slow to build is old without being stale. A build that ran past its deadline counts only up to the deadline, so it never stretches how old a reading may be before it is stale.
-- A build that ignores its cancelled context, as one reading a file from disk does, goes on using a processor until it ends. The deadline makes the page say the reading failed; it does not stop the work.
-- The backlog and a single work item's card are not kept between requests: each request reads afresh, and a work item card costs a tracker command.
-- An ended run's record as the standing keeps it lacks its document text and summaries; code needing them reads the run store.
+- The traps on a reading that stops being built, is not ready yet, is old or runs too long, and on what the standing leaves out of an ended run's record, are in [Dashboard readings](dashboard-readings.md#known-traps).
 - The traps on the readiness port, a shared token taken out of its store, a person refused binding, and a secret from before a restart are in [the part on tokens, readiness and the one dashboard](dashboard-tokens-and-the-one-dashboard.md#known-traps).
