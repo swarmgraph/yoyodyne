@@ -70,6 +70,21 @@ func optionValue(args []string, option string) (string, bool) {
 	return args[index+1], true
 }
 
+// instructionsGiven is the text of every instructions file a fake runner's
+// launches named. It fails where there was none, so a test searching it for
+// what must not be there cannot pass on nothing.
+func instructionsGiven(t *testing.T, runner *fakeRunner) string {
+	t.Helper()
+	if len(runner.instructions) == 0 {
+		t.Fatal("no launch was given an instructions file, so there are no instructions to search")
+	}
+	var text strings.Builder
+	for _, given := range runner.instructions {
+		text.WriteString(given.Text + "\n")
+	}
+	return text.String()
+}
+
 // invocationSettings decodes the settings an invocation was passed.
 func invocationSettings(t *testing.T, args []string) map[string]any {
 	t.Helper()
@@ -182,7 +197,7 @@ func TestNoPersonalSettingsMemorySkillsConnectorsOrInstructionFilesReachAnyRoleF
 					}
 				}
 			}
-			sent := strings.Join(args, "\n") + runner.prompts[0]
+			sent := strings.Join(args, "\n") + instructionsGiven(t, runner) + runner.prompts[0]
 			for _, marker := range []string{"PERSONAL_HOOK_MARKER", "PERSONAL_CLAUDE_MD_MARKER", "PERSONAL_SKILL_MARKER", "PERSONAL_AGENT_MARKER", "PERSONAL_MEMORY_MARKER", "PERSONAL_MCP_MARKER", "PERSONAL_PLUGIN_MARKER"} {
 				if strings.Contains(sent, marker) {
 					t.Fatalf("%s, session %q: the invocation carries %s", role, session, marker)
