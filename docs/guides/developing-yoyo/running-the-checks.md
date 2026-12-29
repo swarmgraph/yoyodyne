@@ -604,7 +604,7 @@ Two more samples are the quiet page with the standing's epics replaced: `epics`,
 in epic mode with the open epics of `epics-cards.json`, and `goal`, in goal
 mode.
 
-Besides the readiness test, eight checks run. The first four run in both
+Besides the readiness test, these checks run. The first four run in both
 windows, each as one test for each list or section so a failure names what it
 found:
 
@@ -655,6 +655,12 @@ found:
   The last test checks the layout: cards side by side, at most three to a row
   and each about 45 to 75 characters wide, in the desktop window, and one
   column in the phone window.
+- `tests/empty-sections.spec.js`: in both windows, on the `quiet`, `busy` and
+  `goal` samples, the line at the foot of the main page naming the sections with
+  nothing in them: which it names, which keep their place, a section leaving and
+  returning without a reload, and what a screen reader and the keyboard meet.
+- `tests/work-items.spec.js`: in both windows, the work items page's rows,
+  filter and search.
 - `tests/page-style.spec.js`: in both windows, that Waiting on a decision has
   its content under its heading, in the colour other sections use, and the
   line saying a page is reading keeps its look; that, in the light and the

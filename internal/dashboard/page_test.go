@@ -916,6 +916,12 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 				t.Errorf("no scenario renders section %s in its %s state", id, state)
 			}
 		}
+		// A section with nothing in it leaves its place for the line at the
+		// foot, except Waiting on you, whose being empty is news, and the
+		// summary, whose period is chosen on it.
+		if hidden := reached[id]["hidden"]; hidden == (id == "yours" || id == "summary") {
+			t.Errorf("section %s hidden with nothing in it in some scenario: %t", id, hidden)
+		}
 		// The summary alone can be left out of the page, by
 		// services.dashboard.hide_summary, and one scenario serves it so.
 		if absent := reached[id]["absent"]; absent != (id == "summary") {
@@ -925,8 +931,8 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 	// A section shown only where there is something to list is hidden, ready,
 	// or unreadable; it is never shown loading or empty, because then there is
 	// nothing it could say that the page does not already. Open epics is the
-	// exception: it is shown while epic mode is on, says on one line when no
-	// epic is open, and is never unreadable, because a record of the epics that
+	// exception: it is shown while epic mode is on, is empty in its place only
+	// where no epic was open in a reading now out of date, and is never unreadable, because a record of the epics that
 	// cannot be read says no mode, and the section is then not shown at all.
 	for _, id := range shownWhenPresent {
 		reaches, never := []string{"hidden", "error", "ready"}, []string{"loading", "empty"}
@@ -1209,7 +1215,13 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			`<p class="card-waits">No process is working on it: no process holds it`,
 		},
 		"grouping-running-figure": {"running the checks, 50 minutes elapsed, in developer slot 1, which prefers no label"},
-		"quiet":                   {`<p id="yours-empty" class="empty">Nothing waits on you.</p>`, "Nothing waits on a decision by a role, on other work, or on the harness.", "Nothing is being worked on, and no conversation has a turn in flight.", "No run in flight is waiting on anything.", "The backlog is empty", "Nothing ran in the last 7 days", "Nothing is recorded as spent: no run, conversation, branch review, side thread, or exchange here has a priced record.", "Nothing is down, stalled, or slowed, and no work is held on provider capacity.", `<p id="managers-empty" class="empty">No instance of the program manager role is configured, and none has a restart request open.</p>`},
+		// With nothing in them, the sections leave their places and the line at
+		// the foot names them; Waiting on you keeps its place and says so.
+		"quiet": {`<p id="yours-empty" class="empty">Nothing waits on you.</p>`, `<p id="empty-sections" class="empty-sections" tabindex="-1">Nothing to show in: Running now, Waiting, Where the work stands, Waiting on a decision, Problems, Spend, What finished, Program managers.</p>`},
+		// The same page read once and not again since: each section keeps its
+		// place, says when it was read, and is not named in the line, and
+		// Waiting on you never says that nothing waits on him now.
+		"quiet-old": {`<p id="yours-empty" class="empty">Nothing waited on you at 14:05 UTC, when this was last read. That reading is out of date, so something may wait on you now.</p>`, `href="#yours">Waiting on you: the last reading is out of date</a>`, `<p id="empty-sections" class="empty-sections" tabindex="-1" hidden></p>`, `<p id="epics-empty" class="empty">Every epic you named has ended. That was read at 14:05 UTC and is out of date, so it may not be so now.</p>`, "Nothing waits on a decision by a role, on other work, or on the harness. That was read at", "Nothing is being worked on, and no conversation has a turn in flight. That was read at", "No run in flight is waiting on anything. That was read at", "The backlog is empty: nothing is admitted. That was read at", "Nothing ran in the last 7 days", "Nothing is recorded as spent: no run, conversation, branch review, side thread, or exchange here has a priced record.", "Nothing is down, stalled, or slowed, and no work is held on provider capacity. That was read at", "No instance of the program manager role is configured, and none has a restart request open. That was read at"},
 		// What waits on the operator could not be read, so it is said as that
 		// and never as nothing waiting, and the queue could not be read.
 		"degraded":   {`<p id="yours-problem" class="problem">Could not be read: the recorded directives could not be read`, `<a id="yours-link" class="page-link yours-link" href="#yours">Waiting on you: could not be read</a>`, `<p id="pipeline-problem" class="problem">Could not be read: the admitted work could not be read`},
@@ -1518,8 +1530,8 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 	if uncounted := page("epics-uncounted"); !strings.Contains(uncounted, `<p class="epic-uncounted">Its members could not be counted: the tracker could not be listed: bd list timed out after 2m0s</p>`) || strings.Contains(uncounted, `class="epic-bar"`) || strings.Contains(uncounted, "0 of ") {
 		t.Errorf("the epics-uncounted render does not say why its members could not be counted in place of a bar")
 	}
-	if none := page("epics-none-open"); !strings.Contains(none, `<p id="epics-empty" class="empty">Every epic you named has ended.</p>`) {
-		t.Errorf("the epics-none-open render does not say on one line that every epic has ended")
+	if none := page("epics-none-open"); strings.Contains(none, `<section id="epics"`) || !strings.Contains(none, `tabindex="-1">Nothing to show in: Open epics.</p>`) {
+		t.Errorf("the epics-none-open render does not name Open epics in the line at the foot in place of its section")
 	}
 	// A standing that says nothing of the mode leaves the header silent on it.
 	if body := page("busy"); !strings.Contains(body, `<div id="factory-mode" class="factory-mode" hidden>`) || strings.Contains(body, "Mode: ") {
@@ -1750,8 +1762,12 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 	// Running now and Waiting never draw the same run, and a run with no
 	// process is drawn in Waiting, saying so.
 	waiting := page("waiting")
-	live := waiting[strings.Index(waiting, `id="live"`):strings.Index(waiting, `id="paused"`)]
-	held := waiting[strings.Index(waiting, `id="paused"`):strings.Index(waiting, `id="pipeline"`)]
+	drawn := func(id string) string {
+		_, after, _ := strings.Cut(waiting, `<section id="`+id+`"`)
+		body, _, _ := strings.Cut(after, "</section>")
+		return body
+	}
+	live, held := drawn("live"), drawn("paused")
 	for _, run := range []string{"run-ci-0", "run-ci-4", "run-dep", "run-epic", "run-guard", "run-forge", "run-remote", "run-dead"} {
 		if strings.Contains(live, run) || !strings.Contains(held, run) {
 			t.Errorf("run %s is not drawn in Waiting alone", run)

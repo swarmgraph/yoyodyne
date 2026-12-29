@@ -143,18 +143,6 @@
             </div>
           </div>
         </section>
-        <section id="epics" class="panel epics" data-state="empty" aria-labelledby="epics-heading">
-          <div class="panel-head">
-            <h2 id="epics-heading">
-              <span class="heading-name">Open epics</span>
-              <span id="epics-heading-count" class="heading-count"></span>
-            </h2>
-            <p class="panel-note">each epic you named and have not ended: what it is doing, who it waits on, and what it has cost, with its history folded under it</p>
-          </div>
-          <div class="section-empty">
-            <p id="epics-empty" class="empty">Every epic you named has ended.</p>
-          </div>
-        </section>
         <section id="summary" class="panel summary" data-state="ready" aria-labelledby="summary-heading">
           <div class="panel-head">
             <h2 id="summary-heading">Summary</h2>
@@ -1284,6 +1272,9 @@
             </div>
           </div>
         </section>
+        <div role="status">
+          <p id="empty-sections" class="empty-sections" tabindex="-1">Nothing to show in: Open epics.</p>
+        </div>
       </div>
     </main>
     <script src="about:blank" data-note="the script ran once to produce this render; it is not loaded again here"></script>
