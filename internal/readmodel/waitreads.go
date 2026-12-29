@@ -2,6 +2,7 @@ package readmodel
 
 import (
 	"context"
+	"fmt"
 	"strings"
 
 	"github.com/mason-bryant/yoyodyne/internal/backlog"
@@ -27,10 +28,11 @@ const maxWaitAncestry = 16
 // level in one batched call (beads.Client.ItemsAsListed).
 //
 // endWaits runs in every pull of `yoyo work --watch` and every reading of the
-// holds, and asked the tracker for each of those items with a `bd show` of its
-// own. bd lets one command into its store at a time, reads included, so dozens
-// of reads made one after another in every pull kept the store busy and every
-// listing waited behind them
+// holds. A status reading answers it from the listing it already has
+// (listedWork); a pull and a conversation ask the tracker. They once asked for
+// each of those items with a `bd show` of its own. bd lets one command into its
+// store at a time, reads included, so dozens of reads made one after another in
+// every pull kept the store busy and every listing waited behind them
 // (docs/history/diagnoses/yoyodyne-ifd-428-126-4-24-slow-listings.md). Read together,
 // they wait once for each level of the deepest chain.
 //
@@ -110,19 +112,16 @@ func readWaitsAhead(ctx context.Context, held map[string]backlog.Hold, waited Wa
 	return reads
 }
 
-// waitedOn is the reading of waited work a standing's holds ask (endWaits): the
-// tracker the sources were given, with each call bounded by the sources'
-// tracker time limit. A standing hands its listings a shared tracker
-// (sharedlisting.go), which answers listings and cannot show one item, so the
-// tracker underneath it is what is asked; were it not, every surface built on a
-// standing, the factory health check among them, would say of every wait that
-// nothing could ask whether its work had closed.
+// waitedOn is the reading of waited work a standing's holds ask (endWaits),
+// with each answer bounded by the sources' tracker time limit. A standing reads
+// it out of the listing of every item it already shares (listedWork), so its
+// waits cost the tracker nothing more. Any other reading asks its tracker.
 func (s Sources) waitedOn() WaitedOn {
-	var tracker any = s.Tracker
 	if shared, ok := s.Tracker.(*sharedTracker); ok {
-		tracker = shared.tracker
+		listed := &listedWork{shared: shared}
+		return boundedWaitedOnMany{boundedWaitedOn: boundedWaitedOn{waited: listed, bound: s.bounded}, many: listed}
 	}
-	waited := WaitedOnOf(tracker)
+	waited := WaitedOnOf(s.Tracker)
 	if waited == nil {
 		return nil
 	}
@@ -131,6 +130,53 @@ func (s Sources) waitedOn() WaitedOn {
 		return boundedWaitedOnMany{boundedWaitedOn: bounded, many: many}
 	}
 	return bounded
+}
+
+// listedWork answers waited work out of a reading's one listing of every item
+// (sharedlisting.go), which holds what endWaits needs of each: its status, its
+// closed time and its parent. Asking the tracker instead costs one more listing,
+// each after the last, for every level of a held item's parents, and a status
+// reading made while people are writing can run past its deadline on them.
+//
+// The listing may be a minute old, so for that long a wait whose work has just
+// closed still reads as standing, as the rest of the reading has that work still
+// unfinished. Only a reading that shows where things stand is answered this way:
+// a pull and a conversation act on the holds, and ask the tracker itself.
+type listedWork struct {
+	shared *sharedTracker
+	items  map[string]beads.WorkItem
+}
+
+func (l *listedWork) ItemsAsListed(ctx context.Context, ids []string) (map[string]beads.WorkItem, error) {
+	if l.items == nil {
+		every, err := l.shared.List(ctx, "")
+		if err != nil {
+			return nil, err
+		}
+		l.items = make(map[string]beads.WorkItem, len(every))
+		for _, item := range every {
+			l.items[item.ID] = item
+		}
+	}
+	found := make(map[string]beads.WorkItem, len(ids))
+	for _, id := range ids {
+		if item, ok := l.items[id]; ok {
+			found[id] = item
+		}
+	}
+	return found, nil
+}
+
+func (l *listedWork) Show(ctx context.Context, id string) (beads.WorkItem, error) {
+	items, err := l.ItemsAsListed(ctx, []string{id})
+	if err != nil {
+		return beads.WorkItem{}, err
+	}
+	item, found := items[id]
+	if !found {
+		return beads.WorkItem{}, fmt.Errorf("its latest listing of every item has no %s", id)
+	}
+	return item, nil
 }
 
 // boundedWaitedOn shows one item under a bound of its own for each call.

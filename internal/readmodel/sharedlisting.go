@@ -148,12 +148,22 @@ type sharedRead struct {
 // sharing is the sources with their tracker answering from one listing and one
 // readiness query. A source with no tracker, or one already shared, is returned
 // as it is.
-func (s Sources) sharing() (Sources, *sharedTracker) {
+//
+// The context returned is the one the rest of the reading is made under: a
+// reading is one picture, so everything it asks the tracker, the listings and
+// anything else, is passed over in the tracker's line for no longer in all than
+// one picture may be (beads.Client.OnePicture).
+func (s Sources) sharing(ctx context.Context) (context.Context, Sources, *sharedTracker) {
 	if s.Tracker == nil {
-		return s, nil
+		return ctx, s, nil
 	}
 	if shared, ok := s.Tracker.(*sharedTracker); ok {
-		return s, shared
+		return ctx, s, shared
+	}
+	if tracker, ok := s.Tracker.(interface {
+		OnePicture(context.Context) context.Context
+	}); ok {
+		ctx = tracker.OnePicture(ctx)
 	}
 	shared := &sharedTracker{tracker: s.Tracker, bound: s.bounded, readings: s.TrackerReadings, wait: sharedReadingWait, now: s.now}
 	// A caller waiting for the shared reading waits out the one being made,
@@ -162,7 +172,7 @@ func (s Sources) sharing() (Sources, *sharedTracker) {
 		shared.wait = 2 * s.TrackerTimeout
 	}
 	s.Tracker = shared
-	return s, shared
+	return ctx, s, shared
 }
 
 // start begins both tracker commands, each under its own bound and under the
@@ -173,13 +183,6 @@ func (t *sharedTracker) start(ctx context.Context) {
 		return
 	}
 	t.once.Do(func() {
-		// Every command of this reading is one picture's, so together they are
-		// passed over in the tracker's line for no longer than one may be.
-		if tracker, ok := t.tracker.(interface {
-			OnePicture(context.Context) context.Context
-		}); ok {
-			ctx = tracker.OnePicture(ctx)
-		}
 		t.every.done = make(chan struct{})
 		t.ready.done = make(chan struct{})
 		if t.readings != nil {

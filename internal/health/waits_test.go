@@ -2,7 +2,6 @@ package health
 
 import (
 	"context"
-	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -13,41 +12,6 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
-// showingTracker is a tracker that also shows single items, as beads.Client
-// does, by one id or several at once. With silent set it answers no show until
-// the call's own bound ends it, as a store held by another command does.
-type showingTracker struct {
-	trackerOf
-	shown  map[string]beads.WorkItem
-	silent bool
-}
-
-func (t showingTracker) Show(ctx context.Context, id string) (beads.WorkItem, error) {
-	items, err := t.ItemsAsListed(ctx, []string{id})
-	if err != nil {
-		return beads.WorkItem{}, err
-	}
-	item, found := items[id]
-	if !found {
-		return beads.WorkItem{}, errors.New("no issue found: " + id)
-	}
-	return item, nil
-}
-
-func (t showingTracker) ItemsAsListed(ctx context.Context, ids []string) (map[string]beads.WorkItem, error) {
-	if t.silent {
-		<-ctx.Done()
-		return nil, ctx.Err()
-	}
-	items := map[string]beads.WorkItem{}
-	for _, id := range ids {
-		if item, found := t.shown[id]; found {
-			items[id] = item
-		}
-	}
-	return items, nil
-}
-
 // waitDecisions is the triage record of one item: the development manager
 // decided to wait on named work about its stopped run.
 type waitDecisions map[string]runstate.TriageCounters
@@ -57,12 +21,12 @@ func (d waitDecisions) Counters(workItemID string) (runstate.TriageCounters, err
 }
 
 // The factory health check reads a stoppage the development manager decided
-// to wait on named work for through the same tracker reading the other
-// surfaces use: once that work has closed, it says so, when, and that her
-// decision is owed; while it is open, the wait stands; and a tracker that does
-// not answer within its time limit is said to have not answered, naming the
-// work, with nothing about what was or was not connected to it. The
-// yoyodyne-ifd.435.20 shape is the one tested.
+// to wait on named work for as the other surfaces do, out of the one listing of
+// every item its reading makes: once that work has closed, it says so, when, and
+// that her decision is owed; while it is open, the wait stands; and work the
+// listing does not hold is said to be unreadable, naming it, with nothing about
+// what was or was not connected to it. The yoyodyne-ifd.435.20 shape is the one
+// tested.
 func TestTheHealthCheckSaysWhetherTheWorkAStoppageWaitsOnHasClosed(t *testing.T) {
 	t.Parallel()
 
@@ -76,21 +40,14 @@ func TestTheHealthCheckSaysWhetherTheWorkAStoppageWaitsOnHasClosed(t *testing.T)
 	decisions := waitDecisions{item: {WorkItemID: item, Decisions: []runstate.TriageDecision{
 		{Decision: runstate.TriageDecisionWait, RunID: stopped.RunID, DecidedAt: stoppedAt.Add(time.Hour), WaitsOn: waitsOn},
 	}}}
-	listed := trackerOf{"blocked": {{ID: item, Title: "the loopback sandbox", Status: "blocked"}}}
+	held := beads.WorkItem{ID: item, Title: "the loopback sandbox", Status: "blocked"}
 
-	// The limit bounds every tracker command the reading makes, the listing that
-	// finds the held item included, and the listing is answered on another
-	// goroutine (readmodel's sharedTracker). A limit the listing can miss on a
-	// loaded machine leaves the held item unlisted and the observation empty, so
-	// a tracker that answers gets a limit nothing waits out, and the one that does
-	// not answer gets one long enough for the listing beside it to finish.
-	const answers, silentFor = time.Minute, 2 * time.Second
-	needs := func(t *testing.T, tracker readmodel.Tracker, limit time.Duration) string {
+	needs := func(t *testing.T, tracker trackerOf) string {
 		t.Helper()
 		observer, _ := whole(t)
 		services := observer.standing(context.Background()).Services
 		sources := readmodel.Sources{Runs: fakeRuns{}, Stoppages: stoppedRuns{stopped}, Decisions: decisions, Tracker: tracker,
-			TrackerTimeout: limit, Capacity: 2, Now: func() time.Time { return observedAt }}
+			TrackerTimeout: time.Minute, Capacity: 2, Now: func() time.Time { return observedAt }}
 		observer.Standing = func(ctx context.Context) readmodel.Standing {
 			standing := readmodel.ReadStanding(ctx, sources)
 			standing.Services = services
@@ -106,9 +63,7 @@ func TestTheHealthCheckSaysWhetherTheWorkAStoppageWaitsOnHasClosed(t *testing.T)
 
 	t.Run("closed", func(t *testing.T) {
 		t.Parallel()
-		said := needs(t, showingTracker{trackerOf: listed, shown: map[string]beads.WorkItem{
-			waitsOn: {ID: waitsOn, Status: "closed", ClosedAt: closedAt},
-		}}, answers)
+		said := needs(t, trackerOf{"blocked": {held}, "closed": {{ID: waitsOn, Status: "closed", ClosedAt: closedAt}}})
 		for _, want := range []string{
 			waitsOn + ", the work the development manager was waiting on, closed " + closedAt.Local().Format("2006-01-02 15:04 MST"),
 			"that wait is over and the stoppage needs her decision",
@@ -123,18 +78,16 @@ func TestTheHealthCheckSaysWhetherTheWorkAStoppageWaitsOnHasClosed(t *testing.T)
 	})
 	t.Run("open", func(t *testing.T) {
 		t.Parallel()
-		said := needs(t, showingTracker{trackerOf: listed, shown: map[string]beads.WorkItem{
-			waitsOn: {ID: waitsOn, Status: "in_progress"},
-		}}, answers)
+		said := needs(t, trackerOf{"blocked": {held}, "in_progress": {{ID: waitsOn, Status: "in_progress"}}})
 		if !strings.Contains(said, "decided to wait on "+waitsOn) || !strings.Contains(said, "once it is closed") ||
 			strings.Contains(said, "could not be read") {
 			t.Fatalf("held stoppage needs %q, want the wait standing, as the other surfaces say it", said)
 		}
 	})
-	t.Run("tracker does not answer", func(t *testing.T) {
+	t.Run("not in the listing", func(t *testing.T) {
 		t.Parallel()
-		said := needs(t, showingTracker{trackerOf: listed, silent: true}, silentFor)
-		for _, want := range []string{"whether " + waitsOn + " is closed could not be read", "the tracker did not answer in time",
+		said := needs(t, trackerOf{"blocked": {held}})
+		for _, want := range []string{"whether " + waitsOn + " is closed could not be read", "its latest listing of every item has no " + waitsOn,
 			"cannot say whether that wait still stands"} {
 			if !strings.Contains(said, want) {
 				t.Fatalf("held stoppage needs %q, want it to say %q", said, want)

@@ -160,7 +160,7 @@ func ReadBacklog(ctx context.Context, sources Sources) Backlog {
 	}
 	// One listing of every item and one readiness query, shared with whatever
 	// else is reading the tracker (sharedlisting.go).
-	sources, shared := sources.sharing()
+	ctx, sources, shared := sources.sharing(ctx)
 	shared.start(ctx)
 	defer shared.finish()
 
