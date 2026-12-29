@@ -168,7 +168,8 @@ arrives, in order, and the thread reads itself again every 4 seconds while she
 answers, with the sidebar shown or hidden. The ring goes only when her whole
 answer has ended, which is when her conversation is no longer held for your
 message. A refusal, such as from the shared token, is said under the box, the
-ring goes, and nothing is sent. Where the dashboard cannot be reached, the page
+ring goes, and nothing is sent. Where the dashboard cannot be reached, or its
+answer is lost or cannot be read, the page
 cannot know whether it took your message: it says so, keeps your words in the
 box, and reads the thread again, which shows the message if it was sent.
 
@@ -640,7 +641,10 @@ the goals admit, which only you decide, or a step only a person can take.
   question to the conversation of the role that raised it and decides
   nothing. Each is your own act, needs your own token, and is refused with
   the reason for the token the dashboard printed; what came of it is said
-  at the top of the list, and a decision you decided leaves the list. Where
+  at the top of the list, and a decision you decided leaves the list. An
+  answer that is lost is [said as it is on the main
+  page](deciding-from-the-dashboard-page.md#when-the-answer-is-lost), and what
+  you wrote stays in its box. Where
   the decisions could not be read, the entry says it is decided from the main
   page instead.
 - **A step only a person can take** has no button, because nothing on the

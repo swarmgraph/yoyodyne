@@ -14,16 +14,20 @@ package machinedash
 // left off: the factory's port refuses any Origin, and the one dashboard has
 // already checked the browser's against its own address.
 //
-// The body is copied, never parsed, so it can be sent again once if the
-// factory refuses the secret: a refused secret is refused before the factory
-// looks at anything else, so nothing was done the first time. Only the
-// answer's status is read, to see a refused secret; the answer goes back with
-// its headers and body as they came.
+// The body is copied, never parsed, so a request can be sent again once. A
+// reading, a GET or a HEAD, is sent again after any failure. Every other
+// request is an act, sent again only where it is certain the factory did
+// nothing with the first: it refused the secret, which it does before it looks
+// at anything else, or no connection to its port could be opened. After any
+// other failure the factory may have taken the act, so it is not sent again,
+// and the answer says that this is not known (notKnown). Only the answer's
+// status is read, to see a refused secret; the answer goes back with its
+// headers and body as they came.
 //
 // Where the factory listens is asked of the factory itself, through its own
 // `yoyo dashboard address --json`, run the one way the director reaches a
 // factory (Reaching). The answer is kept in memory only, and asked for again
-// when a request is refused or the port does not answer. What became of the
+// after a refused secret or any other failure. What became of the
 // last request to each factory is kept beside it, also in memory only, so the
 // page the one dashboard draws in its place can say why.
 //
@@ -40,7 +44,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
+	"net/http/httptrace"
+	"net/url"
 	"strconv"
 	"strings"
 	"sync"
@@ -104,6 +111,9 @@ type forwarder struct {
 	factories Factories
 	client    *http.Client
 	limit     time.Duration
+	// bound gives one forwarded request its time limit. Only a test replaces
+	// it, to end the limit at a moment it chooses rather than by the clock.
+	bound func(context.Context) (context.Context, context.CancelFunc)
 
 	lock   sync.Mutex
 	known  map[string]Address
@@ -111,7 +121,7 @@ type forwarder struct {
 }
 
 func newForwarder(factories Factories) *forwarder {
-	return &forwarder{
+	f := &forwarder{
 		factories: factories,
 		// A redirect from a factory goes back to the browser as it came.
 		// No proxy is ever asked, whatever the environment says: the factory
@@ -124,6 +134,10 @@ func newForwarder(factories Factories) *forwarder {
 		known:  map[string]Address{},
 		failed: map[string]Unserved{},
 	}
+	f.bound = func(ctx context.Context) (context.Context, context.CancelFunc) {
+		return context.WithTimeout(ctx, f.limit)
+	}
+	return f
 }
 
 // address is the factory's address as last read, or read now.
@@ -186,10 +200,32 @@ func (f *forwarder) served(ctx context.Context, id string) *Unserved {
 	return unserved
 }
 
+// notKnown is an act a factory may or may not have taken: its dashboard stopped
+// answering once the act could have reached it.
+type notKnown struct {
+	id  string
+	err error
+}
+
+func (n *notKnown) Error() string {
+	err := n.err
+	// The words around the error already say what was asked and of whom.
+	var asked *url.Error
+	if errors.As(err, &asked) {
+		err = asked.Err
+	}
+	return "It is not known whether " + n.id + " took this. Its dashboard stopped answering before it replied. The error was: " + err.Error()
+}
+
+// errSecretRefused is a factory's dashboard refusing the secret, which it does
+// before it looks at anything else in a request.
+var errSecretRefused = errors.New("it refused the secret its own `" + AddressCommand + "` gave")
+
 // forward sends the request on to the factory and writes its answer back, or
-// answers why it could not, with nothing written.
+// answers why it could not, with nothing written: a notKnown error where the
+// factory may have taken the act.
 func (f *forwarder) forward(writer http.ResponseWriter, request *http.Request, id, rest, person string) (*Unserved, error) {
-	ctx, cancel := context.WithTimeout(request.Context(), f.limit)
+	ctx, cancel := f.bound(request.Context())
 	defer cancel()
 	var body []byte
 	if request.Body != nil {
@@ -206,30 +242,27 @@ func (f *forwarder) forward(writer http.ResponseWriter, request *http.Request, i
 	if err != nil || unserved != nil {
 		return unserved, err
 	}
-	answer, tryErr := f.try(ctx, request, address, rest, person, body)
-	if tryErr != nil || answer.StatusCode == http.StatusUnauthorized {
-		// The port did not answer, or the secret was refused: the factory's
-		// dashboard may have restarted, so its address is asked for again.
-		if answer != nil {
-			answer.Body.Close()
-		}
+	reading := request.Method == http.MethodGet || request.Method == http.MethodHead
+	answer, nothingDone, tryErr := f.try(ctx, request, address, rest, person, body)
+	if tryErr != nil && (reading || nothingDone) {
+		// The factory's dashboard may have restarted, so its address is asked
+		// for again.
 		address, unserved, err = f.address(ctx, id, true)
 		if err != nil || unserved != nil {
 			return unserved, err
 		}
-		answer, tryErr = f.try(ctx, request, address, rest, person, body)
-		if tryErr == nil && answer.StatusCode == http.StatusUnauthorized {
-			answer.Body.Close()
-			tryErr = errors.New("it refused the secret its own `" + AddressCommand + "` gave")
+		answer, nothingDone, tryErr = f.try(ctx, request, address, rest, person, body)
+	}
+	if tryErr != nil {
+		f.forget(id)
+		failure := Unserved{Why: "its dashboard is not answering: " + tryErr.Error()}
+		f.lock.Lock()
+		f.failed[id] = failure
+		f.lock.Unlock()
+		if !reading && !nothingDone {
+			return nil, &notKnown{id: id, err: tryErr}
 		}
-		if tryErr != nil {
-			f.forget(id)
-			failure := Unserved{Why: "its dashboard is not answering: " + tryErr.Error()}
-			f.lock.Lock()
-			f.failed[id] = failure
-			f.lock.Unlock()
-			return &failure, nil
-		}
+		return &failure, nil
 	}
 	defer answer.Body.Close()
 	f.lock.Lock()
@@ -246,14 +279,22 @@ func (f *forwarder) forward(writer http.ResponseWriter, request *http.Request, i
 
 var errTooLarge = errors.New("the request's body is larger than any factory accepts")
 
-// dropped are the browser's headers never sent on to a factory.
+// dropped are the browser's headers never sent on to a factory. The two
+// idempotency keys are among them because Go's web client sends a POST that
+// carries either again by itself when a connection breaks.
 var dropped = map[string]bool{
 	"Authorization": true, "Cookie": true, "Origin": true, "Referer": true, PersonHeader: true,
 	"Connection": true, "Keep-Alive": true, "Proxy-Authorization": true, "Proxy-Connection": true,
 	"Te": true, "Trailer": true, "Transfer-Encoding": true, "Upgrade": true,
+	"Idempotency-Key": true, "X-Idempotency-Key": true,
 }
 
-func (f *forwarder) try(ctx context.Context, request *http.Request, address Address, rest, person string, body []byte) (*http.Response, error) {
+// try sends the request once. Where it fails, nothingDone is whether it is
+// certain that the factory did nothing with it: it refused the secret, or no
+// connection to its port could be opened. A connection the client gave up on
+// before writing to it is followed by a new one, so a failure to open that one
+// counts too.
+func (f *forwarder) try(ctx context.Context, request *http.Request, address Address, rest, person string, body []byte) (answer *http.Response, nothingDone bool, err error) {
 	host := "127.0.0.1:" + strconv.Itoa(address.Port)
 	target := "http://" + host + rest
 	if request.URL.RawQuery != "" {
@@ -263,9 +304,11 @@ func (f *forwarder) try(ctx context.Context, request *http.Request, address Addr
 	if body != nil {
 		reader = bytes.NewReader(body)
 	}
+	connected := false
+	ctx = httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{GotConn: func(httptrace.GotConnInfo) { connected = true }})
 	out, err := http.NewRequestWithContext(ctx, request.Method, target, reader)
 	if err != nil {
-		return nil, err
+		return nil, true, err
 	}
 	for name, values := range request.Header {
 		if !dropped[http.CanonicalHeaderKey(name)] {
@@ -277,7 +320,16 @@ func (f *forwarder) try(ctx context.Context, request *http.Request, address Addr
 	if person != "" {
 		out.Header.Set(PersonHeader, person)
 	}
-	return f.client.Do(out)
+	answer, err = f.client.Do(out)
+	if err != nil {
+		var opening *net.OpError
+		return nil, !connected || (errors.As(err, &opening) && opening.Op == "dial"), err
+	}
+	if answer.StatusCode == http.StatusUnauthorized {
+		answer.Body.Close()
+		return nil, true, errSecretRefused
+	}
+	return answer, false, nil
 }
 
 // Reaching finds each factory the director's one way: the projects through

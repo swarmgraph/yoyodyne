@@ -168,6 +168,13 @@ what it found:
   `goal` samples, the line at the foot of the main page naming its empty
   sections, sections leaving and returning without a reload, and what a screen
   reader and the keyboard meet.
+- `tests/lost-answers.spec.js`: in both windows, on the `documents-waiting`
+  sample, what the decisions window says when an act is answered with
+  `not_known`, with something that is not JSON, or not at all: that it is not
+  known whether the decision or question was taken, never that nothing was
+  done, with what was written kept and the list read again. The three answers
+  are in `lost-answers.js`, which `tests/document-page.spec.js` holds a message
+  about a passage and the list of what waits on you to as well.
 - `tests/work-items.spec.js`: in both windows, the work items page's rows,
   filter and search.
 - `tests/page-style.spec.js`: in both windows, that Waiting on a decision has

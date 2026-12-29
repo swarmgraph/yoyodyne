@@ -120,6 +120,20 @@ A document's own page takes the same decisions, by the same rules, from
 That page also sends questions about one passage, and edits to it, which decide
 nothing and need the `own-intent` grant.
 
+## When the answer is lost
+
+The dashboard can take what you sent and stop before it answers. The page then
+says that it is not known whether it was taken, and what it knows of why. It
+says that nothing was done only where the dashboard gave a refusal with its
+reason. What you wrote stays in its box either way.
+
+- **After a decision**, the page reads the list of what waits on you again. A
+  decision that was recorded leaves the list. One still there can be taken
+  again, because a decision already taken is refused.
+- **After a question**, look in the conversation it was put to before you send
+  it again. The page names the command that shows it: `yoyo chat` for the Lead
+  Product Manager's, or `yoyo agent chat <agent>` for another role's.
+
 ## How a decision is recorded
 
 A decision is recorded exactly as the verb typed at the command line records

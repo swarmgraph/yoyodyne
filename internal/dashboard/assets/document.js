@@ -2924,36 +2924,37 @@
   }
 
   // sendAct posts one act, decide or ask, to the dashboard as the main page
-  // does, and says what came of it at the top of the list.
-  function sendAct(act, body, decided) {
+  // does, and says what came of it at the top of the list. decision is what it
+  // decides or asks about, and passage is set where it asks about that instead.
+  // An act that was not taken leaves what was written in place.
+  function sendAct(act, body, decision, passage) {
     function say(words) {
       waitingOutcome = words;
       text("waiting-outcome", words);
       text("impact-kept", words);
     }
     say("Sending…");
-    fetch(root + "api/acts/" + act, {
+    pageWords.actOutcome(fetch(root + "api/acts/" + act, {
       method: "POST",
       headers: { Accept: "application/json", "Content-Type": "application/json", Authorization: "Bearer " + waitingToken },
       cache: "no-store",
       body: JSON.stringify(body)
-    }).then(function (response) {
-      return response.json().then(function (answer) {
-        if (!response.ok) {
-          return "Refused, so nothing was done: " + ((answer && answer.error) || (response.status + " " + response.statusText));
+    })).then(function (outcome) {
+      var answer = outcome.taken;
+      if (answer) {
+        if (act === "decide") {
+          decidedHere[decisionVersion(decision)] = true;
         }
-        if (decided) {
-          decidedHere[decisionVersion(decided)] = true;
-        }
-        return (answer.decided ? "Done as " + answer.person + ": " : "Asked as " + answer.person + ": ") + answer.done;
-      }, function () {
-        return "Refused, so nothing was done: " + response.status + " " + response.statusText + ", and the answer was not JSON";
-      });
-    }).catch(function (error) {
-      return "The dashboard could not be reached (" + error.message + "), so nothing was done.";
-    }).then(function (said) {
-      say(said);
-      readWaiting(waitingToken);
+        say((answer.decided ? "Done as " + answer.person + ": " : "Asked as " + answer.person + ": ") + answer.done);
+      } else if (outcome.refused) {
+        say("Refused, so nothing was done: " + outcome.refused);
+      } else if (passage) {
+        say(notKnownIfSent("This passage's thread, which Ask about this opens,") + " What you wrote is kept here.");
+        readMarks(passage);
+      } else {
+        say(act === "decide" ? pageWords.decisionNotKnown(decision, outcome.notKnown) : pageWords.questionNotKnown(decision, outcome.notKnown));
+      }
+      readWaiting(waitingToken, !answer);
     });
   }
 
@@ -3015,11 +3016,11 @@
     ];
     acts.push(passage ? ["Talk it through first", function () {
       ask("Your question, sent to the Lead Product Manager with this passage; it decides nothing", "Send the question", function (question) {
-        sendAct("ask", { passage: passageOfAct(passage), question: question }, null);
+        sendAct("ask", { passage: passageOfAct(passage), question: question }, decision, passage);
       });
     }] : ["Ask about it first", function () {
       ask("Your question, sent to the " + (decision.ask_role || "role") + " that raised it; it decides nothing", "Send the question", function (question) {
-        sendAct("ask", copy({ question: question }), null);
+        sendAct("ask", copy({ question: question }), decision);
       });
     }]);
     acts.forEach(function (pair) {
@@ -3999,24 +4000,18 @@
   }
 
   // postAsk sends one ask about a passage and answers what came of it: sent or
-  // refused, with that in words, or neither where the dashboard did not say. A
-  // 502 is the one dashboard's, whose factory may have taken the ask before it
-  // stopped answering.
+  // refused, with that in words, or neither where that is not known.
   function postAsk(body) {
-    return fetch(root + "api/acts/ask", {
+    return pageWords.actOutcome(fetch(root + "api/acts/ask", {
       method: "POST",
       headers: { Accept: "application/json", "Content-Type": "application/json", Authorization: "Bearer " + waitingToken },
       cache: "no-store",
       body: JSON.stringify(body)
-    }).then(function (response) {
-      return response.json().then(function (answer) {
-        if (response.ok) {
-          return { sent: true, said: "Sent as " + answer.person + ": " + answer.done + "." };
-        }
-        return response.status === 502 ? {} : { refused: true, said: "Refused, so nothing was sent: " + ((answer && answer.error) || (response.status + " " + response.statusText)) };
-      });
-    }).catch(function () {
-      return {};
+    })).then(function (outcome) {
+      if (outcome.taken) {
+        return { sent: true, said: "Sent as " + outcome.taken.person + ": " + outcome.taken.done + "." };
+      }
+      return outcome.refused ? { refused: true, said: "Refused, so nothing was sent: " + outcome.refused } : {};
     });
   }
 
