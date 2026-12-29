@@ -93,6 +93,10 @@ var auditedDispositionReads = []dispositionSite{
 		Means: "whether the operator has answered the directive a program manager's Blocked on a human entry cites, which is the act that clears the entry. It asks whether he acted, not whether the directive still applies, so a standing instruction he answered clears the entry while staying in force.",
 	},
 	{
+		File: "internal/readmodel/passagedelivery.go", Declaration: "(*deliveryReading) links", Read: "Resolved()", Reads: 1,
+		Means: "goal attribution, not a directive: only an item whose recorded goal matched a recorded goal is listed as work attributed to the goal a passage states.",
+	},
+	{
 		File: "internal/chat/admission.go", Declaration: "(*Session) admissionGap", Read: "Resolved()", Reads: 1,
 		Means: "goal attribution, not a directive: whether the statement was matched to a recorded goal. It has no liveness reading at all.",
 	},

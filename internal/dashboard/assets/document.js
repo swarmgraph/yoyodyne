@@ -61,8 +61,9 @@
 // landed in this document since the owner last looked, from its history on the
 // target branch (/api/document-changes); when he last looked is kept in this
 // browser. Conflicts is the contradictions with other documents the document's
-// own reading carries, and says in words which kinds of conflict nothing
-// checks yet.
+// own reading carries, and the open work whose link to a passage here needs its
+// role's attention (/api/documents/<id>/delivery), and says in words which kinds
+// of conflict nothing checks yet.
 //
 // What a change to a passage would affect, under the editor and in the impact
 // panel, is worked out from records as it is asked
@@ -76,10 +77,14 @@
 // still open is counted above the text, in the tree and in Changes, with the
 // role that moves it next.
 //
-// Two areas are not made from real records yet: the delivery and
-// verification panels beside a selected passage. They are drawn from the example
-// file document-examples.js and from nothing else, each under the
-// heading "Example, not from your records", and what is done in them is kept
+// The work that carries out an agreed passage, in the delivery panel, is read
+// from the documents, the work items, the epics and the merge records when the
+// panel is opened (/api/documents/<id>/delivery).
+//
+// One area is not made from real records yet: the verification panel beside a
+// selected passage. It is drawn from the example
+// file document-examples.js and from nothing else, under the
+// heading "Example, not from your records", and what is done in it is kept
 // in this browser only and sends nothing (section 8).
 //
 // The token is the main page's, held under the same local storage key on the
@@ -1977,7 +1982,7 @@
       drawThread();
     } else if (panelKind === "waiting") {
       readWaiting(waitingToken, true);
-    } else if (panelKind === "changes" || panelKind === "conflicts" || panelKind === "outcome") {
+    } else if (panelKind === "changes" || panelKind === "conflicts" || panelKind === "outcome" || panelKind === "delivery") {
       panelDrawers[panelKind]();
     }
     if (window.innerWidth < 900) {
@@ -2509,8 +2514,7 @@
 
   // The kinds of conflict nothing records yet, and why each is not checked.
   var conflictsNotChecked = [
-    ["Agreed passages the product breaks", "No test, check or review is named against a passage yet, so a failing one cannot be traced to the passage it breaks."],
-    ["Work based on an older revision", "Work items do not yet record which passage, at which revision, they were admitted for."]
+    ["Agreed passages the product breaks", "No test, check or review is named against a passage yet, so a failing one cannot be traced to the passage it breaks."]
   ];
 
   // drawConflicts lists the contradictions recorded between this document and
@@ -2562,6 +2566,7 @@
       list.appendChild(item);
     });
     into.appendChild(list);
+    drawFlagged(into);
     conflictsNotChecked.forEach(function (kind) {
       heading(kind[0] + ": not checked");
       into.appendChild(paragraph("view-line", kind[1]));
@@ -2570,6 +2575,46 @@
     heading("Passages not checked: all of them");
     into.appendChild(paragraph("view-line", "No test, check or review is named against any passage yet, so whether the product does what this document says is not known for any of its " +
       plural((shown.passages || []).length, "passage") + ", " + agreed + " of them agreed."));
+  }
+
+  // drawFlagged lists the open work recorded against an older revision of a
+  // passage here, or naming one the document no longer has, as the server says
+  // it (readmodel.ReadDocumentDelivery). What is drawn goes in an element of its
+  // own, so a late answer reaches nothing once the view is drawn again.
+  function drawFlagged(into) {
+    var title = "Work based on an older revision, or naming a removed passage";
+    var heading = document.createElement("h4");
+    var says = paragraph("view-line", "Reading the work linked to this document's passages.");
+    says.setAttribute("role", "status");
+    var box = document.createElement("div");
+    box.id = "conflicts-flagged";
+    box.tabIndex = -1;
+    heading.textContent = title;
+    into.appendChild(heading);
+    into.appendChild(says);
+    into.appendChild(box);
+    readOf("/delivery").then(function (reading) {
+      var unread = reading.unread || [];
+      var words = title + ": " + howMany(reading.flagged.length, unread.length > 0);
+      heading.textContent = words;
+      says.textContent = (reading.flagged.length ? "" : unread.length ? "None was found in what could be read." : "No open work is linked to an older revision of a passage here, or to a passage it no longer has.") +
+        notAllRead(unread);
+      says.hidden = says.textContent === "";
+      if (reading.flagged.length === 0) {
+        return;
+      }
+      foldingHeading(heading, box.id, words, tenRows(box, entriesList(), reading.flagged.map(function (item) {
+        var row = workEntry(item);
+        row.insertBefore(paragraph("view-line", "Passage: " + item.flag.passage), row.firstChild);
+        if (item.flag.open) {
+          row.appendChild(opening(item.flag.open, "Conflicts", false));
+        }
+        return row;
+      }), "items"));
+    }).catch(function (error) {
+      heading.textContent = title + ": could not be read";
+      says.textContent = "The work linked to this document's passages could not be read: " + error.message + ". Opening this list again asks again.";
+    });
   }
 
   // ---- what waits on the owner, from real records --------------------------
@@ -2626,6 +2671,7 @@
         identity: listed.identity || "",
         entry: (byIdentity[listed.identity] || {}).entry || {},
         step: listed.step || null,
+        serves: listed.serves || [],
         key: listed.decision || "",
         decision: decision
       });
@@ -2665,18 +2711,19 @@
   }
 
   // goToPassage follows a link to a passage of this same document: the panel
-  // closes and the passage opens where it stands, selected and focused.
-  function goToPassage(address) {
+  // closes and the passage opens where it stands, selected and focused. address
+  // is its address or its identity, and because is why it was gone to.
+  function goToPassage(address, because) {
     sideBar.show(false, true);
     if (formattedView.hidden) {
       setView("formatted", true);
     }
     window.history.replaceState(null, "", window.location.pathname + window.location.search + "#" + encodeURI(address));
     toHeading();
-    if (selected && selected.address === address) {
+    if (selected && (selected.address === address || selected.id === address)) {
       selected.element.focus({ preventScroll: true });
-      passageNote.textContent = "Opened " + selected.name + ", which something waiting on you comes from.";
-    } else {
+      passageNote.textContent = "Opened " + selected.name + ", " + because + ".";
+    } else if (!identityShape.test(address)) {
       passageNote.textContent = "This document has no passage at the start of that section, so the page has gone to its heading.";
     }
   }
@@ -2688,11 +2735,29 @@
     return a;
   }
 
+  // linkToPassage is a link to a passage by its document's address on the
+  // dashboard and its own address or identity. One of this document opens in
+  // place.
+  function linkToPassage(page, of, address, words, because) {
+    var a = linkTo(pageAddress.under(root, page) + "#" + encodeURI(address), words);
+    if (of === id) {
+      a.addEventListener("click", function (event) {
+        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+          return;
+        }
+        event.preventDefault();
+        goToPassage(address, because);
+      });
+    }
+    return a;
+  }
+
   // whereFrom is the line saying which passage an entry comes from, with a
   // link to it, or saying in words that it comes from none. Which document
   // and section an entry names is read from its own record: a waiting
-  // document names both, a proposed change names its document.
-  function whereFrom(entry) {
+  // document names both, a proposed change names its document. serves is each
+  // passage the entry's work item says it serves.
+  function whereFrom(entry, serves) {
     var line = document.createElement("p");
     line.className = "view-line waiting-from";
     var named = entry.document_approval ? entry.document_approval.document : (entry.amendment ? entry.amendment.artifact : "");
@@ -2703,18 +2768,25 @@
       var title = at.title || at.id;
       line.setAttribute("data-from", "passage");
       line.appendChild(document.createTextNode("It comes from the section “" + section + "” of " + title + ", which it replaces. "));
-      var a = linkTo(pageAddress.under(root, at.address) + "#" + encodeURI(address),
-        "Open the passage it comes from, at the start of “" + section + "” in " + title);
-      if (at.id === id) {
-        a.addEventListener("click", function (event) {
-          if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
-            return;
-          }
-          event.preventDefault();
-          goToPassage(address);
-        });
+      line.appendChild(linkToPassage(at.address, at.id, address,
+        "Open the passage it comes from, at the start of “" + section + "” in " + title, "which something waiting on you comes from"));
+      return line;
+    }
+    if (serves.length > 0) {
+      line.setAttribute("data-from", "passage");
+      serves.forEach(function (served) {
+        var of = treeLine(served.document);
+        line.appendChild(document.createTextNode("Its work item serves a passage of " + (of ? of.title || of.id : served.document + ", which is not in the document tree") +
+          ", recorded at revision " + served.revision + ". "));
+        if (of) {
+          line.appendChild(linkToPassage(of.address, of.id, served.passage, "Open the passage it serves in " + (of.title || of.id), "which the work item of something waiting on you serves"));
+          line.appendChild(document.createTextNode(". "));
+        }
+      });
+      if (at) {
+        line.appendChild(document.createTextNode("The change itself is to " + (at.title || at.id) + ". "));
+        line.appendChild(linkTo(pageAddress.under(root, at.address), "Open " + (at.title || at.id)));
       }
-      line.appendChild(a);
       return line;
     }
     line.setAttribute("data-from", "none");
@@ -2975,8 +3047,9 @@
           ? "It is a decision, but the decisions could not be read, so it is decided from the main page."
           : "Only you can take it, and nothing on this page takes it, so it has no button."));
       }
-      item.appendChild(whereFrom(entry));
-      if (entry.work_item_id) {
+      item.appendChild(whereFrom(entry, listed.serves));
+      // The passages its work item serves stand in place of the item itself.
+      if (entry.work_item_id && listed.serves.length === 0) {
         // A work item he had open stays open when its entry is drawn again.
         var opened = before && before.querySelector(".waiting-item-open[aria-expanded=true][data-item=\"" + CSS.escape(entry.work_item_id) + "\"]");
         if (opened) {
@@ -3048,9 +3121,10 @@
     clear(document.getElementById("outcome-entries"));
   }
 
-  // readOf reads one of this document's own records, under its address.
-  function readOf(path) {
-    return fetch(root + "api/documents/" + encodeURIComponent(id) + path, {
+  // readOf reads one of this document's own records, under its address, or of
+  // another document's where of names one.
+  function readOf(path, of) {
+    return fetch(root + "api/documents/" + encodeURIComponent(of || id) + path, {
       headers: { Accept: "application/json", Authorization: "Bearer " + waitingToken },
       cache: "no-store"
     }).then(function (response) {
@@ -3323,14 +3397,20 @@
     entries.className = "view-entries";
     var fold = tenRows(document.getElementById("impact-" + list), entries, rows, noun);
     var heading = document.getElementById("impact-" + list + "-head");
-    var button = actionButton((head || impactHeads[list]) + ": " + (partly ? "at least " : "") + rows.length, function () {
+    foldingHeading(heading, "impact-" + list, (head || impactHeads[list]) + ": " + (partly ? "at least " : "") + rows.length, fold);
+  }
+
+  // foldingHeading makes a list's heading the button that folds it. holds is
+  // the list's own id, and fold what tenRows returned for it.
+  function foldingHeading(heading, holds, words, fold) {
+    var button = actionButton(words, function () {
       var opening = button.getAttribute("aria-expanded") === "false";
       button.setAttribute("aria-expanded", String(opening));
       fold(opening);
     });
     button.className = "fold";
     button.setAttribute("aria-expanded", "true");
-    button.setAttribute("aria-controls", "impact-" + list);
+    button.setAttribute("aria-controls", holds);
     clear(heading);
     heading.appendChild(button);
   }
@@ -3488,49 +3568,201 @@
     }
   }
 
-  // drawDelivery lists what carries out a change to the passage: its epics,
-  // open work, landed changes and checks. Each epic leads back to the
-  // passage and the revision that justified it.
-  function drawDelivery() {
-    var delivery = examples.delivery || {};
-    var into = document.getElementById("delivery-groups");
-    clear(into);
-    function group(title, lines) {
-      into.appendChild(listOf(title + ": " + (lines || []).length, lines || []));
-    }
-    var heading = document.createElement("h5");
-    heading.className = "view-subheading";
-    heading.textContent = "Epics: " + (delivery.epics || []).length;
-    into.appendChild(heading);
-    var epics = document.createElement("ol");
-    epics.className = "view-entries";
-    (delivery.epics || []).forEach(function (epic) {
-      var item = document.createElement("li");
-      item.className = "view-entry";
-      item.appendChild(paragraph("view-title", epic.name));
-      item.appendChild(paragraph("view-line", epic.why));
-      var back = actionButton("Back to the passage and revision that justified it", function () {
-        followBack(epic.revision);
-      });
-      back.className = "view-open";
-      item.appendChild(back);
-      epics.appendChild(item);
-    });
-    into.appendChild(epics);
-    group("Open work", delivery.open);
-    group("Landed changes", delivery.landed);
-    group("Verification", delivery.checks);
+  // notAllRead is the sentence naming what could not be read, or nothing.
+  function notAllRead(unread) {
+    return unread.length ? " Not everything could be read: " + unread.join("; ") + "." : "";
   }
 
-  // followBack closes the delivery panel and returns to the passage it was
-  // opened from, saying which revision justified the epic; nothing is sent.
-  function followBack(revision) {
+  // howMany is a list's count, which is only the least there are while
+  // something it is read from could not be.
+  function howMany(count, partly) {
+    return !partly ? String(count) : count === 0 ? "none found" : "at least " + count;
+  }
+
+  function entriesList() {
+    var list = document.createElement("ol");
+    list.className = "view-entries";
+    return list;
+  }
+
+  // workEntry is one work item linked to a passage, as the server says it: its
+  // title and then its identifier, its state, which side recorded the link, a
+  // flag where the link needs its role's attention, and what landed for it.
+  function workEntry(item) {
+    var row = document.createElement("li");
+    row.className = "view-entry";
+    row.appendChild(itemCard(item.id, item.title));
+    row.appendChild(stateLine(item));
+    if (item.flag) {
+      row.appendChild(lineWithState("Needs attention: ", item.flag.state));
+      row.appendChild(paragraph("view-line", item.flag.says));
+    }
+    if (item.says) {
+      row.appendChild(paragraph("view-line", item.says));
+    }
+    (item.landed || []).forEach(function (landing) {
+      row.appendChild(paragraph("view-line", "Landed " + (landing.at ? pageWords.moment(landing.at) : "at a time that was not recorded") +
+        ", as commit " + landing.commit.slice(0, 12) + ", " + landing.says + "."));
+    });
+    return row;
+  }
+
+  function stateLine(item) {
+    var line = lineWithState("State: ", item.state);
+    if (item.detail) {
+      line.appendChild(document.createTextNode(": " + item.detail));
+    }
+    return line;
+  }
+
+  // deliveryReads counts the readings of a delivery asked for, so an answer
+  // that arrives after another passage's was asked for reaches nothing.
+  var deliveryReads = 0;
+
+  function showDelivery(state, says) {
+    document.getElementById("delivery").setAttribute("data-state", state);
+    text("delivery-says", says.trim());
+    text("delivery-checks", "");
+    clear(document.getElementById("delivery-groups"));
+  }
+
+  // drawDelivery reads and draws the work that carries out the passage
+  // (readmodel.ReadPassageDelivery).
+  function drawDelivery() {
+    deliveryReads += 1;
+    var asked = deliveryReads;
     var passage = panelFor;
-    sideBar.show(false, true);
-    passageNote.textContent = "Followed back from the example delivery to " + passage.name +
-      ", the passage whose revision " + revision + " justified the epic; nothing was sent or recorded.";
-    passage.element.scrollIntoView({ block: "center" });
-    passage.element.focus({ preventScroll: true });
+    showDelivery("loading", "Reading the work linked to this passage.");
+    readOf("/delivery?passage=" + encodeURIComponent(passage.id || passage.address)).then(function (reading) {
+      if (asked !== deliveryReads) {
+        return;
+      }
+      if (reading.commit !== shown.commit && !passage.id) {
+        throw new Error("the document's text has changed since this page read it, and this passage has no identity to find it by in the new text");
+      }
+      listDelivery(reading);
+    }).catch(function (error) {
+      if (asked === deliveryReads) {
+        showDelivery("error", "The delivery of this passage could not be read: " + error.message + ". Opening this panel again asks again.");
+      }
+    });
+  }
+
+  // listDelivery draws each list of a delivery with its count, which says it is
+  // the least there are while the list may lack some: a record that could not be
+  // read touches every list, the limit on items only the lists of items it cut,
+  // and the limit on merge commits only what landed.
+  function listDelivery(reading) {
+    if (!reading.agreed) {
+      showDelivery("empty", "This passage is not agreed. Work is linked only to an agreed passage.");
+      text("delivery-checks", reading.checks);
+      return;
+    }
+    var unread = reading.unread || [];
+    var partly = Boolean(unread.length || reading.commits_not_read);
+    var cut = Boolean(partly || reading.left_out);
+    var linked = reading.epics.length + reading.open.length + reading.landed.length + reading.closed.length + reading.attributed.length;
+    showDelivery(linked + reading.removed.length > 0 ? "ready" : "empty",
+      (linked > 0 ? "" : partly ? "No work linked to this passage was found in what could be read." : "No work is linked to this passage.") +
+      (reading.left_out ? " Only 100 work items are listed: " + reading.left_out + " more " + (reading.left_out === 1 ? "is" : "are") + " linked and not shown." : "") +
+      (reading.commits_not_read ? " Only the latest 100 commits to this document were read for the work it names: " + reading.commits_not_read + " older " + (reading.commits_not_read === 1 ? "one was" : "ones were") + " not." : "") +
+      (reading.merges_not_read ? " Only the newest 1,000 merge commits were read for changes the merge queue's record does not name: " + reading.merges_not_read.toLocaleString("en-US") + " older " + (reading.merges_not_read === 1 ? "one was" : "ones were") + " not." : "") +
+      notAllRead(unread));
+    text("delivery-checks", reading.checks);
+    deliveryGroup("epics", "Epics", reading.epics.map(function (epic) { return epicEntry(epic, partly); }), partly, "epics", linked > 0);
+    deliveryGroup("open", "Open work", reading.open.map(workEntry), cut, "items", linked > 0);
+    deliveryGroup("landed", "Landed changes", reading.landed.map(workEntry), Boolean(cut || reading.merges_not_read), "items", linked > 0);
+    deliveryGroup("closed", "Closed, with no landed change found", reading.closed.map(workEntry), cut, "items", false);
+    deliveryGroup("attributed", "Work attributed to this goal", reading.attributed.map(workEntry), cut, "items", Boolean(reading.goal && linked > 0));
+    deliveryGroup("removed", "Work naming a passage this document no longer has", reading.removed.map(workEntry), partly, "items", false);
+  }
+
+  // deliveryGroup draws one list under a heading that carries its count and
+  // folds it. An empty one is drawn only where empty is set.
+  function deliveryGroup(key, title, rows, partly, noun, empty) {
+    if (rows.length === 0 && !empty) {
+      return;
+    }
+    var into = document.getElementById("delivery-groups");
+    var heading = document.createElement("h3");
+    heading.className = "list-head";
+    var box = document.createElement("div");
+    box.id = "delivery-" + key;
+    box.tabIndex = -1;
+    into.appendChild(heading);
+    into.appendChild(box);
+    var words = title + ": " + howMany(rows.length, partly);
+    if (rows.length === 0) {
+      heading.textContent = words;
+      return;
+    }
+    foldingHeading(heading, box.id, words, tenRows(box, entriesList(), rows, noun));
+  }
+
+  // epicEntry is one epic, and each passage its work serves, opened at the
+  // revision its link names. partly says there may be more of them.
+  function epicEntry(epic, partly) {
+    var row = workEntry(epic);
+    var heading = document.createElement("h4");
+    heading.className = "list-head";
+    var box = document.createElement("div");
+    box.id = "delivery-epic-" + epic.id;
+    box.tabIndex = -1;
+    row.appendChild(heading);
+    row.appendChild(box);
+    foldingHeading(heading, box.id, "Passages its work serves, by each link recorded: " + howMany(epic.passages.length, partly), tenRows(box, document.createElement("ul"), epic.passages.map(function (served) {
+      var line = document.createElement("li");
+      line.appendChild(paragraph("view-line", served.name + "."));
+      line.appendChild(paragraph("view-line", served.says));
+      if (served.revision !== undefined) {
+        line.appendChild(atRevision(served));
+      }
+      if (served.address) {
+        var now = paragraph("view-line", "");
+        now.appendChild(linkToPassage(served.address.split("#")[0], served.document, served.passage, "Open the passage as it stands now", "which the epic “" + epic.title + "” serves"));
+        line.appendChild(now);
+      }
+      return line;
+    }), "passage links"));
+    return row;
+  }
+
+  // atRevision is the button that opens a passage as the revision its link
+  // names left it, read from its document's history when first opened.
+  function atRevision(served) {
+    var box = document.createDocumentFragment();
+    var then = document.createElement("div");
+    then.className = "waiting-item";
+    then.hidden = true;
+    var read = false;
+    var button = actionButton("Open it at revision " + served.revision, function () {
+      then.hidden = !then.hidden;
+      button.setAttribute("aria-expanded", String(!then.hidden));
+      if (then.hidden || read) {
+        return;
+      }
+      read = true;
+      then.setAttribute("data-state", "loading");
+      then.textContent = "Reading the document's history on the main branch.";
+      readOf("/delivery?passage=" + encodeURIComponent(served.passage) + "&revision=" + served.revision, served.document).then(function (reading) {
+        clear(then);
+        then.setAttribute("data-state", reading.words ? "ready" : "empty");
+        if (reading.words) {
+          then.appendChild(paragraph("view-line", "Revision " + reading.revision + ", landed " + pageWords.moment(reading.at) + ":"));
+          then.appendChild(paragraph("view-title", reading.words));
+        }
+        then.appendChild(paragraph("view-line", reading.says));
+      }).catch(function (error) {
+        read = false;
+        then.setAttribute("data-state", "error");
+        then.textContent = "The passage at that revision could not be read: " + error.message + ". Closing it and opening it again asks again.";
+      });
+    });
+    button.className = "view-open";
+    button.setAttribute("aria-expanded", "false");
+    box.appendChild(button);
+    box.appendChild(then);
+    return box;
   }
 
   // The states a passage and each piece of evidence for it can be in

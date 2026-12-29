@@ -139,10 +139,11 @@ looked](#changes-since-you-last-looked), [Conflicts](#conflicts) and [What
 waits on you](#what-waits-on-you). All three are read from your records, as are
 [asking about a passage and editing it](#asking-about-a-passage-and-editing-it),
 [what a passage connects to](#what-a-passage-connects-to), [what a change to it
-would affect](#what-a-change-to-a-passage-would-affect) and [what became of its
-edits](#what-became-of-a-passages-edits). Two of [the panels beside a selected
-passage](#the-panels-beside-a-selected-passage), its delivery and how it is
-checked, are still drawn from invented examples.
+would affect](#what-a-change-to-a-passage-would-affect), [what became of its
+edits](#what-became-of-a-passages-edits) and [its
+delivery](#the-delivery-of-a-passage). One of [the panels beside a selected
+passage](#the-panels-beside-a-selected-passage), how it is checked, is still
+drawn from invented examples.
 
 ## Asking about a passage and editing it
 
@@ -404,10 +405,9 @@ by the sidebar's button, or by Escape, which puts you back on the passage:
   [section 3 of the design](../designs/document-tree-as-the-specification.md#3-ruling-two-which-impacts-need-an-explicit-answer-from-the-owner).
 - **What became of its edits**: each edit made to the passage and [what became
   of it](#what-became-of-a-passages-edits), from your records.
-- **Its delivery**: the epics, open work, landed changes and checks that carry
-  the passage out. Each epic names the revision of the passage that justified
-  it, and **Back to the passage and revision that justified it** returns you to
-  the passage.
+- **Its delivery**: [the epics, open work and landed
+  changes](#the-delivery-of-a-passage) that carry the passage out, from your
+  records.
 - **How it is checked**: the passage's state, which is never verified while any
   part of it is not checked, and each piece of evidence with its state in
   words, when it was checked and how long ago, and whether it checked a branch
@@ -416,10 +416,9 @@ by the sidebar's button, or by Escape, which puts you back on the passage:
   say what they are and are never called verified. A skipped check offers
   **Ask for this check to run again**.
 
-The delivery and verification panels are drawn from invented examples headed
-*Example, not from your records*. A request for a check is kept in this browser
-only, and the panel says so where you make it; following an epic back sends
-nothing either.
+The verification panel is drawn from invented examples headed *Example, not from
+your records*. A request for a check is kept in this browser only, and the panel
+says so where you make it.
 
 ## What became of a passage's edits
 
@@ -484,6 +483,42 @@ you have marked a document once, every change read is listed.
 - What a change set in motion, such as the work admitted for it, is not shown
   yet.
 
+## The delivery of a passage
+
+**Its delivery** lists the work linked to an agreed passage, read at
+`/api/documents/<id>/delivery?passage=<identity or address>` with the token each
+time you open it. A link has two sides, and every entry says which recorded it
+and at which revision: the document, whose outcome for an edit named the work
+item, the work item, whose notes [say which passage it
+serves](configuration/goals.md#the-agreed-passages-an-item-serves), or both.
+
+- **Epics**: each epic you named that holds linked work, with every passage its
+  work serves. **Open it at revision** shows the passage as that revision left
+  it, and says whether its words have changed since; **Open the passage as it
+  stands now** goes to it. A passage in a document that could not be read says
+  that, and not that the passage is gone.
+- **Open work**: each unfinished item with its state, in the words the work items
+  page uses.
+- **Landed changes**: what landed for each item and when, from the merge queue's
+  records. A change they do not name is looked for in the first lines of the
+  newest 1,000 merge commits, and the panel says how many older ones were not
+  read. A closed item with no landed change found is listed apart.
+- **Work attributed to this goal**, for a goal: each item whose goal line names
+  it. The revision it was admitted against was not recorded, and the entry says
+  so.
+- **Work naming a passage this document no longer has**, where there is any.
+
+An open item last recorded against a revision older than the one that last
+changed the passage's words is marked **Based on an older revision**, with both
+revisions and the role that moves it next: the one that admitted it. The mark
+goes when that role records that the work serves the passage as it now reads, or
+when the item closes. An item that names no passage is never marked.
+
+At most 100 items are listed, and the panel says how many were left out. What
+could not be read is named. A count that items left out, older merge commits or
+an unread record could add to says *at least*, or *none found* in place of zero.
+No check is yet recorded against a passage, and the panel says that too.
+
 ## Conflicts
 
 This lists each contradiction a check of the documents recorded between this
@@ -502,10 +537,15 @@ link leads to the other. An architectural invariant has no page here, so in plac
 of the link the entry says that it is one and where it is filed. Where a text no longer holds the words
 quoted, the entry says that whether the two still disagree is not known.
 
-Two kinds of conflict are shown as **not checked**, with the reason, because
-nothing records them yet: agreed passages the product breaks, and work based on
-an older revision. The last heading says that none of the document's passages
-has been checked, and why.
+**Work based on an older revision, or naming a removed passage** lists every open
+item [marked so](#the-delivery-of-a-passage) for any passage of this document,
+with who moves it next. A removed passage is named by what it last said and the
+revision that removed it, where the document's latest 100 commits show it, and
+the entry stays until its item closes.
+
+One kind of conflict is shown as **not checked**, with the reason, because
+nothing records it yet: agreed passages the product breaks. The last heading says
+that none of the document's passages has been checked, and why.
 
 ## What waits on you
 
@@ -545,10 +585,12 @@ Then each entry says where it comes from:
 - a document waiting for your approval that replaces one section links to
   the first passage of that section, on that document's page here; on this
   document's own page the list closes and the passage is selected in place;
+- an entry whose work item says which passages it serves links to each of them,
+  in place of the item;
 - anything else comes from no passage and says so: a proposed change to a
   whole document links to the document, and an entry about no document in
   the tree says that too, or that it names no work item;
-- an entry that names a work item offers **Its work item**, which opens the
+- any other entry that names a work item offers **Its work item**, which opens the
   item's title, status, priority and description under the entry, read from
   `/api/items/<id>` as the main page's card on an item is.
 
