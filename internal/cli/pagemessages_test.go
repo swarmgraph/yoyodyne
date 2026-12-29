@@ -456,6 +456,46 @@ func TestAnAcceptedMessageIsInItsThreadBeforeItsConversationHoldsIt(t *testing.T
 	}
 }
 
+// A message sent in place of one that failed names it, and takes its file away
+// once it is itself kept. One about another document, and one still to be sent,
+// stay.
+func TestAMessageSentInPlaceOfAFailedOneRemovesItsFile(t *testing.T) {
+	t.Parallel()
+	w := newPageWorld(t)
+	fail := func(held *runstate.HeldPageMessage) {
+		if err := held.End(runstate.PageMessageEnding{Reason: "it could not be sent", At: time.Now()}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	failed := w.accepted(time.Now(), fail)
+	actor := w.actor(context.Background())
+	actor.configPath = writeConfig(t, validConfig)
+	actor.converse = func(_ context.Context, _ domain.AgentRole, request conversationRequest, _ io.Reader, _, _ io.Writer) int {
+		request.page.failed(errors.New("no agent holds that role"))
+		return 1
+	}
+	ask := func(document string) {
+		t.Helper()
+		if _, err := actor.AskAboutPassage(context.Background(), readmodel.PassageAsk{Document: document, Address: "goals/1", Text: "Fair.", Question: "Why?", Replaces: failed}); err != nil {
+			t.Fatal(err)
+		}
+		w.idle(actor)
+	}
+	ask("brief")
+	if kept := w.kept(); len(kept) != 2 || kept[0].ID != failed {
+		t.Fatalf("a message about another document took the failed one's file: %+v", kept)
+	}
+	ask("goals")
+	kept := w.kept()
+	if len(kept) != 2 || kept[0].Document != "brief" || kept[1].Document != "goals" || kept[1].Replaces != failed {
+		t.Fatalf("the folder holds %+v", kept)
+	}
+	waiting := w.accepted(time.Now(), nil)
+	if err := removeReplaced(w.records.messages, readmodel.PassageAsk{Document: "goals", Replaces: waiting}); err != nil || len(w.kept()) != 3 {
+		t.Fatalf("a message still to be sent was taken away: %+v, %v", w.kept(), err)
+	}
+}
+
 func TestAMessageThatCannotBeKeptIsRefused(t *testing.T) {
 	t.Parallel()
 	w := newPageWorld(t)

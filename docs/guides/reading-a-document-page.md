@@ -162,14 +162,16 @@ carrying the identity stays in the passage's thread wherever the passage moves;
 one sent before the passage had an identity is found by its address, and says
 it may now point elsewhere. She gets it in her conversation, as from `yoyo
 chat`, and it decides nothing. From the moment you press Send, a turning ring
-under the thread, with words beside it, says your message is on its way and
-then that she is answering. She may answer in several parts, reading the
+under the thread, with words beside it, says your message is being sent, then
+that it is on its way, and then that she is answering. She may answer in several parts, reading the
 repository or the tracker between them; each part appears in the thread as it
 arrives, in order, and the thread reads itself again every 4 seconds while she
 answers, with the sidebar shown or hidden. The ring goes only when her whole
 answer has ended, which is when her conversation is no longer held for your
 message. A refusal, such as from the shared token, is said under the box, the
-ring goes, and nothing is sent.
+ring goes, and nothing is sent. Where the dashboard cannot be reached, the page
+cannot know whether it took your message: it says so, keeps your words in the
+box, and reads the thread again, which shows the message if it was sent.
 
 Once the page says your message was sent, the dashboard has written it to a
 file on this machine, and it is in the passage's thread from then on: after a
@@ -179,8 +181,32 @@ message. A dashboard that stops before then sends the message when it runs
 again, and sends it once. It looks for messages still to send when it starts
 and every 15 seconds. It does not send one accepted more than a day ago, nor
 one it cannot tell her conversation already holds; that message stays in the
-thread for seven days, and `/api/passage-thread` gives the step it reached and
-why. A message that cannot be written to the file is refused.
+thread for seven days, as not sent or not known if sent. A message that cannot
+be written to the file is refused.
+
+Each message of yours says how far it has got, and since when:
+
+- **On its way**: the dashboard has it, and her conversation does not yet.
+- **Being answered**: it is in her conversation, and her answer is not finished.
+- **Answered**: her whole answer has ended.
+- **Not sent**: it never reached her conversation.
+- **Not known if sent**: whether it reached her conversation could not be told.
+  `yoyo chat` shows her conversation.
+- **Not answered**: it reached her, and her answer did not finish.
+
+A message sent before messages had steps says none. Under each of the last
+three are the reason, where one was recorded, what to do next, and a button.
+**Put these words back in the box** puts a question, with the highlighted words
+it was about, back in the message box; **Put this edit back in the editor** opens
+the editor with the edit and what you meant by it. Nothing is sent until you
+send it. Words you have already written there are never replaced: the page says
+they are there and leaves them. What you then send is a new message, and a
+message that was not sent, or not known to be, leaves the thread once the new
+one is accepted. A question about an open edit that failed on its way to another
+role offers **Ask again from What became of its edits** instead.
+
+While a message about a passage is on its way or being answered, the passage
+says **Answer on its way** beside it, whether or not its thread is open.
 
 You can also ask about words you highlight in the formatted text. With words
 highlighted, a small **Ask about this** button appears in the text straight
@@ -245,8 +271,9 @@ shows it too. This browser remembers for each document whether you left it
 hidden, and what it held; until you open something on a document it is hidden,
 at every window size. A message not sent is not kept over a reload.
 
-When an answer arrives while the conversation is hidden, its button says so
-until you show it:
+While an answer about any passage of the document is on its way and the
+conversation is hidden, its button says **Answer on its way**. When an answer
+arrives while it is hidden, the button says so until you show it:
 
 - **New answer** where it is in the thread the button brings back;
 - **New answer about another passage** where it is in a different passage's
@@ -264,10 +291,14 @@ announced.
 The thread the sidebar holds is read every 10 seconds, or every 4 while she
 answers, and the document's other threads every 30. After a reload with the
 conversation hidden, every thread is read every 30 seconds until you show it.
+While any answer is on its way, the document's threads are read every 10 seconds
+instead of every 30.
 While you keep reading a text that has since changed on the main branch, the
 page can follow the other threads only of passages that have an identity. For a
 passage without one, a new Thread mark or answer shows once you take the new
-text or reload.
+text or reload. Where such a passage already says **Answer on its way**, the
+page reads its thread by itself every 10 seconds, so those words go, and the
+button says **New answer**, when the answer arrives.
 
 On a window at least 900 pixels wide, drag the line between a sidebar and the
 text to make the sidebar wider or narrower. By keyboard, Tab to the line and
@@ -618,12 +649,13 @@ seconds while an answer is awaited. The thread is drawn again only when it
 holds something new, so a place you scrolled back to in it stays put until a
 message comes.
 
-Every 30 seconds it reads the document again from the target branch. Where the
+Every 30 seconds, or every 10 while an answer is on its way, it reads the document again from the target branch. Where the
 text is the one shown, the page takes the new reading's marks onto the
-passages where they stand, Agreed, Thread, a passage's identity and "Reworded in
+passages where they stand, Agreed, Thread, Answer on its way, a passage's identity and "Reworded in
 revision", and its stage and check above the text, and moves nothing. Where
-the text has changed, the page takes only the Thread marks and new answers of
-passages that have an identity, leaves the text you are reading as it is, and
+the text has changed, the page takes only the Thread and Answer on its way marks and
+new answers of passages that have an identity, and of any other passage already marked
+Answer on its way, leaves the text you are reading as it is, and
 says so in a notice: that the document has changed on the main branch since
 the page read it, the revision and commit the target branch now holds, and
 that what you are reading has not moved. The notice lies over the foot of the

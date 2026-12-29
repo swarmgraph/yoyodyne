@@ -331,11 +331,16 @@ func (a *dashboardActor) AskAboutPassage(ctx context.Context, ask readmodel.Pass
 	acting, _ := dashboard.ActingFrom(ctx)
 	held, err := records.messages.Accept(runstate.PageMessage{
 		AcceptedAt: time.Now(), By: acting.Person, Document: ask.Document, Passage: ask.Address, Identity: ask.Identity,
-		Role: role, Agent: agent, Message: message,
+		Role: role, Agent: agent, Message: message, Replaces: ask.Replaces,
 	})
 	if err != nil {
 		a.ended(key)
 		return "", fmt.Errorf("the message could not be kept on this machine, so it was not accepted: %w", err)
+	}
+	if ask.Replaces != "" {
+		if err := removeReplaced(records.messages, ask); err != nil {
+			fmt.Fprintf(a.stderr, "the failed message a new one from a document's page replaces could not be removed, so its thread still shows it: %v\n", err)
+		}
 	}
 	what := "a question about"
 	if ask.IsEdit() {

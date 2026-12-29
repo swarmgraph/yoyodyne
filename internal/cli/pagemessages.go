@@ -23,6 +23,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/oneline"
+	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
@@ -343,6 +344,21 @@ func removeEnded(messages *runstate.PageMessageStore, id string) error {
 	held, taken, err := messages.Take(id)
 	if err != nil || !taken {
 		return err
+	}
+	return held.Remove()
+}
+
+// removeReplaced removes the file of the failed message an ask is sent in
+// place of. One with no ending is still to be sent, and one about another
+// document is not what the ask replaces, so either is left; one that failed
+// after its conversation held it has no file.
+func removeReplaced(messages *runstate.PageMessageStore, ask readmodel.PassageAsk) error {
+	held, taken, err := messages.Take(ask.Replaces)
+	if err != nil || !taken {
+		return err
+	}
+	if message := held.Message(); message.Ending == nil || message.Document != ask.Document {
+		return held.Release()
 	}
 	return held.Remove()
 }

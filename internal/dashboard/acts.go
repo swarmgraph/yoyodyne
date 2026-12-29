@@ -42,6 +42,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
+	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
 // The paths the acts are taken at. Nothing else is taken at all.
@@ -299,6 +300,9 @@ type passageAct struct {
 	// news of. The question and the role it goes to are then the server's,
 	// from the document's own record of the edit.
 	NewsOf *int `json:"news_of,omitempty"`
+	// Replaces is the identity of the failed message this one is sent in place
+	// of, as the passage's thread gave it.
+	Replaces string `json:"replaces,omitempty"`
 }
 
 // actAnswer is what an act that was carried out returns.
@@ -438,7 +442,7 @@ func (s *Server) servePassageAsk(writer http.ResponseWriter, request *http.Reque
 		Document: passage.Document, Title: passage.Title, Revision: passage.Revision,
 		Address: passage.Address, Identity: passage.Identity, Heading: passage.Heading, Text: passage.Text,
 		Question: act.Question, Draft: passage.Draft, Highlight: passage.Highlight,
-		Edit: passage.Edit, Change: passage.Change, Meaning: passage.Meaning,
+		Edit: passage.Edit, Change: passage.Change, Meaning: passage.Meaning, Replaces: passage.Replaces,
 	}
 	if passage.NewsOf != nil {
 		latest, err := s.documents.latest(request.Context())
@@ -481,6 +485,8 @@ func (a actRequest) passageProblem(path string) string {
 		return "an ask about a passage names it by its address: the heading above it and its place under that heading"
 	case passage.Identity != "" && !readmodel.ValidPassageIdentity(passage.Identity):
 		return "a passage's identity reads like p12.3"
+	case passage.Replaces != "" && !runstate.ValidPageMessageID(passage.Replaces):
+		return "the message an ask replaces is named by the identity the thread gives it"
 	case len(passage.Revision) > 32:
 		return "a revision is a number"
 	case passage.NewsOf != nil && (passage.Identity == "" || strings.TrimSpace(a.Question+passage.Edit+passage.Draft+passage.Highlight+passage.Change+passage.Meaning) != ""):

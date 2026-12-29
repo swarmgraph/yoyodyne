@@ -64,6 +64,16 @@ var pageWords = (function () {
       blocked: "blocked",
       deferred: "deferred",
       closed: "closed"
+    },
+    // How far a message sent from a document's page has got
+    // (readmodel.PassageSteps), on each message of the thread beside a passage.
+    step: {
+      "on-its-way": "On its way",
+      "being-answered": "Being answered",
+      answered: "Answered",
+      "not-sent": "Not sent",
+      "not-known-if-sent": "Not known if sent",
+      "not-answered": "Not answered"
     }
   };
 
