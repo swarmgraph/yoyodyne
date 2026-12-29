@@ -212,6 +212,8 @@ The edge takes the colour of the card's first state word. So a role's conversati
 | Floating notice: the text changed while being read | `reading-notice` |
 | State word; the present names become the last | `phase`, `held-state`, `manager-status`, `document-state`, `passage-mark`, `state-word` |
 | Card, in one column; only epics sit side by side | `cards`, `card`, `held`, `epic-card`, `document-entry` |
+| Work item row, in columns no present part has | `work-items-table`, `work-item-bars` |
+| Filter menu: boxes to tick, with counts no present part has | `work-items-menu` |
 | Small label, then plain words | `figure-row`, `card-field` |
 | Folding list, open unless it is history | `fold`, `list-head`, `show-all` |
 | Detail behind a line: run numbers, stop causes | `detail-toggle`, `detail-lines` |

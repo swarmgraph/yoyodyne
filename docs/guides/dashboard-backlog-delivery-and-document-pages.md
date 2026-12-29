@@ -33,7 +33,47 @@ approved:
 ---
 Part of: overview > dashboard > running-the-dashboard
 
-This guide is for an operator reading the dashboard's pages beyond its main one: the backlog page, which charts whether work arrives faster than it lands; the delivery page, which charts how often and how safely changes merge; and the Design Documents page, which links to the dashboard's own page for one document. Starting the dashboard, its token, and the JSON answers these pages draw from are in [running the dashboard](running-the-dashboard.md).
+This guide is for an operator reading the dashboard's pages beyond its main one: the work items page, which lists every work item and the state it is in; the backlog page, which charts whether work arrives faster than it lands; the delivery page, which charts how often and how safely changes merge; and the Design Documents page, which links to the dashboard's own page for one document. Starting the dashboard, its token, and the JSON answers these pages draw from are in [running the dashboard](running-the-dashboard.md).
+
+## The work items page
+
+The link "Every work item" in the main page's header opens the work items page,
+at `/work-items`. It lists every item the tracker holds, each in exactly one
+state, in priority order and in the backlog's own order within a priority. It
+uses the main page's token, reads `/api/work-items` when it opens and every 30
+seconds after, and changes nothing.
+
+Each row gives the item's priority, title and identifier; its state, the detail
+within it, and the step it has reached; how long it has been in that state, or
+`since: not recorded` with when it was filed; and who or what moves it next, or
+the item it comes after, with the reason on record. A ready item with no reason
+on record says `reason not worked out yet`. Choosing a title opens the item's
+card on the main page.
+
+The five bars count steps: held back, ready, being worked on, approved, merged.
+A step is not a share of the work done. A stopped item keeps the step its run
+had reached, and says so. An item whose step is not known, and one closed with
+no merge recorded, has no bars. **What the states mean**, in the header, lists
+every state, detail and step in a sentence each.
+
+At first the page hides items that are held back, ready, merged, or closed with
+no merge recorded, and shows an item whose record could not be read. **Filter**
+shows or hides each state, each detail within it and each priority, with how many
+items each has, and **Back to the first setting** undoes your choices. This
+browser keeps them. The line above the rows always says how many items are
+hidden and in which states. The search looks at the titles and identifiers of
+every item, and offers to show a match the filter hides. A hundred rows are drawn
+at a time.
+
+An item is shown as merged only where a landing is on record, never because of
+the words it was closed with. When the tracker cannot be read, the page keeps the
+last list it had, marked out of date with the time it was read and the reason.
+
+`/api/work-items` answers with every unfinished item under `items`, and with the
+number of items in each state, detail and priority over all of them.
+`/api/work-items?finished=1` sends the merged and closed items too, which the page
+asks for only when a filter or a search needs them, and at most once every five
+minutes.
 
 ## The backlog page
 

@@ -63,6 +63,9 @@ type scenario struct {
 	// epics is the fixture the standing's mode and open epics are served
 	// from, in place of what the standing fixture says of them.
 	epics string
+	// workItems serves the invented work items (workitems.go), and
+	// workItemsOld the same from an older listing, the latest having failed.
+	workItems, workItemsOld bool
 }
 
 // scenarios are the same pairings testdata/render.js renders, so a capture and
@@ -93,9 +96,13 @@ var scenarios = map[string]scenario{
 	// cards: one with work running, one with everything done and a long
 	// history, and one waiting on the operator; goal is the quiet dashboard
 	// with epic mode off.
-	"epics":   {standing: "standing-quiet", throughput: "throughput-quiet", spend: "spend-quiet", epics: "epics-cards"},
-	"goal":    {standing: "standing-quiet", throughput: "throughput-quiet", spend: "spend-quiet", epics: "epics-off"},
-	"refused": {refused: "the state root could not be resolved: open /Users/somebody/Library/Application Support/Yoyodyne/state: permission denied"},
+	"epics": {standing: "standing-quiet", throughput: "throughput-quiet", spend: "spend-quiet", epics: "epics-cards"},
+	"goal":  {standing: "standing-quiet", throughput: "throughput-quiet", spend: "spend-quiet", epics: "epics-off"},
+	// work-items is the quiet dashboard with an item in every state and detail
+	// on its work items page, and work-items-old the same out of date.
+	"work-items":     {standing: "standing-quiet", throughput: "throughput-quiet", spend: "spend-quiet", workItems: true},
+	"work-items-old": {standing: "standing-quiet", throughput: "throughput-quiet", spend: "spend-quiet", workItems: true, workItemsOld: true},
+	"refused":        {refused: "the state root could not be resolved: open /Users/somebody/Library/Application Support/Yoyodyne/state: permission denied"},
 }
 
 // fixtureReader is a read model that answers from fixtures. A work item is
@@ -362,6 +369,13 @@ func reader(dir string, s scenario) (dashboard.Reader, error) {
 		if err := load(dir, s.epics, r.standing.Epics); err != nil {
 			return nil, err
 		}
+	}
+	if s.workItems {
+		r.standing.WorkItems = everyWorkItem(r.standing.ObservedAt)
+	}
+	if s.workItemsOld {
+		failed := r.standing.ObservedAt
+		r.standing.TrackerListing = &readmodel.TrackerListingAge{TakenAt: failed.Add(-20 * time.Minute), Failure: "the tracker is locked by another command", FailedAt: &failed}
 	}
 	if s.throughput != "" {
 		if err := load(dir, s.throughput, &r.throughput); err != nil {

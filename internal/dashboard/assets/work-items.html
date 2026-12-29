@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Product}} — work items — yoyo dashboard</title>
+<link rel="stylesheet" href="assets/dashboard.css">
+</head>
+<body>
+<header>
+  <div class="brand">
+    <span class="mark" aria-hidden="true">yoyo</span>
+    <h1>{{.Product}}: work items</h1>
+  </div>
+  <p class="observed"><a class="page-link" href="./">Back to the dashboard</a> · <a id="explain" class="page-link" href="#states">What the states mean</a> · read <time id="observed-at">—</time></p>
+  <p class="switch-token"><button type="button" id="switch-token" class="switch-token-button" hidden>Use a different token</button></p>
+</header>
+<main id="page" data-state="signin">
+  <section class="state state-signin" aria-labelledby="signin-heading">
+    <h2 id="signin-heading">This dashboard needs its token</h2>
+    <p>The token was printed once, in the terminal where <code>yoyo dashboard</code> was started. Paste it here; it is kept in this browser's local storage for this address and port alone, so every tab and window on this dashboard uses it, and is never put in a URL or a cookie.</p>
+    <p id="signin-note" role="alert" class="note"></p>
+    <form id="signin">
+      <label for="token">Token</label>
+      <input id="token" name="token" type="password" autocomplete="off" required>
+      <button type="submit">Open the work items</button>
+    </form>
+  </section>
+  <section class="state state-loading" aria-live="polite">
+    <p class="reading-line"><span class="pulse" aria-hidden="true"></span>Reading where every work item stands…</p>
+  </section>
+  <section class="state state-error" role="alert">
+    <h2>The work items could not be read</h2>
+    <p id="problem" class="problem"></p>
+    <p id="remedy" class="remedy"></p>
+  </section>
+  <div class="state state-ready">
+    <section id="work-items" class="panel" aria-labelledby="work-items-heading">
+      <div class="panel-head">
+        <h2 id="work-items-heading">Every work item and its state</h2>
+        <p class="panel-note">In priority order. Choose an item's title to open its card.</p>
+      </div>
+      <p id="work-items-stale" class="banner" role="status" hidden></p>
+      <div class="work-items-bar">
+        <input id="work-items-search" type="search" placeholder="Search titles and identifiers" aria-label="Search titles and identifiers" autocomplete="off">
+        <button type="button" id="work-items-filter" class="decide-quiet" aria-expanded="false" aria-controls="work-items-menu">Filter</button>
+        <div id="work-items-menu" class="work-items-menu" role="group" aria-label="Which work items to show" hidden></div>
+      </div>
+      <p id="work-items-says" class="work-items-says" role="status"></p>
+      <table id="work-items-table" class="work-items-table" role="table" aria-labelledby="work-items-heading">
+        <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Work item</th><th role="columnheader" scope="col">State</th><th role="columnheader" scope="col">In this state</th><th role="columnheader" scope="col">What moves it next</th></tr></thead>
+        <tbody id="work-items-rows" role="rowgroup"></tbody>
+      </table>
+      <p id="work-items-empty" class="empty" hidden></p>
+      <p><button type="button" id="work-items-next" class="decide-quiet" hidden></button></p>
+    </section>
+  </div>
+</main>
+<dialog id="states" class="states-dialog" aria-labelledby="states-heading">
+  <div class="popup-head">
+    <h2 id="states-heading">What the states mean</h2>
+    <button type="button" id="states-close" class="decide-quiet">Close</button>
+  </div>
+  <div id="states-list"><p>The list of states appears once the work items have been read.</p></div>
+</dialog>
+<script src="assets/page-address.js"></script>
+<script src="assets/page-words.js"></script>
+<script src="assets/machine-bar.js" data-build="{{.Build}}"></script>
+<script src="assets/work-items.js"></script>
+</body>
+</html>

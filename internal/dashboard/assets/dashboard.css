@@ -2942,3 +2942,250 @@ span.tree-caret {
     max-height: 22vh;
   }
 }
+
+/* ---- the work items page ---------------------------------------------------- */
+
+/* A state word and the bars under it take the colour of the state
+   (docs/parts/dashboard-styles.md, State words). The bars only repeat the step
+   written under them. */
+.tone-plain { --tone: var(--ink-soft); --tone-paper: var(--panel-inset); }
+.tone-working { --tone: var(--accent-ink); --tone-paper: var(--accent-paper); }
+.tone-waiting { --tone: var(--held); --tone-paper: var(--held-paper); }
+.tone-wrong { --tone: var(--attention); --tone-paper: var(--attention-paper); }
+.tone-landed { --tone: var(--landed); --tone-paper: var(--landed-paper); }
+
+.work-item .state-word {
+  display: inline-block;
+  font-size: 0.82rem;
+  color: var(--tone);
+  background: var(--tone-paper);
+  border-color: var(--tone);
+}
+
+.work-items-bar {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.work-items-bar input[type="search"] {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.work-items-bar input::placeholder {
+  color: var(--muted);
+}
+
+.work-items-menu {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 0.25rem);
+  right: 0;
+  box-sizing: border-box;
+  width: min(26rem, 100%);
+  max-height: 70vh;
+  overflow: auto;
+  padding: 0.75rem 1rem 0;
+  background: var(--panel);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.work-items-menu h3 {
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.work-items-choice {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.work-items-choice .tree-caret {
+  margin-top: 0;
+}
+
+.work-items-menu .check {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.5rem;
+  font-weight: 400;
+}
+
+.work-items-details {
+  padding-left: 1.5rem;
+}
+
+.work-items-count {
+  margin-left: auto;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.work-items-foot {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.5rem 0;
+  background: var(--panel);
+  border-top: 1px solid var(--rule);
+}
+
+.work-items-says {
+  margin: 0.75rem 0;
+  max-width: none;
+}
+
+.work-items-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.work-items-table th {
+  padding: 0.5rem 0.75rem 0.5rem 0;
+  text-align: left;
+  font-size: 0.85rem;
+  color: var(--muted);
+  border-bottom: 1px solid var(--rule);
+}
+
+.work-items-table td {
+  padding: 0.75rem 0.75rem 0.75rem 0;
+  vertical-align: top;
+  border-bottom: 1px solid var(--rule);
+  overflow-wrap: anywhere;
+}
+
+.work-item-what {
+  width: 40%;
+}
+
+.work-item-state {
+  width: 22%;
+}
+
+.work-item-since {
+  width: 14%;
+}
+
+.work-item-title {
+  font-weight: 600;
+}
+
+.work-item-id {
+  font-family: var(--mono);
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.work-item-detail,
+.work-item-step,
+.work-item-reason {
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+}
+
+.work-item-bars {
+  display: flex;
+  gap: 0.15rem;
+  max-width: 11rem;
+  margin-top: 0.4rem;
+}
+
+.work-item-bars i {
+  flex: 1;
+  height: 0.35rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: 4px;
+}
+
+.work-item-bars .filled {
+  background: var(--tone);
+  border-color: var(--tone);
+}
+
+.states-dialog {
+  width: min(46rem, calc(100vw - 1rem));
+  max-height: 90vh;
+  overflow: auto;
+  padding: 1rem 1.25rem 1.25rem;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+}
+
+.states-dialog::backdrop {
+  background: rgba(20, 24, 30, 0.45);
+}
+
+.states-dialog h3 {
+  margin-top: 1rem;
+}
+
+.states-words dt {
+  margin-top: 0.5rem;
+  font-weight: 600;
+}
+
+.states-words dd {
+  margin: 0;
+  color: var(--ink-soft);
+}
+
+@media (max-width: 40rem) {
+  .work-items-table,
+  .work-items-table tbody,
+  .work-items-table tr,
+  .work-items-table td {
+    display: block;
+    width: auto;
+  }
+
+  .work-items-table thead {
+    display: none;
+  }
+
+  .work-items-table tr {
+    padding: 0.75rem 0;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .work-items-table td {
+    padding: 0;
+    border: 0;
+  }
+
+  .work-items-table td + td {
+    margin-top: 0.5rem;
+  }
+
+  .work-item-since::before,
+  .work-item-next::before {
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+
+  .work-item-since::before {
+    content: "In this state";
+  }
+
+  .work-item-next::before {
+    content: "What moves it next";
+  }
+}
+
+@media (forced-colors: active) {
+  .work-item-bars .filled {
+    background: CanvasText;
+  }
+}
