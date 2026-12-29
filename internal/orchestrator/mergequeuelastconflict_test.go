@@ -33,6 +33,18 @@ func (s *holdScene) ownConflict(name string, ago time.Duration, files ...string)
 	return back.ID
 }
 
+// attempt puts name's run live for the conflict its latest entry was handed
+// back for, the conflict recorded on the run as of the attempt's start, as
+// records made before the hand-back's own time was kept there have it.
+func (s *holdScene) attempt(name string, ago time.Duration) {
+	at, entry := s.now.Add(-ago), s.latest[name]
+	state := s.runs.states[entry.RunID]
+	state.ConflictHandbacks = append(state.ConflictHandbacks, runstate.ConflictHandback{ID: entry.EntryID, Number: len(state.ConflictHandbacks) + 1,
+		From: runstate.ConflictFromMergeQueue, At: at, TargetBranch: "main", TargetCommit: "target", HeadCommit: entry.Head()})
+	state.Status, state.Reconciliation = runstate.StatusRunning, &runstate.Reconciliation{UsedAt: at, Handback: entry.EntryID}
+	s.runs.states[entry.RunID] = state
+}
+
 // joins queues the change of a run that was live, whose run then ends waiting.
 func (s *holdScene) joins(name string, files ...string) runstate.MergeQueueEntry {
 	entry := s.admit(name, 0, 2, files...)
@@ -147,12 +159,42 @@ func TestAHoldForAConflictFoundBeforeJoiningEndsAfterTwoHoursThroughARestart(t *
 	}
 }
 
+// A conflict the queue found keeps its time when the attempt begins, after
+// another change sharing a file was handed back.
+func TestAConflictTheQueueFoundKeepsItsPlaceWhenItsAttemptBegins(t *testing.T) {
+	s := newHoldScene(t)
+	began := s.now
+	s.returned("a", 0, "f.go")
+	s.now = began.Add(10 * time.Minute)
+	s.returned("b", 0, "f.go")
+	check := func(when string) {
+		t.Helper()
+		if holding, waits := s.holders(); holding != "a" || waits != "b>a" {
+			t.Fatalf("%s holding %q, waiting %q; want a holding and b waiting for it", when, holding, waits)
+		}
+	}
+	check("before the attempt")
+	s.now = began.Add(20 * time.Minute)
+	s.attempt("a", 0)
+	check("as the attempt begins")
+	s.now = began.Add(30 * time.Minute)
+	s.joins("b", "f.go")
+	joined := s.joins("a", "f.go")
+	check("once both rejoined")
+	if choice, _ := s.choose(); choice.Entry.EntryID != joined.EntryID || !choice.HandedBackAt.Equal(began) {
+		t.Fatalf("chose %s, handed back at %s; want a, handed back at %s", choice.Entry.EntryID, choice.HandedBackAt, began)
+	}
+}
+
 // Both rules give the same answer for each kind of conflict: the change takes
 // the next turn, holds its files, and is not held for one handed back later.
 func TestTheNextTurnAndTheHoldCountTheSameConflicts(t *testing.T) {
 	kinds := map[runstate.ConflictHandbackFrom]func(s *holdScene){
-		runstate.ConflictFromMergeQueue: func(s *holdScene) { s.returned("a", 20*time.Minute, "f.go") },
-		runstate.ConflictFromLanding:    func(s *holdScene) { s.ownConflict("a", 20*time.Minute, "f.go") },
+		runstate.ConflictFromMergeQueue: func(s *holdScene) {
+			s.returned("a", 20*time.Minute, "f.go")
+			s.attempt("a", 5*time.Minute)
+		},
+		runstate.ConflictFromLanding: func(s *holdScene) { s.ownConflict("a", 20*time.Minute, "f.go") },
 	}
 	for kind, conflicts := range kinds {
 		t.Run(string(kind), func(t *testing.T) {

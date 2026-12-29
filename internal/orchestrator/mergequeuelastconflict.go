@@ -71,22 +71,41 @@ func (o queueOrder) readConflicts(key runstate.MergeQueueKey) *queueConflicts {
 	return q
 }
 
+// handedBack is entry's hand-back for a conflict as the queue's landing record
+// has it, and false where it records none or cannot be read.
+func (q *queueConflicts) handedBack(entry runstate.MergeQueueEntry) (queueConflict, bool) {
+	read := q.landings[entry.EntryID]
+	back := read.landing.Handback
+	if read.err != nil || back == nil || back.Conflict == nil {
+		return queueConflict{}, false
+	}
+	return queueConflict{id: entry.EntryID, at: back.At.UTC(), base: back.Conflict.TargetBase, head: entry.Head(), order: entry.Order}, true
+}
+
 // latest is the latest conflict run's change met on this queue's target,
 // wherever it was found, and false where it met none.
+//
+// A conflict the queue found is on its landing record and, once the attempt
+// begins, on the run's as well. It is one conflict, met when the landing record
+// says: the run's copy can carry the later time its attempt began, and counts
+// only where the landing record cannot answer.
 func (q *queueConflicts) latest(run runstate.State) (queueConflict, bool) {
 	if q == nil {
 		return queueConflict{}, false
 	}
 	var last queueConflict
-	for _, back := range run.ConflictHandbacks {
-		if back.TargetBranch == q.key.TargetBranch && !back.At.Before(last.at) {
-			last = queueConflict{id: back.ID, at: back.At.UTC(), base: back.TargetCommit, head: back.HeadCommit, foundByRun: back.From == runstate.ConflictFromLanding}
+	fromLanding := map[string]bool{}
+	for _, entry := range q.byRun[run.RunID] {
+		if conflict, found := q.handedBack(entry); found {
+			fromLanding[conflict.id] = true
+			if !conflict.at.Before(last.at) {
+				last = conflict
+			}
 		}
 	}
-	for _, entry := range q.byRun[run.RunID] {
-		read := q.landings[entry.EntryID]
-		if back := read.landing.Handback; read.err == nil && back != nil && back.Conflict != nil && !back.At.Before(last.at) {
-			last = queueConflict{id: entry.EntryID, at: back.At.UTC(), base: back.Conflict.TargetBase, head: entry.Head(), order: entry.Order}
+	for _, back := range run.ConflictHandbacks {
+		if !fromLanding[back.ID] && back.TargetBranch == q.key.TargetBranch && !back.At.Before(last.at) {
+			last = queueConflict{id: back.ID, at: back.At.UTC(), base: back.TargetCommit, head: back.HeadCommit, foundByRun: back.From == runstate.ConflictFromLanding}
 		}
 	}
 	return last, !last.at.IsZero()
