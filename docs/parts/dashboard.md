@@ -5,7 +5,7 @@ title: 'Dashboard: the local web page that shows what the harness is doing and t
 covers:
     - internal/dashboard
     - internal/machinedash/assets
-checked_at: 2cbed6174981fc363dd72919a49aa217d6efb87e
+checked_at: 3eeac684feccf493de2032b66937220186a4e524
 parent: overview
 passages:
     - id: p12.1
@@ -53,18 +53,18 @@ passages:
       words: The rules on readiness, the one dashboard's port
       changed: 12
 status: active
-revision: 13
+revision: 14
 changed:
     action: amended
     by: architect
-    at: 2026-12-29T06:54:50.471125Z
-    reason: The dashboard part was within 400 bytes of its size limit, so two changes that each fit could fail together once merged, as the developer of the delivery panel (yoyodyne-9am1y) reported in report-e8aa81c0038c70467d64630b1d2eb18d. The new part Dashboard readings landed on December 28, 2026 at main 2cbed6174 with the text on when each reading is built and the traps about them. This revision links to it and drops that text here. No rule changes, and the paragraph listing the readings is unchanged.
+    at: 2026-12-29T13:26:29.360556Z
+    reason: The text on the dashboard's browser tests now has a guide of its own, on main since 3eeac684f. This section links to that guide instead of the old section of the guide on running the checks.
 approved:
     policy: approvals.designs
-    revision: 13
+    revision: 14
     by: harness
-    at: 2026-12-29T06:54:50.471125Z
-    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 33, for document-33.1 under the automatic approval policy
+    at: 2026-12-29T13:26:29.360556Z
+    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 73, for document-73.1 under the automatic approval policy
 ---
 # Dashboard
 
@@ -121,7 +121,7 @@ The dashboard folder under the code folder. The server file holds the request ch
 
 Run the Go tests for the dashboard folder. The folder holds tests covering access, acts, the backlog, delivery, documents, the page, problems, readiness, the server, the readings, a run that cannot be read, work without a recorded trace, pages under the address they were served from, and serving the one dashboard, and a test server folder; none of them was read for this description. Tests can replace the waiting function, so the reading clocks are tested without real waiting.
 
-The page's layout is checked in a real browser by the tests under the browser folder, which [working on yoyo itself](../guides/developing-yoyo/running-the-checks.md#running-the-dashboards-browser-tests) says how to run. Inside a developer run's sandbox, `make dashboard-browser-one-process` runs them with Chromium as one process, as the developer's own evidence; the harness's `make dashboard-browser`, outside the sandbox, is the run that decides a change.
+The page's layout is checked in a real browser by the tests under the browser folder. [Running the dashboard's browser tests](../guides/running-the-dashboards-browser-tests.md) says how to run them and what each test file checks. Inside a developer run's sandbox, `make dashboard-browser-one-process` runs them with Chromium as one process, as the developer's own evidence; the harness's `make dashboard-browser`, outside the sandbox, is the run that decides a change.
 
 ## Known traps
 
