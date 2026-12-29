@@ -437,6 +437,14 @@
     return item;
   }
 
+  // contradiction is one contradiction as the line of the document that says
+  // here shows it, both passages quoted, followed by more.
+  function contradiction(other, here, there, commit, more) {
+    return make("p", "document-contradiction", "Contradicts " + other +
+      ": this document says \u201c" + here + "\u201d, where " + other +
+      " says \u201c" + there + "\u201d (read at " + String(commit).slice(0, 12) + ")." + more);
+  }
+
   // entry is one document's line: its built value first, then its state, its
   // name as a link to its own page, its size against its limit, and what its
   // last check found with the Compare and Open links the page has always had.
@@ -472,6 +480,17 @@
     (each.problems || []).forEach(function (problem) {
       item.appendChild(make("p", "tree-problem", "Tree problem: " + problem.says + " Who fixes it: " + problem.fixed_by));
     });
+    // A contradiction between two product documents marks neither, so it is no
+    // part of either's standing, and each of the two says it from its side.
+    (reading.unmarked || []).forEach(function (found) {
+      if (found.lower !== each.id && found.upper !== each.id) {
+        return;
+      }
+      var lower = found.lower === each.id;
+      item.appendChild(contradiction(lower ? found.upper : found.lower,
+        lower ? found.lower_passage : found.upper_passage, lower ? found.upper_passage : found.lower_passage, found.commit,
+        " Neither is marked as needing an update, because both are product documents; the Lead Product Manager, who owns both, moves it next."));
+    });
     var standing = line.standing;
     if (!standing) {
       return item;
@@ -486,9 +505,7 @@
     }
     // Each contradiction is quoted, both passages, beside the document.
     (standing.contradictions || []).forEach(function (found) {
-      item.appendChild(make("p", "document-contradiction", "Contradicts " + found.upper +
-        ": this document says \u201c" + found.lower_passage + "\u201d, where " + found.upper +
-        " says \u201c" + found.upper_passage + "\u201d (read at " + String(found.commit).slice(0, 12) + ")."));
+      item.appendChild(contradiction(found.upper, found.lower_passage, found.upper_passage, found.commit, ""));
     });
     item.appendChild(make("p", "", "Last check: " + standing.finding + "."));
     var actions = make("p");

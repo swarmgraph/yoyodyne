@@ -284,7 +284,8 @@ func (r *Record) Latest() (map[string]doccoverage.CheckResult, error) {
 // against the code: it settles, for each pair of documents it compared, the
 // latest word on whether they contradict each other, and each contradiction
 // still standing is put on the result of the one it marks, which may then
-// hold no answer at all.
+// hold no answer at all. One that marks neither is kept apart from those, as
+// Unmarked.
 //
 // A check that sent nothing leaves the document's starting point where it
 // was (docs/designs/checking-documents-too-large-to-check.md, point 1): its
@@ -354,7 +355,11 @@ func Latest(checks []Check) map[string]doccoverage.CheckResult {
 	}
 	for _, found := range standing {
 		result := latest[found.Lower]
-		result.Contradictions = append(result.Contradictions, found)
+		if found.Unmarked {
+			result.Unmarked = append(result.Unmarked, found)
+		} else {
+			result.Contradictions = append(result.Contradictions, found)
+		}
 		latest[found.Lower] = result
 	}
 	for id, result := range latest {

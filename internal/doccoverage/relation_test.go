@@ -84,6 +84,10 @@ func TestWhichOfTwoDocumentsIsMarked(t *testing.T) {
 			t.Errorf("%s: placed = %v", tc.name, placed)
 			continue
 		}
+		// Of two product documents, the two are as the other rules put them.
+		if !placed && (marked.ID != "landed" || relation != tc.relation) {
+			t.Errorf("%s: %s is first, %q", tc.name, marked.ID, relation)
+		}
 		if placed && (marked.Kind != tc.marked && marked.ID != tc.marked || marked.ID == other.ID || relation != tc.joined) {
 			t.Errorf("%s: marked %s (%s), %q; want %s, %q", tc.name, marked.ID, marked.Kind, relation, tc.marked, tc.joined)
 		}
@@ -99,8 +103,8 @@ func TestAFindingSaysHowTheTwoAreJoinedOnlyOutsideTheTree(t *testing.T) {
 		"":                  plain,
 		RelationAbove:       plain,
 		RelationBelow:       plain,
-		RelationSupports:    plain + "; queue names goals as supporting it",
-		RelationSupportedBy: plain + "; goals names queue as supporting it",
+		RelationSupports:    plain + "; queue says in its header that it supports goals",
+		RelationSupportedBy: plain + "; goals says in its header that it supports queue",
 		RelationLinks:       plain + "; queue links to goals",
 		RelationLinkedBy:    plain + "; goals links to queue",
 	} {
@@ -110,6 +114,32 @@ func TestAFindingSaysHowTheTwoAreJoinedOnlyOutsideTheTree(t *testing.T) {
 		}
 		if relation.Turned().Turned() != relation {
 			t.Errorf("%q turned twice is %q", relation, relation.Turned().Turned())
+		}
+	}
+}
+
+// Every relation is said with both documents named, and a design is said to
+// support its goals from either end, never the reverse.
+func TestWhatAPersonReadsOfEachRelation(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		relation  Relation
+		it, other string
+		want      string
+	}{
+		{RelationAbove, "queue", "part", "part is above queue in the tree"},
+		{RelationBelow, "part", "queue", "queue is below part in the tree"},
+		{RelationSupports, "design", "goals", "design says in its header that it supports goals"},
+		{RelationSupportedBy, "goals", "design", "design says in its header that it supports goals"},
+		{RelationLinks, "queue", "lease", "queue links to lease"},
+		{RelationLinkedBy, "lease", "queue", "queue links to lease"},
+	} {
+		if got := tc.relation.Says(tc.it, tc.other); got != tc.want {
+			t.Errorf("%q says %q, want %q", tc.relation, got, tc.want)
+		}
+		if turned := tc.relation.Turned(); !tc.relation.InTree() && turned.Says(tc.other, tc.it) != tc.want {
+			t.Errorf("%q turned says %q, want %q", tc.relation, turned.Says(tc.other, tc.it), tc.want)
 		}
 	}
 }

@@ -9,8 +9,10 @@ package doccheck
 // is put on the record against one of the two documents (doccoverage.Place),
 // which the list of documents due then reads as needs update until that
 // document is revised or a later question finds the pair no longer
-// contradicts. It is a finding on the record of document checks, not a new
-// record of waiting work, and nothing refuses a change or a landing for it. It
+// contradicts. Where both are product documents it marks neither, and the Lead
+// Product Manager is told of it once (reportUnmarked). It is a finding on the
+// record of document checks, not a new record of waiting work, and nothing
+// refuses a change or a landing for it. It
 // spends from the same weekly budget as the check against the code, and keeps
 // the same reserve for the daily pass, but has a limit on calls of its own for
 // each landing (MaxContradictionsPerLanding, round.go).
@@ -20,6 +22,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -40,6 +43,8 @@ const (
 	// maxLeftOutBytes bounds the names of the documents left out of one
 	// question, for the same reason.
 	maxLeftOutBytes = 3 << 10
+	// maxReportErrorBytes bounds why a report could not be filed, likewise.
+	maxReportErrorBytes = 200
 )
 
 // ContradictionQuestion is what one question asked after a document landed
@@ -49,7 +54,8 @@ type ContradictionQuestion struct {
 	// order they were sent. For each, the line is the latest word on whether
 	// the two contradict each other.
 	Asked []string `json:"asked,omitempty"`
-	// Found is each contradiction found, against the one of the two it marks.
+	// Found is each contradiction found, against the one of the two it marks,
+	// or marking neither (doccoverage.Contradiction, Unmarked).
 	Found []doccoverage.Contradiction `json:"found,omitempty"`
 }
 
@@ -143,11 +149,10 @@ func (c Checker) askOne(ctx context.Context, permission budget.Permission, commi
 	}
 	reply, err := c.Asker.Ask(ctx, permission, Request{ID: id, System: contradictionPrompt, Prompt: message.String()})
 	check.At, check.Spent, check.Model, check.CostUSD, check.CostKnown = c.now(), true, reply.Model, reply.CostUSD, reply.CostKnown
-	var unplaced []string
 	if err == nil {
 		var found []reportedContradiction
 		if found, err = readContradictions(reply.Text); err == nil {
-			check.Contradiction.Found, unplaced = placeContradictions(found, document, sent, commit, check.At)
+			check.Contradiction.Found = placeContradictions(found, document, sent, commit, check.At)
 		}
 	}
 	if err != nil {
@@ -157,15 +162,56 @@ func (c Checker) askOne(ctx context.Context, permission budget.Permission, commi
 		return check, nil
 	}
 	check.Answer = doccoverage.AnswerStillTrue
-	if len(check.Contradiction.Found)+len(unplaced) > 0 {
+	if len(check.Contradiction.Found) > 0 {
 		check.Answer = doccoverage.AnswerUntrue
 	}
-	check.Reason = fmt.Sprintf("compared with %d document(s) it sits above or below, names under supports, or links to; %d contradiction(s) found", len(sent), len(check.Contradiction.Found)+len(unplaced))
-	if len(unplaced) > 0 {
-		check.Reason += "; marked on neither document, because both are product documents: against " + strings.Join(unplaced, ", ")
-	}
-	check.Reason += leftOut
+	check.Reason = fmt.Sprintf("compared with %d document(s) it sits above or below, names under supports, or links to; %d contradiction(s) found", len(sent), len(check.Contradiction.Found))
+	check.Reason += c.reportUnmarked(check) + leftOut
 	return check, nil
+}
+
+// reportUnmarked files one report for each contradiction the question found
+// between two product documents, and returns what the question's line says of
+// them. A pair whose standing finding carries Unmarked was reported when that
+// finding was made, so it is not reported again; one whose standing finding is
+// from before Unmarked was recorded is reported now. It runs before the line is written, so a restart
+// between the two may report a pair twice and never leaves it unreported, and
+// for the same reason a record that cannot be read reports it. A report that
+// cannot be filed is said and stops nothing.
+func (c Checker) reportUnmarked(check Check) string {
+	said := ""
+	var standing []doccoverage.Contradiction
+	read := false
+	for _, found := range check.Contradiction.Found {
+		if !found.Unmarked {
+			continue
+		}
+		if !read {
+			read = true
+			if latest, err := c.Record.Latest(); err == nil {
+				for _, result := range latest {
+					standing = append(standing, result.Unmarked...)
+				}
+			}
+		}
+		said += fmt.Sprintf("; %s and %s are both product documents, so neither is marked, and ", found.Lower, found.Upper)
+		if slices.ContainsFunc(standing, func(each doccoverage.Contradiction) bool {
+			return each.Lower == found.Lower && each.Upper == found.Upper || each.Lower == found.Upper && each.Upper == found.Lower
+		}) {
+			said += "it was already standing, so it is not reported again"
+			continue
+		}
+		err := errors.New("no record of reports is open")
+		if c.ReportUnmarked != nil {
+			err = c.ReportUnmarked(check.ID, found)
+		}
+		if err != nil {
+			said += "the report to the Lead Product Manager could not be filed: " + bound(oneLine(err.Error()), maxReportErrorBytes)
+			continue
+		}
+		said += "it is reported to the Lead Product Manager"
+	}
+	return said
 }
 
 // relationHeading is how the message labels a document handed beside the
@@ -231,30 +277,27 @@ func readContradictions(text string) ([]reportedContradiction, error) {
 // placeContradictions turns what the reply named into contradictions against
 // the document of each pair that doccoverage.Place marks, keeping only those
 // naming a document sent, at most maxContradictionsFound, one for each pair.
-// unplaced is the ids of the others where neither of the two may be marked.
-func placeContradictions(reported []reportedContradiction, document doccoverage.Document, sent []doccoverage.Related, commit string, at time.Time) (found []doccoverage.Contradiction, unplaced []string) {
+// One between two product documents marks neither, and says so (Unmarked).
+func placeContradictions(reported []reportedContradiction, document doccoverage.Document, sent []doccoverage.Related, commit string, at time.Time) []doccoverage.Contradiction {
+	var found []doccoverage.Contradiction
 	waiting := make(map[string]doccoverage.Related, len(sent))
 	for _, each := range sent {
 		waiting[each.Document.ID] = each
 	}
 	for _, each := range reported {
 		with, asked := waiting[strings.TrimSpace(each.With)]
-		if !asked || len(found)+len(unplaced) == maxContradictionsFound {
+		if !asked || len(found) == maxContradictionsFound {
 			continue
 		}
 		delete(waiting, with.Document.ID)
 		marked, other, relation, placed := doccoverage.Place(document, with)
-		if !placed {
-			unplaced = append(unplaced, with.Document.ID)
-			continue
-		}
 		markedPassage, otherPassage := bound(oneLine(each.ThisPassage), maxPassageBytes), bound(oneLine(each.OtherPassage), maxPassageBytes)
 		if marked.ID != document.ID {
 			markedPassage, otherPassage = otherPassage, markedPassage
 		}
-		found = append(found, doccoverage.Contradiction{Lower: marked.ID, Upper: other.ID, LowerPassage: markedPassage, UpperPassage: otherPassage, Commit: commit, At: at, Related: relation})
+		found = append(found, doccoverage.Contradiction{Lower: marked.ID, Upper: other.ID, LowerPassage: markedPassage, UpperPassage: otherPassage, Commit: commit, At: at, Related: relation, Unmarked: !placed})
 	}
-	return found, unplaced
+	return found
 }
 
 // contradictionPrompt is the question's instructions, fixed here; nothing a

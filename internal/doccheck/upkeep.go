@@ -525,7 +525,7 @@ func (p UpkeepPass) Run(ctx context.Context) (PassResult, error) {
 			result.Waiting++
 			continue
 		}
-		written, settled, refusal, wrote, err := p.write(ctx, allowed, head, standing, finding, untrue, against, productDocuments(documents), why[id], true)
+		written, settled, refusal, wrote, err := p.write(ctx, allowed, head, standing, finding, untrue, against, doccoverage.ProductDocuments(documents), why[id], true)
 		if err != nil {
 			return result, err
 		}
@@ -649,7 +649,7 @@ func (p UpkeepPass) UpdateOne(ctx context.Context, name string) (Check, error) {
 	if finding == "" {
 		finding = "yoyo document update asked for this document to be brought up to date with the code it covers"
 	}
-	check, settled, _, wrote, err := p.write(ctx, decision.Permission, head, standing, finding, latestParts(checks)[standing.Document.ID], standing.Contradictions, productDocuments(documents), placed, false)
+	check, settled, _, wrote, err := p.write(ctx, decision.Permission, head, standing, finding, latestParts(checks)[standing.Document.ID], standing.Contradictions, doccoverage.ProductDocuments(documents), placed, false)
 	if err != nil {
 		return Check{}, err
 	}
@@ -1143,18 +1143,6 @@ func contradictionFinding(standing doccoverage.Standing) string {
 		says = append(says, contradiction.Says())
 	}
 	return "it contradicts another document, and it is the one marked to bring into line: " + strings.Join(says, "; ")
-}
-
-// productDocuments are the ids of the product documents among documents: the
-// brief, the goals, the non-goals and the operating rules.
-func productDocuments(documents []doccoverage.Document) map[string]bool {
-	product := map[string]bool{}
-	for _, document := range documents {
-		if doccoverage.ProductKind(document.Kind) {
-			product[document.ID] = true
-		}
-	}
-	return product
 }
 
 // lastWritten is when each document's latest writing turn was taken, by

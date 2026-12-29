@@ -70,8 +70,8 @@ type TreeDocument struct {
 	OpenEdits []OpenPassageEdit `json:"open_edits,omitempty"`
 	// UnsettledBelow is how much is unsettled at this document and below it in
 	// the tree, as the page for one document shows on each branch
-	// (countUnsettledBelow): a document due a review or an update counts one,
-	// and so does each of its problems and each of its open edits.
+	// (countUnsettledBelow): a document due a review or an update, or in a
+	// contradiction that marks neither of two, counts one, and so does each of its problems and each of its open edits.
 	UnsettledBelow int `json:"unsettled_below"`
 	// Stage is where the document stands on its way to the target branch, in
 	// words (stageTree).
