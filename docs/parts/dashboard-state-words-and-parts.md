@@ -83,7 +83,7 @@ The edge takes the colour of the card's first state word, and is neutral on a ca
 | Pick one of two views; the chosen one is tinted, bold and underlined | `document-view-switch` |
 | Icon button: hides a sidebar; its name shows on hover | `tree-switch` |
 | Text that opens something: a title, or a count | `item-open`, `grouping-open` |
-| Field: its label above, in bold | `reader-search`, `backlog-controls`, `check` |
+| Field: its label above, in bold | `reader-search`, `backlog-controls`, `work-items-sort`, `check` |
 | Box a person writes more than a line in | the plain `textarea` |
 | Reason box, under a decision | `decide-form`, `decide-actions` |
 | Panel: title, grey line, content | `panel`, `panel-head`, `panel-note` |
@@ -96,6 +96,7 @@ The edge takes the colour of the card's first state word, and is neutral on a ca
 | State word | `state-word` and its `tone-` name |
 | Card, in one column; only epics sit side by side | `cards`, `card`, `held`, `epic-card`, `document-entry` |
 | Work item row, in columns no present part has | `work-items-table`, `work-item-bars` |
+| Heading over a group of work item rows, with their number; a folding list's heading is a button, and these rows stay in one table | `work-items-heading` |
 | Filter menu: boxes to tick, with counts no present part has | `work-items-menu` |
 | Small label, then plain words | `figure-row`, `card-field` |
 | Folding list, open unless it is history | `fold`, `list-head`, `show-all` |

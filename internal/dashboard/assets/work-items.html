@@ -38,11 +38,18 @@
     <section id="work-items" class="panel" aria-labelledby="work-items-heading">
       <div class="panel-head">
         <h2 id="work-items-heading">Every work item and its state</h2>
-        <p class="panel-note">In priority order. Choose an item's title to open its card.</p>
+        <p class="panel-note"><span id="work-items-order" role="status">In priority order.</span> Choose an item's title to open its card.</p>
       </div>
       <p id="work-items-stale" class="banner" role="status" hidden></p>
       <div class="work-items-bar">
         <input id="work-items-search" type="search" placeholder="Search titles and identifiers" aria-label="Search titles and identifiers" autocomplete="off">
+        <label class="work-items-sort">Sort by
+          <select id="work-items-sort" autocomplete="off">
+            <option value="priority">Priority</option>
+            <option value="state">State</option>
+            <option value="time">Time in state</option>
+          </select>
+        </label>
         <button type="button" id="work-items-filter" class="decide-quiet" aria-expanded="false" aria-controls="work-items-menu">Filter</button>
         <div id="work-items-menu" class="work-items-menu" role="group" aria-label="Which work items to show" hidden></div>
       </div>
