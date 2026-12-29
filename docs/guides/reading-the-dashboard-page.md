@@ -380,12 +380,11 @@ shows a zero for a line the model did not answer.
 Every distinction survives without colour. A state is a word in a box of one
 colour: blue for moving, amber for waiting or slowed, red for wrong or waiting
 on you, green for landed or done, grey for neither good nor bad. A card's left
-edge repeats the colour, and is double only on what waits on you and nothing
-else, dotted on other waiting, and solid on the rest: a program manager blocked
-on you and on somebody else too is red and dotted. A problem says `Could not be read`, the largest
-pile is listed first, and an arrow character joins the stages. The page follows
-the reader's light or dark setting, text size and reduced-motion setting, and
-keeps each box's edge under forced colours.
+edge repeats the colour: double on what waits on you alone, dotted on other
+waiting, on you as well or not, and solid on the rest. A problem says `Could not
+be read`, the largest pile is listed first, and an arrow joins the stages. The
+page follows the reader's light or dark, text size and reduced-motion settings,
+and keeps each box's edge under forced colours.
 
 The words are the read model's wherever it has them — `no developer runs`,
 `$3.41 so far`, `cost unknown (its event log is gone)`, the refusal each item
@@ -788,10 +787,9 @@ read behind a ready card is said on it under **Could not be read**.
 
 **Seeing every state without a harness behind it.** `internal/dashboard/testdata/renders`
 holds the page as its own script renders it from the fixtures under
-`internal/dashboard/testdata/fixtures` — the document as the script left it,
-keeping the one page state and the one state per section a browser would show
-and dropping the hidden ones — one file per scenario — `quiet`, `busy`,
-`held`, `roles` (nothing waiting on the operator, everything on a role or the harness), `degraded`, `unreadable`, `loading`, `throughput-pending`,
+`internal/dashboard/testdata/fixtures`, keeping only the page state and the
+state per section a browser would show, one file per scenario — `quiet`, `busy`,
+`held`, `roles` (everything waits on a role or the harness), `degraded`, `unreadable`, `loading`, `throughput-pending`,
 `throughput-refused`, `throughput-stale`, `spend-pending`, `spend-stale`,
 `refused`, `unreachable`,
 `wrong-token`, `stale`, `snapshot`, `snapshot-old`, `snapshot-failed`, and
@@ -821,19 +819,19 @@ path, the body, and the bearer header the scenario expects — each opened by cl
 one of the pages and holding the pop-ups alone, over the page render it names
 — which together show every section and each pop-up in each of its four
 states. The `busy` page lists a program manager in each of the three
-statuses, `managers-blocked` shows one blocked on the operator, one on somebody
-else, and one on both, `quiet` names it in the line, `quiet-old` shows it empty, `unreadable` in its error, and
-`degraded` ready with what could not be read listed under it. They are golden files:
+statuses, `managers-blocked` one blocked on the operator, one on somebody
+else, and one on both, `quiet` names the section in the line, `quiet-old` shows it empty, `unreadable` in its error, and
+`degraded` ready with what could not be read under it. They are golden files:
 `TestThePageRendersEverySectionInEveryState` runs the page's script under Node
-against the fixtures, checks that each section and each pop-up reaches each
+against the fixtures, checks that every section and pop-up reaches each
 state and that the fixtures' words land on the page as text, and fails when a
 render differs from what is recorded; `go test ./internal/dashboard -run TestThePageRendersEverySectionInEveryState -update-renders`
 rewrites them after a deliberate change. Each render opens in a browser beside
-the real stylesheet. To look at the live page in each state, with the real
-server and the real policy in front of it, `go run ./internal/dashboard/fixtureserver`
+the real stylesheet. To look at the live page in each state, behind the real
+server and policy, `go run ./internal/dashboard/fixtureserver`
 serves one dashboard per scenario on a loopback port of its own and prints each
 URL with its token; `-scenario name`, given once or more, serves only those,
-and `-json` prints each as a line of JSON for a program to read, which is how
+and `-json` prints each as a line of JSON, which is how
 [the dashboard's browser tests](developing-yoyo/running-the-checks.md#running-the-dashboards-browser-tests)
 start it.
 
