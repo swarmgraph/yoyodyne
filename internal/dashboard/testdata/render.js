@@ -1181,7 +1181,7 @@ async function main() {
     // when this driver is called directly rather than through the Go suite.
     if (scenario.name === "run-steps") {
       assert(rendered.html.includes("Checks still running"));
-      assert(rendered.html.includes('<span class="phase">running the checks</span>'));
+      assert(rendered.html.includes('<span class="state-word tone-working">running the checks</span>'));
     }
     if (scenario.name.startsWith("attention-run-")) {
       assert(!rendered.html.includes('data-entry="owed-step:run-live"'));

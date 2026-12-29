@@ -204,8 +204,9 @@ so as the page reads again. A branch says how many documents sit directly under
 it, how many there and below need work, and, while epic mode is on, how many of
 those are held until epic mode ends.
 
-Each line shows the document's built value first, in square brackets, then its
-state written as words beside its colour: **needs update**, where the last
+Each line shows the document's built value first, in a grey box, then its
+state, written as words in a box of its own colour, which the line's left edge
+repeats: **needs update**, where the last
 check found the document untrue; **needs review**, where the last check could
 not tell, code it covers has changed since it was last checked, or it was never
 checked; **current**; or **covers no code** for a document with no code to be

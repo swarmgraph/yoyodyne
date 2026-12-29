@@ -88,7 +88,7 @@ test("the line that says a page is reading is grey, with its mark beside its wor
   expect(await line.evaluate((element) => {
     const style = getComputedStyle(element);
     return [style.display, style.alignItems, style.columnGap, style.color];
-  })).toEqual(["flex", "center", "9.6px", await token(page, "--muted")]);
+  })).toEqual(["flex", "center", "8px", await token(page, "--muted")]);
 });
 
 for (const scheme of ["light", "dark"]) {

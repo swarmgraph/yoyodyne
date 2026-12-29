@@ -171,9 +171,9 @@ With every epic ended the section is named in the line at the foot.
    status` prints, saying what it waits on and since when in local time —
    GitHub's checks, other work by title and id, an epic, a provider hold,
    GitHub, the shared remote, an install step, room to run a heavy check — or that
-   no process is working on it, or that its record does not say. A run with
-   no process keeps its dashed rule; a wait GitHub has decided with nothing
-   taking it up says so as a problem.
+   no process is working on it, or that its record does not say. Each card's
+   left edge is dotted, and red for a run with no process and for a wait GitHub
+   has decided with nothing taking it up, which also says so as a problem.
 5. **Where the work stands** — admitted items; how many are held back — not
    startable now — split into the read model's groups by what each waits on,
    exactly as the terminal's `-` lines under
@@ -327,7 +327,7 @@ With every epic ended the section is named in the line at the foot.
    status` prints [under the four lines](what-waits-on-you.md#what-is-printed-above-and-under-the-four-lines),
    by name, opening with the three lists its lane report opens with —
    **Completed** and **Handed off** in the last 24 hours, and **Blocked on a
-   human** — one line per entry, or `none`; then its lane; its status in words in a badge — **blocked**, **behind on its passes**,
+   human** — one line per entry, or `none`; then its lane; its status as a word in a box — **blocked**, **behind on its passes**,
    or **working**, for the read model's `blocked`, `stale` and `working`,
    derived by the read model and never by the page — and,
    where the status is not `working`, why, in the terminal's words, both halves
@@ -377,14 +377,14 @@ content above. A section whose sources could only partly be read stays ready
 and lists each unreadable source under its content; nothing on the page ever
 shows a zero for a line the model did not answer.
 
-Every distinction survives without colour. A state is a word in a badge as
-well as a tint, a problem is `Could not be read` as well as a red rule, a
-waiting run and a blocked one differ in the word and in a solid against a
-dashed rule, a program manager that is working, blocked, or behind on its passes differs in
-the words and in a solid, a dashed, or a dotted rule, the largest pile is listed first as well as being bold, and the
-stages are joined by an arrow character rather than by a coloured bar. The page
-follows the reader's light or dark setting and their reduced-motion setting,
-and holds its badges' edges under forced colours.
+Every distinction survives without colour. A state is a word in a box of one
+colour: blue for moving, amber for waiting or slowed, red for wrong or waiting
+on you, green for landed or done, grey for neither good nor bad. A card's left
+edge repeats the colour, and is double only on what waits on you, dotted on other
+waiting, and solid on the rest. A problem says `Could not be read`, the largest
+pile is listed first, and an arrow character joins the stages. The page follows
+the reader's light or dark setting, text size and reduced-motion setting, and
+keeps each box's edge under forced colours.
 
 The words are the read model's wherever it has them — `no developer runs`,
 `$3.41 so far`, `cost unknown (its event log is gone)`, the refusal each item
@@ -757,7 +757,7 @@ record whose clearing act ends it — the instance's own list, carried from pass
 to pass until that act is recorded
 ([a program manager's lane report](conversation/program-managers.md#a-program-managers-lane-report)).
 A report written as one paragraph still shows the three as lists, because they
-are fields rather than prose. Then **Status**, the badge with why beside it; **Lane**; the **Missed pass**, where
+are fields rather than prose. Then **Status**, the word in its box with why beside it; **Lane**; the **Missed pass**, where
 the instance has one since its last completed pass — which trigger owed it and
 whether no pass followed or it was cancelled before it completed, when it fell
 due or was taken and when the harness recorded it missed, the record's account

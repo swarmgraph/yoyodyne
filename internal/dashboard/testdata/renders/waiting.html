@@ -252,10 +252,10 @@
                 <button class="fold" type="button" data-fold="cards" aria-expanded="true">Runs and turns being worked on (1)</button>
               </h3>
               <ul id="cards" class="cards">
-                <li class="card card-run">
+                <li class="card card-run tone-working">
                   <div class="card-head">
                     <span class="card-kind">developer run</span>
-                    <span class="phase">running the checks</span>
+                    <span class="state-word tone-working">running the checks</span>
                   </div>
                   <h3 class="card-title">
                     <button class="item-open" type="button" data-item="yoyodyne-ifd.432.1">The dashboard says what each run waits on</button>
@@ -312,10 +312,10 @@
                 <button class="fold" type="button" data-fold="paused-cards" aria-expanded="true">Runs in flight not being worked on (11)</button>
               </h3>
               <ul id="paused-cards" class="cards">
-                <li class="card card-wait card-run-no-process">
+                <li class="card card-wait card-run-no-process tone-wrong edge-waits">
                   <div class="card-head">
                     <span class="card-kind">developer run, waiting</span>
-                    <span class="phase">not being worked on</span>
+                    <span class="state-word tone-wrong">not being worked on</span>
                   </div>
                   <h3 class="card-title">
                     <button class="item-open" type="button" data-item="yoyodyne-ifd.432.9">A run whose process died</button>
@@ -330,10 +330,10 @@
                   <p class="card-waits">No process is working on it: no process holds it, and nothing has been written to it since 2026-11-24 03:05 PST; recorded as developing; it holds no developer slot; `yoyo reconcile` settles it.</p>
                   <p class="card-id">run-dead</p>
                 </li>
-                <li class="card card-wait">
+                <li class="card card-wait tone-waiting edge-waits">
                   <div class="card-head">
                     <span class="card-kind">developer run, waiting</span>
-                    <span class="phase">not being worked on</span>
+                    <span class="state-word tone-waiting">not being worked on</span>
                   </div>
                   <h3 class="card-title">
                     <button class="item-open" type="button" data-item="yoyodyne-ifd.432.10">A review round the shared remote has not taken</button>
@@ -348,10 +348,10 @@
                   <p class="card-waits">Waiting on the shared remote: the shared remote has not taken this run's review round: waiting since 2026-11-24 08:40:00 PST, 4 tries so far, asking again every minute.</p>
                   <p class="card-id">run-remote</p>
                 </li>
-                <li class="card card-wait">
+                <li class="card card-wait tone-waiting edge-waits">
                   <div class="card-head">
                     <span class="card-kind">developer run, waiting</span>
-                    <span class="phase">not being worked on</span>
+                    <span class="state-word tone-waiting">not being worked on</span>
                   </div>
                   <h3 class="card-title">
                     <button class="item-open" type="button" data-item="yoyodyne-ifd.429.229">Merge-queue pushes wait out GitHub</button>
@@ -366,10 +366,10 @@
                   <p class="card-waits">Waiting on GitHub's checks (test, race, vet) on commit 1a2b3c4d5e00; since 2026-11-23 12:57 PST.</p>
                   <p class="card-id">run-ci-0</p>
                 </li>
-                <li class="card card-wait">
+                <li class="card card-wait tone-waiting edge-waits">
                   <div class="card-head">
                     <span class="card-kind">developer run, waiting</span>
-                    <span class="phase">not being worked on</span>
+                    <span class="state-word tone-waiting">not being worked on</span>
                   </div>
                   <h3 class="card-title">
                     <button class="item-open" type="button" data-item="yoyodyne-ifd.428.99.23">Stopped runs name their cause</button>
@@ -384,10 +384,10 @@
                   <p class="card-waits">Waiting on GitHub's checks (test, race, vet) on commit 1a2b3c4d5e01; since 2026-11-23 12:57 PST.</p>
                   <p class="card-id">run-ci-1</p>
                 </li>
-                <li class="card card-wait">
+                <li class="card card-wait tone-waiting edge-waits">
                   <div class="card-head">
                     <span class="card-kind">developer run, waiting</span>
-                    <span class="phase">not being worked on</span>
+                    <span class="state-word tone-waiting">not being worked on</span>
                   </div>
                   <h3 class="card-title">
                     <button class="item-open" type="button" data-item="yoyodyne-ifd.430.72">Owner routing names a reason</button>
@@ -402,10 +402,10 @@
                   <p class="card-waits">Waiting on GitHub's checks (test, race, vet) on commit 1a2b3c4d5e02; since 2026-11-23 12:57 PST.</p>
                   <p class="card-id">run-ci-2</p>
                 </li>
-                <li class="card card-wait">
+                <li class="card card-wait tone-waiting edge-waits">
                   <div class="card-head">
                     <span class="card-kind">developer run, waiting</span>
-                    <span class="phase">not being worked on</span>
+                    <span class="state-word tone-waiting">not being worked on</span>
                   </div>
                   <h3 class="card-title">
                     <button class="item-open" type="button" data-item="yoyodyne-ifd.435.95">MCP calls are recorded before they are made</button>
@@ -420,10 +420,10 @@
                   <p class="card-waits">Waiting on GitHub's checks (test, race, vet) on commit 1a2b3c4d5e03; since 2026-11-23 12:57 PST.</p>
                   <p class="card-id">run-ci-3</p>
                 </li>
-                <li class="card card-wait">
+                <li class="card card-wait tone-waiting edge-waits">
                   <div class="card-head">
                     <span class="card-kind">developer run, waiting</span>
-                    <span class="phase">not being worked on</span>
+                    <span class="state-word tone-waiting">not being worked on</span>
                   </div>
                   <h3 class="card-title">
                     <button class="item-open" type="button" data-item="yoyodyne-ifd.78.11">The backlog counts parked items apart</button>
@@ -438,10 +438,10 @@
                   <p class="card-waits">Waiting on GitHub's checks (test, race, vet) on commit 1a2b3c4d5e04; since 2026-11-23 12:57 PST.</p>
                   <p class="card-id">run-ci-4</p>
                 </li>
-                <li class="card card-wait">
+                <li class="card card-wait tone-waiting edge-waits">
                   <div class="card-head">
                     <span class="card-kind">developer run, waiting</span>
-                    <span class="phase">not being worked on</span>
+                    <span class="state-word tone-waiting">not being worked on</span>
                   </div>
                   <h3 class="card-title">
                     <button class="item-open" type="button" data-item="yoyodyne-ifd.432.11">Waits on the tracker change</button>
@@ -457,10 +457,10 @@
                   <p class="card-meta">Not continued since 2026-11-24 07:00 PST: yoyodyne-ifd.432.2 is still open.</p>
                   <p class="card-id">run-dep</p>
                 </li>
-                <li class="card card-wait">
+                <li class="card card-wait tone-waiting edge-waits">
                   <div class="card-head">
                     <span class="card-kind">developer run, waiting</span>
-                    <span class="phase">not being worked on</span>
+                    <span class="state-word tone-waiting">not being worked on</span>
                   </div>
                   <h3 class="card-title">
                     <button class="item-open" type="button" data-item="yoyodyne-ifd.432.12">Outside the named epics</button>
@@ -475,10 +475,10 @@
                   <p class="card-waits">Waiting on its item being in an epic the operator named, or epic mode being turned off; since 2026-11-24 07:00 PST.</p>
                   <p class="card-id">run-epic</p>
                 </li>
-                <li class="card card-wait">
+                <li class="card card-wait tone-waiting edge-waits">
                   <div class="card-head">
                     <span class="card-kind">developer run, waiting</span>
-                    <span class="phase">not being worked on</span>
+                    <span class="state-word tone-waiting">not being worked on</span>
                   </div>
                   <h3 class="card-title">
                     <button class="item-open" type="button" data-item="yoyodyne-ifd.432.13">Its review waits on the provider</button>
@@ -493,10 +493,10 @@
                   <p class="card-waits">Its review is waiting on the hold on reviews on claude-code, which the installed CLI would not start with the guard in front of the reviewer's reads; it is continued once the hold lifts; since 2026-11-24 07:30 PST.</p>
                   <p class="card-id">run-guard</p>
                 </li>
-                <li class="card card-wait" hidden>
+                <li class="card card-wait tone-waiting edge-waits" hidden>
                   <div class="card-head">
                     <span class="card-kind">developer run, waiting</span>
-                    <span class="phase">not being worked on</span>
+                    <span class="state-word tone-waiting">not being worked on</span>
                   </div>
                   <h3 class="card-title">
                     <button class="item-open" type="button" data-item="yoyodyne-ifd.432.14">Lands once GitHub answers</button>
