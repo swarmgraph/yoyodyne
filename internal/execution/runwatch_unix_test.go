@@ -216,17 +216,21 @@ func TestCountingAndStoppingStartNoProgram(t *testing.T) {
 		result, _ := (OSProcessRunner{watch: watching}).Run(context.Background(), watchedSession("( "+growing(20)+" ) & wait $!; echo went on", 12), nil)
 		finished <- result
 	}()
+	// Only one look is made, so the command has to be well past its limit first:
+	// the count includes the shell's own short sleep, which may be gone by the
+	// time of the look.
+	const wellPast = 16
 	deadline := time.Now().Add(30 * time.Second)
 	for {
 		reading, err := watching.reading()
 		if err != nil {
 			t.Fatal(err)
 		}
-		if reading.held[watchedRun] > 12 {
+		if reading.held[watchedRun] > wellPast {
 			break
 		}
 		if time.Now().After(deadline) {
-			t.Fatal("the command never passed the limit")
+			t.Fatal("the command never got well past the limit")
 		}
 		time.Sleep(20 * time.Millisecond)
 	}

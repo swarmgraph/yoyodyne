@@ -5,7 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
-	"unicode/utf8"
+
+	"github.com/mason-bryant/yoyodyne/internal/oneline"
 )
 
 // StoppedCheck is ProcessStop.Whose for a check. A session's is its role.
@@ -162,16 +163,8 @@ func (c ProcessCrowding) Describe() string {
 // masked is the stop with its command fit for a record: one line, secrets
 // masked, and cut to its bound.
 func (s ProcessStop) masked(redactor Redactor) ProcessStop {
-	command := redactor.WithSecretShapes().Redact(strings.Join(strings.Fields(s.Command), " "))
-	if len(command) > maxStopCommandBytes {
-		const more = "..."
-		cut := maxStopCommandBytes - len(more)
-		for cut > 0 && !utf8.RuneStart(command[cut]) {
-			cut--
-		}
-		command = command[:cut] + more
-	}
-	s.Command = command
+	line := redactor.WithSecretShapes().Redact(oneline.Fold(s.Command, len(s.Command)))
+	s.Command = oneline.Fold(line, maxStopCommandBytes-len(oneline.Marker))
 	return s
 }
 
