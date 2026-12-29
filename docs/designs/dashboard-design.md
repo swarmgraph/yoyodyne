@@ -12,22 +12,22 @@ covers:
     - internal/cli/dashboardacts.go
     - internal/cli/dashboardchild.go
     - internal/maystart/inside.go
-checked_at: 31b5da1b7bc128df07e8bad4fc281dffea6555dc
+checked_at: 2cbed6174981fc363dd72919a49aa217d6efb87e
 built: partly built
 parent: dashboard
 status: active
-revision: 7
+revision: 8
 changed:
     action: amended
     by: architect
-    at: 2026-12-28T20:26:20.919209Z
-    reason: 'yoyodyne-8a8zs.6: answers the review that refused the last revision for contradicting itself. The work queue page is no longer planned as a page of its own anywhere in this design: the view of every work item takes its place, and the two acts planned for it move to the item''s card under the same rules. The rule that a list shows at most 10 rows on load names that view as its one exception. Open epics follows rule 17 of Dashboard styles when no epic is open, and the order of sections says it is due to change. No section moves.'
+    at: 2026-12-29T07:24:56.645917Z
+    reason: 'yoyodyne-8a8zs.10: the one line that the front page''s empty sections share is being built, and three passages here said it was not. The design no longer keeps its own word on that: it says which list in Dashboard styles names the rules not built yet, and the change that builds a rule takes its line off that list, so this text is true both before and after the change lands. The line leaves the Not built list, and the sentences beginning Until leave section 2, Open epics, and the rule on sections with nothing in them. No rule changes.'
 approved:
     policy: approvals.designs
-    revision: 7
+    revision: 8
     by: harness
-    at: 2026-12-28T20:26:20.919209Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7562, for document-7562.1 under the automatic approval policy
+    at: 2026-12-29T07:24:56.645917Z
+    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 39, for document-39.1 under the automatic approval policy
 ---
 # The dashboard
 
@@ -53,7 +53,9 @@ On December 16, 2026 this design replaced four designs, under the documents pass
 
 Built, as the part description says: the read model and every query below; the main page in the order below, with its rules on figures, folding, labels and times; the Blocked list in groups and the separate list of reports not yet handled; the summary; usage limits; the team at work; what the spend accomplished; the backlog, delivery and Design Documents pages and the page for one document; the security rules; approve, decline and ask about it first; the supervisor's handling of the dashboard and its generated token; and the browser tests, with the machine set up for them.
 
-Not built: the one line that empty sections share, described under the rules for the page; the view of every work item, which [its own design](every-work-item-and-its-state.md) describes; and the two acts on an item's card, starting a run and releasing a hold, described under acting from the dashboard. Everything under Deferred is left out on purpose.
+Not built: the view of every work item, which [its own design](every-work-item-and-its-state.md) describes; and the two acts on an item's card, starting a run and releasing a hold, described under acting from the dashboard. Everything under Deferred is left out on purpose.
+
+The rules every page follows are in [Dashboard styles](../parts/dashboard-styles.md), and that document keeps the one list of which of them are not built yet. The change that builds a rule takes it off that list. Where this design describes something one of those rules sets, such as the one line that sections with nothing in them share, it describes the page with the rule built, and that list says whether it is.
 
 ## The read model
 
@@ -99,7 +101,7 @@ On December 3, 2026, at about 18:40 PST, the operator wrote that the dashboard w
 `internal/dashboard/browser/sections.json` records this order, and the browser tests hold the page to it.
 
 1. **Waiting on you.** Group 1 of the Blocked list, open when the page loads. Each entry shows its step and, where the page can take the decision, Approve, Decline and Ask about it first. The heading carries the count. When the list is empty it says `Nothing waits on you` on one line.
-2. **Open epics,** only while epic mode is on: one card for each open epic, in the order the read model lists them, as the rules on epic cards below say. While no epic is open, the section is named in the one line at the foot of the page that sections with nothing in them share, as rule 17 of [Dashboard styles](../parts/dashboard-styles.md#rules-that-must-hold) says. Until that line is built (yoyodyne-8a8zs.10), it says so on one line in its own place, in the words the read model gives. In goal mode the section is neither shown nor named.
+2. **Open epics,** only while epic mode is on: one card for each open epic, in the order the read model lists them, as the rules on epic cards below say. While no epic is open, the section is named in the one line at the foot of the page that sections with nothing in them share, as rule 17 of [Dashboard styles](../parts/dashboard-styles.md#rules-that-must-hold) says. In goal mode the section is neither shown nor named.
 3. **Summary,** for today or the last 7 days, without its fourth answer, because section 1 is that answer.
 4. **Running now:** the team at work. Directly below it, under its own heading **Waiting**, comes each run in flight that nothing is working on now, with what it waits on and since when. It is part of section 4 for the numbering in this design, because both list runs in progress; the page shows it as a heading of its own, and `sections.json` lists it as one.
 5. **Where the work stands:** Admitted, Held back by what each waits on, and Startable. Running and landed work are in their own sections.
@@ -132,7 +134,7 @@ The rules every dashboard page follows are in [Dashboard styles](../parts/dashbo
 - **Labels use ordinary words.** The problem kinds read: `Not working: a part of the harness is down, a task keeps failing, or a record cannot be read`; `Stalled: work that should be moving and is not`; `Slowed: work running slower or limited, including work held until the AI provider has capacity`; `Cleanup after finished work: on closed items, or cleanups handed to the development manager; none of it counts as stalled`. Where a reading is out of date, the header says `this reading is out of date` and why. No stored value is shown as it is stored. Run stages, problem kinds, entry kinds, epic states, queue modes and states go through one table of words in `page-words.js`, and a Node test checks that table against the read model's lists, so a new value with no words fails.
 - **Times.** One way of writing a moment lets the operator compare two of them without working anything out: `14:05 PST` for today, `Dec 2, 14:05 PST` for an earlier day. Durations are written in words, such as `2 hours 5 minutes`. A Go test renders the standing for every saved sample and fails on any moment the read model writes in UTC or without its zone.
 - **Where a title comes from.** Work is named by its title because nobody remembers which item a number is. Where a problem or Blocked entry's sentence carries a work item, its heading is that item as `work_item_names` names it, and the read model's sentence follows, unchanged, on the line below. The read model puts every item those entries carry into `work_item_names`, so the page never builds a name itself.
-- **Sections with nothing in them.** The operator asked for these to take one line together, so that what is happening now is not spread out by sections saying that nothing is. How they share that line, and which sections keep their place, is rule 17 of Dashboard styles. It changes no section's place in the order above: a section returns to its place when it has something to show. Until that is built (yoyodyne-8a8zs.10), each such section says on one line that it has nothing. Once it is, Open epics with no epic open is one of the sections named in the shared line, and no longer says so in its own place.
+- **Sections with nothing in them.** The operator asked for these to take one line together, so that what is happening now is not spread out by sections saying that nothing is. How they share that line, and which sections keep their place, is rule 17 of Dashboard styles. It changes no section's place in the order above: a section returns to its place when it has something to show. In epic mode with no epic open, Open epics is one of the sections named in the shared line.
 - **Lists read down the page.** A list is one column, read from top to bottom, no wider than about 75 characters of text. Side by side columns are used only for short figures, such as the spend windows, and for the epic cards in section 2, as the next rule says. Every list inside a card still reads down the card in one column.
 - **Epic cards may sit side by side.** An epic card is one block about one epic, not a row of a list, so the cards may sit in columns where the window is wide enough. Each card is at least about 45 and at most about 75 characters of text wide. As many cards sit side by side as fit at that width, and never more than three. Below the width of two cards, as on a phone, they sit in one column. The cards read left to right and then down, in the read model's order, and that is also their order for the keyboard and for a screen reader. A card is as tall as what it holds; cards in one row do not stretch to match.
 - **What an epic card shows, in this order.** First the epic's title, with its identifier once after it. Then its state, in the words `page-words.js` gives it. Then a progress bar with the count written beside it, such as `44 of 50 done`, followed by the running, ready and waiting counts, leaving out any that are zero. Then the members running now, by title. Then what the epic is held by, grouped by who has to act, with the operator's group first. Then its cost, with its limit where one is set, each figure in its kind of cost. Where the members could not be counted, the card says that and why in place of the bar and the counts. An epic with every member done is a short card that says so, with its history still folded under it.
