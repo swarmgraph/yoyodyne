@@ -2,10 +2,12 @@
 // moment, the one way they write a duration, and the words they show for a
 // value the read model stores as a code. The dashboard page design pass sets all three
 // (docs/designs/dashboard-design.md, under "Rules for the page": labels in
-// ordinary words and times written one way). It also holds the colour of each
-// state and makes the one shape a state word has. Nothing else in it touches a
-// document, so testdata/page-words.test.js runs it under Node, holding the
-// table of words to the read model's own lists of values.
+// ordinary words and times written one way). It also holds the one rule the
+// pages read an act's answer by, with what they say where it is not known
+// whether the act was taken, and the colour of each state, and it makes the
+// one shape a state word has. Nothing else in it touches a document, so
+// testdata/page-words.test.js runs it under Node, holding the table of words
+// to the read model's own lists of values.
 
 var pageWords = (function () {
   "use strict";
@@ -213,7 +215,52 @@ var pageWords = (function () {
     return plural(days, "day") + (hours % 24 ? " " + plural(hours % 24, "hour") : "");
   }
 
-  return { stored: stored, tones: tones, said: said, tone: tone, itemTones: itemTones, itemTone: itemTone, stateWord: stateWord, moment: moment, duration: duration };
+  // actOutcome is the one rule for reading what became of an act, given the
+  // fetch that sent it (docs/designs/one-dashboard.md, "When a request is sent
+  // to a factory again"). It answers one of three: taken, the dashboard's
+  // answer; refused, its reason, where the answer is JSON with an error and
+  // without not_known, so nothing was done; or notKnown, what is known of why,
+  // for every other failure, because the act may have been taken before the
+  // answer was lost. status is the answer's, where there was one.
+  function actOutcome(fetched) {
+    return fetched.then(function (response) {
+      var status = response.status;
+      var unread = { notKnown: "The dashboard answered " + status + " " + response.statusText + ", and what it did could not be read from that.", status: status };
+      return response.json().then(function (answer) {
+        if (answer && response.ok) {
+          return { taken: answer, status: status };
+        }
+        if (!answer || !answer.error) {
+          return unread;
+        }
+        return answer.not_known ? { notKnown: answer.error, status: status } : { refused: answer.error, status: status };
+      }, function () {
+        return unread;
+      });
+    }, function (error) {
+      return { notKnown: "No answer came from the dashboard (" + error.message + ").", status: 0 };
+    });
+  }
+
+  // decisionNotKnown is what a page says of a decision that may or may not
+  // have been recorded, as it reads the list of what waits again.
+  function decisionNotKnown(decision, why) {
+    return "It is not known whether your decision on " + decision.id + " was recorded. The list of what waits on you is being read again: " +
+      "a recorded decision leaves it, and one still there can be taken again. " + why;
+  }
+
+  // questionNotKnown is the same of a question about a decision, with the
+  // command that shows the conversation it was put to.
+  function questionNotKnown(decision, why) {
+    return "It is not known whether your question was sent. " + (decision.ask_role === "product-manager"
+      ? "`yoyo chat` shows the Lead Product Manager's conversation"
+      : "`yoyo agent chat " + decision.ask_agent + "` shows the conversation it was put to") + ". What you wrote is kept here. " + why;
+  }
+
+  return {
+    stored: stored, tones: tones, said: said, tone: tone, itemTones: itemTones, itemTone: itemTone, stateWord: stateWord, moment: moment, duration: duration,
+    actOutcome: actOutcome, decisionNotKnown: decisionNotKnown, questionNotKnown: questionNotKnown
+  };
 })();
 
 if (typeof module !== "undefined" && module.exports) {

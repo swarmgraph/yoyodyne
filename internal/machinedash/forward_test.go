@@ -270,6 +270,138 @@ func TestAStaleSecretOrAPortThatDoesNotAnswerIsAskedForAgain(t *testing.T) {
 	}
 }
 
+// deadAddress is an address on a port where nothing listens.
+func deadAddress() stubAnswer {
+	closed := httptest.NewServer(http.NotFoundHandler())
+	port := closed.Listener.Addr().(*net.TCPAddr).Port
+	closed.Close()
+	return stubAnswer{address: Address{Serving: true, Port: port, Secret: "s"}}
+}
+
+// hangUp closes the connection once the request has been read, with no answer.
+func hangUp(writer http.ResponseWriter, _ *http.Request) {
+	connection, _, err := writer.(http.Hijacker).Hijack()
+	if err == nil {
+		_ = connection.Close()
+	}
+}
+
+const (
+	askPath = "/factories/shop/api/acts/ask"
+	askBody = `{"question":"why?"}`
+)
+
+// checkNotKnown holds an answer to saying that it is not known whether shop
+// took the act.
+func checkNotKnown(t *testing.T, answer *httptest.ResponseRecorder) {
+	t.Helper()
+	var says struct {
+		Error    string `json:"error"`
+		NotKnown bool   `json:"not_known"`
+	}
+	if err := json.Unmarshal(answer.Body.Bytes(), &says); err != nil || answer.Code != http.StatusBadGateway || !says.NotKnown ||
+		!strings.HasPrefix(says.Error, "It is not known whether shop took this. Its dashboard stopped answering before it replied. The error was: ") {
+		t.Errorf("answer = %d %s, want 502 saying it is not known whether shop took it", answer.Code, answer.Body)
+	}
+}
+
+func TestAnActTheFactoryMayHaveTakenIsNeverSentAgain(t *testing.T) {
+	// The time limit runs out when the silent factory says on read that it has
+	// read the act, and never by the clock.
+	read := make(chan struct{}, 1)
+	limit := func(ctx context.Context) (context.Context, context.CancelFunc) {
+		ctx, end := context.WithCancelCause(ctx)
+		go func() {
+			select {
+			case <-read:
+				end(context.DeadlineExceeded)
+			case <-ctx.Done():
+			}
+		}()
+		return ctx, func() { end(nil) }
+	}
+	silent := func(_ http.ResponseWriter, request *http.Request) {
+		read <- struct{}{}
+		<-request.Context().Done()
+	}
+	for name, each := range map[string]struct {
+		handle func(http.ResponseWriter, *http.Request)
+		err    string
+	}{
+		"it closes the connection":            {hangUp, ""},
+		"it answers nothing within the limit": {silent, context.DeadlineExceeded.Error()},
+	} {
+		t.Run(name, func(t *testing.T) {
+			shop := newFactoryDashboard(t, "s", each.handle)
+			factories := &stubFactories{answers: map[string][]stubAnswer{"shop": {serving(shop, "s")}}}
+			server := forwardingServer(t, factories)
+			server.forward.bound = limit
+			answer := send(server, http.MethodPost, askPath, askBody, bearer)
+			checkNotKnown(t, answer)
+			if !strings.Contains(answer.Body.String(), each.err) {
+				t.Errorf("answer = %s, want the error %q after the sentence", answer.Body, each.err)
+			}
+			if got := shop.requests(); len(got) != 1 || got[0].body != askBody {
+				t.Errorf("the factory received %+v, want the act once", got)
+			}
+			// The address it held is dropped, so the next request asks for it.
+			send(server, http.MethodPost, askPath, askBody, bearer)
+			if factories.asks("shop") != 2 {
+				t.Errorf("the address was asked %d times, want again for the next request", factories.asks("shop"))
+			}
+		})
+	}
+
+	for _, method := range []string{http.MethodGet, http.MethodHead} {
+		shop := newFactoryDashboard(t, "s", hangUp)
+		server := forwardingServer(t, &stubFactories{answers: map[string][]stubAnswer{"shop": {serving(shop, "s")}}})
+		answer := send(server, method, "/factories/shop/api/standing", "", bearer)
+		if got := shop.requests(); len(got) != 2 || answer.Code != http.StatusBadGateway || strings.Contains(answer.Body.String(), "not_known") {
+			t.Errorf("a %s whose connection was closed = %d %s after %d requests, want it sent twice and said not answering", method, answer.Code, answer.Body, len(got))
+		}
+	}
+}
+
+func TestAnActTheFactoryDidNothingWithIsSentAgainOnceAndJudgedTheSameWay(t *testing.T) {
+	restarted := func() *factoryDashboard { return newFactoryDashboard(t, "before-restart", nil) }
+	for name, first := range map[string]stubAnswer{"a stale secret": serving(restarted(), "stale"), "a port where nothing listens": deadAddress()} {
+		shop := newFactoryDashboard(t, "s", nil)
+		server := forwardingServer(t, &stubFactories{answers: map[string][]stubAnswer{"shop": {first, serving(shop, "s")}}})
+		if answer := send(server, http.MethodPost, askPath, askBody, bearer); answer.Code != http.StatusTeapot {
+			t.Errorf("an act after %s = %d %s, want the factory's answer", name, answer.Code, answer.Body)
+		}
+		if got := shop.requests(); len(got) != 1 || got[0].body != askBody {
+			t.Errorf("after %s the right port received %+v, want the act once", name, got)
+		}
+
+		// The second try may be the one whose answer is lost.
+		lost := newFactoryDashboard(t, "s", hangUp)
+		server = forwardingServer(t, &stubFactories{answers: map[string][]stubAnswer{"shop": {first, serving(lost, "s")}}})
+		checkNotKnown(t, send(server, http.MethodPost, askPath, askBody, bearer))
+		if got := lost.requests(); len(got) != 1 {
+			t.Errorf("after %s the act reached the factory %d times, want once", name, len(got))
+		}
+	}
+
+	server := forwardingServer(t, &stubFactories{answers: map[string][]stubAnswer{"shop": {deadAddress(), deadAddress()}}})
+	answer := send(server, http.MethodPost, askPath, askBody, bearer)
+	if answer.Code != http.StatusBadGateway || !strings.Contains(answer.Body.String(), "not answering") || strings.Contains(answer.Body.String(), "not_known") {
+		t.Errorf("an act with both ports closed = %d %s, want it said not answering, with nothing not known", answer.Code, answer.Body)
+	}
+}
+
+func TestAnActReachesTheFactoryWithoutTheHeadersThatMakeGoSendItAgain(t *testing.T) {
+	var got http.Header
+	shop := newFactoryDashboard(t, "s", func(_ http.ResponseWriter, request *http.Request) { got = request.Header.Clone() })
+	server := forwardingServer(t, &stubFactories{answers: map[string][]stubAnswer{"shop": {serving(shop, "s")}}})
+	for _, name := range []string{"Idempotency-Key", "X-Idempotency-Key"} {
+		answer := send(server, http.MethodPost, askPath, askBody, map[string]string{"Authorization": "Bearer " + testToken, name: "k", "X-Kept": "yes"})
+		if answer.Code != http.StatusOK || got.Get("X-Kept") != "yes" || len(got.Values(name)) != 0 {
+			t.Errorf("an act with %s = %d and reached the factory with %v, want it without that header", name, answer.Code, got)
+		}
+	}
+}
+
 func TestAFactoryWhoseDashboardIsNotAnsweringSaysSoWithTheError(t *testing.T) {
 	shop := newFactoryDashboard(t, "the-real-secret", nil)
 	factories := &stubFactories{answers: map[string][]stubAnswer{"shop": {serving(shop, "a-wrong-secret")}}}

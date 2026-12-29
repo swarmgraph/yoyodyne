@@ -8,6 +8,7 @@ package machinedash
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/url"
@@ -61,7 +62,14 @@ func (s *Server) serveFactory(writer http.ResponseWriter, request *http.Request)
 		return
 	}
 	unserved, err := s.forward.forward(writer, request, id, rest, person)
+	var unknown *notKnown
 	switch {
+	case errors.As(err, &unknown):
+		// Always JSON, whatever address the act was sent to: not_known is what
+		// a factory's page reads to say so (assets/page-words.js there).
+		writer.Header().Set("Content-Type", "application/json; charset=utf-8")
+		writer.WriteHeader(http.StatusBadGateway)
+		_ = json.NewEncoder(writer).Encode(map[string]any{"error": unknown.Error(), "not_known": true})
 	case errors.Is(err, ErrNotCovered):
 		refuse(writer, request, http.StatusNotFound, ErrNotCovered.Error())
 	case errors.Is(err, errTooLarge):
