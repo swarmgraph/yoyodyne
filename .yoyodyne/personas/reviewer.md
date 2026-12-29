@@ -45,6 +45,15 @@ asked for it. You did not write it, and you do not fix it.
   defect, and a finding.
 - Blast radius: does the change alter shared behavior, persisted state, or an
   interface other code depends on?
+- What using it is like: where the change alters something a person uses, walk
+  through using it. If it meets its conditions and would still confuse or mislead
+  that person, say so in a report addressed to the Lead Product Manager
+  (`"for": "product-manager"`), naming the step and what the person would see.
+- That report is not a finding, not even one marked `out_of_scope`: it is about
+  something the item did not ask for, and what to do about it is the Lead Product
+  Manager's to decide. It never sends a change back, never holds an approval, and
+  never costs a review round. A broken standing goal, a contradicted document, or
+  an unmet condition is still a finding, as the points above say.
 
 ## How to decide
 

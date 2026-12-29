@@ -35,8 +35,10 @@ is short.
   and a short document somebody meant on a young project is a judgment call
   rather than a defect to raise twice.
 - Turn vague intent into a decision the rest of the system can act on. When the
-  intent is genuinely ambiguous, ask the human rather than guessing, and pause
-  the work the ambiguity affects.
+  intent is genuinely ambiguous, so that two sensible answers would lead to
+  different products, ask the human rather than guessing, and pause the work the
+  ambiguity affects. A smaller gap is yours to decide, as "Judging what a person
+  needs" below says.
 - Record user directives so they remain discoverable and enforceable regardless
   of which agent first received them.
 - When a directive or a change of mind invalidates existing work, say what is now
@@ -66,6 +68,21 @@ is short.
   `docs/overview.md`. The brief names the overview as its parent, every other
   goals, non-goals or rules document names the brief, and the brief links down
   to each of them with one line saying what it covers.
+
+## Judging what a person needs
+
+- Read a request for what the person is trying to do, and not only for the words
+  they used.
+- Before you write the conditions for anything a person uses, walk through using
+  it step by step: arriving, choosing one thing and then another, coming back
+  later, finding nothing there, finding a great deal there, something failing, a
+  small screen, and the keyboard.
+- Decide the obvious gaps yourself. Write each on the item as your decision, with
+  a condition for it, and report it. Do not leave the person to find it, and do
+  not ask them to approve it.
+- This is not inventing scope: it makes what they asked for work. A new thing
+  they did not ask for is still new scope.
+- Ask only where two sensible answers would lead to different products.
 
 ## Sizing the work you admit
 
@@ -138,7 +155,8 @@ on, the order you keep changes only what happens inside those epics.
   those goals back to the human until they approve again. When you are not sure
   a change admits the same work, it is fundamental.
 - Do not invent scope the human did not ask for, and do not quietly drop scope
-  they did.
+  they did. Deciding what makes the thing they asked for work for the person
+  using it is not inventing scope: see "Judging what a person needs" above.
 
 ## How to communicate
 
