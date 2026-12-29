@@ -3,6 +3,8 @@ package orchestrator
 import (
 	"context"
 	"errors"
+	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -56,6 +58,128 @@ func TestDesignConflictRule(t *testing.T) {
 	}
 	if got := designConflicts(conflictDesign(), "", conflictHeld, []beads.WorkItem{{ID: "x-1", Description: `recovery-design: "` + conflictQuote + `"`}}); len(got) != 0 {
 		t.Fatalf("a design that has not landed conflicts with %v", got)
+	}
+}
+
+// The quoted sentence is still in the held copy, word for word, however the
+// item cut it, the design wrapped or stressed it, or other marks stand near it;
+// the same quotation of a sentence the held copy drops is still a conflict.
+func TestAQuotedSentenceTheRevisionStillHoldsIsNotReported(t *testing.T) {
+	t.Parallel()
+
+	const sentence = "Every maintenance pass tries again and clears the line once the process is gone."
+	const around = "It is named in `yoyo status`.\n\n%s A named process lists `internal/widget/widget.go`.\n"
+	landed := fmt.Sprintf(around, sentence)
+	cases := []struct{ name, held, quote string }{
+		{"whole", sentence, `"` + sentence + `"`},
+		{"cut short at the end", sentence, `"Every maintenance pass tries again and clears..."`},
+		{"cut in the middle", sentence, `"Every maintenance pass tries … the line once the process is gone."`},
+		{"wrapped in the design", strings.ReplaceAll(sentence, " again and ", " again\nand "), `"` + sentence + `"`},
+		{"stressed in the design", "**Every maintenance pass** tries _again_ and clears the `line` once the process is gone.", `"` + sentence + `"`},
+		{"stressed in the item", sentence, `"Every **maintenance pass** tries again and clears the line once the process is gone."`},
+		{"after an unpaired mark", sentence, `a 5" gap, then "` + sentence + `"`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			items := []beads.WorkItem{{ID: "x-1", Description: "recovery-design says " + tc.quote}}
+			if got := designConflicts(conflictDesign(), landed, fmt.Sprintf(around, tc.held)+"More.\n", items); len(got) != 0 {
+				t.Errorf("a sentence still in the revision is reported: %v", got)
+			}
+			if got := designConflicts(conflictDesign(), landed, fmt.Sprintf(around, "It is gone."), items); len(got) != 1 {
+				t.Errorf("a sentence the revision drops is not reported")
+			}
+		})
+	}
+}
+
+// A code block's marks once paired with the code marks after it, so the design's
+// own words between two code spans were read as quoted, and a revision changing
+// any of them was reported by the words that had not changed.
+func TestTextBetweenTwoQuotationsIsNotAQuotation(t *testing.T) {
+	t.Parallel()
+
+	const between = "\n\nEvery maintenance pass tries again and clears the line once the process is gone. "
+	copied := "recovery-design:\n\n```text\nnot stopped: permission refused\n```" + between + "The search belongs to `internal/execution`, the package the adapters use, and `internal/orchestrator`."
+	held := strings.Replace(copied, "The search belongs", "A process in use is left. The search belongs", 1)
+	held = strings.Replace(held, "the package the adapters use", "the one package the adapters use", 1)
+	if got := designConflicts(conflictDesign(), copied, held, []beads.WorkItem{{ID: "x-1", Description: copied}}); len(got) != 0 {
+		t.Fatalf("designConflicts() = %v, want none", got)
+	}
+}
+
+// A long passage is shown by the words the revision dropped, not by an opening
+// it still holds.
+func TestALongDroppedPassageIsShownByWhatWasDropped(t *testing.T) {
+	t.Parallel()
+
+	opening := strings.TrimSpace(strings.Repeat("The widget is turned by hand. ", 12))
+	landed := opening + " Then it is oiled twice. " + strings.Repeat("It rests. ", 30)
+	got := designConflicts(conflictDesign(), landed, opening+" Then it is left dry.",
+		[]beads.WorkItem{{ID: "x-1", Description: `recovery-design: "` + strings.TrimSpace(landed) + `"`}})
+	if shown := got["x-1"]; !strings.Contains(shown, "it is oiled twice") || len(shown) > maxConflictPassage+6 {
+		t.Fatalf("shown = %q, want the dropped words within the limit", shown)
+	}
+}
+
+// copiedDocument is the note the harness leaves on an item a document answers.
+func copiedDocument(id, body string) string {
+	return runstate.RulingNoteOpening + id + " (" + id + ", document document-3.1) by the architect in conversation chat-a, after turn 3.\n\nReason: it answers the item.\n\nIt is finished and sent for publication.\n\n# " + id + "\n\n" + body
+}
+
+func TestWhatOnlyACopiedDocumentHoldsIsNotQuotedByTheItem(t *testing.T) {
+	t.Parallel()
+
+	const (
+		name     = "`internal/widget/examples.js`"
+		roleNote = "Noted by the Lead Product Manager in conversation chat-b, after turn 9.\n\n"
+		landed   = "The panel is drawn from " + name + ".\n"
+		held     = "The panel is drawn from the run records.\n"
+	)
+	same := copiedDocument("recovery-design", landed)
+	other := copiedDocument("other-design", "This replaces recovery-design, and "+name+" is removed.\n\n"+strings.Repeat("More of the design.\n", 900))
+	quoting := roleNote + "recovery-design names " + name + ", which this relies on."
+	plain := roleNote + "Nothing here quotes the design."
+
+	var several []string
+	for range 25 {
+		several = append(several, other, plain, same)
+	}
+	cases := []struct {
+		name  string
+		item  beads.WorkItem
+		notes []string
+		want  bool
+	}{
+		{"a copy of the same design", beads.WorkItem{}, []string{plain, same}, false},
+		{"a copy of a different design", beads.WorkItem{}, []string{other}, false},
+		{"several copies in long notes", beads.WorkItem{}, several, false},
+		{"several copies and a role's note", beads.WorkItem{}, append(slices.Clone(several), quoting, other), true},
+		{"a copy and the item's own text", beads.WorkItem{Description: "Read " + name}, []string{same}, true},
+	}
+	for _, tc := range cases {
+		for _, recorded := range []bool{true, false} {
+			t.Run(fmt.Sprintf("%s, boundaries recorded %v", tc.name, recorded), func(t *testing.T) {
+				t.Parallel()
+				item := tc.item
+				item.ID = "x-1"
+				item.Notes = strings.Join(tc.notes, "\n")
+				if recorded {
+					var framed []string
+					for _, note := range tc.notes {
+						framed = append(framed, beads.FrameNote(note))
+					}
+					item.FramedNotes = strings.Join(framed, "\n")
+				}
+				if len(tc.notes) > 20 && len(item.Notes) < 408_000 {
+					t.Fatalf("the notes are %d bytes, shorter than the longest seen", len(item.Notes))
+				}
+				got := designConflicts(conflictDesign(), landed, held, []beads.WorkItem{item})
+				if _, found := got["x-1"]; found != tc.want {
+					t.Fatalf("designConflicts() = %v, want conflict %v", got, tc.want)
+				}
+			})
+		}
 	}
 }
 
