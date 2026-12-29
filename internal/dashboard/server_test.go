@@ -23,9 +23,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/developerslot"
 	"github.com/mason-bryant/yoyodyne/internal/directive"
 	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
+	"github.com/mason-bryant/yoyodyne/internal/goal"
 	"github.com/mason-bryant/yoyodyne/internal/ownership"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
@@ -62,6 +64,7 @@ type stubReader struct {
 	overlaps map[string]readmodel.WaitingOverlaps
 	// titles is what WorkItemTitles answers.
 	titles  *readmodel.WorkItemTitles
+	work    []beads.WorkItem
 	failure error
 }
 
@@ -136,6 +139,16 @@ func (r stubReader) WaitingOverlaps(_ context.Context, document string) (readmod
 
 func (r stubReader) WorkItemTitles(context.Context) (*readmodel.WorkItemTitles, error) {
 	return r.titles, r.failure
+}
+
+func (r stubReader) DeliveryRecords() readmodel.DeliveryRecords {
+	return readmodel.DeliveryRecords{
+		Items:  func(context.Context) ([]beads.WorkItem, error) { return r.work, r.failure },
+		Epics:  func() ([]readmodel.EpicItems, error) { return nil, r.failure },
+		Goals:  func() (goal.Set, error) { return goal.Set{}, r.failure },
+		Queues: func() (readmodel.MergeQueues, error) { return nil, r.failure },
+		Merges: func(context.Context, string, int) ([]doccoverage.Merge, int, error) { return nil, 0, r.failure },
+	}
 }
 
 // world is one server, bound in name only, and the handler that answers for it.

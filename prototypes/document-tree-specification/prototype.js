@@ -362,7 +362,7 @@
     });
     const delivery = DATA.delivery[key];
     if (delivery) {
-      items.push(h("li", null, "Its delivery: ", delivery.epic.name + " (" + delivery.epic.id + "), with " + delivery.work.length + " work items. ", h("a", { href: "#/delivery/" + key.replace("#", "/") }, "Follow its delivery"), "."));
+      items.push(h("li", null, "Its delivery: ", delivery.epics.map((e) => e.name + " (" + e.id + ")").join(", ") + ", with " + (delivery.work.length + delivery.landed.length) + " work items. ", h("a", { href: "#/delivery/" + key.replace("#", "/") }, "Follow its delivery"), "."));
     }
     conflictsOf(key).forEach((c) => {
       items.push(h("li", null, "It is part of a conflict: ", h("a", { href: "#/conflicts" }, c.title), "."));
@@ -422,7 +422,7 @@
       links.forEach((link) => lines.push("  " + passageName(link.from) + " " + link.label + " " + passageName(link.to)));
     }
     const delivery = DATA.delivery[key];
-    if (delivery) lines.push("Delivery: " + delivery.epic.name + " (" + delivery.epic.id + "), " + delivery.epic.state);
+    if (delivery) delivery.epics.forEach((e) => lines.push("Delivery: " + e.name + " (" + e.id + "), " + e.state));
     const open = allProposals().filter((p) => p.passage === key && (p.outcome === "accepted" || p.outcome.indexOf("waiting") === 0));
     if (open.length) lines.push("Open edits to this passage: " + open.length);
     lines.push("Earlier messages in this thread: " + threadOf(key).length);
@@ -577,7 +577,7 @@
     ["The dependency graph", "#/graph/goals/hold-a-book?from=goals%23hold-a-book", "Follow labelled links into other branches, by mouse or with the keyboard list, and return to where you started."],
     ["Changes since you last looked", "#/changes", "What changed, highlighted, and what each change set in motion."],
     ["Conflicts", "#/conflicts", "The software breaking a document, two documents disagreeing, and work built on outdated intent, with unknowns marked."],
-    ["From a passage to its delivery", "#/delivery/goals/ready-notice", "Epic, work, landed changes and verification, and back to the exact passage and revision."],
+    ["From a passage to its delivery", "#/delivery/goals/ready-notice", "Epics, open work and landed changes, which side recorded each link, and back to the exact passage and revision."],
     ["Plain words throughout", "#/changes", "Times in your local time with the zone named, work items named before their identifiers, on every screen."]
   ];
 
@@ -1161,29 +1161,21 @@
       view.appendChild(h("p", { class: "notice warn" }, badge("unknown", "Unknown", "?"), " No epic or work is recorded as delivering this passage, so whether anything delivers it is unknown."));
       return null;
     }
-    const text = textAt(found.passage, delivery.revision, found.doc);
-    view.appendChild(h("ol", { class: "chain" },
-      h("li", null, h("strong", null, "The passage, at revision " + delivery.revision),
-        h("p", null, "\"" + text + "\""),
-        passageLink(key, "Read it at revision " + delivery.revision, delivery.revision)),
-      h("li", null, h("strong", null, "Its epic"),
-        h("p", null, delivery.epic.name + " (" + delivery.epic.id + "): " + delivery.epic.state + ".")),
-      h("li", null, h("strong", null, "Its work"),
-        h("table", null,
-          h("thead", null, h("tr", null, h("th", null, "Work item"), h("th", null, "State"), h("th", null, "Built from"))),
-          h("tbody", null, delivery.work.map((w) => h("tr", null,
-            h("td", { "data-label": "Work item" }, w.name + " (" + w.id + ")"),
-            h("td", { "data-label": "State" }, w.state.indexOf("unknown") === 0 ? badge("unknown", w.state, "?") : w.state, w.at ? [", ", timeElement(w.at)] : ""),
-            h("td", { "data-label": "Built from" }, w.basedOn
-              ? [passageLink(key, "revision " + w.basedOn, w.basedOn), " (outdated: the passage is now at revision " + found.doc.revision + ")"]
-              : passageLink(key, "revision " + delivery.revision, delivery.revision))))))),
-      h("li", null, h("strong", null, "What landed"),
-        h("ul", null, delivery.landed.map((l) => h("li", null, l.name + ", from " + l.from + ", ", timeElement(l.at))))),
-      h("li", null, h("strong", null, "How it was verified"),
-        h("ul", null, delivery.verification.map((v) => h("li", null, v.name + ": ",
-          v.result.indexOf("unknown") === 0 ? badge("unknown", v.result, "?") : v.result)))),
-      h("li", null, h("strong", null, "Back to the passage"),
-        h("p", null, passageLink(key, "The exact passage at revision " + delivery.revision, delivery.revision), " · ", passageLink(key, "the passage now")))));
+    const recorded = (link) => {
+      if (link.item && link.document) return "Recorded by both: the work item, at revision " + link.item + ", and the document, for its revision " + link.document + ".";
+      if (link.item) return "Recorded by the work item, at revision " + link.item + ".";
+      return "Recorded by the document only, for its revision " + link.document + ".";
+    };
+    const list = (title, rows) => [h("h2", null, title + ": " + rows.length), rows.length ? h("ul", null, rows) : null];
+    view.appendChild(h("p", null, "\"" + found.passage.text + "\""));
+    [list("Epics", delivery.epics.map((e) => h("li", null, h("strong", null, e.name), " (" + e.id + "): " + e.state + ". It serves:",
+      h("ul", null, e.serves.map((s) => h("li", null, passageLink(s.passage, passageName(s.passage) + " at revision " + s.item, s.item), ". ", recorded(s), " ", passageLink(s.passage, "The passage now"), ".")))))),
+    list("Open work", delivery.work.map((w) => h("li", null, h("strong", null, w.name), " (" + w.id + "): ",
+      w.state.indexOf("unknown") === 0 ? badge("unknown", w.state, "?") : w.state, ". ",
+      w.flag ? [badge("bad", "Based on an older revision", "⚠"), " " + w.flag + " "] : "", recorded(w)))),
+    list("Landed changes", delivery.landed.map((l) => h("li", null, h("strong", null, l.name), " (" + l.id + "): landed ", timeElement(l.at), ". ", recorded(l))))
+    ].forEach((parts) => parts.forEach((part) => { if (part) view.appendChild(part); }));
+    view.appendChild(h("p", { class: "meta" }, "No check is yet recorded against this passage."));
     return null;
   }
 

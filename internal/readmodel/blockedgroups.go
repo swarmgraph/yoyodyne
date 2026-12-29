@@ -26,8 +26,10 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/epicscope"
 	"github.com/mason-bryant/yoyodyne/internal/epicwake"
+	"github.com/mason-bryant/yoyodyne/internal/goal"
 	"github.com/mason-bryant/yoyodyne/internal/maystart"
 	"github.com/mason-bryant/yoyodyne/internal/report"
 )
@@ -112,6 +114,46 @@ type BlockedEntry struct {
 	Critical bool          `json:"critical,omitempty"`
 	Decision string        `json:"decision,omitempty"`
 	WaitsOn  string        `json:"waits_on,omitempty"`
+	// Serves is each passage the notes of the entry's work item say it serves,
+	// on an entry of the operator's (NameServedPassages).
+	Serves []ServedPassage `json:"serves,omitempty"`
+}
+
+// ServedPassage is one passage a work item serves, as its notes record it
+// (goal.PassagesIn).
+type ServedPassage struct {
+	Document string `json:"document"`
+	Passage  string `json:"passage"`
+	Revision int    `json:"revision"`
+}
+
+// NameServedPassages puts on each entry of the operator's the passages its work
+// item serves, so the page for a document can open them from the list of what
+// waits on him.
+func (s *Standing) NameServedPassages(items []beads.WorkItem) {
+	about := map[string]string{}
+	for _, problem := range s.Problems {
+		about[problem.Identity] = problem.Entry.WorkItemID
+	}
+	notes := func(id string) string {
+		for _, item := range items {
+			if id != "" && item.ID == id {
+				return item.WithText().Notes
+			}
+		}
+		return ""
+	}
+	for _, group := range s.BlockedGroups {
+		if group.Key != BlockedYours {
+			continue
+		}
+		for at := range group.Entries {
+			group.Entries[at].Serves = nil
+			for _, line := range goal.PassagesIn(notes(about[group.Entries[at].Identity])) {
+				group.Entries[at].Serves = append(group.Entries[at].Serves, ServedPassage(line))
+			}
+		}
+	}
 }
 
 // OperatorStep is what the operator can do about one entry, in one of two
