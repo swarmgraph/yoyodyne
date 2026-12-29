@@ -41,6 +41,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/dashboard"
 	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
+	"github.com/mason-bryant/yoyodyne/internal/machinedash"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 )
 
@@ -67,6 +68,9 @@ type scenario struct {
 	// workItems serves the invented work items (workitems.go), and
 	// workItemsOld the same from an older listing, the latest having failed.
 	workItems, workItemsOld bool
+	// oneDashboard serves the scenario through the one dashboard
+	// (onedashboard.go), and says that dashboard's address and token.
+	oneDashboard bool
 }
 
 // scenarios are the same pairings testdata/render.js renders, so a capture and
@@ -103,7 +107,10 @@ var scenarios = map[string]scenario{
 	// on its work items page, and work-items-old the same out of date.
 	"work-items":     {standing: "standing-quiet", throughput: "throughput-quiet", spend: "spend-quiet", workItems: true},
 	"work-items-old": {standing: "standing-quiet", throughput: "throughput-quiet", spend: "spend-quiet", workItems: true, workItemsOld: true},
-	"refused":        {refused: "the state root could not be resolved: open /Users/somebody/Library/Application Support/Yoyodyne/state: permission denied"},
+	// one-dashboard is the work-items dashboard as the factory yoyodyne of a
+	// real one dashboard, at /factories/yoyodyne/.
+	"one-dashboard": {standing: "standing-quiet", throughput: "throughput-quiet", spend: "spend-quiet", workItems: true, oneDashboard: true},
+	"refused":       {refused: "the state root could not be resolved: open /Users/somebody/Library/Application Support/Yoyodyne/state: permission denied"},
 }
 
 // fixtureReader is a read model that answers from fixtures. A work item is
@@ -491,7 +498,8 @@ type served struct {
 func run(ctx context.Context, opts options, out io.Writer) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	stopped := make(chan error, len(opts.scenarios))
+	// Two servers at most for one scenario: its dashboard and the one dashboard.
+	stopped := make(chan error, 2*len(opts.scenarios))
 	serving := 0
 	wait := func() []error {
 		var problems []error
@@ -520,12 +528,23 @@ func run(ctx context.Context, opts options, out io.Writer) error {
 		if err != nil {
 			return fail(err)
 		}
+		token := server.Token()
+		var through *machinedash.Server
+		if scenarios[name].oneDashboard {
+			if through, url, token, err = throughTheOneDashboard(server); err != nil {
+				return fail(fmt.Errorf("%s: %w", name, err))
+			}
+		}
 		go func() { stopped <- server.Serve(ctx) }()
 		serving++
+		if through != nil {
+			go func() { stopped <- through.Serve(ctx) }()
+			serving++
+		}
 		if opts.json {
-			err = encoder.Encode(served{Scenario: name, URL: url, Token: server.Token()})
+			err = encoder.Encode(served{Scenario: name, URL: url, Token: token})
 		} else {
-			_, err = fmt.Fprintf(out, "%-11s %s  token %s\n", name, url, server.Token())
+			_, err = fmt.Fprintf(out, "%-11s %s  token %s\n", name, url, token)
 		}
 		if err != nil {
 			return fail(err)

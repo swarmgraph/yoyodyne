@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/mason-bryant/yoyodyne/internal/dashboard/pages"
 	"github.com/mason-bryant/yoyodyne/internal/director"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 )
@@ -109,17 +110,14 @@ func ambiguousAddress(escaped, decoded string) string {
 
 // shellAddress is a request the one dashboard forwards without its token: a
 // read of one of a factory's page shells or static files, which the factory's
-// dashboard serves on its own port to anyone, judged on the decoded address.
+// dashboard serves on its own port to anyone, judged on the decoded address by
+// the list of pages that dashboard serves from (internal/dashboard/pages).
 // Anything else, a reading or an act, needs the token.
 func shellAddress(request *http.Request, decoded string) bool {
 	if request.Method != http.MethodGet && request.Method != http.MethodHead {
 		return false
 	}
-	switch decoded {
-	case "/", "/backlog", "/delivery", "/documents":
-		return true
-	}
-	return strings.HasPrefix(decoded, "/documents/") || strings.HasPrefix(decoded, "/assets/")
+	return pages.Is(decoded) || strings.HasPrefix(decoded, pages.Assets)
 }
 
 // isPage is a request a browser opens as a page, rather than a reading, an

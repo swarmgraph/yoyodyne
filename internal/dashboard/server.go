@@ -38,10 +38,9 @@
 //     it. A polled reading whose later build failed is served whole as the
 //     last good one, with the failure beside its age.
 //
-// What is served without a token is the page shell, the backlog page's shell
-// at /backlog, the delivery page's at /delivery, the Design Documents page's
-// at /documents and its page for one document at /documents/<id>, and their
-// own script and
+// What is served without a token is each page's shell, at the addresses
+// internal/dashboard/pages lists for this dashboard and the one dashboard
+// alike, and their own script and
 // style — the chart library both pages draw with, and the Markdown library
 // the page for one document formats with, included where the build carries
 // them (chartlib.go, markdownlib.go): static
@@ -108,6 +107,7 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/artifact"
 	"github.com/mason-bryant/yoyodyne/internal/config"
+	"github.com/mason-bryant/yoyodyne/internal/dashboard/pages"
 	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 )
@@ -725,19 +725,9 @@ func (s *Server) route(writer http.ResponseWriter, request *http.Request, presen
 	}
 
 	switch {
-	case request.URL.Path == "/":
-		s.servePage(writer)
-	case request.URL.Path == "/backlog":
-		s.serveBacklogPage(writer)
-	case request.URL.Path == "/delivery":
-		s.serveDeliveryPage(writer)
-	case request.URL.Path == "/documents":
-		s.serveDocumentsPage(writer)
-	case request.URL.Path == "/work-items":
-		s.serveWorkItemsPage(writer)
-	case strings.HasPrefix(request.URL.Path, "/documents/"):
-		s.serveDocumentPage(writer, request)
-	case strings.HasPrefix(request.URL.Path, "/assets/"):
+	case pages.Is(request.URL.Path):
+		s.serveShell(writer, request)
+	case strings.HasPrefix(request.URL.Path, pages.Assets):
 		s.serveAsset(writer, request)
 	case request.URL.Path == "/api/standing", request.URL.Path == summaryPath, request.URL.Path == "/api/throughput", request.URL.Path == "/api/spend", request.URL.Path == "/api/backlog", request.URL.Path == workItemsPath, request.URL.Path == "/api/delivery", request.URL.Path == "/api/accomplishment", request.URL.Path == "/api/documents", strings.HasPrefix(request.URL.Path, "/api/documents/"), request.URL.Path == documentSearchPath, request.URL.Path == passageThreadPath, request.URL.Path == passageLinksPath, request.URL.Path == documentChangesPath, request.URL.Path == sessionPath, strings.HasPrefix(request.URL.Path, "/api/items/"), strings.HasPrefix(request.URL.Path, "/api/program-managers/"):
 		// The routes that read state, and so the ones the token guards. A
@@ -785,6 +775,27 @@ func (s *Server) route(writer http.ResponseWriter, request *http.Request, presen
 		default:
 			s.serveWorkItem(writer, request)
 		}
+	default:
+		refuse(writer, request, http.StatusNotFound, "nothing is served at that path")
+	}
+}
+
+// serveShell serves the page at an address the list both dashboards read names
+// (internal/dashboard/pages), so a page left off that list opens on neither.
+func (s *Server) serveShell(writer http.ResponseWriter, request *http.Request) {
+	switch path := request.URL.Path; {
+	case path == pages.Main:
+		s.servePage(writer)
+	case path == pages.Backlog:
+		s.serveBacklogPage(writer)
+	case path == pages.Delivery:
+		s.serveDeliveryPage(writer)
+	case path == pages.Documents:
+		s.serveDocumentsPage(writer)
+	case path == pages.WorkItems:
+		s.serveWorkItemsPage(writer)
+	case strings.HasPrefix(path, pages.Document):
+		s.serveDocumentPage(writer, request)
 	default:
 		refuse(writer, request, http.StatusNotFound, "nothing is served at that path")
 	}
