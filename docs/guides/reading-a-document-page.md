@@ -92,20 +92,19 @@ text of every document in the tree, made by the dashboard at
 `/api/document-search` and quoting what it found.
 
 In the formatted view each paragraph and list entry is a passage: Tab reaches
-each, and a click or Enter selects one. A passage that has a thread in the Lead
-Product Manager's conversation says **Thread** at its start, in a box with a
-double edge, and a left click on it also opens its thread. A left click on any
-other passage only selects it, and dragging to highlight words opens nothing.
-Where some of her conversation could not be read, a line above the text says
-that some threads may not be marked. What you can do with a passage is in one
-menu of eight actions: Ask about this, Suggest an edit, What it connects to,
-What an edit would affect, What became of its edits, Its delivery, How it is
-checked, and Copy link. A right click on a passage selects it and opens the
-menu at the pointer. For a keyboard or a touch screen, the selected passage
-ends in one small **Actions** button that opens the same menu. The arrow keys
-move in it, Enter takes an action, and Escape or a press outside it closes it.
-The browser's own menu still opens on a link, outside any passage, with Shift
-held, and for a long press on a touch screen, which highlights words there.
+each, and a click or Enter selects one. A passage with a thread has a marker at
+its right, and choosing a passage also changes the conversation beside the text,
+as [Finding a thread and opening it](#finding-a-thread-and-opening-it) says.
+Dragging to highlight words selects no passage, and a click on a link in a
+passage only follows the link. What you can do with a passage is in one menu of
+eight actions: Ask about this, Suggest an edit, What it connects to, What an
+edit would affect, What became of its edits, Its delivery, How it is checked,
+and Copy link. A right click on a passage selects it and opens the menu at the
+pointer. For a keyboard or a touch screen, the selected passage ends in one
+small **Actions** button that opens the same menu. The arrow keys move in it,
+Enter takes an action, and Escape or a press outside it closes it. The browser's
+own menu still opens on a link, outside any passage, with Shift held, and for a
+long press on a touch screen, which highlights words there.
 
 A passage under a goals document's Goals, a part's Rules that must hold or a
 design's Decision, among others, is marked Agreed. Which passages are agreed
@@ -118,8 +117,10 @@ an agreed passage, `open_edits`, the edits with no outcome yet, and `settled`,
 the outcomes recorded later. The harness writes these when the role that owns
 the document [says what became of each edit](documents/writing-a-document.md),
 and the page shows them for [one passage at a
-time](#what-became-of-a-passages-edits). Coming back returns you to the passage
-last read.
+time](#what-became-of-a-passages-edits). Coming back, or reloading the page,
+returns you to the place you last read. No passage is highlighted and no
+conversation is shown until you choose a passage; only a link that names a
+passage selects it as it opens.
 
 Once a document's owner has revised its text, each agreed passage has an
 identity, such as `p12.3`, which the harness keeps in the header and which the
@@ -143,6 +144,48 @@ would affect](#what-a-change-to-a-passage-would-affect), [what became of its
 edits](#what-became-of-a-passages-edits) and [its
 delivery](#the-delivery-of-a-passage), and [whether it has been
 checked](#whether-a-passage-has-been-checked).
+
+## Finding a thread and opening it
+
+A passage that has a thread in the Lead Product Manager's conversation has a
+marker, a small box with a double edge. It stands in the margin to the right of
+the passage, level with its first line. Where there is no room for a margin, as
+on a phone, it is on a line of its own directly under the passage, at the right.
+It says, a line for each:
+
+- **Thread**, with how many messages the thread holds;
+- **New answer**, where an answer has arrived that you have not seen;
+- **No reply yet**, where your latest message has no answer;
+- **Answer on its way**, while a message of yours is on its way or being
+  answered;
+- **Not sent** or **Not known if sent**, where that is what became of your
+  latest message;
+- **Words not sent**, where you have written words about the passage and not
+  sent them. A passage with such words has a marker even with no thread.
+
+Among the lines above the text, **Threads** says how many passages have a thread,
+or that no passage has one yet, with a link to each that names its heading, its
+first words and what its marker says. **Not sent** lists, in the same way, the
+passages with words you have not sent. A link takes you to its passage and opens
+its conversation. Where some of her conversation could not be read, a line there
+says that some threads may not be marked.
+
+What a click on a passage does, and Enter on it:
+
+- **with the sidebar on the right shown**, the sidebar changes to that passage:
+  its own thread, or, where it has none, words saying that nothing has been said
+  about it yet, over an empty message box. The thread of the passage before is
+  taken away, so the passage highlighted and the one in the sidebar are always
+  the same;
+- **with the sidebar hidden**, a passage with a marker opens the sidebar with its
+  thread, and a passage with none is only selected.
+
+Pressing the marker does what a click on its passage does; Tab reaches it from
+the passage. On a window below 900 pixels wide the sidebar stands in place of the
+text, so hide it to click another passage.
+
+The top of the sidebar names the passage by the heading it is under and quotes
+its words. Press the quoted words to bring the passage into view in the text.
 
 ## Asking about a passage and editing it
 
@@ -171,7 +214,11 @@ message. A refusal, such as from the shared token, is said under the box, the
 ring goes, and nothing is sent. Where the dashboard cannot be reached, or its
 answer is lost or cannot be read, the page
 cannot know whether it took your message: it says so, keeps your words in the
-box, and reads the thread again, which shows the message if it was sent.
+box, and reads the thread again, which shows the message if it was sent. The
+words and that line then go by themselves. Until then both are still there after
+a reload, and the passage's marker says **Not known if sent**. Sending the same
+words again first reads the thread, so a message that did arrive is not in it
+twice; where the thread cannot be read, nothing is sent and the page says so.
 
 Once the page says your message was sent, the dashboard has written it to a
 file on this machine, and it is in the passage's thread from then on: after a
@@ -205,8 +252,8 @@ message that was not sent, or not known to be, leaves the thread once the new
 one is accepted. A question about an open edit that failed on its way to another
 role offers **Ask again from What became of its edits** instead.
 
-While a message about a passage is on its way or being answered, the passage
-says **Answer on its way** beside it, whether or not its thread is open.
+While a message about a passage is on its way or being answered, the passage's
+marker says **Answer on its way**, whether or not its thread is open.
 
 You can also ask about words you highlight in the formatted text. With words
 highlighted, a small **Ask about this** button appears in the text straight
@@ -227,12 +274,14 @@ highlighted words can be sent; the page says so when there are more. The raw
 view has no passages, so highlighting there offers nothing.
 
 Words you have written and not sent stay with the passage they are about.
-Clicking another passage that has a thread, while a message or a reason you
-have begun is still in the panel, leaves the panel as it is and says so there.
-Hiding the sidebar keeps your words in it. Opening another passage's thread
-after that, or from the menu, puts them aside with the highlighted words they
-are about, and opening that passage's thread again brings them back. They last
-until the page is reloaded.
+Clicking another passage puts them aside, with the highlighted words they are
+about, and choosing their passage again brings them back into the box. They are
+kept in this browser as you type, so they are still there after a reload and
+after the page is closed, and the passage's marker says **Words not sent**. They
+are in no other browser, and nobody is sent them until you press Send. They go
+once they are sent or you clear them from the box. Where a passage with such
+words is no longer in the document, a line above the text quotes them, with a
+button that clears them.
 
 **Suggest an edit** turns the passage into an editor where it stands; the
 passages above and below stay on the page, and **Ask about this edit** opens
@@ -265,37 +314,42 @@ text. It is the only control that hides that sidebar beside
 Escape, which hides it from inside and puts the keyboard back on the passage it
 is about.
 
-Bringing the conversation back shows the same thread, with a message you had not
-sent still in the box. Asking about a passage, or clicking one marked Thread,
-shows it too. This browser remembers for each document whether you left it
-hidden, and what it held; until you open something on a document it is hidden,
-at every window size. A message not sent is not kept over a reload.
+Bringing the conversation back shows what it held, with a message you had not
+sent still in the box; where you have selected another passage since, it shows
+that passage's thread. Asking about a passage, or clicking one with a marker,
+shows it too. Each time a document opens or is reloaded the conversation is
+hidden, at every window size, and its button shows no thread until you choose a
+passage. Changes, Conflicts and What waits on you are about no one passage, so
+one of them left open is open again.
 
 While an answer about any passage of the document is on its way and the
 conversation is hidden, its button says **Answer on its way**. When an answer
-arrives while it is hidden, the button says so until you show it:
+arrives in a thread you are not being shown, the button says so, and so does the
+passage's marker, until you show that thread. The thread you are reading stays
+as it is:
 
 - **New answer** where it is in the thread the button brings back;
 - **New answer about another passage** where it is in a different passage's
-  thread, and **New answer, and one about another passage** for both;
+  thread from the one shown or brought back, and **New answer, and one about
+  another passage** for both;
 - **New answer about a passage** where the button brings back a panel that is
   not a thread and the answer is not about a different passage from that
   panel's, or brings back no passage at all.
 
-This browser keeps, for each document, what had been answered when you last had
-the conversation in view, so the words are still there after a reload, and an
+This browser keeps, for each document, the latest answer you have been shown in
+each thread, so the words are still there after a reload, and an
 answer that came while the page was closed is announced when you open it. The
 first time you open a document in a browser, answers already there are not
 announced.
 
 The thread the sidebar holds is read every 10 seconds, or every 4 while she
 answers, and the document's other threads every 30. After a reload with the
-conversation hidden, every thread is read every 30 seconds until you show it.
+conversation hidden, every thread is read every 30 seconds until you open one.
 While any answer is on its way, the document's threads are read every 10 seconds
 instead of every 30.
 While you keep reading a text that has since changed on the main branch, the
 page can follow the other threads only of passages that have an identity. For a
-passage without one, a new Thread mark or answer shows once you take the new
+passage without one, a new marker or answer shows once you take the new
 text or reload. Where such a passage already says **Answer on its way**, the
 page reads its thread by itself every 10 seconds, so those words go, and the
 button says **New answer**, when the answer arrives.
@@ -691,9 +745,9 @@ message comes.
 
 Every 30 seconds, or every 10 while an answer is on its way, it reads the document again from the target branch. Where the
 text is the one shown, the page takes the new reading's marks onto the
-passages where they stand, Agreed, Thread, Answer on its way, a passage's identity and "Reworded in
+passages where they stand, Agreed, what the thread's marker says, a passage's identity and "Reworded in
 revision", and its stage and check above the text, and moves nothing. Where
-the text has changed, the page takes only the Thread and Answer on its way marks and
+the text has changed, the page takes only the thread's marker and
 new answers of passages that have an identity, and of any other passage already marked
 Answer on its way, leaves the text you are reading as it is, and
 says so in a notice: that the document has changed on the main branch since

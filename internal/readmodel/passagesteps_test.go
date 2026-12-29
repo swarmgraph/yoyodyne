@@ -95,7 +95,14 @@ func TestEachStepOfAMessageIsReadFromTheFolderTheLogAndTheRecord(t *testing.T) {
 				t.Errorf("the thread says an answer is on its way: %t, want %t", thread.AnswerOnItsWay, coming)
 			}
 			if err != nil || len(passages) != 1 || passages[0].PassageStep != test.want || passages[0].AnswerOnItsWay != coming {
-				t.Errorf("the passages with threads read %+v, %v", passages, err)
+				t.Fatalf("the passages with threads read %+v, %v", passages, err)
+			}
+			// A message with no reply says so whether or not one is coming, and
+			// one that was not sent, or may not have been, is not called sent.
+			silent := len(thread.Messages) == 1 && test.want.Step != StepNotSent && test.want.Step != StepNotKnown
+			if thread.NoReplyYet != silent || passages[0].NoReplyYet != silent || passages[0].Messages != len(thread.Messages) {
+				t.Errorf("no reply yet: %t in the thread and %t in the list, want %t; %d messages listed and %d in the thread",
+					thread.NoReplyYet, passages[0].NoReplyYet, silent, passages[0].Messages, len(thread.Messages))
 			}
 		})
 	}

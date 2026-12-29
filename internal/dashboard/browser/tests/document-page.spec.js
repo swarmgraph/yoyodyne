@@ -246,9 +246,9 @@ async function changedReading(page, id, holder) {
 
 // withThreads is a change to a document's reading that names these passages,
 // by address, as having a thread, each with when her latest reply in it was
-// recorded, or "" where she has not replied.
+// recorded, or "" where she has not replied: a question, and her reply if any.
 function withThreads(threads) {
-  return (reading) => ({ ...reading, threads: Object.entries(threads).map(([address, at]) => (at ? { address, replied_at: at } : { address })) });
+  return (reading) => ({ ...reading, threads: Object.entries(threads).map(([address, at]) => (at ? { address, messages: 2, replied_at: at } : { address, messages: 1 })) });
 }
 
 // step puts one of the owner's messages at a step, from a moment.
@@ -264,7 +264,7 @@ async function keptMessages(page) {
   const held = { messages: [], waiting: false, answer_on_its_way: false, replied: "", posted: [] };
   await routeThread(page, held);
   await changedReading(page, "documents-pass", { change: (reading) => ({ ...reading, threads: held.messages.length === 0 ? [] :
-    [{ address: caret, answer_on_its_way: held.answer_on_its_way, ...(held.replied ? { replied_at: held.replied } : {}) }] }) });
+    [{ address: caret, messages: held.messages.length, answer_on_its_way: held.answer_on_its_way, ...(held.replied ? { replied_at: held.replied } : {}) }] }) });
   await page.route("**/api/acts/ask", async (route) => {
     const body = JSON.parse(route.request().postData());
     held.posted.push(body);
@@ -973,7 +973,7 @@ for (const size of sizes) {
       await choose(page, "Ask about this");
       await expect(page.locator("#thread-messages li")).toHaveCount(1);
       await expect(page.locator("#thread")).toContainText("This thread updates by itself while it is open");
-      await expect(passage.locator(".passage-mark")).toHaveText("Thread");
+      await expect(passage.locator(".passage-mark")).toHaveText("Thread: 1 message");
 
       // Her reply arrives, a passage is marked Agreed and reworded by a new
       // revision of the same text, and one thing stops waiting on you.
@@ -995,7 +995,7 @@ for (const size of sizes) {
       // read where it stands, hidden or not.
       await expect(page.locator("#open-waiting")).toHaveText("What waits on you: 4");
       await readAgain(page, "/api/documents/documents-pass");
-      await expect(passage.locator(".passage-mark")).toHaveText(["Agreed", "Thread"]);
+      await expect(passage.locator(".passage-mark")).toHaveText(["Agreed", /^Thread: 2 messages/]);
       await expect(passage).toHaveClass(/passage-agreed/);
       await expect(passage).toHaveAttribute("data-identity", "p9.1");
       await expect(passage.locator(".passage-reworded")).toHaveText("Reworded in revision 17");
@@ -1231,7 +1231,8 @@ for (const size of sizes) {
       await page.getByRole("button", { name: "Open the document" }).click();
       await expect(page.locator("#page")).toHaveAttribute("data-state", "ready");
       await expect(behind).toBeHidden();
-      await expect(passage).toHaveAttribute("data-selected", "true");
+      await expect(passage).toBeInViewport();
+      await expect(page.locator(".passage[data-selected]")).toHaveCount(0);
       await expect(count).toHaveText("What waits on you: 5");
     });
 
@@ -1392,10 +1393,11 @@ for (const size of sizes) {
       }
     });
 
-    test("a passage with a thread says Thread, a left click on it opens the thread, and one on any other passage only selects it", async ({ page }) => {
+    test("a passage with a thread says Thread, a left click on it opens the thread, and one on any other passage with the sidebar hidden only selects it", async ({ page }) => {
       const reading = { change: withThreads({ [caret]: "2026-12-27T18:01:00Z" }) };
       await changedReading(page, "documents-pass", reading);
-      await routeThread(page, { messages: [{ from: "you", kind: "question", revision: "16", at: "2026-12-27T18:00:00Z", text: "Why a caret?" }], waiting: false });
+      await routeThread(page, { messages: [{ from: "you", kind: "question", revision: "16", at: "2026-12-27T18:00:00Z", text: "Why a caret?" },
+        { from: "lead-product-manager", kind: "reply", at: "2026-12-27T18:01:00Z", text: "It is what the tree uses." }], waiting: false });
       await openDocument(page, "documents-pass");
       const passage = passageAt(page, caret);
       const other = page.locator("li.passage", { hasText: "then its state" });
@@ -1404,7 +1406,7 @@ for (const size of sizes) {
       const marks = page.locator("#document-formatted .passage-thread-mark");
       await expect(marks).toHaveCount(1);
       await expect(passage.locator(".passage-thread-mark")).toBeVisible();
-      await expect(marks).toHaveText("Thread");
+      await expect(marks).toHaveText("Thread: 2 messages");
       expect(await marks.evaluate((mark) => getComputedStyle(mark).borderTopStyle)).toBe("double");
       expect(await contrast(marks), "the mark's word").toBeGreaterThanOrEqual(4.5);
 
@@ -1412,7 +1414,7 @@ for (const size of sizes) {
       await expect(other).toHaveAttribute("data-selected", "true");
       await expect(page.locator("#side")).toBeHidden();
       await expect(page.locator("#passage-menu")).toBeHidden();
-      await expect(page.locator("#document-formatted .passage button")).toHaveCount(1);
+      await expect(page.locator("#document-formatted .passage-actions button")).toHaveCount(1);
 
       // Dragging over a marked passage highlights and opens nothing.
       expect(await dragHighlight(page, "opens and", "a caret")).toContain("opens and closes");
@@ -1421,7 +1423,7 @@ for (const size of sizes) {
 
       await passage.click();
       await expect(page.locator("#thread")).toBeVisible();
-      await expect(page.locator("#thread-messages li")).toHaveCount(1);
+      await expect(page.locator("#thread-messages li")).toHaveCount(2);
       await expect(page.locator("#side-quote")).toHaveText("The Design Documents page shows the tree. Every branch opens and closes with a caret.");
 
       // A conversation that cannot be read is said, and marks nothing.
@@ -1465,10 +1467,14 @@ for (const size of sizes) {
         await expect(quoted).toHaveText("“opens and closes with a caret”");
         await expect(message).toHaveValue("Why a caret?");
 
-        // Nor does another passage's thread take the panel.
+        // Another passage's thread takes the panel, without the words, and the
+        // first one's marker says they are there.
         await other.click();
-        await expect(page.locator("#thread-kept")).toContainText("was not opened because what you have written here is not sent");
-        await expect(page.locator("#side-quote")).toContainText("Every branch opens and closes");
+        await expect(page.locator("#side-quote")).toContainText("then its state");
+        await expect(message).toHaveValue("");
+        await expect(page.locator("#thread-highlight")).toBeHidden();
+        await expect(first.locator(".passage-thread-mark")).toContainText("Words not sent");
+        await first.click();
         await expect(message).toHaveValue("Why a caret?");
         await expect(quoted).toHaveText("“opens and closes with a caret”");
       } else {
@@ -1494,7 +1500,7 @@ for (const size of sizes) {
       await expect(message).toHaveValue("");
     });
 
-    test("the conversation's button hides its sidebar and brings back the same thread with an unsent message, by keyboard, and the browser remembers which", async ({ page }) => {
+    test("the conversation's button hides its sidebar and brings back the same thread with an unsent message, by keyboard, and a reload hides it", async ({ page }) => {
       await changedReading(page, "documents-pass", { change: withThreads({ [caret]: "2026-12-27T18:01:00Z" }) });
       await routeThread(page, { messages: [{ from: "you", kind: "question", revision: "16", at: "2026-12-27T18:00:00Z", text: "Why a caret?" }], waiting: false });
       await openDocument(page, "documents-pass");
@@ -1522,7 +1528,7 @@ for (const size of sizes) {
       await holds(true);
       await expect(page.locator("#thread-messages li")).toHaveCount(1);
       expect(await box(button).then((b) => box(page.locator("#side-heading")).then((h) => overlap(b, h))), "the button is clear of the heading").toBe(false);
-      await expect(page.locator("#side button").filter({ hasText: "Close" })).toHaveCount(0);
+      await expect(page.locator("#side").getByRole("button", { name: /^Close/ })).toHaveCount(0);
       await page.locator("#thread-box").fill("Not sent yet");
 
       // Tab goes from the button into the sidebar, and Enter on it hides it
@@ -1540,7 +1546,7 @@ for (const size of sizes) {
       await expect(page.locator("#side-quote")).toContainText("Every branch opens and closes");
       await expect(page.locator("#thread-box")).toHaveValue("Not sent yet");
       await page.keyboard.press("Tab");
-      await expect(page.locator(wide ? "#side-width" : ".thread-receives summary")).toBeFocused();
+      await expect(page.locator(wide ? "#side-width" : "#side-quote-show")).toBeFocused();
 
       // Escape inside it hides it and goes back to the passage.
       await page.locator("#thread-box").press("Escape");
@@ -1552,24 +1558,25 @@ for (const size of sizes) {
       await holds(true);
       await expect(page.locator("#thread-box")).toHaveValue("Not sent yet");
 
-      // After a reload, shown with the same thread, then hidden, as it was
-      // left; and another document's own is hidden still.
+      // After a reload it is hidden and holds no conversation, however it was
+      // left; the next click on the passage brings its own back.
       await reloaded(page);
-      await holds(true);
+      await holds(false);
+      await expect(page.locator(".passage[data-selected]")).toHaveCount(0);
+      await button.click();
+      await expect(page.locator("#nothing")).toBeVisible();
+      await expect(page.locator("#side-quote")).toBeHidden();
+      await button.click();
+      await holds(false);
+      await passage.click();
       await expect(page.locator("#side-quote")).toContainText("Every branch opens and closes");
       await expect(page.locator("#thread-messages li")).toHaveCount(1);
-      await button.click();
-      await holds(false);
-      await reloaded(page);
-      await holds(false);
-      await button.click();
-      await holds(true);
-      await expect(page.locator("#side-quote")).toContainText("Every branch opens and closes");
+      await expect(page.locator("#thread-box")).toHaveValue("Not sent yet");
       await openDocument(page, "sample-goals");
       await holds(false);
       await button.click();
       await holds(true);
-      await expect(page.locator("#nothing")).toContainText("No conversation is open.");
+      await expect(page.locator("#nothing")).toContainText("No conversation is open, because no passage is chosen.");
     });
 
     test("with no conversation open, Tab keeps the keyboard in the panel or on its button, and Escape closes it", async ({ page }) => {
@@ -1628,16 +1635,16 @@ for (const size of sizes) {
       await reloaded(page);
       await expect(news).toBeHidden();
 
-      // After a reload the button brings back the thread last open, so an
-      // answer in it is a new answer, and stays one over another reload.
+      // After a reload no passage is selected, so a new answer is about a
+      // passage, and stays one over another reload.
       thread.messages = thread.messages.concat([{ from: "lead-product-manager", kind: "reply", at: "2026-12-27T18:09:00Z", text: "One more thing." }]);
       reading.change = withThreads({ [caret]: "2026-12-27T18:09:00Z" });
       await readAgain(page, "/api/documents/documents-pass");
-      await expect(news).toHaveText("New answer");
+      await expect(news).toHaveText("New answer about a passage");
       await reloaded(page);
-      await expect(news).toHaveText("New answer");
-      await expect(button).toHaveAccessibleDescription("New answer");
-      await button.click();
+      await expect(news).toHaveText("New answer about a passage");
+      await expect(button).toHaveAccessibleDescription("New answer about a passage");
+      await passageAt(page, caret).click();
       await expect(news).toBeHidden();
       await expect(page.locator("#side-quote")).toContainText("Every branch opens and closes");
       await expect(page.locator("#thread-messages li").last()).toContainText("One more thing.");
@@ -1645,18 +1652,32 @@ for (const size of sizes) {
       await reloaded(page);
       await expect(news).toBeHidden();
 
-      // An answer that came while the page was closed, about a passage the
-      // sidebar does not hold, then one in the thread it does hold as well.
+      // An answer that came while the page was closed, then, with one passage
+      // selected, one in its own thread as well.
       const other = await page.locator("li.passage", { hasText: "then its state" }).getAttribute("data-address");
       reading.change = withThreads({ [caret]: "2026-12-27T18:09:00Z", [other]: "2026-12-27T18:12:00Z" });
       await reloaded(page);
-      await expect(news).toHaveText("New answer about another passage");
+      await expect(news).toHaveText("New answer about a passage");
       await expect(page.locator("#side-heard")).toContainText("then its state");
+      await pick(page.locator("li.passage", { hasText: "then its size" }));
+      await expect(news).toHaveText("New answer about another passage");
       reading.change = withThreads({ [caret]: "2026-12-27T18:13:00Z", [other]: "2026-12-27T18:12:00Z" });
+      thread.messages = thread.messages.concat([{ from: "lead-product-manager", kind: "reply", at: "2026-12-27T18:13:00Z", text: "And the last." }]);
       await readAgain(page, "/api/documents/documents-pass");
-      await expect(news).toHaveText("New answer, and one about another passage");
+      await expect(page.locator("#side-heard")).toContainText("The Design Documents page shows the tree. Every…");
       await expect(button).toBeInViewport({ ratio: 1 });
+
+      // Showing one thread takes that answer off the button, and the other
+      // stays said, by its own passage too, until its own thread is shown.
+      await passageAt(page, caret).click();
+      await expect(page.locator("#thread-messages li").last()).toContainText("And the last.");
+      await expect(news).toHaveText("New answer about another passage");
+      await expect(passageAt(page, caret).locator(".passage-thread-mark")).toHaveText("Thread: 5 messages");
+      await expect(passageAt(page, other).locator(".passage-thread-mark")).toHaveText("Thread: 2 messages New answer");
+      thread.messages = [{ from: "lead-product-manager", kind: "reply", at: "2026-12-27T18:12:00Z", text: "About the state." }];
       await button.click();
+      await passageAt(page, other).click();
+      await expect(page.locator("#thread-messages li")).toHaveCount(1);
       await expect(news).toBeHidden();
       await button.click();
       await reloaded(page);
@@ -1705,7 +1726,8 @@ for (const size of sizes) {
       await expect(marks).toHaveCount(1);
       await expect(passageAt(page, caret).locator(".passage-thread-mark")).toBeVisible();
       await expect(news).toHaveText("New answer about a passage");
-      await page.locator("#side-switch").click();
+      await routeThread(page, { messages: [{ from: "lead-product-manager", kind: "reply", at: "2026-12-27T18:07:00Z", text: "A caret." }], waiting: false });
+      await passageAt(page, caret).click();
       await expect(news).toBeHidden();
       await page.locator("#side-switch").click();
 
@@ -1729,7 +1751,7 @@ for (const size of sizes) {
         threads: reading.moved ? [{ address: caret }] : [] }) });
       await openDocument(page, "documents-pass");
       const passage = passageAt(page, caret);
-      const mark = page.locator("#document-formatted .passage-answer-mark");
+      const mark = page.locator("#document-formatted .passage-mark", { hasText: "Answer on its way" });
       const news = page.locator("#side-news");
       reading.moved = true;
       await readAgain(page, "/api/documents/documents-pass");
@@ -1747,7 +1769,7 @@ for (const size of sizes) {
 
       // Still to come, the words stay.
       await readAgain(page, "/api/documents/documents-pass");
-      await expect(passage.locator(".passage-mark")).toHaveText(["Thread", "Answer on its way"]);
+      await expect(passage.locator(".passage-mark")).toHaveText("Thread: 1 message Answer on its way");
       await expect(news).toHaveText("Answer on its way");
 
       step(held.messages[0], "answered", "2026-12-28T18:02:00Z");
@@ -1755,7 +1777,7 @@ for (const size of sizes) {
       held.answer_on_its_way = false;
       await readAgain(page, "/api/documents/documents-pass");
       await expect(mark).toHaveCount(0);
-      await expect(passage.locator(".passage-mark")).toHaveText(["Thread"]);
+      await expect(passage.locator(".passage-mark")).toHaveText("Thread: 2 messages New answer");
       await expect(news).toHaveText(/^New answer/);
       await expect(news).not.toContainText("on its way");
     });
@@ -1776,6 +1798,7 @@ for (const size of sizes) {
           window.localStorage.setItem("yoyo-document-conversation-width", "290");
         });
         await reloaded(page);
+        await passageAt(page, caret).click();
         expect(await widthOf(page, "#side"), "the conversation").toBe(sideWas);
         await expect(side).toBeHidden();
         await page.locator("#side-switch").click();
@@ -1812,6 +1835,7 @@ for (const size of sizes) {
 
       // Kept over a reload, and over hiding and showing.
       await reloaded(page);
+      await passageAt(page, caret).click();
       now = await widths();
       expect([now.tree, now.side]).toEqual([268, 386]);
       for (const button of ["#tree-switch", "#side-switch"]) {
@@ -2074,6 +2098,7 @@ for (const size of sizes) {
       await page.getByRole("button", { name: "Send", exact: true }).click();
       await expect(mine).toHaveCount(1);
       await reloaded(page);
+      await passageAt(page, caret).click();
       await expect(mine).toContainText("Why a caret?");
       await expect(mine.locator(".thread-step")).toHaveText("On its way since 10:00 PST");
       await expect(says).toContainText("1 message about this passage");
@@ -2092,6 +2117,7 @@ for (const size of sizes) {
       await page.getByRole("button", { name: "Submit the edit" }).click();
       await expect(mine).toHaveCount(1);
       await reloaded(page);
+      await passageAt(page, caret).click();
       await expect(mine).toContainText("The passage as you would have it: Every branch opens with a button.");
       await expect(mine).toContainText("What you mean by it: Buttons are found.");
       await expect(mine.locator(".thread-step")).toHaveText("On its way since 10:00 PST");
@@ -2103,6 +2129,7 @@ for (const size of sizes) {
         ["not-sent", "Not sent 10:03 PST"], ["not-known-if-sent", "Not known if sent 10:03 PST"], ["not-answered", "Not answered 10:03 PST"]]) {
         step(held.messages[0], name, "2026-12-28T18:03:00Z");
         await reloaded(page);
+        await passageAt(page, caret).click();
         await expect(mine.locator(".thread-step")).toHaveText(words);
         await expect(says).not.toContainText("Nothing has been said");
         colours.add(await mine.locator(".state-word").evaluate((word) => getComputedStyle(word).color));
@@ -2115,7 +2142,7 @@ for (const size of sizes) {
       const held = await keptMessages(page);
       await openDocument(page, "documents-pass");
       const passage = passageAt(page, caret);
-      const mark = page.locator("#document-formatted .passage-answer-mark");
+      const mark = page.locator("#document-formatted .passage-mark", { hasText: "Answer on its way" });
       const news = page.locator("#side-news");
       const button = page.locator("#side-switch");
       await expect(mark).toHaveCount(0);
@@ -2131,7 +2158,7 @@ for (const size of sizes) {
       await expect(button).toBeInViewport({ ratio: 1 });
       await expect(page.locator("#side-heard")).toContainText("An answer is on its way about");
       await expect(mark).toHaveCount(1);
-      await expect(passage.locator(".passage-mark")).toHaveText(["Thread", "Answer on its way"]);
+      await expect(passage.locator(".passage-mark")).toHaveText("Thread: 1 message Answer on its way");
       expect(await contrast(mark), "the mark's words").toBeGreaterThanOrEqual(4.5);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "nothing scrolls sideways").toBe(true);
 
@@ -2150,10 +2177,11 @@ for (const size of sizes) {
       Object.assign(held, { answer_on_its_way: false, replied: "2026-12-28T18:02:00Z" });
       await readAgain(page, "/api/documents/documents-pass");
       await expect(mark).toHaveCount(0);
-      await expect(passage.locator(".passage-mark")).toHaveText(["Thread"]);
-      await expect(news).toHaveText("New answer");
-      await button.click();
+      await expect(passage.locator(".passage-mark")).toHaveText("Thread: 2 messages New answer");
+      await expect(news).toHaveText("New answer about a passage");
+      await passage.click();
       await expect(news).toBeHidden();
+      await expect(passage.locator(".passage-mark")).toHaveText("Thread: 2 messages");
     });
 
     test("a message that failed is still there after a reload with why and what to do next, and its button puts the words back and never over words already written", async ({ page }) => {
@@ -2166,8 +2194,8 @@ for (const size of sizes) {
       const message = page.locator("#thread-box");
       const kept = page.locator("#thread-kept");
       const back = mine.getByRole("button", { name: "Put these words back in the box" });
-      await passageAt(page, caret).click();
       await reloaded(page);
+      await passageAt(page, caret).click();
       await expect(mine).toContainText("Why: No dashboard was running to send it for a day.");
       await expect(mine).toContainText("This was not sent. Send it again when you are ready.");
       await expect(page.locator("#thread-answering")).toBeHidden();
@@ -2192,6 +2220,7 @@ for (const size of sizes) {
       held.messages = [step({ from: "you", kind: "edit", revision: "15", at: "2026-12-28T18:00:00Z", id: "page-b", text: "Every branch opens with a button.", change: "it changes.", meaning: "Buttons are found." },
         "not-known-if-sent", "2026-12-28T18:03:00Z", "the log is missing")];
       await reloaded(page);
+      await passageAt(page, caret).click();
       const editBack = mine.getByRole("button", { name: "Put this edit back in the editor" });
       const boxes = page.locator(".passage-editor textarea");
       await expect(mine).toContainText("It is not known whether this reached the Lead Product Manager's conversation. `yoyo chat` shows her conversation. Send it again if it is not there.");
@@ -2220,12 +2249,13 @@ for (const size of sizes) {
       held.messages = [step({ from: "you", kind: "question", revision: "16", at: "2026-12-28T18:00:00Z", id: "page-c", text: "What is the news of the edit?", to: "architect", to_title: "Architect", to_agent: "architect" },
         "not-known-if-sent", "2026-12-28T18:03:00Z", "the log is missing")];
       await reloaded(page);
+      await passageAt(page, caret).click();
       await expect(mine).toContainText("whether this reached the Architect's conversation. `yoyo agent chat architect` shows that conversation.");
       await mine.getByRole("button", { name: "Ask again from What became of its edits" }).click();
       await expect(page.locator("#outcome")).toBeVisible();
     });
 
-    test("between Send and the dashboard's answer the line above the thread says Sending, and with no answer it does not say whether the message was sent", async ({ page }) => {
+    test("between Send and the dashboard's answer the line above the thread says Sending, and with no answer the thread shows whether the message was sent", async ({ page }) => {
       const held = await keptMessages(page);
       await openDocument(page, "documents-pass");
       const says = page.locator("#thread-says");
@@ -2245,14 +2275,17 @@ for (const size of sizes) {
       await page.getByRole("button", { name: "Send", exact: true }).click();
       await expect(says).toHaveText("Sending…");
       letGo();
-      await expect(page.locator("#thread-kept")).toHaveText("It is not known whether this was sent. This thread shows it if it was.");
-      await expect(page.locator("#thread-box")).toHaveValue("Why a caret?");
+      // The thread, read again, shows that it arrived, so its words and what
+      // was said of them go.
       await expect(page.locator("#thread-messages li")).toHaveCount(1);
+      await expect(page.locator("#thread-kept")).toHaveText("");
+      await expect(page.locator("#thread-box")).toHaveValue("");
       await expect(says).toContainText("1 message about this passage");
     });
 
     // The main page's decisions are held to the same in lost-answers.spec.js.
     test("a message about a passage whose answer is lost is said not to be known sent, and its words are kept", async ({ page }) => {
+      await routeThread(page, { messages: [], waiting: false });
       await openDocument(page, "documents-pass");
       await pick(passageAt(page, caret));
       await choose(page, "Ask about this");
@@ -2361,12 +2394,16 @@ for (const size of sizes) {
       await page.locator("#graph-filter").selectOption("");
 
       // A link leads to the passage's own page in another branch, and the way
-      // back is to the same passage, with the graph still open beside it.
+      // back is to the same place in the text, where no passage is chosen yet.
       await expect(links.nth(0).getByRole("link", { name: "Read it on its page" })).toHaveAttribute("href", /\/documents\/dashboard#dashboard\/2$/);
       await links.nth(0).getByRole("link", { name: "Read it on its page" }).click();
       await expect(page.locator('.passage[data-selected="true"]')).toContainText("The local web page that shows what the harness is doing.");
       await page.goBack();
-      await expect(page.locator('.passage[data-selected="true"]')).toContainText("Every branch opens and closes");
+      await expect(passage).toBeInViewport();
+      await expect(page.locator(".passage[data-selected]")).toHaveCount(0);
+      await expect(page.locator("#side")).toBeHidden();
+      await pick(passage);
+      await choose(page, "What it connects to");
       await expect(centre).toHaveText("Centred on " + start + ".");
       await expect(links).toHaveCount(3);
       await hideSide(page);
@@ -2449,9 +2486,12 @@ for (const size of sizes) {
       await expect(page.locator("#graph-start")).toBeVisible();
       expect(await graphMeetings(page)).toEqual([]);
 
-      // After a reload it is read again, centred on the passage it was
-      // opened from.
+      // After a reload no passage is chosen, and the graph opened again is
+      // centred on the passage it is opened from.
       await reloaded(page);
+      await expect(page.locator("#side")).toBeHidden();
+      await pick(page.locator("p.passage", { hasText: "Links: the part" }));
+      await choose(page, "What it connects to");
       await expect(graph).toHaveAttribute("data-state", "ready");
       await expect(centre).toContainText("Links: the part");
       await expect(page.locator("#graph-drawing .graph-label").first()).toBeVisible();

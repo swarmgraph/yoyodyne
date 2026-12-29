@@ -43,8 +43,9 @@ run the page's script against an imitation of a browser, so they never load the
 stylesheet or lay the page out. The browser tests under
 `internal/dashboard/browser` open the real page in Chromium, with no window, at
 two sizes: a desktop window 1440 by 900 pixels and a phone window 390 by 844
-pixels with a touch screen. `tests/document-page.spec.js`, and the delivery
-panel's test in `tests/state-words.spec.js`, set their own two sizes, as below.
+pixels with a touch screen. `tests/document-page.spec.js`,
+`tests/document-threads.spec.js`, and the delivery panel's test in
+`tests/state-words.spec.js`, set their own two sizes, as below.
 
 ## Installing what they need
 
@@ -205,6 +206,14 @@ what it found:
   - the main page shows all three edges, and "Who acts next" fits on one line.
 - `tests/document-page.spec.js`: the page for one document, as [the next
   section](#the-document-pages-tests) says.
+- `tests/document-threads.spec.js`: the conversations beside a document's
+  passages, at the same two sizes, on the sample's design made as long as the
+  overview, with the conversation answered by the test: that the sidebar holds
+  the thread of the passage clicked and no other, and none after a reload; where
+  the marker stands, and that it can be read in both colour schemes; words not
+  sent, and a message cut off as it was sent, over a reload; a late answer; the
+  quoted words that bring the passage into view; the count and links near the
+  top; and the hidden sidebar, by click and by keyboard.
 
 `lists.js` says how each test finds a list (its part of the page, its heading
 and its rows) and how many entries the long sample gives it, so a change that
@@ -256,7 +265,7 @@ The conversation, the graph and editing:
 - asking about highlighted words, by the button Tab reaches and from the menu;
   a highlight over several passages sent whole about the passage it starts in;
 - passages marked Thread and opened by a click; that a click never drops or
-  misdirects unsent words;
+  misdirects unsent words, and that they come back with their own passage;
 - an answer in three parts, each shown as it arrives, with the indicator on from
   sending until the answer ends;
 - each sent message's step, also after a reload, and a failed one's words put

@@ -2174,6 +2174,7 @@ span.tree-caret {
 
 .reading {
   --reading-size: var(--size-18);
+  container-type: inline-size;
   font-size: var(--reading-size);
   line-height: 1.6;
   background: var(--panel);
@@ -2225,6 +2226,18 @@ span.tree-caret {
   font-size: inherit;
 }
 
+/* The passages with a thread, or with words not sent, under the line that counts
+   them. */
+.reading-threads ul {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+
+.reading-threads a {
+  display: inline-block;
+  padding: var(--gap-2) 0;
+}
+
 .reading-details {
   margin: 0.75rem 0;
   font-size: var(--size-16);
@@ -2258,6 +2271,7 @@ span.tree-caret {
    Agreed, so the mark reads without colour; a tint and an outline where it is
    selected or has the keyboard. */
 .passage {
+  position: relative;
   border-left: 4px solid transparent;
   padding-left: 0.6rem;
   margin-left: -0.85rem;
@@ -2281,18 +2295,75 @@ span.tree-caret {
   margin-right: 0.5em;
 }
 
-/* A passage with a thread says Thread, in a box with a doubled edge, so it is
-   told from Agreed by its word and its edge. */
+/* The marker of a passage with a thread, or with words not sent: a button with
+   a line of words for each thing it says, in a box with a doubled edge, so it is
+   told from Agreed by its words and its edge. Where the text has no margin beside
+   it, it is on a line of its own under its passage, at the right. */
 .passage-thread-mark {
-  font-size: var(--size-13);
-  font-weight: 600;
+  display: block;
+  width: fit-content;
+  min-height: 1.5rem;
+  margin: var(--gap-4) 0 0 auto;
+  padding: var(--gap-2) var(--gap-4);
+  background: var(--panel);
   border: 3px double var(--accent);
   border-radius: 4px;
-  padding: 0 var(--gap-4);
+  color: var(--ink);
+  font-size: var(--size-13);
+  font-weight: 600;
+  line-height: 1.125rem;
+  text-align: left;
+}
+
+.passage-thread-mark span {
+  display: block;
+}
+
+.passage-thread-mark:hover {
+  background: var(--accent-paper);
+  text-decoration: underline;
+}
+
+.passage-thread-mark:active {
+  border-style: solid;
 }
 
 .passage-threaded {
   cursor: pointer;
+}
+
+/* Where the text's column is wide enough, a margin is kept at the right of the
+   text and the marker stands in it, level with its passage. It takes no room from
+   the text there, so a short passage is kept as tall as its marker, by the lines
+   the marker has, and the next passage's marker starts below it. */
+@container (min-width: 38rem) {
+  .reading .document-formatted {
+    margin-right: 10.5rem;
+  }
+
+  .passage-thread-mark {
+    position: absolute;
+    top: 0;
+    left: calc(100% + var(--gap-12));
+    margin: 0;
+    white-space: nowrap;
+  }
+
+  .passage[data-marker-lines="2"] {
+    min-height: 3rem;
+  }
+
+  .passage[data-marker-lines="3"] {
+    min-height: 4.125rem;
+  }
+
+  .passage[data-marker-lines="4"] {
+    min-height: 5.25rem;
+  }
+
+  .passage[data-marker-lines="5"] {
+    min-height: 6.375rem;
+  }
 }
 
 .passage-reworded {
@@ -2450,6 +2521,29 @@ span.tree-caret {
   white-space: pre-line;
   max-height: 8rem;
   overflow: auto;
+}
+
+/* The quoted words are a button that shows the passage in the text, and read as
+   the quotation they are. */
+.side-quote-show {
+  width: 100%;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: inherit;
+  font-weight: inherit;
+  text-align: left;
+  white-space: inherit;
+}
+
+.side-quote-show:hover,
+.side-quote-show:active {
+  background: var(--accent-paper);
+  text-decoration: underline;
+}
+
+.side-quote-show:focus-visible {
+  outline-offset: -3px;
 }
 
 .thread-messages {
