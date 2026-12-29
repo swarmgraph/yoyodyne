@@ -6,13 +6,13 @@ supports:
     - design-document-upkeep
 covers:
     - internal/beads
-checked_at: 95e941f12d33b4e13ed4b67434684a6f43f3e002
+checked_at: 1b31bdaa9de41374c1c613c324c5e60f024a86cb
 parent: overview
 passages:
     - id: p6.1
       at: rules-that-must-hold/1
       words: Every call to the tracker goes through one
-      changed: 6
+      changed: 7
     - id: p6.2
       at: rules-that-must-hold/2
       words: A listing that was cut short is refused,
@@ -31,8 +31,8 @@ passages:
       changed: 6
     - id: p6.6
       at: rules-that-must-hold/6
-      words: A shared listing is handed out for at
-      changed: 6
+      words: Every harness process on the machine that reaches
+      changed: 7
     - id: p6.7
       at: rules-that-must-hold/7
       words: A busy tracker is told apart from a
@@ -54,22 +54,38 @@ passages:
       words: A fresh export is always taken before a
       changed: 6
 status: active
-revision: 6
+revision: 7
 changed:
     action: amended
     by: architect
-    at: 2026-12-28T23:31:47.82033Z
-    reason: Rule 3 said every tracker call is served in the order it asked. The change recording a person's message before any slow reading (yoyodyne-77pir) lets a reading for a person's turn go ahead of page readings. This writes the approved change c9d79d3e, checked against internal/beads/turns.go and turnkind.go at 44ea6bca22db, and adds that the readings of one page share the 30 seconds, as the code does. The other ten rules are unchanged.
+    at: 2026-12-29T21:54:16.084864Z
+    reason: Rules 1 and 6 said a shared listing is cleared only by a write from the same process. The change sharing the tracker's answers between programs (yoyodyne-p1oks) shares the open list, the ready list and a read of several items in one call between every harness process on the machine, and a write by any of them ends their use. This writes the approved change ca980cfd, checked against internal/beads/sharedanswers.go and sharedlistings.go at c8bb26fe7. The other nine rules are unchanged.
     outcomes:
-        - passage: p6.3
+        - passage: p6.1
           outcome: existing-work
-          names: yoyodyne-77pir
+          names: yoyodyne-p1oks
+        - passage: p6.6
+          outcome: existing-work
+          names: yoyodyne-p1oks
+    impact:
+        passages:
+            - passage: p6.1
+              answers:
+                - item: yoyodyne-p1oks
+                  why: 'It holds and is what this describes: the item builds the sharing between processes, and its one path ends the use of the shared answers before and after every write.'
+            - passage: p6.6
+              answers:
+                - item: yoyodyne-0i1dw
+                  why: 'No reason applies: that item makes the listed documents agree with the code and with each other, and this change brings the two rules into line with the code, so it takes nothing from that work.'
+        follows:
+            - A change made by a bd that a person runs by hand can still take up to 30 seconds to show, as it can today.
+            - The 30 second limit, and the rule that nothing on the way to a write comes from a shared listing, stay as they are.
 approved:
     policy: approvals.designs
-    revision: 6
+    revision: 7
     by: harness
-    at: 2026-12-28T23:31:47.82033Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7614, for document-7614.1 under the automatic approval policy
+    at: 2026-12-29T21:54:16.084864Z
+    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 173, for document-173.1 under the automatic approval policy
 ---
 # The tracker and how the harness reads and writes it
 
@@ -89,12 +105,12 @@ It does five things:
 
 ## Rules that must hold
 
-1. Every call to the tracker goes through one path. That path waits its turn for the store; drops any copy it holds of an item the call may change; clears the shared listings of unfinished and ready items before and after any call that writes; keeps up to 256 MiB of output; and records the call.
+1. Every call to the tracker goes through one path. That path waits its turn for the store; drops any copy it holds of an item the call may change; ends the use of every shared answer (rule 6) before and after any call that writes; keeps up to 256 MiB of output; and records the call.
 2. A listing that was cut short is refused, naming how many whole items it did read. A partial listing is never taken for the whole.
 3. The harness's own calls on one store are served in the order they asked, except that a reading for a person's turn goes ahead of waiting readings that only refresh a page. It never goes ahead of a write or of a call that does not say what it is for. Once the readings of one page have been passed over for 30 seconds between them, they keep their places. Each call takes a ticket in a line kept inside the store's folder and shared by every harness process, and holds one running lock while it runs, so no two run at once. The store rebuild, a tracker running as a server, and clients set to skip the line make their calls without a ticket.
 4. Writes to the same item wait for one another, across processes, on a lock kept inside the store. The store is found the same way the tracker's own command finds it, so two routes to one store share one lock.
 5. A rebuild of the store holds the store lock exclusively and every other call holds it shared. New calls queue behind a waiting rebuild, so a rebuild cannot be kept waiting forever.
-6. A shared listing is handed out for at most 30 seconds, and any write from the same process clears it. Nothing the harness decides on the way to a write comes from a shared listing. A listing that was being read while a write ran, or that failed, is not kept.
+6. Every harness process on the machine that reaches one store shares three answers: the open list, the ready list, and a read of several items in one call. A shared answer is handed out for at most 30 seconds, and a write by any of those processes ends its use. Nothing the harness decides on the way to a write comes from a shared answer. An answer that was being read while a write ran, or that failed, is not kept.
 7. A busy tracker is told apart from a refusal. A call that ran out its time limit, a write that waited out another write's lock on the same item, a call that waited out its limit in the line, and an export that never started behind another export all read as the tracker not answering in time. The caller leaves its work standing and asks again later.
 8. Values written are read back. A price is checked at the precision it was written with. The closing revision mark is read back, because a mark that was never stored would let the next pull close the item a second time. An origin is written only onto an item that has none.
 9. Closing an item ends its place first in line and clears its claim. Reopening an item and parking it are one write, because an item reopened unparked could be pulled at once. Sending an item back for design adds the needs-design label in the same write that reopens it.
