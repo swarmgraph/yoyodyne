@@ -8,6 +8,7 @@ established_by:
     - yoyodyne-ifd.437.26
     - yoyodyne-ifd.434.51
     - yoyodyne-tejwj
+    - yoyodyne-07720
 revisions:
     - action: created
       by: architect
@@ -25,11 +26,17 @@ revisions:
       by: architect
       at: 2026-12-28T05:28:53.505189Z
       reason: 'Reports 8f5c9f07 and 4ccf96c4 from the reviewer of the change moving the Slack tokens out of slack.env (yoyodyne-tejwj): the rule named neither the folder holding slack.env nor the LaunchAgents folder. The last revision was refused in run-8d69399b2ee0b1a3774d2cf184d4db02 because its closed list left out iTerm2''s settings, which /terminal-setup changes with macOS''s defaults command (setUpITerm in internal/console/setup.go). This one allows that one change and says how a change made by another program''s command is treated, covers VS Code Insiders, adds the machine home and the separate intent repository, which the harness already writes through the primitive, and makes the closing sentence about changes that add a write somewhere new. Checked against main at cdc49c5b. The protection against links is unchanged.'
+    - action: amended
+      by: architect
+      at: 2026-12-29T23:51:06.873364Z
+      reason: 'Report report-0a48fe803083d5f85945ecc157671076 from the reviewer of the change giving Claude Code its instructions in a file (yoyodyne-07720): the rule allowed only a folder for each check in a temporary folder, while the provider adapters design requires one for each Claude Code session, and the Codex adapter, a check stage''s search path and a conformance reading already make their own. The rule now allows a new folder the harness makes for one piece of its own work. Naming only the session folders was rejected, because the other uses would still break the rule and each new one would need an amendment. Checked against main at 529f2b2ca and the change at 18cee995c. The protection against links, the duty to use the shared write primitive, and what may be removed of other programs'' files are unchanged.'
 ---
 
 ## Must hold
 
-Every write the harness owns passes through the shared write primitive and declares the root it is confined to: the repository, or the separate intent repository where a project keeps its documents in one; a harness-managed worktree; the machine home; the harness's state directory, including every write under the harness's state directory; a temporary folder the harness or a session it started writes to, which is the system temporary folder and each provider's session temporary folder the harness knows; or one of the places outside these that the next paragraph names. In a temporary folder the harness only creates, writes and removes its own folder for each check, and removes nothing else there but the leftovers of its own runs' build tools that the low disk space design names.
+Every write the harness owns passes through the shared write primitive and declares the root it is confined to: the repository, or the separate intent repository where a project keeps its documents in one; a harness-managed worktree; the machine home; the harness's state directory, including every write under the harness's state directory; a temporary folder the harness or a session it started writes to, which is the system temporary folder and each provider's session temporary folder the harness knows; or one of the places outside these that the paragraph after next names.
+
+In a temporary folder the harness writes only inside folders of its own. Each is a new folder it makes for one piece of its own work, such as one check, one provider session or one command, and never a folder that was already there; they may sit together in one folder the harness keeps for them. It removes each when that work ends. One left behind because the harness was stopped is never used again, and may be cleared later by the harness or left for the system to clear. The harness removes nothing else there but the leftovers of its own runs' build tools that the low disk space design names.
 
 These places in the operator's own folders may be changed too, each only by the acts named with it:
 
@@ -46,7 +53,9 @@ No write the harness makes changes anything that physically resolves outside its
 
 ## Why
 
-Checking a path as a string was proven insufficient by confirmed escapes in the artifact, invariant, and initialization writers: symbolic links are legal repository content, so a path string never proves where a write lands. A later review found two more ways out that a check made only before writing cannot close, because a directory can be moved and a file can gain a link after the check; so a held directory is checked on both sides of every change, and content is published as a new file that no later link can reach. The state directory is held to the same rule because the harness owning a directory does not stop a link inside it from pointing out. The temporary folders are roots because a check's temporary folder has to sit on a short path: on macOS a socket file's path is limited to 104 characters, and the state directory's path leaves no room for one under it. A temporary folder is shared with other programs, so the harness writes there only what is its own and removes only what its own runs left, and every such write is held to the same rule against links.
+Checking a path as a string was proven insufficient by confirmed escapes in the artifact, invariant, and initialization writers: symbolic links are legal repository content, so a path string never proves where a write lands. A later review found two more ways out that a check made only before writing cannot close, because a directory can be moved and a file can gain a link after the check; so a held directory is checked on both sides of every change, and content is published as a new file that no later link can reach. The state directory is held to the same rule because the harness owning a directory does not stop a link inside it from pointing out.
+
+The temporary folders are roots because some work has to be done there. A check's temporary folder has to sit on a short path: on macOS a socket file's path is limited to 104 characters, and the state directory's path leaves no room for one under it. A provider session may need a folder outside the repository and its settings, or a file that lasts only as long as the session, such as the one holding its instructions. A temporary folder is shared with other programs. What keeps their files safe is that the harness writes only inside new folders of its own and removes only those and what its own runs left, and that every such write is held to the same rule against links. The kind of work a folder is for does not change that, so the rule gives examples of it and not a closed list.
 
 The places in the operator's own folders are named because the work there can be done nowhere else: macOS reads launch agents only from its own folder, VS Code reads only its own file, and a file an earlier build or an earlier guide put in the operator's home can only be moved out of the place it is in, or put back there. They hold the operator's own files too, so the rule names the acts and not only the places. iTerm2's settings go through macOS's command because macOS keeps those settings in memory and may write its own copy over a file changed underneath it.
 
