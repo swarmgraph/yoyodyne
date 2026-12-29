@@ -105,11 +105,11 @@ Part of: overview > dashboard
 
 ## What the part does
 
-Every page the dashboard serves is built from the parts, colours and sizes listed here. A new or changed page element uses the part that already does its job. Where none does, the change adds the new part to the table below and says why no present one would do.
+Every page the dashboard serves is built from the parts, colours and sizes listed here. A new or changed page element uses the part that does its job. Where none does, the change adds one to the table below and says why none would do.
 
-The operator asked for this document on December 28, 2026, and its tables are the ones he was shown that day, checked at main 63920daee2d2. The reasons behind the rules are in [the dashboard design](../designs/dashboard-design.md#rules-for-the-page) and [the document page's design](../designs/document-tree-as-the-specification.md#7-the-document-page).
+The operator asked for this document on December 28, 2026. Its tables began as those he saw then, checked at main 63920daee2d2. The reasons for the rules are in [the dashboard design](../designs/dashboard-design.md#rules-for-the-page) and [the document page's design](../designs/document-tree-as-the-specification.md#7-the-document-page).
 
-It covers the page files in `internal/dashboard/assets` and `internal/machinedash/assets`. A run or a review of a page file is handed this document and [the dashboard part](dashboard.md) above it, with its rules on access.
+A run or review of a page file is handed this and [the dashboard part](dashboard.md) above it.
 
 ### Colours
 
@@ -134,62 +134,56 @@ A page uses the name, never the value.
 | `held-paper` | #fbf3dc | #2f2915 | behind held work |
 | `landed` | #1f6f43 | #7dcf9a | green: landed, done, current |
 | `landed-paper` | #e7f4ec | #1a2d22 | behind landed work |
+| `shade` | #14181e, 45% | the same | over the page, behind a window |
 
-Chart lines have their own colours, in `backlog.js` and `delivery.js`. Each line also has its own dash and point shape, and every chart has its figures in a table under it.
+Chart lines have their own colours, in `backlog.js` and `delivery.js`. Each line has its own dash and point shape, and every chart a table of its figures under it.
 
 ### The six type sizes
 
-Each is written in rem, so it follows the size the reader chose. The name says its pixels at the usual setting.
+Each is in rem, so it follows the size the reader chose, and is named by its pixels at the usual setting.
 
-| Name | For | Present sizes that become it |
-|---|---|---|
-| `--size-13` | small labels, state words, identifiers | 0.78, 0.8 and 0.82rem |
-| `--size-14` | notes, details, tables, the lines about a document | 0.85, 0.86, 0.88, 0.9 and 0.92rem; the 0.8em and 0.84em on the document page |
-| `--size-16` | ordinary text, card titles, the document's text on a narrow window | 0.95, 0.98 and 1rem |
-| `--size-18` | section headings, the document's text on a wide window, its third headings | 1.05, 1.1 and 1.125rem; 1.15em |
-| `--size-22` | the page's name, a document's second headings | 1.35rem; 1.4em |
-| `--size-30` | large figures, a document's title | 1.8rem; 1.8em |
+| Name | For |
+|---|---|
+| `--size-13` | small labels, state words, identifiers |
+| `--size-14` | notes, details, tables, the lines about a document |
+| `--size-16` | ordinary text, card titles, the document's text on a narrow window |
+| `--size-18` | section headings, the document's text on a wide window, its third headings |
+| `--size-22` | the page's name, a document's second headings |
+| `--size-30` | large figures, a document's title |
 
-Code inside a sentence takes the size of the text around it. The largest is 30 because a document's title has to be at least 1.6 times the size of its text, which a browser test checks.
+Code inside a sentence takes that sentence's size. The largest is 30 because a browser test holds a document's title to at least 1.6 times the size of its text.
 
 ### The six gaps
 
-| Name | Present gaps that become it |
-|---|---|
-| `--gap-2` | 0.1 and 0.15rem |
-| `--gap-4` | 0.25, 0.3 and 0.35rem |
-| `--gap-8` | 0.4, 0.5 and 0.6rem |
-| `--gap-12` | 0.75rem |
-| `--gap-16` | 1 and 1.25rem |
-| `--gap-24` | 1.5rem |
+`--gap-2`, `--gap-4`, `--gap-8`, `--gap-12`, `--gap-16` and `--gap-24`, named and written the same way.
 
 ### State words
 
-A state word is one box: the page's ordinary typeface at `--size-13`, in ordinary letters and semibold, with a solid edge 1 pixel wide and corners of 4 pixels. The edge and the word are in the state's colour, on its paper colour. A long one wraps inside its box. The style name is `state-word`, with one more name for the colour. Until that is built, some state words are fully round.
+A state word is one box: the page's ordinary typeface at `--size-13`, semibold, in ordinary letters, with a solid 1 pixel edge and 4 pixel corners. Edge and word are in the state's colour, on its paper colour. A long one wraps inside one whole box. The style names are `state-word` and one for the colour: `tone-working` is blue, `tone-waiting` amber, `tone-wrong` red, `tone-landed` green and `tone-plain` grey. `pageWords.stateWord` makes one.
 
 | Colour | What it means | States that get it |
 |---|---|---|
 | Blue | being worked on, and moving | every stage of a run in hand; a turn in flight; an item being worked on; an approved change on its way to landing; a program manager or an epic that is working; a message being answered; Answer on its way |
-| Amber | waiting or slowed, with nothing wrong | a run nothing is working on now, or held for a limit; waiting on a decision by anyone but the operator; slowed; a program manager blocked on its own questions; an epic blocked outside the factory; a document that needs review, is kept waiting, or is held until epic mode ends; partly met; could not tell; a possible conflict; an edit with no outcome yet; open work based on an older revision of its passage or serving a removed one; a message on its way |
-| Red | wrong or stopped, or waiting on the operator | not working; stalled; stopped; a run with no process behind it; a run that is blocked rather than asleep; a wait GitHub has decided that nothing has taken up; a program manager behind on its passes; an epic out of budget; a document that needs update; not met; failed; a description found out of date; anything that could not be read; anything of the operator's; a message not sent, not known if sent or not answered |
+| Amber | waiting or slowed, with nothing wrong | a run nothing is working on now, or held for a limit; waiting on a decision by anyone but the operator; slowed; a program manager blocked by others only; an epic blocked outside the factory; a document that needs review, is kept waiting, is held until epic mode ends, or is kept by the operator's answer; a report not yet handled; partly met; could not tell; a possible conflict; an edit with no outcome yet; open work based on an older revision of its passage or serving a removed one; a message on its way |
+| Red | wrong or stopped, or waiting on the operator | not working; stalled; stopped; a run with no process behind it; a run that is blocked rather than asleep; a wait GitHub has decided that nothing has taken up; a program manager behind on its passes; an epic out of budget; a document that needs update; a critical report not yet handled; not met; failed; a description found out of date; anything that could not be read; anything that waits on the operator; a message not sent, not known if sent or not answered |
 | Green | landed, done or current | finished; merged; delivered; a current document; verified; passed; satisfied, with evidence; an answered message |
 | Grey | says nothing good or bad | not started, ready or held back; deferred; closed with no merge recorded; cancelled; cleanup after finished work; a document that covers no code; proposed, partly built and built; not checked; checked as a description only; the other outcomes of an edit; the word Agreed beside a passage |
 
-Where two rows fit, what waits on the operator is red, and otherwise the state's own words decide. A new state is added here in the change that adds it.
+Where two rows fit, what waits on the operator is red; otherwise the state's own words decide. The change that adds a state adds it here.
 
 ### Left edges of cards
 
 | Edge | Means |
 |---|---|
 | Double | waits on the operator, and nothing else |
-| Dotted | waits on anything other than the operator |
+| Dotted | waits on anything other than the operator, even if on the operator too |
 | Solid | everything else |
 
-The edge takes the colour of the card's first state word. So a role's conversation loses its double edge, a program manager behind on its passes becomes solid red, and each dashed left edge becomes solid or dotted by the table. The thin neutral lines beside a quotation, an agreed passage, a message and a branch of the tree are not card edges, and state nothing.
+The edge takes the colour of the card's first state word, and is neutral on a card with none. On the Design Documents page the first word, how much of a document is built, says nothing good or bad, so the edge follows the next word. Every card in "Waiting on you" is red and double, a role's decision that needs the operator's hand included. The style names are `edge-yours` (double) and `edge-waits` (dotted). The thin neutral lines beside a quotation, an agreed passage, a message, a grouped line and a branch of the tree state nothing.
 
 ### Type, corners and widths
 
-- The computer's own typeface is for almost everything. The one whose letters are all the same width is for identifiers, paths and commands. Georgia is only for the lines about a document, so they are not taken for its text.
+- The computer's own typeface is for almost everything. The one with letters of one width is for identifiers, paths and commands. Georgia is only for the lines about a document, so they are not taken for its text.
 - Corners: 10 pixels for panels, menus and messages (`--radius`); 8 for cards inside a panel; 6 for buttons and fields; 4 for boxed words.
 - Widths: main pages 76rem, the document page 96rem, a list 48rem, a window over the page 46rem, an epic card 75 characters, a document's text 66 characters. Below 640 pixels labels move above their values. Below 900 the document page shows one column at a time.
 
@@ -213,7 +207,7 @@ The edge takes the colour of the card's first state word. So a role's conversati
 | Notice, above what it affects | `summary-stopped`, `banner`, `stale`, `degraded` |
 | Outcome of an act, under its buttons | `decide-outcome`, `decide-refused` |
 | Floating notice: the text changed while being read | `reading-notice` |
-| State word; the present names become the last | `phase`, `held-state`, `manager-status`, `document-state`, `passage-mark`, `state-word` |
+| State word | `state-word` and its `tone-` name |
 | Card, in one column; only epics sit side by side | `cards`, `card`, `held`, `epic-card`, `document-entry` |
 | Work item row, in columns no present part has | `work-items-table`, `work-item-bars` |
 | Filter menu: boxes to tick, with counts no present part has | `work-items-menu` |
@@ -224,7 +218,7 @@ The edge takes the colour of the card's first state word. So a role's conversati
 | Document tree | `reader-tree-list`, `tree-entry`, `tree-caret` |
 | Edge you drag, or move by arrow keys | `sidebar-width` |
 | Lines about a document | `reading-about` |
-| Passage, its marks and its menu | `passage`, `passage-actions`, `passage-menu` |
+| Passage, its marks and its menu | `passage`, `passage-mark`, `passage-actions`, `passage-menu` |
 | Side panel entry: when, what, then detail | `record-area`, `view-entries`, `view-entry` |
 | Conversation: yours right and tinted, theirs left | `thread-area`, `thread-messages`, `thread-step`, `thread-spinner` |
 
@@ -270,37 +264,34 @@ Say who acts next and what happens then. Never show a stored value as it is stor
 
 ## Where its code is
 
-The styles are in `internal/dashboard/assets/dashboard.css`, which every dashboard page uses, and the words for stored values in `page-words.js` beside it. The page across factories has its own small style file in `internal/machinedash/assets`.
+In `internal/dashboard/assets`, `dashboard.css` holds the styles every dashboard page uses, and `page-words.js` the words for stored values with the colour of each. The Design Documents and document scripts hold the colours of their own states. The page across factories has its own in `internal/machinedash/assets`.
 
 ### Rules not built yet
 
-The change that builds a rule takes its line off this list, and brings the tables above up to date with what it built.
+The change that builds a rule takes its line off this list and corrects the tables above.
 
 | Rules | Built by |
 |---|---|
-| 13, 14, 15 and 16 | the shared shape for state words, the edges, sizes and labels (yoyodyne-8a8zs.8) |
 | 10, 11 and 12 | the dashboard's buttons (yoyodyne-8a8zs.7) |
 
-The short counts in the document tree, and the one line that opens to the lines about a document, are built by the document page item (yoyodyne-8a8zs.9). It lists them among the parts.
+The document page item (yoyodyne-8a8zs.9) builds the document tree's short counts and the one line that opens to the lines about a document, and lists them among the parts.
 
 ## How to test it
 
-`make test` runs the page tests under Node, and `make dashboard-browser` runs the browser tests at both window sizes. What a test can hold:
+`make test` runs the page tests under Node; `make dashboard-browser` runs the browser tests at both window sizes.
 
 | Rules | The test |
 |---|---|
-| 3, 4 and 9 | tests exist for folding and ten rows, for moments without a zone, and for nothing running off the page |
-| 8 and 15 | read the style file: no colour, type size or gap outside the named ones; work out the contrast of each pair of text and background in both schemes |
-| 13 and 14 | every value in the page's table of words has one of the five colours; a card's edge has the colour of its first state word; only an entry of the operator's has a double edge |
-| 16 | no style turns a label into capitals or spaces its letters |
+| 3, 4 and 9 | tests of folding and ten rows, moments without a zone, and nothing running off the page |
+| 8, 15 and 16 | `styles_test.go` reads the page files: only the named colours, type sizes and gaps, no label in capitals or spaced letters, and the contrast of each text and background pair in both schemes |
+| 13 and 14 | `page-words.test.js`: every value in the table of words has one of the five colours. `state-words.spec.js`, in the browser: the one shape, and each card's edge |
 | 6, 10, 11, 12 and 17 | browser tests: no movement when less motion is asked for; a button with no style is quiet and a panel has at most one solid one; heights at 390 pixels; the three looks; the line at the foot |
 
-Rules 1, 2, 5 and 7 are judged by the reviewer, helped by the saved copies of the page in its tests.
+The reviewer judges rules 1, 2, 5 and 7, helped by the page copies saved with its tests.
 
 ## Known traps
 
-- The space beside each sidebar on the document page is also the strip it is dragged by. Both are 1.5rem, so a change to one changes the other.
-- The width of an epic card is worked out from the gap between cards. A change to that gap changes the sum.
-- The shade behind a window over the page has no colour name yet. The change that adds the test for colours gives it one.
+- The space beside each sidebar on the document page is also the strip it is dragged by: both are `--gap-24` and change together.
+- The width of an epic card is worked out from the gap between cards: both name `--gap-16` and change together.
 - The backlog chart's two colours for more and fewer are chart colours too, so the test allows them.
-- The box that says Thread beside a passage is not a state. It opens something, and keeps its double box so that it is told from Agreed without colour.
+- The box that says Thread beside a passage is not a state. It opens something, and its double box tells it from Agreed without colour.
