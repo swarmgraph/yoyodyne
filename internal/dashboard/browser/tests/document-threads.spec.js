@@ -334,6 +334,64 @@ for (const size of sizes) {
       expect(held.posted).toHaveLength(4);
     });
 
+    test("what came of a message is said only in its own passage's thread, however many are being sent", async ({ page }) => {
+      await conversation(page, { [caret]: [asked("Why a caret?")], [state]: [asked("Which state?")] });
+      // Each ask waits until the test answers it, by the words asked.
+      const waits = {};
+      await page.route("**/api/acts/ask", (route) => { waits[JSON.parse(route.request().postData()).question] = route; });
+      await opened(page);
+      const line = page.locator("#thread-kept");
+      const says = page.locator("#thread-says");
+      const send = async (words) => {
+        await box(page).fill(words);
+        await page.getByRole("button", { name: "Send", exact: true }).click();
+        await expect.poll(() => Boolean(waits[words])).toBe(true);
+      };
+      const lost = "It is not known whether this was sent. This thread shows it if it was.";
+
+      for (const [words, answer, marked, told] of [
+        ["Refused one", (route) => route.fulfill({ status: 403, json: { error: "the shared token may not ask" } }), "Words not sent", "Refused, so nothing was sent: the shared token may not ask"],
+        ["Lost one", (route) => route.abort(), "Not known if sent", lost],
+      ]) {
+        await clicked(page, caret);
+        await send(words);
+        await clicked(page, state);
+        await expect(says).toContainText("1 message about this passage");
+        await answer(waits[words]);
+        await expect(markerOf(page, caret)).toContainText(marked);
+        await chosen(page, state, "then its state");
+        await expect(line).toHaveText("");
+        await expect(box(page)).toHaveValue("");
+        await expect(said(page)).toHaveText(["Which state?"]);
+        await clicked(page, caret);
+        await expect(line).toHaveText(told);
+        await expect(box(page)).toHaveValue(words);
+        // It is still said after a reload, until the words are cleared.
+        await reloaded(page);
+        await clicked(page, caret);
+        await expect(line).toHaveText(told);
+        await box(page).fill("");
+        await expect(line).toHaveText("");
+      }
+
+      // Two at once: the first one's answer leaves the second still being sent,
+      // and what the second passage's thread says is its own.
+      await send("First");
+      await clicked(page, state);
+      await send("Second");
+      await waits.First.fulfill({ status: 403, json: { error: "the shared token may not ask" } });
+      await expect(markerOf(page, caret)).toContainText("Words not sent");
+      await expect(says).toHaveText("Sending…");
+      await expect(line).toHaveText("");
+      await waits.Second.abort();
+      await expect(line).toHaveText(lost);
+      await clicked(page, caret);
+      await expect(line).toHaveText("Refused, so nothing was sent: the shared token may not ask");
+      await clicked(page, state);
+      await expect(line).toHaveText(lost);
+      await expect(box(page)).toHaveValue("Second");
+    });
+
     test("a late answer is announced and marked, and shown only with its own passage", async ({ page }) => {
       await page.clock.install();
       const held = await conversation(page, { [caret]: [asked("Why a caret?")], [state]: [asked("Which state?")] });

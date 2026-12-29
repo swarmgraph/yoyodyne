@@ -211,7 +211,8 @@ what it found:
   overview, with the conversation answered by the test: that the sidebar holds
   the thread of the passage clicked and no other, and none after a reload; where
   the marker stands, and that it can be read in both colour schemes; words not
-  sent, and a message cut off as it was sent, over a reload; a late answer; the
+  sent, and a message cut off as it was sent, over a reload; what came of a
+  message, said in its own passage's thread alone; a late answer; the
   quoted words that bring the passage into view; the count and links near the
   top; and the hidden sidebar, by click and by keyboard.
 

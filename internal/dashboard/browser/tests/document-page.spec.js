@@ -2329,6 +2329,28 @@ for (const size of sizes) {
       }
     });
 
+    test("what came of a question from one passage's impact panel is not said in another's", async ({ page }) => {
+      await openDocument(page, "sample-goals", "documents-waiting");
+      await pick(page.locator("li.passage", { hasText: "A neighbour can borrow a tool" }));
+      await choose(page, "What an edit would affect");
+      const question = page.locator("#impact-asks > .view-entry");
+      await question.getByRole("button", { name: "Talk it through first" }).click();
+      await question.getByRole("textbox").fill("How often does that happen?");
+      let held;
+      await page.route("**/api/acts/ask", (route) => { held = route; });
+      await question.getByRole("button", { name: "Send the question" }).click();
+      await expect(page.locator("#impact-kept")).toHaveText("Sending…");
+      await hideSide(page);
+      await pick(page.locator("#document-formatted .passage").first());
+      await choose(page, "What an edit would affect");
+      await expect(page.locator("#impact")).toBeVisible();
+      await expect.poll(() => Boolean(held)).toBe(true);
+      await held.fulfill({ status: 403, json: { error: "the shared token may not ask" } });
+      // The result is on the page, in the list of what waits on the owner.
+      await expect(page.locator("#waiting-outcome")).toHaveText("Refused, so nothing was done: the shared token may not ask");
+      await expect(page.locator("#impact-kept")).toHaveText("");
+    });
+
     test("a question about a passage from the impact panel whose answer is lost points at the passage's thread and is kept", async ({ page }) => {
       await openDocument(page, "sample-goals", "documents-waiting");
       await pick(page.locator("li.passage", { hasText: "A neighbour can borrow a tool" }));

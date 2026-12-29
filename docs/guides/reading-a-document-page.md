@@ -283,6 +283,12 @@ once they are sent or you clear them from the box. Where a passage with such
 words is no longer in the document, a line above the text quotes them, with a
 button that clears them.
 
+You can send a message and go on to another passage before the dashboard has
+answered for it. What came of the message is never said in the other passage's
+conversation: the marker of its own passage changes, and where it was refused, or
+it is not known whether it was sent, its words and the reason are there when you
+choose that passage again.
+
 **Suggest an edit** turns the passage into an editor where it stands; the
 passages above and below stay on the page, and **Ask about this edit** opens
 the thread beside it. Under the editor are the change in words, a box for what

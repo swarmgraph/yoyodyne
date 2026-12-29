@@ -2289,7 +2289,8 @@
   // Each message kept is its passage's identity, address and text, the words, the
   // highlight and what they replace; and sent, where it was sent and what came of
   // it is not known: the words as they were sent, when, and the messages the
-  // thread held before, by which one that arrived is told (settle). unstored is
+  // thread held before, by which one that arrived is told (settle). said is why the
+  // last sending of it was refused, for when its thread is next shown. unstored is
   // all of them where the browser refuses to store them.
   var unstored = "";
 
@@ -2322,7 +2323,7 @@
   function keepMessage(passage, changed) {
     var before = messageFor(passage) || {};
     var message = { id: passage.id, address: passage.address, text: passage.text, words: before.words || "",
-      highlight: before.highlight || "", replaces: before.replaces || "", sent: before.sent };
+      highlight: before.highlight || "", replaces: before.replaces || "", sent: before.sent, said: before.said };
     Object.keys(changed).forEach(function (name) { message[name] = changed[name]; });
     var left = message.words.trim() !== "";
     keepMessages(messagesKept().filter(function (each) { return passageKeptFor(each) !== passage; }).concat(left ? [message] : []));
@@ -2343,7 +2344,7 @@
   }
 
   function sayUnsent(passage, message) {
-    passage.unsent = !message || sending === passage ? "" : message.sent ? pageWords.said("step", "not-known-if-sent") : "Words not sent";
+    passage.unsent = !message || isSending(passage) ? "" : message.sent ? pageWords.said("step", "not-known-if-sent") : "Words not sent";
   }
 
   // takeKeptMessages marks the passages of a text just drawn that this browser
@@ -2385,7 +2386,7 @@
   // Once found, its words and the line about it go.
   function settle(passage, messages) {
     var kept = messageFor(passage);
-    if (!kept || !kept.sent || sending === passage) {
+    if (!kept || !kept.sent || isSending(passage)) {
       return;
     }
     var sent = kept.sent;
@@ -2413,13 +2414,13 @@
         highlightAsked = "";
       }
       replacing = "";
-      keepBox({ sent: undefined });
+      keepBox({ sent: undefined, said: undefined });
       drawReceives();
       return;
     }
     var kept = messageFor(passage);
     if (kept) {
-      keepMessage(passage, kept.words.trim() === sent.words ? { words: "" } : { sent: undefined, replaces: "" });
+      keepMessage(passage, kept.words.trim() === sent.words ? { words: "" } : { sent: undefined, said: undefined, replaces: "" });
     }
   }
 
@@ -2475,8 +2476,8 @@
         note.textContent = "";
       }
     });
-    if (kept && kept.sent && sending !== panelFor) {
-      text("thread-kept", notKnownIfSent("This thread"));
+    if (kept && (kept.said || kept.sent) && !isSending(panelFor)) {
+      text("thread-kept", kept.said || notKnownIfSent("This thread"));
     }
     // The panel opens at its top, with the quoted passage in view, however
     // far it was scrolled when it last closed.
@@ -3192,12 +3193,17 @@
   // sendAct posts one act, decide or ask, to the dashboard as the main page
   // does, and says what came of it at the top of the list. decision is what it
   // decides or asks about, and passage is set where it asks about that instead.
-  // An act that was not taken leaves what was written in place.
+  // An act that was not taken leaves what was written in place. The impact panel
+  // says it too, only where the act was taken from it and it is still about the
+  // same passage.
   function sendAct(act, body, decision, passage) {
+    var from = panelKind === "impact" ? panelFor : null;
     function say(words) {
       waitingOutcome = words;
       text("waiting-outcome", words);
-      text("impact-kept", words);
+      if (from && panelKind === "impact" && panelFor === from) {
+        text("impact-kept", words);
+      }
     }
     say("Sending…");
     pageWords.actOutcome(fetch(root + "api/acts/" + act, {
@@ -4250,12 +4256,17 @@
 
   var threadPoll = 0;
   var threadPollMs = 4000;
-  // sending is the passage of a message sent from the thread's box that the
-  // dashboard has not answered for yet, and null otherwise.
-  var sending = null;
-  // checking is the passage whose thread is being read before a message not known
-  // to be sent is sent again, so that pressing Send twice sends once.
-  var checking = null;
+  // sending is the passages of messages sent from the thread's box that the
+  // dashboard has not answered for yet. There can be several, since he can send
+  // about one passage and go on to another before the first is answered.
+  var sending = [];
+
+  // isSending is whether a message about a passage is being sent. A newer text
+  // taken meanwhile has passages of its own, so it is asked by which one it is.
+  function isSending(passage) {
+    return Boolean(passage) && sending.some(function (each) { return each === passage || passageKeptFor(each) === passage; });
+  }
+
   // newsAgain is a failed ask for news of an open edit that he is asking
   // again, with its passage (putBack).
   var newsAgain = null;
@@ -4437,7 +4448,7 @@
   // last, with Sending in its place until the dashboard answers for a message.
   function sayThread(words) {
     threadSaid = words === undefined ? threadSaid : words;
-    text("thread-says", sending && panelFor && sending.address === panelFor.address ? "Sending…" : threadSaid);
+    text("thread-says", isSending(panelFor) ? "Sending…" : threadSaid);
   }
 
   // messageTaken says that the dashboard has a message, until the thread is
@@ -4509,7 +4520,7 @@
     if (!passage) {
       return;
     }
-    if (sending && sending.address === passage.address) {
+    if (isSending(passage)) {
       showAnswering("Sending your message to the Lead Product Manager…");
     } else if (area.getAttribute("data-for") !== passage.address) {
       showAnswering("");
@@ -4552,7 +4563,7 @@
         said += " Her answer to your last message is still to come; each part appears here as it arrives, and this thread is read again every 4 seconds while it is open.";
         threadPoll = window.setTimeout(drawThread, threadPollMs);
       }
-      if (!sending || sending.address !== passage.address) {
+      if (!isSending(passage)) {
         showAnswering(answering ? "The Lead Product Manager is answering. Each part of her answer appears above as it arrives." :
           hers ? "Your message is on its way to the Lead Product Manager's conversation." : "");
       }
@@ -4639,7 +4650,7 @@
     event.preventDefault();
     var words = threadBox.value.trim();
     var passage = panelFor;
-    if (words === "" || !passage || sending === passage || checking === passage) {
+    if (words === "" || !passage || isSending(passage) || passage.checking) {
       return;
     }
     var kept = messageFor(passage);
@@ -4650,8 +4661,9 @@
     // The last one may have arrived after all. The thread is read first, which
     // shows it if it did, so sending again never puts it there twice.
     text("thread-kept", "Reading this thread first, to see whether your last message arrived…");
-    checking = passage;
-    readThread(passage).finally(function () { checking = null; }).then(function (thread) {
+    // Until it is read, pressing Send again does nothing, so it is sent once.
+    passage.checking = true;
+    readThread(passage).finally(function () { passage.checking = false; }).then(function (thread) {
       if ((thread.unread || []).length > 0) {
         throw new Error("not all of her conversation could be read");
       }
@@ -4689,20 +4701,29 @@
     text("thread-kept", "");
     // The indicator starts the moment he sends, not once her conversation
     // has the message.
-    sending = passage;
-    keepBox({ sent: sent });
+    var sender = passage;
+    sending.push(sender);
+    keepBox({ sent: sent, said: undefined });
     sayThread();
     showAnswering("Sending your message to the Lead Product Manager…");
     postAsk(body).then(function (outcome) {
-      sending = null;
+      sending.splice(sending.indexOf(sender), 1);
       // A newer text taken meanwhile has passages of its own.
       passage = passages.indexOf(passage) >= 0 ? passage : passageKeptFor(passage) || passage;
       var here = panelFor === passage && panelKind === "thread";
-      text("thread-kept", outcome.said || notKnownIfSent(here ? "This thread" : "The passage's thread"));
+      var said = outcome.said || notKnownIfSent("This thread");
+      if (outcome.refused && earlier) {
+        said += " It is still not known whether an earlier sending of it arrived. This thread shows it if it did.";
+      }
+      // What came of it is said in its own thread alone. Where another is shown,
+      // it is said when this one is next opened (openPanel).
+      if (here) {
+        text("thread-kept", said);
+      }
       if (outcome.sent) {
         messageSent(passage, sent);
       } else if (messageFor(passage)) {
-        keepMessage(passage, { sent: outcome.refused ? earlier || undefined : sent });
+        keepMessage(passage, outcome.refused ? { sent: earlier || undefined, said: said } : { sent: sent });
       }
       if (!here) {
         readMarks(passage);
