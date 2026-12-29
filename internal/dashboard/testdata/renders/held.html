@@ -311,15 +311,6 @@
             <p id="live-note" class="footnote">no conversation has a turn in flight.</p>
           </div>
         </section>
-        <section id="paused" class="panel paused" data-state="empty" aria-labelledby="paused-heading">
-          <div class="panel-head">
-            <h2 id="paused-heading">Waiting</h2>
-            <p class="panel-note">each run in flight that nothing is working on now, with what it waits on and since when</p>
-          </div>
-          <div class="section-empty">
-            <p id="paused-empty" class="empty">No run in flight is waiting on anything.</p>
-          </div>
-        </section>
         <section id="pipeline" class="panel pipeline" data-state="ready" aria-labelledby="pipeline-heading">
           <div class="panel-head">
             <h2 id="pipeline-heading">Where the work stands</h2>
@@ -639,19 +630,9 @@
             </div>
           </div>
         </section>
-        <section id="managers" class="panel managers" data-state="empty" aria-labelledby="managers-heading">
-          <div class="panel-head">
-            <h2 id="managers-heading">Program managers</h2>
-            <p class="panel-note">
-              each management role that is unavailable, since when and why, and each program manager instance with its lane and its status, as
-              <code>yoyo status</code>
-              lists them under the four lines; each instance opens its current lane report
-            </p>
-          </div>
-          <div class="section-empty">
-            <p id="managers-empty" class="empty">No instance of the program manager role is configured, and none has a restart request open.</p>
-          </div>
-        </section>
+        <div role="status">
+          <p id="empty-sections" class="empty-sections" tabindex="-1">Nothing to show in: Waiting, Program managers.</p>
+        </div>
       </div>
     </main>
     <script src="about:blank" data-note="the script ran once to produce this render; it is not loaded again here"></script>
