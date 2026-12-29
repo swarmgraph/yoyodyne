@@ -2,6 +2,7 @@ package orchestrator
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -22,6 +23,8 @@ import (
 //     after it in the stage then run as they would have;
 //   - a rerun test failing again has those tests run once on the base commit,
 //     which decides whose the failure is (untouchedbase.go);
+//   - a rerun or a base run the machine had no room to start programs for is
+//     waited out and run again like any other check (machineshort.go);
 //   - a rerun stopped by its time limit, and one that could not be started,
 //     leave the first failure standing, handled as an ordinary failed check;
 //   - either way the record keeps the first failure with its output beside how
@@ -71,7 +74,7 @@ func (a *activeRun) rerunUntouched(ctx context.Context, request checks.Request, 
 		return results, last, nil
 	}
 	first := results[position]
-	if first.Passed || first.CouldNotRun != "" || first.Process.Status != execution.ProcessFailed || first.FailingTests == nil {
+	if first.Passed || first.CouldNotRun != "" || first.Process.Status != execution.ProcessFailed || first.FailingTests == nil || first.FilledMachine != "" {
 		return results, last, nil
 	}
 	judgment := judgeFailingTests(checkFailure{result: first, changed: changed, changedListed: true})
@@ -103,10 +106,12 @@ func (a *activeRun) rerunUntouched(ctx context.Context, request checks.Request, 
 	rerun.ProviderCLIs = shiftedProviderCLIs(request.ProviderCLIs, position, position+1)
 	rerun.Env = append(slices.Clone(request.Env), checks.FailingTestsEnv(plan.Names))
 	rerun.LastSequence = last
-	again, reached, err := p.Checks.Run(ctx, rerun, a.sink)
+	again, reached, err := p.runChecks(ctx, rerun, a.sink, a.machineLedger(ctx))
 	if reached > last {
 		last = reached
 	}
+	var short machineCouldNotStart
+	machineShort := errors.As(err, &short)
 	outcome, detail := untouchedRerunEnding(again, err)
 	ended := p.clock().Now().UTC()
 	record.Outcome, record.Detail, record.EndedAt = outcome, detail, &ended
@@ -116,7 +121,18 @@ func (a *activeRun) rerunUntouched(ctx context.Context, request checks.Request, 
 	// A pass the record cannot keep is not counted: the run would go on to
 	// review on a check its own record says never finished. The rerun stays
 	// spent either way, because its start is already written.
-	if err := a.recordUntouchedRerun(ctx, record); err != nil {
+	recordErr := a.recordUntouchedRerun(ctx, record)
+	// A rerun the machine kept failing says nothing about the first failure, so
+	// the run stops on the machine rather than on it.
+	if machineShort {
+		return results, last, short
+	}
+	// Nor does one the run was stopped before it could start: the stage ends
+	// stopped, and the session that comes back runs the check again.
+	if err == nil && len(again) > 0 && again[0].NotLaunched {
+		return append(slices.Clone(results[:position]), again[0]), last, nil
+	}
+	if recordErr != nil {
 		return results, last, nil
 	}
 	// A test that failed again is run once on the base commit, which says
@@ -135,7 +151,7 @@ func (a *activeRun) rerunUntouched(ctx context.Context, request checks.Request, 
 	rest.Commands = request.Commands[position+1:]
 	rest.ProviderCLIs = shiftedProviderCLIs(request.ProviderCLIs, position+1, len(request.Commands))
 	rest.LastSequence = last
-	more, reached, err := p.Checks.Run(ctx, rest, a.sink)
+	more, reached, err := p.runChecks(ctx, rest, a.sink, a.machineLedger(ctx))
 	if reached > last {
 		last = reached
 	}

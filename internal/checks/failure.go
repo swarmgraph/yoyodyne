@@ -117,6 +117,8 @@ type failureCapture struct {
 	// failure (FailingTests.Describe), written under the names, and empty for a
 	// check no reading applies to.
 	failingTests string
+	// filledMachine is Result.FilledMachine, written under the names too.
+	filledMachine string
 }
 
 func (c *failureCapture) add(text string) {
@@ -213,6 +215,9 @@ func (c failureCapture) render() string {
 	}
 	if c.failingTests != "" {
 		header += c.failingTests + "\n"
+	}
+	if c.filledMachine != "" {
+		header += c.filledMachine + "\n"
 	}
 	window := c.renderWindow()
 	trailing := len(c.tail) - len(strings.TrimRight(c.tail, "\n"))

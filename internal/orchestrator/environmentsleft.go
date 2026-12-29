@@ -202,7 +202,7 @@ func (a *activeRun) checksAtHead(ctx context.Context, head string) (string, erro
 	if len(commands) == 0 {
 		return "", nil
 	}
-	results, last, err := p.Checks.Run(ctx, checks.Request{
+	results, last, err := p.runChecks(ctx, checks.Request{
 		RunID:        a.state.RunID,
 		Directory:    a.worktree.Path,
 		Env:          a.checkEnvironment(),
@@ -214,8 +214,12 @@ func (a *activeRun) checksAtHead(ctx context.Context, head string) (string, erro
 			Commit:     head,
 			Priority:   heavyCheckPriority(a.state),
 		},
-	}, a.sink)
+	}, a.sink, a.machineLedger(ctx))
 	a.state.LastSequence = last
+	var short machineCouldNotStart
+	if errors.As(err, &short) {
+		return "", a.blockOnMachineShort(short)
+	}
 	if err != nil {
 		if ctx.Err() != nil {
 			return "", context.Cause(ctx)

@@ -140,6 +140,10 @@ Rules 10 to 16 cover only the checks listed under `main_checks`, which run on th
 
 The rules for a developer run's checks with `execution.ci_checks` turned on were rules 17 to 23 here until December 21, 2026. They are now in [checks on the forge](checks-on-the-forge.md), with their wording unchanged.
 
+## A check the machine failed
+
+A check whose output says a program could not be started for want of processes or memory is the machine's failure, not the change's, where the machine itself was short of either when the line arrived or when the check ended (`internal/checks/machineshort.go`; the reading is `internal/execution/machineroom.go`). Only a caller that asks is told so (`TellMachineFailures` on the request), and it decides what follows: a developer run and the merge queue ask, and wait and run the check again. The list stops at such a check. For every other caller nothing changes. A check that held more than half of the user's processes on a machine short of them is an ordinary failure that says how many it held. [The guide on checks](../guides/checks-and-review-limits.md#a-check-the-machine-failed) gives the figures.
+
 ## What it connects to
 
 - Developer runs and landings, which hand it their lists of checks and keep each result as it ends, so checks that already passed survive a list stopped part way.

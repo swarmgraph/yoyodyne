@@ -38,11 +38,28 @@ type PassageImpact struct {
 	Affects []ImpactLine `json:"affects"`
 	LeftOut string       `json:"left_out,omitempty"`
 	Notes   []string     `json:"notes"`
+	// Bearing is the notes that bear on a question a waiting change asks: those
+	// of what could not be read or is not known, which could change the answer.
+	Bearing []BearingNote `json:"bearing,omitempty"`
 	// Waiting is the account of each change to the passage still waiting.
 	Waiting []WaitingAccount `json:"waiting"`
 	// WaitingUnread says some of the changes still waiting could not be read,
 	// so Waiting may lack some.
 	WaitingUnread bool `json:"waiting_unread,omitempty"`
+}
+
+// BearingNote names, in a few words to stand beside a question, the note at
+// index Note of a passage's impact.
+type BearingNote struct {
+	Note int    `json:"note"`
+	Says string `json:"says"`
+}
+
+// noteBearing adds a note of what could not be read or is not known, and the
+// few words that name it beside a question.
+func (impact *PassageImpact) noteBearing(says, note string) {
+	impact.Bearing = append(impact.Bearing, BearingNote{Note: len(impact.Notes), Says: says})
+	impact.Notes = append(impact.Notes, note)
 }
 
 // OverlappedWork is one admitted work item a waiting change to a document
@@ -177,23 +194,23 @@ func ReadPassageImpact(ctx context.Context, reading DesignDocuments, id, address
 
 	switch {
 	case err != nil:
-		impact.Notes = append(impact.Notes, "The admitted work that a waiting change to this document overlaps could not be read: "+err.Error()+".")
+		impact.noteBearing("Not read: admitted work it overlaps", "The admitted work that a waiting change to this document overlaps could not be read: "+err.Error()+".")
 	case waiting.Waiting == 0:
 		impact.Notes = append(impact.Notes, "No change to this document is waiting to be published, so there is none to compare with admitted work yet.")
 	case work == 0:
 		impact.Notes = append(impact.Notes, "The change to this document waiting to be published overlaps no admitted work.")
 	}
 	if waiting.ChangesProblem != "" {
-		impact.Notes = append(impact.Notes, "The proposed changes to this document could not be read, so an account one gives may be missing: "+waiting.ChangesProblem+".")
+		impact.noteBearing("Not read: other proposed changes", "The proposed changes to this document could not be read, so an account one gives may be missing: "+waiting.ChangesProblem+".")
 	}
 	if naming := len(graph.wholeNamedBy[documentKey(id)]); naming > 0 {
 		impact.Notes = append(impact.Notes, counted(naming, "other document names", "other documents name")+
 			" this document as a whole rather than this passage, and so "+plural(naming, "is", "are")+" not listed. What it connects to, for the whole document, shows "+plural(naming, "it", "them")+".")
 	}
 	if graph.unread > 0 {
-		impact.Notes = append(impact.Notes, "The text of "+counted(graph.unread, "document", "documents")+" could not be read, so agreed passages there may be missing.")
+		impact.noteBearing("Not read: the text of "+counted(graph.unread, "document", "documents"), "The text of "+counted(graph.unread, "document", "documents")+" could not be read, so agreed passages there may be missing.")
 	}
-	impact.Notes = append(impact.Notes, "It is not known whether the running product already does what the new wording says, because no check is recorded against this passage.")
+	impact.noteBearing("Not known: if it is already built", "It is not known whether the running product already does what the new wording says, because no check is recorded against this passage.")
 	return impact, nil
 }
 

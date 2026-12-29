@@ -802,6 +802,10 @@ A check that could not run:
 - makes no landing red: a landing check that could not run is named in the
   landing's line and the rest decide whether it is green.
 
+A check whose output says a program could not be started for want of processes
+or memory follows its own rule: see
+[a check the machine failed](../checks-and-review-limits.md#a-check-the-machine-failed).
+
 A check that could not run lets a change go on only beside a check that ran
 and passed. When every configured check could not run, nothing verified the
 change, so it is not reviewed or integrated. Instead the run stops with the

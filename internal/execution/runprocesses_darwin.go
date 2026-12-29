@@ -31,6 +31,7 @@ func (systemProcessTable) list() ([]processEntry, error) {
 		entry := processEntry{
 			PID:    pid,
 			Parent: int(proc.Eproc.Ppid),
+			Group:  int(proc.Eproc.Pgid),
 			Start:  fmt.Sprintf("%d.%06d", proc.Proc.P_starttime.Sec, proc.Proc.P_starttime.Usec),
 			Gone:   proc.Proc.P_stat == darwinZombie,
 		}

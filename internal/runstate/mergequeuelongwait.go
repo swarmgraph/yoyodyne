@@ -9,6 +9,10 @@ package runstate
 // admission the harness files one report for the Lead Product Manager, and
 // this record is what keeps it to one: it is kept beside the queue's own, so a
 // process started after a restart reads it and does not file the report again.
+//
+// The same record keeps the queue's own long wait, for a machine that cannot
+// start programs. It is the queue's rather than one candidate's, so it stands
+// whichever entry is first and however often its candidate is built again.
 
 import (
 	"context"
@@ -19,9 +23,15 @@ import (
 
 const mergeQueueLongWaitsName = "long-waits.json"
 
-// MergeQueueLongWaits is when each waiting entry's long wait was reported.
+// MergeQueueLongWaits is when each waiting entry's long wait was reported, and
+// the wait for the machine that holds the queue. Only the queue's worker
+// writes it, under its lease.
 type MergeQueueLongWaits struct {
 	Reported map[string]time.Time `json:"reported"`
+	// Machine is the check whose whole time for waiting on the machine was
+	// spent. While it is set the queue starts no candidate; it is cleared once
+	// the machine has room. Nil is a queue not held.
+	Machine *MachineWait `json:"machine,omitempty"`
 }
 
 func (w MergeQueueLongWaits) validate() error {
@@ -33,6 +43,9 @@ func (w MergeQueueLongWaits) validate() error {
 		if at.IsZero() {
 			problems = append(problems, fmt.Errorf("entry %s records no time its wait was reported", entryID))
 		}
+	}
+	if w.Machine != nil {
+		problems = append(problems, validateMachineWaits([]MachineWait{*w.Machine})...)
 	}
 	return errors.Join(problems...)
 }

@@ -77,6 +77,10 @@ func TestAChangeAffectsTheAgreedPassagesThatDependOnThePassage(t *testing.T) {
 	}; !slices.Equal(first.Notes, want) {
 		t.Errorf("notes:\n%s", strings.Join(first.Notes, "\n"))
 	}
+	// Only what could not be read or is not known bears on a question.
+	if want := []BearingNote{{2, "Not read: the text of 1 document"}, {3, "Not known: if it is already built"}}; !slices.Equal(first.Bearing, want) {
+		t.Errorf("bearing: %+v", first.Bearing)
+	}
 
 	under := impactOf(t, reading, "brief", "goals/2", WaitingOverlaps{}, nil)
 	if found := affected(under); len(found) != 2 || found[0] != links || !strings.HasSuffix(found[1], "“Nobody pays twice.” | It sits under this passage, which leads to its document in the tree.") {
@@ -285,6 +289,13 @@ func TestWaitingChangesThatCouldNotBeReadAreSaid(t *testing.T) {
 	}{{WaitingOverlaps{}, nil, false}, {WaitingOverlaps{}, failure, true}, {WaitingOverlaps{Waiting: 1}, failure, false}, {WaitingOverlaps{Waiting: 1, ChangesProblem: "a torn record"}, nil, true}} {
 		if impact := impactOf(t, linksFixture(), "brief", "goals/1", each.waiting, each.failure); impact.WaitingUnread != each.want {
 			t.Errorf("%+v, %v: WaitingUnread = %t", each.waiting, each.failure, impact.WaitingUnread)
+		}
+	}
+	// Each names itself beside a question, by the note that says it whole.
+	both := impactOf(t, linksFixture(), "brief", "goals/1", WaitingOverlaps{Waiting: 1, ChangesProblem: "a torn record"}, failure)
+	for at, says := range []string{"Not read: admitted work it overlaps", "Not read: other proposed changes"} {
+		if bears := both.Bearing[at]; bears.Says != says || bears.Note != at || !strings.Contains(both.Notes[at], "could not be read") {
+			t.Errorf("%+v names %q", bears, both.Notes[bears.Note])
 		}
 	}
 }

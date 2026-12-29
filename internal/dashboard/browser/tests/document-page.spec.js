@@ -181,6 +181,72 @@ function overlap(a, b) {
   return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 }
 
+// buttonMeetings scrolls a sidebar from top to bottom, and the window at each
+// end of it, and says every place where words a person can see lie under the
+// sidebar's button, or where the button is out of the window or covered. Words
+// are measured where they are drawn, less what a box that scrolls cuts off.
+// scrolled is how far the sidebar scrolls by itself.
+async function buttonMeetings(page, buttonID, scrollerID) {
+  return page.evaluate(([buttonID, scrollerID]) => {
+    const button = document.getElementById(buttonID);
+    const scroller = document.getElementById(scrollerID);
+    const found = new Set();
+    let words = 0;
+    const cut = (rect, element) => {
+      const left = { top: rect.top, bottom: rect.bottom, left: rect.left, right: rect.right };
+      for (let at = element; at && at !== document.body; at = at.parentElement) {
+        if (getComputedStyle(at).overflowY !== "visible") {
+          const by = at.getBoundingClientRect();
+          left.top = Math.max(left.top, by.top);
+          left.bottom = Math.min(left.bottom, by.bottom);
+          left.left = Math.max(left.left, by.left);
+          left.right = Math.min(left.right, by.right);
+        }
+      }
+      return left;
+    };
+    const look = () => {
+      const at = button.getBoundingClientRect();
+      const where = " with the sidebar at " + Math.round(scroller.scrollTop) + " and the window at " + Math.round(window.scrollY);
+      const walker = document.createTreeWalker(document.getElementById(scrollerID === "side" ? "reader" : "page"), NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const holder = node.parentElement;
+        if (!node.textContent.trim() || button.contains(holder) || holder.closest(".side-heard, .side-switch") || !holder.checkVisibility()) {
+          continue;
+        }
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        for (const drawn of range.getClientRects()) {
+          words += 1;
+          const shown = cut(drawn, holder);
+          if (shown.left < at.right && at.left < shown.right && shown.top < at.bottom && at.top < shown.bottom) {
+            found.add("“" + node.textContent.trim().slice(0, 40) + "”" + where);
+          }
+        }
+      }
+      if (scrollerID === "side") {
+        if (at.top < 0 || at.bottom > window.innerHeight || at.right > window.innerWidth) {
+          found.add("the button is out of the window" + where);
+        } else if (!button.contains(document.elementFromPoint((at.left + at.right) / 2, (at.top + at.bottom) / 2))) {
+          found.add("the button is covered" + where);
+        }
+      }
+    };
+    const back = window.scrollY;
+    for (const to of [0, back, document.documentElement.scrollHeight]) {
+      window.scrollTo(0, to);
+      for (let top = 0; ; top += 60) {
+        scroller.scrollTop = top;
+        look();
+        if (scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 1) {
+          break;
+        }
+      }
+    }
+    return { found: Array.from(found), words, scrolled: scroller.scrollHeight - scroller.clientHeight };
+  }, [buttonID, scrollerID]);
+}
+
 // graphMeetings is every pair of the graph's drawing in which a label's box, or
 // the box of its words, meets a node's or another label's.
 async function graphMeetings(page) {
@@ -2593,24 +2659,27 @@ for (const size of sizes) {
       await pick(page.locator("li.passage", { hasText: "A neighbour can borrow a tool" }));
       await choose(page, "What an edit would affect");
       const impact = page.locator("#impact");
-      await expect(page.locator("#impact-waiting-says")).toHaveText("2 changes to this passage still waiting.");
+      await expect(page.locator("#impact-waiting-says")).toHaveText("2 changes to this passage still waiting. Needing your answer, at the top of this panel: 1.");
+      const asks = page.locator("#impact-asks > .view-entry");
       const waiting = page.locator("#impact-waiting > ol > .view-entry");
-      await expect(waiting.nth(0).locator(".view-title")).toHaveText("Needs your answer: May a loan be shorter than a week when somebody else is waiting?");
-      await expect(waiting.nth(0)).toContainText("Why it is yours: it weakens or removes an agreed passage that another agreed passage, or admitted work, depends on.");
-      await expect(waiting.nth(0)).toContainText("What answering unblocks: The Lead Product Manager can revise the fair queue beside this passage.");
-      await expect(waiting.nth(0).getByRole("link", { name: "Sample goals (goals), under “Goals”: “[fair-queue] When two neighbours ask for the same…”" })).toBeVisible();
-      const work = waiting.nth(0).getByRole("button", { name: "Work item details are viewable from the dashboard (yoyodyne-ifd.432.1)", exact: true });
+      await expect(asks).toHaveCount(1);
+      await expect(waiting).toHaveCount(1);
+      await expect(asks.nth(0).locator(".view-title")).toHaveText("Needs your answer: May a loan be shorter than a week when somebody else is waiting?");
+      await expect(asks.nth(0)).toContainText("Why it is yours: it weakens or removes an agreed passage that another agreed passage, or admitted work, depends on.");
+      await expect(asks.nth(0)).toContainText("What answering unblocks: The Lead Product Manager can revise the fair queue beside this passage.");
+      await expect(asks.nth(0).getByRole("link", { name: "Sample goals (goals), under “Goals”: “[fair-queue] When two neighbours ask for the same…”" })).toBeVisible();
+      const work = asks.nth(0).getByRole("button", { name: "Work item details are viewable from the dashboard (yoyodyne-ifd.432.1)", exact: true });
       await expect(work).toBeVisible();
       await expect(work.locator(".item-id")).toHaveText("(yoyodyne-ifd.432.1)");
       expect(await work.evaluate((button) => parseFloat(getComputedStyle(button.querySelector(".item-id")).fontSize) < parseFloat(getComputedStyle(button).fontSize)), "the number is smaller").toBe(true);
       await expect(impact).not.toContainText("Its work item");
-      await expect(impact.getByRole("button", { name: /Changes to it still waiting, and what each asks you: 2$/ })).toHaveAttribute("aria-expanded", "true");
+      await expect(impact.getByRole("button", { name: /Other changes to it still waiting: 1$/ })).toHaveAttribute("aria-expanded", "true");
       await expect(impact.getByRole("button", { name: /What earlier changes to it said: 3$/ })).toBeVisible();
       await expect(impact.getByRole("button", { name: /^Show all/ })).toHaveCount(0);
-      await expect(waiting.nth(0)).toContainText("What would follow: The reminder goes out a day sooner.");
-      await expect(waiting.nth(1)).toContainText("A change proposed by the architect");
-      await expect(waiting.nth(1)).toContainText("Asks you nothing");
-      await expect(waiting.nth(1).getByRole("button").filter({ visible: true })).toHaveCount(0);
+      await expect(asks.nth(0)).toContainText("What would follow: The reminder goes out a day sooner.");
+      await expect(waiting.nth(0)).toContainText("A change proposed by the architect");
+      await expect(waiting.nth(0)).toContainText("Asks you nothing");
+      await expect(waiting.nth(0).getByRole("button").filter({ visible: true })).toHaveCount(0);
       await expect(page.locator("#impact-decides")).toContainText("A rewording that changes no meaning is the Lead Product Manager's to make");
 
       const earlier = page.locator("#impact-earlier > ol > .view-entry");
@@ -2625,20 +2694,180 @@ for (const size of sizes) {
       expect(await impact.innerText()).not.toMatch(/dependent-weakened|before-impact|p\d+\.\d+|[a-z0-9-]+\/\d+\b/);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), "nothing runs off the side").toBeLessThanOrEqual(0);
 
-      await waiting.nth(0).getByRole("button", { name: "Talk it through first" }).click();
-      await waiting.nth(0).getByRole("textbox").fill("How often does that happen?");
-      await waiting.nth(0).getByRole("button", { name: "Send the question" }).click();
+      await asks.nth(0).getByRole("button", { name: "Talk it through first" }).click();
+      await asks.nth(0).getByRole("textbox").fill("How often does that happen?");
+      await asks.nth(0).getByRole("button", { name: "Send the question" }).click();
       await expect(page.locator("#impact-kept")).toHaveText("Asked as mason: asked the Lead Product Manager");
-      await waiting.nth(0).getByRole("button", { name: "Decline" }).click();
-      await waiting.nth(0).getByRole("textbox").fill("A week is a week.");
-      await waiting.nth(0).getByRole("button", { name: "Decline it" }).click();
+      await asks.nth(0).getByRole("button", { name: "Decline" }).click();
+      await asks.nth(0).getByRole("textbox").fill("A week is a week.");
+      await asks.nth(0).getByRole("button", { name: "Decline it" }).click();
       await expect(page.locator("#impact-kept")).toHaveText("Done as mason: declined document-12.1");
-      await expect(waiting.nth(0)).toContainText("It is not on the list of what waits on you now");
-      await expect(waiting.nth(0).getByRole("button", { name: "Approve" })).toHaveCount(0);
+      await expect(asks.nth(0)).toContainText("It is not on the list of what waits on you now");
+      await expect(asks.nth(0).getByRole("button", { name: "Approve" })).toHaveCount(0);
       expect(acts.map(([act]) => act)).toEqual(["ask", "decide"]);
       expect(acts[0][1]).toMatchObject({ question: "How often does that happen?", passage: { document: "sample-goals", revision: "3", address: "goals/1", identity: "p1.1" } });
       expect(acts[1][1]).toMatchObject({ kind: "document", id: "document-12.1", verdict: "decline", reason: "A week is a week.", digest: "sha256:0f1e2d3c" });
     });
+
+    test("a question that needs the owner's answer is the first thing under the passage, with its buttons in view, and the notes are under it", async ({ page }) => {
+      await openDocument(page, "sample-goals", "documents-waiting");
+      const goal = page.locator("li.passage", { hasText: "A neighbour can borrow a tool" });
+      await pick(goal);
+      await choose(page, "What an edit would affect");
+      const question = page.locator("#impact-asks > .view-entry");
+      await expect(question.getByRole("button", { name: "Talk it through first" })).toBeVisible();
+      await expect(question.locator("p").nth(0)).toHaveText("Needs your answer: May a loan be shorter than a week when somebody else is waiting?");
+      await expect(question.locator("p").nth(1)).toContainText("Why it is yours: ");
+      await expect(question.locator("p").nth(2)).toContainText("What answering unblocks: ");
+
+      // Nothing drawn stands between the passage and the question.
+      const above = await page.evaluate(() => {
+        const quote = document.getElementById("side-quote").getBoundingClientRect().bottom;
+        const title = document.querySelector("#impact-asks .view-title").getBoundingClientRect().top;
+        const between = [];
+        const walker = document.createTreeWalker(document.getElementById("side"), NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          for (const at of node.textContent.trim() && node.parentElement.checkVisibility() ? range.getClientRects() : []) {
+            if (at.top >= quote - 1 && at.bottom <= title + 1) {
+              between.push(node.textContent);
+            }
+          }
+        }
+        return { between, gap: title - quote };
+      });
+      expect(above.between).toEqual([]);
+      expect(above.gap, "the question stands straight under the passage").toBeLessThan(48);
+      expect(above.gap).toBeGreaterThanOrEqual(0);
+      expect(await page.locator("#side").evaluate((side) => side.scrollTop), "nothing was scrolled").toBe(0);
+      await expect(question.locator(".view-title")).toBeInViewport({ ratio: 1 });
+      for (const name of ["Approve", "Decline", "Talk it through first"]) {
+        await expect(question.getByRole("button", { name, exact: true }), name).toBeInViewport({ ratio: 1 });
+      }
+
+      // Every note the reading holds is still in the panel, under the question,
+      // and each that bears on it is named beside it with a way to it.
+      const notes = ["The admitted work could not be read.", "One other document names the whole document.", "The text of 2 documents could not be read."];
+      const bearing = [{ note: 0, says: "Not read: the admitted work" }, { note: 2, says: "Not read: the text of 2 documents" }];
+      const says = [];
+      await page.route("**/api/documents/sample-goals/impact?*", async (route) => {
+        const response = await route.fetch();
+        const impact = await response.json();
+        says.push(impact.notes, (impact.bearing || []).map((each) => impact.notes[each.note]));
+        await route.fulfill({ response, json: { ...impact, notes: impact.notes.concat(notes), bearing: impact.bearing.concat(bearing.map((each) => ({ ...each, note: each.note + impact.notes.length }))) } });
+      });
+      await hideSide(page);
+      await choose(page, "What an edit would affect");
+      await expect(question.locator(".note-way")).toHaveText(["Not read: the text of 3 documents", "Not known: if it is already built", ...bearing.map((each) => each.says)]);
+      expect(says[1], "the reading's own notes that bear on the question").toEqual(["The text of 3 documents could not be read, so agreed passages there may be missing.", checksNotKnown]);
+      const under = (await box(question)).bottom;
+      for (const note of says[0].concat(notes)) {
+        const line = page.locator("#impact-affects p", { hasText: note });
+        await expect(line).toBeVisible();
+        expect((await box(line)).top, note).toBeGreaterThanOrEqual(under);
+      }
+      for (const line of await question.locator(".note-way").all()) {
+        expect(await line.evaluate((button) => {
+          const words = document.createRange();
+          words.selectNodeContents(button);
+          return words.getClientRects().length;
+        }), "each is one line").toBe(1);
+      }
+      const way = question.getByRole("button", { name: bearing[1].says });
+      expect((await box(way)).bottom, "named before the buttons").toBeLessThanOrEqual((await box(question.getByRole("button", { name: "Approve" }))).top);
+      await way.press("Enter");
+      const named = page.locator("#impact-affects p", { hasText: notes[2] });
+      await expect(named).toBeFocused();
+      await expect(named).toBeInViewport({ ratio: 1 });
+    });
+
+    test("a waiting change with a question stands above one with none, whichever was written first, and with no question the panel keeps its order", async ({ page }) => {
+      const asks = { write_id: "document-9.1", by: "Lead Product Manager", answers: [], question: { asks: "May it?", because: "it would change what a goal admits or refuses", unblocks: "the rules" } };
+      const plain = { by: "architect", answers: [] };
+      let waiting = [plain, asks];
+      await openDocument(page, "sample-goals");
+      await page.route("**/api/documents/sample-goals/impact?*", (route) => route.fulfill({ json: { commit: "abc", says: "None.", affects: [], notes: ["A note."], waiting } }));
+      await pick(page.locator("li.passage", { hasText: "A neighbour can borrow a tool" }));
+      await choose(page, "What an edit would affect");
+      const entries = page.locator("#impact-asks > .view-entry, #impact-waiting > ol > .view-entry");
+      await expect(entries).toHaveCount(2);
+      await expect(entries.nth(0)).toContainText("Needs your answer: May it?");
+      await expect(entries.nth(1)).toContainText("Asks you nothing");
+      const [first, second] = [await box(entries.nth(0)), await box(entries.nth(1))];
+      expect(first.bottom).toBeLessThanOrEqual(second.top);
+
+      waiting = [plain];
+      await hideSide(page);
+      await choose(page, "What an edit would affect");
+      await expect(entries).toHaveCount(1);
+      await expect(page.locator("#impact-asks > *")).toHaveCount(0);
+      await expect(page.locator("#impact h3")).toHaveText(["What a change to it would affect", /^Changes to it still waiting, and what each asks you: 1$/, "Who decides a change to it", /^What earlier changes to it said/]);
+      await expect(page.locator("#impact-waiting-says")).toHaveText("1 change to this passage still waiting.");
+    });
+
+    for (const scheme of ["light", "dark"]) {
+      test(`neither sidebar's button ever lies over words, in any panel or a long thread, scrolled from top to bottom at its narrowest and its widest, in ${scheme} colours`, async ({ page }) => {
+        const wide = size.width >= 900;
+        await page.emulateMedia({ colorScheme: scheme });
+        // A low window, so that every panel has something to scroll.
+        await page.setViewportSize({ width: size.width, height: 420 });
+        await routeThread(page, { waiting: false, messages: Array.from({ length: 24 }, (_, at) => (at % 2
+          ? { from: "lead-product-manager", kind: "reply", at: "2026-12-27T18:01:00Z", text: "Answer " + at + ": " + "a long answer that fills its line. ".repeat(4) }
+          : { from: "you", kind: "question", revision: "3", at: "2026-12-27T18:00:00Z", text: "Question " + at + "?" })) });
+        await openDocument(page, "sample-goals", "documents-waiting");
+        const button = page.locator("#side-switch");
+        const check = async (name) => {
+          for (const key of wide ? ["Home", "End"] : [""]) {
+            if (key) {
+              await page.locator("#side-width").press(key);
+            }
+            const met = await buttonMeetings(page, "side-switch", "side");
+            expect(met.found, name + " " + key).toEqual([]);
+            expect(met.words, name + ": words were looked at").toBeGreaterThan(0);
+            if (name !== "nothing") {
+              expect(met.scrolled, name + " " + key + ": it scrolls").toBeGreaterThan(0);
+            }
+          }
+          // Still scrolled to its foot, the button takes a press.
+          await button.click();
+          await expect(page.locator("#side")).toBeHidden();
+        };
+        await button.click();
+        await expect(page.locator("#nothing")).toBeVisible();
+        await check("nothing");
+        for (const [open, area] of [["#open-changes", "changes"], ["#open-conflicts", "conflicts"], ["#open-waiting", "waiting"]]) {
+          await page.locator(open).click();
+          await expect(page.locator("#" + area)).toBeVisible();
+          if (area !== "conflicts") {
+            await expect(page.locator("#" + area)).toHaveAttribute("data-state", "ready");
+          }
+          await check(area);
+        }
+        await pick(page.locator("li.passage", { hasText: "A neighbour can borrow a tool" }));
+        for (const [action, ready] of [["Ask about this", "#thread-messages li"], ["What it connects to", "#graph-list li"], ["What an edit would affect", "#impact-asks li"],
+          ["What became of its edits", "#outcome-entries li"], ["Its delivery", "#delivery-groups li"], ["How it is checked", "#verification-entries li"]]) {
+          await choose(page, action);
+          await expect(page.locator(ready).first()).toBeVisible();
+          await check(action);
+        }
+
+        // The tree's button stands in a row of its own above the tree.
+        const tree = page.locator("#tree-switch");
+        if (!wide) {
+          await tree.click();
+        }
+        await expect(page.locator("#tree-box")).toBeVisible();
+        for (const key of wide ? ["Home", "End"] : [""]) {
+          if (key) {
+            await page.locator("#tree-width").press(key);
+          }
+          const met = await buttonMeetings(page, "tree-switch", "tree-box");
+          expect(met.found, "the tree " + key).toEqual([]);
+          expect(met.words, "the tree: words were looked at").toBeGreaterThan(0);
+        }
+      });
+    }
 
     test("the impact panel says a passage with no account has none, and what could not be read", async ({ page }) => {
       await openDocument(page, "documents-pass");
@@ -2668,22 +2897,22 @@ for (const size of sizes) {
       const shownIn = (rows) => rows.filter({ visible: true });
       const waiting = impact.locator("#impact-waiting > ol > .view-entry");
       const earlier = impact.locator("#impact-earlier > ol > .view-entry");
-      const asks = waiting.filter({ hasText: "Needs your answer: May it?" });
+      const asks = impact.locator("#impact-asks > .view-entry", { hasText: "Needs your answer: May it?" });
 
-      await expect(page.locator("#impact-waiting-says")).toHaveText("At least 13 changes to this passage still waiting. Not every waiting change could be read. Opening this panel again asks again.");
-      await expect(shownIn(waiting), "ten, and the twelfth, which asks").toHaveCount(11);
+      await expect(page.locator("#impact-waiting-says")).toHaveText("At least 13 changes to this passage still waiting. Needing your answer, at the top of this panel: 1. Not every waiting change could be read. Opening this panel again asks again.");
+      await expect(shownIn(waiting), "ten of the twelve that ask nothing").toHaveCount(10);
       await expect(asks).toBeVisible();
       await expect(shownIn(asks.locator("li"))).toHaveCount(10);
-      const heading = impact.getByRole("button", { name: /Changes to it still waiting, and what each asks you: at least 13$/ });
+      const heading = impact.getByRole("button", { name: /Other changes to it still waiting: at least 12$/ });
       await heading.focus();
       await page.keyboard.press("Enter");
       await expect(heading).toHaveAttribute("aria-expanded", "false");
-      await expect(shownIn(waiting)).toHaveCount(1);
+      await expect(shownIn(waiting)).toHaveCount(0);
       await expect(asks).toBeVisible();
       await heading.press("Enter");
-      await expect(shownIn(waiting)).toHaveCount(11);
-      await impact.getByRole("button", { name: "Show all 13 waiting changes" }).click();
-      await expect(shownIn(waiting)).toHaveCount(13);
+      await expect(shownIn(waiting)).toHaveCount(10);
+      await impact.getByRole("button", { name: "Show all 12 waiting changes" }).click();
+      await expect(shownIn(waiting)).toHaveCount(12);
 
       await expect(shownIn(earlier)).toHaveCount(10);
       const lists = earlier.nth(0).locator("ul");

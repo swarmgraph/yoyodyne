@@ -2,6 +2,7 @@ package orchestrator
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -9,6 +10,8 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/backend"
 	"github.com/mason-bryant/yoyodyne/internal/beads"
+	"github.com/mason-bryant/yoyodyne/internal/checks"
+	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/gitworktree"
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator/orchestratortest"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
@@ -53,5 +56,41 @@ func TestASecondRedLandingOfTheSameCheckIsNotedOnTheOpenItemRatherThanFiledAgain
 	}
 	if !strings.Contains(notes, "red again on yoyodyne-red-earlier, filed by an earlier landing") {
 		t.Fatalf("the landed item's note does not name the earlier item:\n%s", notes)
+	}
+}
+
+// refusingShell cannot start one command's shell, as a machine out of processes
+// cannot, and runs every other.
+type refusingShell struct {
+	execution.OSProcessRunner
+	command string
+}
+
+func (r refusingShell) Run(ctx context.Context, command execution.Command, observer execution.OutputObserver) (execution.ProcessResult, error) {
+	if len(command.Args) == 2 && command.Args[1] == r.command {
+		return execution.ProcessResult{ExitCode: -1}, fmt.Errorf("%w: start %q: fork/exec /bin/sh: resource temporarily unavailable", execution.ErrProcessNotStarted, command.Name)
+	}
+	return r.OSProcessRunner.Run(ctx, command, observer)
+}
+
+// A landing check whose shell the machine had no room to start never ran, so
+// the landing is unverified, and nothing says the target branch is broken.
+func TestALandingCheckTheMachineCouldNotStartIsUnverifiedAndFilesNothing(t *testing.T) {
+	t.Parallel()
+
+	tracker := newOutcomeTracker()
+	pipeline, _ := newAutomaticPipeline(t, pipelineRepository(t), tracker, orchestratortest.RoleBackend(writeFeature, approveVerdict), []string{"true"})
+	pipeline.Landings = pipeline.Worktrees.(*gitworktree.Manager)
+	filer := &orchestratortest.RecordingFiler{}
+	pipeline.Filer = filer
+	pipeline.Config.LandingChecks = []string{"true # landing"}
+	pipeline.Checks = checks.Runner{Process: refusingShell{command: "true # landing"}, Machine: &fedMachine{}}
+
+	outcome, err := pipeline.Run(context.Background(), tracker.Item.ID)
+	if err != nil || outcome.Integration == nil {
+		t.Fatalf("Run() = %#v, %v, want the change landed", outcome, err)
+	}
+	if landed := outcome.LandingChecks; landed == nil || !landed.Unverified() || landed.Red() || len(landed.Checks) != 0 || len(filer.Filed) != 0 {
+		t.Fatalf("landing = %#v with %d items filed, want it unverified and nothing filed", landed, len(filer.Filed))
 	}
 }

@@ -165,6 +165,11 @@ type RunProcesses struct {
 type processEntry struct {
 	PID    int
 	Parent int
+	// Group is the process group it is in, and Threads how many threads it has
+	// where the platform's limit on a user's processes counts them, which is
+	// Linux; zero everywhere else.
+	Group   int
+	Threads int
 	// Start identifies when the process started, in whatever form the platform
 	// gives it; two readings of one number that differ here are two processes.
 	Start   string

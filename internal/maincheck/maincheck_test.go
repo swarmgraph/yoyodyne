@@ -2,6 +2,7 @@ package maincheck_test
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -763,5 +764,33 @@ func TestADifferentTestFailingThenPassingWithinSevenDaysIsAWarning(t *testing.T)
 	filed, _ := f.reports.List()
 	if len(filed) != 2 || filed[1].Severity != report.SeverityWarning {
 		t.Fatalf("reports = %+v; want the other test's occasion at warning", filed)
+	}
+}
+
+type refusingShell struct{}
+
+func (refusingShell) Run(context.Context, execution.Command, execution.OutputObserver) (execution.ProcessResult, error) {
+	return execution.ProcessResult{ExitCode: -1}, fmt.Errorf("%w: start %q: fork/exec /bin/sh: resource temporarily unavailable", execution.ErrProcessNotStarted, "/bin/sh")
+}
+
+type shortMachine struct{}
+
+func (shortMachine) Read(execution.CheckProcesses) execution.MachineReading {
+	return execution.MachineReading{Processes: 3900, ProcessLimit: 4000}
+}
+
+// A check of main whose shell the machine had no room to start says nothing
+// about main: it is recorded as could not run, with the one warning such a run
+// earns and no report that main is broken.
+func TestACheckOfMainTheMachineCouldNotStartIsNotAFailureOfMain(t *testing.T) {
+	f := newFixture(t, t.TempDir())
+	f.check.Checks = checks.Runner{Process: refusingShell{}, Machine: shortMachine{}}
+	outcome, _ := f.look(t)
+	if outcome.Run.Outcome != runstate.MainCheckCouldNotRun {
+		t.Fatalf("outcome = %+v; want could not run", outcome)
+	}
+	filed, err := f.reports.List()
+	if err != nil || len(filed) != 1 || filed[0].Severity != report.SeverityWarning {
+		t.Fatalf("reports = %+v, %v; want only the warning that the checks could not run", filed, err)
 	}
 }

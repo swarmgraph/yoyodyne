@@ -329,6 +329,10 @@ const (
 	// itself whether anything of the round ran, because only it knows whether the
 	// attempt left running was this round's or an earlier one's.
 	CauseEarlierAttemptRunning EnvironmentalCause = "earlier-attempt-running"
+	// CauseMachineCouldNotStart is a check that kept failing because the
+	// machine could not start programs, past the waits and reruns a machine's
+	// failure is given (MachineWait). The change was never judged.
+	CauseMachineCouldNotStart EnvironmentalCause = "machine-could-not-start-programs"
 )
 
 // Valid reports a cause this harness recognizes. A record naming anything else
@@ -342,7 +346,7 @@ func EnvironmentalCauses() []EnvironmentalCause {
 		CauseRemoteAuthRefused, CauseQueuedHeadBehind, CausePersonMergeBehind, CauseMergeQueueBehind, CauseCheckStageBound,
 		CauseDeveloperSettingsNotApplied, CauseCheckTimeLimit, CauseMergeQueueHeld, CauseMergeQueueReleased,
 		CauseMergeQueueFull, CauseNoCheckRan, CauseInstallUnavailable, CauseInstallNeverWorked, CauseGitLockHeld,
-		CauseEnvironmentsMissing, CauseEarlierAttemptRunning,
+		CauseEnvironmentsMissing, CauseEarlierAttemptRunning, CauseMachineCouldNotStart,
 	}
 }
 
@@ -395,13 +399,14 @@ func (c EnvironmentalCause) HarnessResumes() bool {
 // could judge what it holds, so the round is refused without the worktree
 // being asked whether it delivered: the provider's usage window, the check
 // stage stopped at its bound, a check stopped at its own limit, a change no
-// check could run on, an install step held for the development manager, and a
-// Git lock in the checkout the harness would not remove. See CauseUsageWindow,
+// check could run on, a check the machine kept failing for want of room to
+// start programs, an install step held for the development manager, and a Git
+// lock in the checkout the harness would not remove. See CauseUsageWindow,
 // CauseCheckStageBound, CauseCheckTimeLimit, CauseNoCheckRan,
 // CauseInstallUnavailable, CauseInstallNeverWorked, and CauseGitLockHeld.
 func (c EnvironmentalCause) EndsTheRoundUnjudged() bool {
 	switch c {
-	case CauseUsageWindow, CauseCheckStageBound, CauseCheckTimeLimit, CauseNoCheckRan, CauseInstallUnavailable, CauseInstallNeverWorked, CauseGitLockHeld, CauseEnvironmentsMissing:
+	case CauseUsageWindow, CauseCheckStageBound, CauseCheckTimeLimit, CauseNoCheckRan, CauseInstallUnavailable, CauseInstallNeverWorked, CauseGitLockHeld, CauseEnvironmentsMissing, CauseMachineCouldNotStart:
 		return true
 	}
 	return false
@@ -462,6 +467,8 @@ func (c EnvironmentalCause) Title() string {
 		return "none of the environments the work item names was usable by the run, so no developer turn was spent"
 	case CauseGitLockHeld:
 		return "a Git lock file in the run's checkout was in use by a live process, or could not be shown to be left over, so the harness left it alone"
+	case CauseMachineCouldNotStart:
+		return "the machine could not start programs, so a check of the change could not be judged"
 	case CauseEarlierAttemptRunning:
 		return "an earlier developer or review attempt of the run, started by a process that no longer holds the run, could not be shown to have stopped, so no attempt was started beside it"
 	default:

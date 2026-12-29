@@ -22,7 +22,7 @@ changed:
 
 Part of: developer-runs
 
-This guide is for the operator. It answers what the harness does when a run's output is larger than it keeps, when a change is too large for the reviewer to be shown whole, and when a run's checks take longer than they may — how each limit is measured, what a run that meets one comes to, what the harness carries on by itself and what goes to the development manager — and where the whole test suite runs: once on the merge candidate, and once per landing. The first section's "those two" bounds are the stall and total-time bounds in [when a provider stalls or runs out of budget](when-a-provider-stalls.md).
+This guide is for the operator. It answers what the harness does when a run's output is larger than it keeps, when a change is too large for the reviewer to be shown whole, and when a run's checks take longer than they may — how each limit is measured, what a run that meets one comes to, what the harness carries on by itself and what goes to the development manager — and where the whole test suite runs: once on the merge candidate, and once per landing. It also says how a check that failed because the machine could not start a program is told from one the change failed. The first section's "those two" bounds are the stall and total-time bounds in [when a provider stalls or runs out of budget](when-a-provider-stalls.md).
 
 ## When a run says more than the harness keeps
 
@@ -426,3 +426,63 @@ run that has ended.
 [What a whole check stage may cost](configuration/runs.md#what-a-whole-check-stage-may-cost)
 and [where the whole suite runs](configuration/where-checks-run.md#where-the-whole-suite-runs)
 in the configuration guide are the settings and the arithmetic.
+
+## A check the machine failed
+
+A busy machine can run out of processes, and then a test that starts `git`
+fails although nothing is wrong with the change. The harness tells such a
+failure from the change's own by two signs, and needs both:
+
+- **What the check printed.** One line holds the word `fork` and either
+  `resource temporarily unavailable` or `cannot allocate memory`, in any
+  letter case.
+- **How the machine stood.** The harness reads the machine itself when the first
+  such line arrives and again when the check ends, and either reading is enough.
+  The machine is short of processes when your user has four fifths or more of
+  the processes the machine allows one user. It is short of memory when macOS
+  reports critical memory pressure, or when less than a twentieth of memory is
+  available on Linux. Both come from the operating system's own records, and no
+  program is started to read them. A reading that cannot be made is not a sign
+  of shortage.
+
+The words on a machine with room are judged as an ordinary failure. With both
+signs the failure is the machine's, even when the output names failing tests.
+
+There is one exception. When the machine is short of processes and more than half
+of them belonged to the check itself, the change filled the machine. The check is
+an ordinary failure, handed back to the developer with the number of processes it
+held and the machine's limit.
+
+A failure that is the machine's asks nothing of the developer and spends no
+repair attempt or review round. The run's card and `yoyo status` say "the machine
+could not start programs, so this check will run again". The harness waits 5, 8,
+13, 21, 34 and 55 seconds, then a minute each time. After each wait it reads the
+machine again, and once there is room and a small program starts, it runs the same
+check again on the same commit. A pass is a pass. Any other failure is judged by
+its own rules. The run keeps its developer slot while it waits, gives up its place
+among the heavy checks, and the wait counts against no time limit.
+
+One check on one commit is waited for at most 15 minutes in all and run again at
+most three times, and a restart of the harness carries on from what was already
+spent. Past either limit the run stops with the cause
+`machine-could-not-start-programs`: the change is kept, nothing is charged, and
+the stopped run is put on the development manager's list. It never goes on to
+review, even when the other checks passed.
+
+The merge queue follows the same rule, and its entries keep their places while
+it waits. That includes the check it runs on the target branch itself, to find
+out whether a failure is the change's or the branch's: a machine that could not
+start a program there says nothing about the branch, so no work item is filed
+saying the branch is broken. Past the 15 minutes, the development manager is
+told once and the queue starts no candidate until the machine has room, whichever
+entry is first by then and even if the target branch has moved. The next entry's
+candidate is not checked ahead while the first one waits for the machine. After
+three reruns, the entry leaves the queue with its change kept, nothing charged,
+and a report naming the check. Neither hands the change back to its developer.
+
+The rule covers a run's checks before review and before landing, and the merge
+queue's. The tests of the environments a work item names, the checks run after a
+change lands, the checks on a merge that brings a team's branch into the target
+branch, and the regular run on the main branch do not wait for the machine and
+are judged on their exit and output alone. One the machine could not start at all
+counts as not having run.
