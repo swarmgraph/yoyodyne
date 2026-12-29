@@ -40,18 +40,18 @@ passages:
       words: The ruling on a new list of waiting
       changed: 3
 status: active
-revision: 5
+revision: 6
 changed:
     action: amended
     by: architect
-    at: 2026-12-28T16:00:48.749753Z
-    reason: 'Carries the approved change from the outcome panel item (yoyodyne-47cq8): piece 6b is built, so what exists today, how the page reads it and the build pieces say so, and the design now says how an edit with no recorded outcome is shown. No ruling changes. Read against the change that built it, 3c529b06.'
+    at: 2026-12-29T17:14:04.518685Z
+    reason: The bullet on example data ended with a rule about areas still drawn from example data. The last such area became real in piece 9a (yoyodyne-4pjvh), which removed the example file, so the bullet now says none is left and names the test that keeps it so. Read on main at 27605992c. No ruling changes.
 approved:
     policy: approvals.designs
-    revision: 5
+    revision: 6
     by: harness
-    at: 2026-12-28T16:00:48.749753Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7524, for document-7524.1 under the automatic approval policy
+    at: 2026-12-29T17:14:04.518685Z
+    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 126, for document-126.1 under the automatic approval policy
 ---
 Part of: overview > dashboard > document-tree-as-the-specification
 
@@ -89,7 +89,7 @@ It was written against main at aa778db3, read on December 27, 2026, and its buil
 - **An edit with no recorded outcome.** The history can show that the passage's words changed where no entry says what became of the edit. An edit made before outcomes were kept in that document says so. One made since, such as an edit made by hand, or one whose settling change could not be read, is listed as not recorded. Neither is counted as open: only the header's `open_edits` says an edit is open and who moves it next, and the page guesses neither.
 - **The open edits.** The page's line of what is unsettled in the document, the tree's counts, and the Changes view count each open edit from `open_edits`, each with the role that moves it next and how long it has been open, in local time with the zone named.
 - **Asking for news of an open edit** goes through the ask act, as extended by piece 3, to the role named as moving it next, carrying the document, revision and passage. The server words the question and takes the role from the document's own record, and refuses where the edit is no longer open. Where that role has no conversation to reach, the Lead Product Manager is asked instead and the panel says why. It decides nothing.
-- **The example data is gone.** The outcome list and the Example heading have left the outcome panel, and the tests of section 8 of the parent design still pass: no real area carries the heading, and an area left on example data keeps it.
+- **No example data.** The outcome panel is drawn only from real records and has no Example heading. No other area of the page is on example data either. A test fails if an example file is served, or if the page or its script names one or carries that heading (`internal/dashboard/documents_test.go`).
 
 ## Build pieces
 
