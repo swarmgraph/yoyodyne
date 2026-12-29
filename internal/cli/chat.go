@@ -239,6 +239,9 @@ type conversationRequest struct {
 	// conversation's log as the thread beside its passage, so it may not go
 	// where that reading does not look.
 	mainThread bool
+	// page is the sending of a message kept from a document's page, told what
+	// becomes of it (pagemessages.go), and nil for any other message.
+	page *pageSend
 }
 
 // converse holds one conversation with one role: a single message and its reply,
@@ -255,6 +258,7 @@ type conversationRequest struct {
 func converse(ctx context.Context, role domain.AgentRole, request conversationRequest, stdin io.Reader, stdout, stderr io.Writer) int {
 	prepared, err := prepareChat(ctx, role, request.agentName, request.configPath, stderr)
 	if err != nil {
+		request.page.failed(err)
 		return reportChatFailure(stdout, stderr, request.jsonOutput, role, nil, err)
 	}
 	return converseWith(ctx, prepared, request, stdin, stdout, stderr)
@@ -273,6 +277,9 @@ func converseWith(ctx context.Context, prepared preparedChat, request conversati
 	if request.message != "" && (request.sideThread != "" || !chat.IsCommand(request.message)) {
 		if refused := chat.MovingRefusal(prepared.parts.moving); refused != "" {
 			fmt.Fprintln(stderr, refused)
+			if request.page != nil {
+				request.page.waits = true
+			}
 			return 1
 		}
 	}
@@ -307,14 +314,27 @@ func converseWith(ctx context.Context, prepared preparedChat, request conversati
 		hold, err = prepared.claim(ctx, true, stderr)
 	}
 	if err != nil {
+		request.page.failed(err)
 		return reportChatFailure(stdout, stderr, request.jsonOutput, role, nil, err)
 	}
 	defer hold.Release()
 	session, err := prepared.open(ctx, hold, request.fresh, true, stderr)
 	if err != nil {
+		request.page.failed(err)
 		return reportChatFailure(stdout, stderr, request.jsonOutput, role, nil, err)
 	}
 
+	if request.page != nil {
+		if personAtCommandLine() {
+			session.FromPerson(viaCommandLine)
+		}
+		if !request.page.record(session) {
+			if request.page.failure != nil {
+				return reportChatFailure(stdout, stderr, request.jsonOutput, role, nil, request.page.failure)
+			}
+			return 0
+		}
+	}
 	if request.message != "" {
 		return runChatMessage(ctx, session, role, request.message, request.jsonOutput, stdout, stderr)
 	}
@@ -360,11 +380,14 @@ func runChatMessage(ctx context.Context, session *chat.Session, role domain.Agen
 	if personAtCommandLine() {
 		session.FromPerson(viaCommandLine)
 	}
-	said := !chat.IsCommand(message)
+	// A message from a document's page is on the log already. It is about a
+	// passage and never a command or a decision, whatever its words.
+	fromPage := session.HoldsPageMessage()
+	said := fromPage || !chat.IsCommand(message)
 	if said {
 		ctx = beads.ForPersonsTurn(ctx)
 	}
-	if said && !session.MayDecide(message) {
+	if said && (fromPage || !session.MayDecide(message)) {
 		// Whoever sent it sees it in the conversation from here, before anything
 		// slow is read for its turn. Send offers the waiting documents itself.
 		if err := session.RecordMessage(message); err != nil {
@@ -391,15 +414,19 @@ func runChatMessage(ctx context.Context, session *chat.Session, role domain.Agen
 	// spent, nothing reached the queue, and nothing said so — and once a message
 	// could decide a proposal, a "yes" meant for a question approved whatever
 	// proposal was undecided instead.
-	if decided, settled, err := session.Decide(ctx, message); settled {
-		return reportChatDecisions(stdout, stderr, jsonOutput, role, session, decided, err)
+	if !fromPage {
+		if decided, settled, err := session.Decide(ctx, message); settled {
+			return reportChatDecisions(stdout, stderr, jsonOutput, role, session, decided, err)
+		}
 	}
 	// An answer to a document the conversation is waiting on is carried out here
 	// for the same reason, and the cost of getting it wrong is higher: the "y"
 	// that reached the agent as speech was an approval to write a file, and the
 	// document went back to being something a person transcribed by hand.
-	if outcomes, decided, err := session.DecideWrites(message); decided {
-		return reportChatWriteDecisions(ctx, stdout, stderr, jsonOutput, role, session, outcomes, err)
+	if !fromPage {
+		if outcomes, decided, err := session.DecideWrites(message); decided {
+			return reportChatWriteDecisions(ctx, stdout, stderr, jsonOutput, role, session, outcomes, err)
+		}
 	}
 	// What turned out to decide nothing is a message like any other.
 	if err := session.RecordMessage(message); err != nil {

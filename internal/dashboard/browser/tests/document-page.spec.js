@@ -2003,6 +2003,30 @@ for (const size of sizes) {
       await expect(page.locator("#thread-says")).toHaveText("4 messages about this passage, from the Lead Product Manager's conversation, newest last.");
     });
 
+    test("a message the dashboard has kept is in the thread after a refresh, with the indicator, until her conversation has answered it", async ({ page }) => {
+      await openDocument(page, "documents-pass");
+      const sent = { from: "you", kind: "question", revision: "16", at: "2026-12-27T21:18:30Z", text: "Why a caret?",
+        id: "page-1", accepted_at: "2026-12-27T21:18:30Z", step: "on-its-way", step_at: "2026-12-27T21:18:30Z" };
+      const thread = { messages: [sent], waiting: false };
+      await routeThread(page, thread);
+      await page.reload();
+      await pick(page.locator("p.passage", { hasText: "Every branch opens and closes" }));
+      await choose(page, "Ask about this");
+      const indicator = page.locator("#thread-answering");
+      await expect(page.locator("#thread-messages li .thread-said")).toHaveText(["Why a caret?"]);
+      await expect(indicator).toContainText("Your message is on its way to the Lead Product Manager's conversation.");
+
+      // Nothing is pressed from here on: the thread reads itself again.
+      sent.step = "being-answered";
+      thread.waiting = true;
+      await expect(indicator).toContainText("The Lead Product Manager is answering.", { timeout: 10000 });
+      thread.messages.push({ from: "lead-product-manager", kind: "reply", at: "2026-12-27T21:19:00Z", text: "It is what the tree uses." });
+      sent.step = "answered";
+      thread.waiting = false;
+      await expect(indicator).toBeHidden({ timeout: 10000 });
+      await expect(page.locator("#thread-messages li .thread-said")).toHaveText(["Why a caret?", "It is what the tree uses."]);
+    });
+
     test("the graph has a list form with the same links, a way to each neighbour, and a way back", async ({ page }) => {
       await openDocument(page, "documents-pass");
       const passage = page.locator("p.passage", { hasText: "Every branch opens and closes" });
