@@ -11,22 +11,22 @@ covers:
     - internal/config/endpoints.go
     - internal/spend
     - internal/cost
-checked_at: d3fa02f79368788a07a45d4c1571c8f5487668c6
+checked_at: 43d47ba21bb6845b727fe006e9f4c01b4c672f73
 built: partly built
 parent: provider-adapters
 status: active
-revision: 14
+revision: 15
 changed:
     action: amended
     by: architect
-    at: 2026-12-27T22:40:53.867945Z
-    reason: Clean-up of missing links from parents to their children (yoyodyne-kdknb), serving the document tree epic (yoyodyne-k6p43). On main at d3fa02f7 this design does not link to its one child, the live sandbox checks design, which names it as parent. This adds one sentence after the adapter's list of what it supplies, where the sandbox mapping is named, linking down to it. Every other line of the section is unchanged, and no rule changes.
+    at: 2026-12-29T19:45:41.343307Z
+    reason: 'Sends build piece 3 again: Claude Code is given a role''s instructions in a file, because Linux refuses one command line argument of 131,072 bytes or more. It answers the reviewer who sent back document-151.1: the Evidence section now names the December 29 reading piece 3 rests on, and the entry on what was not read is narrowed to the adapter''s cost reading and internal/cost. It serves the epic (yoyodyne-k6p43) because an owner''s questions beside a passage go to the Lead Product Manager, who could not start on Linux. Pieces 1 and 2 and every rule are unchanged.'
 approved:
     policy: approvals.designs
-    revision: 14
+    revision: 15
     by: harness
-    at: 2026-12-27T22:40:53.867945Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7396, for document-7396.1 under the automatic approval policy
+    at: 2026-12-29T19:45:41.343307Z
+    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 154, for document-154.1 under the automatic approval policy
 ---
 # Provider adapters and execution endpoints
 
@@ -159,11 +159,29 @@ As the review of designs against code found it on main at 848d86190, on November
 
    Its tests show that an MCP server, a sandbox or approval setting, and a profile set in the account's file do not reach a run, for the developer, the reviewer and a management role, fresh and resumed. They also show that nothing is written under `~/.codex` or inside any account's own home, the default account's and one configured at `accounts/<alias>/` alike, and that a session started under the earlier home still resumes without signing in again.
 2. **Cost reading leaves the Claude Code adapter.** This is the same piece as the first build piece in [provider usage and cost](provider-usage-and-cost.md), and is admitted once, not twice. Not built.
+3. **Claude Code is given a role's instructions in a file.** Not built. About 300 changed lines, tests included.
+
+   **Why.** Read on main at 5da30563 on December 29, 2026: the Claude Code adapter passes the whole of a role's instructions as one command line argument, `--append-system-prompt` (`Run` in `internal/backend/claudecode/backend.go`). Linux refuses to start a program given a single argument of 131,072 bytes or more, counting its closing zero byte. macOS limits only the total, at a much higher figure, so the fault does not show there. The developer who built naming evidence for agreed passages (yoyodyne-zgev7) calculated about 138,000 bytes for the Lead Product Manager's instructions with the role's real description. A recurring pass adds the product documents to the same argument (`withPassBriefing` in `internal/chat/passcontext.go`), which in this repository is about 45,000 bytes more, so other management roles' passes may be over the limit too. Nobody has run this on Linux; the sizes are calculated.
+
+   **The rule.** The Claude Code adapter never passes a role's instructions as an argument.
+
+   - It writes them, byte for byte what it would have passed, to a file, and names the file with `--append-system-prompt-file`. It does this for every session that has instructions, whatever their size and whatever the system.
+   - The file is readable only by its owner, inside a new folder that only its owner can open, in the system's temporary folder. The Codex adapter already makes its folder for sessions that only read there.
+   - It is written before the check that the reading guard will run, because that check starts Claude Code with the session's own arguments. It is removed when the call returns, however the call ended. A copy left by a harness that was killed is never read again, and is left for the system to clear.
+   - A session whose file cannot be written is not started, and the error says so.
+   - The record of what the invocation was sent still holds the text itself, not the file's path.
+
+   **The check on an upgraded Claude Code.** `reliedFlags` in `internal/backend/claudecode/settingscheck.go` names the new flag in place of the old one. The recorded help for 2.1.286 names it only inside the description of `--bare`, as `--append-system-prompt[-file]`, and `helpNames` finds only a flag that opens an option line. Changing the list alone would therefore refuse every developer's start. The same change teaches the check to accept that spelling for this flag.
+
+   **What was rejected.** Shortening the instructions until they fit: they grow with each tool a role is given and with the project's own product documents, so the limit would be met again. Using a file only on Linux, or only above a size: the path would then go unused where this product is developed, and would fail first on somebody else's machine. Moving the instructions into the message on standard input: they would no longer be the session's instructions, and a provider would treat them as the message's text. The constraint that decided it: the size of a role's instructions depends on the project, so no fixed limit on one argument can hold for every project.
+
+   **How it is shown to work.** A test gives each role instructions of more than 200,000 bytes and finds no argument of 131,072 bytes or more, for a first turn, a resumed turn and a recurring pass with its product documents. The test helper `argumentsFitLinux`, which naming evidence for agreed passages (yoyodyne-zgev7) adds to `internal/cli/providerbinary_test.go`, is used where it has landed. A test finds that the file held exactly the instructions while Claude Code ran, that only its owner could read it, and that it is gone after a success, a failure, a cancelled call and a refused reading guard. A test that asks the installed Claude Code, against the stand-in for the model the harness already serves itself, finds the file's text in the instructions it sends. On the forge's Linux check, a test starts a real program through the harness's runner with instructions of that size.
 
 ## What a reviewer can check
 
 - The adapter contract links the usage and cost design and states no counting or pricing rule of its own.
 - Once build piece 2 lands, no adapter decodes a cost event; only `internal/cost` does.
+- Once build piece 3 lands, no session's instructions are passed to Claude Code as an argument; each is given them in a file.
 - Each adapter, fed a priced ending followed by malformed output, returns the result with the cost kept beside the error.
 - No adapter reads configuration from the repository or from the account's own provider home. For Codex, the tests in `internal/backend/codex/runhome_test.go` show it.
 - The Claude Code reviewer's tools only read and are limited to the run's worktree, and its shell runs only git commands that read.
@@ -172,11 +190,12 @@ As the review of designs against code found it on main at 848d86190, on November
 
 ## Evidence
 
-- **Read on main at 7297f3ec, on December 25, 2026:** `internal/backend/codex/context.go` (`prepareRunHome`, `runSettings`, `accountLinks`), the part of `internal/backend/codex/backend.go` that picks the home an invocation runs under, and the list of tests in `internal/backend/codex/runhome_test.go`, with the first of them read whole. The two rows on the Codex run's home and settings, and build piece 1, rest on them. The other changes to the code this design covers since its last check, Codex evidence the harness records itself (yoyodyne-ifd.435.30) and finding the test that reached OpenAI (yoyodyne-ifd.435.31), change no rule stated here.
+- **Read on main at 5da30563, on December 29, 2026, and the same on main at b297e843 later that day:** in the Claude Code adapter, the part of `internal/backend/claudecode/backend.go` that builds a session's arguments (`Run`), `reliedFlags` and `helpNames` in `internal/backend/claudecode/settingscheck.go`, and the recorded help for 2.1.286 in `internal/backend/claudecode/testdata/cli-help/claude-2.1.286.txt`; `withPassBriefing` in `internal/chat/passcontext.go`; and the part of `internal/backend/codex/backend.go` that makes the folder for sessions that only read. Build piece 3 rests on them. Its figure of about 138,000 bytes is the developer's calculation, and no part of it was run on Linux.
+- **Read on main at 7297f3ec, on December 25, 2026:** `internal/backend/codex/context.go` (`prepareRunHome`, `runSettings`, `accountLinks`), the part of `internal/backend/codex/backend.go` that picks the home an invocation runs under, and the list of tests in `internal/backend/codex/runhome_test.go`, with the first of them read whole. The two rows on the Codex run's home and settings, and build piece 1, rest on them. The other changes to the code this design covers between its check before that one and that commit, Codex evidence the harness records itself (yoyodyne-ifd.435.30) and finding the test that reached OpenAI (yoyodyne-ifd.435.31), change no rule stated here.
 - **Read on main at 20d6ba39, on December 24, 2026:** `internal/config/accounts.go` (`DefaultAccountAlias`, `AccountConfigDirectory`), which puts every account but the default one at `accounts/<alias>/` in the state folder and the default one at the machine's own provider home. The Codex run home location rests on it.
 - **Read on main at 597d03516883, on December 3, 2026:** this design, and the decision that the architect reads a clean checkout of main, including its point 6 on Codex. The architect's rows in the table rest on that decision and on the architect read access grant piece (yoyodyne-eslc), whose approved change was waiting in the merge queue for main when that revision was written; it was sent only once that piece closed. The code of that piece was not read.
 - **Read on main at 55b3261d24d2, on November 22, 2026:** this design, and the review's second reading for execution, providers and cost (`docs/history/diagnoses/yoyodyne-ifd-437-84-6b.md`). That reading was taken against main at 848d86190 on November 21 and outranks the first reading where the two differ. The other rows of the table rest on it.
-- **Not read for this revision:** the Claude Code adapter and `internal/cost`. Build piece 2 reads them first.
+- **Not read for this revision:** how the Claude Code adapter reads cost (`internal/backend/claudecode/parser.go` and `internal/backend/claudecode/subagents.go`), and `internal/cost`. Build piece 2 reads them first.
 - **Earlier sources:**
   - The rules on cost and on returning the best result with any error come from guarantee 5 and migration item 9 of [one owner for each guarantee](one-owner-for-each-guarantee.md), read whole at dba8cf1f on October 26.
   - The two changes the operator approved on October 18 are written here as decided. The Codex home location ruled on October 17 is replaced by this design, for the reason under Role eligibility.
