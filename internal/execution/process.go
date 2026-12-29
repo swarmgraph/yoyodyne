@@ -133,6 +133,10 @@ type Command struct {
 	// nothing and refuses nothing; a launch that must be written down first uses
 	// Gate.
 	Started func(StartedProcess)
+	// Watch, when set, has the command's processes counted for its run while it
+	// is going, and stopped if the run holds more than one run may; see
+	// runwatch.go. Nil is a command of no run.
+	Watch *ProcessWatch
 	// EndsOnItsOwn has the process's own group carry its Timeout, so the
 	// command and everything it started are ended shortly after the limit even
 	// where the process that started it has gone and its timer with it; see
@@ -230,6 +234,21 @@ type ProcessResult struct {
 	// CancelledBy is what cancelled a cancelled process, read from the cause
 	// its context was cancelled with, and empty where the context names none.
 	CancelledBy string `json:",omitempty"`
+	// Stops is every time the harness stopped something of this command because
+	// its run held too many processes, and EndedForProcesses a command ended
+	// with the last of them: a check, or a session before its last reply. Such a
+	// command has failed because of what it started, whatever else it says, and
+	// is never one whose connection dropped.
+	Stops             []ProcessStop `json:",omitempty"`
+	EndedForProcesses bool          `json:",omitempty"`
+}
+
+// EndingStop is the stop a command was ended with (EndedForProcesses).
+func (r ProcessResult) EndingStop() (ProcessStop, bool) {
+	if !r.EndedForProcesses || len(r.Stops) == 0 {
+		return ProcessStop{}, false
+	}
+	return r.Stops[len(r.Stops)-1], true
 }
 
 type OutputObserver func(Output)
@@ -272,6 +291,9 @@ type OSProcessRunner struct {
 	// outputClosed lets a test wait until the runner has drained both streams,
 	// before firing a bound that must still apply while waiting for exit.
 	outputClosed func()
+	// watch counts what the runs' commands hold, and is nil for this process's
+	// own (runwatch.go).
+	watch *runWatch
 }
 
 // armAfterReply starts one of the clocks a final reply starts. A span of zero
@@ -442,6 +464,8 @@ func (r OSProcessRunner) Run(ctx context.Context, command Command, observer Outp
 	if command.Started != nil {
 		command.Started(StartedProcess{PID: process.Process.Pid, ProcessGroup: processGroupOf(process), StartedAt: result.StartedAt})
 	}
+	watching := r.startWatch(command, process)
+	defer watching.end()
 	// The budget's clock starts here, with the process running, and never
 	// earlier: see OSProcessRunner.budget for what arming it before Start cost.
 	// A nil channel never fires, so a command with no budget needs no case of
@@ -493,8 +517,9 @@ func (r OSProcessRunner) Run(ctx context.Context, command Command, observer Outp
 	waitingAfterReply := false
 	endedAfterReply := false
 	linesAfterReply := 0
+	overLimit := false
 	afterReplySoFar := func() AfterReply {
-		account := AfterReply{RepliedAt: repliedAt, Lines: linesAfterReply}
+		account := AfterReply{RepliedAt: repliedAt, Lines: linesAfterReply, OverLimit: overLimit}
 		if command.AfterReplyTimeout > 0 {
 			account.BoundSeconds = int64(command.AfterReplyTimeout / time.Second)
 		}
@@ -583,8 +608,22 @@ drain:
 					repliedAt = clock.Now()
 				}
 				idle.stop()
+				watching.afterReply()
 				noticed, stopNotice = r.armAfterReply(afterReplyNotice)
 				afterBound, stopAfterBound = r.armAfterReply(command.AfterReplyTimeout)
+			}
+		case <-watching.ready():
+			// The run passed its process limit and something of it was stopped.
+			// A session that has replied is over either way: what it left is gone,
+			// and so is the wait for it.
+			if watching.take(&result) {
+				if repliedAt.IsZero() {
+					result.EndedForProcesses = true
+				} else {
+					overLimit, endedAfterReply = true, true
+					noticed, afterBound = nil, nil
+				}
+				stopProcess()
 			}
 		case <-noticed:
 			// The process is still here well after its reply, so what is keeping
@@ -636,6 +675,15 @@ drain:
 	// A command that exits 0 having backgrounded work is the case that costs,
 	// because every other signal in this result reads as a clean finish.
 	reapProcessTree(process)
+	// A stop in progress is let finish: it may be what ended the command.
+	watching.end()
+	if watching.take(&result) {
+		if repliedAt.IsZero() {
+			result.EndedForProcesses = true
+		} else {
+			overLimit, endedAfterReply = true, true
+		}
+	}
 	result.FinishedAt = clock.Now()
 	if waitingAfterReply || endedAfterReply {
 		account := afterReplySoFar()
@@ -681,6 +729,10 @@ drain:
 	}
 
 	switch {
+	case result.EndedForProcesses:
+		// First, because the harness knows why this one ended: everything else
+		// the ending looks like is the harness's own kill.
+		result.Status = ProcessFailed
 	case stalled:
 		// The runner stopped this process itself, so the kill it observes is its
 		// own and says nothing about what the process was doing.

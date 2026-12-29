@@ -190,7 +190,8 @@ really used: one run lost two of its three attempts to turns that ended
 So a turn whose session was still running its own work after the reply is sent
 back once, in the same session and within the same attempt, before anything is
 published, checked, or reviewed. The message it is sent back with says what
-was left running and whether it finished on its own or was ended, that the
+was left running and whether it finished on its own, was ended, or was stopped
+for holding too many processes, that the
 change itself is untouched, and that the developer should run what it still
 needs in the foreground and then give its account. It spends no repair attempt.
 A reply that also accounted for nothing is answered by the same message, which

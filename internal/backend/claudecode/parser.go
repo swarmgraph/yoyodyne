@@ -334,6 +334,12 @@ func (p *streamParser) RecordAfterReply(account execution.AfterReply) error {
 	})
 }
 
+// RecordHarnessLine writes a line of the harness's own into the invocation's
+// log, as RecordAfterReply does.
+func (p *streamParser) RecordHarnessLine(said string) error {
+	return p.emit(execution.EventProcessOutput, map[string]any{"stream": "harness", "text": said})
+}
+
 // plainLine is a stdout line that is not an envelope, and the decode error it
 // earned. Before any envelope it is held as plain stdout for ObservePlainOutput
 // and recorded, because a CLI that refuses before it writes anything

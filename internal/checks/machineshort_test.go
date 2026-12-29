@@ -133,3 +133,43 @@ func TestACallerThatDoesNotAskHasItsChecksJudgedWithoutTheMachine(t *testing.T) 
 		t.Fatalf("Run() = %#v, %v with %d readings; want an ordinary failure and none", results, err, len(machine.asked))
 	}
 }
+
+// stoppedProcess is a check the harness stopped for the processes its run held.
+type stoppedProcess struct{}
+
+func (stoppedProcess) Run(_ context.Context, command execution.Command, observer execution.OutputObserver) (execution.ProcessResult, error) {
+	observer(execution.Output{Stream: execution.StreamStderr, Text: shellCannotStart})
+	stop := execution.ProcessStop{Whose: command.Watch.Whose, Command: command.Watch.Text, Held: 1400, RunHeld: 1400, Limit: 1333, Ended: execution.EndedWithIt}
+	command.Watch.Stopped(stop)
+	return execution.ProcessResult{Status: execution.ProcessFailed, ExitCode: -1, Stops: []execution.ProcessStop{stop}, EndedForProcesses: true}, nil
+}
+
+// The harness knows why a check it stopped has failed, so neither the words in
+// its output, nor the machine read as short, nor the small share of the
+// processes it held makes that the machine's failure.
+func TestACheckTheHarnessStoppedIsTheChangesFailure(t *testing.T) {
+	t.Parallel()
+
+	var told []execution.ProcessStop
+	var logged []string
+	request := Request{
+		TellMachineFailures: true, RunID: "run-0123456789abcdef0123456789abcdef", Directory: t.TempDir(), Commands: []string{"make test"},
+		Watch: &execution.ProcessWatch{Limit: 1333, Stopped: func(stop execution.ProcessStop) { told = append(told, stop) }},
+	}
+	machine := &readings{given: []execution.MachineReading{outOfProcesses, outOfProcesses}}
+	results, _, err := (Runner{Process: stoppedProcess{}, Machine: machine}).Run(context.Background(), request, func(event execution.Event) error {
+		logged = append(logged, string(event.Payload))
+		return nil
+	})
+	if err != nil || len(results) != 1 {
+		t.Fatalf("Run() = %#v, %v", results, err)
+	}
+	const words = "The harness stopped this check, because it held 1,400 processes and one run may hold 1,333. The check was: make test."
+	result := results[0]
+	if result.Passed || result.MachineShort != nil || result.CouldNotRun != "" || !strings.Contains(result.FilledMachine, words) || !strings.Contains(result.FailureOutput, words) {
+		t.Fatalf("result = %#v, want the change's failure with the words", result)
+	}
+	if len(told) != 1 || !strings.Contains(strings.Join(logged, "\n"), words) {
+		t.Fatalf("told %d times and logged %q, want the stop told once and in the run's log", len(told), logged)
+	}
+}

@@ -15,6 +15,10 @@ var errRunProcessesUnsupported = errors.New("reading another process's environme
 
 func (systemProcessTable) list() ([]processEntry, error) { return nil, errRunProcessesUnsupported }
 
+func (systemProcessTable) brief() ([]processEntry, error) { return nil, errRunProcessesUnsupported }
+
+func (systemProcessTable) arguments(int) []string { return nil }
+
 func (systemProcessTable) workingDirectories([]int) map[int]string { return nil }
 
 func (systemProcessTable) listening(int) []string { return nil }
@@ -31,3 +35,6 @@ func sendSignal(int, syscall.Signal) error { return errRunProcessesUnsupported }
 func (RunProcesses) ReadsSystemProgramEnvironment() (bool, error) {
 	return false, errRunProcessesUnsupported
 }
+
+// pauseSignal is never sent here: sendSignal is unsupported.
+const pauseSignal = syscall.Signal(0)

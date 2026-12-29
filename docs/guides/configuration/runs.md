@@ -449,6 +449,13 @@ the run stays stopped with everything kept, the record says the check did not
 finish and why is unresolved, and the stoppage is the development manager's. A
 check that exits with a failure is never run again by any of this.
 
+### How many processes one run may hold
+
+`execution.run_process_limit` is the most processes one run may hold, at least
+200; left out, it is an eighth of the most the machine allows one user. [One
+run's processes](../checks-and-review-limits.md#how-many-processes-one-run-may-hold)
+says what is stopped when a run passes it.
+
 ### What a whole check stage may cost
 
 The budget above bounds one check and says nothing about the list. Four checks

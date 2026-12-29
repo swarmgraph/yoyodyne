@@ -602,6 +602,12 @@ func (p *streamParser) RecordAfterReply(account execution.AfterReply) error {
 	})
 }
 
+// RecordHarnessLine writes a line of the harness's own into the invocation's
+// log, as RecordAfterReply does.
+func (p *streamParser) RecordHarnessLine(said string) error {
+	return p.emit(execution.EventProcessOutput, map[string]any{"stream": "harness", "text": said})
+}
+
 // keepPlain holds one redacted line of a plain channel for ObservePlainOutput,
 // up to the same bound an event's text is held to. A refusal the CLI makes
 // before it writes anything structured is one short line at the front, so what

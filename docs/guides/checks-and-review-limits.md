@@ -22,7 +22,7 @@ changed:
 
 Part of: developer-runs
 
-This guide is for the operator. It answers what the harness does when a run's output is larger than it keeps, when a change is too large for the reviewer to be shown whole, and when a run's checks take longer than they may — how each limit is measured, what a run that meets one comes to, what the harness carries on by itself and what goes to the development manager — and where the whole test suite runs: once on the merge candidate, and once per landing. It also says how a check that failed because the machine could not start a program is told from one the change failed. The first section's "those two" bounds are the stall and total-time bounds in [when a provider stalls or runs out of budget](when-a-provider-stalls.md).
+This guide is for the operator. It answers what the harness does when a run's output is larger than it keeps, when a change is too large for the reviewer to be shown whole, and when a run's checks take longer than they may — how each limit is measured, what a run that meets one comes to, what the harness carries on by itself and what goes to the development manager — and where the whole test suite runs: once on the merge candidate, and once per landing. It also says how a check that failed because the machine could not start a program is told from one the change failed, and how many processes one run may hold before the harness stops its largest command. The first section's "those two" bounds are the stall and total-time bounds in [when a provider stalls or runs out of budget](when-a-provider-stalls.md).
 
 ## When a run says more than the harness keeps
 
@@ -448,10 +448,15 @@ failure from the change's own by two signs, and needs both:
 The words on a machine with room are judged as an ordinary failure. With both
 signs the failure is the machine's, even when the output names failing tests.
 
-There is one exception. When the machine is short of processes and more than half
-of them belonged to the check itself, the change filled the machine. The check is
-an ordinary failure, handed back to the developer with the number of processes it
-held and the machine's limit.
+There are two exceptions, and in both the failure is the change's. When the
+machine is short of processes and more than half of them belonged to the check
+itself, the change filled the machine. The check is an ordinary failure, handed
+back to the developer with the number of processes it held and the machine's
+limit. And a check the harness stopped itself, because its run held more
+processes than [one run may](#how-many-processes-one-run-may-hold),
+is an ordinary failure whatever its output says, however short the machine was,
+and however few of the processes were its own. The harness knows why that check
+failed, so it is not waited out or run again.
 
 A failure that is the machine's asks nothing of the developer and spends no
 repair attempt or review round. The run's card and `yoyo status` say "the machine
@@ -486,3 +491,56 @@ change lands, the checks on a merge that brings a team's branch into the target
 branch, and the regular run on the main branch do not wait for the machine and
 are judged on their exit and output alone. One the machine could not start at all
 counts as not having run.
+
+## How many processes one run may hold
+
+A machine allows one user only so many processes, and a command that keeps
+starting copies of itself can use them all up, which stops every other run as
+well. So the harness counts what each run holds while one of its developer or
+reviewer sessions or checks is going, and stops a command that takes its run
+past a limit:
+
+```yaml
+execution:
+  run_process_limit: 1300   # at least 200; left out, an eighth of the machine's limit
+```
+
+The limit is for one run, all its sessions and checks together. Left out, it is
+an eighth of the most processes the machine allows one user, which is 1,333
+where that is 10,666. It is never more than a quarter of the machine's number: a
+larger setting is held to the quarter, and `yoyo doctor` says so. Where the
+machine sets no limit, or it cannot be read, the default is 2,000 and the setting
+is used as written. A setting below 200 is refused when the configuration loads.
+On Linux threads are counted, because the limit there counts them.
+
+What happens to a run over its limit:
+
+- **In a session, the command goes and the session stays.** The command holding
+  the most processes is stopped, with everything it started, then the next, until
+  the run holds no more than half its limit. The session's own programs are never
+  stopped as a command.
+- **A check is stopped whole**, and has failed because of the change.
+- **After a session's last reply**, everything it left running is stopped at once
+  instead of being given [the usual five minutes](when-a-provider-stalls.md).
+- **A session is ended** when its run is still over the limit after that, or the
+  third time it takes its run past the limit. A Codex developer's session is
+  ended the first time, because there is no way to tell it anything while it goes
+  on.
+
+A stop is immediate: the processes are paused, so that none can start another,
+and then killed. A stopped check and an ended developer session both go back to
+the developer as a failing check does, which spends one repair attempt. They are
+told what was stopped and how many processes it held. A developer whose Claude
+Code session goes on sees only that the command was killed. A reviewer's session
+that was ended counts as a review that gave no verdict, and is asked for once
+more.
+
+Each stop is a line in the run's event log and an entry in `process_stops` on the
+run's record, which keeps the last ten: the command, how many processes it held,
+the limit, how many the user had, and its most common programs. When the user's
+processes reach four fifths of the machine's limit while no run is over its own,
+nothing is stopped, and the log of each run that is going says so.
+
+A process that carries no sign of its run is counted for nobody: one that cleared
+its environment and left its process group, and whose parents have all ended. The
+merge queue's checks belong to no run and are not counted.

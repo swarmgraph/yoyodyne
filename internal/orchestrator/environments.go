@@ -156,6 +156,7 @@ func (a *activeRun) runEnvironmentCommand(ctx context.Context, environment confi
 		Command:      command,
 		LastSequence: a.state.LastSequence,
 		TimeLimit:    environment.Limit(),
+		Watch:        a.watchProcesses(),
 		Permit: checks.PermitRequest{
 			WorkItemID: a.state.WorkItemID,
 			Commit:     commit,

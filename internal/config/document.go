@@ -199,6 +199,9 @@ type executionDocument struct {
 	// HeavyChecksTotal is how many heavy checks of every kind may run at once.
 	// Absent is the sum of the counts, whatever layer supplied them.
 	HeavyChecksTotal *int `yaml:"heavy_checks_total"`
+	// RunProcessLimit is the most processes one run may hold. Absent is an
+	// eighth of what the machine allows one user.
+	RunProcessLimit *int `yaml:"run_process_limit"`
 	// DeveloperModels is the label-to-model mapping a run's developer invocations
 	// are resolved against. A supplied list replaces an inherited one wholesale
 	// for the reason the slot list does: the order is what decides which of an

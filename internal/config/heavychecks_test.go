@@ -142,3 +142,19 @@ func TestAHeavyCheckTotalThatLetsNoneRunOrLimitsNothingIsRefused(t *testing.T) {
 		})
 	}
 }
+
+func TestTheRunProcessLimitIsReadAndHeldToItsLeast(t *testing.T) {
+	resolved := resolveFixture(t, "\nexecution:\n  run_process_limit: 900\n")
+	if got := resolved.Config.Execution.RunProcesses(); got != 900 {
+		t.Fatalf("RunProcesses() = %d, want 900", got)
+	}
+	if origin := resolved.Origins["execution.run_process_limit"]; !strings.Contains(origin, "config.yaml") {
+		t.Fatalf("run_process_limit origin = %q, want the project file", origin)
+	}
+	if got := (Execution{}).RunProcesses(); got != 0 {
+		t.Fatalf("RunProcesses() with none set = %d, want 0", got)
+	}
+	if _, err := resolveFixtureErr(t, "\nexecution:\n  run_process_limit: 199\n"); err == nil || !strings.Contains(err.Error(), "execution.run_process_limit is 199") {
+		t.Fatalf("error = %v, want 199 refused", err)
+	}
+}

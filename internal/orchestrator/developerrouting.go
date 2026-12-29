@@ -1095,6 +1095,9 @@ func (a *activeRun) attemptRecord(operationID, attemptID string) (runstate.Invoc
 // refusal, an overload, a dropped connection, the harness's own stop, and every
 // other failure are named for what they are and permit no switch.
 func classifyDeveloperAttempt(result backend.RunResult, err error) (string, string) {
+	if stop, ended := result.Process.EndingStop(); ended {
+		return "harness_stopped", stop.Describe()
+	}
 	if outage, away := providerAway(result, err); away {
 		return "provider_unavailable", outage.Detail
 	}

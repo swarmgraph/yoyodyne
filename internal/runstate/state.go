@@ -428,6 +428,10 @@ type CheckFailure struct {
 	// what it carries, rather than a check: Output is the forge's words, and
 	// Command names the push (runstate.PushRefusal).
 	RefusedPush bool `json:"refused_push,omitempty"`
+	// ProcessStop is what was said of a check, or of the developer's session,
+	// that the harness stopped because its run held too many processes
+	// (ProcessStops), and empty for one it did not stop.
+	ProcessStop string `json:"process_stop,omitempty"`
 }
 
 // Same reports whether two check failures say the same thing. Several of the
@@ -2747,8 +2751,10 @@ func (s *State) recordedTexts() []recordedText {
 	}
 	s.untouchedRerunTexts(unstated)
 	s.machineWaitTexts(unstated)
+	s.processStopTexts(unstated)
 	if s.CheckFailure != nil {
 		nested("check_failure.output", "check_failure.output", &s.CheckFailure.Output, MaxCheckOutputBytes)
+		unstated("check_failure.process_stop", "check_failure.process_stop", &s.CheckFailure.ProcessStop, MaxRecordedTextBytes)
 		failingTestTexts(unstated, "check_failure.failing_tests", "check_failure.failing_tests", s.CheckFailure.FailingTests)
 		touchedTestTexts(unstated, "check_failure.touched_tests", "check_failure.touched_tests", s.CheckFailure.TouchedTests)
 		reviewBefore("check_failure.review_before", "check_failure.review_before", s.CheckFailure.ReviewBefore, MaxRecordedTextBytes)
@@ -2843,6 +2849,7 @@ func (s *State) recordedTexts() []recordedText {
 		nested("repair_continuations[].kept_change", at("repair_continuations", index, "kept_change"), &continuation.KeptChange, MaxSelectionReasonBytes)
 		if continuation.SupersededCheckFailure != nil {
 			nested("repair_continuations[].superseded_check_failure.output", at("repair_continuations", index, "superseded_check_failure.output"), &continuation.SupersededCheckFailure.Output, MaxCheckOutputBytes)
+			unstated("repair_continuations[].superseded_check_failure.process_stop", at("repair_continuations", index, "superseded_check_failure.process_stop"), &continuation.SupersededCheckFailure.ProcessStop, MaxRecordedTextBytes)
 			failingTestTexts(unstated, "repair_continuations[].superseded_check_failure.failing_tests", at("repair_continuations", index, "superseded_check_failure.failing_tests"), continuation.SupersededCheckFailure.FailingTests)
 			touchedTestTexts(unstated, "repair_continuations[].superseded_check_failure.touched_tests", at("repair_continuations", index, "superseded_check_failure.touched_tests"), continuation.SupersededCheckFailure.TouchedTests)
 			reviewBefore("repair_continuations[].superseded_check_failure.review_before", at("repair_continuations", index, "superseded_check_failure.review_before"), continuation.SupersededCheckFailure.ReviewBefore, MaxRecordedTextBytes)
@@ -4722,6 +4729,9 @@ type State struct {
 	// (machinewait.go). They outlive the attempt that made them for the reason
 	// UntouchedReruns do.
 	MachineWaits []MachineWait `json:"machine_waits,omitempty"`
+	// ProcessStops are the last times the harness stopped a command of this run
+	// because the run held more processes than one run may (processstop.go).
+	ProcessStops []execution.ProcessStop `json:"process_stops,omitempty"`
 	// PathRefusal carries the protected paths the gate refused before any check
 	// ran. It is the third kind of repair input and behaves as the other two do:
 	// at most one of the three describes the current attempt, and because this
@@ -5935,6 +5945,7 @@ func (s State) Validate() error {
 		}
 	}
 	problems = append(problems, validateMachineWaits(s.MachineWaits)...)
+	problems = append(problems, validateProcessStops(s.ProcessStops)...)
 	if s.CheckoutRestorePending && (!s.Status.Terminal() || s.ChecksPassed != nil) {
 		problems = append(problems, errors.New("an unfinished checkout restoration requires a stopped run with verification credit cleared"))
 	}

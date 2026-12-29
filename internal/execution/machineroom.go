@@ -97,29 +97,66 @@ func (m Machine) Read(of CheckProcesses) MachineReading {
 	for _, entry := range entries {
 		byPID[entry.PID] = entry
 	}
+	reading.Processes = processCount(entries)
 	for _, entry := range entries {
-		count := max(entry.Threads, 1)
-		reading.Processes += count
 		if of.holds(byPID, entry) {
-			reading.Held += count
+			reading.Held += entry.count()
 		}
 	}
 	return reading
 }
 
+// count is what a process counts toward the machine's limit: one, or as many
+// as it has threads where the limit counts those.
+func (e processEntry) count() int { return max(e.Threads, 1) }
+
+func processCount(entries []processEntry) int {
+	total := 0
+	for _, entry := range entries {
+		total += entry.count()
+	}
+	return total
+}
+
 // holds reports a process of the check, or one a process of the check started.
 func (c CheckProcesses) holds(byPID map[int]processEntry, entry processEntry) bool {
+	if c.RunID == "" && c.ProcessGroup <= 0 {
+		return false
+	}
+	signs := runSigns{groups: map[int]string{}}
+	if c.ProcessGroup > 0 {
+		signs.groups[c.ProcessGroup] = c.RunID
+	}
+	run, found := signs.runOf(byPID, entry)
+	return found && run == c.RunID
+}
+
+// runSigns says whose run each process of one reading is, which is the one way
+// the harness counts: for a check on a short machine above, and for a run
+// against its limit (runwatch.go). groups is the process groups the harness
+// made, each with its run, empty for a check of no run.
+type runSigns struct {
+	groups map[int]string
+}
+
+// runOf is the run named by the nearest sign, on the process itself or on the
+// running processes above it. An identifier says more than a group, so a
+// process of another run is never counted for the one whose group it is in; a
+// group made for no run is known by the group alone, because a harness started
+// inside a run passes that run's identifier on.
+func (s runSigns) runOf(byPID map[int]processEntry, entry processEntry) (string, bool) {
 	seen := map[int]bool{}
 	for found := true; found && entry.PID > 1 && !seen[entry.PID]; entry, found = byPID[entry.Parent] {
 		seen[entry.PID] = true
-		if c.ProcessGroup > 0 && entry.Group == c.ProcessGroup {
-			return true
+		run, grouped := s.groups[entry.Group]
+		if id, carries := runIdentityIn(entry.Environment); carries && (!grouped || run != "") {
+			return id, true
 		}
-		if id, carries := runIdentityIn(entry.Environment); carries {
-			return c.RunID != "" && id == c.RunID
+		if grouped {
+			return run, true
 		}
 	}
-	return false
+	return "", false
 }
 
 // trialProgram is the small program started to find out whether programs start
