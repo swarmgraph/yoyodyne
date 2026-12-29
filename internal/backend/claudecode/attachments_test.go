@@ -27,7 +27,24 @@ func launchedFor(t *testing.T, request backendapi.RunRequest) execution.Command 
 	if _, err := (Backend{Runner: runner, Clock: fixedClock{}, StateRoot: testState}).Run(context.Background(), request); err != nil {
 		t.Fatalf("Run() error = %v", err)
 	}
-	return runner.commands[0]
+	return replayable(t, runner)
+}
+
+// replayable is the first command a fake runner was given, for a test that runs
+// it again on the installed CLI. The instructions file it named went with the
+// invocation, so it names a copy instead.
+func replayable(t *testing.T, runner *fakeRunner) execution.Command {
+	t.Helper()
+	command := runner.commands[0]
+	if index := slices.Index(command.Args, instructionsFileFlag); index >= 0 {
+		copied := filepath.Join(t.TempDir(), instructionsFileName)
+		if err := os.WriteFile(copied, []byte(runner.instructions[len(runner.instructions)-1].Text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		command.Args = slices.Clone(command.Args)
+		command.Args[index+1] = copied
+	}
+	return command
 }
 
 // Every session launched with no tools -- each management role, fresh and

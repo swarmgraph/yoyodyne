@@ -460,7 +460,7 @@ func TestTheInstalledCLIIsRefusedTheServicesFolderInAPrompt(t *testing.T) {
 		if _, err := (Backend{Runner: runner, Clock: fixedClock{}, StateRoot: state}).Run(context.Background(), request); err != nil {
 			t.Fatal(err)
 		}
-		args := slices.Clone(runner.commands[0].Args)
+		args := slices.Clone(replayable(t, runner).Args)
 		prompt := fmt.Sprintf("judge @%s and @link and @%s now", token, outside)
 		sent, output := sentToTheProvider(t, binary, worktree, prompt, args)
 		if !strings.Contains(sent, "text-of-the-other-file") || strings.Contains(sent, "text-of-the-credential") {

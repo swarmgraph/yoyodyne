@@ -70,7 +70,7 @@ var reliedFlags = []string{
 	"-p", "--output-format", "--verbose", "--permission-mode", "--name", "--settings",
 	"--setting-sources", "--strict-mcp-config", "--disable-slash-commands", "--safe-mode",
 	"--exclude-dynamic-system-prompt-sections", "--allowedTools", "--tools",
-	"--append-system-prompt", "--resume", "--model", "--effort",
+	instructionsFileFlag, "--resume", "--model", "--effort",
 	"--input-format", "--no-session-persistence", "--version",
 }
 
@@ -402,8 +402,13 @@ func cliVersion(answer string) string {
 
 // helpNames reports a flag the help lists as an option: the flag as a whole
 // word, at the start of an option line or after the comma that separates its
-// spellings.
+// spellings. The instructions file's flag has no option line of its own in the
+// recorded help, which names it only inside another option's description, as
+// --append-system-prompt[-file], so that spelling is accepted for it too.
 func helpNames(help, flag string) bool {
+	if flag == instructionsFileFlag && regexp.MustCompile(`(?m)(?:^|\s)--append-system-prompt\[-file\]`).MatchString(help) {
+		return true
+	}
 	return regexp.MustCompile(`(?m)^\s*(?:\S+,\s+)*` + regexp.QuoteMeta(flag) + `(?:[\s,]|$)`).MatchString(help)
 }
 

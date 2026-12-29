@@ -268,7 +268,7 @@ func TestTheSkillsAndInstructionFilesTheProjectNamesAreGivenToAClaudeCodeRole(t 
 			if err != nil {
 				t.Fatalf("%s: %v", role, err)
 			}
-			system, _ := optionValue(runner.commands[0].Args, "--append-system-prompt")
+			system := runner.instructions[len(runner.instructions)-1].Text
 			if !strings.HasPrefix(system, "the role's contract") || !strings.Contains(system, "PROJECT_NOTES_BODY") {
 				t.Fatalf("%s: the named instruction file does not follow the contract:\n%s", role, system)
 			}
