@@ -26,6 +26,7 @@
 
 const { test, expect } = require("@playwright/test");
 const { openSample } = require("../samples");
+const { lostAnswers } = require("../lost-answers");
 
 const sizes = [
   { name: "wide", width: 1366, height: 850, body: 18 },
@@ -2248,6 +2249,69 @@ for (const size of sizes) {
       await expect(page.locator("#thread-box")).toHaveValue("Why a caret?");
       await expect(page.locator("#thread-messages li")).toHaveCount(1);
       await expect(says).toContainText("1 message about this passage");
+    });
+
+    // The main page's decisions are held to the same in lost-answers.spec.js.
+    test("a message about a passage whose answer is lost is said not to be known sent, and its words are kept", async ({ page }) => {
+      await openDocument(page, "documents-pass");
+      await pick(passageAt(page, caret));
+      await choose(page, "Ask about this");
+      const box = page.locator("#thread-box");
+      const kept = page.locator("#thread-kept");
+      await box.fill("Why a caret?");
+      for (const lost of lostAnswers) {
+        await page.route("**/api/acts/ask", lost.answer);
+        const threadRead = page.waitForResponse("**/api/passage-thread?**");
+        await page.getByRole("button", { name: "Send", exact: true }).click();
+        await threadRead;
+        await expect(kept, lost.name).toHaveText("It is not known whether this was sent. This thread shows it if it was.");
+        await expect(box, lost.name).toHaveValue("Why a caret?");
+        await page.unroute("**/api/acts/ask");
+      }
+    });
+
+    test("a decision or a question from the list whose answer is lost is said not to be known taken, and what was written is kept", async ({ page }) => {
+      await openDocument(page, "documents-pass", "documents-waiting");
+      await page.getByRole("button", { name: "What waits on you: 5" }).click();
+      const outcome = page.locator("#waiting-outcome");
+      const goals = page.locator("#waiting .view-entry", { hasText: "document-12.1" });
+      const acts = [
+        { open: "Decline", send: "Decline it", words: "Not yet.", says: "It is not known whether your decision on document-12.1 was recorded." },
+        { open: "Ask about it first", send: "Send the question", words: "Why a day ahead?", says: "It is not known whether your question was sent. `yoyo chat` shows the Lead Product Manager's conversation." },
+      ];
+      for (const act of acts) {
+        await goals.getByRole("button", { name: act.open, exact: true }).click();
+        await goals.getByRole("textbox").fill(act.words);
+        for (const lost of lostAnswers) {
+          await page.route("**/api/acts/*", lost.answer);
+          const listRead = page.waitForResponse("**/api/standing");
+          await goals.getByRole("button", { name: act.send, exact: true }).click();
+          await listRead;
+          await expect(outcome, lost.name).toContainText(act.says);
+          await expect(outcome, lost.name).toContainText(lost.why);
+          await expect(outcome, lost.name).not.toContainText(/nothing was|refused/i);
+          await expect(goals.getByRole("textbox"), lost.name).toHaveValue(act.words);
+          await page.unroute("**/api/acts/*");
+        }
+      }
+    });
+
+    test("a question about a passage from the impact panel whose answer is lost points at the passage's thread and is kept", async ({ page }) => {
+      await openDocument(page, "sample-goals", "documents-waiting");
+      await pick(page.locator("li.passage", { hasText: "A neighbour can borrow a tool" }));
+      await choose(page, "What an edit would affect");
+      const question = page.locator("#impact-asks > .view-entry");
+      await question.getByRole("button", { name: "Talk it through first" }).click();
+      await question.getByRole("textbox").fill("How often does that happen?");
+      for (const lost of lostAnswers) {
+        await page.route("**/api/acts/ask", lost.answer);
+        const threadRead = page.waitForResponse("**/api/passage-thread?**");
+        await question.getByRole("button", { name: "Send the question" }).click();
+        await threadRead;
+        await expect(page.locator("#impact-kept"), lost.name).toHaveText("It is not known whether this was sent. This passage's thread, which Ask about this opens, shows it if it was. What you wrote is kept here.");
+        await expect(question.getByRole("textbox"), lost.name).toHaveValue("How often does that happen?");
+        await page.unroute("**/api/acts/ask");
+      }
     });
 
     test("the graph has a list form with the same links, a way to each neighbour, and a way back", async ({ page }) => {

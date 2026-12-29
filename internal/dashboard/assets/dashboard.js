@@ -3922,7 +3922,9 @@ var standingWarningAgeSeconds = 5 * 60;
   // decideShown is the key of the decision on screen and decideDrawn the key
   // last drawn; decideForm is "" or the form open under it, "decline" or
   // "ask"; decideBusy is an act in flight; decideOutcome is what the last act
-  // came to, and decideRefused whether it was refused. decideByToken is a
+  // came to, and decideRefused whether it was refused or is not known to have
+  // been taken. decideWritten is the reason or question last sent, put back in
+  // its box until an act is taken. decideByToken is a
   // refusal the token caused — the shared token, or a person without the
   // grant — which a different token can answer, so the pop-up offers one.
   var decideShown = "";
@@ -3934,6 +3936,7 @@ var standingWarningAgeSeconds = 5 * 60;
   var decideBusy = false;
   var decideOutcome = "";
   var decideRefused = false;
+  var decideWritten = null;
   var decideByToken = false;
   // decidedHere is every decision this page decided, left out of the list
   // until the standing stops naming it: a snapshot taken before the act still
@@ -4086,6 +4089,7 @@ var standingWarningAgeSeconds = 5 * 60;
       reason.appendChild(label);
       var text = el("textarea");
       text.setAttribute("id", "decide-reason");
+      text.value = writtenFor(decision);
       reason.appendChild(text);
       reason.appendChild(actButton("decline-confirm", "Decline it"));
       actions.appendChild(reason);
@@ -4097,10 +4101,17 @@ var standingWarningAgeSeconds = 5 * 60;
       ask.appendChild(whom);
       var question = el("textarea");
       question.setAttribute("id", "decide-question");
+      question.value = writtenFor(decision);
       ask.appendChild(question);
       ask.appendChild(actButton("ask-send", "Send the question"));
       actions.appendChild(ask);
     }
+  }
+
+  // writtenFor is what was written in the open form of this decision and sent
+  // without being taken.
+  function writtenFor(decision) {
+    return decideWritten && decideWritten.form === decideForm && decideWritten.version === decisionVersion(decision) ? decideWritten.words : "";
   }
 
   function renderOutcome() {
@@ -4221,20 +4232,26 @@ var standingWarningAgeSeconds = 5 * 60;
         send("/api/acts/decide", shownAs(decision, { kind: decision.kind, agent: decision.agent || "", id: decision.id, verdict: "decline", reason: document.getElementById("decide-reason").value.trim() }), decision);
         return;
       case "ask-send":
-        send("/api/acts/ask", { kind: decision.kind, agent: decision.agent || "", id: decision.id, question: document.getElementById("decide-question").value.trim() }, null);
+        send("/api/acts/ask", { kind: decision.kind, agent: decision.agent || "", id: decision.id, question: document.getElementById("decide-question").value.trim() }, decision);
         return;
     }
   }
 
   // send posts one act and says what came back: the verb's own account where
-  // it was carried out, and the refusal's reason where it was not. A decision
-  // carried out leaves the list here at once, and the standing is asked for
-  // again so the list catches up. A 401 is the token being refused, and sends
+  // it was carried out, the refusal's reason where it was refused, and that it
+  // is not known where nothing says (pageWords.actOutcome). A decision carried
+  // out leaves the list here at once; one not known to be leaves it once the
+  // standing, read again, no longer lists it. What was written stays in its
+  // box until an act is taken. A 401 is the token being refused, and sends
   // the page back to asking for it, as every reading does. A 403 is the
   // token's refusal of this act: whoever it is may not do this, and a
   // different token may.
-  function send(path, body, decided) {
+  function send(path, body, decision) {
     var current = token();
+    var deciding = body.verdict !== undefined;
+    if (decideForm !== "") {
+      decideWritten = { version: decisionVersion(decision), form: decideForm, words: document.getElementById(decideForm === "decline" ? "decide-reason" : "decide-question").value };
+    }
     decideBusy = true;
     decideOutcome = "";
     decideByToken = false;
@@ -4245,40 +4262,42 @@ var standingWarningAgeSeconds = 5 * 60;
       decideRefused = refusedAct;
       if (!refusedAct) {
         decideForm = "";
-        if (decided) {
-          decidedHere[decisionVersion(decided)] = true;
+        decideWritten = null;
+        if (deciding) {
+          decidedHere[decisionVersion(decision)] = true;
         }
       }
       render();
       renderDecide(true);
     };
-    fetch(pageAddress.under(root, path), {
+    pageWords.actOutcome(fetch(pageAddress.under(root, path), {
       method: "POST",
       headers: { Accept: "application/json", "Content-Type": "application/json", Authorization: "Bearer " + current },
       cache: "no-store",
       body: JSON.stringify(body)
-    })
-      .then(function (response) {
-        if (response.status === 401) {
-          decideBusy = false;
-          forget();
-          askForToken("that is not the token this dashboard printed when it started");
-          return;
-        }
-        return response.json().then(function (answer) {
-          if (!response.ok) {
-            decideByToken = response.status === 403;
-            finish("Refused: " + ((answer && answer.error) || (response.status + " " + response.statusText)), true);
-            return;
-          }
-          finish((answer.decided ? "Done as " + answer.person + ": " : "Asked as " + answer.person + ": ") + answer.done, false);
-        }, function () {
-          finish("Refused: " + response.status + " " + response.statusText + ", and the answer was not JSON", true);
-        });
-      })
-      .catch(function (error) {
-        finish("The dashboard could not be reached (" + error.message + "), so nothing was done.", true);
-      });
+    })).then(function (outcome) {
+      var answer = outcome.taken;
+      if (outcome.status === 401) {
+        decideBusy = false;
+        forget();
+        askForToken("that is not the token this dashboard printed when it started");
+      } else if (answer) {
+        finish((answer.decided ? "Done as " + answer.person + ": " : "Asked as " + answer.person + ": ") + answer.done, false);
+      } else if (outcome.refused) {
+        decideByToken = outcome.status === 403;
+        finish("Refused: " + outcome.refused, true);
+      } else if (deciding) {
+        finish(pageWords.decisionNotKnown(decision, outcome.notKnown), true);
+        // One reading beside the page's own clock, which goes on as it was.
+        read("/api/standing", current, function (reading) {
+          model.standing = reading;
+          model.standingError = "";
+          render();
+        }, function () {});
+      } else {
+        finish(pageWords.questionNotKnown(decision, outcome.notKnown), true);
+      }
+    });
   }
 
   function showDecide(from) {

@@ -404,6 +404,15 @@ another page once decoded or cleaned is refused as a bad request and nothing is
 sent on: one carrying an encoded slash or backslash (`%2F`, `%5C`), a `.` or
 `..` part, or two slashes together.
 
+Where a factory's dashboard stops answering, the one dashboard sends a reading
+again once. It sends an approve, a decline or a question again only where it is
+certain that the factory did nothing with the first: the factory refused the
+one dashboard's secret, or no connection to its port could be opened, as after
+that factory's dashboard restarts. After any other failure it answers with
+status 502, `"not_known": true` and an `error` saying that it is not known
+whether the factory took it, and the page [says so
+too](deciding-from-the-dashboard-page.md#when-the-answer-is-lost).
+
 Shown under `/factories/<name>/`, every page also draws a bar at its top
 (`internal/dashboard/assets/machine-bar.js`): the one dashboard's menu of
 factories, each with its state, with this page marked in words, and the build
