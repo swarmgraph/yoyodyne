@@ -19,15 +19,8 @@ package readmodel
 // has reported no slot empty (ownSlotsAccount), which counts every startable
 // item because it is made before the epics are read.
 //
-// The same judgment settles every other list that can call the quiet a stall
-// (settleStallForEpics): a watch session idle over ready work is choosing
-// nothing because nothing it may start is ready, so the not-startable items,
-// their groups, and the attention line say that rather than a stall. A member
-// that is ready and refused by a limit the operator set, its epic's budget or
-// his pause on all harness activity, is not one a slot could take either, and
-// is said with that limit. Which members a free slot could take is asked of
-// one place (Epics.starts), so the running section and those lists cannot
-// disagree about it.
+// What the other lists say of the same ready items is settled by the one answer
+// to why an item has not started (notstarted.go), which asks the epics here.
 
 import (
 	"fmt"
@@ -325,101 +318,22 @@ func runningMembers(running int) string {
 	return fmt.Sprintf("%d members are running, and no other member is ready to start beside them", running)
 }
 
-// settleStallForEpics decides, in epic mode, what the lists of stuck and
-// unstartable work say of ready work the choosing of work has stopped over.
-//
-// The not-startable items are read before the epics are, so the stall is
-// first said against every pullable item, the work epic mode keeps out
-// included. Ready work outside every open epic never starts while epic mode is
-// on, whatever stopped the choosing, so it is never counted on the stall's
-// line: it is said as held by epic mode, as one group of nobody's. That needs
-// only the record of named epics and who it holds (Epics.keepsOut), not the
-// counts of the members, so a part of the reading that could not be read, such
-// as one run's record, does not put it back on the stall's line.
-//
-// What is left on that line is the members ready beside it. Where the session
-// is idle and nothing the named epics let start may start (Epics.starts, the
-// judgment the running section's line is made by), the session is idle because
-// there is nothing it may start, which is epic mode or a limit the operator set
-// doing what he asked rather than a stall: each member is said as held by its
-// epic's budget where that refuses it, and otherwise as held by epic mode, and
-// the stall's entry leaves the attention line, and so the Blocked list and the
-// problems drawn from it. An idle session with no member left on its line has
-// stopped nothing either, and its entry leaves the line the same way. A member
-// that may start beside the idle session is still the stall it always was, and
-// every other reason the choosing stopped keeps its own entry: each names its
-// own cause, the operator's pause among them.
-// It returns the attention line with the stall's entry taken off where it is.
-func (s *Standing) settleStallForEpics(stall Stall, needs []Attention) []Attention {
-	if !stall.Stopped() || !s.Epics.on() {
-		return needs
+// restsBecause is why the work epic mode keeps out does not start, beside the
+// stall given: that nothing in the named epics may start either, where a session
+// is idle over them (Epics.starts, the judgment the running section's line is
+// made by), and otherwise only that it is outside them. It also says whether
+// the epics' own work is held by parked items past the idle limit.
+func (e *Epics) restsBecause(stall Stall) (string, bool) {
+	starts, read := e.starts(false)
+	switch {
+	case stall.Reason != ReasonSessionIdle || !read || starts.startable > 0:
+		return outsideNamedEpics, false
+	case e.ParkedStall != nil:
+		return parkedInEpics, true
+	case len(starts.held) > 0:
+		return heldInEpics, false
 	}
-	starts, read := s.Epics.starts(false)
-	// Nothing the named epics let start may start, beside an idle session.
-	resting := stall.Reason == ReasonSessionIdle && read && starts.startable == 0
-	because := outsideNamedEpics
-	stalled := false
-	if resting {
-		because = nothingInEpicsReady
-		if len(starts.held) > 0 {
-			because = heldInEpics
-		}
-		if stalled = s.Epics.ParkedStall != nil; stalled {
-			because = parkedInEpics
-		}
-	}
-	var outside, budget, members []WorkItemRef
-	for i := range s.NotStartable {
-		refused := &s.NotStartable[i]
-		if refused.Kind != backlog.HeldByStall {
-			continue
-		}
-		ref := WorkItemRef{WorkItemID: refused.WorkItemID, Title: refused.Title}
-		if !s.Epics.keepsOut(refused.WorkItemID) {
-			if !resting {
-				members = append(members, ref)
-				continue
-			}
-			if held, byBudget := starts.budget[refused.WorkItemID]; byBudget {
-				refused.Kind = backlog.HeldByEpicBudget
-				refused.Reason = "held by the budget you set on " + held.epic + ", which refuses its start" + budgetRefusal(held.epic, held.why)
-				budget = append(budget, ref)
-				continue
-			}
-		}
-		refused.Kind = backlog.HeldOutsideEpics
-		refused.Reason = "held by epic mode: " + because + "; it starts once it is added to an open epic, or epic mode is turned off"
-		outside = append(outside, ref)
-	}
-	if len(outside) == 0 && len(budget) == 0 {
-		return needs
-	}
-	if s.NotStartableGroups != nil {
-		var groups []WaitGroup
-		for _, group := range s.NotStartableGroups {
-			if group.Kind != backlog.HeldByStall {
-				groups = append(groups, group)
-				continue
-			}
-			if len(members) > 0 {
-				groups = append(groups, group.recounted(members))
-			}
-		}
-		if len(budget) > 0 {
-			groups = append(groups, epicBudgetGroup(budget))
-		}
-		if len(outside) > 0 {
-			groups = append(groups, outsideEpicsGroup(outside, because, stalled))
-		}
-		s.NotStartableGroups = groups
-		s.NotStartableForOperator = ForOperator(groups)
-	}
-	if len(members) > 0 {
-		return needs
-	}
-	return slices.DeleteFunc(needs, func(entry Attention) bool {
-		return entry.Kind == AttentionStall && entry.Stall != nil && entry.Stall.Reason == ReasonSessionIdle
-	})
+	return nothingInEpicsReady, false
 }
 
 // outsideNamedEpics is why ready work outside the named epics does not start

@@ -224,7 +224,16 @@ func (s Standing) renderRunning() string {
 	// instead (renderPaused), so the two never name the same run. The head's
 	// figure still counts the developer slots as the scheduler does.
 	developers, publications = beingWorkedOn(developers), beingWorkedOn(publications)
+	underWay := s.UnderWayWithNoDeveloper()
 	switch {
+	case underWay != "":
+		if waiting != "" {
+			underWay += "; " + waiting
+		}
+		if len(developers) > 0 || waiting != "" || s.FreeSlots != nil || s.EmptySlotsForEpics != nil {
+			underWay += ":"
+		}
+		fmt.Fprintf(&rendered, "Running: %s\n", underWay)
 	case len(s.Running) == 0 && waiting == "":
 		if queued := queuedApartSays(s.MergeQueues); queued != "" {
 			fmt.Fprintf(&rendered, "Running: nothing; %s\n", queued)
@@ -264,6 +273,7 @@ func (s Standing) renderRunning() string {
 	}
 	rendered.WriteString(s.renderEmptySlots())
 	rendered.WriteString(s.renderEmptySlotsForEpics())
+	rendered.WriteString(s.renderFreeSlots())
 	// The slots with nothing in them, each with what it prefers, said under the
 	// runs where some slot prefers a label. A free slot that prefers a label is
 	// the one fact about capacity a reader cannot infer from the runs: it says
@@ -436,6 +446,75 @@ func (s Standing) RunningFigure() string {
 		said += "; " + queued
 	}
 	return said
+}
+
+// UnderWayWithNoDeveloper is what is under way while no developer slot is taken:
+// "No developer is working right now; 2 pieces are at GitHub's checks and 1 is
+// landing". A change GitHub has answered about and nothing has taken up is
+// counted apart from those still at its checks. It is empty where a developer
+// slot is taken, or where nothing is under way but approved changes waiting
+// their turn in the merge queue, which queuedApartSays says.
+func (s Standing) UnderWayWithNoDeveloper() string {
+	var checks, answered, landing, waiting, elsewhere int
+	for _, run := range s.Running {
+		switch {
+		case run.DocumentPublication:
+		case run.Slot != 0 || run.HoldsNoSlot == "":
+			return ""
+		default:
+			elsewhere++
+		}
+	}
+	for _, run := range s.PausedRuns {
+		switch {
+		case run.CIDecided != "":
+			answered++
+		case run.WaitingForCI:
+			checks++
+		case run.WaitingForGitHub != "":
+			landing++
+		default:
+			elsewhere++
+		}
+	}
+	for _, queue := range s.MergeQueues {
+		held := 0
+		for _, entry := range queue.Entries[:min(queue.Open, len(queue.Entries))] {
+			if entry.State != QueueEntryWaiting {
+				held++
+			}
+		}
+		landing += held
+		waiting += queue.Open - held
+	}
+	var said []string
+	for _, piece := range []struct {
+		number int
+		says   string
+	}{
+		{checks, "at GitHub's checks"},
+		{answered, "answered by GitHub's checks and next for the harness to take up"},
+		{landing, "landing"},
+		{waiting, "approved and waiting in the merge queue"},
+		{elsewhere, "waiting on something else"},
+	} {
+		if piece.number == 0 {
+			continue
+		}
+		number := fmt.Sprint(piece.number)
+		if len(said) == 0 {
+			number = count(piece.number, "piece")
+		}
+		said = append(said, number+" "+isAre(piece.number)+" "+piece.says)
+	}
+	if len(said) == 0 || checks+answered+landing+elsewhere == 0 {
+		return ""
+	}
+	last := said[len(said)-1]
+	if len(said) > 1 {
+		last = strings.Join(said[:len(said)-1], ", ") + " and " + last
+	}
+	return "No developer is working right now; " + last
 }
 
 // queuedApartSays is how many approved changes wait in the merge queues, said

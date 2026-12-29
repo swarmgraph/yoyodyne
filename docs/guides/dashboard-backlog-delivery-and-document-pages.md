@@ -47,7 +47,7 @@ Each row gives the item's priority, title and identifier; its state, the detail
 within it, and the step it has reached; how long it has been in that state, or
 `since: not recorded` with when it was filed; and who or what moves it next, or
 the item it comes after, with the reason on record. A ready item with no reason
-on record says `reason not worked out yet`. Choosing a title opens the item's
+on record says `ready, with no reason on record for not having started`. Choosing a title opens the item's
 card on the main page.
 
 The five bars count steps: held back, ready, being worked on, approved, merged.

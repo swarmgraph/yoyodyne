@@ -321,8 +321,10 @@ transient tracker read and wrote nothing further: no stop, no idle poll,
 no run, no hold. For seven and a half hours every surface here was correct and
 silent, and the operator found it by noticing.
 
-So something reads the absence. When nothing has started for ten minutes, the
-tracker reports work ready, and no hold, no full machine, no still-moving run and
+So something reads the absence. When nothing has started for ten minutes, some
+ready item has [no reason on
+record](../why-work-is-not-starting.md#why-each-ready-item-has-not-started) for
+not having started, and no hold, no full machine, no still-moving run and
 no provider usage window accounts for it, that is a stall: it is recorded durably
 against the product, and each one is sent as a direct message to every person the
 project granted direct-work and tagged to them by member id in the channel — and

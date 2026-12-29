@@ -49,8 +49,12 @@ func waitOf(state runstate.State, run RunningRun, paused bool, diskHeld string) 
 		case state.DependencyPause != nil:
 			return &runWait{what: "waiting on other work it depends on: ", items: append([]string(nil), state.DependencyPause.Blockers...), since: state.UpdatedAt}
 		case state.CIWait.Waiting():
-			// GitHub having decided, with nothing yet taking the run up, is a
-			// problem said beside the wait (RunningRun.CIDecided), not the wait.
+			// Once GitHub has answered the run no longer waits on its checks: the
+			// harness moves it next. That nothing has yet is the problem said
+			// beside this (RunningRun.CIDecided).
+			if decided := state.CIWait.Decided; decided != nil {
+				return &runWait{what: "GitHub's checks have answered: " + decided.Says + "; nothing has taken the change up yet, and the harness moves it next", since: decided.At}
+			}
 			return &runWait{what: "waiting on " + strings.Replace(state.CIWait.Summary(), "the forge's checks", "GitHub's checks", 1), since: state.CIWait.PushedAt}
 		case state.ForgeWait != nil:
 			return &runWait{what: "approved and " + state.ForgeWait.Says(), sinceSaid: true}

@@ -246,6 +246,10 @@ has the rule.
   ready work has waited beside an empty slot for the stall alarm's bound, ten
   minutes, counted from the first account of the stretch after the scheduler
   last found no slot empty, so a slot the next polls fill is not a problem.
+  It is a problem only where a ready item has [no reason on
+  record](why-work-is-not-starting.md#why-each-ready-item-has-not-started), or a
+  slot is still counted for a run that is gone. Otherwise the line says the slots
+  are free and what each item waits for.
   An account written before a restart is not said while the restarted
   session has not made its first pull, and no account is said while the
   scheduler is moving onto a new build within that move's limit, which the
@@ -260,17 +264,13 @@ has the rule.
   first five runs it counted and calling a start of its own with no run on
   record yet just that, and a run being taken up again into its own slot as
   one whose slot is kept for it; every free slot filled; or no ready work a
-  slot could take. A line that only said no slot stood empty could not tell a full
-  machine from an empty queue. It says it again whenever what it found
+  slot could take. It says it again whenever what it found
   changes, including the runs it counted.
 
   A run waiting on GitHub's checks holds no developer slot, and neither does a
   decided recovery the scheduler fires with no slot free. It fires one so the
   recovery's own capacity check records that the slots are full, and that start
-  is never counted against a slot until its run is on record. It was once
-  counted at the next pull while the tracker kept it
-  waiting, so that pull read full too and fired the next decision the same way,
-  and ready work did not start for hours while both slots stood empty on record.
+  is never counted against a slot until its run is on record.
 
   The scheduler counts a slot taken only for a run working in it. A start of
   its own is not counted once its run is recorded waiting on GitHub's checks or
@@ -308,18 +308,23 @@ has the rule.
   Without a pull running, the reading needs a run that went to wait on GitHub's
   checks after the scheduler's last word as its sign that a slot came free, and
   the five minutes, and the moment it gives, are counted from when the first of
-  those runs began waiting, not from the word itself. The scheduler only writes
-  again when what it says changes, so its word that every slot was taken can be
-  half an hour old while the runs it counted were developing the whole time. A
-  pull still running is dated from when it began. The development manager moves
+  those runs began waiting, not from the word itself. A pull still running is dated from when it began. The development manager moves
   every cause but the hold, because the scheduler and the reading disagree
   about the slots.
 
   ```text
   Running (2 of 3 developer slots taken: 2 developing, and developer slot 3 empty while ready work waits):
     …
-    problem: developer slot 3 left empty with 2 ready items waiting, because of a rule keeping work out: a rule keeps <item-id> out: sequenced behind work in flight: … This has stood since 2026-11-09 18:17 PST (1 hour ago), and it is the harness's to move: nothing: the slot is filled at the first poll after what keeps the work out ends
-      passed over (P0, reliability) Provider search path (<item-id>): sequenced behind work in flight: …
+    problem: developer slot 3 left empty with 2 ready items waiting, for a reason the scheduler could not name: …. This has stood since 2026-11-09 18:17 PST (1 hour ago), and it is the development manager's to move: find why the scheduler left the slot empty; it could not say
+  ```
+
+  With no developer slot taken, the line says what is still under way. A change
+  GitHub's checks have answered and nothing has taken up yet is counted apart;
+  its line under Waiting says when, and that the harness moves it next.
+
+  ```text
+  Running: No developer is working right now; 2 pieces are at GitHub's checks and 1 is landing:
+    3 developer slots are free; 3 ready items wait: it changes the same files as Provider search path (<item-id>)
   ```
 
   While epic mode is on, ready work outside the epics the operator named is not

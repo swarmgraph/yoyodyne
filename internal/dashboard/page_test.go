@@ -1197,6 +1197,7 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			`<span class="state-word tone-waiting">not being worked on</span>`,
 			`<p class="card-waits">Waiting on GitHub's checks (check) on commit 0123456789ab; since 2026-09-19 04:05 PDT.</p>`,
 			`<li class="card card-wait card-wait-decided tone-wrong edge-waits">`,
+			`<p class="card-waits">GitHub's checks have answered: every required check passed; nothing has taken the change up yet, and the harness moves it next; since 2026-09-19 05:05 PDT.</p>`,
 			`<p class="problem">GitHub has decided (every required check passed`,
 			`aria-expanded="true">Runs in flight not being worked on (2)</button>`,
 		},
@@ -1411,6 +1412,12 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 		// group's, said once in its heading, though the needs-a-human line marks
 		// fewer of its entries outside.
 		"outside-epics": {"Outside the open epics: 3"},
+		// Free slots beside ready items with a reason on record are said with
+		// what is under way and what the items wait for.
+		"ready-behind-work": {"No developer is working right now; 2 pieces are at GitHub's checks and 1 is landing. ",
+			"3 developer slots are free; 3 ready items wait: it changes the same files as work-one", "each ready item waits for something, and Held back says what"},
+		"ready-at-pull-request-limit": {"2 ready items wait: 2 pull requests are waiting (the limit is 2)", "whose: the harness"},
+		"ready-unknown-reason":        {"2 ready items wait: the moon is in the wrong phase", "next: nothing this build can name: the scheduler looks again at its next pull</span>"},
 		// While epic mode is on, a report no pass will start for is in its
 		// list's own group outside the open epics, uncounted, under its
 		// sentence; a critical one stays under its role, marked critical; and

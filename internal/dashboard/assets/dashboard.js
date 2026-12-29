@@ -1528,7 +1528,7 @@ var standingWarningAgeSeconds = 5 * 60;
     // slot with a run in it is said on that run's card.
     var idle = (standing.developer_slots || []).filter(function (slot) { return !slot.run_id && !slot.work_item_id; });
     clear(document.getElementById("live-list"));
-    if (running.length === 0 && working.length === 0 && idle.length === 0 && !standing.running_problem && !standing.working_problem) {
+    if (running.length === 0 && working.length === 0 && idle.length === 0 && !standing.no_developer_says && !standing.free_slots && !standing.running_problem && !standing.working_problem) {
       emptySection("live", "Nothing is being worked on, and no conversation has a turn in flight.");
       return;
     }
@@ -1544,7 +1544,9 @@ var standingWarningAgeSeconds = 5 * 60;
     // It counts slots, and a run waiting in a slot is in Waiting, so it is said
     // as the slots rather than as what is running.
     var byItem = document.getElementById("live-list");
-    if (!standing.running_problem && standing.running_says) {
+    if (!standing.running_problem && standing.no_developer_says) {
+      byItem.appendChild(el("span", null, standing.no_developer_says + ". "));
+    } else if (!standing.running_problem && standing.running_says) {
       byItem.appendChild(el("span", null, "Developer slots: " + standing.running_says + ". "));
     }
     if (!standing.running_problem && developers.length > 0) {
@@ -1555,6 +1557,15 @@ var standingWarningAgeSeconds = 5 * 60;
     var slots = document.getElementById("slots-idle");
     clear(slots);
     idle.forEach(function (slot) { slots.appendChild(el("li", "slot-idle", sentence(slot.says))); });
+    // Why the free slots take nothing, where every ready item has a reason on
+    // record: the read model's sentence, and each item's reason under it.
+    var freeSlots = standing.running_problem ? null : standing.free_slots;
+    if (freeSlots) {
+      slots.appendChild(el("li", "slot-idle", sentence(freeSlots.says)));
+      (freeSlots.items || []).forEach(function (item) {
+        slots.appendChild(el("li", "slot-idle", itemName(item.work_item_id, item.title) + ": " + item.wait_reason));
+      });
+    }
     foldShownList("slots-idle", "Developer slots standing idle (" + idle.length + ")");
     // In epic mode, free slots with nothing in the named epics ready to start
     // are said as that, in the read model's words, with what each epic waits
@@ -1644,7 +1655,7 @@ var standingWarningAgeSeconds = 5 * 60;
   }
 
   function pileWhose(group) {
-    return "next: " + group.next + "; whose: " + moverLabel(group.mover);
+    return "next: " + group.next + (group.mover ? "; whose: " + moverLabel(group.mover) : "");
   }
 
   // stage is one stage of the pipeline. Its label is a button that opens the
@@ -1766,6 +1777,8 @@ var standingWarningAgeSeconds = 5 * 60;
       stages.appendChild(stage("Startable", String(standing.startable), standing.waiting_for_slot.says, "stage-flowing", "startable"));
     } else if (standing.startable > 0) {
       stages.appendChild(stage("Startable", String(standing.startable), standing.startable === 1 ? "item the harness pulls next" : "items the harness pulls next", "stage-flowing", "startable"));
+    } else if (standing.free_slots) {
+      stages.appendChild(stage("Startable", "0", "each ready item waits for something, and Held back says what", "stage-clear", "startable"));
     } else {
       stages.appendChild(stage("Startable", "0", "nothing is waiting to be pulled", "stage-clear", "startable"));
     }

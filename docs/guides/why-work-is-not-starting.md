@@ -36,6 +36,35 @@ Part of: overview > status-and-factory-health
 
 This guide is for an operator who sees ready work in `yoyo status` or on the dashboard and nothing starting it. It answers why the scheduler passed a particular item over, where that reason is kept and when it is cleared, when a reason that has stood too long is shown as a problem and whose move ends it, and, for the case where nothing started at all, how a stretch of silence is recorded as a stall, how its start is dated, what a move onto a new build accounts for, which two readings notice it, and where it is read back. It then covers the work that left the ready queue without anything working on it: a claim a dead run left behind, and how the harness gives it back; who holds an item, and the assignee a claim sets and clears; and work a role's conversation carried, which a pull closes once its revision has landed.
 
+## Why each ready item has not started
+
+`yoyo status`, its lists, the dashboard, the work items page, the stall alarm
+and the hourly Slack line all ask one question of each ready item, and give the
+first of these on record:
+
+1. Something that stops all new work: your pause, a hold on new work, a provider
+   that is away or at its usage limit, a target branch that has diverged, the
+   scheduler moving onto a new build, or no scheduler running.
+2. The reason the scheduler kept on the item, in its own words, with its date.
+3. Epic mode, where the item is outside the open epics or its epic's budget is
+   spent. Work outside the open epics is listed under this even while something
+   in the first line stands, because lifting that would not start it.
+4. The scheduler's account of the slots its latest look left empty, where it
+   names a cause, such as the limit on open pull requests with the count and the
+   limit.
+5. Every developer slot being taken.
+
+The second and fourth count only while the scheduler is still looking: once its
+latest look began more than ten minutes ago, it has hung, and what it said
+before then is not why nothing starts now. A reason of a kind this build does
+not know is passed on in the scheduler's words, with nobody named to move it.
+
+**A stall is said only over a ready item none of these explains**, beside a free
+developer slot, once both have stood ten minutes. It counts and lists those
+items and no others. Before the ten minutes such an item is shown as ready, with
+nothing said against it. Every item that has a reason is listed under that reason
+instead, and is never called a stall.
+
 ## Reading why the scheduler has not started an item
 
 When a scheduling pass leaves a ready item unstarted — it would race a run in
@@ -103,12 +132,13 @@ A reason that has stood unchanged for longer than
 `execution.scheduling_wait_problem_after` (default `1h`) is shown as a problem,
 first in the list, with whose move ends it. That owner is the one the idle line
 and the stall alarm already give for the same kind of wait — "nobody's" for a
-wait behind a run in flight or a slot's preference, the harness's for a decision
+wait for a slot's preference, the harness's for a decision
 recorded and not yet carried out, the development manager's for a prerequisite
 the tree does not have, the operator's for a directive only he can resolve —
-and not an owner decided here. A wait on other work is never shown as a
-problem for how long it has stood: it lasts as long as the work it names, and
-that work is where a problem shows. The JSON reading carries the same items as
+and not an owner decided here. A wait on other work, or behind work under way
+that changes the same files, is never shown as a problem for how long it has
+stood: it lasts as long as the work it names, and that work is where a problem
+shows. The JSON reading carries the same items as
 `scheduling_waits` and the problems among them as `scheduling_wait_problems`.
 
 While the harness's state is being moved to the new home, every pull starts
@@ -148,8 +178,9 @@ limit still waiting to reset and no move onto a new build within its limit accou
 Work the tracker reports ready counts only where a developer run could be
 started for it: not work a conversation carries, not parked work, and, while
 epic mode is on, not work outside the epics the operator named. So a quiet line
-whose only ready work is outside the named epics opens no stall; one with a
-member of a named epic ready still does.
+whose only ready work is outside the named epics opens no stall. Neither does one
+whose every ready item has [a reason on record](#why-each-ready-item-has-not-started):
+the alarm counts only the items that have none.
 
 ```text
 nothing started on this product for 7h30m0s from 2026-08-31 23:05 PDT, with 3 items ready; it cleared at 2026-09-01 06:35 PDT

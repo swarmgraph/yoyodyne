@@ -71,7 +71,7 @@ func TestEpicWorkHeldOnlyByAParkedMemberStallsTheFactoryAndWakesTheLeadProductMa
 	said := slots.Says()
 	for _, want := range []string{
 		"The factory has stalled: developer slots have had nothing to start since",
-		"past the 30m0s limit, and the work in the epics you named is held only by parked items",
+		"past the limit of 30 minutes, and the work in the epics you named is held only by parked items",
 		"in " + stateEpic + ", Title " + stateOne + " (" + stateOne + ") is parked since",
 		"and holds 1 other member waiting on it",
 		"Parked for: must follow " + stateOther + ", which has not landed",

@@ -348,15 +348,25 @@ func pastSaid(elapsed time.Duration) string {
 	switch {
 	case elapsed < time.Minute:
 		return "less than a minute"
-	case elapsed < time.Hour:
-		return count(int(elapsed.Minutes()), "minute")
 	case elapsed >= 48*time.Hour:
 		return count(int(elapsed.Hours())/24, "day")
 	default:
-		hours, minutes := int(elapsed.Hours()), int(elapsed.Minutes())%60
-		if minutes == 0 {
-			return count(hours, "hour")
-		}
+		return hoursAndMinutes(elapsed.Truncate(time.Minute))
+	}
+}
+
+// hoursAndMinutes is a length of time to the minute in ordinary words, "2 hours
+// 14 minutes", leaving out a part that is zero.
+func hoursAndMinutes(elapsed time.Duration) string {
+	minutes := int(elapsed.Round(time.Minute) / time.Minute)
+	switch hours, minutes := minutes/60, minutes%60; {
+	case hours == 0 && minutes == 0:
+		return "less than a minute"
+	case minutes == 0:
+		return count(hours, "hour")
+	case hours == 0:
+		return count(minutes, "minute")
+	default:
 		return count(hours, "hour") + " " + count(minutes, "minute")
 	}
 }

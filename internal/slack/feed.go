@@ -321,6 +321,9 @@ type HarnessFeed struct {
 	// as stopped, as `yoyo status` does. It is the same store as Watch where the
 	// feed is assembled for a product; a feed without one reads the log alone.
 	WatchHolding readmodel.WatchHolding
+	// WatchPulls says when that session began its latest look for work, so what
+	// a hung session last said is not taken as why nothing starts now.
+	WatchPulls readmodel.WatchPulls
 	// UsageLimits is where a provider refusing the harness outside a run is read
 	// from: a conversation turn, an independent review. It is optional in the
 	// same sense the two above are, and what a feed assembled without one loses

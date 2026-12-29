@@ -154,7 +154,11 @@ With every epic ended the section is named in the line at the foot.
    standing idle stays in view; with every slot idle the section lists them
    rather than saying it is empty. Under them the section says the slot
    figure in the terminal's words, `Developer slots: 3 of 3 developer slots
-   taken: 2 developing, 1 in its checks; 1 document publication.` A
+   taken: 2 developing, 1 in its checks; 1 document publication.` With no
+   developer working and pieces still under way it says those instead: `No
+   developer is working right now; 2 pieces are at GitHub's checks and 1 is
+   landing.` Where slots are free and every ready item has a reason on record
+   for not having started, the list of idle slots ends with what they wait for. A
    document publication's card is titled `document publication`, names the
    document, and says it holds no developer slot; a run with no phase recorded
    says `starting`. The list of developer runs by work

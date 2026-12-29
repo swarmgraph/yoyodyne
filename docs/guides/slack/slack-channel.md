@@ -275,6 +275,10 @@ the forge to publish them:
 > intake after runs kept blocking, for 10 hours now, with 4 items ready to pull
 > and one promotion awaiting the forge.
 
+For an idle watch session only the ready items with [no reason on
+record](../why-work-is-not-starting.md#why-each-ready-item-has-not-started) count,
+so a session whose every ready item waits for something says nothing here.
+
 Five states count: the operator pausing all harness activity, a held intake
 (whoever held it), a watch session that has found nothing it can start, a watch
 session whose last read of the harness's store failed and is being retried, and

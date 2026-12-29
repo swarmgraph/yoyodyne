@@ -96,8 +96,8 @@ type Activity struct {
 	// waited a minute, not the night, and a scheduler that has just restarted
 	// has not yet left anything waiting.
 	WaitingSince time.Time
-	// Ready is how much admitted work the tracker itself calls ready. It is the
-	// whole of what separates a stall from a drained queue, and it costs a tracker
+	// Ready is how much ready work has no reason on record for not having
+	// started (StartReasons.Unexplained). It is the whole of what separates a stall from a drained queue, and it costs a tracker
 	// read, which is why Unexplained answers without it.
 	Ready int
 	// Running is how many developer runs are in flight *and still moving*, which

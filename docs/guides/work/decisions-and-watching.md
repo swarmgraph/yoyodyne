@@ -552,7 +552,8 @@ all there is, and the pass reports the dispatch nothing recorded.
 Everything above is what the session says about itself, which works exactly as
 long as it is choosing at all. So on every pull — at most once per
 `--stall-after`, ten minutes by default — it reads the durable records instead:
-nothing started for that long, work the tracker calls ready and that the
+nothing started for that long, ready work with [no reason on
+record](../why-work-is-not-starting.md#why-each-ready-item-has-not-started) that the
 session's own record of empty slots shows waiting for that long too, and no
 hold, full
 machine, still-moving run or provider usage window to account for it is

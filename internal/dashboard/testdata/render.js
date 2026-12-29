@@ -478,7 +478,30 @@ const epicsNoneOpen = Object.assign(fixture("standing-busy"), {
   epics: { mode: "epic", mode_says: "epic mode; only work in the epics you named starts", none_open_says: "Every epic you named has ended.", suggestions: 0, items_held_out: 0, passes_not_started: 0 },
 });
 
+// Free developer slots beside ready items that each have a reason on record, as
+// the read model words them: three behind a piece under way, with pieces at
+// GitHub's checks and one landing; two at the limit on open pull requests; and
+// one with a reason of a kind the build does not know, whose mover it does not
+// name.
+const notStarted = (kind, waitsOn, next, mover, reason, ids, extra) => Object.assign(fixture("standing-quiet"), {
+  admitted: ids.length,
+  developer_slots: [1, 2, 3].map((number) => ({ number: number, says: "developer slot " + number + " is free" })),
+  not_startable: ids.map((id) => ({ work_item_id: id, title: "Title of " + id, reason: reason, kind: kind })),
+  not_startable_groups: [{ kind: kind, count: ids.length, waits_on: waitsOn, next: next, mover: mover, items: ids.map((id) => ({ work_item_id: id, title: "Title of " + id })) }],
+  free_slots: { free: 3, says: "3 developer slots are free; " + ids.length + " ready items wait: " + reason },
+}, extra);
+const behindWork = notStarted("scheduler", "are ready and sequenced behind work in flight that they would race", "each is pulled at the first pull where the run it would have raced has ended", "harness",
+  "it changes the same files as work-one", ["item-a", "item-b", "item-c"],
+  { running_says: "none of 3 developer slots taken", no_developer_says: "No developer is working right now; 2 pieces are at GitHub's checks and 1 is landing" });
+const atPullRequestLimit = notStarted("scheduler", "are ready, and the scheduler says why they have not started: 2 pull requests are waiting (the limit is 2)", "nothing: the slot is filled at the first poll after what keeps the work out ends", "harness",
+  "2 pull requests are waiting (the limit is 2)", ["item-a", "item-b"], {});
+const unknownReason = notStarted("scheduler", "are ready, and the scheduler says why they have not started: the moon is in the wrong phase", "nothing this build can name: the scheduler looks again at its next pull", "",
+  "the moon is in the wrong phase", ["item-a", "item-b"], {});
+
 const pages = [
+  { name: "ready-behind-work", token: "t", standing: ok(behindWork), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
+  { name: "ready-at-pull-request-limit", token: "t", standing: ok(atPullRequestLimit), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
+  { name: "ready-unknown-reason", token: "t", standing: ok(unknownReason), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
   { name: "mode-epic", token: "t", standing: ok(epicModeOn), throughput: ok(fixture("throughput-busy")), spend: ok(fixture("spend-busy")) },
   { name: "mode-goal", token: "t", standing: ok(epicModeOff), throughput: ok(fixture("throughput-busy")), spend: ok(fixture("spend-busy")) },
   { name: "mode-changed", token: "t", standing: ok(epicModeOn), then: { "/api/standing": ok(epicModeOff) }, throughput: ok(fixture("throughput-busy")), spend: ok(fixture("spend-busy")) },

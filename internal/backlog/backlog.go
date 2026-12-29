@@ -1039,10 +1039,15 @@ const (
 	// HeldByDirective is an item an unresolved directive pauses. The queue does
 	// not make this refusal; the pipeline does, and the standing status names it.
 	HeldByDirective HoldKind = "directive"
-	// HeldByStall is a pullable item nothing is choosing: a switch, a full
-	// machine, or no session pulling. The queue does not make this refusal
+	// HeldByStall is a pullable item nothing is choosing: a switch, no session
+	// pulling, or a free slot with no reason on record for leaving it so. The queue does not make this refusal
 	// either; it is the pass-level stall said once against each item it stops.
 	HeldByStall HoldKind = "stalled"
+	// HeldByScheduler is a pullable item with a reason on record for not having
+	// started: the one the scheduler kept on it, or the one it gave for leaving
+	// a developer slot empty. The queue does not make this refusal; the standing
+	// status reads it back (internal/readmodel/notstarted.go).
+	HeldByScheduler HoldKind = "scheduler"
 	// HeldOutsideEpics is a pullable item outside the epics the operator named,
 	// while epic mode is on and nothing in those epics is ready: the watch
 	// session chooses nothing because nothing it may start is ready, so the

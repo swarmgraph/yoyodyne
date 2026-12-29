@@ -98,7 +98,7 @@ func TestAStallPastTheLimitIsFiledOnceAsACriticalReport(t *testing.T) {
 	if filed.Role != report.HarnessReporter || filed.Severity != report.SeverityCritical {
 		t.Fatalf("filed %+v, want a critical report in the harness's own voice", filed)
 	}
-	for _, want := range []string{"2h1m0s", "last pulled at", "development-manager-sweep", "bd list timed out"} {
+	for _, want := range []string{"2 hours 1 minute", "last pulled at", "development-manager-sweep", "bd list timed out"} {
 		if !strings.Contains(filed.Message, want) {
 			t.Errorf("message = %q, want it to carry %q", filed.Message, want)
 		}
