@@ -2367,3 +2367,33 @@ func TestDoctorSaysWhomTheDashboardServesAndNeedsNoTokenUnderMachine(t *testing.
 		}
 	}
 }
+
+// One run may never hold more than a quarter of what the machine allows one
+// user, whatever is written, and the doctor says what it is held to.
+func TestDoctorSaysARunProcessLimitAboveAQuarterIsHeldToIt(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		setting string
+		machine int
+		held    string
+	}{
+		{"  run_process_limit: 5000\n", 10666, "one run may hold 2666 processes"},
+		{"  run_process_limit: 2666\n", 10666, ""},
+		{"  run_process_limit: 5000\n", 0, ""},
+		{"  max_concurrent_developers: 1\n", 10666, ""},
+	} {
+		world := newWorld(t)
+		world.configuration = reportingConfig + "execution:\n" + tc.setting
+		world.storeSecrets()
+		environment := world.environment()
+		environment.UserProcessLimit = func() int { return tc.machine }
+		finding, found := findingFor(Diagnose(context.Background(), environment), "run-process-limit")
+		if found != (tc.held != "") {
+			t.Fatalf("%q on a machine that allows %d: finding = %+v, %t", tc.setting, tc.machine, finding, found)
+		}
+		if found && (finding.Status != StatusWarning || !strings.Contains(finding.Summary, tc.held) || finding.Remedy == "") {
+			t.Fatalf("finding = %+v, want a warning saying %q", finding, tc.held)
+		}
+	}
+}

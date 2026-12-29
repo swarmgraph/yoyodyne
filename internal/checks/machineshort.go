@@ -21,10 +21,37 @@ import (
 // with room, and then the check is judged as it always was. With both signs the
 // failure is the machine's, whatever tests the output names, unless the check's
 // own processes were more than half of the user's: then the change filled the
-// machine and the failure is the change's (Result.FilledMachine). What is done
+// machine and the failure is the change's (Result.FilledMachine). A check the
+// harness stopped because its run held too many processes is the change's
+// failure too, and is never asked about here: neither its output, nor the
+// machine's reading, nor its share of the processes changes that. What is done
 // about a machine's failure is the caller's
 // (internal/orchestrator/machineshort.go), so none of this is asked for a caller
 // that does nothing about it (Request.TellMachineFailures).
+
+// watchCheck is the watch one check is started with, from what its request asks
+// for: the check named, and each thing the watch says given to say before the
+// caller has it. Nil asks for none.
+func watchCheck(asked *execution.ProcessWatch, runID, command string, say func(string)) *execution.ProcessWatch {
+	if asked == nil {
+		return nil
+	}
+	watch := *asked
+	watch.RunID, watch.Whose, watch.Check, watch.Text = runID, execution.StoppedCheck, true, command
+	watch.Stopped = func(stop execution.ProcessStop) {
+		say(stop.Describe())
+		if asked.Stopped != nil {
+			asked.Stopped(stop)
+		}
+	}
+	watch.Crowded = func(crowding execution.ProcessCrowding) {
+		say(crowding.Describe())
+		if asked.Crowded != nil {
+			asked.Crowded(crowding)
+		}
+	}
+	return &watch
+}
 
 // cannotStartReasons are the operating system's words for having no room for
 // another process, in lower case. The list is closed: a line holding neither,

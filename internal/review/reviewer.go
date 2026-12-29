@@ -285,6 +285,9 @@ type Request struct {
 	// does any work (execution.LaunchGate). Nil starts it the ordinary way,
 	// which is how a run's own review has always been made.
 	LaunchGate *execution.LaunchGate
+	// Watch has the reviewer's processes counted for its run and a command of
+	// it stopped if the run holds too many (backend.RunRequest.Watch).
+	Watch *execution.ProcessWatch
 }
 
 // Reask is what the second asking of one review carries about the first. The
@@ -429,6 +432,16 @@ func (e ResumeRefusedError) Error() string {
 }
 
 func (e ResumeRefusedError) Unwrap() error { return e.Cause }
+
+// EndedReviewError is a review the harness ended before it gave a verdict,
+// because its run held more processes than one run may.
+type EndedReviewError struct {
+	Stop execution.ProcessStop
+}
+
+func (e EndedReviewError) Error() string {
+	return "the review gave no verdict: " + e.Stop.Describe()
+}
 
 // reaskPrompt is what the reviewer is told on the second asking: what was wrong
 // with its reply, and that only the reply is being asked for again. Nothing about
@@ -753,6 +766,7 @@ func (r Reviewer) Review(ctx context.Context, request Request) (Result, error) {
 		// Asked again by the adapter as the process starts.
 		AskBudget:  request.AskBudget,
 		LaunchGate: request.LaunchGate,
+		Watch:      request.Watch,
 		Recorder:   r.invocationRecorder(request),
 		// A reviewer that calls a tool named after one of the harness's blocks
 		// is handed the call back below and asked for its answer again.
@@ -773,6 +787,20 @@ func (r Reviewer) Review(ctx context.Context, request Request) (Result, error) {
 		// The review was never started, so there is no resume that failed to ask
 		// again: the run stops on the harness's own store, and no repair is spent.
 		return Result{RequestedModel: r.Model, LastSequence: lastSequence}, runstate.StopError{Class: runstate.StopRecording, Cause: err}
+	}
+	// Why a session the harness ended has ended is known, so nothing the
+	// provider's stream says of a lost connection is read from it.
+	if stop, ended := providerResult.Process.EndingStop(); ended {
+		return Result{
+			RequestedModel:  r.Model,
+			RequestedEffort: r.invocationEffort(request.Spend.Backend),
+			ResolvedModel:   providerResult.ResolvedModel,
+			ResolvedEffort:  providerResult.ResolvedEffort,
+			Loaded:          providerResult.Loaded,
+			SessionID:       providerResult.SessionID,
+			LastSequence:    max(lastSequence, providerResult.LastEvent),
+			ProcessStatus:   providerResult.Process.Status,
+		}, EndedReviewError{Stop: stop}
 	}
 	if err != nil {
 		err = fmt.Errorf("reviewer backend failed: %w", err)

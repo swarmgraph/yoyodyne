@@ -270,6 +270,11 @@ func (run *activeRun) resolveTeamConflict(ctx context.Context, request TeamBranc
 		}
 		return result, failure
 	}
+	// This run has no repair to hand an ended session back through, so it stops.
+	if err := run.errEndedSession(); err != nil {
+		_, failure := run.fail(err, runstate.StatusFailed)
+		return result, failure
+	}
 	merge := run.state.HarnessCommit
 	if merge == "" || merge == worktree.BaseCommit {
 		_, failure := run.fail(errors.New("the developer left nothing to commit, so the merge of the team's branch was not made"), runstate.StatusFailed)

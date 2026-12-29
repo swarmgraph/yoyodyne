@@ -811,6 +811,12 @@ type Execution struct {
 	//
 	// It selects when a check may start and nothing else, as HeavyChecks does.
 	HeavyChecksTotal *int `yaml:"heavy_checks_total,omitempty" json:"heavy_checks_total,omitempty"`
+	// RunProcessLimit is the most processes one run may hold, all its sessions
+	// and checks together. A run over it has the command holding the most
+	// stopped (execution.ProcessWatch). Nil is an eighth of the most the machine
+	// allows one user, and whatever is written here is held to a quarter of that
+	// (execution.RunProcessLimit).
+	RunProcessLimit *int `yaml:"run_process_limit,omitempty" json:"run_process_limit,omitempty"`
 	// DeveloperModels is the model a run takes for the work it is over, keyed by
 	// the item's labels and read in this list's own order: the first entry any of
 	// an item's labels matches is the model that item's developer invocations ask
@@ -1621,6 +1627,9 @@ func (c Config) Validate() error {
 	}
 	problems = append(problems, developerSlotProblems(c.Execution)...)
 	problems = append(problems, heavyCheckProblems(c)...)
+	if limit := c.Execution.RunProcessLimit; limit != nil && *limit < MinimumRunProcessLimit {
+		problems = append(problems, fmt.Sprintf("execution.run_process_limit is %d; one run has to be able to hold at least %d processes, and leaving it out allows an eighth of what the machine allows one user", *limit, MinimumRunProcessLimit))
+	}
 	problems = append(problems, failingTestProblems(c)...)
 	problems = append(problems, ciCheckProblems(c)...)
 	problems = append(problems, mainForgeCheckProblems(c)...)

@@ -42,6 +42,8 @@ type EnvironmentRequest struct {
 	// TestScratchVariable, and empty where it is given none.
 	TestScratch string
 	Permit      PermitRequest
+	// Watch is Request.Watch.
+	Watch *execution.ProcessWatch
 }
 
 // TestScratchVariable names the empty folder each run of an environment's check
@@ -62,6 +64,7 @@ func (request EnvironmentRequest) CheckRequest() Request {
 		Timeout:      request.TimeLimit,
 		Unbounded:    true,
 		Permit:       request.Permit,
+		Watch:        request.Watch,
 	}
 	if folder := strings.TrimSpace(request.TestScratch); folder != "" {
 		checkRequest.Env = append(checkRequest.Env, TestScratchVariable+"="+folder)

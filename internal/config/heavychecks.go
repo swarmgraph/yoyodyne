@@ -74,6 +74,18 @@ func heavyCheckMatches(name, command string) bool {
 	return rest == "" || unicode.IsSpace(rune(rest[0]))
 }
 
+// MinimumRunProcessLimit is the least execution.run_process_limit may be.
+const MinimumRunProcessLimit = 200
+
+// RunProcesses is the configured limit on one run's processes, and zero where
+// none is.
+func (e Execution) RunProcesses() int {
+	if e.RunProcessLimit == nil {
+		return 0
+	}
+	return *e.RunProcessLimit
+}
+
 // heavyCheckProblems refuses a heavy check that names no configured check, a
 // number of places that would let none run, and a total that would let none run
 // or that is more than the counts together allow. A name nothing matches would

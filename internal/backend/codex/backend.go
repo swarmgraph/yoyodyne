@@ -786,6 +786,17 @@ func (b Backend) Run(ctx context.Context, request backend.RunRequest) (returned 
 		// bound stops applying at it and a process still alive after it is
 		// waited out as background work instead.
 		Replied: parser.SawTerminal,
+		// Codex runs its commands through a second program of its own, and gives
+		// no way to tell a developer anything while the session goes on, so a
+		// developer's session is ended with the command that was stopped. A
+		// reviewer has nobody to tell.
+		Watch: request.WatchSession(execution.SessionPrograms(b.binary(), "codex", "codex-code-mode-host"), request.Role == domain.RoleDeveloper, func(said string) error {
+			recordErr := parser.RecordHarnessLine(said)
+			if recordErr != nil {
+				parseErrors = append(parseErrors, recordErr)
+			}
+			return recordErr
+		}),
 		// The budget is asked here, as the process is about to start and with
 		// the account the request carries now, and the runner compares its
 		// answer with that account before it starts anything.
@@ -916,7 +927,10 @@ func (b Backend) Run(ctx context.Context, request backend.RunRequest) (returned 
 	// expired login, an API nothing reaches — which until yoyodyne-ifd.400 ended
 	// the attempt as a process failure nobody classified, on this adapter by
 	// decision pending a recorded occurrence.
-	if processResult.Status == execution.ProcessFailed && !parser.SawTerminal() && !parser.SawUsageLimit() {
+	//
+	// A session the harness ended for the processes it started has nothing to
+	// say about its provider either.
+	if processResult.Status == execution.ProcessFailed && !processResult.EndedForProcesses && !parser.SawTerminal() && !parser.SawUsageLimit() {
 		parser.ObservePlainOutput()
 	}
 	result := assemble()
@@ -934,6 +948,9 @@ func (b Backend) Run(ctx context.Context, request backend.RunRequest) (returned 
 	}
 	if processResult.Status == execution.ProcessFailed {
 		result.IsError = true
+		if stop, ended := processResult.EndingStop(); ended {
+			result.StopReason = stop.Describe()
+		}
 		if result.StopReason == "" {
 			result.StopReason = fmt.Sprintf("process_exit_%d", processResult.ExitCode)
 		}

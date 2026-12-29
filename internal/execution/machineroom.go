@@ -93,33 +93,135 @@ func (m Machine) Read(of CheckProcesses) MachineReading {
 		return reading
 	}
 	reading.ProcessLimit = userProcessLimit()
-	byPID := make(map[int]processEntry, len(entries))
-	for _, entry := range entries {
-		byPID[entry.PID] = entry
-	}
-	for _, entry := range entries {
-		count := max(entry.Threads, 1)
-		reading.Processes += count
-		if of.holds(byPID, entry) {
-			reading.Held += count
-		}
-	}
+	reading.Processes = processCount(entries)
+	reading.Held = of.heldAmong(newProcessTree(entries))
 	return reading
 }
 
-// holds reports a process of the check, or one a process of the check started.
-func (c CheckProcesses) holds(byPID map[int]processEntry, entry processEntry) bool {
-	seen := map[int]bool{}
-	for found := true; found && entry.PID > 1 && !seen[entry.PID]; entry, found = byPID[entry.Parent] {
-		seen[entry.PID] = true
-		if c.ProcessGroup > 0 && entry.Group == c.ProcessGroup {
-			return true
-		}
-		if id, carries := runIdentityIn(entry.Environment); carries {
-			return c.RunID != "" && id == c.RunID
+// count is what a process counts toward the machine's limit: one, or as many
+// as it has threads where the limit counts those.
+func (e processEntry) count() int { return max(e.Threads, 1) }
+
+func processCount(entries []processEntry) int {
+	total := 0
+	for _, entry := range entries {
+		total += entry.count()
+	}
+	return total
+}
+
+// heldAmong is how many of the listed processes are the check's, or were
+// started by a process of the check.
+func (c CheckProcesses) heldAmong(tree *processTree) int {
+	if c.RunID == "" && c.ProcessGroup <= 0 {
+		return 0
+	}
+	signs := runSigns{groups: map[int]string{}}
+	if c.ProcessGroup > 0 {
+		signs.groups[c.ProcessGroup] = c.RunID
+	}
+	held := 0
+	for pid, run := range signs.runs(tree) {
+		if run == c.RunID {
+			held += tree.byPID[pid].count()
 		}
 	}
-	return false
+	return held
+}
+
+// processTree is one reading's processes in an order that has each after its
+// parent. What a process takes from those above it is worked out once in that
+// order and kept, never by climbing from each process: a runaway command can be
+// one chain thousands long, and climbing it from every process would take longer
+// than the command takes to use up the machine.
+type processTree struct {
+	byPID map[int]processEntry
+	order []processEntry
+	// followed counts the parents looked up, so that a test can hold the work to
+	// the number of processes.
+	followed int
+}
+
+func newProcessTree(entries []processEntry) *processTree {
+	t := &processTree{byPID: make(map[int]processEntry, len(entries)), order: make([]processEntry, 0, len(entries))}
+	for _, entry := range entries {
+		t.byPID[entry.PID] = entry
+	}
+	placed := make(map[int]bool, len(entries))
+	var climbed []processEntry
+	for _, entry := range t.byPID {
+		climbed = climbed[:0]
+		// A loop of parents, which a list read while numbers are handed on can
+		// show, ends at the first process met twice.
+		for listed := true; listed && !placed[entry.PID]; entry, listed = t.parent(entry) {
+			placed[entry.PID] = true
+			climbed = append(climbed, entry)
+		}
+		for index := len(climbed) - 1; index >= 0; index-- {
+			t.order = append(t.order, climbed[index])
+		}
+	}
+	return t
+}
+
+func (t *processTree) parent(entry processEntry) (processEntry, bool) {
+	t.followed++
+	parent, listed := t.byPID[entry.Parent]
+	return parent, listed
+}
+
+// below is every process with one of targets running above it.
+func (t *processTree) below(targets map[int]processEntry) map[int]bool {
+	below := map[int]bool{}
+	for _, entry := range t.order {
+		parent, listed := t.parent(entry)
+		if !listed || parent.PID <= 1 {
+			continue
+		}
+		target, targeted := targets[parent.PID]
+		if targeted && target.Start == parent.Start || below[parent.PID] {
+			below[entry.PID] = true
+		}
+	}
+	return below
+}
+
+// runSigns says whose run each process of one reading is, which is the one way
+// the harness counts: for a check on a short machine above, and for a run
+// against its limit (runwatch.go). groups is the process groups the harness
+// made, each with its run, empty for a check of no run.
+type runSigns struct {
+	groups map[int]string
+}
+
+// runs is each process's run, named by the nearest sign, on the process itself
+// or on the running processes above it. One with no sign is left out. An
+// identifier says more than a group, so a process of another run is never
+// counted for the one whose group it is in; a group made for no run is known by
+// the group alone, because a harness started inside a run passes that run's
+// identifier on.
+func (s runSigns) runs(tree *processTree) map[int]string {
+	runs := make(map[int]string, len(tree.order))
+	for _, entry := range tree.order {
+		if entry.PID <= 1 {
+			continue
+		}
+		run, grouped := s.groups[entry.Group]
+		if id, carries := runIdentityIn(entry.Environment); carries && (!grouped || run != "") {
+			runs[entry.PID] = id
+			continue
+		}
+		if grouped {
+			runs[entry.PID] = run
+			continue
+		}
+		if parent, listed := tree.parent(entry); listed {
+			if above, signed := runs[parent.PID]; signed {
+				runs[entry.PID] = above
+			}
+		}
+	}
+	return runs
 }
 
 // trialProgram is the small program started to find out whether programs start

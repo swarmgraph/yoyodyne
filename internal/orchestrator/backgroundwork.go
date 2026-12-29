@@ -40,6 +40,9 @@ func outlivedReply(result backend.RunResult) (execution.AfterReply, bool) {
 func backgroundWorkEnding(account execution.AfterReply) string {
 	switch account.Outcome {
 	case execution.AfterReplyEnded:
+		if account.OverLimit {
+			return "the developer's turn ended while processes it had started in the background were still running; the run then held more processes than one run may on this machine, so the harness stopped them at once"
+		}
 		return fmt.Sprintf("the developer's turn ended while processes it had started in the background were still running; they were still running %s after the reply, so the harness ended them",
 			waitedFor(account.Bound()))
 	case execution.AfterReplyExited:

@@ -123,6 +123,11 @@ func (a *activeRun) checkRoundChecks(ctx context.Context) error {
 	if failing, owed := a.refusedPushFailure(); owed {
 		return failing
 	}
+	// So is a session the harness ended for the processes its run held
+	// (processlimit.go).
+	if failing, owed := a.endedSessionFailure(); owed {
+		return failing
+	}
 	if a.state.CIWait != nil {
 		return a.settleCIWait(ctx)
 	}

@@ -616,6 +616,11 @@ func (r *resolution) apply(applied layer) error {
 			r.config.Execution.HeavyChecksTotal = &total
 			r.origins["execution.heavy_checks_total"] = applied.origin
 		}
+		if execution.RunProcessLimit != nil {
+			limit := *execution.RunProcessLimit
+			r.config.Execution.RunProcessLimit = &limit
+			r.origins["execution.run_process_limit"] = applied.origin
+		}
 		// Checks on CI inherits key by key; its two lists are replaced and copied
 		// like the check lists, for the same two reasons.
 		if ci := execution.CIChecks; ci != nil {

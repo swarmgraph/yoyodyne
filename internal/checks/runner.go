@@ -94,7 +94,9 @@ type Result struct {
 	// Passed is false and the list stops at it, as at any failure.
 	MachineShort *MachineShortage `json:"machine_short,omitempty"`
 	// FilledMachine says, for a check whose own processes filled the machine, how
-	// many it held and how many the machine allows. The failure is the change's.
+	// many it held and how many the machine allows, and for one the harness
+	// stopped because its run held too many processes, that and why. The failure
+	// is the change's.
 	FilledMachine string `json:"filled_machine,omitempty"`
 	// FailingTests is what the project's declared reading (failingtests.go) made
 	// of a check that ran and exited non-zero: each failing test with its file,
@@ -182,6 +184,11 @@ type Request struct {
 	// it again. Every other caller gets each check judged with neither: one whose
 	// shell never started is an error and no result.
 	TellMachineFailures bool
+	// Watch has every check's processes counted for its run and the check
+	// stopped if the run holds more than one run may (execution.ProcessWatch);
+	// the runner fills in what each check is. A check stopped so is the change's
+	// failure (Result.FilledMachine). Nil watches none.
+	Watch *execution.ProcessWatch
 	// Yield starts every check at a lower priority than the harness's own
 	// processes, so it takes the machine's spare time (yield.go). Only the
 	// supervisor's runs on the branch's head ask for it.
@@ -470,6 +477,13 @@ func (r Runner) Run(ctx context.Context, request Request, sink func(execution.Ev
 			Gate:         gate,
 			Started:      machine.started,
 		}
+		launched.Watch = watchCheck(request.Watch, request.RunID, safeCommand, func(said string) {
+			if emitErr := emit(request.RunID, sequence, clock, sink, execution.EventProcessOutput, map[string]any{
+				"kind": "check", "command": safeCommand, "stream": "harness", "text": said,
+			}); emitErr == nil {
+				lastAccepted = sequence.Last()
+			}
+		})
 		if request.Yield {
 			launched = yielding(launched)
 		}
@@ -589,9 +603,13 @@ func (r Runner) Run(ctx context.Context, request Request, sink func(execution.Ev
 		// (machineRefusals) could not run either, and is judged the same way.
 		//
 		// The machine having no room to start programs is asked first, whatever
-		// the output names (machineshort.go).
+		// the output names (machineshort.go), unless the harness stopped the check
+		// for what it started: it knows why that one failed.
 		var machineShort *MachineShortage
-		if processResult.Status == execution.ProcessFailed {
+		stop, stopped := processResult.EndingStop()
+		if stopped {
+			failure.filledMachine = stop.Describe()
+		} else if processResult.Status == execution.ProcessFailed {
 			machineShort, failure.filledMachine = machine.judge()
 		}
 		var couldNotRun string
@@ -618,12 +636,12 @@ func (r Runner) Run(ctx context.Context, request Request, sink func(execution.Ev
 			MachineShort:    machineShort,
 			FilledMachine:   failure.filledMachine,
 		}
-		if tests != nil && processResult.Status == execution.ProcessFailed && couldNotRun == "" {
+		if tests != nil && processResult.Status == execution.ProcessFailed && couldNotRun == "" && !stopped {
 			read := tests.finish()
 			result.FailingTests = &read
 			failure.failingTests = read.Describe()
 		}
-		if !passed && failure.observed {
+		if !passed && (failure.observed || stopped) {
 			result.FailureOutput = failure.render()
 		}
 		results = append(results, result)
