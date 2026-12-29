@@ -570,7 +570,7 @@ func listEveryItem(ctx context.Context, source DeliveryTracker, readings Tracker
 	var shared *sharedTracker
 	if whole, ok := source.(Tracker); ok && readings != nil {
 		var sharing Sources
-		sharing, shared = Sources{Tracker: whole, TrackerReadings: readings, TrackerTimeout: timeout, Now: now}.sharing()
+		listCtx, sharing, shared = Sources{Tracker: whole, TrackerReadings: readings, TrackerTimeout: timeout, Now: now}.sharing(listCtx)
 		tracker = sharing.Tracker
 	}
 	items, err := tracker.List(listCtx, "")

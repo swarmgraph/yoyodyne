@@ -138,7 +138,7 @@ func ReadWorkItemTitles(ctx context.Context, sources Sources) (*WorkItemTitles, 
 	}
 	if sources.TrackerReadings != nil {
 		var shared *sharedTracker
-		sources, shared = sources.sharing()
+		ctx, sources, shared = sources.sharing(ctx)
 		defer shared.finish()
 	}
 	items, err := sources.list(ctx, "")

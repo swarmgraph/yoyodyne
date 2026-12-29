@@ -19,7 +19,9 @@ import (
 // person's reading first goes ahead of it, and then keeps its place. The
 // readings of one picture, made under one ForPageRefresh, share that time, so a
 // picture that reads the tracker several times is not held back afresh by each
-// and still finishes while a conversation is busy.
+// and still finishes while a conversation is busy. Once it is used up, the rest
+// of the picture's readings keep their place from when they join the line. The
+// next picture, made under a ForPageRefresh of its own, starts afresh.
 
 // turnKind is what a call is for. A greater kind is answered no later than a
 // smaller one, so a call may be answered from another's reading of the same
@@ -102,6 +104,9 @@ func (p *passedOver) total() time.Duration {
 	return p.spent
 }
 
+// usedUp reports that the readings sharing it may be passed over no more.
+func (p *passedOver) usedUp() bool { return p.total() >= pageReadingPassedFor }
+
 // passedOverOf is what the reading made under ctx counts its time passed over
 // in: its picture's, or one of its own.
 func passedOverOf(ctx context.Context) *passedOver {
@@ -127,6 +132,16 @@ func ForPageRefresh(ctx context.Context) context.Context {
 	}
 	ctx = context.WithValue(ctx, passedOverKey{}, &passedOver{})
 	return context.WithValue(ctx, turnKindKey{}, turnPage)
+}
+
+// OnePicture is ctx for the readings that together make one picture: where this
+// client's readings only refresh pages (RefreshesPages), they share one
+// picture's time to be passed over rather than each having its own.
+func (c Client) OnePicture(ctx context.Context) context.Context {
+	if !c.RefreshesPages {
+		return ctx
+	}
+	return ForPageRefresh(ctx)
 }
 
 // kindOf is the kind of the call made under ctx with verb. Only a reading is

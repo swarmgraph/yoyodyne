@@ -117,7 +117,11 @@ func (c Client) takeTurn(ctx context.Context, kind turnKind) (func(), error) {
 	}
 	waiting, cancel := context.WithTimeout(ctx, c.timeout())
 	defer cancel()
-	name, ticket, err := takeTicket(waiting, root, kind)
+	over := passedOverOf(ctx)
+	// A reading of a picture whose time is used up keeps its place from the
+	// start, so no person's reading goes ahead of it at all.
+	keepsPlace := kind == turnPage && over.usedUp()
+	name, ticket, err := takeTicket(waiting, root, kind, keepsPlace)
 	if err != nil {
 		return nil, fmt.Errorf("take a turn at the tracker's store: %w", err)
 	}
@@ -126,7 +130,7 @@ func (c Client) takeTurn(ctx context.Context, kind turnKind) (func(), error) {
 		_ = unlockWriteFile(ticket)
 		_ = ticket.Close()
 	}
-	line := turnLine{root: root, directory: filepath.Join(store, turnDirectory), mine: name, ticket: ticket, over: passedOverOf(ctx)}
+	line := turnLine{root: root, directory: filepath.Join(store, turnDirectory), mine: name, ticket: ticket, over: over, keepsPlace: keepsPlace}
 	defer func() {
 		if line.passed {
 			line.over.end()
@@ -171,8 +175,10 @@ const turnTakingLock = writeLockDirectory + "/turns-taking.lock"
 // earlier than one already made, held and let through: the earlier-named call
 // finds nothing ahead of it, because the other is named after it, and the two
 // run at once. Taking the clock, making the file and holding it under one lock
-// means a ticket that exists is never named after one made later.
-func takeTicket(ctx context.Context, root repowrite.Root, kind turnKind) (string, *os.File, error) {
+// means a ticket that exists is never named after one made later. A ticket that
+// keeps its place from the start says so before the lock is let go, so no
+// ticket taken after it is ever seen beside it without that.
+func takeTicket(ctx context.Context, root repowrite.Root, kind turnKind, keepsPlace bool) (string, *os.File, error) {
 	taking, err := root.OpenAppend(turnTakingLock, 0o600, 0o700)
 	if err != nil {
 		return "", nil, err
@@ -189,12 +195,23 @@ func takeTicket(ctx context.Context, root repowrite.Root, kind turnKind) (string
 	}
 	// A process looking whether this ticket is held takes it shared for a
 	// moment, so taking it here may have to wait that moment out.
-	if err := lockWriteFile(ctx, ticket); err != nil {
+	err = lockWriteFile(ctx, ticket)
+	if err == nil && keepsPlace {
+		err = sayKeepsPlace(ticket)
+	}
+	if err != nil {
 		_, _ = root.RemoveFile(turnDirectory + "/" + name)
 		_ = ticket.Close()
 		return "", nil, err
 	}
 	return name, ticket, nil
+}
+
+// sayKeepsPlace writes on a page reading's ticket that it is passed over no
+// more, which every person's reading looks for before it goes ahead.
+func sayKeepsPlace(ticket *os.File) error {
+	_, err := ticket.WriteString("keeps its place\n")
+	return err
 }
 
 // turnName is the name of a ticket taken at taken by process pid: the time
@@ -264,8 +281,8 @@ func (l *turnLine) come() (*os.File, string, error) {
 
 // waitsFor is what this call has to wait for as the line now stands, relative
 // to the store, and "" for nothing. A page's reading that has been passed over
-// for pageReadingPassedFor says on its ticket that it keeps its place, which every
-// person's reading looks for before it goes ahead.
+// for pageReadingPassedFor, or whose picture has, says on its ticket that it
+// keeps its place.
 func (l *turnLine) waitsFor() (string, error) {
 	ahead, passing := l.look(time.Now())
 	if passing != "" && !l.keepsPlace {
@@ -273,8 +290,8 @@ func (l *turnLine) waitsFor() (string, error) {
 			l.passed = true
 			l.over.begin()
 		}
-		if l.over.total() >= pageReadingPassedFor {
-			if _, err := l.ticket.WriteString("keeps its place\n"); err != nil {
+		if l.over.usedUp() {
+			if err := sayKeepsPlace(l.ticket); err != nil {
 				return "", err
 			}
 			l.keepsPlace = true

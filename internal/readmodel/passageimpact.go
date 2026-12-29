@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/mason-bryant/yoyodyne/internal/artifact"
+	"github.com/mason-bryant/yoyodyne/internal/beads"
 )
 
 // MaxImpactLines is the most a change's list holds; what is left out is
@@ -158,6 +159,8 @@ func ReadPassageImpact(ctx context.Context, reading DesignDocuments, id, address
 	read func(ctx context.Context, commit, path string) ([]byte, error),
 	overlaps func(ctx context.Context, document string) (WaitingOverlaps, error),
 	titles func(ctx context.Context) (*WorkItemTitles, error)) (PassageImpact, error) {
+	// overlaps and titles each read the tracker, for this one answer.
+	ctx = beads.ForPageRefresh(ctx)
 	graph := graphOf(ctx, reading, read)
 	key := passageKey(id, address)
 	if _, found := graph.nodes[key]; !found {
