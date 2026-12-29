@@ -142,7 +142,7 @@ The rules for a developer run's checks with `execution.ci_checks` turned on were
 
 ## A check the machine failed
 
-A check whose output says a program could not be started for want of processes or memory is the machine's failure, not the change's, where the machine itself was short of either when the line arrived or when the check ended (`internal/checks/machineshort.go`; the reading is `internal/execution/machineroom.go`). The list stops at it. The caller decides what follows: a developer run and the merge queue wait and run it again. A check that held more than half of the user's processes on a machine short of them is an ordinary failure that says how many it held. [The guide on checks](../guides/configuration/runs.md#a-check-the-machine-failed) gives the figures.
+A check whose output says a program could not be started for want of processes or memory is the machine's failure, not the change's, where the machine itself was short of either when the line arrived or when the check ended (`internal/checks/machineshort.go`; the reading is `internal/execution/machineroom.go`). The list stops at it. The caller decides what follows: a developer run and the merge queue wait and run it again. A check that held more than half of the user's processes on a machine short of them is an ordinary failure that says how many it held. [The guide on checks](../guides/checks-and-review-limits.md#a-check-the-machine-failed) gives the figures.
 
 ## What it connects to
 

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/orchestrator/orchestratortest"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
@@ -86,4 +87,51 @@ func TestAQueueEntryLeavesUnchargedOnceItsRerunsAreSpent(t *testing.T) {
 	if f.checks.count != 4 || f.machineReports() != 1 {
 		t.Fatalf("checked %d times with %d reports, want the first run, three more, and one report", f.checks.count, f.machineReports())
 	}
+}
+
+// The queue runs a check that failed on a candidate again on the target branch
+// itself, to learn whose the failure is. A machine that could not start a
+// program there says nothing about the branch, so no item says it is broken.
+func TestTheQueuesCheckOfTheTargetItselfIsRunAgainWhereTheMachineFailedIt(t *testing.T) {
+	t.Parallel()
+
+	fixture := func(t *testing.T, machine *fedMachine) (*promotionFixture, *orchestratortest.RecordingFiler) {
+		f := shortQueue(t, 0, machine)
+		f.promoter.Repair = &recordingRepair{}
+		filer := &orchestratortest.RecordingFiler{}
+		f.worker.Pipeline.Filer = filer
+		// The change breaks the check, and the machine fails it once on the target.
+		f.worker.Pipeline.Config.Checks = []string{"if grep -qs implemented feature.txt; then echo broken; exit 1; fi; " +
+			failsForTheMachine(t, 1, "fork/exec /usr/bin/git: resource temporarily unavailable")}
+		return f, filer
+	}
+	t.Run("once programs can start", func(t *testing.T) {
+		t.Parallel()
+
+		f, filer := fixture(t, &fedMachine{shortLooks: 1})
+		verification, err := f.work()
+		if err != nil {
+			t.Fatalf("Work() error = %v", err)
+		}
+		generation := verification.Generation
+		if base := generation.BaseCheck; !base.Settled() || !base.Passed || base.RedItem != "" || len(filer.Filed) != 0 {
+			t.Fatalf("base check = %#v with %d items filed, want the target passing and nothing filed", base, len(filer.Filed))
+		}
+		if len(generation.MachineWaits) != 1 || generation.MachineWaits[0].Commit != generation.TargetBase || generation.MachineWaits[0].Reruns != 1 {
+			t.Fatalf("machine waits = %#v, want one rerun on the target's commit", generation.MachineWaits)
+		}
+	})
+	t.Run("while they cannot", func(t *testing.T) {
+		t.Parallel()
+
+		f, filer := fixture(t, &fedMachine{shortLooks: -1})
+		for pass := 1; pass <= 2; pass++ {
+			if waited := f.pass(queueKey); waited.Outcome != runstate.MergeQueuePassWaiting || !strings.Contains(waited.Says, "every entry keeps its place") {
+				t.Fatalf("pass %d = %#v, want the queue waiting for the machine", pass, waited)
+			}
+		}
+		if len(filer.Filed) != 0 || f.landing().Handback != nil || f.machineReports() != 1 {
+			t.Fatalf("%d items filed, handback %#v, %d reports; want nothing filed or handed back and one report", len(filer.Filed), f.landing().Handback, f.machineReports())
+		}
+	})
 }
