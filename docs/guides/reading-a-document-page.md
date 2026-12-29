@@ -520,8 +520,8 @@ serves](configuration/goals.md#the-agreed-passages-an-item-serves), or both.
   it, and says whether its words have changed since; **Open the passage as it
   stands now** goes to it. A passage in a document that could not be read says
   that, and not that the passage is gone.
-- **Open work**: each unfinished item with its state, in the words the work items
-  page uses.
+- **Open work**: each unfinished item with its state, in the words and colour
+  the work items page uses.
 - **Landed changes**: what landed for each item and when, from the merge queue's
   records. A change they do not name is looked for in the first lines of the
   newest 1,000 merge commits, and the panel says how many older ones were not

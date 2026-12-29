@@ -670,30 +670,14 @@ func TestTheEntryCardsAreHeadedByTheModelsKinds(t *testing.T) {
 	}
 }
 
-// The words a program manager's badge says are the model's statuses, every one
-// of them, so a status the page has no class for cannot arrive unannounced, and
-// the section and the report card read the instances the standing carries and
-// the report the model serves, and nothing else.
-func TestTheProgramManagersSectionSaysTheModelsStatuses(t *testing.T) {
+// The program managers section and the report card read the instances the
+// standing carries and the report the model serves, and nothing else. That
+// every status the model holds has words and a colour is held by
+// TestThePagesWordsCoverTheReadModelsValues.
+func TestTheProgramManagersSectionReadsTheModel(t *testing.T) {
 	t.Parallel()
 	w := serve(t, stubReader{standing: standingWith("title")})
 	_, script := w.get("/assets/dashboard.js", nil)
-	var named []readmodel.ProgramManagerStatus
-	for _, line := range strings.Split(script, "\n") {
-		if !strings.Contains(line, `{ status: "`) {
-			continue
-		}
-		named = append(named, readmodel.ProgramManagerStatus(strings.Split(line, `"`)[1]))
-	}
-	statuses := []readmodel.ProgramManagerStatus{readmodel.ProgramManagerBlocked, readmodel.ProgramManagerStale, readmodel.ProgramManagerWorking}
-	if len(named) != len(statuses) {
-		t.Fatalf("the script names %d statuses, and the model has %d: %v against %v", len(named), len(statuses), named, statuses)
-	}
-	for i, status := range statuses {
-		if named[i] != status {
-			t.Fatalf("the script's status %d is %q, and the model's is %q", i, named[i], status)
-		}
-	}
 	for _, expected := range []string{"standing.program_managers", "standing.program_managers_problem", `"/api/program-managers/" + encodeURIComponent(agent)`, "instance.stale_says", "instance.blockers", "instance.claims", "instance.missed_pass", "miss.what"} {
 		if !strings.Contains(script, expected) {
 			t.Fatalf("the script does not read %q from the model:\n%s", expected, script)
@@ -995,9 +979,9 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 		// A run whose clean-up was handed to the development manager is listed
 		// among the leftovers of finished work, in a group that opens folded, and
 		// not counted as stalled.
-		"run-steps": {"Stalled (3): work that should be moving and is not", `data-fold="problems:leftover" aria-expanded="false"`, "Cleanup after finished work (1): on closed items, or cleanups handed to the development manager; none of it counts as stalled", `<span class="held-state">cleanup after finished work</span>`, "handed to the development manager in report report-0123456789abcdef0123456789abcdef", "Next tried after ",
+		"run-steps": {"Stalled (3): work that should be moving and is not", `data-fold="problems:leftover" aria-expanded="false"`, "Cleanup after finished work (1): on closed items, or cleanups handed to the development manager; none of it counts as stalled", `<span class="state-word tone-plain">cleanup after finished work</span>`, "handed to the development manager in report report-0123456789abcdef0123456789abcdef", "Next tried after ",
 			"the development manager's — a clean-up of this run failed the same way on three maintenance passes in a row and was handed to her; her `retry-cleanup` has the next pass try it again"},
-		"pass-failures":            {`<h2 id="factory-heading">Problems</h2>`, "Not working (1): a part of the harness is down, a task keeps failing, or a record cannot be read", `<span class="held-state">not working</span>`, "maintenance has failed 5 times", "Oct 4, 12:00 UTC; latest Oct 4, 12:20 UTC", "5 runs spent on it", "none admitted yet", "factory-flow program manager factory-flow-pm", "development manager resolves the cause"},
+		"pass-failures":            {`<h2 id="factory-heading">Problems</h2>`, "Not working (1): a part of the harness is down, a task keeps failing, or a record cannot be read", `<span class="state-word tone-wrong">not working</span>`, "maintenance has failed 5 times", "Oct 4, 12:00 UTC; latest Oct 4, 12:20 UTC", "5 runs spent on it", "none admitted yet", "factory-flow program manager factory-flow-pm", "development manager resolves the cause"},
 		"pass-failures-unreadable": {"product pass failures could not be read whole: permission denied"},
 		// Each queued change by identifier and title, in the read model's words
 		// for where it stands: a change verified but not landed, and one whose
@@ -1053,7 +1037,7 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			`<li class="report-group report-group-product-manager" data-report-group="product-manager">`,
 			`data-fold="report:product-manager" aria-expanded="false">For the Lead Product Manager: 1</button>`,
 			"For the Lead Product Manager: 1",
-			`<span class="held-state">report not yet handled</span>`,
+			`<span class="state-word tone-waiting">report not yet handled</span>`,
 			// The decisions window's controls are on the operator's entries too.
 			`data-decide="amendment::amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d" data-decide-step="approve">Approve</button>`,
 			`data-decide="amendment::amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d" data-decide-step="decline">Decline</button>`,
@@ -1156,7 +1140,7 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			// last time in local time with the zone named.
 			"the test TestTheWatcherSeesTheWrite in internal/watch/watch_test.go failed and then passed only when run again 3 times since 2026-09-15 03:00 PDT, the last at 2026-09-19 02:12 PDT",
 			"the development manager's — each time, the check counted as passed and nothing stopped",
-			`<span class="held-state">waiting on a decision, yours</span>`,
+			`<span class="state-word tone-wrong">waiting on a decision, yours</span>`,
 			"the harness's — nothing needs doing: the run asks the provider again by itself",
 			"the development manager's — the run stopped and its item is back with the development manager",
 			"2 waiting behind it; stood 8 days 5 hours; money not recorded",
@@ -1205,14 +1189,14 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			"<span>Developer slots: 3 of 3 developer slots taken: 2 developing, 1 in its checks; 1 document publication. </span>",
 			`<button class="grouping-open stage-list" type="button" data-grouping="running">List the 3 items</button>`,
 			`aria-expanded="true">Runs and turns being worked on (4)</button>`,
-			`<span class="phase">running the checks</span>`,
+			`<span class="state-word tone-working">running the checks</span>`,
 			`<span class="card-kind">document publication</span>`,
-			`<span class="phase">starting, no phase recorded yet</span>`,
+			`<span class="state-word tone-working">starting, no phase recorded yet</span>`,
 			`<h3 class="card-title">document forward-progress (Forward progress)</h3>`,
-			`<li class="card card-wait">`,
-			`<span class="phase">not being worked on</span>`,
+			`<li class="card card-wait tone-waiting edge-waits">`,
+			`<span class="state-word tone-waiting">not being worked on</span>`,
 			`<p class="card-waits">Waiting on GitHub's checks (check) on commit 0123456789ab; since 2026-09-19 04:05 PDT.</p>`,
-			`<li class="card card-wait card-wait-decided">`,
+			`<li class="card card-wait card-wait-decided tone-wrong edge-waits">`,
 			`<p class="problem">GitHub has decided (every required check passed`,
 			`aria-expanded="true">Runs in flight not being worked on (2)</button>`,
 		},
@@ -1323,7 +1307,7 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			// read model names it.
 			`<h2 id="card-heading" class="popup-title">(P1, dashboard) Dashboard 3 of 3: the page, five sections, with its empty, loading, and error states (yoyodyne-ifd.141.3)</h2>`,
 			"<dt>Id</dt>", "<dt>Title</dt>", "<dt>Status</dt>", "<dt>Held by</dt>", "<dt>Priority</dt>", "<dt>Labels</dt>", "<dt>Parent</dt>", "<dt>Description</dt>", "<dt>Design</dt>", "<dt>Acceptance criteria</dt>", "<dt>Notes</dt>", "<dt>Run</dt>",
-			"<dd>being worked on</dd>", "<dd>a running run, run-c07d6849e1f55fd7b982600b8f97a303</dd>", "<dd>P1 (0 is the most urgent, 4 the least)</dd>", "<dd>dashboard</dd>", "<dd>yoyodyne-ifd.141</dd>",
+			`<span class="state-word tone-working">being worked on</span>`, "<dd>a running run, run-c07d6849e1f55fd7b982600b8f97a303</dd>", "<dd>P1 (0 is the most urgent, 4 the least)</dd>", "<dd>dashboard</dd>", "<dd>yoyodyne-ifd.141</dd>",
 			`<p class="card-run-flight">in flight — developing, 12 minutes elapsed, $3.41 so far, in developer slot 1, which prefers the reliability label</p>`,
 			"branch: yoyodyne/yoyodyne-ifd-141-3/c07d6849",
 			"developer session: 0f2c41ab-7e05-4c3d-9a1b-6e8f0d2a4c71",
@@ -1454,7 +1438,7 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 		"outside-epics-reports": {
 			"Reports not yet handled: 1, not counting 1 outside the open epics",
 			"For the development manager: 1",
-			`<span class="held-state">critical report not yet handled</span>`,
+			`<span class="state-word tone-wrong">critical report not yet handled</span>`,
 			"Outside the open epics: 1. These start no pass while epic mode is on: each names no work in an open epic and is not critical.",
 			"This waits on the architect, but nothing will start the architect's pass for it; the harness has to be fixed",
 			// The same entry is on the list of what is broken, with its sentence.
@@ -1477,11 +1461,11 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 	goalModeSays := `<p id="factory-mode-says" class="factory-mode-says">Mode: goal mode; epic mode is off, so the factory works the whole backlog in priority order</p>`
 	epicCarded := []string{
 		`<section id="epics" class="panel epics" data-state="ready" aria-labelledby="epics-heading">`,
-		`<article class="epic-card" id="epic-yoyodyne-ifd.428" data-epic="yoyodyne-ifd.428" aria-labelledby="epic-yoyodyne-ifd.428-title">`,
+		`<article class="epic-card tone-working" id="epic-yoyodyne-ifd.428" data-epic="yoyodyne-ifd.428" aria-labelledby="epic-yoyodyne-ifd.428-title">`,
 		`<span class="epic-card-name">Local services the harness runs for itself</span>`,
 		`<span class="epic-counts">3 of 5 done, 1 running, 1 ready</span>`,
 		`<span class="epic-row-title">Keep the tracker's password in the services folder</span>`,
-		`<p class="epic-state epic-state-waiting-on-the-operator">Waiting on you.</p>`,
+		`<span class="state-word tone-wrong">Waiting on you.</span>`,
 		`aria-expanded="true">Waiting on the operator: 1</button>`,
 		`<li class="epic-row">The dashboard says which mode the factory is in (yoyodyne-uei7b) waits for your answer</li>`,
 	}
@@ -1678,9 +1662,23 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			t.Errorf("the busy render does not open %s's report from its row", agent)
 		}
 	}
+	// A blocked instance is drawn by who it waits on, under the one word: red
+	// and double on the operator alone, red and dotted on the operator and
+	// somebody else, amber and dotted on somebody else alone. Its report card's
+	// word has the same colour.
+	for agent, drawn := range map[string][2]string{"access-pgm": {"wrong", "edge-yours"}, "release-pgm": {"wrong", "edge-waits"}, "writing-pgm": {"waiting", "edge-waits"}} {
+		row, _, found := strings.Cut(page("managers-blocked"), `<h3 class="held-title">`+agent+`</h3>`)
+		row = row[strings.LastIndex(row, "<li")+len("<li"):]
+		if !found || !strings.Contains(row, `class="held manager tone-`+drawn[0]+` `+drawn[1]+`"`) || !strings.Contains(row, `<span class="state-word tone-`+drawn[0]+`">blocked</span>`) {
+			t.Errorf("%s is not drawn as %s and %s: %s", agent, drawn[0], drawn[1], row)
+		}
+	}
+	if !strings.Contains(page("report-blocked-on-you"), `<span class="state-word tone-wrong">blocked</span>`) {
+		t.Errorf("the report card of a program manager blocked on the operator does not say so in red")
+	}
 	// A report card ends with what it shows and never with a file path: the
 	// fixtures carry report_path, and none of it reaches a card a person reads.
-	for _, scenario := range []string{"report", "report-blocked", "report-unwritten"} {
+	for _, scenario := range []string{"report", "report-blocked", "report-blocked-on-you", "report-unwritten"} {
 		body := page(scenario)
 		if strings.Contains(body, "Report file") || strings.Contains(body, "report.json") || strings.Contains(body, "/Users/somebody") {
 			t.Errorf("the %s render shows the report's file path to a person", scenario)
@@ -1832,7 +1830,7 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 		t.Error("the amendment card says why it is the operator's, and the registry gives it to the architect")
 	}
 	// The card acts on nothing: every button on it opens or closes a pop-up.
-	for _, scenario := range []string{"attention-amendment", "attention-owed-step", "attention-carried-item", "attention-human-gate", "report", "report-blocked"} {
+	for _, scenario := range []string{"attention-amendment", "attention-owed-step", "attention-carried-item", "attention-human-gate", "report", "report-blocked", "report-blocked-on-you"} {
 		for _, button := range strings.Split(page(scenario), "<button")[1:] {
 			if !strings.Contains(button, `data-item="`) && !strings.Contains(button, `data-entry="`) && !strings.Contains(button, `data-grouping="`) && !strings.Contains(button, `-close"`) {
 				t.Errorf("the %s render carries a button that neither opens nor closes a pop-up: %.120s", scenario, button)

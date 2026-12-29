@@ -1872,8 +1872,10 @@ for (const size of sizes) {
           const line = page.locator("#document-" + id);
           const drawn = await look(line);
           expect(drawn.family, id + ": its typeface").not.toBe(body.family);
-          expect(drawn.size / body.size, id + ": its size against the text's").toBeLessThanOrEqual(0.85);
-          expect(drawn.size, id + ": its size").toBeGreaterThanOrEqual(13);
+          // 14 pixels beside a text of 18, or of 16 on a narrow window
+          // (docs/parts/dashboard-styles.md, The six type sizes).
+          expect(drawn.size, id + ": its size").toBe(14);
+          expect(drawn.size, id + ": its size against the text's").toBeLessThan(body.size);
           await expect(line.locator("strong"), id).toHaveText(label);
           expect(Number(await line.locator("strong").evaluate((element) => getComputedStyle(element).fontWeight))).toBeGreaterThanOrEqual(700);
           expect(await contrast(line), id + ": contrast").toBeGreaterThanOrEqual(4.5);

@@ -58,6 +58,10 @@
   // describes no code, that there is nothing to check it against.
   var noCode = "covers no code";
 
+  // stateTones is the colour of each (docs/parts/dashboard-styles.md, State
+  // words).
+  var stateTones = { "needs update": "wrong", "needs review": "waiting", "current": "landed", "covers no code": "plain" };
+
   function text(id, words) {
     document.getElementById(id).textContent = words;
   }
@@ -254,13 +258,13 @@
     }
     var list = make("ul", "documents-list");
     held.forEach(function (each) {
-      var item = make("li", "document-entry document-kept-waiting");
+      var item = make("li", "document-entry document-kept-waiting tone-waiting edge-waits");
       var title = make("p");
       // A document the operator answered to keep names nobody to act.
       if (each.kept) {
-        title.appendChild(make("span", "document-state", "kept by your answer"));
+        title.appendChild(pageWords.stateWord("kept by your answer", "waiting"));
       } else {
-        title.appendChild(make("span", "document-state", "kept waiting"));
+        title.appendChild(pageWords.stateWord("kept waiting", "waiting"));
       }
       title.appendChild(make("strong", "", each.title || "a document with no title recorded"));
       title.appendChild(document.createTextNode(" (" + each.document_id + ", " + each.write_id + ")"));
@@ -451,17 +455,19 @@
   function entry(line) {
     var each = line.document;
     var state = stateOf(line);
-    var item = make("div", "document-entry document-" + state.replace(/ /g, "-"));
+    // The edge has the colour of the standing, not of the built value before it,
+    // which says nothing good or bad, and is dotted while epic mode holds it.
+    var item = make("div", "document-entry document-" + state.replace(/ /g, "-") + " tone-" + stateTones[state] + (isHeld(line) ? " edge-waits" : ""));
     var title = make("p");
-    // Built is shown first, in square brackets so it reads as words on a
-    // screen that shows no style.
     if (each.built) {
-      title.appendChild(make("span", "document-built", "[" + each.built + "]"));
+      var built = pageWords.stateWord(each.built, "plain");
+      built.classList.add("document-built");
+      title.appendChild(built);
       title.appendChild(document.createTextNode(" "));
     }
-    title.appendChild(make("span", "document-state", state));
+    title.appendChild(pageWords.stateWord(state, stateTones[state]));
     if (isHeld(line)) {
-      title.appendChild(make("span", "document-state", "held until epic mode ends"));
+      title.appendChild(pageWords.stateWord("held until epic mode ends", "waiting"));
     }
     // The name opens the document's own page in a tab of its own. Nothing here
     // listens for a click on it, so Cmd, Ctrl or the middle button are the

@@ -37,8 +37,24 @@
   --held: #7a5a00;
   --held-paper: #fbf3dc;
   --shadow: 0 1px 2px rgba(20, 24, 30, 0.06), 0 6px 18px -12px rgba(20, 24, 30, 0.18);
+  --shade: rgba(20, 24, 30, 0.45);
   --radius: 10px;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* The only six type sizes and the only six gaps, each named by its pixels
+     at the reader's usual setting (docs/parts/dashboard-styles.md). */
+  --size-13: 0.8125rem;
+  --size-14: 0.875rem;
+  --size-16: 1rem;
+  --size-18: 1.125rem;
+  --size-22: 1.375rem;
+  --size-30: 1.875rem;
+  --gap-2: 0.125rem;
+  --gap-4: 0.25rem;
+  --gap-8: 0.5rem;
+  --gap-12: 0.75rem;
+  --gap-16: 1rem;
+  --gap-24: 1.5rem;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -67,7 +83,7 @@
 /* ---- the frame ---------------------------------------------------------- */
 
 html {
-  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font: var(--size-16)/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   color: var(--ink);
   background: var(--paper);
   -webkit-text-size-adjust: 100%;
@@ -84,7 +100,7 @@ header {
   align-items: baseline;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 0.5rem 1.5rem;
+  gap: var(--gap-8) var(--gap-24);
   border-bottom: 1px solid var(--rule);
   padding-bottom: 0.75rem;
   margin-bottom: 1.25rem;
@@ -93,14 +109,12 @@ header {
 .brand {
   display: flex;
   align-items: baseline;
-  gap: 0.75rem;
+  gap: var(--gap-12);
 }
 
 .mark {
   font-family: var(--mono);
-  font-size: 0.8rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: var(--size-13);
   color: var(--panel);
   background: var(--accent);
   border-radius: 4px;
@@ -108,20 +122,19 @@ header {
 }
 
 h1 {
-  font-size: 1.35rem;
+  font-size: var(--size-22);
   font-weight: 600;
   margin: 0;
-  letter-spacing: -0.01em;
 }
 
 h2 {
-  font-size: 1.05rem;
+  font-size: var(--size-18);
   font-weight: 600;
   margin: 0;
 }
 
 h3 {
-  font-size: 1rem;
+  font-size: var(--size-16);
   font-weight: 600;
   margin: 0;
 }
@@ -132,12 +145,12 @@ p {
 
 code {
   font-family: var(--mono);
-  font-size: 0.92em;
+  font-size: inherit;
 }
 
 .observed {
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: var(--size-14);
 }
 
 .observed time {
@@ -147,7 +160,7 @@ code {
 
 .tracker-reach {
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: var(--size-14);
   flex-basis: 100%;
 }
 
@@ -200,7 +213,7 @@ main[data-state="ready"] .state-ready {
 
 .remedy {
   color: var(--ink-soft);
-  font-size: 0.95rem;
+  font-size: var(--size-16);
 }
 
 /* A note is ordinary text. Only a note that says something is wrong takes the
@@ -222,14 +235,14 @@ main[data-state="ready"] .state-ready {
 
 form {
   display: grid;
-  gap: 0.5rem;
+  gap: var(--gap-8);
   max-width: 28rem;
   margin-top: 0.75rem;
 }
 
 label {
   font-weight: 600;
-  font-size: 0.9rem;
+  font-size: var(--size-14);
 }
 
 /* A link is the dashboard's own blue in both colour schemes, and underlined,
@@ -374,7 +387,7 @@ textarea:focus-visible {
 }
 
 .list-head {
-  font-size: 0.92rem;
+  font-size: var(--size-14);
   margin: 0 0 0.35rem;
 }
 
@@ -387,7 +400,7 @@ textarea:focus-visible {
 }
 
 .show-all {
-  font-size: 0.85rem;
+  font-size: var(--size-14);
 }
 
 .report-group-list {
@@ -417,13 +430,13 @@ textarea:focus-visible {
   align-items: baseline;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 0.25rem 1rem;
+  gap: var(--gap-4) var(--gap-16);
   margin-bottom: 0.9rem;
 }
 
 .panel-note {
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: var(--size-14);
 }
 
 /* Each panel shows exactly one of four children, chosen by its data-state:
@@ -477,7 +490,7 @@ textarea:focus-visible {
   margin-bottom: 1rem;
   padding: 0 1.25rem;
   color: var(--ink-soft);
-  font-size: 0.9rem;
+  font-size: var(--size-14);
 }
 
 .empty-sections:focus-visible,
@@ -492,7 +505,7 @@ textarea:focus-visible {
   color: var(--muted);
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: var(--gap-8);
 }
 
 .pulse {
@@ -532,7 +545,7 @@ textarea:focus-visible {
   padding: 0.4rem 0.75rem;
   border-radius: 0 6px 6px 0;
   margin-bottom: 0.35rem;
-  font-size: 0.92rem;
+  font-size: var(--size-14);
 }
 
 /* Each account's provider usage, as the provider last reported it, at the top
@@ -542,7 +555,7 @@ textarea:focus-visible {
   margin: 0 0 0.9rem;
   padding: 0;
   color: var(--ink-soft);
-  font-size: 0.95rem;
+  font-size: var(--size-16);
 }
 
 /* Each item whose change landed on the target branch and waits for the team to
@@ -553,12 +566,12 @@ textarea:focus-visible {
   margin: 0.75rem 0 0;
   padding: 0;
   color: var(--ink-soft);
-  font-size: 0.95rem;
+  font-size: var(--size-16);
 }
 
 .detail {
   color: var(--muted);
-  font-size: 0.82rem;
+  font-size: var(--size-13);
   margin-top: 0.2rem;
 }
 
@@ -585,7 +598,7 @@ textarea:focus-visible {
 
 .waiting-all {
   margin: 0.6rem 0 0;
-  font-size: 0.92rem;
+  font-size: var(--size-14);
   color: var(--ink-soft);
 }
 
@@ -611,67 +624,48 @@ textarea:focus-visible {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   max-width: 48rem;
-  gap: 0.75rem;
+  gap: var(--gap-12);
 }
 
 .card {
   border: 1px solid var(--rule);
-  border-left: 4px solid var(--accent);
   border-radius: 8px;
   padding: 0.7rem 0.9rem 0.8rem;
   background: var(--panel-inset);
   display: grid;
-  gap: 0.3rem;
+  gap: var(--gap-4);
   min-width: 0;
-}
-
-.card-turn {
-  border-left-style: double;
-  border-left-width: 6px;
 }
 
 .card-head {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  gap: 0.5rem;
-  font-size: 0.78rem;
+  gap: var(--gap-8);
+  font-size: var(--size-13);
 }
 
 .card-kind {
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
   font-weight: 600;
   color: var(--muted);
 }
 
-.phase {
-  font-family: var(--mono);
-  font-size: 0.78rem;
-  color: var(--accent-ink);
-  background: var(--accent-paper);
-  border: 1px solid var(--accent-paper);
-  border-radius: 999px;
-  padding: 0.05rem 0.55rem;
-  overflow-wrap: anywhere;
-}
-
 .card-title {
-  font-size: 1rem;
+  font-size: var(--size-16);
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
 
 .card-meta {
   color: var(--ink-soft);
-  font-size: 0.9rem;
+  font-size: var(--size-14);
 }
 
 .item-id,
 .card-id,
 .card-provenance {
   font-family: var(--mono);
-  font-size: 0.8rem;
+  font-size: var(--size-13);
 }
 
 .card-provenance {
@@ -680,14 +674,14 @@ textarea:focus-visible {
 
 .card-slot {
   color: var(--ink-soft);
-  font-size: 0.9rem;
+  font-size: var(--size-14);
 }
 
 .slots-idle {
   margin-top: 0.75rem;
   padding-left: 1.25rem;
   color: var(--ink-soft);
-  font-size: 0.9rem;
+  font-size: var(--size-14);
 }
 
 .card-id {
@@ -708,7 +702,7 @@ textarea:focus-visible {
   padding: 0;
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem;
+  gap: var(--gap-12);
   align-items: stretch;
 }
 
@@ -733,34 +727,31 @@ textarea:focus-visible {
   left: -0.85rem;
   top: 1.1rem;
   color: var(--rule-strong);
-  font-size: 1.1rem;
+  font-size: var(--size-18);
 }
 
 .stage-label {
-  font-size: 0.78rem;
+  font-size: var(--size-13);
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
   color: var(--muted);
 }
 
 .stage-figure {
-  font-size: 1.8rem;
+  font-size: var(--size-30);
   line-height: 1.15;
   font-weight: 600;
-  letter-spacing: -0.02em;
   color: var(--ink);
 }
 
 .stage-unit,
 .stage-detail {
   color: var(--ink-soft);
-  font-size: 0.88rem;
+  font-size: var(--size-14);
 }
 
 .stage-detail {
   color: var(--muted);
-  font-size: 0.82rem;
+  font-size: var(--size-13);
 }
 
 .stage-flowing .stage-figure {
@@ -811,14 +802,14 @@ textarea:focus-visible {
   padding: 0.5rem 0 0;
   border-top: 1px solid var(--rule);
   display: grid;
-  gap: 0.35rem;
-  font-size: 0.86rem;
+  gap: var(--gap-4);
+  font-size: var(--size-14);
 }
 
 .pile {
   display: grid;
   grid-template-columns: 2rem 1fr;
-  column-gap: 0.4rem;
+  column-gap: var(--gap-8);
   align-items: baseline;
 }
 
@@ -836,13 +827,13 @@ textarea:focus-visible {
 .pile-whose {
   grid-column: 2;
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: var(--size-13);
 }
 
 .footnote {
   margin-top: 0.75rem;
   color: var(--ink-soft);
-  font-size: 0.9rem;
+  font-size: var(--size-14);
 }
 
 /* ---- What finished, and the windows Spend shares with it ------------------- */
@@ -850,7 +841,7 @@ textarea:focus-visible {
 .windows {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
-  gap: 0.75rem;
+  gap: var(--gap-12);
 }
 
 .window {
@@ -866,7 +857,7 @@ textarea:focus-visible {
 
 .window-span {
   color: var(--muted);
-  font-size: 0.82rem;
+  font-size: var(--size-13);
   margin-bottom: 0.5rem;
 }
 
@@ -874,23 +865,21 @@ textarea:focus-visible {
 .held-facts {
   margin: 0;
   display: grid;
-  gap: 0.3rem;
+  gap: var(--gap-4);
 }
 
 .figure-row {
   display: grid;
   grid-template-columns: 7rem 1fr;
-  gap: 0.5rem;
+  gap: var(--gap-8);
   align-items: baseline;
-  font-size: 0.92rem;
+  font-size: var(--size-14);
 }
 
 .figure-row dt {
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: var(--size-13);
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
 }
 
 .figure-row dd {
@@ -906,7 +895,7 @@ textarea:focus-visible {
 
 .figure-cost dd {
   font-weight: 600;
-  font-size: 1.05rem;
+  font-size: var(--size-18);
   color: var(--accent-ink);
 }
 
@@ -934,7 +923,7 @@ textarea:focus-visible {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   max-width: 48rem;
-  gap: 0.75rem;
+  gap: var(--gap-12);
 }
 
 .held-list + .held-list {
@@ -943,77 +932,32 @@ textarea:focus-visible {
 
 .held {
   border: 1px solid var(--rule);
-  border-left: 4px solid var(--held);
   border-radius: 8px;
   padding: 0.7rem 0.9rem 0.8rem;
   background: var(--panel-inset);
   display: grid;
-  gap: 0.4rem;
-}
-
-/* A run with no process behind it holds a slot and does no work. It says so in
-   words on the card, and beside them by a dashed rule where a running card has
-   none. */
-.card-run-no-process {
-  border-left: 4px dashed var(--attention);
-}
-
-/* A run in Waiting has no process working on it. It is told apart by its
-   words and a dotted rule. Only a wait GitHub has already decided, which
-   nothing has taken up, is drawn as a problem. */
-.card-wait {
-  border-left-style: dotted;
+  gap: var(--gap-8);
 }
 
 .card-waits {
   margin: 0.25rem 0 0;
 }
 
-.card-wait-decided {
-  border-left: 4px dashed var(--attention);
-}
-
-/* A waiting run carries on by itself; a blocked one does not. The two are told
-   apart by the word in the badge, and beside it by the rule: solid for a run
-   that is asleep, dashed for one that has stopped. */
-.held-capacity-blocked {
-  border-left-style: dashed;
-  border-left-color: var(--attention);
-}
-
 .held-head {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  gap: 0.5rem;
-  font-size: 0.78rem;
+  gap: var(--gap-8);
+  font-size: var(--size-13);
 }
 
 .held-kind {
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
   font-weight: 600;
   color: var(--muted);
 }
 
-.held-state {
-  font-family: var(--mono);
-  font-size: 0.78rem;
-  border-radius: 999px;
-  padding: 0.05rem 0.55rem;
-  border: 1px solid var(--held);
-  color: var(--held);
-  white-space: nowrap;
-}
-
-.held-capacity-blocked .held-state {
-  border-color: var(--attention);
-  color: var(--attention);
-  border-style: dashed;
-}
-
 .held-title {
-  font-size: 0.98rem;
+  font-size: var(--size-16);
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
@@ -1026,32 +970,20 @@ textarea:focus-visible {
 
 .held-remedy {
   color: var(--ink-soft);
-  font-size: 0.9rem;
+  font-size: var(--size-14);
   border-top: 1px solid var(--rule);
   padding-top: 0.4rem;
 }
 
 /* The problems section lists its entries under one heading per kind, broken
-   first. An entry the operator has to act on says "yours" in its badge, and
-   beside the word carries a doubled rule, so the distinction survives a screen
-   that shows no color. */
+   first. An entry the operator has to act on says "yours" in its state word. */
 .problem-kind + .problem-kind {
   margin-top: 1rem;
 }
 
 .problem-kind-heading {
-  font-size: 0.92rem;
+  font-size: var(--size-14);
   margin: 0 0 0.5rem;
-}
-
-.problem-broken,
-.problem-stalled {
-  border-left-color: var(--attention);
-}
-
-.problem-yours {
-  border-left-style: double;
-  border-left-width: 6px;
 }
 
 /* The Blocked list's groups in Waiting on a decision open folded, each
@@ -1079,50 +1011,6 @@ textarea:focus-visible {
 }
 
 /* ---- Program managers ------------------------------------------------------ */
-
-/* An instance's status is a word in a badge first. The tint and the rule are
-   beside it: solid for working, dashed for blocked, dotted for stale, so the
-   three stay apart under a forced palette and in a print with no colour. */
-.manager-status {
-  font-family: var(--mono);
-  font-size: 0.78rem;
-  border-radius: 999px;
-  padding: 0.05rem 0.55rem;
-  border: 1px solid var(--rule);
-  white-space: nowrap;
-}
-
-.held.manager-working {
-  border-left-color: var(--landed);
-}
-
-.manager-working .manager-status {
-  border-color: var(--landed);
-  color: var(--landed);
-}
-
-.held.manager-blocked {
-  border-left-style: dashed;
-  border-left-color: var(--held);
-}
-
-.manager-blocked .manager-status {
-  border-color: var(--held);
-  border-style: dashed;
-  color: var(--held);
-}
-
-.held.manager-stale {
-  border-left-style: dotted;
-  border-left-color: var(--attention);
-}
-
-.manager-stale .manager-status {
-  border-color: var(--attention);
-  border-style: dotted;
-  color: var(--attention);
-  font-weight: 600;
-}
 
 .manager-open {
   border-top: 1px solid var(--rule);
@@ -1157,7 +1045,7 @@ textarea:focus-visible {
 .popup-backdrop {
   position: absolute;
   inset: 0;
-  background: rgba(20, 24, 30, 0.45);
+  background: var(--shade);
 }
 
 .popup-card {
@@ -1181,18 +1069,18 @@ textarea:focus-visible {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 1rem;
+  gap: var(--gap-16);
   margin-bottom: 0.9rem;
 }
 
 .popup-title {
-  font-size: 1.1rem;
+  font-size: var(--size-18);
   overflow-wrap: anywhere;
 }
 
 .popup-note {
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: var(--size-14);
   margin-top: 0.15rem;
 }
 
@@ -1208,20 +1096,20 @@ textarea:focus-visible {
 .decide-session {
   margin: 0 0 0.75rem;
   color: var(--ink-soft);
-  font-size: 0.9rem;
+  font-size: var(--size-14);
 }
 
 .decide-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--gap-8);
   margin-top: 1rem;
 }
 
 .decide-actions .decide-form {
   flex-basis: 100%;
   display: grid;
-  gap: 0.4rem;
+  gap: var(--gap-8);
 }
 
 .decide-actions textarea {
@@ -1267,7 +1155,7 @@ textarea:focus-visible {
 
 .switch-token-button {
   padding: 0.25rem 0.6rem;
-  font-size: 0.85rem;
+  font-size: var(--size-14);
 }
 
 /* The grouping: one entry per item, its title opening the item's card. */
@@ -1276,7 +1164,7 @@ textarea:focus-visible {
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 0.5rem;
+  gap: var(--gap-8);
 }
 
 .grouping-head {
@@ -1286,7 +1174,7 @@ textarea:focus-visible {
 
 .grouping-item {
   display: grid;
-  gap: 0.15rem;
+  gap: var(--gap-2);
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--rule);
   border-radius: 8px;
@@ -1299,7 +1187,7 @@ textarea:focus-visible {
 
 .grouping-detail {
   color: var(--ink-soft);
-  font-size: 0.88rem;
+  font-size: var(--size-14);
 }
 
 /* A day of the spend listing opens nothing, so it is text where an item's
@@ -1319,22 +1207,20 @@ textarea:focus-visible {
 .card-fields {
   margin: 0;
   display: grid;
-  gap: 0.6rem;
+  gap: var(--gap-8);
 }
 
 .card-field {
   display: grid;
   grid-template-columns: 9rem 1fr;
-  gap: 0.5rem;
+  gap: var(--gap-8);
   align-items: baseline;
 }
 
 .card-field dt {
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: var(--size-13);
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
 }
 
 .card-field dd {
@@ -1348,7 +1234,7 @@ textarea:focus-visible {
 
 .card-field-id dd {
   font-family: var(--mono);
-  font-size: 0.9rem;
+  font-size: var(--size-14);
 }
 
 .card-none {
@@ -1373,7 +1259,7 @@ textarea:focus-visible {
 .card-run-facts {
   margin: 0.3rem 0 0;
   padding-left: 1.1rem;
-  font-size: 0.88rem;
+  font-size: var(--size-14);
   color: var(--ink-soft);
 }
 
@@ -1382,7 +1268,7 @@ textarea:focus-visible {
   margin: 0.3rem 0 0;
   padding-left: 0;
   list-style: none;
-  font-size: 0.88rem;
+  font-size: var(--size-14);
   white-space: pre-wrap;
 }
 
@@ -1409,13 +1295,13 @@ textarea:focus-visible {
    epics are cards in their own section, below. */
 .factory-mode {
   flex-basis: 100%;
-  font-size: 0.95rem;
+  font-size: var(--size-16);
   color: var(--ink-soft);
 }
 
 .header-links {
   margin: 0;
-  font-size: 0.9rem;
+  font-size: var(--size-14);
   flex-basis: 100%;
 }
 
@@ -1427,20 +1313,20 @@ textarea:focus-visible {
   display: flex;
   flex-wrap: wrap;
   align-items: end;
-  gap: 0.75rem 1.25rem;
+  gap: var(--gap-12) var(--gap-16);
   max-width: none;
   margin: 0.75rem 0 1rem;
 }
 
 .backlog-controls label {
   display: grid;
-  gap: 0.25rem;
+  gap: var(--gap-4);
 }
 
 .backlog-controls label.check {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--gap-8);
   font-weight: 400;
 }
 
@@ -1475,7 +1361,7 @@ input[type="checkbox"]:focus-visible {
   margin: 0.75rem 0 0;
   padding-left: 1.1rem;
   color: var(--ink-soft);
-  font-size: 0.9rem;
+  font-size: var(--size-14);
 }
 
 .backlog-figures {
@@ -1496,7 +1382,7 @@ input[type="checkbox"]:focus-visible {
 .backlog-table {
   border-collapse: collapse;
   font-variant-numeric: tabular-nums;
-  font-size: 0.9rem;
+  font-size: var(--size-14);
 }
 
 .backlog-table th,
@@ -1532,28 +1418,27 @@ input[type="checkbox"]:focus-visible {
 }
 
 .epic-cards {
-  font-size: 0.92rem;
+  font-size: var(--size-14);
   display: grid;
-  gap: 1rem;
-  grid-template-columns: repeat(auto-fill, minmax(max(min(100%, 45ch), calc((100% - 2rem) / 3)), 1fr));
+  gap: var(--gap-16);
+  grid-template-columns: repeat(auto-fill, minmax(max(min(100%, 45ch), calc((100% - 2 * var(--gap-16)) / 3)), 1fr));
   align-items: start;
-  max-width: calc(3 * 75ch + 2rem);
+  max-width: calc(3 * 75ch + 2 * var(--gap-16));
 }
 
 .epic-card {
   max-width: 75ch;
   min-width: 0;
   border: 1px solid var(--rule);
-  border-left: 4px solid var(--accent);
   border-radius: 8px;
   padding: 0.75rem 0.95rem 0.85rem;
   background: var(--panel-inset);
   display: grid;
-  gap: 0.5rem;
+  gap: var(--gap-8);
 }
 
 .epic-card-title {
-  font-size: 1rem;
+  font-size: var(--size-16);
   line-height: 1.35;
   margin: 0;
   overflow-wrap: anywhere;
@@ -1561,38 +1446,19 @@ input[type="checkbox"]:focus-visible {
 
 .epic-card-title .card-id,
 .epic-row .card-id {
-  font-size: 0.8rem;
+  font-size: var(--size-13);
   font-weight: 400;
 }
 
 .epic-state {
   margin: 0;
-  font-weight: 600;
-}
-
-/* Each state is said in words first; the rule and the tint beside them only
-   repeat what the words say. */
-.epic-card:has(.epic-state-waiting-on-the-operator) {
-  border-left: 6px double var(--attention);
-}
-
-.epic-state-waiting-on-the-operator,
-.epic-state-out-of-budget,
-.epic-state-blocked-outside-the-factory,
-.epic-state-unknown {
-  color: var(--attention);
-}
-
-.epic-state-delivered-integrated,
-.epic-state-delivered-handed-over {
-  color: var(--landed);
 }
 
 .epic-note,
 .epic-cost {
   margin: 0;
   color: var(--ink-soft);
-  font-size: 0.9rem;
+  font-size: var(--size-14);
 }
 
 .epic-uncounted {
@@ -1604,7 +1470,7 @@ input[type="checkbox"]:focus-visible {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.3rem 0.75rem;
+  gap: var(--gap-4) var(--gap-12);
 }
 
 .epic-bar {
@@ -1637,7 +1503,7 @@ input[type="checkbox"]:focus-visible {
 
 .epic-list-head,
 .epic-history-head {
-  font-size: 0.9rem;
+  font-size: var(--size-14);
   margin: 0 0 0.3rem;
 }
 
@@ -1645,8 +1511,8 @@ input[type="checkbox"]:focus-visible {
   margin: 0;
   padding-left: 1.1rem;
   display: grid;
-  gap: 0.25rem;
-  font-size: 0.9rem;
+  gap: var(--gap-4);
+  font-size: var(--size-14);
 }
 
 .epic-row {
@@ -1665,7 +1531,7 @@ input[type="checkbox"]:focus-visible {
 
 .epic-history-body {
   display: grid;
-  gap: 0.5rem;
+  gap: var(--gap-8);
 }
 
 /* ---- narrow screens ------------------------------------------------------------ */
@@ -1690,7 +1556,7 @@ input[type="checkbox"]:focus-visible {
   .figure-row,
   .card-field {
     grid-template-columns: 1fr;
-    gap: 0.1rem;
+    gap: var(--gap-2);
   }
 
   .popup {
@@ -1716,9 +1582,7 @@ input[type="checkbox"]:focus-visible {
    stay; the badges keep a visible edge so a state is still boxed. */
 @media (forced-colors: active) {
   .epic-bar,
-  .phase,
-  .held-state,
-  .manager-status,
+  .state-word,
   .mark,
   .popup-card {
     border: 1px solid CanvasText;
@@ -1761,7 +1625,7 @@ input[type="checkbox"]:focus-visible {
 
 .answers {
   display: grid;
-  gap: 0.75rem;
+  gap: var(--gap-12);
   margin: 0;
 }
 
@@ -1792,7 +1656,7 @@ input[type="checkbox"]:focus-visible {
 }
 
 .answer-lines li.grouped {
-  border-left: 3px solid var(--held);
+  border-left: 3px solid var(--rule-strong);
   padding-left: 0.4rem;
 }
 
@@ -1807,7 +1671,7 @@ input[type="checkbox"]:focus-visible {
 
 .detail-toggle {
   margin-left: 0.5rem;
-  font-size: 0.8rem;
+  font-size: var(--size-13);
 }
 
 .detail-lines {
@@ -1816,7 +1680,7 @@ input[type="checkbox"]:focus-visible {
   background: var(--panel-inset);
   border-radius: 6px;
   font-family: var(--mono);
-  font-size: 0.8rem;
+  font-size: var(--size-13);
   color: var(--muted);
   overflow-wrap: anywhere;
 }
@@ -1835,8 +1699,7 @@ input[type="checkbox"]:focus-visible {
 
 .document-entry {
   border: 1px solid var(--rule);
-  border-left-width: 4px;
-  border-radius: var(--radius);
+  border-radius: 8px;
   background: var(--panel);
   margin: 0 0 0.6rem;
   padding: 0.6rem 0.8rem;
@@ -1846,48 +1709,62 @@ input[type="checkbox"]:focus-visible {
   margin: 0.2rem 0;
 }
 
-.document-state {
-  display: inline-block;
-  font-weight: 600;
-  border-radius: 4px;
-  padding: 0 0.4rem;
-  margin-right: 0.4rem;
-}
-
-.document-built {
-  font-weight: 600;
-}
-
-.document-needs-update {
-  border-left-color: var(--attention);
-}
-
-.document-needs-update .document-state {
-  color: var(--attention);
-  background: var(--attention-paper);
-}
-
-.document-needs-review {
-  border-left-color: var(--held);
-}
-
-.document-needs-review .document-state {
-  color: var(--held);
-  background: var(--held-paper);
-}
-
-.document-current {
-  border-left-color: var(--landed);
-}
-
-.document-current .document-state {
-  color: var(--landed);
-  background: var(--landed-paper);
-}
-
 .document-path {
   font-family: var(--mono);
   color: var(--muted);
+}
+
+/* ---- state words and the left edges of cards -------------------------------- */
+
+/* The five colours of a state (docs/parts/dashboard-styles.md, State words).
+   The class sits on the state word, and on the card or row whose edge or bars
+   repeat it. page-words.js and each page's script choose which. */
+.tone-plain { --tone: var(--ink-soft); --tone-paper: var(--panel-inset); }
+.tone-working { --tone: var(--accent-ink); --tone-paper: var(--accent-paper); }
+.tone-waiting { --tone: var(--held); --tone-paper: var(--held-paper); }
+.tone-wrong { --tone: var(--attention); --tone-paper: var(--attention-paper); }
+.tone-landed { --tone: var(--landed); --tone-paper: var(--landed-paper); }
+
+/* The one shape for a state word, on every page. */
+.state-word {
+  display: inline-block;
+  box-sizing: border-box;
+  max-width: 100%;
+  font-size: var(--size-13);
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--tone);
+  background: var(--tone-paper);
+  border: 1px solid var(--tone);
+  border-radius: 4px;
+  padding: 0 var(--gap-4);
+  overflow-wrap: anywhere;
+}
+
+.document-entry .state-word,
+.manager-line .state-word {
+  margin-right: var(--gap-8);
+}
+
+/* A card's edge takes its first state word's colour, and is neutral where the
+   card has none. These follow every card's own rule, whose border they finish:
+   solid, dotted for a card that waits on anything but the operator, and double
+   for one that waits on the operator and for nothing else. The card says the
+   same in words. */
+.card,
+.held,
+.epic-card,
+.document-entry {
+  border-left: 4px solid var(--tone, var(--rule-strong));
+}
+
+.edge-waits {
+  border-left-style: dotted;
+}
+
+.edge-yours {
+  border-left-style: double;
+  border-left-width: 6px;
 }
 
 /* ---- the document tree and the page for one document --------------------- */
@@ -1907,7 +1784,7 @@ input[type="checkbox"]:focus-visible {
 .tree-line {
   display: flex;
   align-items: flex-start;
-  gap: 0.4rem;
+  gap: var(--gap-8);
 }
 
 .tree-line > .document-entry,
@@ -1950,15 +1827,6 @@ span.tree-caret {
   color: var(--accent-ink);
 }
 
-.document-covers-no-code {
-  border-left-color: var(--rule-strong);
-}
-
-.document-covers-no-code .document-state {
-  color: var(--muted);
-  background: var(--panel-inset);
-}
-
 .document-source {
   font-family: var(--mono);
   white-space: pre-wrap;
@@ -1977,12 +1845,12 @@ span.tree-caret {
   flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 0.5rem;
+  gap: var(--gap-8);
 }
 
 .document-view-switch {
   display: flex;
-  gap: 0.25rem;
+  gap: var(--gap-4);
 }
 
 .document-view-switch button {
@@ -2047,7 +1915,7 @@ span.tree-caret {
 .machine-bar {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem 1rem;
+  gap: var(--gap-4) var(--gap-16);
   align-items: baseline;
   padding: 0.5rem 0;
   margin-bottom: 0.75rem;
@@ -2071,7 +1939,7 @@ span.tree-caret {
 .reader {
   display: grid;
   grid-template-columns: minmax(12rem, var(--tree-width, 14rem)) minmax(24rem, 1fr);
-  gap: 0.6rem 1.5rem;
+  gap: var(--gap-8) var(--gap-24);
   align-items: start;
 }
 
@@ -2139,8 +2007,8 @@ span.tree-caret {
   grid-area: 2 / 1;
   justify-self: end;
   align-self: stretch;
-  width: 1.5rem;
-  margin-right: -1.5rem;
+  width: var(--gap-24);
+  margin-right: calc(-1 * var(--gap-24));
 }
 
 /* The conversation's sidebar and what goes with it: a row with its heading and
@@ -2162,7 +2030,7 @@ span.tree-caret {
   flex: none;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 0.5rem;
+  gap: var(--gap-8);
 }
 
 .reader[data-panel="open"] .side-head {
@@ -2186,19 +2054,19 @@ span.tree-caret {
   position: absolute;
   top: 0;
   bottom: 0;
-  left: -1.5rem;
-  width: 1.5rem;
+  left: calc(-1 * var(--gap-24));
+  width: var(--gap-24);
 }
 
 .side-switch {
   flex: none;
   align-items: center;
-  gap: 0.4rem;
+  gap: var(--gap-8);
 }
 
 .side-news {
   max-width: 11rem;
-  font-size: 0.9rem;
+  font-size: var(--size-14);
   line-height: 1.3;
   text-align: left;
 }
@@ -2279,14 +2147,14 @@ span.tree-caret {
 .tree-unsettled,
 .search-count {
   color: var(--ink-soft);
-  font-size: 0.9rem;
+  font-size: var(--size-14);
 }
 
 .tree-problem,
 .tree-open,
 .reading-problems li {
   color: var(--attention);
-  font-size: 0.9rem;
+  font-size: var(--size-14);
   margin: 0.1rem 0 0.3rem;
 }
 
@@ -2301,11 +2169,11 @@ span.tree-caret {
 
 .search-quote {
   margin: 0.1rem 0 0.4rem 0.9rem;
-  font-size: 0.9rem;
+  font-size: var(--size-14);
 }
 
 .reading {
-  --reading-size: 1.125rem;
+  --reading-size: var(--size-18);
   font-size: var(--reading-size);
   line-height: 1.6;
   background: var(--panel);
@@ -2317,18 +2185,17 @@ span.tree-caret {
 .reading-note,
 .reading-returned {
   color: var(--ink-soft);
-  font-size: 1rem;
+  font-size: var(--size-16);
   margin: 0.25rem 0;
   max-width: 66ch;
 }
 
 /* The lines about the document, between its title and its text: a serif face
-   where the text's is not, smaller than the text but never under 13 pixels,
-   in a box with an edge of its own, so they are told from the text without
-   colour. */
+   where the text's is not, smaller than the text, in a box with an edge of its
+   own, so they are told from the text without colour. */
 .reading-about {
   font-family: Georgia, "Times New Roman", serif;
-  font-size: max(13px, 0.84em);
+  font-size: var(--size-14);
   line-height: 1.5;
   color: var(--ink-soft);
   background: var(--panel-inset);
@@ -2360,7 +2227,7 @@ span.tree-caret {
 
 .reading-details {
   margin: 0.75rem 0;
-  font-size: 1rem;
+  font-size: var(--size-16);
 }
 
 .reading .document-formatted {
@@ -2373,17 +2240,17 @@ span.tree-caret {
 }
 
 .reading .document-formatted h1 {
-  font-size: 1.8em;
+  font-size: var(--size-30);
   margin: 0.5em 0;
 }
 
 .reading .document-formatted h2 {
-  font-size: 1.4em;
+  font-size: var(--size-22);
   margin: 1.2em 0 0.5em;
 }
 
 .reading .document-formatted h3 {
-  font-size: 1.15em;
+  font-size: var(--size-18);
   margin: 1em 0 0.4em;
 }
 
@@ -2411,26 +2278,17 @@ span.tree-caret {
 }
 
 .passage-mark {
-  font-size: 0.8em;
-  font-weight: 600;
-  border: 1px solid var(--ink-soft);
-  border-radius: 4px;
-  padding: 0 0.3em;
   margin-right: 0.5em;
 }
 
 /* A passage with a thread says Thread, in a box with a doubled edge, so it is
    told from Agreed by its word and its edge. */
 .passage-thread-mark {
+  font-size: var(--size-13);
+  font-weight: 600;
   border: 3px double var(--accent);
-}
-
-/* While an answer about the passage is on its way: a state word, in the colour
-   of work that is moving. */
-.passage-answer-mark {
-  color: var(--accent-ink);
-  background: var(--accent-paper);
-  border-color: var(--accent-ink);
+  border-radius: 4px;
+  padding: 0 var(--gap-4);
 }
 
 .passage-threaded {
@@ -2438,7 +2296,7 @@ span.tree-caret {
 }
 
 .passage-reworded {
-  font-size: 0.8em;
+  font-size: var(--size-14);
   font-style: italic;
   color: var(--ink-soft);
 }
@@ -2450,9 +2308,9 @@ span.tree-caret {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.4rem;
+  gap: var(--gap-8);
   margin: 0 0 1rem;
-  font-size: 0.95rem;
+  font-size: var(--size-16);
   user-select: none;
 }
 
@@ -2469,9 +2327,9 @@ span.tree-caret {
 .editor-buttons {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem;
+  gap: var(--gap-8);
   margin: 0 0 1rem;
-  font-size: 0.95rem;
+  font-size: var(--size-16);
 }
 
 /* The one small button at the end of the selected passage, and the menu it
@@ -2479,7 +2337,7 @@ span.tree-caret {
 .passage-actions button {
   margin-left: 0.5rem;
   padding: 0.1rem 0.5rem;
-  font-size: 0.85rem;
+  font-size: var(--size-14);
   line-height: 1.4;
   background: var(--panel);
   border-color: var(--rule-strong);
@@ -2709,7 +2567,7 @@ span.tree-caret {
 /* How far one of the owner's messages has got, and since when. */
 .thread-step {
   margin: 0.25rem 0;
-  font-size: 0.85rem;
+  font-size: var(--size-14);
   color: var(--ink-soft);
 }
 
@@ -2755,12 +2613,12 @@ span.tree-caret {
 
 .thread-who {
   color: var(--ink-soft);
-  font-size: 0.85rem;
+  font-size: var(--size-14);
 }
 
 .thread-receives pre {
   white-space: pre-wrap;
-  font-size: 0.85rem;
+  font-size: var(--size-14);
 }
 
 /* The graph: the thing it is centred on in the first column, each link's
@@ -2775,9 +2633,9 @@ span.tree-caret {
 .graph-drawing {
   display: grid;
   grid-template-columns: minmax(0, 2fr) max-content minmax(0, 3fr);
-  gap: 0.5rem;
+  gap: var(--gap-8);
   margin: 0.5rem 0;
-  font-size: 0.9rem;
+  font-size: var(--size-14);
   line-height: 1.35;
 }
 
@@ -2867,9 +2725,9 @@ span.tree-caret {
 .document-views {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem;
+  gap: var(--gap-8);
   margin: 0.5rem 0;
-  font-size: 1rem;
+  font-size: var(--size-16);
 }
 
 .view-entries {
@@ -2897,12 +2755,12 @@ span.tree-caret {
 .note-way {
   display: block;
   min-height: 1.5rem;
-  font-size: 0.9rem;
+  font-size: var(--size-14);
 }
 
 .view-when {
   color: var(--ink-soft);
-  font-size: 0.9rem;
+  font-size: var(--size-14);
   font-weight: 600;
 }
 
@@ -2926,22 +2784,13 @@ span.tree-caret {
 }
 
 .view-subheading {
-  font-size: 0.9rem;
+  font-size: var(--size-14);
   margin: 0.4rem 0 0.1rem;
 }
 
 .view-open {
   text-align: left;
   margin-top: 0.3rem;
-}
-
-/* An outcome or a check's state in the panels beside a passage: its words
-   in a box with an edge, so the state reads without colour. */
-.state-word {
-  font-weight: 600;
-  border: 1px solid var(--ink-soft);
-  border-radius: 4px;
-  padding: 0 0.3em;
 }
 
 @media (max-width: 899px) {
@@ -2980,7 +2829,7 @@ span.tree-caret {
   }
 
   .reading {
-    --reading-size: 1rem;
+    --reading-size: var(--size-16);
     padding: 0.75rem 0.9rem 1rem;
   }
 
@@ -3018,31 +2867,11 @@ span.tree-caret {
 
 /* ---- the work items page ---------------------------------------------------- */
 
-/* A state word and the bars under it take the colour of the state
-   (docs/parts/dashboard-styles.md, State words). The bars only repeat the step
-   written under them. */
-.tone-plain { --tone: var(--ink-soft); --tone-paper: var(--panel-inset); }
-.tone-working { --tone: var(--accent-ink); --tone-paper: var(--accent-paper); }
-.tone-waiting { --tone: var(--held); --tone-paper: var(--held-paper); }
-.tone-wrong { --tone: var(--attention); --tone-paper: var(--attention-paper); }
-.tone-landed { --tone: var(--landed); --tone-paper: var(--landed-paper); }
-
-.thread-step .state-word,
-.work-item .state-word,
-#verification .state-word,
-#delivery-checks .state-word {
-  display: inline-block;
-  font-size: 0.82rem;
-  color: var(--tone);
-  background: var(--tone-paper);
-  border-color: var(--tone);
-}
-
 .work-items-bar {
   position: relative;
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--gap-8);
   margin-top: 0.75rem;
 }
 
@@ -3072,14 +2901,14 @@ span.tree-caret {
 }
 
 .work-items-menu h3 {
-  font-size: 0.9rem;
+  font-size: var(--size-14);
   color: var(--muted);
 }
 
 .work-items-choice {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--gap-8);
 }
 
 .work-items-choice .tree-caret {
@@ -3090,7 +2919,7 @@ span.tree-caret {
   flex: 1;
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--gap-8);
   min-height: 2.5rem;
   font-weight: 400;
 }
@@ -3110,7 +2939,7 @@ span.tree-caret {
   bottom: 0;
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--gap-8);
   padding: 0.5rem 0;
   background: var(--panel);
   border-top: 1px solid var(--rule);
@@ -3129,7 +2958,7 @@ span.tree-caret {
 .work-items-table th {
   padding: 0.5rem 0.75rem 0.5rem 0;
   text-align: left;
-  font-size: 0.85rem;
+  font-size: var(--size-14);
   color: var(--muted);
   border-bottom: 1px solid var(--rule);
 }
@@ -3159,20 +2988,20 @@ span.tree-caret {
 
 .work-item-id {
   font-family: var(--mono);
-  font-size: 0.82rem;
+  font-size: var(--size-13);
   color: var(--muted);
 }
 
 .work-item-detail,
 .work-item-step,
 .work-item-reason {
-  font-size: 0.9rem;
+  font-size: var(--size-14);
   color: var(--ink-soft);
 }
 
 .work-item-bars {
   display: flex;
-  gap: 0.15rem;
+  gap: var(--gap-2);
   max-width: 11rem;
   margin-top: 0.4rem;
 }
@@ -3201,7 +3030,7 @@ span.tree-caret {
 }
 
 .states-dialog::backdrop {
-  background: rgba(20, 24, 30, 0.45);
+  background: var(--shade);
 }
 
 .states-dialog h3 {
@@ -3247,7 +3076,7 @@ span.tree-caret {
 
   .work-item-since::before,
   .work-item-next::before {
-    font-size: 0.85rem;
+    font-size: var(--size-14);
     color: var(--muted);
   }
 
