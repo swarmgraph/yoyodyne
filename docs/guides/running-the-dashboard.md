@@ -397,7 +397,9 @@ The one dashboard judges each address under `/factories/<name>/` as the
 factory will read it, decoded, and sends on that decoded address written again
 in the standard way, so `/factories/<name>/%61pi/standing` is the reading
 `/api/standing` and needs the token like any reading. Without the token it
-sends on only a page or a file under `assets/`. An address that could name
+sends on only a page or a file under `assets/`. Which addresses are pages is one
+list, `internal/dashboard/pages`, that the factory's dashboard serves its pages
+from and the one dashboard reads. An address that could name
 another page once decoded or cleaned is refused as a bad request and nothing is
 sent on: one carrying an encoded slash or backslash (`%2F`, `%5C`), a `.` or
 `..` part, or two slashes together.

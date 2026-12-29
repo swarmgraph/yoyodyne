@@ -26,6 +26,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/dashboard/pages"
 	"github.com/mason-bryant/yoyodyne/internal/director"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
@@ -130,11 +131,9 @@ type Page struct {
 	Document string
 }
 
-// factorySubs are a factory's own pages besides its main page and the page
-// for one document, as its dashboard serves them.
-var factorySubs = map[string]bool{"backlog": true, "delivery": true, "documents": true}
-
-// ParsePage says which page an address names. Anything else is ErrNoPage.
+// ParsePage says which page an address names. Anything else is ErrNoPage. A
+// factory's pages are the ones its own dashboard serves
+// (internal/dashboard/pages).
 func ParsePage(page string) (Page, error) {
 	switch page {
 	case HomePath:
@@ -146,18 +145,19 @@ func ParsePage(page string) (Page, error) {
 	if !found {
 		return Page{}, ErrNoPage
 	}
-	id, document, _ := strings.Cut(rest, "/")
+	id, sub, slash := strings.Cut(rest, "/")
 	if err := domain.ValidateIdentifier("factory", id); err != nil {
 		return Page{}, ErrNoPage
 	}
-	if document == "" && strings.HasSuffix(rest, "/") {
-		return Page{Factory: id}, nil
+	address := "/" + sub
+	if !slash || !pages.Is(address) {
+		return Page{}, ErrNoPage
 	}
-	if factorySubs[document] {
-		return Page{Factory: id, Sub: document}, nil
+	document, found := strings.CutPrefix(address, pages.Document)
+	if !found {
+		return Page{Factory: id, Sub: sub}, nil
 	}
-	document, found = strings.CutPrefix(document, "documents/")
-	if !found || !readmodel.ValidDocumentID(document) {
+	if !readmodel.ValidDocumentID(document) {
 		return Page{}, ErrNoPage
 	}
 	return Page{Factory: id, Document: document}, nil

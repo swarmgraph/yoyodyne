@@ -153,6 +153,7 @@ var starts = map[string]launch{
 	"internal/cli/slack.go productManagerConversation.Say openChat":                                     because(operatorTalks),
 	"internal/cli/slack.go sayToConversation Send":                                                      because(operatorTalks),
 	"internal/dashboard/fixtureserver/main.go run Serve":                                                because("serves the dashboard's pages"),
+	"internal/dashboard/fixtureserver/main.go run Serve (2)":                                            because("serves the one dashboard's pages over sample data; it starts no session"),
 	"internal/dashboard/server.go Server.Serve Serve":                                                   because("serves the dashboard's pages"),
 	"internal/machinedash/server.go Server.Serve Serve":                                                 because("serves the one dashboard's pages, read from each factory's own status command; it starts no session"),
 	"internal/modelfailover/modelfailover.go Policy.runAlternate provider.Run (2)":                      because(insideASession),

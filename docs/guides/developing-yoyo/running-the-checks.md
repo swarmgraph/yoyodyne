@@ -574,12 +574,15 @@ the built server, Playwright's results and any screenshot of a failure go to
 and to a new temporary folder anywhere else.
 
 One file, `tests/onedashboard.spec.js`, opens the one dashboard's page
-(`internal/machinedash/assets`) rather than a factory's, and needs no sample:
-it serves the page's files from the checkout and answers its readings itself,
-so it can refuse a token or change the token it accepts as a restart would. It
-checks what the page says when it asks for a token on a first visit, after a
+(`internal/machinedash/assets`) rather than a factory's. Its tests of the
+token need no sample: each serves the page's files from the checkout and
+answers its readings itself, so it can refuse a token or change the token it
+accepts as a restart would. They check what the page says when it asks for a token on a first visit, after a
 token typed in is refused, and after a kept token stops working because the one
-dashboard restarted.
+dashboard restarted. Its last test opens the `one-dashboard` sample, which is
+the `work-items` sample behind a real one dashboard as its factory `yoyodyne`
+(`internal/dashboard/fixtureserver/onedashboard.go`), and follows the front
+page's link to every work item there.
 
 The saved samples are short, and a list that never shortens looks fine with
 three rows, so the server also offers a `long` sample, built when it starts

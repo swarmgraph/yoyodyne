@@ -55,7 +55,8 @@ const ForwardLimit = 30 * time.Second
 // PersonHeader names the person whose own token the one dashboard accepted.
 // It is the factory dashboard's name for it (internal/dashboard/machine.go);
 // it is written out here because the one dashboard reaches each factory only
-// through that factory's own commands and dashboard, never its code.
+// through that factory's own commands and dashboard, and shares none of its
+// code but the list of pages a browser may open (internal/dashboard/pages).
 const PersonHeader = "X-Yoyodyne-Person"
 
 // maxForwardBody bounds a body copied to be sent again. A factory accepts an

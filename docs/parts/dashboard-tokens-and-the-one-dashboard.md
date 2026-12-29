@@ -45,7 +45,7 @@ The setting `services.dashboard.serve` says whom it serves: `own`, its own port 
 
 ## Where its code is
 
-The dashboard folder under the code folder: the token file holds where a supplied token is stored and how it is read; the readiness file holds the health answer, the readiness request and the second port; `listen_shared.go` holds how a new dashboard binds the port the old one still holds; the machine file holds the port for the one dashboard, its secret, and the forwarded person.
+The dashboard folder under the code folder: the token file holds where a supplied token is stored and how it is read; the readiness file holds the health answer, the readiness request and the second port; `listen_shared.go` holds how a new dashboard binds the port the old one still holds; the machine file holds the port for the one dashboard, its secret, and the forwarded person. The pages folder under it holds the one list of the pages a browser may open without a token, which the factory's dashboard serves its pages from and the one dashboard reads before it sends a request on.
 
 ## How to test it
 
