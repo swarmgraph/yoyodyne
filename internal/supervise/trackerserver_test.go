@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/beads"
+	"github.com/mason-bryant/yoyodyne/internal/beads/trackertest"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
@@ -551,7 +552,7 @@ func (untimedRunner) Run(ctx context.Context, command execution.Command, observe
 // password, bd reads through it by the local setting alone, nothing in the store
 // holds a secret, and the store opens directly again once it is stopped.
 func TestTheServerConformance(t *testing.T) {
-	for _, program := range []string{"bd", "dolt", "git", "lsof"} {
+	for _, program := range []string{"dolt", "git", "lsof"} {
 		if _, err := exec.LookPath(program); err != nil {
 			t.Skipf("SKIPPED, not passed: %s is not installed", program)
 		}
@@ -567,10 +568,9 @@ func TestTheServerConformance(t *testing.T) {
 		said, err := command.CombinedOutput()
 		return string(said), err
 	}
-	for _, args := range [][]string{{"git", "init", "-q"}, {"git", "config", "user.email", "t@example.invalid"}, {"git", "config", "user.name", "t"}, {"bd", "init", "--prefix", "calc", "--non-interactive", "--skip-hooks", "--skip-agents"}, {"bd", "create", "first"}} {
-		if said, err := run(nil, args[0], args[1:]...); err != nil {
-			t.Fatalf("%v: %v: %s", args, err, said)
-		}
+	trackertest.Init(t, repository, "--prefix", "calc", "--non-interactive", "--skip-hooks", "--skip-agents")
+	if said, err := run(nil, "bd", "create", "first"); err != nil {
+		t.Fatalf("bd create: %v: %s", err, said)
 	}
 	runner := untimedRunner{}
 	server := &TrackerServer{

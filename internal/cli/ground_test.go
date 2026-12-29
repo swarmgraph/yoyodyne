@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/beads"
+	"github.com/mason-bryant/yoyodyne/internal/beads/trackertest"
 	"github.com/mason-bryant/yoyodyne/internal/chat"
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/contextbundle"
@@ -491,18 +492,7 @@ func TestGatherWindowsTheDocketAgainstTheTrackerAndRecordsWhereItStopped(t *test
 func TestGatherWindowsTheDocketAgainstTheRealTracker(t *testing.T) {
 	t.Parallel()
 
-	if _, err := exec.LookPath("bd"); err != nil {
-		t.Skipf("bd is not installed: %v", err)
-	}
-	repository := filepath.Join(t.TempDir(), "repository")
-	git(t, filepath.Dir(repository), "init", "-q", "-b", "main", repository)
-	git(t, repository, "config", "user.name", "Yoyodyne Test")
-	git(t, repository, "config", "user.email", "yoyodyne@example.invalid")
-	initialize := exec.Command("bd", "init")
-	initialize.Dir = repository
-	if output, err := initialize.CombinedOutput(); err != nil {
-		t.Fatalf("bd init error = %v: %s", err, output)
-	}
+	repository := trackertest.New(t)
 	tracker := beads.Client{Runner: execution.OSProcessRunner{}, Dir: repository, Timeout: 10 * time.Minute}
 	ctx := context.Background()
 

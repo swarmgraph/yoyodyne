@@ -141,7 +141,7 @@ The same folder also holds code this description does not yet cover: the store r
 
 ## How to test it
 
-Run the project's Go tests for the tracker folder. Most tests drive the tracker's real command against a store made for the test. Measurements of how long calls wait are made on a copy of the live store, and calls made against a measurement's copy are left out of the record of calls, so a measurement never shows up as the factory's own traffic.
+Run the project's Go tests for the tracker folder. Most tests drive the tracker's real command against a store of the test's own. That store comes from `internal/beads/trackertest` and nowhere else: the installed command makes one tracker for each test program, each test is given a copy of it, and only a few tests in one program hold one at a time, because making a tracker writes several times what one change to it does and the disk is shared with the real tracker. A test calls `trackertest.New` after `t.Parallel` and before it starts any time limit, or `trackertest.Init` where it needs arguments of its own for making the store. `TestEveryScratchTrackerComesFromThisPackage` there fails, naming the file and line, when a test makes one any other way. Measurements of how long calls wait are made on a copy of the live store, and calls made against a measurement's copy are left out of the record of calls, so a measurement never shows up as the factory's own traffic.
 
 A change to the line, the locks or the shared listings needs a test with several callers at once. Every trap below was found under load and none of them shows up with one caller.
 

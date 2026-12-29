@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/beads/trackertest"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/goal"
@@ -1680,36 +1681,11 @@ func parentEdgesOf(item WorkItem) []string {
 	return named
 }
 
-// newTracker cuts one conformance check a scratch Beads store of its own and
-// answers the directory bd runs in. Nothing here reaches the project's own
-// tracker or a network: the store is thrown away with the test's temporary
-// directory.
-//
-// It skips where bd is not installed. bd is a required dependency of the harness
-// rather than an optional integration, so that is a statement about the machine
-// running the tests and not about these checks being optional.
-//
-// A skip reads as `ok` in a suite run without -v, so a green suite alone does
-// not say these ran. Where YOYODYNE_REQUIRE_BD is set a missing bd fails
-// instead, which is how a machine that is meant to have run them says so.
+// newTracker gives one conformance check a scratch Beads store of its own, on
+// trackertest.New's terms: call it after t.Parallel and before any time limit.
 func newTracker(t *testing.T) string {
 	t.Helper()
-
-	if _, err := exec.LookPath("bd"); err != nil {
-		if os.Getenv("YOYODYNE_REQUIRE_BD") != "" {
-			t.Fatalf("bd is not installed and YOYODYNE_REQUIRE_BD is set, so this check fails rather than skipping: %v", err)
-		}
-		t.Skipf("SKIPPED, not passed: bd is not installed: %v", err)
-	}
-	root := t.TempDir()
-	project := filepath.Join(root, "tracker")
-	runCommand(t, root, "git", "init", "-q", "-b", "main", project)
-	// bd init commits what it writes, which needs an identity the machine may
-	// not have configured.
-	runCommand(t, project, "git", "config", "user.email", "yoyodyne@example.invalid")
-	runCommand(t, project, "git", "config", "user.name", "Yoyodyne Test")
-	runCommand(t, project, "bd", "init")
-	return project
+	return trackertest.New(t)
 }
 
 func runCommand(t *testing.T, dir, name string, args ...string) {

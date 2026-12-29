@@ -2,13 +2,12 @@ package readmodel
 
 import (
 	"context"
-	"os/exec"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/beads"
+	"github.com/mason-bryant/yoyodyne/internal/beads/trackertest"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 )
 
@@ -22,7 +21,7 @@ import (
 func TestClosedWorkIsTitledFromTheRealListing(t *testing.T) {
 	t.Parallel()
 
-	project := newTitlesTracker(t)
+	project := trackertest.New(t)
 	client := beads.Client{Runner: execution.OSProcessRunner{}, Dir: project, Timeout: 10 * time.Minute}
 	ctx := context.Background()
 
@@ -65,35 +64,5 @@ func TestClosedWorkIsTitledFromTheRealListing(t *testing.T) {
 	}
 	if strings.Contains(got, "not in the tracker") {
 		t.Fatalf("Cite(%q) = %q, shows a closed item as not in the tracker", text, got)
-	}
-}
-
-// newTitlesTracker is a fresh bd project, or a skipped test where bd is not
-// installed. It is internal/beads' conformance fixture, which a test outside
-// that package cannot reach.
-func newTitlesTracker(t *testing.T) string {
-	t.Helper()
-
-	if _, err := exec.LookPath("bd"); err != nil {
-		t.Skipf("bd is not installed: %v", err)
-	}
-	root := t.TempDir()
-	project := filepath.Join(root, "tracker")
-	runTitlesCommand(t, root, "git", "init", "-q", "-b", "main", project)
-	// bd init commits what it writes, which needs an identity the machine may
-	// not have configured.
-	runTitlesCommand(t, project, "git", "config", "user.email", "yoyodyne@example.invalid")
-	runTitlesCommand(t, project, "git", "config", "user.name", "Yoyodyne Test")
-	runTitlesCommand(t, project, "bd", "init")
-	return project
-}
-
-func runTitlesCommand(t *testing.T, dir, name string, args ...string) {
-	t.Helper()
-
-	command := exec.Command(name, args...)
-	command.Dir = dir
-	if output, err := command.CombinedOutput(); err != nil {
-		t.Fatalf("%s %v error = %v: %s", name, args, err, output)
 	}
 }
