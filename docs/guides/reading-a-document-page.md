@@ -220,8 +220,11 @@ The document tree is in a sidebar on the left of the text, and the conversation
 in one on the right, which also holds the panels described below. Each has a
 button that hides it whole, so the text takes the room, and the same button
 brings it back. The conversation's button is at the right edge of the page, a
-small outlined window with a bar near its right edge. It stays in view as you
-scroll the text, and it is the only control that hides that sidebar beside
+small outlined window with a bar near its right edge. While that sidebar is
+shown, the button stands beside its heading in a row that does not scroll, so
+nothing in the sidebar passes under it and it stays in reach however far you
+have scrolled. While it is hidden, the button stays in view as you scroll the
+text. It is the only control that hides that sidebar beside
 Escape, which hides it from inside and puts the keyboard back on the passage it
 is about.
 
@@ -306,7 +309,8 @@ from them may be missing.
 ## What a change to a passage would affect
 
 The lines under the editor, and the top of the panel **What an edit would
-affect** opens, say what a change to the passage would affect. The harness works
+affect** opens, under [a question for you where there is
+one](#what-each-change-says-it-affects), say what a change to the passage would affect. The harness works
 it out from your records each time you open either, at
 `/api/documents/<id>/impact?passage=<address>` with the token, and keeps it
 nowhere. It lists:
@@ -333,14 +337,25 @@ list, and [the panel](#what-each-change-says-it-affects) shows what it said.
 
 A role that changes an agreed passage in more than wording [says what the change
 affects](documents/writing-a-document.md#what-a-change-to-an-agreed-passage-affects).
-Under the list, the panel **What an edit would affect** opens shows:
+
+**A question for you comes first.** Where a waiting change needs your answer,
+the panel **What an edit would affect** opens shows it at the top, straight
+under the quoted passage: the question, why it is yours, what answering
+unblocks, and the buttons that answer it. Above the buttons, one line names each
+thing that could not be read or is not known and could change your answer, such
+as **Not read: the text of 3 documents**; press it to go to the whole note,
+lower in the panel. Under the buttons is who wrote the change, when, and what it
+says it affects. With several questions, all are at the top, and none is folded
+away.
+
+Under any question and the list of what a change would affect, the panel shows:
 
 - **Changes to it still waiting, and what each asks you**: each revision a role
   has written, and each change proposed to the role that owns the document, that
   says what it affects and has not landed. Under each is what its writer said of
   every passage and work item that depends on this one, and what would follow
-  once it is built. One that needs your answer shows the question, why it is
-  yours, and what answering unblocks.
+  once it is built. Where one of them needs your answer, it is at the top of the
+  panel instead, and this heading reads *Other changes to it still waiting*.
   Work is named by its title with its number after it, and opens the item's
   card. Where the title could not be read, words say so in its place.
 - **Who decides a change to it**: which changes are yours and which are a
@@ -354,8 +369,7 @@ Each of these lists shows ten rows, and a button that says how many there are
 shows the rest: the waiting changes, the earlier edits, and under each of them
 its answers and what would follow. The headings of the waiting changes and of
 the earlier ones carry their count, saying "at least" where some could not be
-read, and fold their list away or open it again. A waiting change whose question
-needs your answer is always shown, past the tenth row and when its list is folded.
+read, and fold their list away or open it again.
 
 A question in a revision has **Approve**, **Decline** and **Talk it through
 first** beside it while it is on the list of [what waits on
