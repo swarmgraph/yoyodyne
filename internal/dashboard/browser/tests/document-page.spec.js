@@ -3084,7 +3084,7 @@ for (const size of sizes) {
       await choose(page, "Its delivery");
       const delivery = page.locator("#delivery");
       await expect(delivery).toHaveAttribute("data-state", "ready");
-      await expect(delivery.locator("h3")).toHaveText(["Epics: 1", "Open work: 1", "Landed changes: 2", "Work attributed to this goal: 1", "Work naming a passage this document no longer has: 1"]);
+      await expect(delivery.locator("h3")).toHaveText(["Epics: 1", "Open work: 1", "Landed changes: at least 2", "Work attributed to this goal: 1", "Work naming a passage this document no longer has: 1"]);
       await expect(page.locator("#delivery-says")).toHaveText("Only the newest 1,000 merge commits were read for changes the merge queue's record does not name: 4,704 older ones were not.");
       await expect(page.locator("#delivery-checks")).toHaveText("No check is yet recorded against this passage.");
 
@@ -3116,7 +3116,7 @@ for (const size of sizes) {
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), "nothing runs off the side").toBeLessThanOrEqual(0);
 
       // Its heading folds a list.
-      await page.getByRole("button", { name: "Landed changes: 2" }).click();
+      await page.getByRole("button", { name: "Landed changes: at least 2" }).click();
       await expect(landed.first()).toBeHidden();
     });
 
@@ -3129,6 +3129,16 @@ for (const size of sizes) {
       const epic = page.locator("#delivery-epics > .view-entries > .view-entry");
       await expect(epic).toContainText("Neighbours borrow and return tools (yoyodyne-lend)");
       await expect(epic.getByRole("button", { name: /^Open it at revision/ })).toHaveText(["Open it at revision 2", "Open it at revision 2", "Open it at revision 3"]);
+      // The list of its passages folds under its heading, and opens again.
+      const served = epic.getByRole("button", { name: "Passages its work serves, by each link recorded: 3" });
+      const folded = epic.locator("ul > li");
+      await expect(folded.filter({ visible: true })).toHaveCount(3);
+      await served.click();
+      await expect(served).toHaveAttribute("aria-expanded", "false");
+      await expect(folded.filter({ visible: true })).toHaveCount(0);
+      await served.click();
+      await expect(served).toHaveAttribute("aria-expanded", "true");
+      await expect(folded.filter({ visible: true })).toHaveCount(3);
       const borrowed = epic.locator("ul > li", { hasText: "A neighbour can borrow" }).first();
       const then = borrowed.getByRole("button", { name: "Open it at revision 2" });
       await then.press("Enter");
@@ -3175,12 +3185,44 @@ for (const size of sizes) {
       }
     });
 
+    test("a delivery's counts say they are the least there are wherever a limit cut the list, and only there", async ({ page }) => {
+      await openDocument(page, "sample-goals");
+      const item = (id) => ({ id: id, title: "Lend a tool", state: "Not finished", says: "Recorded by the work item, at revision 3." });
+      const full = { commit: "8f2c4e1a9b7d3c5e6f708192a3b4c5d6e7f80912", passage: "p1.1", agreed: true, goal: true,
+        epics: [Object.assign(item("ex-epic"), { says: "", passages: [{ document: "sample-goals", passage: "p1.1", name: "A passage", revision: 3, says: "Recorded by the work item, at revision 3." }] })],
+        open: Array.from({ length: 100 }, (_, at) => item("ex-" + at)), landed: [], closed: [], attributed: [], removed: [item("ex-gone")], checks: "No check is yet recorded against this passage." };
+      let answer;
+      await page.route("**/api/documents/sample-goals/delivery?*", (route) => route.fulfill({ json: answer }));
+      await pick(page.locator("li.passage", { hasText: "A neighbour can borrow a tool" }));
+      const epics = "Epics: 1", passages = "Passages its work serves, by each link recorded: 1", removed = "Work naming a passage this document no longer has: 1";
+      for (const [gap, open, landed, attributed] of [
+        [{ left_out: 7 }, "at least 100", "none found", "none found"],
+        [{ merges_not_read: 4704 }, "100", "none found", "0"],
+        [{}, "100", "0", "0"],
+      ]) {
+        answer = Object.assign({}, full, gap);
+        await choose(page, "Its delivery");
+        await expect(page.locator("#delivery-groups").locator("h3, h4")).toHaveText([epics, passages, "Open work: " + open, "Landed changes: " + landed, "Work attributed to this goal: " + attributed, removed]);
+        await hideSide(page);
+      }
+      answer = Object.assign({}, full, { unread: ["the work items: locked"] });
+      await choose(page, "Its delivery");
+      await expect(page.locator("#delivery-epics h4")).toHaveText("Passages its work serves, by each link recorded: at least 1");
+    });
+
     test("Conflicts lists work on an older revision and on a removed passage, and opens its passage", async ({ page }) => {
       await openDocument(page, "sample-goals");
       await page.getByRole("button", { name: "Conflicts", exact: true }).click();
       await expect(page.locator("#conflicts h4").nth(1)).toHaveText("Work based on an older revision, or naming a removed passage: 2");
       const flagged = page.locator("#conflicts-flagged .view-entry");
       await expect(flagged).toHaveCount(2);
+      const fold = page.locator("#conflicts").getByRole("button", { name: "Work based on an older revision, or naming a removed passage: 2" });
+      await fold.click();
+      await expect(fold).toHaveAttribute("aria-expanded", "false");
+      await expect(flagged.filter({ visible: true })).toHaveCount(0);
+      await fold.click();
+      await expect(fold).toHaveAttribute("aria-expanded", "true");
+      await expect(flagged.filter({ visible: true })).toHaveCount(2);
       const older = flagged.filter({ hasText: "Remind a neighbour" });
       await expect(older).toContainText("last recorded against revision 2, and revision 3 has changed the passage's words since. The development manager moves it next");
       await expect(flagged.filter({ hasText: "Collect tools kept too long" })).toContainText("The Lead Product Manager decides next whether the work is still wanted");
@@ -3193,6 +3235,7 @@ for (const size of sizes) {
       await page.route("**/api/documents/sample-goals/delivery", (route) => route.fulfill(answer));
       await page.getByRole("button", { name: "Conflicts", exact: true }).click();
       await expect(page.locator("#conflicts h4").nth(1)).toHaveText("Work based on an older revision, or naming a removed passage: 0");
+      await expect(page.locator("#conflicts h4").nth(1).getByRole("button")).toHaveCount(0);
       await expect(page.locator("#conflicts")).toContainText("No open work is linked to an older revision of a passage here, or to a passage it no longer has.");
       await hideSide(page);
       answer = { status: 503, json: { error: "the tracker is locked" } };

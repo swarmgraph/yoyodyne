@@ -2595,18 +2595,22 @@
     into.appendChild(box);
     readOf("/delivery").then(function (reading) {
       var unread = reading.unread || [];
-      heading.textContent = title + ": " + howMany(reading.flagged.length, unread.length > 0);
+      var words = title + ": " + howMany(reading.flagged.length, unread.length > 0);
+      heading.textContent = words;
       says.textContent = (reading.flagged.length ? "" : unread.length ? "None was found in what could be read." : "No open work is linked to an older revision of a passage here, or to a passage it no longer has.") +
         notAllRead(unread);
       says.hidden = says.textContent === "";
-      tenRows(box, entriesList(), reading.flagged.map(function (item) {
+      if (reading.flagged.length === 0) {
+        return;
+      }
+      foldingHeading(heading, box.id, words, tenRows(box, entriesList(), reading.flagged.map(function (item) {
         var row = workEntry(item);
         row.insertBefore(paragraph("view-line", "Passage: " + item.flag.passage), row.firstChild);
         if (item.flag.open) {
           row.appendChild(opening(item.flag.open, "Conflicts", false));
         }
         return row;
-      }), "items");
+      }), "items"));
     }).catch(function (error) {
       heading.textContent = title + ": could not be read";
       says.textContent = "The work linked to this document's passages could not be read: " + error.message + ". Opening this list again asks again.";
@@ -3644,6 +3648,10 @@
     });
   }
 
+  // listDelivery draws each list of a delivery with its count, which says it is
+  // the least there are while the list may lack some: a record that could not be
+  // read touches every list, the limit on items only the lists of items it cut,
+  // and the limit on merge commits only what landed.
   function listDelivery(reading) {
     if (!reading.agreed) {
       showDelivery("empty", "This passage is not agreed. Work is linked only to an agreed passage.");
@@ -3652,6 +3660,7 @@
     }
     var unread = reading.unread || [];
     var partly = Boolean(unread.length || reading.commits_not_read);
+    var cut = Boolean(partly || reading.left_out);
     var linked = reading.epics.length + reading.open.length + reading.landed.length + reading.closed.length + reading.attributed.length;
     showDelivery(linked + reading.removed.length > 0 ? "ready" : "empty",
       (linked > 0 ? "" : partly ? "No work linked to this passage was found in what could be read." : "No work is linked to this passage.") +
@@ -3660,11 +3669,11 @@
       (reading.merges_not_read ? " Only the newest 1,000 merge commits were read for changes the merge queue's record does not name: " + reading.merges_not_read.toLocaleString("en-US") + " older " + (reading.merges_not_read === 1 ? "one was" : "ones were") + " not." : "") +
       notAllRead(unread));
     text("delivery-checks", reading.checks);
-    deliveryGroup("epics", "Epics", reading.epics.map(epicEntry), partly, "epics", linked > 0);
-    deliveryGroup("open", "Open work", reading.open.map(workEntry), partly, "items", linked > 0);
-    deliveryGroup("landed", "Landed changes", reading.landed.map(workEntry), partly, "items", linked > 0);
-    deliveryGroup("closed", "Closed, with no landed change found", reading.closed.map(workEntry), partly, "items", false);
-    deliveryGroup("attributed", "Work attributed to this goal", reading.attributed.map(workEntry), partly, "items", Boolean(reading.goal && linked > 0));
+    deliveryGroup("epics", "Epics", reading.epics.map(function (epic) { return epicEntry(epic, partly); }), partly, "epics", linked > 0);
+    deliveryGroup("open", "Open work", reading.open.map(workEntry), cut, "items", linked > 0);
+    deliveryGroup("landed", "Landed changes", reading.landed.map(workEntry), Boolean(cut || reading.merges_not_read), "items", linked > 0);
+    deliveryGroup("closed", "Closed, with no landed change found", reading.closed.map(workEntry), cut, "items", false);
+    deliveryGroup("attributed", "Work attributed to this goal", reading.attributed.map(workEntry), cut, "items", Boolean(reading.goal && linked > 0));
     deliveryGroup("removed", "Work naming a passage this document no longer has", reading.removed.map(workEntry), partly, "items", false);
   }
 
@@ -3691,14 +3700,17 @@
   }
 
   // epicEntry is one epic, and each passage its work serves, opened at the
-  // revision its link names.
-  function epicEntry(epic) {
+  // revision its link names. partly says there may be more of them.
+  function epicEntry(epic, partly) {
     var row = workEntry(epic);
+    var heading = document.createElement("h4");
+    heading.className = "list-head";
     var box = document.createElement("div");
+    box.id = "delivery-epic-" + epic.id;
     box.tabIndex = -1;
-    row.appendChild(paragraph("view-line", "Passages its work serves, by each link recorded: " + epic.passages.length));
+    row.appendChild(heading);
     row.appendChild(box);
-    tenRows(box, document.createElement("ul"), epic.passages.map(function (served) {
+    foldingHeading(heading, box.id, "Passages its work serves, by each link recorded: " + howMany(epic.passages.length, partly), tenRows(box, document.createElement("ul"), epic.passages.map(function (served) {
       var line = document.createElement("li");
       line.appendChild(paragraph("view-line", served.name + "."));
       line.appendChild(paragraph("view-line", served.says));
@@ -3711,7 +3723,7 @@
         line.appendChild(now);
       }
       return line;
-    }), "passage links");
+    }), "passage links"));
     return row;
   }
 

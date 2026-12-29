@@ -514,8 +514,9 @@ goes when that role records that the work serves the passage as it now reads, or
 when the item closes. An item that names no passage is never marked.
 
 At most 100 items are listed, and the panel says how many were left out. What
-could not be read is named, and the counts then say *at least*. No check is yet
-recorded against a passage, and the panel says that too.
+could not be read is named. A count that items left out, older merge commits or
+an unread record could add to says *at least*, or *none found* in place of zero.
+No check is yet recorded against a passage, and the panel says that too.
 
 ## Conflicts
 
