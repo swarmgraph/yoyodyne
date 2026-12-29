@@ -4,21 +4,21 @@ kind: design
 title: 'Owners work from the document tree as the product specification: the document page, binding passages, outcomes and verification'
 supports:
     - v1-goals
-built: proposed
+built: partly built
 parent: dashboard
 status: active
-revision: 9
+revision: 10
 changed:
     action: amended
     by: architect
-    at: 2026-12-29T11:41:45.021985Z
-    reason: 'Carries the approved change from the second message piece (yoyodyne-5qju6): section 7 now says the page shows how far each message has got, what to do when one fails, and the words Answer on its way, in place of the sentence saying it shows neither until that item is built. Nothing else in the section changes. Held until that item closes.'
+    at: 2026-12-29T16:56:31.612575Z
+    reason: Brings the design into line with main at 745ca96b2. Every build piece is on main except 9b (naming evidence, yoyodyne-zgev7) and 9c (the remaining kinds in Conflicts, yoyodyne-vxx2w), and the shorter document page (yoyodyne-8a8zs.9) is still to be built, so the design is partly built. The example file is gone, so section 8 says what the rules on example data were and what is checked now. Section 2 says when a document gets passage identities, as the passage identity design rules. Section 4 says an open edit is settled in a later revision, as the outcomes design rules. Section 7 says how an entry waiting on the owner is linked now that delivery is built. Section 9 names each piece's work and whether it is built, piece 8c included. No ruling changes.
 approved:
     policy: approvals.designs
-    revision: 9
+    revision: 10
     by: harness
-    at: 2026-12-29T11:41:45.021985Z
-    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 46, for document-46.1 under the automatic approval policy
+    at: 2026-12-29T16:56:31.612575Z
+    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 116, for document-116.1 under the automatic approval policy
 ---
 Part of: overview > dashboard
 
@@ -29,6 +29,8 @@ A product owner should be able to open a goal and answer three questions quickly
 It serves the v1 goal that the approved document tree is the product's specification, which the operator approved and which is on main. It also serves the goal of a traceable chain from the brief through goals, designs, work, code changes and verification. It is held to the standing goals of plain language and near autonomy, and to the goals that no role silently redefines intent and that nothing lands without independent review.
 
 It stays inside the v1 non-goals. The page is the local dashboard, not a hosted control plane. Every act it takes is the operator's own and is recorded as the command line records the same act. Only the operator, through his own token, takes them. It keeps no work state of its own.
+
+**How much is built,** read on main at 745ca96b2 on December 29, 2026: every piece in section 9 except 9b, naming evidence for agreed passages (yoyodyne-zgev7), and 9c, the remaining kinds of difference in Conflicts (yoyodyne-vxx2w). The document page item (yoyodyne-8a8zs.9), which section 7 names where it matters, is also still to be built.
 
 ## Whether this design passes
 
@@ -46,16 +48,16 @@ The conditions agreed with the Lead Product Manager on the design item are each 
 
 After the pass, on the operator's direction of December 26, 2026 at 21:39 PST, in his words "start with the ui early with mock data for unimplemented parts and update it as we go", the build order was changed to put the whole interface first. That change, agreed with the Lead Product Manager, is the order in sections 8 and 9. It changes no ruling and not the pass.
 
-The development manager splits pieces 1 to 4 from section 9, in that order. Pieces 5 to 10 each need a child design under this one first.
+The development manager split pieces 1 to 4 from section 9, in that order. Pieces 5 to 10 each have a child design under this one.
 
-## 1. What exists today, and what it gives the first stages
+## 1. What existed before the build, and what it gave the first stages
 
-Read at main dff7c7da:
+Read at main dff7c7da, before the first piece:
 
-- The dashboard serves a page for each document at `/documents/<id>` and its text at `/api/documents/<id>`, read from Git at the commit the reading names, drawn from Markdown by the library the page already loads (`internal/dashboard/assets/document.js`, `server.go`).
-- The Design Documents reading (`readmodel.DesignDocuments`) already carries the whole tree, each document's kind, parent, whether it is built, where it stands against the code (current, needs review, needs update), its finding, each recorded contradiction with both passages, documents with no parent, and documents held for sending.
-- The dashboard's ask act (`/api/acts/ask`, `Actor.Ask` in `acts.go`) already puts a person's question into a role's conversation and decides nothing. Its decide act already approves or declines what waits on the operator.
-- Document owners, revision logs, approvals, proposed changes, goal links, invariants, document checks, the tracker and the check of a whole epic all exist and keep their own facts.
+- The dashboard served a page for each document at `/documents/<id>` and its text at `/api/documents/<id>`, read from Git at the commit the reading names, drawn from Markdown by the library the page already loaded (`internal/dashboard/assets/document.js`, `server.go`).
+- The Design Documents reading (`readmodel.DesignDocuments`) already carried the whole tree, each document's kind, parent, whether it is built, where it stands against the code (current, needs review, needs update), its finding, each recorded contradiction with both passages, documents with no parent, and documents held for sending.
+- The dashboard's ask act (`/api/acts/ask`, `Actor.Ask` in `acts.go`) already put a person's question into a role's conversation and decided nothing. Its decide act already approved or declined what waits on the operator.
+- Document owners, revision logs, approvals, proposed changes, goal links, invariants, document checks, the tracker and the check of a whole epic all existed and kept their own facts. They still do.
 
 No part of this design adds a second store for any of those facts. Each new fact it needs is kept by the role that owns it, in the place that role already writes (sections 2, 4 and 6).
 
@@ -79,7 +81,7 @@ Everything else is description: how the product works today, or how to use it. A
 
 **Rejected:** a separate identity file beside each document, which would be a second record of the document that can drift from it; and asking the owner to confirm every match, which would spend the owner's attention on the factory's bookkeeping.
 
-**The first stages do not wait on identity.** Until piece 5, passage identity, lands, a passage's link is its heading path and position, and the page says beside a copied link that it may point elsewhere once the text is reworded.
+**A document written before identities were kept** gets them the next time its owner revises it, as [passage identity](passage-identity.md) rules. Until then a link to one of its passages is the heading path and position, and the page says beside a copied link that it may point elsewhere once the text is reworded. The first stages were built this way, so they did not wait on identity.
 
 ## 3. Ruling two: which impacts need an explicit answer from the owner
 
@@ -96,16 +98,17 @@ This follows the existing rule on what is the operator's: it adds no new kind of
 
 ## 4. Every substantive edit reaches an outcome
 
-An edit is substantive when it changes a binding passage in meaning, not only in words. The owning role says which when it writes the revision. Each substantive edit ends with exactly one outcome, recorded in the revision log entry of the revision that made it, by the role that wrote it, with what it names:
+An edit is substantive when it changes a binding passage in meaning, not only in words. The owning role says which when it writes the revision. Each substantive edit ends with exactly one outcome, recorded by the role that wrote it, with what it names. The outcome is in the revision log entry of the revision that made the edit, or, where the edit was left open there, in the later revision that settles it, as [what became of each edit](edit-outcomes.md) rules:
 
 - **already true**, naming the evidence (section 5);
 - **covered by existing work**, naming the work item;
 - **new work**, naming the item admitted for it;
 - **replaced**, naming the passage or revision that replaces it;
-- **declined**, with the reason;
-- **wording only**, which creates no work.
+- **declined**, with the reason.
 
-An edit with no outcome yet is open, and stays listed on the page and in the Changes view with the role that moves it next. A revision that splits one passage into several gives each its own outcome. Planning and meeting a promise are kept apart: covered by existing work says what happens next, and the passage stays not checked until evidence says otherwise.
+An edit that changes only the words is recorded as **wording only**, and creates no work.
+
+An edit with no outcome yet is recorded as open, and stays listed on the page and in the Changes view with the role that moves it next. A revision that splits one passage into several gives each its own outcome. Planning and meeting a promise are kept apart: covered by existing work says what happens next, and the passage stays not checked until evidence says otherwise.
 
 ## 5. Ruling three and four: how changed scope is approved, and what counts as verification
 
@@ -122,7 +125,7 @@ A passage's state is one of: **verified**, **partly met**, **not met**, or **not
 
 ## 6. Differences between the documents and the product
 
-A difference is reported as one of five kinds, each with its evidence, what is still unknown, and who moves it next:
+A difference is reported as one of five kinds, each with its evidence, what is still unknown, and who moves it next. Which of them the page already shows is said under piece 9 in section 9.
 
 | What the evidence shows | What the factory does |
 | --- | --- |
@@ -173,10 +176,10 @@ The rules every dashboard page follows are in [Dashboard styles](../parts/dashbo
 - **See where a document stands.** Each document's stage in words: draft, waiting for approval, approved and not landed, in the merge queue, or merged. An approved revision not yet landed is said not to be what the main branch says.
 - **Ask the Lead Product Manager.** Opening a thread beside a selected passage puts the message box in view with the cursor in it, and keeps the passage on screen beside it on a wide screen, or quoted at the top of the panel on a narrow one. The thread scrolls inside its panel, newest message last, so the start of the panel and the message box are both visible when it opens. The page shows what she will receive: the title, the revision, the passage and any draft. The question goes to her conversation through the dashboard's ask act, carrying the document, revision and passage address, and decides nothing. Her replies are shown in the same thread, read from her conversation, so reopening the page resumes it. What becomes of a message between sending it and its answer, and what the thread says when it fails, is settled in [A message sent from a document's page](messages-sent-from-a-document-page.md). Each accepted message is kept, so that a refresh or a dashboard restart does not lose it (built by yoyodyne-s59m1). The page shows how far each message has got, what to do when one fails, and the words Answer on its way on the passage and on the conversation's button (built by yoyodyne-5qju6).
 - **Edit, in place.** Suggest an edit turns the selected passage into an editor where it stands. The text above and below stays on the page, and the thread beside the passage can be opened while editing. Below the editor the owner sees the exact change in words, a field for what the owner means by it, and the impact as it is known, before submitting. Who decides is said before submitting: a change to what the goals admit or refuse is the owner's, asked one question per decision with an offer to discuss each first; a rewording is handled by the Lead Product Manager and reported afterwards; a change of meaning in another role's document is that owner's to approve and is reported afterwards. Submitting sends the draft to the Lead Product Manager's conversation as the owner's own message, as `yoyo chat` would. She writes the revision where the document is hers, or proposes it to the owning role, so the existing proposal and approval path decides it. A draft whose document changed meanwhile is kept, and the owner can compare, reconcile or cancel it.
-- **See what waits on him.** One list of only what waits on the owner, each with its reason in words: a decision on what the goals admit, or a step only a person can take. It is drawn from the read model's list of what is waiting and on whom, the list the dashboard's main page already shows, narrowed to the entries waiting on the owner; the page does not build a list of its own. A decision on that list, a document, a proposed change or a question, carries the decide act's approve, decline and ask beside it. A step only a person can take carries no button, because nothing on the page takes it: it says, from the same entry, which reason on the owner's closed list makes it his, what ends it, and what that needs. Each entry is linked to the passage it comes from where its record names one, and otherwise to its work item, until delivery is made real (piece 8) and links the work item back to its passage.
+- **See what waits on him.** One list of only what waits on the owner, each with its reason in words: a decision on what the goals admit, or a step only a person can take. It is drawn from the read model's list of what is waiting and on whom, the list the dashboard's main page already shows, narrowed to the entries waiting on the owner; the page does not build a list of its own. A decision on that list, a document, a proposed change or a question, carries the decide act's approve, decline and ask beside it. A step only a person can take carries no button, because nothing on the page takes it: it says, from the same entry, which reason on the owner's closed list makes it his, what ends it, and what that needs. An entry whose record names the section it changes is linked to that section. Otherwise it is linked to each passage its work item serves. An entry with neither says that it comes from no passage.
 - **Explore relationships.** A graph centred on the selected passage, with arrows labelled in words: supports, is part of, constrains, implements, is checked by, contradicts. Each node is named in words, by its document and passage. No label overlaps a node or another label, at either screen size, after moving to any neighbour. The graph may open as its own view, as long as it always offers the way back to the passage it started from. It shows links across branches with why each exists, and lets the owner widen or filter it. A suggested link is labelled as suggested.
 - **Follow delivery.** From a changed passage, its epics, open work, landed changes and verification; from an epic, back to the passage and revision that justified it. Like the graph, it may open as its own view with the way back.
-- **Changes and Conflicts.** Changes lists what changed since the owner last looked, kept in the browser, and what each change set in motion. Conflicts lists, apart, binding passages the product breaks, documents that disagree, and work based on an older revision, each with its evidence and what is unknown. Passages not checked are listed on their own. Every entry opens its passage in place.
+- **Changes and Conflicts.** Changes lists what changed since the owner last looked, kept in the browser, and what each change set in motion. Conflicts lists, apart, binding passages the product breaks, documents that disagree, and work based on an older revision, each with its evidence and what is unknown. Passages not checked are listed on their own. Every entry opens its passage in place. Two of these, binding passages the product breaks and the list of passages not checked, are built by piece 9c (yoyodyne-vxx2w).
 
 ## 8. The prototype and the product's first stages
 
@@ -184,48 +187,43 @@ There are two things, and they do different jobs.
 
 **The clickable prototype** (`prototypes/document-tree-specification`, yoyodyne-caoy8) is a design reference: the whole owner experience on invented example data, opened from its folder, changing nothing in the product. It is kept current as this design changes, as its own README says. It is the picture the build pieces are checked against, never the thing delivered. That is how it squares with this design's rejection of a throwaway mockup: it is not thrown away and it does not stand in for the product.
 
-**The first two build pieces put the whole interface in the product.** On the operator's direction of December 26, 2026 at 21:39 PST, the whole page is in front of the owner after pieces 1 and 2, served by the real dashboard, with every area present and usable:
+**The first two build pieces put the whole interface in the product.** On the operator's direction of December 26, 2026 at 21:39 PST, the whole page was put in front of the owner by pieces 1 and 2, served by the real dashboard, with every area present and usable. Reading, the tree and its problems, each document's stage, and the list of what waits on the owner worked on real records, because the dashboard already served them. Every other area worked on invented example data, under the heading Example, not from your records. Its actions were kept in the browser and wrote nothing real. Each later piece then made one area real and took out that area's example data and its heading in the same change.
 
-- reading, the tree and its problems, each document's stage, and the list of what waits on the owner work on real records from the start, because the dashboard already serves them;
-- every other area, the thread beside a passage, editing in place, the graph, Changes and Conflicts, and the impact, outcome, delivery and verification panels, is present and usable on labelled example data;
-- each later piece makes one area real, replacing its example data with real records.
+**No area is on example data now.** The verification panel was the last, and the piece that made it real (yoyodyne-4pjvh) removed the example file. Two rules hold from here:
 
-**Two rules hold for every piece.**
+- **No example data on the page.** A test fails if an example file is served, or if the page or its script names one or carries the Example heading (`internal/dashboard/documents_test.go`), and the browser tests check that the areas drawn from real records do not carry the heading. An area with nothing to show says so in words.
+- **Acts are sent only from the areas that take them.** The same Go test fails if the page's script reaches for an act outside the list of what waits on the owner, the outcome panel, the thread and the editor. The impact panel sends its answers through the list of what waits on the owner.
 
-- **Example data is always labelled, and a test enforces it.** Every area drawn from example data carries the heading Example, not from your records, on screen, and its example data comes from one example file served with the page and kept apart from any real reading. A browser test fails if any area drawn from that file shows without the heading. The piece that makes an area real removes that area's example data from the file and its heading in the same change, and a test fails if an area drawn from real records still carries the heading.
-- **Actions on example data write nothing real.** An action in an area still on example data, such as sending a message or submitting an edit, is kept in the browser only and says so where it is taken. A test fails if such an action sends any request to the dashboard's act addresses, or to anything but the page's own files.
+Each piece that builds or makes real a flow the prototype shows also brings the prototype's flow into line with this design, so the reference stays current. What is left of that work is in section 10.
 
-The example data is invented, like the prototype's, and never shaped to look like this product's own work items or documents. When the last area is made real, the example file is empty and is removed.
-
-Each piece that builds or makes real a flow the prototype shows also brings the prototype's flow into line with this design, so the reference stays current.
-
-No piece waits on the document trees epic's upkeep or on any later backend piece. A check that cannot yet be trusted is shown as not checked, never as current.
+No piece waited on the document trees epic's upkeep. A check that cannot yet be trusted is shown as not checked, never as current.
 
 ## 9. Build pieces, in order
 
-Each piece is sized to the project's range, is usable by the owner when it lands, and is checked by its own tests, including the browser tests for the page at both screen sizes in section 7 and the two rules in section 8. The development manager splits pieces 1 to 4 from this section. Pieces 5 to 10 each have a child design under this one, written on December 27, 2026, which rules its piece in full and splits it where the version that reads a new field has to ship before any write carries it. The development manager splits them from their child designs, not from the summaries here.
+Each piece is sized to the project's range, is usable by the owner when it lands, and is checked by its own tests, including the browser tests for the page at both screen sizes in section 7 and the rules in section 8. The development manager split pieces 1 to 4 from this section. Pieces 5 to 10 each have a child design under this one, first written on December 27, 2026, which rules its piece in full and splits it where the version that reads a new field has to ship before any write carries it. The child designs, not the summaries here, say what each piece does.
 
-**The whole interface first, in two pieces.** It is more than one piece can hold, so it is two, and both come before any piece that makes an area real.
+**The whole interface first, in two pieces. Built.**
 
-1. **The page, the reader, and the first areas on example data.** The reading layout and every criterion in section 7, on the real documents: controls only on the selected passage, the folding tree with unsettled counts and the tree's problems, each document's stage, search, passage addresses by heading path and position named in words, return to the passage last read, the Agreed mark by place (section 2), and check states written honestly (current against the code at a date, needs review, needs update, never verified). Present and usable on example data: the thread beside a passage, editing in place with its preview, meaning field and who decides, and the graph with its list form. The example file and the two tests in section 8. The prototype's reader and tree flows are brought into line. About 600 changed lines.
-2. **The rest of the interface on example data.** Present and usable on example data: the Changes and Conflicts views, and the impact, outcome, delivery and verification panels. The list of what waits on the owner on real records, linked to passages, because the dashboard already serves it. After this piece the whole interface can be tried in the product. About 550 changed lines.
+1. **The page, the reader, and the first areas on example data. Built** (yoyodyne-5hiji.1, and yoyodyne-5hiji.5 for every document's stage, search across every document's text, and the tree's problems). The reading layout and the criteria in section 7 on the real documents. The thread beside a passage, editing in place, and the graph with its list form, on example data.
+2. **The rest of the interface on example data. Built** (yoyodyne-5hiji.2.1 for Changes and Conflicts, yoyodyne-5hiji.2.2 for the impact, outcome, delivery and verification panels). The list of what waits on the owner was on real records from the start (yoyodyne-5hiji.2.3).
 
 **Then each area made real, one piece at a time.**
 
-3. **Asking and editing made real.** The passage thread through the ask act, extended to carry a document, revision and passage address and to read replies back from the Lead Product Manager's conversation; submitting a draft as the owner's message to her; keeping a draft whose document moved. Its browser tests: the message box is wholly in view and focused when a thread opens, and the passages around an edited one stay on the page while editing. The prototype's chat and editing flows are brought into line. About 600 changed lines.
-4. **The graph, Changes and Conflicts made real.** The graph and its list form from the tree, supports lines, links in the text, what each document covers, and recorded contradictions; Changes from the documents' history since the owner last looked; Conflicts from recorded contradictions. Its browser test: no graph label meets a node or another label, after moving to any neighbour. The prototype's graph is brought into line. About 550 changed lines.
-5. **Passage identity**, ruled in [passage identity](passage-identity.md): which passages are agreed, how each keeps its identity through rewording, and refusing an uncertain match back to the owning role (section 2). Two parts: 5a, one rule for passages and a header that keeps them, about 250 changed lines; then 5b, identities written, matched and used, about 300 changed lines, admitted only once every running service has a build containing 5a. About 550 changed lines in all.
-6. **Outcomes made real**, ruled in [what became of each edit](edit-outcomes.md): the outcome in the revision log (section 4), the list of open edits with who moves each next, and the outcome panel on real records. Three parts: 6a-1, the header reads and keeps the outcome fields, about 200 changed lines, after 5b; 6a-2, recording outcomes, about 300 changed lines, admitted only once every running service has a build containing 6a-1; then 6b, the outcome panel on real records, about 400 changed lines, after 6a-2 and piece 3. About 900 changed lines in all.
-7. **Impact before work made real**, ruled in [impact before work](impact-before-work.md): what a change to an agreed passage affects, worked out by the harness; the owning role's judgment of the closed list in section 3, recorded against the passages before work is admitted; at most one question to the owner in a revision; the impact panel on real records. Two parts: 7a, the field kept and the affected list real, about 450 changed lines, after piece 4 and 5a; then 7b, accounts written, checked and asked, about 500 changed lines, after 7a, 5b and 6a-2, admitted only once every running service has a build containing 7a. About 950 changed lines in all.
-8. **Delivery made real, in both directions**, ruled in [delivery made real](delivery-made-real.md): a passage line in the work item's notes written at admission or later, the outcome entries on the document's side, epics and goals linked by working them out from what is recorded, admission refused while a question to the owner waits on a change to the passage, work based on an older revision flagged, and the delivery panel on real records. Two parts: 8a, links written and checked, about 450 changed lines, after 5b, 6a-2 and 7b; then 8b, the delivery panel on real records, about 450 changed lines, after 8a and 6b. About 900 changed lines in all.
-9. **Verification and differences made real**, ruled in [verification made real](verification-made-real.md): evidence named against passages in the document's header (section 5), the four states worked out on every read, a result older than the wording not counting, the five kinds of difference each found from an existing record (section 6), and the verification panel and Conflicts on real records, after which the example file is removed. Three parts: 9a, evidence kept and states real, about 500 changed lines, after 5a and 8b; 9b, evidence named, judged and observed, about 550 changed lines, after 9a and admitted only once every running service has a build containing it; then 9c, differences reported and Conflicts real, about 450 changed lines, after 9b and piece 4. About 1,500 changed lines in all.
-10. **Contradictions across branches**, ruled in [contradictions across branches](contradictions-across-branches.md): a landed document is also compared with the documents it names as supporting it and those it links to, after its tree and within the question's existing size limit, never with the documents that point at it; for a pair outside the tree, the document naming the other as supporting it is marked, else a ranking of kinds decides and on a tie the landed document is marked. One part, about 400 changed lines, waiting only on piece 4 for the page lines it adds.
-
-The estimates for pieces 5 to 9 were raised when their child designs were written, because each needs a reader shipped before its writer, or a panel apart from the records it shows. Together the ten pieces now come to about 7,500 changed lines rather than about 4,800. Every part named here is inside the project's range and is checked by its own tests.
+3. **Asking and editing made real. Built** (yoyodyne-5hiji.3). The passage thread through the ask act, carrying a document, revision and passage, with replies read back from the Lead Product Manager's conversation; submitting a draft as the owner's message to her; keeping a draft whose document moved. Its browser tests check that the message box is wholly in view and focused when a thread opens, and that the passages around an edited one stay on the page while editing.
+4. **The graph, Changes and Conflicts made real. Built** (yoyodyne-5hiji.4.1 for the graph, yoyodyne-5hiji.4.2 for the two views). The graph and its list form from the tree, supports lines, links in the text, what each document covers, and recorded contradictions; Changes from the documents' history since the owner last looked; Conflicts from recorded contradictions. Its browser test checks that no graph label meets a node or another label, after moving to any neighbour.
+5. **Passage identity. Built,** ruled in [passage identity](passage-identity.md): which passages are agreed, how each keeps its identity through rewording, and refusing an uncertain match back to the owning role (section 2). Two parts: 5a, one rule for passages and a header that keeps them (yoyodyne-71ltq); then 5b, identities written, matched and used (yoyodyne-3zlwu).
+6. **Outcomes made real. Built,** ruled in [what became of each edit](edit-outcomes.md): the outcome in the revision log (section 4), the list of open edits with who moves each next, and the outcome panel on real records. Three parts: 6a-1, the header reads and keeps the outcome fields (yoyodyne-qf41w); 6a-2, recording outcomes (yoyodyne-5hiji.6); 6b, the outcome panel (yoyodyne-47cq8).
+7. **Impact before work made real. Built,** ruled in [impact before work](impact-before-work.md): what a change to an agreed passage affects, worked out by the harness; the owning role's judgment of the closed list in section 3, recorded against the passages; at most one question to the owner in a revision; the impact panel on real records. Two parts: 7a, the field kept and the affected list real (yoyodyne-pa4ws); then 7b, accounts written, checked and asked (yoyodyne-daaaq).
+8. **Delivery made real, in both directions. Built,** ruled in [delivery made real](delivery-made-real.md): work linked to the passages it serves, admission refused while a question to the owner waits on a change to the passage, work based on an older revision flagged, and the delivery panel on real records. Three parts: 8a, links written and checked (yoyodyne-0w6b5); 8b, the delivery panel (yoyodyne-9am1y); 8c, recording that work no longer serves a passage, which ends its flag while the work goes on (yoyodyne-p47q7).
+9. **Verification and differences made real. Partly built,** ruled in [verification made real](verification-made-real.md): evidence named against passages in the document's header (section 5), the four states worked out on every read, a result older than the wording not counting, and the five kinds of difference each found from an existing record (section 6). Three parts:
+   - 9a, evidence kept and the verification panel on real records, is built (yoyodyne-4pjvh). No role can name evidence yet, so every agreed passage shows as not checked, with the reason.
+   - 9b, evidence named, judged and observed, is still to be built (yoyodyne-zgev7).
+   - 9c, a failing check naming the agreed passages it breaks, a missed passage reported once, and the remaining kinds in Conflicts, is still to be built (yoyodyne-vxx2w) and follows 9b. Conflicts already shows documents that disagree, and work based on an older revision of a passage or naming one that was removed.
+10. **Contradictions across branches. Built,** ruled in [contradictions across branches](contradictions-across-branches.md): a landed document is also compared with the documents it names as supporting it and those it links to, after its tree and within the question's existing size limit, never with the documents that point at it. The child design says which of the two is marked. Two parts: 10a, the wider comparison, with the relation shown in words (yoyodyne-b4we7); 10b, a contradiction between two product documents marks neither, shows on both pages, and is reported once to the Lead Product Manager (yoyodyne-ds90z).
 
 ## 10. Reconciliation with the clickable prototype
 
-The architect read the prototype at commit 4e47a749, as it passed independent review, beside the operator's assistant's findings from opening it at 1366 by 850 and 390 by 844 pixels on December 26 (noted on the design item at 20:10 PST). The assistant found these working, and the code agrees: the simulated proposal, a thread kept on reload, moving through the graph, and following delivery back to the exact passage revision.
+The architect read the prototype at commit 4e47a749, as it passed independent review, beside the operator's assistant's findings from opening it at 1366 by 850 and 390 by 844 pixels on December 26 (noted on the design item at 20:10 PST). The assistant found these working, and the code agreed: the simulated proposal, a thread kept on reload, moving through the graph, and following delivery back to the exact passage revision. This section records what was found then and what was ruled.
 
 **Flow by flow.**
 
@@ -241,29 +239,29 @@ The architect read the prototype at commit 4e47a749, as it passed independent re
 | 8. Chat beside a passage | Agrees on what she receives and the thread kept on reopening. It opens out of view. | The design, with the rule in section 7 (finding 2); on example data in piece 1 and real in piece 3. |
 | 9. The dependency graph | Agrees on labelled links, the list form and the way back. Labels lie under nodes and nodes are named by address. | The design, with the rule in section 7 (finding 1); on example data in piece 1 and real in piece 4. |
 | 10. Changes since you last looked | Agrees. | Both; on example data in piece 2 and real in piece 4. |
-| 11. Conflicts | Agrees on three kinds told apart, with unknowns shown as unknown; the design's fifth kind of difference, a description left stale, is shown with the documents. | Both; on example data in piece 2 and real in piece 4. |
+| 11. Conflicts | Agrees on three kinds told apart, with unknowns shown as unknown; the design's fifth kind of difference, a description left stale, is shown with the documents. | Both; on example data in piece 2, and made real by pieces 4, 8 and 9. |
 | 12. Delivery | Agrees, including back to the exact revision. | Both; on example data in piece 2 and real in piece 8. |
 | 13. Plain words | Agrees: local times with the zone named, work items named before their identifiers. | Both, from piece 1. |
 
-The prototype writes "binding" beside a binding passage; this design keeps the plainer word Agreed. Its largest heading is 1.56 times its body text, just under section 7's 1.6; the product meets the criterion.
+The prototype writes "binding" beside a binding passage; this design keeps the plainer word Agreed. Its largest heading was 1.56 times its body text, just under section 7's 1.6; the product is held to the criterion.
 
-**The three findings, each checked against the final prototype.**
+**The three findings, each checked against the prototype as it passed review.**
 
-1. **Graph labels under nodes.** Not resolved in the final prototype: each label is drawn at the middle of its curve, in a 40 pixel gap between 190 pixel nodes, and before the nodes, so the nodes cover any label wider than the gap; nodes are named by passage address. Ruling: labels are drawn after the nodes, with columns spaced so the widest label fits between them, and nodes are named in words. The graph is drawn this way from piece 1, on example data. A browser test, in piece 4 where the graph is made real, at both screen sizes and after moving to each neighbour, fails if any label's box meets a node's box or another label's.
-2. **Chat opening out of view.** Not resolved in the final prototype: opening scrolls to the passage, nothing moves to the panel or gives the message box focus, and below 832 pixels wide the panel stacks under the whole document. Ruling: as section 7 says, opening a thread puts the message box in view with the cursor in it and keeps the passage visible or quoted. The thread opens this way from piece 1, on example data. A browser test, in piece 3 where the thread is made real, at both screen sizes, fails if after opening the box is not wholly inside the window or does not have focus.
-3. **Editing on a separate page, and controls on every paragraph.** Not resolved in the final prototype: editing replaces the reader with its own page, and every paragraph shows its address, its link and four buttons. Ruling: editing in place, with the surrounding text and the thread kept, and actions only on the selected passage, reachable by keyboard. In piece 1, a browser test fails if an unselected passage shows actions or an address; in piece 3, where editing is made real, a browser test fails if the passages around an edited one leave the page while editing.
+1. **Graph labels under nodes.** Not resolved in that prototype: each label was drawn at the middle of its curve, in a 40 pixel gap between 190 pixel nodes, and before the nodes, so the nodes covered any label wider than the gap; nodes were named by passage address. Ruling: labels are drawn after the nodes, with columns spaced so the widest label fits between them, and nodes are named in words. A browser test at both screen sizes, after moving to each neighbour, fails if any label's box meets a node's box or another label's.
+2. **Chat opening out of view.** Not resolved in that prototype: opening scrolled to the passage, nothing moved to the panel or gave the message box focus, and below 832 pixels wide the panel stacked under the whole document. Ruling: as section 7 says, opening a thread puts the message box in view with the cursor in it and keeps the passage visible or quoted. A browser test at both screen sizes fails if after opening the box is not wholly inside the window or does not have focus.
+3. **Editing on a separate page, and controls on every paragraph.** Not resolved in that prototype: editing replaced the reader with its own page, and every paragraph showed its address, its link and four buttons. Ruling: editing in place, with the surrounding text and the thread kept, and actions only on the selected passage, reachable by keyboard. Browser tests fail if an unselected passage shows actions or an address, or if the passages around an edited one leave the page while editing.
 
-The prototype is brought into line on each of these by the piece that makes the same flow real (section 9), so the reference is current by the time the owner can use each area on real records.
+**Bringing the prototype into line.** The pieces for the reader and tree, the graph, and delivery changed the prototype with the page. Its chat, editing, and Changes and Conflicts flows are still to be brought into line with the page as it is, by their own item (yoyodyne-3s3r7), which waits for the document page item (yoyodyne-8a8zs.9).
 
 ## Restarts and ownership
 
-The page holds nothing that matters: drafts, actions on example data, and the owner's last look are kept in the browser, and every fact is read from its owner's record each time. A draft submitted is a message in the Lead Product Manager's conversation, kept as any message is. Passage identities are in the documents' own headers in Git; outcomes in their revision logs; evidence in the records of the checks that produced it. A restart onto a new build loses none of them, and repeated events produce no duplicate work, because each record is written once by its one owner.
+The page holds nothing that matters: drafts and the owner's last look are kept in the browser, and every fact is read from its owner's record each time. A draft submitted is a message in the Lead Product Manager's conversation, kept as any message is. Passage identities are in the documents' own headers in Git; outcomes in their revision logs; evidence in the records of the checks that produced it. A restart onto a new build loses none of them, and repeated events produce no duplicate work, because each record is written once by its one owner.
 
 ## What was considered and not chosen
 
 - **A throwaway mockup in place of the product's first stages.** It would show an experience the product does not have. The clickable prototype is kept current as a reference beside the product, not instead of it (section 8).
 - **A page that only reads, first.** The operator's direction is that the whole experience be usable early; a reader alone does not meet it.
-- **Making each area real before the next is shown.** The owner would see the interface only area by area. The whole interface on labelled examples first lets him judge the experience at once, and each area then becomes real without the page changing shape.
+- **Making each area real before the next is shown.** The owner would see the interface only area by area. The whole interface on labelled examples first let him judge the experience at once, and each area then became real without the page changing shape.
 - **Editing on its own page.** It loses the reading place and the thread beside the passage, which the owner needs while deciding what an edit means.
 - **Editing the document's file directly from the page.** It would bypass the owner of the document and the approval path, which the goal on silent redefinition forbids, and the non-goals let the dashboard take only the operator's own recorded acts.
 - **One store for passages, outcomes and evidence.** It would hold facts other records already own, and drift from them.
