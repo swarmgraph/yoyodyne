@@ -130,7 +130,7 @@ A page uses the name, never the value.
 | `accent-paper` | #e6f0f7 | #1c2a36 | chosen, selected, your own message |
 | `attention` | #a12f2f | #ff8a8a | red: wrong, or waiting on you |
 | `attention-paper` | #fbeeee | #2f1c1c | behind an error |
-| `held` | #7a5a00 | #e6c46a | amber: waiting, slowed, example data |
+| `held` | #7a5a00 | #e6c46a | amber: waiting, slowed |
 | `held-paper` | #fbf3dc | #2f2915 | behind held work |
 | `landed` | #1f6f43 | #7dcf9a | green: landed, done, current |
 | `landed-paper` | #e7f4ec | #1a2d22 | behind landed work |
@@ -170,9 +170,9 @@ A state word is one box: the page's ordinary typeface at `--size-13`, in ordinar
 | Colour | What it means | States that get it |
 |---|---|---|
 | Blue | being worked on, and moving | every stage of a run in hand; a turn in flight; an item being worked on; an approved change on its way to landing; a program manager or an epic that is working; a message being answered; Answer on its way |
-| Amber | waiting or slowed, with nothing wrong | a run nothing is working on now, or held for a limit; waiting on a decision by anyone but the operator; slowed; a program manager blocked on its own questions; an epic blocked outside the factory; a document that needs review, is kept waiting, or is held until epic mode ends; partly met; not settled; an edit with no outcome yet; open work based on an older revision of its passage or serving a removed one; a message on its way |
-| Red | wrong or stopped, or waiting on the operator | not working; stalled; stopped; a run with no process behind it; a run that is blocked rather than asleep; a wait GitHub has decided that nothing has taken up; a program manager behind on its passes; an epic out of budget; a document that needs update; not met; anything that could not be read; anything of the operator's; a message not sent, not known if sent or not answered |
-| Green | landed, done or current | finished; merged; delivered; a current document; verified; satisfied, with evidence; an answered message |
+| Amber | waiting or slowed, with nothing wrong | a run nothing is working on now, or held for a limit; waiting on a decision by anyone but the operator; slowed; a program manager blocked on its own questions; an epic blocked outside the factory; a document that needs review, is kept waiting, or is held until epic mode ends; partly met; could not tell; a possible conflict; an edit with no outcome yet; open work based on an older revision of its passage or serving a removed one; a message on its way |
+| Red | wrong or stopped, or waiting on the operator | not working; stalled; stopped; a run with no process behind it; a run that is blocked rather than asleep; a wait GitHub has decided that nothing has taken up; a program manager behind on its passes; an epic out of budget; a document that needs update; not met; failed; a description found out of date; anything that could not be read; anything of the operator's; a message not sent, not known if sent or not answered |
+| Green | landed, done or current | finished; merged; delivered; a current document; verified; passed; satisfied, with evidence; an answered message |
 | Grey | says nothing good or bad | not started, ready or held back; deferred; closed with no merge recorded; cancelled; cleanup after finished work; a document that covers no code; proposed, partly built and built; not checked; checked as a description only; the other outcomes of an edit; the word Agreed beside a passage |
 
 Where two rows fit, what waits on the operator is red, and otherwise the state's own words decide. A new state is added here in the change that adds it.
@@ -226,7 +226,6 @@ The edge takes the colour of the card's first state word. So a role's conversati
 | Lines about a document | `reading-about` |
 | Passage, its marks and its menu | `passage`, `passage-actions`, `passage-menu` |
 | Side panel entry: when, what, then detail | `record-area`, `view-entries`, `view-entry` |
-| Example data, in a dashed amber box that says so | `example-area`, `example-heading` |
 | Conversation: yours right and tinted, theirs left | `thread-area`, `thread-messages`, `thread-step`, `thread-spinner` |
 
 ### Wording

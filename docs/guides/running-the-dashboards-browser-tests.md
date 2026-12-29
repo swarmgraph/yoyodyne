@@ -187,8 +187,8 @@ moves a list or its heading changes it there.
 ### The document page's tests
 
 `tests/document-page.spec.js` opens, on the `documents` sample, the page for one
-document read as the product's specification, against section 7 and the two
-rules of section 8 of
+document read as the product's specification, against section 7 and the rule of
+section 8 that no area drawn from real records is headed as an example, in
 [the owner document page design](../designs/document-tree-as-the-specification.md).
 
 Every test but one runs twice, at 1366 by 850 and at 390 by 844 pixels, the
@@ -242,18 +242,17 @@ The conversation, the graph and editing:
 The panels:
 
 - Changes and Conflicts, opened and closed by keyboard, Changes also while its
-  history is still being read and Conflicts also where none is recorded, drawn
-  from the sample's records and never headed as an example; each entry with a
-  passage opening it in place, selected and in view; what was marked as seen
-  kept over a reload; and the kinds of conflict nothing checks said to be
-  unchecked;
+  history is still being read and Conflicts also where none is recorded; each
+  entry with a passage opening it in place, selected and in view; what was
+  marked as seen kept over a reload; and the kinds of conflict nothing checks
+  said to be unchecked;
 - the impact, outcome, delivery and verification panels, each opened and closed
-  by keyboard beside the passage it quotes, every outcome and state in its own
-  words, and only passing evidence called verified;
+  by keyboard beside the passage it quotes, every outcome, state and reason for
+  not checked in its own words, and nothing called verified without a passed
+  result;
 - that the delivery panel says so where only the document still records a link
   the work item has ended;
-- that every area drawn from the example file carries its heading, and an action
-  there sends no request;
+- that no area is headed as an example;
 - that the side panels' plain notes are not in the problem colour.
 
 Readings that are slow, fail or repeat:

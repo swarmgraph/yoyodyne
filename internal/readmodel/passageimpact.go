@@ -15,6 +15,7 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/artifact"
 	"github.com/mason-bryant/yoyodyne/internal/beads"
+	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
 )
 
 // MaxImpactLines is the most a change's list holds; what is left out is
@@ -154,11 +155,14 @@ func (g *documentGraph) nameWhole(target, source string) {
 // ReadPassageImpact is what a change to the passage at address in the document
 // id names would affect. overlaps reads the document's waiting changes and the
 // work they overlap; one that fails costs that work and is said. titles reads
-// the titles of other work an account names.
+// the titles of other work an account names, and landings and records are what
+// the passage's state is read from (ReadPassageVerification).
 func ReadPassageImpact(ctx context.Context, reading DesignDocuments, id, address string,
 	read func(ctx context.Context, commit, path string) ([]byte, error),
 	overlaps func(ctx context.Context, document string) (WaitingOverlaps, error),
-	titles func(ctx context.Context) (*WorkItemTitles, error)) (PassageImpact, error) {
+	titles func(ctx context.Context) (*WorkItemTitles, error),
+	landings func(ctx context.Context, commit, path string, limit int) ([]doccoverage.Commit, error),
+	records VerificationRecords) (PassageImpact, error) {
 	// overlaps and titles each read the tracker, for this one answer.
 	ctx = beads.ForPageRefresh(ctx)
 	graph := graphOf(ctx, reading, read)
@@ -213,8 +217,35 @@ func ReadPassageImpact(ctx context.Context, reading DesignDocuments, id, address
 	if graph.unread > 0 {
 		impact.noteBearing("Not read: the text of "+counted(graph.unread, "document", "documents"), "The text of "+counted(graph.unread, "document", "documents")+" could not be read, so agreed passages there may be missing.")
 	}
-	impact.noteBearing("Not known: if it is already built", "It is not known whether the running product already does what the new wording says, because no check is recorded against this passage.")
+	impact.noteChecked(ctx, reading, id, address, landings, read, records)
 	return impact, nil
+}
+
+// noteChecked says how the passage stands where evidence is named for it, and
+// otherwise that whether the product already does what a new wording says is not
+// known.
+func (impact *PassageImpact) noteChecked(ctx context.Context, reading DesignDocuments, id, address string,
+	landings func(ctx context.Context, commit, path string, limit int) ([]doccoverage.Commit, error),
+	read func(ctx context.Context, commit, path string) ([]byte, error), records VerificationRecords) {
+	why := "no evidence is named for this passage"
+	line, _ := reading.FindTreeDocument(id)
+	now := readVersion(ctx, reading.Commit, line, read)
+	here, _ := now.passageNamed(address)
+	switch {
+	case now.problem != "" || now.headerProblem != "":
+		why = "the document's header, which names the evidence for its passages, could not be read"
+	case len(now.header.EvidenceFor(here.ID)) > 0:
+		v := verifying{commit: reading.Commit, line: line, now: now, landings: landings, read: read, records: records}
+		standing := v.passageStanding(ctx, here)
+		says := "As it reads now, this passage is " + strings.ToLower(standing.State) + ". " + standing.Says
+		if standing.State == PassageVerified {
+			impact.Notes = append(impact.Notes, says)
+			return
+		}
+		impact.noteBearing("The passage as it reads now: "+strings.ToLower(standing.State), says)
+		return
+	}
+	impact.noteBearing("Not known: if it is already built", "It is not known whether the running product already does what the new wording says, because "+why+".")
 }
 
 // passagesAndWork counts both kinds, leaving out one there is none of.

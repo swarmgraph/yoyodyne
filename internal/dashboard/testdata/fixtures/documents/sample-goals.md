@@ -12,6 +12,28 @@ passages:
       at: goals/2
       words: '[fair-queue] When two neighbours ask for the same'
       changed: 2
+evidence:
+    - name: loan length
+      passage: p1.1
+      kind: check
+      names: make lending-check
+      test: TestALoanIsAWeek
+    - name: due notice
+      passage: p1.1
+      kind: check
+      names: make notice-check
+    - name: notice sent
+      passage: p1.1
+      kind: check
+      names: notice-sent
+    - name: reads clearly
+      passage: p1.1
+      kind: judgment
+      names: Whether the notice reads clearly
+    - name: queue order
+      passage: p2.1
+      kind: check
+      names: make queue-check
 status: active
 revision: 3
 changed:

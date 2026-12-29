@@ -66,7 +66,9 @@
 // /api/documents/<id>/outcomes, which that page's outcome panel asks,
 // and the work that carries out one passage at
 // /api/documents/<id>/delivery, which that page's delivery panel asks, and,
-// with no passage, its Conflicts view.
+// with no passage, its Conflicts view, and whether one passage has been
+// checked at /api/documents/<id>/verification, which that page's verification
+// panel asks.
 // The page never reads the tracker; the card and the backlog are
 // the read model's projections of it, served here like the rest.
 //
@@ -243,6 +245,10 @@ type Reader interface {
 	// read the work linked to a document's passages. Nothing is read until the
 	// reading asks, and a record that fails is said in the answer.
 	DeliveryRecords() readmodel.DeliveryRecords
+	// VerificationRecords is where that page's verification panel, and the
+	// state its delivery and impact panels show, read what each piece of
+	// evidence came to. The same holds of a record that fails.
+	VerificationRecords() readmodel.VerificationRecords
 }
 
 // Server is one dashboard process: the token it generated or was handed, the
@@ -927,6 +933,10 @@ func (s *Server) serveDocument(writer http.ResponseWriter, request *http.Request
 		s.serveDocumentDelivery(writer, request, document)
 		return
 	}
+	if document, isVerification := strings.CutSuffix(id, documentVerificationSuffix); isVerification {
+		s.serveDocumentVerification(writer, request, document)
+		return
+	}
 	if !readmodel.ValidDocumentID(id) {
 		refuse(writer, request, http.StatusNotFound, "nothing is served at that path")
 		return
@@ -978,7 +988,8 @@ func (s *Server) servePassageImpact(writer http.ResponseWriter, request *http.Re
 		return
 	}
 	reading, _ := latest.(readmodel.DesignDocuments)
-	impact, err := readmodel.ReadPassageImpact(request.Context(), reading, id, address, s.reader.DocumentText, s.reader.WaitingOverlaps, s.reader.WorkItemTitles)
+	impact, err := readmodel.ReadPassageImpact(request.Context(), reading, id, address, s.reader.DocumentText, s.reader.WaitingOverlaps, s.reader.WorkItemTitles,
+		s.reader.DocumentLandings, s.reader.VerificationRecords())
 	if errors.Is(err, readmodel.ErrNoSuchLinkNode) {
 		refuse(writer, request, http.StatusNotFound, "the dashboard's latest reading of the documents holds no such passage; the document may have changed since this page read it")
 		return
@@ -1141,6 +1152,7 @@ func (s *Server) serveDocumentDelivery(writer http.ResponseWriter, request *http
 	reading, _ := latest.(readmodel.DesignDocuments)
 	records := s.reader.DeliveryRecords()
 	records.Placed = s.placed.rows()
+	records.Verification = s.reader.VerificationRecords()
 	var delivery any
 	switch {
 	case query.Has("revision"):
@@ -1159,6 +1171,41 @@ func (s *Server) serveDocumentDelivery(writer http.ResponseWriter, request *http
 		return
 	}
 	s.serveReading(writer, request, func(context.Context) (any, error) { return delivery, err })
+}
+
+// documentVerificationSuffix is where the page for one document reads whether a
+// passage has been checked, after the document's own address, as
+// ?passage=<identity or address>. It is cut as documentDeliverySuffix is.
+const documentVerificationSuffix = "/verification"
+
+// serveDocumentVerification is how one passage stands at the commit of the
+// latest documents reading (readmodel.ReadPassageVerification).
+func (s *Server) serveDocumentVerification(writer http.ResponseWriter, request *http.Request, id string) {
+	passage := request.URL.Query().Get("passage")
+	if !readmodel.ValidDocumentID(id) {
+		refuse(writer, request, http.StatusNotFound, "nothing is served at that path")
+		return
+	}
+	if !readmodel.ValidPassageIdentity(passage) && !readmodel.ValidPassageAddress(passage) {
+		refuse(writer, request, http.StatusBadRequest, "whether a passage has been checked is read for one passage, by its identity or its address")
+		return
+	}
+	latest, err := s.documents.latest(request.Context())
+	if err != nil {
+		refuseReading(writer, request, err)
+		return
+	}
+	reading, _ := latest.(readmodel.DesignDocuments)
+	verification, err := readmodel.ReadPassageVerification(request.Context(), reading, id, passage, s.reader.DocumentLandings, s.reader.DocumentText, s.reader.VerificationRecords())
+	switch {
+	case errors.Is(err, readmodel.ErrNoSuchDocument):
+		refuse(writer, request, http.StatusNotFound, "nothing is served at that path")
+		return
+	case errors.Is(err, readmodel.ErrNoSuchPassage):
+		refuse(writer, request, http.StatusNotFound, "the document as last read holds no such passage")
+		return
+	}
+	s.serveReading(writer, request, func(context.Context) (any, error) { return verification, err })
 }
 
 // passageThreadPath is where the page for one document reads the thread

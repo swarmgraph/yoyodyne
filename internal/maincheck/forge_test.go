@@ -226,6 +226,18 @@ func TestACancelledForgeCheckIsAskedToRunAgainOnceAndThenRecordedAsCouldNotRun(t
 	}
 }
 
+func TestAForgeCheckTheForgeSkippedIsRecordedAsSkipped(t *testing.T) {
+	f, reader := newForgeFixture(t)
+	at := f.now.Add(-25 * time.Minute)
+	reader.checks[cleanCommit] = []publish.RequiredCheck{forgeCheck("race", publish.CheckSkipped, at), forgeCheck("test", publish.CheckCancelled, at)}
+	f.now = f.now.Add(3 * time.Hour)
+	f.lookForge(t)
+	runs := f.forgeRuns(t)
+	if len(runs) != 1 || len(runs[0].Checks) != 2 || !runs[0].Checks[0].Skipped || runs[0].Checks[1].Skipped || runs[0].Checks[0].Outcome != runstate.MainCheckCouldNotRun {
+		t.Fatalf("runs = %+v, want race alone recorded as skipped", runs)
+	}
+}
+
 func TestAForgeThatCannotBeReadIsRecordedOnceForTheStretchAndTriedAgain(t *testing.T) {
 	f, reader := newForgeFixture(t)
 	reader.err = errors.New("HTTP 502: bad gateway")

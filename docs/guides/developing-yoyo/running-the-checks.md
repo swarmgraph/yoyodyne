@@ -663,8 +663,8 @@ what it found:
   ordinary text; and that the Design Documents, backlog and delivery pages say
   when they were read in the reader's zone, named, with no seconds.
 - `tests/document-page.spec.js`: on the `documents` sample, the page for one
-  document read as the product's specification, against section 7 and the two
-  rules of section 8 of
+  document read as the product's specification, against section 7 and the
+  rule of section 8 that no area drawn from real records is headed as an example, in
   [the owner document page design](../../designs/document-tree-as-the-specification.md).
   Every test but one runs twice, at 1366 by 850 and at 390 by 844 pixels, the sizes the design
   names, both in the desktop project, so the phone project skips them. The other
@@ -693,16 +693,15 @@ what it found:
   reload, and a failed one's words put back; that a question for the owner opens
   the impact panel, its buttons in view; that no sidebar's button lies over words;
   Changes and Conflicts, opened and closed by keyboard, Changes also while its
-  history is still being read and Conflicts also where none is recorded, drawn
-  from the sample's records and never headed as an example, each entry with a
-  passage opening it in place, selected and in view, what was marked as seen
-  kept over a reload, and the kinds of conflict nothing checks said to be
-  unchecked; the impact, outcome, delivery and verification panels, each opened
-  and closed by keyboard beside the passage it quotes, every outcome and state
-  in its own words, and only passing evidence called verified; that every area
-  drawn from the example file carries its heading, and an action there sends no
-  request; that a first reading under way is said as loading and becomes the
-  document without a reload, while a failed one is said as an error; that the
+  history is still being read and Conflicts also where none is recorded, each
+  entry with a passage opening it in place, selected and in view, what was
+  marked as seen kept over a reload, and the kinds of conflict nothing checks
+  said to be unchecked; the impact, outcome, delivery and verification panels,
+  each opened and closed by keyboard beside the passage it quotes, every
+  outcome, state and reason for not checked in its own words, and nothing called
+  verified without a passed result; that no area is headed as an example; that a
+  first reading under way is said as loading and becomes the document without a
+  reload, while a failed one is said as an error; that the
   side panels' plain notes are not in the problem colour; that the thread sets
   your messages and hers apart by side, rule and colour, also with forced
   colours; that replies, passage marks and the count of what waits on you update
