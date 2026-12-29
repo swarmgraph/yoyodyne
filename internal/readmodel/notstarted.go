@@ -226,11 +226,15 @@ func (r StartReasons) underEpics(epics *Epics) StartReasons {
 
 // stood reports ready work and a free slot having stood side by side for the
 // stall alarm's limit. The scheduler's standing account dates both; without one
-// the slot is dated from when a run last held it.
+// the slot has stood where no run held it within the limit, which the run index
+// answers from the runs that started or ended since and those not ended.
 func (r StartReasons) stood(sources Sources, now time.Time) bool {
 	since := r.waiting
-	if r.account == nil && sources.Runs != nil {
-		if runs, err := sources.Runs.Recorded(); err == nil {
+	if recent, ok := sources.Runs.(ThroughputRuns); ok && r.account == nil {
+		from := now.Add(-DefaultStallThreshold)
+		if runs, _, err := recent.RunsEndedOrStartedSince(from); err == nil {
+			// The latest hold before the window is not read, only that it is over.
+			since = laterOf(since, from)
 			if held := LastHeld(runs, nil); !held.After(now) {
 				since = laterOf(since, held)
 			}

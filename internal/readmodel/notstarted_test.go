@@ -10,6 +10,7 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/backlog"
 	"github.com/mason-bryant/yoyodyne/internal/beads"
+	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/ownership"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
@@ -210,6 +211,31 @@ func TestAReadyItemWithNoReasonIsNotAStallBeforeTenMinutes(t *testing.T) {
 	}
 	if strings.Contains(standing.Render(), "stall") {
 		t.Errorf("status says a stall:\n%s", standing.Render())
+	}
+}
+
+// A slot a run let go of less than ten minutes ago has not stood long enough to
+// be a stall, and one let go of longer ago has. The runs come from a real store,
+// whose index chooses the ones the reading asks for.
+func TestAStallIsCountedFromWhenARunLastHeldTheSlot(t *testing.T) {
+	t.Parallel()
+	for ago, want := range map[time.Duration]bool{5 * time.Minute: false, 11 * time.Minute: true} {
+		store, err := runstate.NewStore(t.TempDir(), "yoyodyne")
+		if err != nil {
+			t.Fatal(err)
+		}
+		ended := moment.Add(-ago)
+		run := placedRun(1, "work-done", runstate.StatusFailed, runstate.PhaseDeveloping)
+		run.SchemaVersion, run.ProductID, run.RepositoryID = runstate.StateSchemaVersion, "yoyodyne", "yoyodyne"
+		run.Backend, run.BaseCommit = domain.BackendClaudeCode, strings.Repeat("a", 40)
+		run.StartedAt, run.UpdatedAt, run.CompletedAt = ended.Add(-time.Hour), ended, &ended
+		if err := store.Create(run); err != nil {
+			t.Fatal(err)
+		}
+		reasons := StartReasons{waiting: moment.Add(-2 * time.Hour)}
+		if stood := reasons.stood(Sources{Runs: store}, moment); stood != want {
+			t.Errorf("a slot let go of %s ago has stood = %t, want %t", ago, stood, want)
+		}
 	}
 }
 
