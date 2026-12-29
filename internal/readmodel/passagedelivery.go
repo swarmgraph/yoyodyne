@@ -34,10 +34,6 @@ const (
 	MaxDeliveryMerges = 1000
 )
 
-// NoCheckRecorded is what the panel says of checks, which nothing records
-// against a passage.
-const NoCheckRecorded = "No check is yet recorded against this passage."
-
 // DeliveryRecords is what a delivery is read from besides the documents. Each
 // is asked for once a reading, and one that fails is said in the answer.
 type DeliveryRecords struct {
@@ -54,6 +50,8 @@ type DeliveryRecords struct {
 	// Placed is the work items as the work items page last placed them, whose
 	// words for an item's state are used here. It may be nil.
 	Placed []WorkItemRow
+	// Verification is what the passage's state is read from.
+	Verification VerificationRecords
 }
 
 // EpicItems is one epic and every work item in it.
@@ -114,8 +112,10 @@ type PassageDelivery struct {
 	MergesNotRead int `json:"merges_not_read,omitempty"`
 	// CommitsNotRead is how many changes to the document are older than the ones
 	// read for the outcomes that link work.
-	CommitsNotRead int    `json:"commits_not_read,omitempty"`
-	Checks         string `json:"checks"`
+	CommitsNotRead int `json:"commits_not_read,omitempty"`
+	// Checks is whether the passage has been checked (passageverification.go),
+	// and nil for one that is not agreed.
+	Checks *PassageStanding `json:"checks,omitempty"`
 	// Unread is each record that could not be read, in words. While there is
 	// one, every list may lack some.
 	Unread []string `json:"unread,omitempty"`
@@ -293,22 +293,21 @@ func ReadPassageDelivery(ctx context.Context, reading DesignDocuments, id, passa
 	if err != nil {
 		return PassageDelivery{}, err
 	}
-	at := slices.IndexFunc(d.now.passages, func(each artifact.PassageReading) bool {
-		return each.Address == passage || each.ID != "" && each.ID == passage
-	})
-	if at < 0 && d.now.headerProblem != "" && ValidPassageIdentity(passage) {
+	here, found := d.now.passageNamed(passage)
+	if !found && d.now.headerProblem != "" && ValidPassageIdentity(passage) {
 		return PassageDelivery{}, fmt.Errorf("the header of %s, which records its passages' identities, could not be read at %s: %s", d.line.Path, shortCommit(reading.Commit), d.now.headerProblem)
 	}
-	if at < 0 {
+	if !found {
 		return PassageDelivery{}, ErrNoSuchPassage
 	}
-	here := d.now.passages[at]
-	delivery := PassageDelivery{Commit: reading.Commit, Passage: passage, Agreed: here.Agreed, Checks: NoCheckRecorded,
+	delivery := PassageDelivery{Commit: reading.Commit, Passage: passage, Agreed: here.Agreed,
 		Epics: []DeliveryEpic{}, Open: []DeliveryItem{}, Landed: []DeliveryItem{}, Closed: []DeliveryItem{}, Attributed: []DeliveryItem{}, Removed: []DeliveryItem{}}
 	if !here.Agreed {
 		return delivery, nil
 	}
 	delivery.Goal = d.line.Kind == string(artifact.KindGoals) && here.AgreedBy != "marked"
+	checks := verifying{commit: reading.Commit, line: d.line, now: d.now, landings: landings, read: d.read, records: records.Verification}
+	delivery.Checks = checks.passageStanding(ctx, here)
 	links := d.links(ctx, here, &delivery)
 	delivery.Epics = d.epics(ctx, here, links)
 

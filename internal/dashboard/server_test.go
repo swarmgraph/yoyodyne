@@ -65,6 +65,7 @@ type stubReader struct {
 	// titles is what WorkItemTitles answers.
 	titles  *readmodel.WorkItemTitles
 	work    []beads.WorkItem
+	checks  readmodel.RecordedMainChecks
 	failure error
 }
 
@@ -148,6 +149,14 @@ func (r stubReader) DeliveryRecords() readmodel.DeliveryRecords {
 		Goals:  func() (goal.Set, error) { return goal.Set{}, r.failure },
 		Queues: func() (readmodel.MergeQueues, error) { return nil, r.failure },
 		Merges: func(context.Context, string, int) ([]doccoverage.Merge, int, error) { return nil, 0, r.failure },
+	}
+}
+
+func (r stubReader) VerificationRecords() readmodel.VerificationRecords {
+	return readmodel.VerificationRecords{
+		MainChecks:     func() (readmodel.RecordedMainChecks, error) { return r.checks, r.failure },
+		AtOrAfter:      func(context.Context, string, string) (bool, error) { return true, r.failure },
+		DocumentChecks: func() (map[string]doccoverage.CheckResult, error) { return nil, r.failure },
 	}
 }
 

@@ -189,6 +189,7 @@ func (c *Check) readForge(ctx context.Context, now time.Time) Outcome {
 			open = append(open, result)
 		default:
 			result.Outcome = runstate.MainCheckCouldNotRun
+			result.Skipped = check.Result == publish.CheckSkipped
 			result.Detail = c.askAgain(ctx, commit, check, now.Sub(committed))
 			waiting = append(waiting, check.Name+" ("+string(check.Result)+")")
 			open = append(open, result)
