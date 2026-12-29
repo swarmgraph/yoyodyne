@@ -171,6 +171,11 @@ func documentAccount(d DocumentApproval, operators bool, reason string) Decision
 	account.IfApproved = "it is published through a reviewed run, as a code change lands, and the " + d.Owner.Title() + " is told"
 	account.IfDeclined = "nothing reaches the repository, and the " + d.Owner.Title() + " is told your reason"
 	switch {
+	case operators && d.Question != nil:
+		account.WhyYours = "it asks you: " + d.Question.Asks + " It is yours because " + d.Question.Because
+		if d.Question.Unblocks != "" {
+			account.WhyYours += "; answering lets this go ahead: " + d.Question.Unblocks
+		}
 	case operators && d.ProductIntent:
 		sentence := "it states the product's intent"
 		switch artifact.Intent(d.Intent) {

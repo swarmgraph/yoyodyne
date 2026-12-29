@@ -374,6 +374,16 @@ conversation and the digest of the text shown (`ShownWrite`,
 `runstate.PendingWrite.ShownDigest`) still match the write waiting. `artifactFiling` says
 which homes the role may write.
 
+Last of its checks, `refuseWrites` holds a revision to its account of what it
+affects (`accountForImpact` in `documentimpact.go`): `artifact.Store.WriteEdits`
+says which agreed passages it changes in more than wording,
+`readmodel.AffectedByRevision` what depends on each, `Options.OverlappedWork`
+the admitted work it overlaps, and `artifact.Impact.AnswerProblems` what the
+account leaves out. The accounts of the proposed changes it carries are joined
+first (`Impact.Carry`). A revision whose account asks a question is never
+confirmed by `PrepareConfirmation`, and `DeclineWrite` hands the operator's
+answer back to its role whole.
+
 ### What may a role do, and where is that enforced?
 `role.go`: `Authority`, `AuthorityFor`, `buildAuthorities` (from
 `internal/rolecapability`), `Session.authorize`, `SystemPrompt`.
@@ -437,6 +447,7 @@ every role is told about both is `surveyClause`, carried in `itemReadClause`.
 | `epictie.go` | a close naming `delivered_by`: `closeDeliveredBy` checks the named item's own landed change (`Options.ItemLandings`), writes the tie through `Options.EpicTies`, then closes the member, or records the tie alone on a member already closed |
 | `contradictions.go` | the line at the top of every turn counting the documents found contradicting another document (`renderContradictionLine`, read through `Options.DocumentContradictions`) |
 | `editsettling.go` | what a role says became of its edits to agreed passages: the work items an outcome names, a settle joined to a revision already waiting (`joinSettles`), and the line in every turn naming the open edits of the role's own documents (`renderOpenEdits`) |
+| `documentimpact.go` | the account a revision carries of what it affects, checked last of all as a role writes it (`accountForImpact`), starting from the accounts of the proposed changes it carries (`carriedAccounts`) |
 | `sendinghold.go` | a hold on sending one document, lifted when its named work item closes, and its links checked against the target branch then; the notes a document leaves on the items it answers |
 | `compact.go`, `memory.go` | session compaction and the role's own memory |
 | `passcontext.go` | what a recurring turn starts from: a provider session of its own, the product intent with other documents left out, the briefing's unchanging opening sent after the instructions so the provider's cache serves it, and its second part marked as a cached block of the message, bounded to a third of the window, the previous turn's account carried forward, the conversation's session set aside and put back (`EndPass`), and compactions the provider reports |

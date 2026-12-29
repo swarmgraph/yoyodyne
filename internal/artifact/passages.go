@@ -82,23 +82,26 @@ type passageText struct {
 	words   string
 	heading string
 	source  string
+	under   []string
 }
 
 // PassageReading is a passage with its words as the page draws them, the
 // heading it sits under in words, empty above every heading, and its Markdown
-// as written, code blocks left out, which its links are read from.
+// as written, code blocks left out, which its links are read from. Under is the
+// anchor of every heading above it, outermost first: the sections it is in.
 type PassageReading struct {
 	Passage
 	Words   string
 	Heading string
 	Source  string
+	Under   []string
 }
 
 // ReadPassages is Passages with what each passage says and where it sits.
 func ReadPassages(kind Kind, text string) []PassageReading {
 	found := []PassageReading{}
 	for _, each := range passageTexts(kind, text) {
-		found = append(found, PassageReading{Passage: each.Passage, Words: each.words, Heading: each.heading, Source: each.source})
+		found = append(found, PassageReading{Passage: each.Passage, Words: each.words, Heading: each.heading, Source: each.source, Under: each.under})
 	}
 	return found
 }
@@ -165,9 +168,9 @@ func passageTexts(kind Kind, text string) []passageText {
 		}
 		passage := passageText{Passage: Passage{Address: key + "/" + strconv.Itoa(counts[key])}, words: strings.Join(strings.Fields(words), " "), heading: under, source: source}
 		for _, each := range above {
-			if AgreedHeading(kind, each.text) {
+			passage.under = append(passage.under, each.anchor)
+			if !passage.Agreed && AgreedHeading(kind, each.text) {
 				passage.Agreed, passage.AgreedBy = true, "heading"
-				break
 			}
 		}
 		found = append(found, passage)

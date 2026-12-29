@@ -84,6 +84,12 @@ type PassageEdit struct {
 	// Moves is the role that moves an open edit next, and Opened since when.
 	Moves  string    `json:"moves,omitempty"`
 	Opened time.Time `json:"opened,omitzero"`
+	// ImpactState is what the edit's account of what it affects is, one of the
+	// Impact values (impactaccounts.go), and empty where the history read does
+	// not hold the edit. Impact is the account, where one was given.
+	ImpactState string         `json:"impact_state,omitempty"`
+	Impact      *ImpactAccount `json:"impact,omitempty"`
+	account     *artifact.Impact
 }
 
 // openPassageEdits is a header's open edits with their roles in words.
@@ -130,11 +136,12 @@ func NewsQuestion(edit OpenPassageEdit) string {
 // ReadPassageOutcomes is what became of each edit to the passage of the
 // document id names, given by its identity or its address, up to the commit the
 // reading was taken at. landings and read are as ReadDocumentChanges takes
-// them. An id the tree does not hold is ErrNoSuchDocument, and a passage the
+// them, and titles reads the titles of the work an account names. An id the tree does not hold is ErrNoSuchDocument, and a passage the
 // text does not hold ErrNoSuchPassage.
 func ReadPassageOutcomes(ctx context.Context, reading DesignDocuments, id, passage string,
 	landings func(ctx context.Context, commit, path string, limit int) ([]doccoverage.Commit, error),
-	read func(ctx context.Context, commit, path string) ([]byte, error)) (PassageOutcomes, error) {
+	read func(ctx context.Context, commit, path string) ([]byte, error),
+	titles func(ctx context.Context) (*WorkItemTitles, error)) (PassageOutcomes, error) {
 	line, found := reading.FindTreeDocument(id)
 	if !found {
 		return PassageOutcomes{}, ErrNoSuchDocument
@@ -180,6 +187,14 @@ func ReadPassageOutcomes(ctx context.Context, reading DesignDocuments, id, passa
 		history.commits = append(history.commits, commit)
 	}
 	outcomes.Edits = history.edits(at)
+	names := &impactNames{reading: reading, read: read, titles: titles}
+	for i := range outcomes.Edits {
+		edit := &outcomes.Edits[i]
+		if edit.account != nil {
+			account := names.account(ctx, edit.account, func(entry artifact.PassageImpact) bool { return entry.Passage == history.identity })
+			edit.Impact = &account
+		}
+	}
 	return outcomes, nil
 }
 
@@ -227,6 +242,14 @@ func (h passageHistory) edits(at int) []PassageEdit {
 		switch {
 		case recorded && revised:
 			edit.State, edit.Outcome, edit.Names = EditRecorded, entry.Outcome, entry.Names
+			switch {
+			case entry.Outcome == artifact.OutcomeWordingOnly:
+				edit.ImpactState = ImpactNotNeeded
+			case version.changed.Impact != nil:
+				edit.ImpactState, edit.account = ImpactGiven, version.changed.Impact
+			default:
+				edit.ImpactState = ImpactBeforeRecord
+			}
 			// A later revision may have changed no text, so the edit's own
 			// number is the one the passage was last changed in.
 			if at >= 0 && version.passages[at].ID == h.identity && version.passages[at].Changed > 0 {
@@ -234,6 +257,8 @@ func (h passageHistory) edits(at int) []PassageEdit {
 			}
 			edits = append(edits, edit)
 		case older != nil && at >= 0 && edit.After != edit.Before:
+			// Every edit made since accounts were kept has an outcome beside it.
+			edit.ImpactState = ImpactBeforeRecord
 			if !kept[i] {
 				edit.State = EditBeforeOutcomes
 			}
