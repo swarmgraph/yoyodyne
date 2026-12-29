@@ -216,7 +216,7 @@ func TestOneDocumentNamesItsPassagesWithThreads(t *testing.T) {
 	}
 	threads := &recordedThreads{}
 	w.server.SetThreads(threads)
-	if body := get(); !strings.Contains(body, `"threads":[{"address":"the-merge-queue/1"}]`) || strings.Contains(body, "threads_unread") {
+	if body := get(); !strings.Contains(body, `"threads":[{"address":"the-merge-queue/1","messages":0}]`) || strings.Contains(body, "threads_unread") {
 		t.Fatalf("with a thread: %s", body)
 	}
 	threads.err = errors.New("the conversations could not be read")
