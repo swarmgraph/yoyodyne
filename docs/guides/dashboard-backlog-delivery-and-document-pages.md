@@ -91,7 +91,13 @@ heading says which is in use:
   filed is never used in its place.
 
 Where merged or closed items belong under a heading and are still being read, or
-could not be read, the heading says that in place of a number. The order works
+the latest reading of them failed, the heading says that in place of a number,
+and the line above the rows gives the reason. Any read before that stay in the
+list. Merged and closed items are read at most every five minutes, so between
+those readings a heading's number can leave out items that have just merged or
+closed, and be lower than the filter's count.
+
+The order works
 together with the filter, the search and the button for the next hundred rows,
 and choosing another starts again from the first hundred. This browser keeps
 your choice. No order can be reversed.

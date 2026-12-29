@@ -370,6 +370,36 @@ test("a heading says its merged rows are still being read, or could not be", asy
   await expect(items(page)).toHaveCount(40);
 });
 
+test("merged rows read once and then not again say so, until they are read again", async ({ page }) => {
+  await page.clock.install();
+  let failing = false;
+  await page.route("**/api/work-items?finished=1", (route) => failing
+    ? route.fulfill({ status: 503, json: { error: "the tracker is locked" } }) : route.continue());
+  await openItems(page);
+  await sort(page).selectOption("state");
+  await page.locator("#work-items-filter").click();
+  await page.locator("#show-merged").check();
+  await page.keyboard.press("Escape");
+  await expect(headings(page).last()).toHaveText("Merged: 40 items");
+  await expect(says(page)).not.toContainText("could not be read");
+
+  // They are asked for again only once five minutes have passed.
+  failing = true;
+  await page.clock.runFor(5 * 60000 + 31000);
+  await expect(headings(page).last()).toHaveText("Merged: newer ones could not be read");
+  await expect(headings(page).nth(1), "a state whose rows were read keeps its number").toHaveText("Being worked on: 8 items");
+  await expect(says(page)).toContainText(/The merged and closed items are as they were read at .* P[SD]T, because newer ones could not be read: the tracker is locked\./);
+  await expect(items(page), "the rows already read stay").toHaveCount(57);
+  await sort(page).selectOption("time");
+  await expect(headings(page)).toHaveText(["Time in state not recorded: newer merged and closed items could not be read"]);
+  await sort(page).selectOption("state");
+
+  failing = false;
+  await page.clock.runFor(31000);
+  await expect(headings(page).last()).toHaveText("Merged: 40 items");
+  await expect(says(page)).not.toContainText("could not be read");
+});
+
 test("a reading that moves rows leaves the row at the top and the focus where they were", async ({ page }) => {
   await page.clock.install();
   let edit = () => {};

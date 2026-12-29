@@ -59,9 +59,11 @@
 
   var reading = null;
   // finished is the closed items' rows, null until they are asked for, with
-  // when they came and why the latest request for them failed.
+  // when they came, the time of the reading they are from, and why the latest
+  // request for them failed.
   var finished = null;
   var finishedAt = 0;
+  var finishedRead = "";
   var finishedProblem = "";
   var finishedUnderWay = false;
   var timer = null;
@@ -286,6 +288,7 @@
       body.states.forEach(function (state) { closed[state.key] = !!state.finished; });
       finished = body.items.filter(function (item) { return closed[item.state]; });
       finishedAt = Date.now();
+      finishedRead = (body.snapshot && body.snapshot.taken_at) || body.observed_at;
       finishedUnderWay = false;
       finishedProblem = "";
       still(draw);
@@ -331,11 +334,12 @@
     return Date.parse(a.since) - Date.parse(b.since) || byPriority(a, b);
   }
 
-  // unread is whether a state's rows are wanted and have not been sent: it is
-  // finished, and the filter, or a search showing what the filter hides, lets
-  // some of it through.
+  // unread is whether a state's rows are wanted and are not all here: it is
+  // finished, the filter, or a search showing what the filter hides, lets some
+  // of it through, and its rows were never sent or the latest request for them
+  // failed. Rows sent before that failure stay drawn.
   function unread(state) {
-    return !finished && !!state.finished && state.details.some(function (detail) {
+    return (!finished || finishedProblem !== "") && !!state.finished && state.details.some(function (detail) {
       return detail.count > 0 && (shows(detail) || matchesToo && searched().length > 0);
     });
   }
@@ -344,7 +348,7 @@
   // words has a heading, and one with rows still to come says that there in
   // place of a number.
   function grouped(shown) {
-    var why = finishedProblem ? "could not be read" : "still being read";
+    var why = finished ? "newer ones could not be read" : finishedProblem ? "could not be read" : "still being read";
     var all = shown.slice().sort(byPriority);
     if (sort.value === "state") {
       return reading.states.map(function (state) {
@@ -357,7 +361,9 @@
       return [
         { items: all.filter(function (item) { return item.since; }).sort(byTime) },
         { items: undated, words: "Time in state not recorded: " +
-          (reading.states.some(unread) ? "the merged and closed items " + (finishedProblem ? "could not be read" : "are still being read") : counted(undated.length)) }
+          (!reading.states.some(unread) ? counted(undated.length)
+            : finished ? "newer merged and closed items could not be read"
+              : "the merged and closed items " + (finishedProblem ? "could not be read" : "are still being read")) }
       ].filter(function (group) { return group.items.length > 0; });
     }
     return [{ items: all }];
@@ -507,6 +513,9 @@
       after += finishedProblem
         ? "The merged and closed items could not be read, so they are not among these: " + finishedProblem + ". "
         : "The merged and closed items are still being read. ";
+    } else if (wantsFinished() && finishedProblem) {
+      after += "The merged and closed items are as they were read at " + pageWords.moment(finishedRead) +
+        ", because newer ones could not be read: " + finishedProblem + ". ";
     }
     says.appendChild(document.createTextNode(after));
     if (searching && hidden > 0) {

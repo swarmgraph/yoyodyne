@@ -2983,7 +2983,7 @@ span.tree-caret {
 }
 
 .work-items-heading h3 {
-  padding-top: 0.75rem;
+  padding-top: var(--gap-12);
   font-size: var(--size-16);
 }
 
