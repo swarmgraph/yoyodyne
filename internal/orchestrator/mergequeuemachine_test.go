@@ -1,8 +1,13 @@
 package orchestrator
 
 import (
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator/orchestratortest"
@@ -128,6 +133,111 @@ func TestAQueueWhoseWaitIsSpentStillLooksFirstAndStopsAtThreeReruns(t *testing.T
 			}
 			if len(filer.Filed) != 0 {
 				t.Fatalf("filed %#v, want nothing", filer.Filed)
+			}
+		})
+	}
+}
+
+// queueShortOfRoom is a queue every candidate's check of which the machine fails while
+// it is short, with a second change waiting. again gives the machine room.
+func queueShortOfRoom(t *testing.T) (f *promotionFixture, behind runstate.MergeQueueEntry, again func()) {
+	t.Helper()
+	machine := &fedMachine{shortLooks: -1}
+	f = shortQueue(t, 0, machine)
+	short := filepath.Join(t.TempDir(), "short")
+	if err := os.WriteFile(short, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f.worker.Pipeline.Config.Checks = []string{fmt.Sprintf("if [ -f %q ]; then echo 'fork/exec /usr/bin/git: resource temporarily unavailable'; exit 1; fi", short)}
+	f.promoter.Repair = &recordingRepair{}
+	behind = f.admitAnother(queueKey, "behind", "behind.txt", "behind\n")
+	return f, behind, func() {
+		if err := os.Remove(short); err != nil {
+			t.Fatal(err)
+		}
+		machine.setRoom(true)
+	}
+}
+
+// staysHeld passes over a held queue, which is to start no check, build no
+// candidate, and tell the development manager nothing more.
+func (f *promotionFixture) staysHeld(when string, behind runstate.MergeQueueEntry) {
+	f.t.Helper()
+	checked, built, ahead := f.checks.calls(), len(f.generations()), len(f.generationsOf(behind))
+	waited := f.pass(queueKey)
+	if waited.Outcome != runstate.MergeQueuePassWaiting || !strings.Contains(waited.Says, "every entry keeps its place") {
+		f.t.Fatalf("%s: pass = %#v, want the queue waiting for the machine", when, waited)
+	}
+	if f.checks.calls() != checked || len(f.generations()) != built || len(f.generationsOf(behind)) != ahead || f.machineReports() != 1 {
+		f.t.Fatalf("%s: %d checks (were %d), %d and %d candidates (were %d and %d), %d reports; want nothing started and one report",
+			when, f.checks.calls(), checked, len(f.generations()), len(f.generationsOf(behind)), built, ahead, f.machineReports())
+	}
+}
+
+// The next entry's candidate is not checked beside one that waits for the
+// machine, and what was already being checked ahead spends no wait of its own.
+func TestAQueueHeldForTheMachineChecksNothingAhead(t *testing.T) {
+	t.Parallel()
+
+	f, behind, again := queueShortOfRoom(t)
+	f.worker.CheckAhead = true
+	// The first pass's two check stages start side by side, before either has
+	// shown the machine to be short.
+	both := make(chan struct{})
+	f.checks.before = func(call int) {
+		if call == 2 {
+			close(both)
+		}
+		select {
+		case <-both:
+		case <-time.After(30 * time.Second):
+		}
+	}
+	f.pass(queueKey)
+	if ahead := f.generationsOf(behind); f.checks.calls() != 2 || len(ahead) != 1 || len(ahead[0].MachineWaits) > 1 || len(ahead[0].MachineWaits) == 1 && ahead[0].MachineWaits[0].WaitedSeconds != 0 {
+		t.Fatalf("%d checks, the entry behind has %#v; want one check each and no time waited for the one ahead", f.checks.calls(), ahead)
+	}
+	f.staysHeld("the machine is still short", behind)
+	again()
+	if landed := f.pass(queueKey); f.landing().Completion == nil || f.landingOf(behind).Completion == nil || f.machineReports() != 1 {
+		t.Fatalf("pass once the machine has room = %#v with %d reports, want both changes landed and one report", landed, f.machineReports())
+	}
+}
+
+// The hold is the queue's: it outlasts the candidate it began on.
+func TestAQueueStaysHeldForTheMachineWhateverIsFirst(t *testing.T) {
+	t.Parallel()
+
+	for _, test := range []struct {
+		name   string
+		change func(f *promotionFixture)
+		lands  bool
+	}{
+		{"the target moves", func(f *promotionFixture) { f.landOnTarget("elsewhere.txt", "elsewhere\n") }, true},
+		{"the first entry leaves", func(f *promotionFixture) {
+			if withdrawn, err := f.promoter.Withdraw(context.Background(), queueKey, f.entry.EntryID, "its head is to be rewritten"); err != nil || !withdrawn.Withdrawn {
+				f.t.Fatalf("Withdraw() = %#v, %v; want the first entry withdrawn", withdrawn, err)
+			}
+		}, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			f, behind, again := queueShortOfRoom(t)
+			f.pass(queueKey)
+			if f.checks.calls() != 1 {
+				t.Fatalf("%d checks, want the one the machine failed", f.checks.calls())
+			}
+			test.change(f)
+			f.staysHeld("after "+test.name, behind)
+			f.staysHeld("on the pass after that", behind)
+			again()
+			landed := f.pass(queueKey)
+			if (f.landing().Completion != nil) != test.lands || f.landingOf(behind).Completion == nil || f.machineReports() != 1 {
+				t.Fatalf("pass once the machine has room = %#v with %d reports, want the queue going on and one report", landed, f.machineReports())
+			}
+			if waits, err := f.queue.LongWaits(queueKey); err != nil || waits.Machine != nil {
+				t.Fatalf("LongWaits() = %#v, %v; want the queue no longer held", waits, err)
 			}
 		})
 	}

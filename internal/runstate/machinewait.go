@@ -74,8 +74,7 @@ func (w MachineWait) RerunsSpent() bool { return w.Reruns >= MaxMachineReruns }
 // takes it up later looks at the machine, and counts a rerun, before running it.
 func (w *MachineWait) BeginWait(now time.Time) bool {
 	if w.WaitSpent() {
-		due := now.UTC()
-		w.NextLookAt = &due
+		w.LookNext(now)
 		return false
 	}
 	step := machineWaitStep
@@ -87,6 +86,13 @@ func (w *MachineWait) BeginWait(now time.Time) bool {
 	w.WaitedSeconds += int64(step / time.Second)
 	w.NextLookAt = &next
 	return true
+}
+
+// LookNext leaves the check waiting with its next look at the machine due at
+// once, and no time spent.
+func (w *MachineWait) LookNext(now time.Time) {
+	due := now.UTC()
+	w.NextLookAt = &due
 }
 
 // Describe is what a card and the status line say of a check waiting for the

@@ -474,12 +474,15 @@ it waits. That includes the check it runs on the target branch itself, to find
 out whether a failure is the change's or the branch's: a machine that could not
 start a program there says nothing about the branch, so no work item is filed
 saying the branch is broken. Past the 15 minutes, the development manager is
-told once and the queue starts no candidate until the machine has room. After
+told once and the queue starts no candidate until the machine has room, whichever
+entry is first by then and even if the target branch has moved. The next entry's
+candidate is not checked ahead while the first one waits for the machine. After
 three reruns, the entry leaves the queue with its change kept, nothing charged,
 and a report naming the check. Neither hands the change back to its developer.
 
 The rule covers a run's checks before review and before landing, and the merge
 queue's. The tests of the environments a work item names, the checks run after a
-change lands, and the regular run on the main branch do not wait for the machine
-and are judged on their exit and output alone. One the machine could not start at
-all is recorded as not having run.
+change lands, the checks on a merge that brings a team's branch into the target
+branch, and the regular run on the main branch do not wait for the machine and
+are judged on their exit and output alone. One the machine could not start at all
+counts as not having run.

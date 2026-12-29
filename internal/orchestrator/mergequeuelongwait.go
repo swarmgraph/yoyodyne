@@ -29,8 +29,8 @@ import (
 const mergeQueueLongWait = 24 * time.Hour
 
 // MergeQueueLongWaitRecords is where the queue keeps which entries' long
-// waits were reported. It is satisfied by *runstate.MergeQueueStore; queue
-// records that do not satisfy it report no long wait.
+// waits were reported, and its own wait for the machine
+// (mergequeuemachine.go). It is satisfied by *runstate.MergeQueueStore.
 type MergeQueueLongWaitRecords interface {
 	LongWaits(key runstate.MergeQueueKey) (runstate.MergeQueueLongWaits, error)
 	RecordLongWaits(ctx context.Context, key runstate.MergeQueueKey, waits runstate.MergeQueueLongWaits) error
@@ -43,8 +43,8 @@ type MergeQueueLongWaitRecords interface {
 // that cannot be read or written reports nothing this time: the next pass
 // tries again.
 func (w MergeQueueWorker) reportLongWaits(ctx context.Context, key runstate.MergeQueueKey, waiting []runstate.MergeQueueEntry, unlanded map[string]bool, choice MergeQueueChoice) {
-	records, ok := w.Queue.(MergeQueueLongWaitRecords)
-	if !ok || w.Pipeline == nil || w.Pipeline.Reports == nil {
+	records := w.Queue
+	if records == nil || w.Pipeline == nil || w.Pipeline.Reports == nil {
 		return
 	}
 	now := w.now()
@@ -58,7 +58,7 @@ func (w MergeQueueWorker) reportLongWaits(ctx context.Context, key runstate.Merg
 	if err != nil {
 		return
 	}
-	kept := runstate.MergeQueueLongWaits{Reported: map[string]time.Time{}}
+	kept := runstate.MergeQueueLongWaits{Reported: map[string]time.Time{}, Machine: known.Machine}
 	for entryID, at := range known.Reported {
 		if unlanded[entryID] {
 			kept.Reported[entryID] = at

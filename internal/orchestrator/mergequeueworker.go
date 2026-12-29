@@ -122,6 +122,7 @@ type MergeQueueRecords interface {
 	// RecordHandoff writes the wait from a landing to the next check
 	// (mergequeuehandoff.go).
 	RecordHandoff(ctx context.Context, key runstate.MergeQueueKey, handoff runstate.MergeQueueHandoff) (bool, error)
+	MergeQueueLongWaitRecords
 }
 
 // ErrMergeQueueWorkerBusy is a queue another process is already working.
@@ -182,6 +183,11 @@ type MergeQueueWorker struct {
 	// again on it instead. It is satisfied by *gitworktree.Manager; nil goes by
 	// the local branch alone.
 	Fetch MergeQueueTargetFetcher
+	// checkingAhead marks the copy of the worker that checks a candidate ahead,
+	// and stopAhead, on the copy that works the current one, ends that check
+	// (mergequeuemachine.go).
+	checkingAhead bool
+	stopAhead     func()
 }
 
 // MergeQueueTargetFetcher brings a local target branch onto the remote's and
@@ -344,6 +350,11 @@ func (w MergeQueueWorker) Work(ctx context.Context, key runstate.MergeQueueKey) 
 // candidate whose forge checks could not settle has the next one run the full
 // local checks (mergequeuequick.go).
 func (w MergeQueueWorker) verify(ctx context.Context, lease *runstate.Lease, key runstate.MergeQueueKey, entry runstate.MergeQueueEntry, run runstate.State, author mergeQueueAuthors, outcome MergeQueueVerification, ahead *aheadCheck) (MergeQueueVerification, error) {
+	// A queue that has waited as long as it may for the machine builds and
+	// starts nothing until the machine has room (mergequeuemachine.go).
+	if err := w.machineStillShort(ctx, key); err != nil {
+		return outcome, err
+	}
 	generation, configured, err := w.current(ctx, lease, key, entry, author, outcome.Choice, &outcome.Others, &outcome.CheckoutRetries, &outcome.Resumed)
 	outcome.Generation = generation
 	if err != nil {
@@ -368,9 +379,10 @@ func (w MergeQueueWorker) verify(ctx context.Context, lease *runstate.Lease, key
 	// A candidate whose forge checks stand in for the full check lands through
 	// a pull request, where nothing is checked ahead.
 	forge := len(generation.Checks.ForgeChecks) > 0
-	if w.CheckAhead && !forge && stagesLeft(generation) {
+	if w.CheckAhead && !forge && stagesLeft(generation) && !machineWaits(generation) {
 		ahead.start(ctx, w, lease, key, entry, generation)
 	}
+	w.stopAhead = ahead.halt
 	if forge {
 		// GitHub's checks are started as the quick local checks start, not once
 		// they pass (pushBesideQuickChecks); the review still waits for them.
@@ -1126,9 +1138,7 @@ func (w MergeQueueWorker) check(ctx context.Context, lease *runstate.Lease, key 
 		if generation.CheckRun.Problem == "" {
 			return w.moved(ctx, lease, key, generation)
 		}
-		// A queue that has waited as long as it may for the machine starts
-		// nothing until the machine has room (mergequeuemachine.go).
-		if err := w.machineStillShort(ctx, lease, key, &generation, generation.Candidate); err != nil {
+		if err := machineGaveUp(generation, generation.Candidate); err != nil {
 			return generation, false, err
 		}
 		generation = setAside(generation, runstate.MergeQueueStageChecks, generation.CheckRun.StartedAt, generation.CheckRun.Problem, w.now())

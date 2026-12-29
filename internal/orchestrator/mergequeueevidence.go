@@ -171,7 +171,7 @@ func (w MergeQueueWorker) checkBase(ctx context.Context, lease *runstate.Lease, 
 	if err := w.paused(runstate.MergeQueueStageBase); err != nil {
 		return generation, err
 	}
-	if err := w.machineStillShort(ctx, lease, key, &generation, generation.TargetBase); err != nil {
+	if err := machineGaveUp(generation, generation.TargetBase); err != nil {
 		return generation, err
 	}
 	hold, err := w.holdStage(lease, key, generation, runstate.MergeQueueStageBase)

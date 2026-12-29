@@ -168,6 +168,7 @@ func mergeQueueAuthor(run runstate.State) mergeQueueAuthors {
 // reason it checked nothing is reported as Waiting, and an error as Refusal,
 // because nothing about the entry checked ahead is decided here.
 func (w MergeQueueWorker) checkAhead(ctx context.Context, lease *runstate.Lease, key runstate.MergeQueueKey, current runstate.MergeQueueEntry, base runstate.MergeQueueGeneration) MergeQueueVerification {
+	w.checkingAhead, w.stopAhead = true, nil
 	outcome := MergeQueueVerification{}
 	skip := func(why string) MergeQueueVerification {
 		outcome.Waiting = why

@@ -46,12 +46,16 @@ func (p Pipeline) machine() MachineRoom {
 // machineWaitSlice is how often a wait asks whether its caller is to stop.
 const machineWaitSlice = 5 * time.Second
 
-// machineCouldNotStart is a check whose waits or reruns are spent.
+// machineCouldNotStart is a check whose waits or reruns are spent, or whose
+// caller does not wait (machineLedger.looksOnce).
 type machineCouldNotStart struct{ wait runstate.MachineWait }
 
 func (m machineCouldNotStart) Error() string {
-	spent := fmt.Sprintf("the harness waited %s for it in all", m.wait.Waited())
-	if m.wait.GivenUp {
+	spent := "it runs again once the machine has room"
+	switch {
+	case m.wait.WaitSpent() && !m.wait.GivenUp:
+		spent = fmt.Sprintf("the harness waited %s for it in all", m.wait.Waited())
+	case m.wait.GivenUp:
 		spent = fmt.Sprintf("the check failed that way again after being run again %d times", m.wait.Reruns)
 	}
 	return fmt.Sprintf("the machine could not start programs, so %s could not be judged: %s; %s", m.wait.Command, spent, m.wait.Shortage)
@@ -66,6 +70,10 @@ type machineLedger struct {
 	waits       func() []runstate.MachineWait
 	record      func(ctx context.Context, wait runstate.MachineWait) error
 	interrupted func() bool
+	// looksOnce is a caller that never waits: a check the machine failed is
+	// recorded as due a look and left, and one already due is looked at once
+	// and runs again only where there is room.
+	looksOnce bool
 }
 
 // runChecks runs the request's checks, waiting out and running again each one
@@ -123,6 +131,13 @@ func (p Pipeline) runChecks(ctx context.Context, request checks.Request, sink fu
 // and records the rerun that follows before returning true. False is a wait cut
 // short by its caller. Each wait is recorded before it begins.
 func (p Pipeline) waitForMachine(ctx context.Context, ledger machineLedger, wait *runstate.MachineWait) (bool, error) {
+	if ledger.looksOnce && !wait.Waiting() {
+		wait.LookNext(p.clock().Now())
+		if err := ledger.record(ctx, *wait); err != nil {
+			return false, fmt.Errorf("record a check the machine could not start programs for: %w", err)
+		}
+		return false, machineCouldNotStart{wait: *wait}
+	}
 	for {
 		if !wait.Waiting() {
 			begun := wait.BeginWait(p.clock().Now())
@@ -133,7 +148,7 @@ func (p Pipeline) waitForMachine(ctx context.Context, ledger machineLedger, wait
 				return false, machineCouldNotStart{wait: *wait}
 			}
 		}
-		for left := wait.NextLookAt.Sub(p.clock().Now()); left > 0; left -= machineWaitSlice {
+		for left := wait.NextLookAt.Sub(p.clock().Now()); left > 0 && !ledger.looksOnce; left -= machineWaitSlice {
 			if ledger.interrupted != nil && ledger.interrupted() || ctx.Err() != nil {
 				return false, nil
 			}
@@ -156,7 +171,7 @@ func (p Pipeline) waitForMachine(ctx context.Context, ledger machineLedger, wait
 		}
 		// The last wait keeps the time of its look, so whoever takes the check up
 		// later looks once more before giving up on it.
-		if wait.WaitSpent() {
+		if wait.WaitSpent() || ledger.looksOnce {
 			return false, machineCouldNotStart{wait: *wait}
 		}
 		wait.Looks, wait.NextLookAt = wait.Looks+1, nil
