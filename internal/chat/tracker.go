@@ -163,7 +163,12 @@ const (
 	// were checked has no other way to acquire one: the attribution is appended,
 	// and the newest is the item's current claim.
 	actionAttribute = "attribute"
-	actionUpdate    = "update"
+	// actionServes records which agreed passages of the product's documents an
+	// item already in the backlog serves, each at its document's current
+	// revision, as "passages" on a creation records them at admission. It adds
+	// those lines to the notes and changes nothing else. See passageserving.go.
+	actionServes = "serves"
+	actionUpdate = "update"
 	// actionLabel adds one label to an item or takes one off. It is its own
 	// action rather than two more arguments on "update" because it is what an
 	// admission practice runs on: the operator's rule is that every item admitted
@@ -331,8 +336,9 @@ const (
 var trackerActionArguments = map[string][]string{
 	actionRead:           {"report", "amendment", "offset"},
 	actionSurvey:         {"offset", "text"},
-	actionCreate:         {"title", "description", "goal", "parent", "priority", "class", "kind", "executor", "parked", "directive", "report", "labels", "distinct_from", "relevant_goals", "corrects", "epic_check", "epic_comment", "epic_finding", "epic_build_piece"},
+	actionCreate:         {"title", "description", "goal", "parent", "priority", "class", "kind", "executor", "parked", "directive", "report", "labels", "distinct_from", "relevant_goals", "corrects", "epic_check", "epic_comment", "epic_finding", "epic_build_piece", "passages"},
 	actionAttribute:      {"goal"},
+	actionServes:         {"passages"},
 	actionUpdate:         {"title", "description", "note", "executor", "relevant_goals", "kind", "corrects"},
 	actionLabel:          {"add", "remove"},
 	actionReparent:       {"parent"},
@@ -389,13 +395,18 @@ var trackerActionArguments = map[string][]string{
 // is one of the item's own fields, so labelling is the same authority as updating
 // it, which is what gives it to the development manager as well.
 var trackerCapabilities = map[string]capability.Capability{
-	actionRead:         capability.WorkItemRead,
-	actionSurvey:       capability.WorkItemRead,
-	actionCreate:       capability.WorkDecompose,
-	actionAttribute:    capability.BacklogAdmit,
-	actionUpdate:       capability.WorkItemMutate,
-	actionLabel:        capability.WorkItemMutate,
-	actionReparent:     capability.WorkDecompose,
+	actionRead:      capability.WorkItemRead,
+	actionSurvey:    capability.WorkItemRead,
+	actionCreate:    capability.WorkDecompose,
+	actionAttribute: capability.BacklogAdmit,
+	actionUpdate:    capability.WorkItemMutate,
+	actionLabel:     capability.WorkItemMutate,
+	actionReparent:  capability.WorkDecompose,
+	// Saying which passage a piece of work serves belongs with creating it, which
+	// is where it is said first, and to the two roles that decompose. It has no
+	// lane-scoped name, so a program manager may neither ask for it nor name a
+	// passage on a creation (refusePassages).
+	actionServes:       capability.WorkDecompose,
 	actionReprioritize: capability.BacklogOrder,
 	actionPark:         capability.BacklogOrder,
 	actionUnpark:       capability.BacklogOrder,
@@ -505,7 +516,7 @@ var addressedCapabilities = map[string]capability.Capability{
 // trackerActionNames lists the operations in the order the contract states them,
 // so a refusal names exactly what was available.
 var trackerActionNames = []string{
-	actionRead, actionSurvey, actionCreate, actionAttribute, actionUpdate, actionLabel, actionReparent,
+	actionRead, actionSurvey, actionCreate, actionAttribute, actionServes, actionUpdate, actionLabel, actionReparent,
 	actionReprioritize, actionPark, actionUnpark, actionPlace, actionUnplace, actionPutFirst, actionDropFirst, actionLink, actionUnlink, actionRepair,
 	actionClose, actionRetire, actionInFlight, actionTriage, actionHandle, actionBrake, actionKeepVersion, actionWithdraw,
 	actionDirective, actionAmendment, actionQueue, actionHeldDocument, actionTeamConflict, actionGrant, actionAgree, actionOperatorRaised,
@@ -566,6 +577,9 @@ type TrackerAction struct {
 	// item's goal is added to, never rewritten.
 	Goal          string   `json:"goal,omitempty"`
 	RelevantGoals []string `json:"relevant_goals,omitzero"`
+	// Passages are the agreed passages the work serves, and are taken by a
+	// creation, where they are optional, and by "serves" (passageserving.go).
+	Passages []ServedPassage `json:"passages,omitempty"`
 	// Parent is a pointer so that detaching an item is expressible: an empty
 	// parent removes the one the tracker records, and an absent one leaves it
 	// alone.
@@ -1611,6 +1625,9 @@ func (a TrackerAction) validateArguments() []error {
 		problems = append(problems, a.epicCheckProblems()...)
 		problems = append(problems, a.epicFindingProblems()...)
 		problems = append(problems, a.epicBuildPieceProblems()...)
+		problems = append(problems, a.passageProblems()...)
+	case actionServes:
+		problems = append(problems, a.passageProblems()...)
 	case actionClose:
 		problems = append(problems, a.deliveredByProblems()...)
 	case actionWithdraw:
@@ -1807,6 +1824,7 @@ func (a TrackerAction) validateArguments() []error {
 		}
 	}
 	problems = append(problems, goal.ValidateRelevant(a.RelevantGoals))
+	problems = append(problems, a.writtenPassageLineProblem())
 	return problems
 }
 
@@ -1869,6 +1887,9 @@ func (a TrackerAction) arguments() []string {
 	}
 	if strings.TrimSpace(a.Goal) != "" {
 		carried = append(carried, "goal")
+	}
+	if len(a.Passages) > 0 {
+		carried = append(carried, "passages")
 	}
 	if a.Parent != nil {
 		carried = append(carried, "parent")
@@ -2670,6 +2691,13 @@ func (s *Session) carryOutTrackerAction(ctx context.Context, outcome *TrackerOut
 			outcome.Failure = refusal
 			return
 		}
+		// A passage no document on the target branch holds, or one whose change
+		// waits on the operator's answer, is refused before the item exists.
+		serving, refusal := s.servedPassages(ctx, action.Passages)
+		if refusal != "" {
+			outcome.Failure = refusal
+			return
+		}
 		// Work created under an item in a named epic is outside that epic, so it is
 		// refused unless it is a piece judged for joining in this same act.
 		if !s.createsJoiningPiece(action) {
@@ -2721,7 +2749,7 @@ func (s *Session) carryOutTrackerAction(ctx context.Context, outcome *TrackerOut
 			// that wording leaves the attribution alone — which is the whole of what
 			// identity is for, and it has to be true of the moment the item is made
 			// or it is true of nothing.
-			Notes:  s.trackerProvenance(creation.note, action.Reason) + "\n\n" + s.options.Goals.NoteFor(action.Goal) + s.classNote(action.Class) + directiveNote(prompting) + reportNote(cited) + distinctionNote(distinct, action.DistinctFrom) + s.correctionNote(corrected) + lane + s.parkedNote(action.Parked),
+			Notes:  s.trackerProvenance(creation.note, action.Reason) + "\n\n" + s.options.Goals.NoteFor(action.Goal) + passagesNote(serving) + s.classNote(action.Class) + directiveNote(prompting) + reportNote(cited) + distinctionNote(distinct, action.DistinctFrom) + s.correctionNote(corrected) + lane + s.parkedNote(action.Parked),
 			Parent: action.parent(),
 			// The executor is set as the item is admitted rather than after it,
 			// because the harness may choose an item the moment it is in the queue: a
@@ -2806,6 +2834,8 @@ func (s *Session) carryOutTrackerAction(ctx context.Context, outcome *TrackerOut
 			return
 		}
 		outcome.applied("attributed %s to the goal: %s", id, singleLine(attributed, maxTrackerFailureBytes))
+	case actionServes:
+		s.recordServedPassages(ctx, outcome)
 	case actionUpdate:
 		change := beads.WorkItemChange{
 			RelevantGoals: action.RelevantGoals,

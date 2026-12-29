@@ -500,6 +500,32 @@ Lead Product Manager in conversation, working from `yoyo goals attribution` and 
 the `attribute` action on each item — which appends, so nothing already recorded
 is lost.
 
+### The agreed passages an item serves
+
+A work item can also name the agreed passages of the product's documents it
+carries out, such as one rule or one decision, so a passage can be followed to
+its work and back. The Lead Product Manager and the development manager name
+them, in `passages` when they create the item or with the `serves` action
+afterwards, at most ten at a time, each by its document and by
+[the identity in that document's header](artifacts.md). No other role may. The
+harness adds one line for each to the item's notes:
+`Serves passage: v1-goals p12.3 at revision 7`, where the revision is the one the
+document stood at on the target branch then. Naming the same passage again at
+the same revision adds nothing; at a later revision it adds a line, and the
+newest line for a passage is the one that counts. An item is read as serving the
+ten passages named most recently.
+
+A passage is refused where the target branch does not hold the document or the
+passage. It is also refused while a change to it asks you a question you have not
+answered: the refusal quotes the question, and the work can be linked once you
+have answered. Naming a goal is never refused for that reason, so work that names
+only its goal is not held up.
+
+The document's writer names the same work from the other side, in
+[what became of each edit](../documents/writing-a-document.md). A revision that
+names an item serving other passages of the document, and not the edited one, goes
+back to its writer. An item that names no passage of the document is accepted.
+
 ## What a change upstream leaves stale
 
 A goal can be amended while the designs that serve it and the work admitted

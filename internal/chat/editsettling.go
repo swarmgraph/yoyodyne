@@ -93,13 +93,15 @@ func namesWork(write artifact.Write) bool {
 }
 
 // outcomeWorkProblems is what is wrong with the work items a write's outcomes
-// name: one the tracker does not hold, and one given as new work that was
-// created before the edit was made. A passage this write changes is edited by
-// this write, and an open edit when it was opened.
+// name: one the tracker does not hold, one given as new work that was created
+// before the edit was made, and one that says it serves other passages of the
+// document and not the one edited (passageserving.go). A passage this write
+// changes is edited by this write, and an open edit when it was opened.
 func (s *Session) outcomeWorkProblems(ctx context.Context, write artifact.Write) []error {
 	var problems []error
 	read := map[string]beads.WorkItem{}
-	check := func(label string, outcome artifact.Outcome, id string, made time.Time, instead string) {
+	identities := s.passageIdentities(write)
+	check := func(label, passage string, outcome artifact.Outcome, id string, made time.Time, instead string) {
 		id = strings.TrimSpace(id)
 		if !namesWorkItem(outcome) {
 			return
@@ -119,13 +121,16 @@ func (s *Session) outcomeWorkProblems(ctx context.Context, write artifact.Write)
 			problems = append(problems, fmt.Errorf("%s names %s as new work, and that item was created at %s, before the edit was made at %s; %s",
 				label, id, localTime(item.CreatedAt), localTime(made), instead))
 		}
+		if err := servesOtherPassages(label, item, strings.TrimSpace(write.ID), passage, identities); err != nil {
+			problems = append(problems, err)
+		}
 	}
 	made := write.MadeAt
 	if made.IsZero() {
 		made = s.options.clock().Now()
 	}
 	for _, entry := range write.Outcomes {
-		check("outcomes for "+strings.TrimSpace(entry.Passage), entry.Outcome, entry.Names, made,
+		check("outcomes for "+strings.TrimSpace(entry.Passage), entry.Passage, entry.Outcome, entry.Names, made,
 			`use "existing-work" for work already there, or "open" now and settle the edit once its work is admitted`)
 	}
 	if len(write.Settle) == 0 {
@@ -150,7 +155,7 @@ func (s *Session) outcomeWorkProblems(ctx context.Context, write artifact.Write)
 		}
 	}
 	for _, edit := range write.Settle {
-		check(fmt.Sprintf("settle for %s in revision %d", strings.TrimSpace(edit.Passage), edit.Revision), edit.Outcome, edit.Names,
+		check(fmt.Sprintf("settle for %s in revision %d", strings.TrimSpace(edit.Passage), edit.Revision), edit.Passage, edit.Outcome, edit.Names,
 			opened[key(edit.Revision, edit.Passage)], `use "existing-work" for work that was already there`)
 	}
 	return problems
