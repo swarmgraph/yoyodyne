@@ -1294,7 +1294,10 @@ func TestRunKeepsReviewersReadOnly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantArgs := []string{"-p", "--output-format", "stream-json", "--verbose", "--permission-mode", "manual", "--name", "yoyodyne-01234567", "--settings", settings, "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands", "--exclude-dynamic-system-prompt-sections", "--tools", "Read,Glob,Grep,Bash", "--append-system-prompt", reviewerToolsNote}
+	wantArgs := []string{"-p", "--output-format", "stream-json", "--verbose", "--permission-mode", "manual", "--name", "yoyodyne-01234567", "--settings", settings, "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands", "--exclude-dynamic-system-prompt-sections", "--tools", "Read,Glob,Grep,Bash", "--append-system-prompt-file", runner.instructions[0].Path}
+	if got := runner.instructions[0].Text; got != reviewerToolsNote {
+		t.Fatalf("the reviewer was given the instructions %q, want the note on its tools", got)
+	}
 	// No --safe-mode: it turns off hooks, and the guard in front of the
 	// reviewer's tools is one (readguard.go).
 	if !reflect.DeepEqual(runner.commands[0].Args, wantArgs) {
@@ -1381,7 +1384,7 @@ func TestAOneShotInvocationSharesItsPrefixAndTheDevelopersDoesNot(t *testing.T) 
 			// this works at all, so a later change from appending to replacing would
 			// take the fix with it and leave the flag sitting in the arguments
 			// looking as though it still did something.
-			if !slices.Contains(args, "--append-system-prompt") || slices.Contains(args, "--system-prompt") {
+			if !slices.Contains(args, "--append-system-prompt-file") || slices.Contains(args, "--system-prompt") {
 				t.Fatalf("a %s invocation does not append to the default system prompt, so %s is ignored: %#v",
 					role, stableSystemPromptFlag, args)
 			}
@@ -1906,9 +1909,20 @@ type fakeRunner struct {
 	// about the session itself sees only the session.
 	readingCheck  func(execution.Command) (execution.ProcessResult, error)
 	readingChecks []execution.Command
+	// instructions is the instructions file each command and each reading check
+	// named, read while the process would have been running, in the order they
+	// were started; one naming none is left out.
+	instructions []claudecodetest.InstructionsFile
 }
 
 func (f *fakeRunner) Run(_ context.Context, command execution.Command, observer execution.OutputObserver) (execution.ProcessResult, error) {
+	given, found, err := claudecodetest.ReadInstructions(command)
+	if err != nil {
+		return execution.ProcessResult{}, err
+	}
+	if found {
+		f.instructions = append(f.instructions, given)
+	}
 	if claudecodetest.IsReadingGuardCheck(command) {
 		f.readingChecks = append(f.readingChecks, command)
 		if f.readingCheck != nil {

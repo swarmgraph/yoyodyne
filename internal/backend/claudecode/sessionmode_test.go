@@ -87,9 +87,10 @@ func TestNoRoleSessionIsAssembledInPlanMode(t *testing.T) {
 			}
 
 			// Everything the harness puts into the session, read as one body of
-			// text: the command it assembled, the system prompt carrying the role
-			// contract, and the prompt carrying the harness's framing.
-			assembled := strings.Join(append(append([]string{}, args...), request.SystemPrompt, strings.Join(runner.prompts, "\n")), "\n")
+			// text: the command it assembled, the instructions file carrying the role
+			// contract and whatever the adapter adds to it, and the prompt carrying
+			// the harness's framing.
+			assembled := strings.Join(append(append([]string{}, args...), instructionsGiven(t, runner), strings.Join(runner.prompts, "\n")), "\n")
 			for _, marker := range planModeVocabulary {
 				if strings.Contains(strings.ToLower(assembled), strings.ToLower(marker)) {
 					t.Fatalf("the assembled %s session carries the interactive layer's plan workflow (%q)", role, marker)

@@ -1234,8 +1234,16 @@ func (b Backend) Run(ctx context.Context, request backend.RunRequest) (backend.R
 		args = append(args, "--tools", "")
 		toolFree = true
 	}
+	// The file is written here, before the reading guard is checked, because that
+	// check launches the CLI with these arguments, and it is removed however this
+	// call ends. See instructionsfile.go.
 	if systemPrompt := systemPromptFor(request, named); systemPrompt != "" {
-		args = append(args, "--append-system-prompt", systemPrompt)
+		path, remove, err := writeInstructionsFile(request, systemPrompt)
+		if err != nil {
+			return backend.RunResult{}, err
+		}
+		defer remove()
+		args = append(args, instructionsFileFlag, path)
 	}
 	if request.SessionID != "" {
 		args = append(args, "--resume", request.SessionID)
@@ -1336,7 +1344,7 @@ func (b Backend) Run(ctx context.Context, request backend.RunRequest) (backend.R
 		}
 	}
 	// What the provider is about to be sent is recorded first, from the same
-	// parts the arguments and the standard input above were made of; an
+	// parts the instructions file and the standard input above were made of; an
 	// invocation that could not be recorded is not started.
 	if request.Recorder != nil {
 		messages := []backend.SentMessage{}

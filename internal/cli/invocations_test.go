@@ -22,7 +22,7 @@ import (
 )
 
 // providerStandIn stands in for the provider's program: it keeps what it was
-// given, the system prompt argument and the standard input, and ends each turn.
+// given, the system prompt in its file and the standard input, and ends each turn.
 type providerStandIn struct {
 	system []string
 	input  []string
@@ -37,14 +37,12 @@ func (p *providerStandIn) Run(_ context.Context, command execution.Command, obse
 	if claudecodetest.IsReadingGuardCheck(command) {
 		return claudecodetest.AnswerReadingGuardCheck(command, false), nil
 	}
-	system := ""
-	for index, argument := range command.Args {
-		if argument == "--append-system-prompt" && index+1 < len(command.Args) {
-			system = command.Args[index+1]
-		}
+	given, _, err := claudecodetest.ReadInstructions(command)
+	if err != nil {
+		return execution.ProcessResult{}, err
 	}
 	data, _ := io.ReadAll(command.Stdin)
-	p.system = append(p.system, system)
+	p.system = append(p.system, given.Text)
 	p.input = append(p.input, string(data))
 	stream := `{"type":"system","subtype":"init","session_id":"session-1","model":"claude-test"}` + "\n" +
 		`{"type":"result","subtype":"success","session_id":"session-1","is_error":false,"result":"done"}` + "\n"

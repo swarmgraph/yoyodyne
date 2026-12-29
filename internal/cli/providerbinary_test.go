@@ -166,6 +166,13 @@ func executableFixtureSession(t *testing.T, cfg config.Config, role domain.Agent
 // given state root, and returns the product's substitution log beside it.
 func openFixtureSession(t *testing.T, cfg config.Config, role domain.AgentRole, runner execution.ProcessRunner, root string) (*chat.Session, *runstate.UsageLimitStore) {
 	t.Helper()
+	return openInstructedFixtureSession(t, cfg, role, runner, root, "Inspect only.", "Controlled executable fixture.")
+}
+
+// openInstructedFixtureSession is openFixtureSession with the role's persona and
+// its product briefing given.
+func openInstructedFixtureSession(t *testing.T, cfg config.Config, role domain.AgentRole, runner execution.ProcessRunner, root, persona, briefing string) (*chat.Session, *runstate.UsageLimitStore) {
+	t.Helper()
 	name := string(role)
 	agent := cfg.Agents[name]
 	account, err := cfg.Endpoint(root, agent.Account)
@@ -182,7 +189,7 @@ func openFixtureSession(t *testing.T, cfg config.Config, role domain.AgentRole, 
 	if err != nil {
 		t.Fatal(err)
 	}
-	session, err := chat.Open(chat.Options{Role: role, Agent: name, Backend: provider, Store: store, Model: agent.Model, Provider: agent.Backend, Providers: providerRegistry(cfg), AccountAlias: account.Alias, Repository: t.TempDir(), ProductID: cfg.Product.ID, RepositoryID: "fixture", Persona: "Inspect only.", Briefing: chat.Briefing{Text: "Controlled executable fixture.", GatheredAt: time.Now()}, UsageLimits: limits, FailoverModel: alternate.model, FailoverEndpoint: alternate.endpoint, FailoverBackend: alternate.backend, FailoverAccountConfigDir: alternate.configDir})
+	session, err := chat.Open(chat.Options{Role: role, Agent: name, Backend: provider, Store: store, Model: agent.Model, Provider: agent.Backend, Providers: providerRegistry(cfg), AccountAlias: account.Alias, Repository: t.TempDir(), ProductID: cfg.Product.ID, RepositoryID: "fixture", Persona: persona, Briefing: chat.Briefing{Text: briefing, GatheredAt: time.Now()}, UsageLimits: limits, FailoverModel: alternate.model, FailoverEndpoint: alternate.endpoint, FailoverBackend: alternate.backend, FailoverAccountConfigDir: alternate.configDir})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -194,6 +201,100 @@ type providerFixtureRunner struct{ commands []execution.Command }
 func (r *providerFixtureRunner) Run(ctx context.Context, command execution.Command, observer execution.OutputObserver) (execution.ProcessResult, error) {
 	r.commands = append(r.commands, command)
 	return (execution.OSProcessRunner{}).Run(ctx, command, observer)
+}
+
+// A management role whose instructions are more than 200,000 bytes is served by
+// a real program the harness's own runner starts, on a first turn, a resumed
+// turn and a recurring pass, whose product documents are added to them. Linux
+// refuses to start a program given one argument of 131,072 bytes or more, so on
+// the forge's check, which runs there, a session given its instructions as an
+// argument fails to start; the sizes are checked too, for a machine that has no
+// such limit. The program copies the file it is given, which shows what it held
+// while the program ran.
+func TestARoleWithInstructionsTooLongForOneArgumentIsServedByARealProgram(t *testing.T) {
+	const linuxArgumentLimit = 131072
+	root := t.TempDir()
+	kept := filepath.Join(root, "kept")
+	if err := os.MkdirAll(kept, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	claudeScript := `#!/bin/sh
+case "$1" in
+  --version) printf 'Claude fixture\n'; exit 0;;
+  auth) printf '%s\n' '{"loggedIn":true,"authMethod":"claude.ai"}'; exit 0;;
+esac
+while IFS= read -r line || [ -n "$line" ]; do :; done
+while [ $# -gt 0 ]; do
+  if [ "$1" = --append-system-prompt-file ]; then /bin/cat "$2" > '` + kept + `/instructions' || exit 3; fi
+  shift
+done
+printf '%s\n' '{"type":"result","subtype":"success","session_id":"claude-fixture-session","is_error":false,"result":"Claude fixture reply."}'
+`
+	terminalBin := filepath.Join(root, "bin")
+	if err := os.MkdirAll(terminalBin, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(terminalBin, "claude"), []byte(claudeScript), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", terminalBin)
+	persona := strings.Repeat("Inspect only, and say what you found.\n", 200_000/38+1)
+	const intent = "Every document of product intent, whole."
+	briefing := "# Product context\n\n## Recorded product intent\n\n" + strings.Repeat(intent+"\n", 1200) + "\n"
+	for _, role := range []domain.AgentRole{domain.RoleProductManager, domain.RoleArchitect, domain.RoleDevelopmentManager, domain.RoleProgramManager} {
+		t.Run(string(role), func(t *testing.T) {
+			cfg := config.Config{
+				Product:  config.Product{ID: "executable-fixture"},
+				Accounts: map[string]config.Account{"default": {Provider: domain.BackendClaudeCode}},
+				Agents:   map[string]config.AgentConfig{string(role): {Role: role, Backend: domain.BackendClaudeCode, Model: "opus", Account: "default"}},
+			}
+			runner := &providerFixtureRunner{}
+			session, _ := openInstructedFixtureSession(t, cfg, role, runner, t.TempDir(), persona, briefing)
+			for _, turn := range []struct {
+				name          string
+				pass, resumed bool
+			}{{name: "first"}, {name: "resumed", resumed: true}, {name: "recurring pass", pass: true}} {
+				runner.commands = nil
+				if turn.pass {
+					session.ForPass("fixture-pass")
+				}
+				reply, err := session.Send(context.Background(), "ping")
+				if err != nil || reply.Text != "Claude fixture reply." {
+					t.Fatalf("%s turn = %+v, %v", turn.name, reply, err)
+				}
+				if turn.pass {
+					if err := session.EndPass(); err != nil {
+						t.Fatal(err)
+					}
+				}
+				given, err := os.ReadFile(filepath.Join(kept, "instructions"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if len(given) <= 200_000 || !strings.Contains(string(given), strings.TrimSpace(persona)) {
+					t.Fatalf("%s turn: the program was given %d bytes of instructions, want the role's own whole", turn.name, len(given))
+				}
+				if carries := strings.Contains(string(given), strings.Repeat(intent+"\n", 1200)); carries != turn.pass {
+					t.Fatalf("%s turn: the instructions carry the product documents %t, want %t", turn.name, carries, turn.pass)
+				}
+				resumed := false
+				for _, command := range runner.commands {
+					resumed = resumed || slices.Contains(command.Args, "--resume")
+					for index, argument := range command.Args {
+						if len(argument)+1 >= linuxArgumentLimit {
+							t.Errorf("%s turn: argument %d is %d bytes, which Linux refuses", turn.name, index, len(argument))
+						}
+					}
+				}
+				if resumed != turn.resumed {
+					t.Fatalf("%s turn resumed a session %t, want %t", turn.name, resumed, turn.resumed)
+				}
+				if err := os.Remove(filepath.Join(kept, "instructions")); err != nil {
+					t.Fatal(err)
+				}
+			}
+		})
+	}
 }
 
 func TestLoginRemedyUsesTheConfiguredExecutableAndAccountHome(t *testing.T) {

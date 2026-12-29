@@ -102,8 +102,8 @@ configuration declares MCP servers with their credentials stored, the harness's
 own environment carries a server's credential and asks for the claude.ai
 connectors, and the account's home and the repository each list a server of
 their own. The test then reads every command the adapter makes: its arguments,
-its environment, its prompt, the directory it starts in, and the provider home
-it reads. None of them may carry a server the project declares, a stored
+its environment, its prompt, its instructions file, the directory it starts in,
+and the provider home it reads. None of them may carry a server the project declares, a stored
 credential, or the project's MCP folder. A server the provider's own files list
 may be named only where the adapter turns it off. The test also checks that the
 check itself fails on each way a server could get in.
@@ -379,6 +379,18 @@ The CLI finds these on its own, so every invocation carries, whatever its role:
   directory and every directory above it, so without this a file left in the
   operator's home directory would be read as the project's.
 
+A session's instructions are given to the CLI in a file, named with
+`--append-system-prompt-file`, and never as an argument, whatever their size:
+Linux refuses to start a program given one argument of 131,072 bytes or more,
+and a management role's instructions can be longer than that. The file is
+readable only by its owner, in a new folder only its owner can open, in the
+system's temporary folder. It is removed when the session ends, however it
+ends; a copy left by a harness that was killed is never read again and is left
+for the system to clear. A session whose file cannot be written, such as when
+the temporary folder is missing or full, is not started, and the error names
+the folder and the cause. The record of what a session was sent holds the
+instructions themselves, not the file's path.
+
 Settings passed with `--settings` and admin-managed policy settings are read
 whatever `--setting-sources` says, so the developer's sandbox and its
 `yoyo goals guard` hook are unchanged. The read-only roles with no tools keep
@@ -442,7 +454,8 @@ answers had come back, and the last thing the CLI wrote. It refuses on any of:
   to running a command unconfined;
 - **a flag gone**: when the installed version differs from the recorded
   2.1.286, any flag the adapter passes that the installed CLI's own `--help` no
-  longer names;
+  longer names (the flag for the instructions file is accepted as
+  `--append-system-prompt[-file]` too, which is how that help spells it);
 - **no answer**: a CLI that answered none of the questions;
 - **the sandbox not shown working**: the probe below did not see a write
   outside the checkout refused by the sandbox.
