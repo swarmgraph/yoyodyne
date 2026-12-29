@@ -256,6 +256,9 @@ contradiction quoted under it, both passages and the commit they were read at,
 and the summary counts how many there are; the number beside the main page's
 link says how many of those due contradict another document
 ([keeping documents true of the code](documents/keeping-documents-true.md#contradictions-between-a-document-and-those-it-is-joined-to)).
+A contradiction between two product documents is quoted under both, says that
+neither is marked and that the Lead Product Manager moves it next, and is in
+neither count.
 Above the tree, a choice shows every
 document, only those needing review, only those needing an update, or those
 needing either, and a switch beside it shows only what can be worked now; while

@@ -163,6 +163,7 @@ func Stand(ctx context.Context, git Git, documents []Document, head string, chec
 	close(next)
 	asking.Wait()
 	var standings []Standing
+	product := ProductDocuments(documents)
 	for index, document := range documents {
 		standing, listed, err := answers[index].standing, answers[index].listed, answers[index].err
 		if err != nil {
@@ -171,7 +172,7 @@ func Stand(ctx context.Context, git Git, documents []Document, head string, chec
 		if document.BuiltMissing() {
 			standing, listed = builtNotStated(standing, listed, document), true
 		}
-		if found := standingContradictions(document, checks[document.ID]); len(found) > 0 {
+		if found := standingContradictions(document, checks[document.ID], product); len(found) > 0 {
 			standing, listed = contradicted(standing, listed, document, found), true
 		}
 		if listed {

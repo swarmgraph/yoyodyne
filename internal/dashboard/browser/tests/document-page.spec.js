@@ -2374,7 +2374,7 @@ for (const size of sizes) {
 
     test("a conflict across branches of the tree says in words how the two documents are joined, from either side", async ({ page }) => {
       await inDecember2026(page);
-      const joined = "Why the two were compared: One pass over the whole document set (design) names Sample goals (goals) as supporting it.";
+      const joined = "Why the two were compared: One pass over the whole document set (design) says in its header that it supports Sample goals (goals).";
       for (const [id, other] of [["documents-pass", "Sample goals (goals)"], ["sample-goals", "One pass over the whole document set (design)"]]) {
         await openDocument(page, id);
         await page.getByRole("button", { name: "Conflicts", exact: true }).click();
@@ -2383,12 +2383,29 @@ for (const size of sizes) {
         await expect(entry).toContainText("This document says: “");
         await expect(entry).toContainText(other + " says: “");
         await expect(entry.getByText(joined, { exact: true })).toBeVisible();
-        await expect(entry).toContainText("as the one to update because it names the other as supporting it");
+        await expect(entry).toContainText("as the one to update because it says in its header that it supports the other");
         if (id === "documents-pass") {
           await expect(page.locator("#conflicts .view-entry", { hasText: "This document and Dashboard (part)" }))
             .toContainText("Why the two were compared: One pass over the whole document set (design) and Dashboard (part) sit one above the other in the tree.");
         }
       }
+    });
+
+    test("a conflict between two product documents says neither is marked and that the Lead Product Manager moves it next", async ({ page }) => {
+      const neither = "Which of the two is meant: neither is marked as the one to update, because both are product documents, and nobody has settled it yet.";
+      await changedReading(page, "brief", { change: (body) => ({ ...body, conflicts: [{
+        here: "A made-up service that lends tools to neighbours", passage: "product-brief/1", other: "Sample goals (goals)", other_address: "/documents/sample-goals#goals/1",
+        there: "A neighbour can borrow a tool for a week", commit: "8f2c4e1a9b7d3c5e6f708192a3b4c5d6e7f80912", at: "2026-12-07T14:00:00Z", unmarked: true,
+        related: "Product brief (brief) is above Sample goals (goals) in the tree", unknown: [neither], next: "The Lead Product Manager, who owns both." }] }) });
+      await openDocument(page, "brief");
+      await expect(page.locator("#document-unsettled")).toContainText("1 contradiction with another document");
+      await page.getByRole("button", { name: "Conflicts", exact: true }).click();
+      const entry = page.locator("#conflicts .view-entry");
+      await expect(entry).toHaveCount(1);
+      await expect(entry.getByText(neither, { exact: true })).toBeVisible();
+      await expect(entry).toContainText("Why the two were compared: Product brief (brief) is above Sample goals (goals) in the tree.");
+      await expect(entry).toContainText("Who moves it next: The Lead Product Manager, who owns both.");
+      await expect(entry).not.toContainText("marked as needing an update");
     });
 
     test("a conflict with an invariant says what it is and where it is filed, with no link to a page", async ({ page }) => {

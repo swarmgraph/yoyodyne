@@ -16,6 +16,7 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/backend"
 	"github.com/mason-bryant/yoyodyne/internal/budget"
+	"github.com/mason-bryant/yoyodyne/internal/buildinfo"
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/doccheck"
 	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
@@ -23,6 +24,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/maystart"
 	"github.com/mason-bryant/yoyodyne/internal/oneline"
+	"github.com/mason-bryant/yoyodyne/internal/report"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 	"github.com/mason-bryant/yoyodyne/internal/spend"
 )
@@ -101,6 +103,41 @@ func documentChecker(configPath string) (doccheck.Checker, error) {
 		Record:    record,
 		MayStart:  documentCheckMayStart(parts),
 		Budget:    upkeepBudget(parts.spend, cfg.Documents),
+		ReportUnmarked: func(id string, found doccoverage.Contradiction) error {
+			if parts.reports == nil {
+				return errors.New("no record of reports is open")
+			}
+			reported, err := unmarkedContradictionReport(id, found, cfg.Product.ID, string(cfg.Product.RepositoryID), time.Now())
+			if err != nil {
+				return err
+			}
+			return parts.reports.Append(reported)
+		},
+	}, nil
+}
+
+// unmarkedContradictionRun opens the run identifier of the report filed when
+// two product documents are found to contradict each other; the question that
+// found it follows.
+const unmarkedContradictionRun = "document-contradiction:"
+
+// unmarkedContradictionReport tells the Lead Product Manager that two product
+// documents, both hers, contradict each other
+// (docs/designs/contradictions-across-branches.md, section 3), quoting both
+// passages and naming the commit they were read at.
+func unmarkedContradictionReport(id string, found doccoverage.Contradiction, product domain.ProductID, repository string, at time.Time) (report.Report, error) {
+	message := fmt.Sprintf("Two product documents say opposite things: %s. "+
+		"You own both, so nobody else corrects either: change whichever is wrong the way any product document is changed. "+
+		"Until then both documents' pages list it under Conflicts, and this is the only report of it while it stands.", found.Says())
+	reportID, err := report.NewID()
+	if err != nil {
+		return report.Report{}, err
+	}
+	return report.Report{
+		SchemaVersion: report.SchemaVersion, ID: reportID, Role: report.HarnessReporter, RunID: unmarkedContradictionRun + id,
+		Build: buildinfo.Commit(), ProductID: product, RepositoryID: repository,
+		Severity: report.SeverityWarning, For: domain.RoleProductManager,
+		Message: oneline.Fold(message, report.MaxMessageBytes-len(oneline.Marker)), RecordedAt: at.UTC(),
 	}, nil
 }
 

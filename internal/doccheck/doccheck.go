@@ -112,6 +112,11 @@ type Checker struct {
 	// (Budget.Reserved): the documents behind the code stay behind, listed as
 	// needs review. Nil holds the checks to no budget.
 	Budget func() (Budget, error)
+	// ReportUnmarked tells the Lead Product Manager of a contradiction between
+	// two product documents, which marks neither, found by the question id
+	// names (contradiction.go). Nil, or an error, files nothing, and the
+	// question's line says so.
+	ReportUnmarked func(id string, found doccoverage.Contradiction) error
 }
 
 // CheckLanding is one round of checks (round.go) at the landing's own commit,

@@ -230,8 +230,25 @@ func TestTheDocumentPageCarriesItsConflicts(t *testing.T) {
 	}
 	for _, id := range []string{"queue", "lending"} {
 		conflict := conflictsOf(id)[0]
-		if conflict.Related != "Queue (design) names Lending (part) as supporting it" || !strings.Contains(conflict.Unknown[1], "because it names the other as supporting it") {
+		if conflict.Related != "Queue (design) says in its header that it supports Lending (part)" || !strings.Contains(conflict.Unknown[1], "because it says in its header that it supports the other") {
 			t.Errorf("from %s: %+v", id, conflict)
+		}
+	}
+}
+
+// Why the marked document is the one marked never says the goals support the
+// design, whichever of the six relations joins the two.
+func TestWhyADocumentIsTheOneMarked(t *testing.T) {
+	t.Parallel()
+
+	const tree, link = "by where it sits in the tree", "by what kind of document each is and which links to the other"
+	for relation, want := range map[doccoverage.Relation]string{
+		doccoverage.RelationAbove: tree, doccoverage.RelationBelow: tree, doccoverage.RelationLinks: link, doccoverage.RelationLinkedBy: link,
+		doccoverage.RelationSupports:    "because it says in its header that it supports the other",
+		doccoverage.RelationSupportedBy: "because the other is a product document, which is never marked",
+	} {
+		if got := markedBecause(doccoverage.Contradiction{Related: relation}); got != want {
+			t.Errorf("%q: %q, want %q", relation, got, want)
 		}
 	}
 }

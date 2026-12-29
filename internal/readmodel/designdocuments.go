@@ -93,6 +93,12 @@ type DesignDocuments struct {
 	// (docs/designs/documents-pass.md, decision 15). They are counted among
 	// NeedsUpdate too.
 	Contradicted int `json:"contradicted"`
+	// Unmarked is each standing contradiction between two product documents,
+	// which marks neither and so is on no document below and in no count. The
+	// page of each of the two shows it. One is left out once either document
+	// has been revised since and no longer holds the words quoted from it. It
+	// is read where the tree is.
+	Unmarked []doccoverage.Contradiction `json:"unmarked,omitempty"`
 	// Documents is every document that covers code, or that a check or the
 	// review of every design put on the list: needs update first, then needs
 	// review, then current, the latest first within each.
@@ -285,6 +291,7 @@ func ReadDesignDocuments(ctx context.Context, sources DesignDocumentSources) (De
 		}
 		reading.Tree, reading.Overview, reading.texts = readTree(ctx, sources.Git, documents, head, readable)
 		reading.invariants = activeInvariants(documents)
+		reading.Unmarked = unmarkedShown(documents, checks, reading.texts)
 		reading.graph = &keptGraph{}
 		Step(ctx, "reading each document's stage from the conversations' waiting revisions")
 		stageTree(reading.Tree, head, sources.Conversations, sources.Landed)
@@ -359,6 +366,10 @@ func ReadDesignDocuments(ctx context.Context, sources DesignDocumentSources) (De
 		if document.State == doccoverage.StateNeedsUpdate || document.State == doccoverage.StateNeedsReview {
 			due[document.ID] = true
 		}
+	}
+	// A contradiction that marks neither of two is still unsettled in both.
+	for _, found := range reading.Unmarked {
+		due[found.Lower], due[found.Upper] = true, true
 	}
 	countUnsettledBelow(reading.Tree, reading.Overview, due)
 	reading.UnplacedUnderSays = countDirectlyUnder(reading.Tree, reading.Overview)

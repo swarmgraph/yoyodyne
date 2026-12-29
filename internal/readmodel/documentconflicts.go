@@ -11,10 +11,12 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/artifact"
 	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
+	"github.com/mason-bryant/yoyodyne/internal/domain"
 )
 
 // DocumentConflict is one recorded contradiction, as the document being read
@@ -41,6 +43,9 @@ type DocumentConflict struct {
 	// Related says in words how the two documents are joined, which is why
 	// they were compared.
 	Related string `json:"related"`
+	// Unmarked says neither document is marked as needing an update, because
+	// both are product documents.
+	Unmarked bool `json:"unmarked,omitempty"`
 	// Unknown is what is still not known, and Next who moves it next, in words.
 	Unknown []string `json:"unknown"`
 	Next    string   `json:"next"`
@@ -51,15 +56,49 @@ type DocumentConflict struct {
 // the reading kept, or read at its commit.
 func documentConflicts(ctx context.Context, reading DesignDocuments, line TreeDocument, passages []artifact.PassageReading, read func(ctx context.Context, commit, path string) ([]byte, error)) []DocumentConflict {
 	conflicts := []DocumentConflict{}
-	for _, listed := range reading.Documents {
-		for _, found := range listed.Contradictions {
-			if found.Lower != line.ID && found.Upper != line.ID {
-				continue
-			}
+	for _, found := range reading.contradictions() {
+		if found.Lower == line.ID || found.Upper == line.ID {
 			conflicts = append(conflicts, documentConflict(ctx, reading, line, passages, found, read))
 		}
 	}
 	return conflicts
+}
+
+// contradictions is every contradiction the reading shows: those that mark a
+// document, then those that mark neither of two.
+func (d DesignDocuments) contradictions() []doccoverage.Contradiction {
+	var found []doccoverage.Contradiction
+	for _, listed := range d.Documents {
+		found = append(found, listed.Contradictions...)
+	}
+	return append(found, d.Unmarked...)
+}
+
+// unmarkedShown is the contradictions between two product documents that are
+// shown, texts being each document's text as it is read now. Neither being
+// marked, no revision settles one by itself, so one is left out once either
+// document has been revised since it was found and no longer holds the words
+// quoted from it (docs/designs/contradictions-across-branches.md, section 3).
+// A text that could not be read leaves nothing out.
+func unmarkedShown(documents []doccoverage.Document, checks map[string]doccoverage.CheckResult, texts map[string]string) []doccoverage.Contradiction {
+	byID := make(map[string]doccoverage.Document, len(documents))
+	for _, document := range documents {
+		byID[document.ID] = document
+	}
+	gone := func(id, quoted string, at time.Time) bool {
+		document := byID[id]
+		text, read := texts[id]
+		if !read || !at.Before(document.Revised) {
+			return false
+		}
+		// The check cuts a long quotation short with three dots.
+		quoted = strings.TrimSuffix(quoted, "...")
+		_, held := passageQuoted(artifact.ReadPassages(artifact.Kind(document.Kind), text), quoted)
+		return !held && !strings.Contains(plainWords(text), plainWords(quoted))
+	}
+	return slices.DeleteFunc(doccoverage.Unmarked(documents, checks), func(found doccoverage.Contradiction) bool {
+		return gone(found.Lower, found.LowerPassage, found.At) || gone(found.Upper, found.UpperPassage, found.At)
+	})
 }
 
 func documentConflict(ctx context.Context, reading DesignDocuments, line TreeDocument, passages []artifact.PassageReading, found doccoverage.Contradiction, read func(ctx context.Context, commit, path string) ([]byte, error)) DocumentConflict {
@@ -75,7 +114,7 @@ func documentConflict(ctx context.Context, reading DesignDocuments, line TreeDoc
 			other, known = reading.invariants[at], true
 		}
 	}
-	conflict := DocumentConflict{Here: here, There: there, Commit: found.Commit, At: found.At, Moved: found.Moved, Unknown: []string{}}
+	conflict := DocumentConflict{Here: here, There: there, Commit: found.Commit, At: found.At, Moved: found.Moved, Unmarked: found.Unmarked, Unknown: []string{}}
 	gone := func(title string) {
 		conflict.Unknown = append(conflict.Unknown, fmt.Sprintf("Whether the two still disagree: the words quoted from %s are no longer in its text, and no check has compared the two since.", title))
 	}
@@ -119,9 +158,17 @@ func documentConflict(ctx context.Context, reading DesignDocuments, line TreeDoc
 		otherTitle = shortTitle(line)
 	}
 	conflict.Related = found.Related.Says(markedTitle, otherTitle)
+	which := fmt.Sprintf("the check marks %s as the one to update %s", markedTitle, markedBecause(found))
+	if found.Unmarked {
+		which = "neither is marked as the one to update, because both are product documents"
+	}
 	conflict.Unknown = append(conflict.Unknown,
-		fmt.Sprintf("Which of the two is meant: the check marks %s as the one to update %s, and nobody has settled it yet.", markedTitle, markedBecause(found)),
+		"Which of the two is meant: "+which+", and nobody has settled it yet.",
 		"What the product does: no test, check or review is named against either passage.")
+	if found.Unmarked {
+		conflict.Next = fmt.Sprintf("The %s, who owns both.", domain.RoleProductManager.Title())
+		return conflict
+	}
 	conflict.Next = fmt.Sprintf("The owner of %s, which is marked as needing an update.", markedTitle)
 	if owner, owned := artifact.Owner(artifact.Kind(marked.Kind)); owned {
 		conflict.Next = fmt.Sprintf("The %s, who owns %s, which is marked as needing an update.", owner.Title(), markedTitle)
@@ -138,7 +185,7 @@ func markedBecause(found doccoverage.Contradiction) string {
 	case found.Related.InTree():
 		return "by where it sits in the tree"
 	case found.Related == doccoverage.RelationSupports:
-		return "because it names the other as supporting it"
+		return "because it says in its header that it supports the other"
 	case found.Related == doccoverage.RelationSupportedBy:
 		return "because the other is a product document, which is never marked"
 	}

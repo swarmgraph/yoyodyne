@@ -752,7 +752,9 @@
     if (standing && standing.state !== "current") {
       unsettled.push("it " + (standing.state === "needs update" ? "needs an update" : "needs a review"));
     }
-    var contradictions = (standing && standing.contradictions) || [];
+    // One that marks neither of two product documents is unsettled in both.
+    var contradictions = ((standing && standing.contradictions) || []).concat(
+      (reading.conflicts || []).filter(function (conflict) { return conflict.unmarked; }));
     if (contradictions.length > 0) {
       unsettled.push(plural(contradictions.length, "contradiction") + " with another document");
     }
