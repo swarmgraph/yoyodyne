@@ -4,6 +4,11 @@ kind: brief
 title: Product brief
 status: active
 revision: 1
+changed:
+    action: amended
+    by: product-manager
+    at: 2026-12-10T10:00:00Z
+    reason: sample text for the browser tests
 ---
 # Product brief
 

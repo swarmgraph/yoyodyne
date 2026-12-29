@@ -124,6 +124,8 @@ type MainCheckResult struct {
 	// Detail is the reason a check could not run, or how a failed one ended
 	// where its output named no failing test.
 	Detail string `json:"detail,omitempty"`
+	// Skipped says a forge check that could not run is one the forge skipped.
+	Skipped bool `json:"skipped,omitempty"`
 	// FirstRun is set on a check that failed and had its failing tests run
 	// once more on the same commit (internal/maincheck): it is how the first
 	// run ended, and the fields above are how the second did. A check that

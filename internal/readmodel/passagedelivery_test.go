@@ -133,7 +133,7 @@ func TestADeliveryListsWorkLinkedByEitherSideAndSaysWhich(t *testing.T) {
 	if got := listed(delivery.Open); got != want {
 		t.Fatalf("open work:\n%s\nwant:\n%s", got, want)
 	}
-	if delivery.Open[2].Detail != "In review" || delivery.Checks != NoCheckRecorded || len(delivery.Unread) != 0 {
+	if delivery.Open[2].Detail != "In review" || delivery.Checks == nil || delivery.Checks.State != PassageNotChecked || len(delivery.Unread) != 0 {
 		t.Fatalf("delivery = %+v", delivery)
 	}
 }

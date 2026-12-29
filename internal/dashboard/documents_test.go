@@ -26,6 +26,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
 	"github.com/mason-bryant/yoyodyne/internal/outsidefile"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
+	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
 func documentsFixture() readmodel.DesignDocuments {
@@ -443,6 +444,44 @@ func TestThePassagesDeliveryIsReadBehindTheToken(t *testing.T) {
 	}
 }
 
+func TestWhetherAPassageHasBeenCheckedIsReadBehindTheToken(t *testing.T) {
+	t.Parallel()
+	reading := documentsFixture()
+	const path = "docs/designs/merge-queue.md"
+	text := "---\nid: merge-queue\nkind: design\ntitle: The merge queue\npassages:\n    - id: p1.1\n      at: decision/1\n      words: One promotion holds\n      changed: 1\n" +
+		"evidence:\n    - name: one lease\n      passage: p1.1\n      kind: check\n      names: make race\nstatus: active\nrevision: 1\nchanged:\n    action: amended\n    by: architect\n    at: 2026-12-01T10:00:00Z\n    reason: why\n---\n# The merge queue\n\n## Decision\n\n- One promotion holds a lease.\n"
+	w := serve(t, stubReader{standing: standingWith("title"), documents: reading,
+		checks:   readmodel.RecordedMainChecks{Runs: []runstate.MainCheckRun{{Branch: "main", Commit: "one", Checks: []runstate.MainCheckResult{{Command: "make race", Outcome: runstate.MainCheckPassed}}}}},
+		landings: map[string][]doccoverage.Commit{path: {{ID: "one"}}},
+		texts:    map[string]string{reading.Commit + ":" + path: text, "one:" + path: text}})
+	const verified = `"standing":{"state":"Verified","says":"Of 1 piece of evidence named for this passage, 1 passed."}`
+	const address = "/api/documents/merge-queue/verification"
+	for asked, expected := range map[string]string{
+		address + "?passage=p1.1":                              verified,
+		address + "?passage=decision/1":                        verified,
+		"/api/documents/merge-queue/delivery?passage=p1.1":     `"checks":{"state":"Verified"`,
+		"/api/documents/merge-queue/impact?passage=decision/1": "As it reads now, this passage is verified.",
+	} {
+		if response, body := w.get(asked, nil); response.StatusCode != http.StatusUnauthorized || strings.Contains(strings.ToLower(body), "verified") {
+			t.Fatalf("%s without the token: %d %s", asked, response.StatusCode, body)
+		}
+		if response, body := w.get(asked, bearer("not the token")); response.StatusCode != http.StatusUnauthorized || strings.Contains(strings.ToLower(body), "verified") {
+			t.Fatalf("%s with another token: %d %s", asked, response.StatusCode, body)
+		}
+		if response, body := w.get(asked, bearer(w.server.Token())); response.StatusCode != http.StatusOK || !strings.Contains(body, expected) {
+			t.Fatalf("%s with the token: %d %s lacks %s", asked, response.StatusCode, body, expected)
+		}
+	}
+	for asked, want := range map[string]int{
+		"/api/documents/nobody/verification?passage=p1.1": http.StatusNotFound, address + "?passage=p9.9": http.StatusNotFound,
+		address: http.StatusBadRequest, address + "?passage=x": http.StatusBadRequest,
+	} {
+		if response, body := w.get(asked, bearer(w.server.Token())); response.StatusCode != want {
+			t.Fatalf("%s: %d %s, want %d", asked, response.StatusCode, body, want)
+		}
+	}
+}
+
 // A document whose id is the last part of the delivery address is still served
 // at its own address, and its delivery one part further.
 func TestADocumentCalledDeliveryIsServedAtItsOwnAddress(t *testing.T) {
@@ -486,8 +525,8 @@ func TestThePageForOneDocumentLoadsNothingFromAnywhereElse(t *testing.T) {
 	// document, and what became of a passage's edits, from this origin, and
 	// posts the owner's acts from that list, the thread, the editor and an ask
 	// for news of an open edit, and
-	// from nowhere else: the areas drawn from the example file send nothing
-	// (docs/designs/document-tree-as-the-specification.md, sections 7 and 8).
+	// from nowhere else (docs/designs/document-tree-as-the-specification.md,
+	// sections 7 and 8).
 	for _, fetched := range regexp.MustCompile(`fetch\(([^,]*),`).FindAllStringSubmatch(script, -1) {
 		switch strings.TrimSpace(fetched[1]) {
 		case `root + "api/documents/" + encodeURIComponent(id)`, `root + "api/documents"`,
@@ -502,7 +541,7 @@ func TestThePageForOneDocumentLoadsNothingFromAnywhereElse(t *testing.T) {
 		}
 	}
 	for _, read := range regexp.MustCompile(`readOf\("([^"]*)"`).FindAllStringSubmatch(script, -1) {
-		if !slices.Contains([]string{"/impact?passage=", "/outcomes?passage=", "/delivery?passage=", "/delivery"}, read[1]) {
+		if !slices.Contains([]string{"/impact?passage=", "/outcomes?passage=", "/delivery?passage=", "/delivery", "/verification?passage="}, read[1]) {
 			t.Fatalf("document.js reads %s of the document", read[1])
 		}
 	}
@@ -553,33 +592,20 @@ func TestThePageForOneDocumentLoadsNothingFromAnywhereElse(t *testing.T) {
 			t.Fatalf("%s does not take how many documents are directly under each one, and its words, from the read model", name)
 		}
 	}
-	_, examples := w.get("/assets/document-examples.js", nil)
-	if !strings.Contains(examples, "Example, not from your records") {
-		t.Fatalf("the example file is not served with the page:\n%s", examples)
+	// Every area is drawn from records: there is no example file, and nothing on
+	// the page says it is an example.
+	if response, _ := w.get("/assets/document-examples.js", nil); response.StatusCode != http.StatusNotFound {
+		t.Fatalf("an example file is still served: %d", response.StatusCode)
 	}
-	for _, forbidden := range []string{"fetch(", "XMLHttpRequest", "WebSocket", "sendBeacon", "http://", "https://", "localStorage"} {
-		if strings.Contains(examples, forbidden) {
-			t.Fatalf("document-examples.js carries %q; it is data and reaches nothing", forbidden)
+	for name, text := range map[string]string{"the page": page, "document.js": script} {
+		if strings.Contains(text, "documentExamples") || strings.Contains(text, "document-examples") || strings.Contains(text, "Example, not from your records") {
+			t.Fatalf("%s still names an example", name)
 		}
 	}
-	// Changes, Conflicts, what became of a passage's edits and its delivery are
-	// drawn from records: no example is kept for any, and none of their sections carries
-	// the example heading.
-	for _, area := range []string{"changes", "conflicts", "outcome", "delivery"} {
-		start := strings.Index(page, `<section id="`+area+`"`)
-		if start < 0 {
+	for _, area := range []string{"changes", "conflicts", "outcome", "delivery", "verification"} {
+		if !strings.Contains(page, `<section id="`+area+`"`) {
 			t.Fatalf("the page for one document has no %s section", area)
 		}
-		section, _, _ := strings.Cut(page[start:], "</section>")
-		if strings.Contains(section, "example") || strings.Contains(section, "Example") {
-			t.Fatalf("the %s section still says it is an example:\n%s", area, section)
-		}
-		if strings.Contains(examples, "\n  "+area+":") || strings.Contains(script, "examples."+area) {
-			t.Fatalf("%s are still drawn from the example file", area)
-		}
-	}
-	if !strings.Contains(page, `<script src="../assets/document-examples.js"></script>`) {
-		t.Fatal("the page for one document does not load its example file from this origin")
 	}
 	if !strings.Contains(script, `text("document-text", reading.text);`) {
 		t.Fatal("document.js does not write the document's text as text")

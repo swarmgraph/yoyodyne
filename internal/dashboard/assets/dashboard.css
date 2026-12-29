@@ -2543,18 +2543,8 @@ span.tree-caret {
   margin: 0.5rem 0;
 }
 
-/* An area drawn from the example file: a dashed rule round it, and its
-   heading, in words, at its top. */
-.example-area {
-  border: 2px dashed var(--held);
-  border-radius: var(--radius);
-  padding: 0.6rem 0.8rem;
-  margin: 0.5rem 0 1rem;
-}
-
 /* The list of what waits on the owner, the thread beside a passage, the
-   editor in place, what became of a passage's edits, Changes and Conflicts, drawn from real records: a solid rule round each, so none
-   is taken for an example. */
+   editor in place, and the panels beside a passage: a solid rule round each. */
 .waiting-area,
 .record-area,
 .thread-area,
@@ -2583,12 +2573,6 @@ span.tree-caret {
 
 .waiting-item-text {
   white-space: pre-line;
-}
-
-.example-heading {
-  color: var(--held);
-  font-size: 1rem;
-  margin-bottom: 0.4rem;
 }
 
 .reader-side {
@@ -3044,7 +3028,9 @@ span.tree-caret {
 .tone-landed { --tone: var(--landed); --tone-paper: var(--landed-paper); }
 
 .thread-step .state-word,
-.work-item .state-word {
+.work-item .state-word,
+#verification .state-word,
+#delivery-checks .state-word {
   display: inline-block;
   font-size: 0.82rem;
   color: var(--tone);

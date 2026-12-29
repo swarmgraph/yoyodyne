@@ -198,6 +198,10 @@ type Write struct {
 	// Impact is the write's account of what it affects (Impact), recorded on
 	// the revision beside its outcomes.
 	Impact *Impact `json:"impact,omitempty"`
+	// Evidence is the entries the write adds to the header's evidence or takes
+	// out of it (evidence.go), which a role's document block cannot carry yet,
+	// so a block that names it is refused.
+	Evidence []EvidenceChange `json:"-"`
 }
 
 // SendingHold is what an owning role puts on sending one finished document:

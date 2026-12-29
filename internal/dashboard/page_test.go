@@ -347,6 +347,18 @@ func TestTheFixturesAreTheReadModelsShape(t *testing.T) {
 			if !strings.Contains(string(body), "Serves passage: sample-goals p1.1 at revision ") {
 				t.Fatalf("fixture %s links no work to the sample goals", name)
 			}
+		case name == "verification-records":
+			// The recorded checks the sample documents' evidence is read from, each
+			// run one the record would take.
+			var records struct{ Runs []runstate.MainCheckRun }
+			if err := json.Unmarshal(body, &records); err != nil || len(records.Runs) == 0 {
+				t.Fatalf("fixture %s holds no recorded run: %v", name, err)
+			}
+			for _, run := range records.Runs {
+				if err := run.Validate(); err != nil {
+					t.Fatalf("fixture %s: %v", name, err)
+				}
+			}
 		case strings.HasPrefix(name, "epics-"):
 			// The mode and the open epics, which the scenarios put in a standing,
 			// as the server sends them: the mode in status's words, and each open
@@ -371,7 +383,7 @@ func TestTheFixturesAreTheReadModelsShape(t *testing.T) {
 				t.Fatalf("fixture %s carries no stall", name)
 			}
 		default:
-			t.Fatalf("fixture %s is none of a standing, a summary, a throughput, a spend, an accomplishment, an item, a report, a documents reading, the work waiting changes overlap, the records a delivery is read from, the mode and its epics, or a list of stalls", name)
+			t.Fatalf("fixture %s is none of a standing, a summary, a throughput, a spend, an accomplishment, an item, a report, a documents reading, the work waiting changes overlap, the records a delivery and a check are read from, the mode and its epics, or a list of stalls", name)
 		}
 	}
 	if standings < 4 || throughputs < 3 || spends < 3 || items < 3 || reports < 3 || summaries < 3 {
