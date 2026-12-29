@@ -1417,7 +1417,7 @@ func (h MergeQueueRunHandback) HandBack(ctx context.Context, entry runstate.Merg
 			TargetBranch: entry.TargetBranch, TargetCommit: conflict.TargetBase, Paths: conflict.Paths, Omitted: conflict.Omitted,
 			Detail: boundedTail(marker+"\n"+conflict.Detail, runstate.MaxConflictDetailBytes),
 			Phase:  runstate.PhaseIntegrating, RecordedAt: h.now().UTC(),
-			Handback: state.RecordConflictHandback(queueConflictHandback(entry, *conflict, h.now())),
+			Handback: state.RecordConflictHandback(queueConflictHandback(entry, *conflict, handback.At)),
 		}
 	} else if outsideFailure(handback.Reason) {
 		// GitHub never started the check, so nothing judged the change: the

@@ -58,6 +58,9 @@ func TestACatchUpAndEveryReviewAfterItNameTheHandbackThatCausedThem(t *testing.T
 	if handback.ID != admitted.MergeQueue.EntryID || handback.Lines == nil || *handback.Lines != 2 || len(handback.Paths) != 1 || handback.Paths[0] != "feature.txt" {
 		t.Fatalf("hand-back = %#v, want the entry, its file, and its lines", handback)
 	}
+	if !handback.At.Equal(landing.Handback.At) {
+		t.Fatalf("hand-back at %s, want %s, when the queue found the conflict", handback.At, landing.Handback.At)
+	}
 	if put.Reconciliation.Handback != handback.ID || put.ReplayConflict.Handback != handback.ID {
 		t.Fatalf("reconciliation %#v, conflict %#v; want the attempt to name its hand-back", put.Reconciliation, put.ReplayConflict)
 	}

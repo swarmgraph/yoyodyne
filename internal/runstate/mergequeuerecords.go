@@ -339,7 +339,12 @@ type MergeQueueOrderPlace struct {
 // conflict (section 4.2 of docs/designs/merge-queue-design.md):
 // the change it is held for, the files they share, and the latest the hold ends.
 type MergeQueueHeldEntry struct {
-	EntryID       string    `json:"entry_id"`
+	EntryID string `json:"entry_id"`
+	// Order, WorkItemID and Title name the held change. A pass recorded before
+	// they were kept has none.
+	Order         uint64    `json:"order,omitempty"`
+	WorkItemID    string    `json:"work_item_id,omitempty"`
+	Title         string    `json:"title,omitempty"`
 	ForRunID      string    `json:"for_run_id"`
 	ForWorkItemID string    `json:"for_work_item_id"`
 	ForTitle      string    `json:"for_title"`
@@ -350,7 +355,24 @@ type MergeQueueHeldEntry struct {
 // Says is why the entry is held, in ordinary words.
 func (h MergeQueueHeldEntry) Says() string {
 	return fmt.Sprintf("held while %s (%s, run %s), handed back for a conflict, is brought up to date and lands: it changes %s, which that change holds until %s at the latest",
-		h.ForTitle, h.ForWorkItemID, h.ForRunID, strings.Join(h.Files, ", "), h.Until.Local().Format("2006-01-02 15:04 MST"))
+		h.ForTitle, h.ForWorkItemID, h.ForRunID, h.filesSay(), h.Until.Local().Format("2006-01-02 15:04 MST"))
+}
+
+// ChangeSays is Says with the held change named, for a line about the queue.
+func (h MergeQueueHeldEntry) ChangeSays() string {
+	return fmt.Sprintf("%s (%s, entry %d) is approved and %s", h.Title, h.WorkItemID, h.Order, h.Says())
+}
+
+// heldFilesNamed bounds how many files a held entry's sentence names.
+const heldFilesNamed = 10
+
+func (h MergeQueueHeldEntry) filesSay() string {
+	named := h.Files[:min(len(h.Files), heldFilesNamed)]
+	says := strings.Join(named, ", ")
+	if more := len(h.Files) - len(named); more > 0 {
+		says += fmt.Sprintf(" and %d more", more)
+	}
+	return says
 }
 
 // mergeQueuePassHistory is how many of a queue's passes its history keeps,
@@ -402,7 +424,7 @@ func (s *MergeQueueStore) RecordPass(ctx context.Context, key MergeQueueKey, pas
 		for i := range order.Held {
 			held := &order.Held[i]
 			held.Files, _ = BoundConflictPaths(held.Files)
-			held.ForTitle = BoundedMergeQueueText(held.ForTitle)
+			held.Title, held.ForTitle = BoundedMergeQueueText(held.Title), BoundedMergeQueueText(held.ForTitle)
 		}
 		order.Places = slices.Clone(order.Places)
 		for i := range order.Places {

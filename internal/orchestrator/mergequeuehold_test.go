@@ -38,6 +38,18 @@ func (r *holdRuns) Load(runID string) (runstate.State, error) {
 	return state, nil
 }
 
+func (r *holdRuns) Incomplete() ([]runstate.State, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var inFlight []runstate.State
+	for _, state := range r.states {
+		if state.Status.InFlight() {
+			inFlight = append(inFlight, state)
+		}
+	}
+	return inFlight, nil
+}
+
 func (r *holdRuns) Update(_ context.Context, runID string, update runstate.RunUpdate) (runstate.State, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()

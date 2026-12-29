@@ -18,6 +18,7 @@ package runstate
 import (
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -32,6 +33,16 @@ const MaxConflictLinesUnknownBytes = 1 << 10
 
 // ConflictHandbackFrom is where the conflict was met.
 type ConflictHandbackFrom string
+
+// ownConflictIDPattern is the id RecordConflictHandback gives a conflict the
+// run found itself.
+var ownConflictIDPattern = regexp.MustCompile(`^run-[a-f0-9]{32}-conflict-[1-9][0-9]*$`)
+
+// validConflictID says id names a hand-back for a conflict: the merge queue's
+// entry, or one the run found itself.
+func validConflictID(id string) bool {
+	return mergeQueueEntryIDPattern.MatchString(id) || ownConflictIDPattern.MatchString(id)
+}
 
 const (
 	// ConflictFromMergeQueue is the harness's merge queue, which could not merge
@@ -52,6 +63,9 @@ type ConflictHandback struct {
 	At           time.Time            `json:"at"`
 	TargetBranch string               `json:"target_branch"`
 	TargetCommit string               `json:"target_commit,omitempty"`
+	// HeadCommit is the change that conflicted, whose files the merge queue holds
+	// while it is brought up to date. A record from before it was kept has none.
+	HeadCommit string `json:"head_commit,omitempty"`
 	// Paths are the conflicting files, and Omitted how many more the bound
 	// dropped. A conflict in something other than content can name none.
 	Paths   []string `json:"paths,omitempty"`
@@ -194,6 +208,9 @@ func (h ConflictHandback) Validate() error {
 	}
 	if h.TargetCommit != "" && !commitPattern.MatchString(h.TargetCommit) {
 		problems = append(problems, errors.New("target_commit must be a full commit hash"))
+	}
+	if h.HeadCommit != "" && !commitPattern.MatchString(h.HeadCommit) {
+		problems = append(problems, errors.New("head_commit must be a full commit hash"))
 	}
 	if len(h.Paths) > MaxConflictedPaths || h.Omitted < 0 {
 		problems = append(problems, fmt.Errorf("%d conflicting paths and %d omitted are not what a hand-back keeps", len(h.Paths), h.Omitted))
