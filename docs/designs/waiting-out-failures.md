@@ -7,34 +7,34 @@ supports:
 covers:
     - internal/recovery
     - internal/orchestrator/forgewait.go
-checked_at: bd36f0f472f0952089738ba4bec39991b6d22db3
+checked_at: d4515d2cf880a49142b8dc0a17aeca9562daea25
 built: partly built
 parent: stopped-runs-design
 status: active
-revision: 3
+revision: 4
 changed:
     action: amended
     by: architect
-    at: 2026-12-28T02:00:44.467575Z
-    reason: 'Document tree piece 8 (yoyodyne-g8qbj) and reviewer report e3383f57. Read at main 958923689: the run on the base commit (yoyodyne-ifd.429.87.3) and the count of tests that failed and then passed (yoyodyne-ifd.429.87.4) are built, so both leave the not-built list and the build pieces. Rules that the words the shared description added to the recoverable list are a stopgap that stands only until the typed reading (yoyodyne-of9si) lands, which removes them, and that piece now stands alone because yoyodyne-4ia landed without it. Says which half of the rerun through the forge is built.'
+    at: 2026-12-29T01:26:06.143536Z
+    reason: 'Rules how a check that failed because the machine could not start a program is told from a failure of the change, and run again at no cost (yoyodyne-6878g). Answers the three findings on document-7627.1: it says this decision adds the new cause to the list in section 4 of the stopped runs design and which revision carries it there; it names the rule in both lists of what is not built; and it quotes both messages seen on December 28 and adds the rule to what a reviewer checks. It goes first because the review of that design''s revision (document-7630.1) refused it only for pointing at this rule before it was on main.'
 approved:
     policy: approvals.designs
-    revision: 3
+    revision: 4
     by: harness
-    at: 2026-12-28T02:00:44.467575Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7430, for document-7430.1 under the automatic approval policy
+    at: 2026-12-29T01:26:06.143536Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7632, for document-7632.1 under the automatic approval policy
 ---
 # What is waited out, and the rerun of untouched tests
 
 Part of: overview > stopped-runs > stopped-runs-design
 
-This design holds two sections split out of [the stopped runs design](stopped-runs-design.md), which had passed its size limit: which failures the harness waits out instead of stopping a run, and the single rerun of a check failure confined to tests the change does not touch. The text was moved unchanged from that design as it stood at main 20d6ba39, apart from the section numbers. Later revisions corrected what is built and added the ruling of December 25, 2026 on forge and remote commands that ended without an answer. Everything else about a stopped run, from the stop itself to carrying out the development manager's decision, stays in the parent.
+This design holds the rules on waiting and trying again that were split out of [the stopped runs design](stopped-runs-design.md), which had passed its size limit: which failures the harness waits out instead of stopping a run, the single rerun of a check failure confined to tests the change does not touch, and the reruns of a check that failed because the machine could not start a program. The first two were moved unchanged from that design as it stood at main 20d6ba39, apart from the section numbers. Later revisions corrected what is built, added the ruling of December 25, 2026 on forge and remote commands that ended without an answer, and added the ruling of December 28, 2026 on a machine that cannot start a program. Everything else about a stopped run, from the stop itself to carrying out the development manager's decision, stays in the parent.
 
 It serves the autonomy goal, and the operator's standing rules that the harness never fails outright on anything that can recover, and that a run is never killed for a flaky network or a sleeping laptop.
 
 ## What is built and what is not
 
-Read at main 958923689 on December 27, 2026.
+Read at main 958923689 on December 27, 2026, except the entry on a machine that could not start a program, read at main d5fb0672 on December 28, 2026.
 
 Built:
 
@@ -49,6 +49,7 @@ Built:
 
 Not built:
 
+- Running a check again when it failed because [the machine could not start a program](#a-check-that-failed-because-the-machine-could-not-start-a-program), with its own cause of a stop (yoyodyne-6878g). Until it is built, such a failure is handed to the developer as an ordinary failed check.
 - Recognising how a forge or remote command ended by a typed value rather than by its words (yoyodyne-of9si). Until it is built, those endings are waited out because the shared description's exact words are on the list of recoverable phrases. Section 1 says how long that stands.
 - The same rerun of untouched tests for a check that fails on CI before review.
 
@@ -70,7 +71,7 @@ The pauses run 1, 1, 2, 3, 5, 8 seconds and so on, never more than thirty minute
 - **The forge and the remote:** the push, the pull request, the remote target read, the merge and its confirmation, the remote branch deleted, the catch up. Recoverable: transport failures, 5xx answers, a rate limit naming when to ask again, and a command that ended without an answer as the next subsection rules. Each keeps a window of two hours. When the harness finds the forge itself unreachable, it gives the promotion lease back before waiting, the run holds no developer slot while it waits, and the wait has no limit, because a network that is down is waited out and never ends a run. That is built in `internal/orchestrator/forgewait.go` and stands.
 - **The tracker.** Recoverable: the tracker's command killed under load, a lock that timed out, a listing that did not return. Answers: a refusal by content. A run's read between two steps parks the run when its window is spent, rather than ending it; a dispatch's read before any run exists refuses the dispatch. A conversation's calls share one window for each operator message.
 - **Local Git.** A command the harness's own budget ended was refused from outside the work and is not retried in place: a replay it killed is recorded as an integration stop the resume picks up, and a checkout it killed is refused with nothing charged. A conflict is an answer, with both sides kept.
-- **The checks and the review.** A failing check and a repair verdict are answers to the developer and are never retried, except for the rule in section 2. A check stopped by its own time limit or the stage's limit did not finish, so it is neither a pass nor a failure and earns no credit. It is run again from the start on the same candidate commit at most twice, and the first run and both reruns together take at most three times its limit. Each rerun is recorded before it starts, a restart never resets the count, scaling the limit for machine load adds no reruns, and a new candidate commit starts again. When either bound is spent, the change is kept, nothing is charged, and the run stops outside the work. A reviewer invocation the provider killed is the provider boundary.
+- **The checks and the review.** A failing check and a repair verdict are answers to the developer and are never retried, except for the two rules in section 2. A check stopped by its own time limit or the stage's limit did not finish, so it is neither a pass nor a failure and earns no credit. It is run again from the start on the same candidate commit at most twice, and the first run and both reruns together take at most three times its limit. Each rerun is recorded before it starts, a restart never resets the count, scaling the limit for machine load adds no reruns, and a new candidate commit starts again. When either bound is spent, the change is kept, nothing is charged, and the run stops outside the work. A reviewer invocation the provider killed is the provider boundary.
 
 ### A forge or remote command that ended without an answer
 
@@ -118,11 +119,44 @@ Ruled on October 19, 2026 for running such a failure once more before a repair a
 1. It runs only the failing tests again, once, on the same candidate commit, under the check's own limit, recorded before it starts.
 2. If all pass, the check counts as passed. Both results are kept, and nothing is charged.
 3. If any fails again, it runs those tests once on the base commit the candidate was built on, in a checkout made for that run and removed afterwards, recorded before it starts. If they pass there, the failure is the change's: the developer is handed an ordinary failed check with the output of both failures, and one repair attempt is spent. If they fail there too, the change is not integrated, is kept, spends nothing, and the run stops outside the work, recorded as failing on the base (`runstate.StopBaseFailing`); the harness files one warning report for each test, for the development manager, naming the test and the base commit.
-4. If the rerun or the base run is stopped by its time limit or cannot start, the first failure stands as an ordinary failed check.
+4. If the rerun or the base run is stopped by its time limit or cannot start, the first failure stands as an ordinary failed check. Once the rule in the next subsection is built, a rerun or a base run that fails because the machine was short of processes or memory follows that rule instead.
 
 Each check stage gets at most one such rerun for each candidate commit, at every stage that runs checks on this machine. The two reruns of a check stopped by its time limit are a separate allowance. Exactly one rerun, never more: a test that passes one time in three would land a real fault if run until it passed.
 
 Nothing is hidden. The reviewer's evidence lists every test that failed and then passed, with the first output. The merge candidate is still checked in full before it lands, and CI still runs whole. The read model counts, for each test, how often it failed and then passed; a test seen three times in seven days is shown on the dashboard as needing attention, owned by the development manager, until seven days pass without it happening again. Where the full checks run on CI, a failure confined to untouched tests may be run again once through the forge adapter where it can ask for failed jobs to run again. That is built at the merge step, and is not built for a check that fails on CI before review.
+
+### A check that failed because the machine could not start a program
+
+Ruled December 28, 2026, for running such a check again at no cost to the change (yoyodyne-6878g). Not built; read at main d5fb0672. This is the second exception to the rule that a failing check is never retried. It covers checks the harness runs on this machine, for a run or for the merge queue. A forge or remote command that could not start keeps the rule in section 1.
+
+That afternoon another run left about 9,700 processes going, against a limit of 10,666 for one user. A check of the page of every work item (yoyodyne-8a8zs.1) failed with "fork/exec ... git: resource temporarily unavailable", was tried again within a second, failed the same way, and cost the change a repair attempt. A check of the run on where a full test suite is run (yoyodyne-nmdv1) failed with "fork: Resource temporarily unavailable". Both checks passed once the processes were gone. The code recognises a machine that refuses to start a check's tool by three messages (`machineRefusals` in `internal/checks/couldnotrun.go`). None of them is about a shortage, and none counts when the output names a failing test.
+
+**How it is recognised.** Two signs are needed together:
+
+1. **The words.** A line of the check's output holds, anywhere in it and ignoring case, "resource temporarily unavailable" or "cannot allocate memory", and the same line holds "fork". This list is closed.
+2. **The state of the machine.** The harness itself read the machine as short, once when the first such line reached it, or once when the check ended. Either reading is enough, because the shortage can pass before the check ends, and a test runner can hold a line back until its test is over. Short of processes means the user's processes number at least four fifths of the machine's limit for one user. Short of memory means the operating system says so: on macOS its memory pressure level is critical, and on Linux less than one twentieth of the memory is available. The count of free pages is not used on macOS, because it is low on a healthy machine.
+
+The harness reads both from the operating system's own records and starts no program to do it, since no program may be able to start. A reading that cannot be made is not a sign of shortage. With the words alone, the check is judged as it is today. With both signs, the check is the machine's failure even where its output names failing tests, and this rule is applied before the rule for untouched tests.
+
+**Unless the change filled the machine.** Where the machine was short of processes and more than half of the user's processes at that reading belonged to the check, the failure is the change's. It goes to the developer as an ordinary failed check, with the number of processes the check held and the machine's limit. A check's processes are those in its process group and those they started. For a run's check, they also include every process carrying the run's identifier, as [stopping every process a run started](stopping-what-a-run-started.md) describes. A shortage of memory is never judged the change's by this rule: the harness does not measure what memory each process holds.
+
+**What the harness does.**
+
+1. It records the failure, its output and both readings, and says on the run's record and card: the machine could not start programs, so this check will run again. No repair attempt or review round is spent, and the developer is asked for nothing.
+2. It waits 5, 8, 13, 21, 34 and 55 seconds, then a minute each time. After each wait it reads the machine, and goes on once the machine is no longer short and a trial start of a small program succeeds. The run keeps its developer slot. The check holds no place among the heavy checks, and the wait counts against neither the check's time limit nor the stage's.
+3. It runs the same check again from the start on the same candidate commit, recorded before it starts. A pass is a pass. Any other failure is judged by its own rules. The machine's failure again starts at step 1.
+4. The waits for one check on one candidate commit come to at most fifteen minutes in all, and it is run again at most three times. A restart comes back to what was already spent.
+5. When either bound is spent, the run stops outside the work with a cause of its own, saying the machine could not start programs. The change is kept, nothing is charged, and the development manager is told. The stop does not count toward the hold on new work.
+
+**The list of causes.** This decision adds that cause to the causes outside the work in [section 4 of the stopped runs design](stopped-runs-design.md#4-step-1-the-run-stops), the list that decides what the hold on new work leaves out. It counts as on that list from this decision on, and whoever builds the rule builds it so. The architect's revision of that design that writes the entry there is already written (document-7630.1). Its review refused it only because it links to this rule, which was not yet on main, so it is sent again as soon as this revision lands. The same revision removes that design's older copy of the rule for untouched tests, which says without exception that a rerun that cannot start leaves the first failure standing. Until then, point 4 above is the one that applies.
+
+The run never goes on to review on such a check, even where other checks passed. In that it differs from a check that says it could not run, which lets a change go on beside a check that did.
+
+**In the merge queue.** A candidate's check follows steps 1 to 4, and its entries keep their places meanwhile. When the fifteen minutes are spent, the entries still keep their places: the development manager is told once, and the queue starts no candidate until the machine is no longer short and a trial start succeeds. When the three reruns are spent, the entry is withdrawn with a report naming the check and no repair spent, as [the merge queue design](merge-queue-design.md#73-checks-ended-by-the-machine-and-restarts) says of a check the machine ended twice. The change is never handed back to its developer for the machine's failure.
+
+**The build.** One piece, about 500 changed lines, code and tests together: yoyodyne-6878g. Its tests feed the readings in, so none has to fill a real machine. They cover: both messages quoted above, and a line with the list's other phrase, "fork/exec ... git: cannot allocate memory", each with a failing test named and the machine short, run again with nothing spent; the same words with room on the machine, judged a failure; a shortage read as the line arrived and gone by the end, still recognised; a reading that cannot be made, judged a failure; a check holding more than half the processes, handed back with the number; the waits spaced out and the stop at fifteen minutes with the change kept and left out of the hold on new work; the stop after three reruns; a restart during a wait; and a queue candidate tried again with its entries in place. The guide on checks says how the two kinds of failure are told apart.
+
+**Rejected for this rule.** Judging by the words alone, because a test may print them about something it did itself, and a change could then avoid its own failure. Reading the machine only when the check ends, because the shortage may be over by then. Treating the check as one that could not run, because the change could then go to review without it. Running it again at once, because that is what failed on December 28. Reruns without a limit, because each one is a whole check.
 
 ## Build pieces not yet built
 
@@ -130,12 +164,13 @@ Each piece carries a test that walks its step from the failure to the checked ou
 
 1. **How a forge or remote command ended, read by type** (yoyodyne-of9si, which earlier revisions called piece 2). The shared description of how a command ended returns a value `internal/recovery` reads with `errors.As`; the forge and remote callers in `internal/publish` and `internal/gitworktree` carry it on the errors they return; `recovery.Recoverable` answers from it as the table in section 1 says; and the shared description's words leave the list of recoverable phrases. Tests: a `gh` command and a remote Git command, each killed and each stopped by its time limit, are waited out and land once the next try succeeds; a cancelled one stops waiting when the run's context ends; one that could not start is held for the development manager with nothing charged; a check stopped by its time limit is unaffected. Expected 150 to 300 changed lines. It stands alone, because the change it was to be combined with (yoyodyne-4ia) has landed.
 2. **The rerun for a check that fails on CI before review,** through the forge adapter, once for each candidate commit and recorded before it is asked for. Expected about 300 changed lines.
+3. **Running a check again when the machine could not start a program** (yoyodyne-6878g), already admitted, as [its subsection in section 2](#a-check-that-failed-because-the-machine-could-not-start-a-program) says, with its tests. Expected about 500 changed lines.
 
 ## Rejected
 
-- Running every failed check whole again, rerunning touched tests, more than one rerun, or a list of tests to skip.
+- Running every failed check whole again, rerunning touched tests, more than one rerun of a failure confined to untouched tests, or a list of tests to skip.
 - Making the pauses or windows configurable: they measure how long a connection takes to come back, which is the same for every project.
-- Waiting out a forge or remote command that could not start. Its causes do not pass with time, and two hours of waiting would only delay the development manager's decision.
+- Waiting out a forge or remote command that could not start. Its usual causes do not pass with time, and two hours of waiting would only delay the development manager's decision.
 - Recognising how a command ended by the shared description's words for good. It works until somebody rewords a message, and then the only thing that says retries stopped is one test beside the list. It is allowed only as the stopgap section 1 limits.
 - Removing that stopgap before the typed value is built. Runs would again be ended by a sleeping machine or a hung connection.
 - Treating a killed or timed-out forge command as one that never reached the forge. The request may have arrived, so it is asked again only through steps that read first or are pinned to a commit.
@@ -146,4 +181,5 @@ Each piece carries a test that walks its step from the failure to the checked ou
 - A failure the harness does not recognise is reported and never retried.
 - Once the typed value is built, a killed, timed-out, unreadable or cancelled forge or remote command is waited out by its typed ending, not by its words, and the shared description's words are gone from the list; one that could not start is held for the development manager; a check's or a provider's ending is not read this way.
 - A failure confined to untouched tests is rerun once, on the same commit, recorded before it starts; a restart never grants a second.
+- Once the rule for a machine that could not start a program is built, a check is judged the machine's failure only on both signs, the words and the harness's own reading; it is run again at most three times with at most fifteen minutes of waiting, across restarts; no repair attempt is spent; the change never goes to review on it; and a check that held more than half of the user's processes is handed back as the change's failure.
 - The merge candidate is still checked in full before it lands.
