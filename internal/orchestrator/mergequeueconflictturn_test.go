@@ -13,7 +13,7 @@ import (
 )
 
 // The next turn a code change brought up to date after a conflict at landing
-// takes (conflictTurns): section 4.1 of
+// takes (queueConflicts.turn): section 4.1 of
 // docs/designs/merge-queue-design.md.
 
 // turnRuns is the run records, each with the conflict hand-backs it was given.
@@ -31,6 +31,8 @@ func (r turnRuns) Load(runID string) (runstate.State, error) {
 	}
 	return state, nil
 }
+
+func (turnRuns) Incomplete() ([]runstate.State, error) { return nil, nil }
 
 // turnRecords is the queue's records: every entry ever admitted, which of them
 // had a candidate built, and the landing record of each that was handed back.

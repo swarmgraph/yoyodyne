@@ -347,7 +347,7 @@ func catchUpState(state runstate.State, entry runstate.MergeQueueEntry, handback
 func queueConflictHandback(entry runstate.MergeQueueEntry, conflict runstate.MergeQueueConflict, now time.Time) runstate.ConflictHandback {
 	return runstate.ConflictHandback{
 		ID: entry.EntryID, From: runstate.ConflictFromMergeQueue, At: now.UTC(),
-		TargetBranch: entry.TargetBranch, TargetCommit: conflict.TargetBase,
+		TargetBranch: entry.TargetBranch, TargetCommit: conflict.TargetBase, HeadCommit: entry.Head(),
 		Paths: conflict.Paths, Omitted: conflict.Omitted,
 		Lines: conflict.Lines, LinesUnknown: conflict.LinesUnknown,
 	}
