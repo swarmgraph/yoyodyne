@@ -48,7 +48,7 @@ func (s *Session) noteRead(audit ToolAudit) {
 }
 
 // readsRecorded names the reads recorded since it was last asked, for the role
-// to rest an observation on, and is empty where there were none.
+// to rest an observation on.
 func (s *Session) readsRecorded() string {
 	recorded := s.recordedReads
 	s.recordedReads = nil

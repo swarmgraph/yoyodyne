@@ -64,8 +64,7 @@ func PassageApprovals(items []beads.WorkItem, passage goal.ServedPassage, runs f
 
 // PassageJudgment is the owner's judgment of what one judgment entry names.
 // Changed is the revision whose wording of the passage he was shown, and nil
-// where he judged it from a command that showed him none. Person is who acted
-// on the page.
+// where a command showed him none. Person is who acted on the page.
 type PassageJudgment struct {
 	Document, Entry string
 	Changed         *int

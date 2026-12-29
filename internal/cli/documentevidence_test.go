@@ -56,8 +56,7 @@ func judgedProject(t *testing.T, product, goals string) string {
 	return configPath
 }
 
-// The owner's judgment is one record, whether it is given at the command line
-// or from the page, and each gives the passage its state.
+// The owner's judgment is one record, given at the command line or from the page.
 func TestTheOwnersJudgmentIsTheSameFromTheCommandAndFromThePage(t *testing.T) {
 	t.Parallel()
 
@@ -69,8 +68,7 @@ func TestTheOwnersJudgmentIsTheSameFromTheCommandAndFromThePage(t *testing.T) {
 	standing := func() readmodel.PassageVerification {
 		t.Helper()
 		reading := readmodel.DesignDocuments{Commit: "main", Tree: []readmodel.TreeDocument{{ID: "lending", Kind: "goals", Title: "Lending goals", Path: "docs/product/lending.md", Address: "/documents/lending"}}}
-		records := dashboardReader{configPath: configPath}.VerificationRecords()
-		records.Approvals = nil
+		records := withoutApprovals{dashboardReader{configPath: configPath}}.VerificationRecords()
 		found, err := readmodel.ReadPassageVerification(context.Background(), reading, "lending", "p1.1", loaded.git.Landings, loaded.git.Show, records)
 		if err != nil {
 			t.Fatal(err)
@@ -119,8 +117,7 @@ func (r withoutApprovals) VerificationRecords() readmodel.VerificationRecords {
 }
 
 // A passage unchanged since its document was created was last changed at
-// revision 0. The page sends back the revision the reading gave it, so that one
-// is judged as any other is.
+// revision 0, which the page sends back as it does any other.
 func TestAPassageUnchangedSinceItsDocumentWasCreatedIsJudgedFromThePage(t *testing.T) {
 	t.Parallel()
 
