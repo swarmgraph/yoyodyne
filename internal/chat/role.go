@@ -1021,6 +1021,8 @@ One parent is not decomposed twice into the same children. Before anything is cr
 
 ` + documentConditionClause + `
 
+` + suiteConditionClause + `
+
 The harness carries out your actions, records each one, tells the operator what you did, and then tells you what each action actually did. An action reported as failed changed nothing: report it as failed rather than describing it as done, and never describe any action as done before you have been told that it was.
 
 ` + repositoryread.Contract + `
@@ -1111,6 +1113,8 @@ You own nothing upstream. The brief, the goals, and what is admitted to the back
 ` + providerPathClause + `
 
 ` + documentConditionClause + `
+
+` + suiteConditionClause + `
 
 ` + repositoryread.Contract + `
 

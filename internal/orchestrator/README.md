@@ -330,6 +330,12 @@ back (`handsBackRefusedPush`), and pushes that replace a branch
 (`republishRebase`, `publishOntoPullRequest`) and the one after a person's
 approval stop as before.
 
+### What are the developer and the reviewer told about a condition asking for a whole suite?
+`wholesuites.go`. `Pipeline.suiteRuns` reads from the settings what runs on the
+commit the harness makes of a change; `forDeveloper` goes in front of the work
+item in every prompt that carries it (`itemForDeveloper`), and `forReviewer`
+into `review.Request.WholeSuites` (`wholeSuitesForReview`).
+
 ### Where does a run move from checks to review, and back to the developer?
 `repairLoop`. Each round: `holdForDirective`, `holdForDependency`, then
 `verify`. A `reviewBoundRefusal` (in `reviewbound.go`) goes back to the

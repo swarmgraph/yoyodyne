@@ -97,7 +97,7 @@ func (a *activeRun) conflictResolutionPrompt(ctx context.Context) string {
 	a.writeTargetCommits(ctx, &prompt, conflict)
 	a.writeApprovedChange(ctx, &prompt, conflict)
 	prompt.WriteString("\n")
-	prompt.WriteString(a.context)
+	prompt.WriteString(a.itemForDeveloper())
 	return prompt.String()
 }
 

@@ -51,7 +51,9 @@ func (a *activeRun) developerPromptParts(prompt string) []backend.SentPart {
 		{Name: "developer contract", Origin: backend.OriginHarnessBuild(), Text: developerContract(a.scratch, checks, p.reviewDiffLimits(), p.developerTools())},
 		{Name: "persona", Origin: personaSource, Text: personaSection(developer.Persona.Text)},
 		{Name: "architectural invariants", Origin: backend.OriginRepositoryFile("docs/decisions/invariants", a.worktreeCommit()), Text: invariants},
-		{Name: "work item and its notes", Origin: backend.OriginTrackerItem(a.item.ID, a.state.StartedAt), Text: liftSection(a.state) + a.context},
+		{Name: "the kept change this run starts from", Origin: backend.OriginHarnessBuild(), Text: liftSection(a.state)},
+		{Name: "how conditions on whole test suites are read", Origin: backend.OriginHarnessBuild(), Text: p.suiteRuns().forDeveloper()},
+		{Name: "work item and its notes", Origin: backend.OriginTrackerItem(a.item.ID, a.state.StartedAt), Text: a.context},
 	}
 	return splitByKnownParts(prompt, known, backend.SentPart{Name: "what this invocation adds (findings, refusals, install steps)", Origin: backend.OriginHarnessBuild()})
 }

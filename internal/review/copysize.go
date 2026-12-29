@@ -123,6 +123,7 @@ func MeasureCopy(persona string, request Request) CopySize {
 		{Name: "the reviewer's contract and persona", Bytes: system},
 		{Name: "the work item context", Bytes: without(func(req *Request) { req.Context = "" })},
 		{Name: "the architectural invariants", Bytes: without(func(req *Request) { req.Invariants, req.ArchitectInvariant = "", "" })},
+		{Name: "how conditions on whole test suites are read", Bytes: without(func(req *Request) { req.WholeSuites = "" })},
 		{Name: "the developer's summaries", Bytes: without(func(req *Request) {
 			req.DeveloperSummary, req.DeveloperSummaryContext, req.EarlierDeveloperSummaries, req.EarlierDeveloperSummariesDropped = "", "", nil, 0
 		})},

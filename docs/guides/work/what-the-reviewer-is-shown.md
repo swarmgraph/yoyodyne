@@ -74,6 +74,14 @@ every check's command and result still shown, and each cut says how much it left
 out and where the whole is ([checks and review
 limits](../checks-and-review-limits.md#the-whole-copy-is-measured-before-the-checks)).
 
+**A condition asking for a whole test suite to pass is met by the forge's or the
+harness's own result**, and never by a run of the developer's. The reviewer is
+told so above the evidence, with what runs on the change's commit, and says a
+result that is not in yet is not in yet rather than counting it for or against
+the change. [What meets such a
+condition](../configuration/where-checks-run.md#what-meets-a-condition-that-asks-for-a-whole-suite-to-pass)
+is the whole of the reading.
+
 **What a reviewer is shown for a continued run** — a repair round, a grant
 carried out on a preserved worktree, a run picked up after its process died —
 is therefore the branch's whole diff against the run's recorded base, never the

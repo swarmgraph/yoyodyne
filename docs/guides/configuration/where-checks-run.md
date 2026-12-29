@@ -314,6 +314,40 @@ running; `yoyo reconcile` settles that landing as unverified, saying the process
 died, and removes the checkout it was running in — a live process running them
 holds the run's lease and is left alone.
 
+## What meets a condition that asks for a whole suite to pass
+
+A work item's done-conditions sometimes say that a whole test suite, or a whole
+check, passes. Every change is held to that already, so the result that meets
+such a condition is the one the harness has for the commit it makes of the
+change: the forge's, where the project's checks run there
+([checks on CI](#checks-on-ci-executionci_checks)), or the harness's own run,
+outside the developer's sandbox. The item needs no edit. The developer and the
+independent reviewer are both told how to read the condition, beside the item,
+with what runs on that commit listed from the project's own settings: the
+forge's `required` checks, the declared checks the harness runs itself, each
+[path check](runs.md#checks-a-change-runs-only-when-it-touches-what-they-vouch-for)
+with the file listing its paths, and the name of each declared environment whose
+test the harness runs.
+
+- **The developer runs the tests the change adds or touches**, by name or by
+  package, and records those. It does not run a whole suite to meet the
+  condition.
+- **Where nothing runs the suite on that commit**, the developer runs it once,
+  when the change is otherwise finished, and says so in its summary. That is a
+  suite the settings name nowhere, a path check the change does not touch, or,
+  with checks on CI and the merge queue both on, a declared check that `local`
+  leaves out and that is no forge check under any name. A check is taken to be a
+  forge check where the forge's name for it is a word of the command, as `test`
+  is of `npm test`; any other is listed to the developer as one to judge.
+- **Where the item needs a whole suite run for a measurement**, it says so in
+  plain words, and the developer runs it.
+- **The reviewer never makes a finding of a suite listed there that the developer
+  did not run.** A result not in yet is said to be not in yet, and counts neither
+  as a pass nor against the change. Nothing lands without it.
+
+This drops no check. The roles that write work items are told to name the
+behaviour and the tests that show it instead of asking for a whole suite.
+
 ## How many of a heavy check may run at once
 
 Some checks are heavy enough that two of them at once slow every run on the
