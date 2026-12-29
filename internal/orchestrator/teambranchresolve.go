@@ -261,7 +261,7 @@ func (p Pipeline) ResolveTeamBranchConflict(ctx context.Context, request TeamBra
 // the merge.
 func (run *activeRun) resolveTeamConflict(ctx context.Context, request TeamBranchConflictRequest, result TeamBranchConflictResult, paths []string) (TeamBranchConflictResult, error) {
 	p, worktree := run.pipeline, run.worktree
-	prompt := withInstallSection(teamConflictPrompt(p.developer().Persona.Text, run.deliveredInvariants().Text(), run.context, run.scratch, p.Config.Checks, p.reviewDiffLimits(), p.developerTools(), request, worktree.BaseCommit, paths), p.Config.Install)
+	prompt := withInstallSection(teamConflictPrompt(p.developer().Persona.Text, run.deliveredInvariants().Text(), run.itemForDeveloper(), run.scratch, p.Config.Checks, p.reviewDiffLimits(), p.developerTools(), request, worktree.BaseCommit, paths), p.Config.Install)
 	if err := run.develop(ctx, prompt, run.state.ProviderSessionID); err != nil {
 		_, failure := run.stop(ctx, err)
 		var forEpic epicPause

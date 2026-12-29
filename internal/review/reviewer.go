@@ -127,6 +127,12 @@ type Request struct {
 	// work item or the developer, because it lifts the rule that a change to an
 	// invariant is a finding for that one file. It is empty for every other run.
 	ArchitectInvariant string
+	// WholeSuites is how a condition of the work item asking for a whole test
+	// suite to pass is read, worked out by the harness from the project's own
+	// check settings. It is presented apart from the untrusted evidence, because
+	// neither the item nor the developer may change it. It is empty for a branch
+	// review and for a change no developer wrote.
+	WholeSuites string
 	// WorktreePath identifies the repository context available for inspection:
 	// the developer's worktree at work-item scope, or the repository holding the
 	// named commits at branch scope. An adapter may launch from another directory
@@ -1389,7 +1395,7 @@ func approvalFindings(scope Scope) string {
 	if scope == ScopeBranch {
 		return "; a purely minor observation may accompany an approval."
 	}
-	return `. A done-condition or acceptance criterion the change leaves unmet is never approvable, whatever its severity and however much else is right: choose repair and give a finding naming what is missing, because the developer finishes the item's own work and a new work item is not where it goes. An approval may carry only findings disposed of as out of scope; the harness turns an approval carrying any other finding into a repair round. A new work item is for work outside what this item asked for: dispose of that finding as out of scope and say in its message why it lies outside the item's scope, and do not report part of this item's own work as something to be filed later.`
+	return `. A done-condition or acceptance criterion the change leaves unmet is never approvable, whatever its severity and however much else is right: choose repair and give a finding naming what is missing, because the developer finishes the item's own work and a new work item is not where it goes. A condition asking for a whole test suite to pass is judged as the section on such conditions says, where the harness gives one above the evidence, and one whose result is not in yet is not an unmet one. An approval may carry only findings disposed of as out of scope; the harness turns an approval carrying any other finding into a repair round. A new work item is for work outside what this item asked for: dispose of that finding as out of scope and say in its message why it lies outside the item's scope, and do not report part of this item's own work as something to be filed later.`
 }
 
 // escalationScrutiny is what the reviewer is told about the verdict for an item
@@ -1473,6 +1479,10 @@ func reviewEvidencePrompt(request Request) string {
 	}
 	if path := strings.TrimSpace(request.ArchitectInvariant); path != "" {
 		prompt.WriteString(architectInvariantNotice(path))
+	}
+	if trimmed := strings.TrimSpace(request.WholeSuites); trimmed != "" {
+		prompt.WriteString(trimmed)
+		prompt.WriteString("\n\n")
 	}
 	if request.several() {
 		prompt.WriteString(candidateEntriesNotice(request.CandidateEntries))

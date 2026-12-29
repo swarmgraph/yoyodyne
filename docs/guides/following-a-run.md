@@ -358,8 +358,9 @@ started. The text is printed message by message, each between lines that say its
 size in bytes, so it can be taken out whatever it contains.
 
 A developer's text is kept as named parts: the harness's contract, the persona,
-the architectural invariants, the work item and its notes, and what that
-invocation adds, such as findings a repair is handed. A reviewer's is kept as its
+the architectural invariants, the kept change the run starts from where there is
+one, how conditions on whole test suites are read, the work item and its notes,
+and what that invocation adds, such as findings a repair is handed. A reviewer's is kept as its
 contract, its persona, the tools note, any skills and instruction files the
 project names, and the message it was sent. Each part says where it came from:
 the harness build, a repository file (with the commit where the harness knows it,

@@ -1232,6 +1232,7 @@ var notAStep = map[string]string{
 	"landedUnrecorded":               "reads whether the repository already shows a run taken up at its promotion on its target; it changes nothing",
 	"leaveUnrecordedLandingForSweep": "spends the restart's stop on a run whose landing the repository already shows and leaves the run as it stands for the sweep's recoverIntegration; it promotes nothing",
 	"deliveredInvariants":            "selects the invariants a developer is given",
+	"itemForDeveloper":               "writes the work item, after how its conditions on whole test suites are read, into the development step's prompt; it changes nothing",
 	"repairBudget":                   "reads how many repair attempts this run may still make",
 	"recordPrice":                    "prices the item against what this run spent, inside run.complete",
 	"mergeQueued":                    "reads whether the forge only queued the merge, which is what run.complete waits for before closing the item",

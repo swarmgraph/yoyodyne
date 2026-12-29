@@ -1280,7 +1280,7 @@ func (a *activeRun) reconstructedPrompt(prompt string, from *runstate.RoutedEndp
 	if bundle := strings.TrimSpace(a.context); bundle != "" && !strings.Contains(prompt, bundle) {
 		built.WriteString("\n")
 		built.WriteString(personaSection(a.pipeline.developer().Persona.Text))
-		built.WriteString(a.context)
+		built.WriteString(a.itemForDeveloper())
 	}
 	return built.String()
 }

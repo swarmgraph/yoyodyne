@@ -1889,7 +1889,7 @@ func (p Pipeline) Run(ctx context.Context, workItemID string) (Outcome, error) {
 		}
 		return run.fail(err, failureStatus(ctx, err))
 	}
-	if err := run.develop(ctx, withInstallSection(developerPrompt(p.developer().Persona.Text, run.deliveredInvariants().Text(), liftSection(run.state)+run.developerStandingReports()+run.context, run.scratch, p.Config.Checks, p.reviewDiffLimits(), p.developerTools()), p.Config.Install), ""); err != nil {
+	if err := run.develop(ctx, withInstallSection(developerPrompt(p.developer().Persona.Text, run.deliveredInvariants().Text(), liftSection(run.state)+run.developerStandingReports()+run.itemForDeveloper(), run.scratch, p.Config.Checks, p.reviewDiffLimits(), p.developerTools()), p.Config.Install), ""); err != nil {
 		return run.stop(ctx, err)
 	}
 	return run.verifyReviewAndFinish(ctx)
@@ -2758,7 +2758,7 @@ func (p Pipeline) resumeRun(ctx context.Context, state runstate.State, item bead
 	// counted against the budget, so it is re-run rather than re-counted, with
 	// the same session and the same repair input it was given.
 	if step == ResumeAtDevelopment {
-		prompt, err := resumedDeveloperPrompt(state, p.developer().Persona.Text, run.deliveredInvariants().Text(), bundle.Text, run.scratch, p.Config.Checks, p.reviewDiffLimits(), p.developerTools(),
+		prompt, err := resumedDeveloperPrompt(state, p.developer().Persona.Text, run.deliveredInvariants().Text(), p.suiteRuns().forDeveloper()+bundle.Text, run.scratch, p.Config.Checks, p.reviewDiffLimits(), p.developerTools(),
 			protectedpath.Protect(p.Config, p.Worktrees.CurrentExports()...), run.repairBudget())
 		if err != nil {
 			return run.fail(err, runstate.StatusFailed)
@@ -2783,7 +2783,7 @@ func (p Pipeline) resumeRun(ctx context.Context, state runstate.State, item bead
 		// With no session to resume, the developer starts fresh and knows only what
 		// the prompt says, so it is handed the work item and the run's record too.
 		if session == "" && handedBackRepair(state) && !state.ResolvingInNewSession() {
-			prompt = freshSessionRepairPrompt(prompt, p.developer().Persona.Text, bundle.Text, state)
+			prompt = freshSessionRepairPrompt(prompt, p.developer().Persona.Text, p.suiteRuns().forDeveloper()+bundle.Text, state)
 		}
 		// A session that is not resumed was never told about the project's
 		// install steps, so it is told now.
@@ -11254,6 +11254,9 @@ func (a *activeRun) reviewRequest(ctx context.Context, changes gitworktree.Chang
 		// The reports standing in the project, for the reviewer's own reports to
 		// name the one they repeat.
 		StandingReports: a.standingReportsSection(domain.RoleReviewer),
+		// How a condition asking for a whole suite to pass is read, which the
+		// developer was given beside the item too (wholesuites.go).
+		WholeSuites: p.wholeSuitesForReview(a.state),
 		// A run publishing the architect's own invariant says so from its own
 		// record, outside the evidence, so the reviewer does not refuse the
 		// change to an invariant that is the whole of the run.

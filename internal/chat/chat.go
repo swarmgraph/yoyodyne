@@ -6990,6 +6990,8 @@ A correction for a broken standing goal is a creation that names, in "corrects",
 
 ` + documentConditionClause + `
 
+` + suiteConditionClause + `
+
 The state you were given lists items by title only. When a title is not enough to judge whether proposed work belongs inside an existing item or beside it, read the item instead of guessing or asking the operator to paste it: "read" returns a bounded part of one, and its results come back to you before you finish answering.
 
 That state is also a snapshot. It was gathered when this conversation opened and it does not move: items you were shown as open have been closed since, by runs and by people, and nothing in the listing you hold says so. "survey" is the live answer — the open items as the tracker holds them right now, in the same order and the same shape as the listing you were given. Take one before you decide what comes before what, and order from it rather than from the listing you were handed, because an ordering decided from a stale queue is a decision about work that may already be done.

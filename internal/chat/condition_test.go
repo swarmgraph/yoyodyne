@@ -249,6 +249,28 @@ func TestTheContractsStateTheDoneConditionRule(t *testing.T) {
 	}
 }
 
+// Every role that writes item text is told what a done-condition names, and that
+// it does not ask for a whole test suite to pass.
+func TestTheContractsSayAConditionDoesNotAskForAWholeSuite(t *testing.T) {
+	t.Parallel()
+
+	for who, contract := range map[string]string{
+		"product manager":     productManagerContract,
+		"development manager": developmentManagerContract,
+		"program manager":     programManagerContract,
+	} {
+		for _, want := range []string{
+			"names the behaviour the work is for and the tests that show it",
+			"It does not ask for a whole test suite, or a whole check, to pass",
+			"Where the work itself needs a whole suite run for a measurement",
+		} {
+			if !strings.Contains(contract, want) {
+				t.Errorf("the %s contract never says %q", who, want)
+			}
+		}
+	}
+}
+
 // yoyodyne-ifd.330's admission replayed as the product manager made it at turn
 // 468: the architect's design work by its title and its done-means, and no
 // executor. It went into the queue as a developer run and was handed to one. Now
