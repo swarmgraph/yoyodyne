@@ -4,7 +4,7 @@ kind: design
 title: 'Delivery made real: links between an agreed passage and the work carrying it out, in both directions, and the delivery panel on real records'
 supports:
     - v1-goals
-built: partly built
+built: built
 parent: document-tree-as-the-specification
 passages:
     - id: p1.1
@@ -81,79 +81,39 @@ settled:
       outcome: new-work
       names: yoyodyne-p47q7
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
-    at: 2026-12-29T06:13:02.941929Z
-    reason: A report from the build of the delivery panel (yoyodyne-9am1y) found that a flag for work serving a removed passage could end only when the work closed. That was not intended. The role that admitted the work can now record that it no longer serves a passage, which ends the flag while the work goes on. Adds build piece 8c for it, and changes nothing in piece 8b. Also corrects the ruling on naming a passage, which pointed at the wrong section for the flag it clears.
-    outcomes:
-        - passage: p1.3
-          outcome: open
-          names: product-manager
-        - passage: p1.9
-          outcome: open
-          names: product-manager
-        - passage: p1.10
-          outcome: open
-          names: product-manager
-        - passage: p1.12
-          outcome: open
-          names: product-manager
-        - passage: p1.13
-          outcome: open
-          names: product-manager
-    impact:
-        passages:
-            - passage: p1.3
-              answers:
-                - item: yoyodyne-k6p43
-                  why: None applies. The epic asks that an owner can follow a changed passage to its work and back, and that still holds; a link that is no longer true can now be ended.
-                - item: yoyodyne-5hiji
-                  why: None applies. It holds the build pieces, and gains one small piece after the delivery panel.
-                - item: yoyodyne-0w6b5
-                  why: None applies. The links it built are written and read as before; ending one is added beside them.
-            - passage: p1.9
-              answers:
-                - item: yoyodyne-9am1y
-                  why: None applies. The delivery panel being built keeps its scope and its flags; a later piece adds the way to end one.
-            - passage: p1.10
-              answers:
-                - item: yoyodyne-4pjvh
-                  why: None applies. The verification panel reads checks, not the links work records, so nothing it does changes.
-            - passage: p1.12
-              answers:
-                - item: yoyodyne-7ij4v
-                  why: None applies. The style document's list of page files does not depend on how a link ends.
-            - passage: p1.13
-        follows:
-            - Once piece 8c is built, a flag on work that serves a removed or reworded passage ends as soon as the role that admitted the work records that it no longer serves it, and the work carries on.
+    at: 2026-12-29T16:43:07.840103Z
+    reason: 'Carries the approved change from the build of ending a link (yoyodyne-p47q7): all three pieces of this design are on main, so it no longer says that ending a link and the passage''s state in the delivery panel are still to be built. What exists today, how the page reads it and the build pieces now match main at 745ca96b2. It also says when a goal gets its identity in the words of the passage identity design, which it disagreed with. No ruling changes.'
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 3
     by: harness
-    at: 2026-12-29T06:13:02.941929Z
-    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 27, for document-27.1 under the automatic approval policy
+    at: 2026-12-29T16:43:07.840103Z
+    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 109, for document-109.1 under the automatic approval policy
 ---
 Part of: overview > dashboard > document-tree-as-the-specification
 
 ## What this is for
 
-This is the child design for piece 8 of [the owner document page design](document-tree-as-the-specification.md), delivery made real in both directions. Section 7 of that design asks that an owner can follow a changed passage to its epics, open work, landed changes and checks, and follow an epic back to the passage and revision that justified it. Section 9 asks for work based on an older revision to be flagged, and for the delivery panel to show real records. This design says where each link is kept, who writes it, what the harness checks, and how the page reads it. It is part of the epic Owners work from the document tree as the product specification (yoyodyne-k6p43), and is the design the owner page child designs item (yoyodyne-fx0ry) owes for piece 8.
+This is the child design for piece 8 of [the owner document page design](document-tree-as-the-specification.md), delivery made real in both directions. Section 7 of that design asks that an owner can follow a changed passage to its epics, open work, landed changes and checks, and follow an epic back to the passage and revision that justified it. Section 9 asks for work based on an older revision to be flagged, and for the delivery panel to show real records. This design says where each link is kept, who writes it, what the harness checks, and how the page reads it. It is part of the epic Owners work from the document tree as the product specification (yoyodyne-k6p43), and is the design the owner page child designs item (yoyodyne-fx0ry) owed for piece 8.
 
 It serves the v1 goal that the approved document tree is the product's specification, in the words "see each passage's dependencies, and the epics and work implementing a change to it, and follow them back", and the goal of a traceable chain from the brief through goals, designs, work, code changes and verification. It is held to the standing goals of plain language and near autonomy: no link is asked of the owner, and every link is named in words.
 
-It was written against main at a818e486, read on December 27, 2026. The designs for piece 6, what became of each edit (`docs/designs/edit-outcomes.md`), and piece 7, impact before work (`docs/designs/impact-before-work.md`), were read from their pull requests, #6155 and #6157, which had not landed. How a link ends was added on December 28, 2026, read against main at 7c462a125, where the links themselves were already written and checked (piece 8a, yoyodyne-0w6b5).
+It was written on December 27, 2026, and how a link ends was added on December 28, 2026. All three of its build pieces are on main. What exists today, how the page reads it, and the build pieces were last revised on December 29, 2026, read against main at 745ca96b2.
 
 ## What exists today
 
 - A work item records the goal it serves as one line in its notes, added and never rewritten, read back with the newest line winning (`Note`, `NoteFor` and `NamedIn` in `internal/goal/goal.go`). A goal that carries an identifier is recorded by it.
-- A goal is an agreed passage: it sits under a goals document's `Goals` heading, which [passage identity](passage-identity.md) counts as agreed, and from piece 5b it carries a passage identity in the document's header.
-- The piece 6 design records each changed agreed passage's outcome in the revision's entry in the header. The words `existing-work` and `new-work` name a work item, and `new-work` must name one created after the edit.
-- The piece 7 design puts a revision whose impact account carries a question to the owner on his approval, and asks this design to refuse admitting work linked to a passage while such a question waits.
+- A work item records each agreed passage it serves, and each it no longer serves, as a line in its notes (`internal/goal/passages.go`). Only the harness writes these lines, for the `passages` field on a creation and for the `serves` action, once it has checked them (`internal/chat/passageserving.go`).
+- A goal is an agreed passage: it sits under a goals document's `Goals` heading, which [passage identity](passage-identity.md) counts as agreed. Like any agreed passage, it gets an identity the first time its document is revised after identities began to be written, and is known by its address until then.
+- [What became of each edit](edit-outcomes.md) records each changed agreed passage's outcome in the revision's entry in the header. The words `existing-work` and `new-work` name a work item, and `new-work` must name one created after the edit.
+- [Impact before work](impact-before-work.md) puts a revision whose impact account carries a question to the owner on his approval. Naming a passage on work is refused while such a question waits, as section 7 below says.
 - An epic is a tracker item whose members are its children, and its membership changes only by the operator's `yoyo epic add` and `yoyo epic remove`.
 - The merge queue keeps a record of each landing, naming the work item and the merge commit, and the merge commit's first line names the item.
-- The delivery panel is drawn from invented example data under `delivery` in `internal/dashboard/assets/document-examples.js`.
+- The delivery panel, and the list in Conflicts of work based on an older revision or naming a removed passage, are drawn from these records each time they are opened (`internal/readmodel/passagedelivery.go`). Neither has example data.
 
 ## The ruling
 
@@ -173,33 +133,32 @@ It was written against main at a818e486, read on December 27, 2026. The designs 
 
 ## Ending a link
 
-Until piece 8c is built, a flag for a removed passage ends only when the item closes, because `serves` names only a passage the document still has.
+The role that admitted an item can record that it no longer serves a passage, so a flag for a removed or reworded passage can end while the work goes on.
 
-- **The field.** `serves` takes a second optional list, `ended`, in the same shape as `passages` and with the same limit of 10 entries. An action gives one list or both, and never the same passage in both. Its reason is required, as it is today, and is kept in the item's notes.
+- **The field.** `serves` takes a second optional list, `ended`, in the same shape as `passages` and with the same limit of 10 entries. An action gives one list or both, and never the same passage in both. Its reason is required, and is kept in the item's notes.
 - **The line.** Each entry adds one line, `No longer serves passage: <document> <identity>`. For each passage the newest line of either kind decides, so a passage ended by mistake is named again with `passages`. Nothing earlier in the notes is changed.
 - **What is checked.** An entry is checked against the item's own lines and not against the document, because the document may no longer have the passage. One the item does not serve now is refused, naming the item and the passage. Section 7 does not refuse an ending: a question waiting on the owner holds back new links, not the removal of an old one.
-- **Only the harness writes the line.** Text a role supplies that holds a line in this form is refused, as text holding a `Serves passage:` line is today.
+- **Only the harness writes the line.** Text a role supplies that holds a line in this form is refused, as text holding a `Serves passage:` line is.
 - **What the panel shows afterwards.** The item leaves the passage's work, and its flag ends. Where the document's own outcome entry still names the item, the panel keeps that link as recorded by the document, and says that the work item has since recorded that it no longer serves the passage. For the check of section 8, an ended passage is one the item does not name.
 
 ## How the page reads it
 
-- **The delivery panel on real records.** For the selected passage, served at `/api/documents/<id>/delivery`, to the token alone, as the document's text is served: its epics, each with the revision that justified it; its open work, each item named by its title and then its identifier, with its state, and with the flag of section 9 where it applies; what landed, with the date in local time and the zone named; and, until piece 9 records checks against passages, one line saying that no check is yet recorded against this passage.
+- **The delivery panel.** For the selected passage, served at `/api/documents/<id>/delivery`, to the token alone, as the document's text is served: its epics, each with the revision that justified it; its open work, each item named by its title and then its identifier, with its state, and with the flag of section 9 where it applies; what landed, with the date in local time and the zone named; and work that closed with no landed change found.
+- **Whether the passage has been checked.** One line above those lists gives the passage's state in words, with a button that opens the verification panel, which says why. The state is worked out as [verification made real](verification-made-real.md) says, and this panel keeps no account of its own.
 - **From an epic back.** The epic's entry leads to each passage it serves, opened at the revision named, using the history read the outcome panel uses.
-- **Conflicts.** The section of work based on an older revision lists every flag of sections 9 and 10, each opening its passage in place.
-- **The list of what waits on the owner.** An entry whose work item names a passage now links to that passage, replacing the link to the work item that section 7 of the parent design allowed until this piece.
-- **The example data goes.** In the same change, `delivery` leaves the example file and the panel loses its Example heading, and the tests of section 8 of the parent design keep passing.
+- **Conflicts.** The section of work based on an older revision lists every flag of sections 9 and 10. Each opens its passage in place, except a removed passage, which is named in words because there is nothing left to open.
+- **The list of what waits on the owner.** An entry whose work item names a passage links to that passage.
+- **No example data.** The panel has no Example heading, and the tests of section 8 of the parent design keep passing.
 
-## Build pieces, and the order they ship in
+## Build pieces, and the order they shipped in
 
-Nothing here adds a field to a header, a waiting write or a proposal, so no older running build meets a field it refuses: the new lines are in notes, which every build reads as text, and the new action and fields are parsed only by the build that offers them to roles. A build without piece 8c passes over a line that ends a link, and shows the link and its flag as before.
+Nothing here added a field to a header, a waiting write or a proposal, so no older running build could meet a field it refuses: the lines are in notes, which every build reads as text, and the action and its fields are parsed only by the build that offers them to roles.
 
-- **8a. Links written and checked.** The `passages` field on create and the `serves` action, their description in the write instructions given to the roles that admit work, the note line, the refusal of section 7, the agreement check of section 8, and the bound of section 12, each with a test that the action or write is refused back naming the problem. Follows piece 5b, piece 6a and piece 7b. About 450 changed lines. Built (yoyodyne-0w6b5).
-- **8b. The delivery panel on real records.** The delivery address; goal and epic links worked out as sections 4 and 5 say; landed changes; the flags of sections 9 and 10 in the panel and in Conflicts; the link from the list of what waits on the owner; removing the example delivery data and its heading. Browser tests at both screen sizes: every item is named by its title before its identifier; every date is local with the zone named; a flag says both revisions and who moves it next; the panel carries no Example heading. Follows 8a and piece 6b. About 450 changed lines. Being built (yoyodyne-9am1y); ending a link is not part of it.
-- **8c. Ending a link.** Everything under [Ending a link](#ending-a-link): the `ended` list and its description in the write instructions, the line and its reading in `internal/goal/passages.go`, the refusals, and the panel's words where only the document still names the item. Tests: an ended link ends the flag of section 9 and of section 10 while the item stays open; a passage named again after an ending counts again; an ending is accepted for a passage the document no longer has; an entry the item does not serve is refused, naming it; an ended passage takes none of the 10 places. Follows 8b. About 300 changed lines.
+- **8a. Links written and checked. Built** (yoyodyne-0w6b5). The `passages` field on create and the `serves` action, their description in the write instructions given to the roles that admit work, the note line, the refusal of section 7, the agreement check of section 8, and the bound of section 12, each with a test that the action or write is refused back naming the problem.
+- **8b. The delivery panel on real records. Built** (yoyodyne-9am1y). The delivery address; goal and epic links worked out as sections 4 and 5 say; landed changes; the flags of sections 9 and 10 in the panel and in Conflicts; the link from the list of what waits on the owner; removing the example delivery data and its heading. Browser tests at both screen sizes: every item is named by its title before its identifier; every date is local with the zone named; a flag says both revisions and who moves it next; the panel carries no Example heading.
+- **8c. Ending a link. Built** (yoyodyne-p47q7). Everything under [Ending a link](#ending-a-link): the `ended` list and its description in the write instructions, the line and its reading in `internal/goal/passages.go`, the refusals, and the panel's words where only the document still names the item. Tests: an ended link ends the flag of section 9 and of section 10 while the item stays open; a passage named again after an ending counts again; an ending is accepted for a passage the document no longer has; an entry the item does not serve is refused, naming it; an ended passage takes none of the 10 places.
 
-Each is inside the project's range and is checked by its own tests.
-
-## What must be true when it is done
+## What must be true
 
 - From any agreed passage, the owner can see the epics, open work and landed changes carrying it out, and from an epic get back to the passage and revision that justified it.
 - Work for a change the owner must answer cannot be linked to its passage before he answers.
@@ -209,7 +168,7 @@ Each is inside the project's range and is checked by its own tests.
 
 ## Restarts and ownership
 
-The work's side is in the tracker's notes, written once at admission or by `serves`. The document's side is in the document's header in Git. The epic links, landed changes and flags are worked out on each read and kept nowhere. A restart onto a new build loses none of them, and repeating a `serves` for the same passage at the same revision adds no new link.
+The work's side is in the tracker's notes, written at admission or by `serves`. The document's side is in the document's header in Git. The epic links, landed changes and flags are worked out on each read and kept nowhere. A restart onto a new build loses none of them, and repeating a `serves` for the same passage at the same revision adds no new link.
 
 ## What was considered and not chosen
 
