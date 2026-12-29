@@ -54,7 +54,8 @@
 // what the page opens a card from, and one program manager instance's lane
 // report at a time at /api/program-managers/<agent>, and every work item the
 // tracker holds, open and closed, at /api/backlog, which is what the backlog
-// page charts, and every document that covers code and where it stands
+// page charts, and every work item with the one state it is in at
+// /api/work-items, which is what the work items page lists, and every document that covers code and where it stands
 // against the target branch at /api/documents, which is what the Design
 // Documents page lists, and one document's text at /api/documents/<id>, which
 // is what the page for one document shows, and a search of every document's
@@ -132,6 +133,9 @@ var documentsShell = template.Must(template.ParseFS(assets, "assets/documents.ht
 // documentShell is the page for one document, parsed once and escaped the
 // same way.
 var documentShell = template.Must(template.ParseFS(assets, "assets/document.html"))
+
+// workItemsShell is the work items page, parsed once and escaped the same way.
+var workItemsShell = template.Must(template.ParseFS(assets, "assets/work-items.html"))
 
 // tokenBytes is the entropy behind one token. Thirty-two bytes is more than any
 // guess on a loopback port could ever cover, and it renders as sixty-four hex
@@ -258,6 +262,9 @@ type Server struct {
 	accomplishment *snapshot
 	// documents is the Design Documents page's reading, every minute.
 	documents *snapshot
+	// placed is the last list of work items a standing could work out
+	// (workitems.go).
+	placed placedWorkItems
 	// hosts is every Host header that names the bound address or an allowed
 	// host, and origins every Origin header that does, lower-cased. The bound
 	// address is fixed at Listen; the allowed hosts (allowed) are replaced by
@@ -348,7 +355,14 @@ func NewWithToken(product string, reader Reader, token string) (*Server, error) 
 // fifteen minutes.
 func withSnapshots(s *Server) *Server {
 	s.ready.Store(true)
-	s.standing = newSnapshot(standingInterval, readmodel.StandingDeadline, func(ctx context.Context) (any, error) { return s.reader.Standing(ctx) })
+	s.standing = newSnapshot(standingInterval, readmodel.StandingDeadline, func(ctx context.Context) (any, error) {
+		standing, err := s.reader.Standing(ctx)
+		// A build told to stop is not a whole reading, so its list is not kept.
+		if err == nil && ctx.Err() == nil {
+			s.placed.keep(standing)
+		}
+		return standing, err
+	})
 	s.throughput = newSnapshot(minuteInterval, readingDeadline, func(ctx context.Context) (any, error) { return s.reader.Throughput(ctx) })
 	s.spend = newSnapshot(minuteInterval, readingDeadline, func(ctx context.Context) (any, error) { return s.reader.Spend(ctx) })
 	s.delivery = newSnapshot(minuteInterval, readingDeadline, func(ctx context.Context) (any, error) { return s.reader.Delivery(ctx) })
@@ -715,11 +729,13 @@ func (s *Server) route(writer http.ResponseWriter, request *http.Request, presen
 		s.serveDeliveryPage(writer)
 	case request.URL.Path == "/documents":
 		s.serveDocumentsPage(writer)
+	case request.URL.Path == "/work-items":
+		s.serveWorkItemsPage(writer)
 	case strings.HasPrefix(request.URL.Path, "/documents/"):
 		s.serveDocumentPage(writer, request)
 	case strings.HasPrefix(request.URL.Path, "/assets/"):
 		s.serveAsset(writer, request)
-	case request.URL.Path == "/api/standing", request.URL.Path == summaryPath, request.URL.Path == "/api/throughput", request.URL.Path == "/api/spend", request.URL.Path == "/api/backlog", request.URL.Path == "/api/delivery", request.URL.Path == "/api/accomplishment", request.URL.Path == "/api/documents", strings.HasPrefix(request.URL.Path, "/api/documents/"), request.URL.Path == documentSearchPath, request.URL.Path == passageThreadPath, request.URL.Path == passageLinksPath, request.URL.Path == documentChangesPath, request.URL.Path == sessionPath, strings.HasPrefix(request.URL.Path, "/api/items/"), strings.HasPrefix(request.URL.Path, "/api/program-managers/"):
+	case request.URL.Path == "/api/standing", request.URL.Path == summaryPath, request.URL.Path == "/api/throughput", request.URL.Path == "/api/spend", request.URL.Path == "/api/backlog", request.URL.Path == workItemsPath, request.URL.Path == "/api/delivery", request.URL.Path == "/api/accomplishment", request.URL.Path == "/api/documents", strings.HasPrefix(request.URL.Path, "/api/documents/"), request.URL.Path == documentSearchPath, request.URL.Path == passageThreadPath, request.URL.Path == passageLinksPath, request.URL.Path == documentChangesPath, request.URL.Path == sessionPath, strings.HasPrefix(request.URL.Path, "/api/items/"), strings.HasPrefix(request.URL.Path, "/api/program-managers/"):
 		// The routes that read state, and so the ones the token guards. A
 		// person's own token reads everything the shared one does.
 		person, accepted := presenter(request)
@@ -758,6 +774,8 @@ func (s *Server) route(writer http.ResponseWriter, request *http.Request, presen
 			s.serveSummary(writer, request)
 		case request.URL.Path == "/api/backlog":
 			s.serveReading(writer, request, func(ctx context.Context) (any, error) { return s.reader.Backlog(ctx) })
+		case request.URL.Path == workItemsPath:
+			s.serveWorkItems(writer, request)
 		case strings.HasPrefix(request.URL.Path, "/api/program-managers/"):
 			s.serveProgramManager(writer, request)
 		default:

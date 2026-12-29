@@ -79,8 +79,10 @@ const (
 	// Format 17 narrowed ListedStops to the runs keeping a marked stop that is
 	// not settled for good (State.keepsUnsettledListedStop): an older index names
 	// every run that ever kept a marked stop, so the development manager's list
-	// went on reading runs nothing is left to do about.
-	runIndexVersion = 17
+	// went on reading runs nothing is left to do about. Format 18 added whether
+	// and when each run's change landed (Landed): an older index says of no run
+	// that it landed.
+	runIndexVersion = 18
 	runIndexName    = ".run-index.json"
 	runIndexLock    = ".run-index.lock"
 	// maxEncodedRunIndexBytes bounds what reading the index will take in. An
@@ -179,6 +181,12 @@ type runIndexEntry struct {
 	// conversation's latest word on the document and whether a later run has
 	// landed it (documentListable). Format 15 did not hold it.
 	DocumentWrite *indexedDocumentWrite `json:"document_write,omitempty"`
+	// Landed is a run whose record says its change landed, and LandedAt when,
+	// zero where the record does not say (State.RecordedLanding). The list of
+	// every work item reads them from here (Store.RunOutlines), since asking the
+	// records would read every one. Format 17 did not hold them.
+	Landed   bool      `json:"landed,omitempty"`
+	LandedAt time.Time `json:"landed_at,omitzero"`
 }
 
 // indexedDocumentWrite is a document run's write as the index holds it.
@@ -215,6 +223,7 @@ func (w *indexedDocumentWrite) sameWrite(other *indexedDocumentWrite) bool {
 }
 
 func runIndexEntryOf(state State) runIndexEntry {
+	landedAt, landed := state.RecordedLanding()
 	return runIndexEntry{
 		WorkItemID:    state.WorkItemID,
 		Status:        state.Status,
@@ -239,6 +248,8 @@ func runIndexEntryOf(state State) runIndexEntry {
 		// The one rule for both is DocumentMayBeListed.
 		DocumentListed: DocumentMayBeListed(state),
 		DocumentWrite:  documentWriteOf(state),
+		Landed:         landed,
+		LandedAt:       landedAt,
 	}
 }
 
@@ -292,6 +303,7 @@ func (e runIndexEntry) covers(next runIndexEntry) bool {
 		(e.ListedStops || !next.ListedStops) &&
 		(e.Publication || !next.Publication) &&
 		(e.DocumentListed || !next.DocumentListed) &&
+		(e.Landed || !next.Landed) &&
 		e.DocumentWrite.sameWrite(next.DocumentWrite) &&
 		(next.DocumentWrite == nil || e.DocumentWrite.Landed || !next.DocumentWrite.Landed) &&
 		!slices.ContainsFunc(next.Answers, func(id string) bool { return !slices.Contains(e.Answers, id) }) &&
@@ -313,6 +325,9 @@ func (e runIndexEntry) widened(next runIndexEntry) runIndexEntry {
 	next.ListedStops = next.ListedStops || e.ListedStops
 	next.Publication = next.Publication || e.Publication
 	next.DocumentListed = next.DocumentListed || e.DocumentListed
+	if e.Landed && !next.Landed {
+		next.Landed, next.LandedAt = true, e.LandedAt
+	}
 	if e.DocumentWrite != nil && next.DocumentWrite.sameWrite(e.DocumentWrite) && e.DocumentWrite.Landed && !next.DocumentWrite.Landed {
 		landed := *next.DocumentWrite
 		landed.Landed = true

@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Work items, a prototype on example data</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;
+--ink:light-dark(#1b1f24,#e8eaed);--soft:light-dark(#3d444d,#c5cad1);--muted:light-dark(#5c6470,#9aa3ad);
+--paper:light-dark(#f6f6f3,#131619);--panel:light-dark(#fff,#1b1f24);--inset:light-dark(#f1f2ee,#22272d);
+--rule:light-dark(#d9dde3,#2f353d);--strong:light-dark(#aab1ba,#4a525c);
+--accent:light-dark(#1f5f8b,#7db6e0);--accent-paper:light-dark(#e6f0f7,#1c2a36);
+--f-held:var(--inset);--s-held:light-dark(#8b939d,#77808b);
+--f-ready:light-dark(#eef5fa,#18222b);--s-ready:light-dark(#6b9fc4,#5b8fb5);
+--f-work:var(--accent-paper);--s-work:var(--accent);
+--f-stop:light-dark(#fbf3dc,#2f2915);--s-stop:light-dark(#9a7100,#e6c46a);
+--f-appr:light-dark(#e7f4ec,#1a2d22);--s-appr:light-dark(#3f9566,#5fae7c);
+--f-done:light-dark(#d5ebdd,#1d3a29);--s-done:light-dark(#1f6f43,#7dcf9a);
+--f-closed:var(--panel);--s-closed:var(--strong)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+.wrap{max-width:76rem;margin:0 auto;padding:1.25rem max(4vw,16px) 4rem}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:.25rem 1.5rem;margin-bottom:1rem}
+h1{font-size:1.6rem;line-height:1.15;margin:0;margin-inline-end:auto}
+header p{flex-basis:100%;margin:0;color:var(--muted);font-size:.9rem}
+a,.link{color:var(--accent)}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+.link{border:0;background:none;padding:.5rem 0;text-decoration:underline;text-underline-offset:3px}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.bar{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;position:relative}
+.bar input[type=search]{flex:1 1 16rem}
+.bar input[type=search],.bar select,.btn{min-height:44px;border:1px solid var(--strong);border-radius:8px;background:var(--panel);padding:0 .8rem}
+.btn[aria-expanded=true]{border-color:var(--accent);background:var(--accent-paper)}
+.sort{display:flex;align-items:center;gap:.5rem;color:var(--muted);font-size:.9rem}
+.sort select{color:var(--ink);font-size:1rem}
+#menu{position:absolute;z-index:5;top:calc(100% + 6px);inset-inline-end:0;width:min(25rem,100%);max-height:min(36rem,72vh);overflow:auto;background:var(--panel);border:1px solid var(--strong);border-radius:10px;box-shadow:0 18px 40px -16px rgb(0 0 0/.45);padding:.4rem 0 0}
+#menu[hidden]{display:none}
+#menu h2{font-size:.9rem;font-weight:600;color:var(--muted);margin:.5rem 1rem .2rem}
+.row{display:flex;align-items:center;padding-inline:1rem .5rem}
+.row label,.sub label,.pris label{display:flex;align-items:center;gap:.6rem;min-height:44px;flex:1;cursor:pointer}
+.sub label{min-height:36px;font-size:.94rem;padding-inline:2.9rem 1rem}
+.n{margin-inline-start:auto;color:var(--muted);font-variant-numeric:tabular-nums}
+.none{color:var(--muted)}
+input[type=checkbox]{width:18px;height:18px;flex:none;accent-color:var(--accent);margin:0}
+.more{border:0;background:none;width:44px;height:44px;color:var(--muted);font-size:1rem;border-radius:8px}
+.more:hover,.row label:hover,.sub label:hover{background:var(--inset)}
+.pris{display:flex;flex-wrap:wrap;gap:0 1.2rem;padding:0 1rem .4rem}.pris label{flex:none}
+.foot{position:sticky;bottom:0;display:flex;gap:.6rem;background:var(--panel);border-top:1px solid var(--rule);padding:.6rem 1rem}
+.foot .btn{flex:1}
+#says{margin:.9rem 0 .6rem;color:var(--soft)}
+#says .link{padding:.2rem 0}
+table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--rule);border-radius:10px;border-spacing:0}
+th{font-size:.85rem;font-weight:600;color:var(--muted);text-align:start;padding:.6rem .8rem;border-bottom:1px solid var(--rule)}
+td{padding:.75rem .8rem;border-bottom:1px solid var(--rule);vertical-align:top}
+tr:last-child td{border-bottom:0}
+.c1{width:46%}.c2{width:23%}.c3{width:11%}
+.t{font-weight:500;overflow-wrap:anywhere}.id{color:var(--muted);font-size:.86rem;white-space:nowrap}
+.st{display:inline-block;border:1px solid var(--s);background:var(--f);border-radius:6px;padding:.05rem .5rem;font-weight:600;font-size:.92rem}
+.ss{display:block;margin-top:.25rem;color:var(--soft);font-size:.94rem}
+.tr{display:flex;gap:3px;margin-top:.45rem;max-width:11rem}.tr i{flex:1;height:5px;border-radius:3px;background:var(--rule)}.tr i.on{background:var(--s)}.sp{display:block;margin-top:.2rem;color:var(--muted);font-size:.86rem}.steps{margin:0;padding:.9rem 1rem 0;color:var(--soft)}
+.ago{font-variant-numeric:tabular-nums;color:var(--soft)}.who{color:var(--soft);font-size:.94rem;overflow-wrap:anywhere}
+.k-1{--f:var(--f-held);--s:var(--s-held)}.k-2{--f:var(--f-ready);--s:var(--s-ready)}.k-3{--f:var(--f-work);--s:var(--s-work)}.k-4{--f:var(--f-stop);--s:var(--s-stop)}.k-5{--f:var(--f-appr);--s:var(--s-appr)}.k-6{--f:var(--f-done);--s:var(--s-done)}.k-x{--f:var(--f-closed);--s:var(--s-closed)}
+#empty{padding:2.5rem 1rem;text-align:center;background:var(--panel);border:1px solid var(--rule);border-radius:10px}
+#next{display:block;margin:1rem auto 0}
+[hidden]{display:none!important}
+dialog{width:min(66rem,calc(100vw - 24px));max-height:calc(100dvh - 24px);border:1px solid var(--strong);border-radius:12px;padding:0;background:var(--panel);color:var(--ink)}
+dialog::backdrop{background:rgb(0 0 0/.5)}
+.dh{position:sticky;top:0;z-index:1;inset-inline:0;display:flex;align-items:center;gap:1rem;background:var(--panel);border-bottom:1px solid var(--rule);padding:.5rem 1rem}
+.dh h2{font-size:1.15rem;margin:0;margin-inline-end:auto}
+.scroll{overflow-x:auto;padding:1rem}
+#diagram{display:block;width:100%;min-width:760px;max-width:1000px;height:auto;margin:0 auto}
+#diagram text{fill:var(--ink)}.gh{font-size:17px;font-weight:700}.gm{font-size:14px;font-weight:700}.gb{font-size:14.5px;text-anchor:middle}#diagram .gl{font-size:13px;fill:var(--soft)}#diagram .gp{font-size:15px;font-weight:600;text-anchor:middle;fill:var(--panel)}.ga{fill:none;stroke:var(--muted);stroke-width:1.7;marker-end:url(#m)}
+@media(max-width:700px){
+.bar input[type=search]{flex:1 1 100%}.sort{flex:1;white-space:nowrap}.sort select{flex:1}
+.c1,.c2,.c3{width:auto}
+table,tbody,tr,td{display:block;width:auto}thead{display:none}
+tr{padding:.8rem .9rem;border-bottom:1px solid var(--rule)}tr:last-child{border:0}
+td{border:0;padding:0}td+td{margin-top:.5rem}
+.c3,.c4{display:inline}.c3::after{content:" in this state"}.c3.un::after{content:""}.c4:not(:empty)::before{content:"Next: ";color:var(--muted)}.c4{display:block}
+}
+</style></head><body>
+<div class="wrap">
+<header>
+<h1>Work items</h1>
+<a href="#states" id="explain">What the states mean</a>
+<p>Prototype, on EXAMPLE DATA: every work item here is invented. It does not update.</p>
+</header>
+<div class="bar">
+<input type="search" id="q" placeholder="Search titles and ids" aria-label="Search titles and ids" autocomplete="off">
+<label class="sort">Sort by <select id="sort"><option value="p">Priority</option><option value="s">State</option><option value="r">Newest in its state</option><option value="o">Longest in its state</option></select></label>
+<button type="button" class="btn" id="filter" aria-expanded="false" aria-controls="menu">Filter</button>
+<div id="menu" hidden role="group" aria-label="Which work items to show"></div>
+</div>
+<p id="says" aria-live="polite">Loading the work items…</p>
+<div id="list"><table id="table" hidden><thead><tr><th class="c1">Work item</th><th class="c2">State</th><th class="c3">For</th><th>Who or what moves it next</th></tr></thead><tbody id="rows"></tbody></table></div>
+<div id="empty" hidden></div>
+<button type="button" class="btn" id="next" hidden></button>
+</div>
+<dialog id="states" aria-labelledby="dt"><div class="dh"><h2 id="dt">What the states mean</h2><button type="button" class="btn" id="shut">Close</button></div><p class="steps">The five bars on each item show how far it has got: held back, ready, being worked on, approved, merged. A stopped item keeps the step it had reached. An item whose step isn't recorded has no bars and says so.</p><div class="scroll" tabindex="0" aria-label="State diagram"><svg id="diagram" viewBox="0 0 1000 1425" role="img" aria-label="The states and details of a work item, and every way it moves between them"><defs><marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--muted)"/></marker></defs><rect x="455" y="14" width="200" height="34" rx="17" fill="var(--ink)"/><text x="555" y="36" class="gp">Created in Beads</text><path d="M500 48 L500 66 L300 66 L300 90" class="ga"/><path d="M610 48 L610 66 L780 66 L780 90" class="ga"/><rect x="30" y="90" width="480" height="335" rx="12" fill="var(--f-held)" stroke="var(--s-held)" stroke-width="2"/><text x="44" y="116" class="gh">1. Not started, held back</text><rect x="42" y="130" width="222" height="48" rx="7" fill="var(--panel)" stroke="var(--s-held)" stroke-width="1.3"/><text x="153.0" y="150.5" class="gb">Parked by the Lead</text><text x="153.0" y="167.5" class="gb">Product Manager</text><rect x="274" y="130" width="222" height="48" rx="7" fill="var(--panel)" stroke="var(--s-held)" stroke-width="1.3"/><text x="385.0" y="159.0" class="gb">Needs a design</text><rect x="42" y="187" width="222" height="48" rx="7" fill="var(--panel)" stroke="var(--s-held)" stroke-width="1.3"/><text x="153.0" y="207.5" class="gb">Comes after</text><text x="153.0" y="224.5" class="gb">another item</text><rect x="274" y="187" width="222" height="48" rx="7" fill="var(--panel)" stroke="var(--s-held)" stroke-width="1.3"/><text x="385.0" y="207.5" class="gb">Covered by its own</text><text x="385.0" y="224.5" class="gb">smaller pieces</text><rect x="42" y="244" width="222" height="48" rx="7" fill="var(--panel)" stroke="var(--s-held)" stroke-width="1.3"/><text x="153.0" y="264.5" class="gb">Done in a role&#x27;s</text><text x="153.0" y="281.5" class="gb">conversation</text><rect x="274" y="244" width="222" height="48" rx="7" fill="var(--panel)" stroke="var(--s-held)" stroke-width="1.3"/><text x="385.0" y="264.5" class="gb">Needs a step only</text><text x="385.0" y="281.5" class="gb">you can take</text><rect x="42" y="301" width="222" height="48" rx="7" fill="var(--panel)" stroke="var(--s-held)" stroke-width="1.3"/><text x="153.0" y="321.5" class="gb">Paused by an</text><text x="153.0" y="338.5" class="gb">instruction</text><rect x="274" y="301" width="222" height="48" rx="7" fill="var(--panel)" stroke="var(--s-held)" stroke-width="1.3"/><text x="385.0" y="321.5" class="gb">Outside the open epics,</text><text x="385.0" y="338.5" class="gb">or epic budget spent</text><rect x="42" y="358" width="222" height="48" rx="7" fill="var(--panel)" stroke="var(--s-held)" stroke-width="1.3"/><text x="153.0" y="378.5" class="gb">Waits on another factory,</text><text x="153.0" y="395.5" class="gb">or on a missing part</text><rect x="274" y="358" width="222" height="48" rx="7" fill="var(--panel)" stroke="var(--s-held)" stroke-width="1.3"/><text x="385.0" y="378.5" class="gb">Can&#x27;t be read, with</text><text x="385.0" y="395.5" class="gb">the reason</text><rect x="610" y="90" width="360" height="335" rx="12" fill="var(--f-ready)" stroke="var(--s-ready)" stroke-width="2"/><text x="624" y="116" class="gh">2. Ready, not started</text><rect x="624" y="130" width="332" height="48" rx="7" fill="var(--panel)" stroke="var(--s-ready)" stroke-width="1.3"/><text x="790.0" y="159.0" class="gb">No free slot</text><rect x="624" y="187" width="332" height="48" rx="7" fill="var(--panel)" stroke="var(--s-ready)" stroke-width="1.3"/><text x="790.0" y="207.5" class="gb">Comes after work that</text><text x="790.0" y="224.5" class="gb">changes the same files</text><rect x="624" y="244" width="332" height="48" rx="7" fill="var(--panel)" stroke="var(--s-ready)" stroke-width="1.3"/><text x="790.0" y="264.5" class="gb">Left for another slot, or</text><text x="790.0" y="281.5" class="gb">waiting to be tried again</text><rect x="624" y="301" width="332" height="48" rx="7" fill="var(--panel)" stroke="var(--s-ready)" stroke-width="1.3"/><text x="790.0" y="321.5" class="gb">New work is stopped</text><text x="790.0" y="338.5" class="gb">for everything</text><rect x="624" y="358" width="332" height="48" rx="7" fill="var(--panel)" stroke="var(--s-ready)" stroke-width="1.3"/><text x="790.0" y="378.5" class="gb">Nothing is starting, and</text><text x="790.0" y="395.5" class="gb">no reason is recorded</text><path d="M510 200 L610 200" class="ga"/><text x="560" y="192" class="gl" text-anchor="middle">hold clears</text><path d="M610 300 L510 300" class="ga"/><text x="560" y="292" class="gl" text-anchor="middle">held again</text><rect x="30" y="520" width="270" height="330" rx="12" fill="var(--f-stop)" stroke="var(--s-stop)" stroke-width="2"/><text x="44" y="546" class="gh">4. Stopped</text><rect x="42" y="560" width="246" height="48" rx="7" fill="var(--panel)" stroke="var(--s-stop)" stroke-width="1.3"/><text x="165.0" y="589.0" class="gb">Needs a design first</text><rect x="42" y="616" width="246" height="48" rx="7" fill="var(--panel)" stroke="var(--s-stop)" stroke-width="1.3"/><text x="165.0" y="645.0" class="gb">Can&#x27;t be met as written</text><rect x="42" y="672" width="246" height="48" rx="7" fill="var(--panel)" stroke="var(--s-stop)" stroke-width="1.3"/><text x="165.0" y="692.5" class="gb">Needs a decision: failed,</text><text x="165.0" y="709.5" class="gb">timed out or cancelled</text><rect x="42" y="728" width="246" height="48" rx="7" fill="var(--panel)" stroke="var(--s-stop)" stroke-width="1.3"/><text x="165.0" y="748.5" class="gb">Waiting on other work,</text><text x="165.0" y="765.5" class="gb">by decision</text><rect x="42" y="784" width="246" height="48" rx="7" fill="var(--panel)" stroke="var(--s-stop)" stroke-width="1.3"/><text x="165.0" y="804.5" class="gb">Decided, waiting for the</text><text x="165.0" y="821.5" class="gb">harness to act</text><path d="M205 520 L205 425" class="ga"/><text x="212" y="468" class="gl" text-anchor="start">parked, or</text><text x="212" y="483" class="gl" text-anchor="start">split up</text><path d="M50 425 L50 520" class="ga"/><text x="57" y="455" class="gl" text-anchor="start">hold ends, but its</text><text x="57" y="470" class="gl" text-anchor="start">stop still needs</text><text x="57" y="485" class="gl" text-anchor="start">an answer</text><path d="M288 520 L288 450 L650 450 L650 425" class="ga"/><text x="530" y="444" class="gl" text-anchor="middle">its design lands, or its cause clears</text><path d="M410 425 L410 520" class="ga"/><text x="403" y="486" class="gl" text-anchor="end">a person starts</text><text x="403" y="501" class="gl" text-anchor="end">it by name</text><path d="M880 520 L880 425" class="ga"/><text x="887" y="468" class="gl" text-anchor="start">the start didn&#x27;t</text><text x="887" y="483" class="gl" text-anchor="start">take hold</text><rect x="370" y="520" width="600" height="330" rx="12" fill="var(--f-work)" stroke="var(--s-work)" stroke-width="2"/><text x="534" y="546" class="gh">3. Being worked on</text><path d="M720 425 L720 482 L431 482 L431 560" class="ga"/><text x="585" y="498" class="gl" text-anchor="middle">a free slot takes it</text><rect x="385" y="560" width="92" height="66" rx="7" fill="var(--panel)" stroke="var(--s-work)" stroke-width="1.3"/><text x="431.0" y="598.0" class="gb">Starting</text><rect x="499" y="560" width="96" height="66" rx="7" fill="var(--panel)" stroke="var(--s-work)" stroke-width="1.3"/><text x="547.0" y="589.5" class="gb">Being</text><text x="547.0" y="606.5" class="gb">developed</text><rect x="617" y="560" width="214" height="66" rx="7" fill="var(--panel)" stroke="var(--s-work)" stroke-width="1.3"/><text x="724.0" y="581.0" class="gb">In checks: here, on GitHub,</text><text x="724.0" y="598.0" class="gb">or answered by GitHub and</text><text x="724.0" y="615.0" class="gb">not taken up yet</text><rect x="853" y="560" width="102" height="66" rx="7" fill="var(--panel)" stroke="var(--s-work)" stroke-width="1.3"/><text x="904.0" y="598.0" class="gb">In review</text><path d="M477 593 L499 593" class="ga"/><path d="M595 593 L617 593" class="ga"/><path d="M831 593 L853 593" class="ga"/><rect x="560" y="684" width="230" height="46" rx="7" fill="var(--panel)" stroke="var(--s-work)" stroke-width="1.3"/><text x="675.0" y="703.5" class="gb">Back with the developer</text><text x="675.0" y="720.5" class="gb">for repair</text><path d="M705 626 L705 684" class="ga"/><text x="698" y="650" class="gl" text-anchor="end">fails, or conflicts</text><text x="698" y="665" class="gl" text-anchor="end">with main</text><path d="M770 684 L770 626" class="ga"/><text x="777" y="659" class="gl" text-anchor="start">fixed</text><path d="M880 626 L880 707 L790 707" class="ga"/><text x="873" y="700" class="gl" text-anchor="end">changes</text><rect x="560" y="756" width="340" height="76" rx="7" fill="var(--panel)" stroke="var(--s-work)" stroke-width="1.3" stroke-dasharray="4 4"/><text x="730.0" y="782.0" class="gb">Paused for something outside it:</text><text x="730.0" y="799.0" class="gb">a usage limit, GitHub down, other work.</text><text x="730.0" y="816.0" class="gb">Any step can pause, then carries on.</text><path d="M370 640 L300 640" class="ga"/><text x="335" y="632" class="gl" text-anchor="middle">stops</text><path d="M300 776 L370 776" class="ga"/><text x="335" y="738" class="gl" text-anchor="middle">carried</text><text x="335" y="753" class="gl" text-anchor="middle">on, or</text><text x="335" y="768" class="gl" text-anchor="middle">run again</text><rect x="370" y="930" width="600" height="120" rx="12" fill="var(--f-appr)" stroke="var(--s-appr)" stroke-width="2"/><text x="570" y="956" class="gh">5. Approved</text><rect x="785" y="972" width="170" height="60" rx="7" fill="var(--panel)" stroke="var(--s-appr)" stroke-width="1.3"/><text x="870.0" y="1007.0" class="gb">In the merge queue</text><rect x="570" y="972" width="185" height="60" rx="7" fill="var(--panel)" stroke="var(--s-appr)" stroke-width="1.3"/><text x="662.5" y="990.0" class="gb">Checked and reviewed</text><text x="662.5" y="1007.0" class="gb">again on latest main,</text><text x="662.5" y="1024.0" class="gb">or landing</text><rect x="385" y="972" width="150" height="60" rx="7" fill="var(--panel)" stroke="var(--s-appr)" stroke-width="1.3"/><text x="460.0" y="1007.0" class="gb">Handed back</text><path d="M930 626 L930 972" class="ga"/><text x="923" y="895" class="gl" text-anchor="end">approved</text><path d="M785 1002 L755 1002" class="ga"/><path d="M570 1002 L535 1002" class="ga"/><path d="M460 972 L460 707 L560 707" class="ga"/><text x="467" y="895" class="gl" text-anchor="start">repaired</text><path d="M385 1002 L220 1002 L220 850" class="ga"/><text x="302" y="994" class="gl" text-anchor="middle">can&#x27;t land</text><path d="M970 800 L986 800 L986 1185 L970 1185" class="ga"/><text x="978" y="1095" class="gl" text-anchor="end">merged directly, where there is no queue</text><rect x="370" y="1130" width="600" height="110" rx="12" fill="var(--f-done)" stroke="var(--s-done)" stroke-width="2"/><text x="384" y="1156" class="gh">6. Merged</text><rect x="570" y="1170" width="385" height="52" rx="7" fill="var(--panel)" stroke="var(--s-done)" stroke-width="1.3"/><text x="762.5" y="1201.0" class="gb">Merged into main, with the landing on record</text><path d="M662 1032 L662 1170" class="ga"/><text x="655" y="1095" class="gl" text-anchor="end">lands</text><rect x="30" y="1130" width="270" height="110" rx="12" fill="var(--f-closed)" stroke="var(--s-closed)" stroke-width="2" stroke-dasharray="6 5"/><text x="44" y="1156" class="gh">Closed, no merge recorded</text><text x="44" y="1183" class="gl">Retired, or done with no merge on</text><text x="44" y="1199" class="gl">record. Any state but 6 can end here.</text><path d="M90 850 L90 1130" class="ga"/><text x="97" y="1000" class="gl" text-anchor="start">retired,</text><text x="97" y="1015" class="gl" text-anchor="start">or done</text><path d="M30 270 L12 270 L12 1185 L30 1185" class="ga"/><rect x="30" y="1275" width="940" height="130" rx="12" fill="var(--f-closed)" stroke="var(--s-closed)" stroke-width="2"/><text x="44" y="1301" class="gh">Less common moves</text><text x="44" y="1328" class="gm">5 → 1</text><text x="230" y="1328" class="gl" text-anchor="start">A change lands but doesn&#x27;t finish its item.</text><text x="44" y="1354" class="gm">1, 2 or 4 → 6</text><text x="230" y="1354" class="gl" text-anchor="start">Other work that landed did the job.</text><text x="44" y="1380" class="gm">6 or closed → 1 or 2</text><text x="230" y="1380" class="gl" text-anchor="start">The item is opened again.</text></svg></div></dialog>
+<script src="sample.js"></script>
+<script>{
+const $=i=>document.getElementById(i), NOW=Date.parse('2026-12-28T01:44Z'), PAGE=100, KEY='yoyo-items-filter-v3';
+const STATES=[
+['1','Not started, held back',[['parked','Parked by the Lead Product Manager'],['design','Needs a design'],['waiting','Comes after another item'],['covered','Covered by its own smaller pieces'],['conversation',"Done in a role's conversation"],['step','Needs a step only you can take'],['directive','Paused by an instruction'],['epic','Outside the open epics, or epic budget spent'],['elsewhere','Waits on another factory, or on a missing part'],['unread',"Can't be read, with the reason"]]],
+['2','Ready, not started',[['slot','No free slot'],['files','Comes after work that changes the same files'],['slot-other','Left for another slot, or waiting to be tried again'],['stopped','New work is stopped for everything'],['nothing','Nothing is starting, and no reason is recorded']]],
+['3','Being worked on',[['starting','Starting'],['developing','Being developed'],['checks','In checks on this Mac'],['github',"In GitHub's checks"],['answered',"GitHub's checks have answered, not taken up yet"],['review','In review'],['repair','Back with the developer for repair'],['paused','Paused for something outside it']]],
+['4','Stopped',[['design4','Needs a design first'],['unmet',"Can't be met as written"],['decide','Needs a decision'],['waits','Waiting on other work, by decision'],['decided','Decided, waiting for the harness to act']]],
+['5','Approved',[['queue','In the merge queue'],['verify','Checked and reviewed again on latest main, or landing'],['back','Handed back']]],
+['6','Merged',[['merged','Merged, with the landing on record']]],
+['x','Closed, no merge recorded',[['done','Retired, or done with no merge on record']]]];
+const NAME={}, SUB={}, ORDER={}, all=[];
+STATES.forEach(([k,n,subs],i)=>{NAME[k]=n;ORDER[k]=i;subs.forEach(([s,t])=>{SUB[k+'/'+s]=t;all.push(k+'/'+s)})});
+const START=()=>new Set(all.filter(s=>'126x'.includes(s[0])&&s!=='1/unread'));
+const st={q:'',sort:'p',hide:START(),pri:new Set(),open:new Set(),n:PAGE};
+let items=[], by={}, count={};
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const num=n=>n.toLocaleString('en-US');
+const same=()=>{const s=START();return !st.pri.size&&s.size===st.hide.size&&[...s].every(x=>st.hide.has(x))};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({hide:[...st.hide],pri:[...st.pri],sort:st.sort}))}catch{}};
+try{const kept=localStorage.getItem(KEY),o=JSON.parse(kept||localStorage.getItem('yoyo-items-filter-v2'));if(o){st.hide=new Set(o.hide.filter(x=>all.includes(x)&&(kept||x!=='1/unread')));st.pri=new Set(o.pri);st.sort=o.sort||'p'}}catch{}
+function ago(t){if(!t)return null;const m=Math.max(0,Math.round((NOW-Date.parse(t))/6e4));return m<60?m+' min':m<2880?Math.round(m/60)+' h':Math.round(m/1440)+' days'}
+const when=t=>new Date(t).toLocaleString('en-US',{timeZone:'America/Los_Angeles',dateStyle:'medium',timeStyle:'short'})+' Pacific';
+const hits=i=>{const w=st.q.toLowerCase().trim().split(/\s+/).filter(Boolean);return w.every(x=>i.find.includes(x))};
+const priOk=i=>!st.pri.has(i.p);
+function sorted(a){const f={p:(x,y)=>x.at-y.at,s:(x,y)=>ORDER[x.k]-ORDER[y.k]||x.at-y.at,r:(x,y)=>(y.t||'').localeCompare(x.t||'')||x.at-y.at,o:(x,y)=>(x.t||'9').localeCompare(y.t||'9')||x.at-y.at}[st.sort];return a.sort(f)}
+function rowOf(i){
+ const r=el('tr','k-'+i.k), a=el('td','c1'), b=el('td','c2'), c=el('td','c3'+(i.t?'':' un')), d=el('td','c4 who');
+ a.append(el('span','t','(P'+i.p+') '+i.title+' '),el('span','id',i.id));
+ b.append(el('span','st',NAME[i.k]),el('span','ss',SUB[i.key]));
+ if(i.key==='1/unread')b.append(el('span','sp','Step not known'));else if(i.k!=='x'){const t=el('span','tr');t.setAttribute('aria-hidden','true');const on={1:1,2:2,3:3,4:3,5:4,6:5}[i.k];for(let n=1;n<6;n++)t.append(el('i',n<=on?'on':''));b.append(t,el('span','sp',(i.k==='4'?'Stopped at step ':'Step ')+on+' of 5'))}
+ const g=el('span','ago',ago(i.t)||'since: not recorded');if(i.t)g.title='Since '+when(i.t);c.append(g);
+ if(i.on&&by[i.on])d.textContent=(i.key==='2/files'?'Changes the same files: ':'Comes after: ')+short(by[i.on].title)+' ('+i.on+')';else d.textContent=i.who||'';
+ r.append(a,b,c,d);return r}
+const short=t=>t.length>90?t.slice(0,t.lastIndexOf(' ',90))+'…':t;
+function draw(){
+ const match=items.filter(i=>hits(i)&&priOk(i)), shown=sorted(match.filter(i=>!st.hide.has(i.key))), hid=match.length-shown.length;
+ $('rows').replaceChildren(...shown.slice(0,st.n).map(rowOf));
+ $('table').hidden=!shown.length;$('empty').hidden=!!shown.length;
+ const s=$('says');s.replaceChildren(el('strong','',num(shown.length)+(shown.length===1?' item':' items')));
+ s.append(st.q?' matching “'+st.q.trim()+'”':'',hid?', and '+num(hid)+' more hidden by the filter. ':'. ');
+ if(hid&&st.q){const b=el('button','link','Show those too');b.type='button';b.onclick=()=>{st.hide.clear();change()};s.append(b)}
+ if(!shown.length)$('empty').textContent=match.length?'Every matching item is hidden by the filter.':'No work item matches.';
+ const rest=shown.length-st.n;$('next').hidden=rest<=0;$('next').textContent='Show '+num(Math.min(PAGE,rest))+' more of '+num(Math.max(rest,0));
+ $('filter').textContent=same()?'Filter':'Filter (changed)';$('sort').value=st.sort}
+function box(id,on,part,f){const c=el('input');c.type='checkbox';c.id=id;c.checked=on;c.indeterminate=part;c.onchange=()=>{f(c.checked);change();$(id)?.focus()};return c}
+function menu(){
+ const m=$('menu'), top=m.scrollTop, out=[el('h2','','Show these states')];
+ for(const [k,n,subs] of STATES){
+  const keys=subs.map(s=>k+'/'+s[0]), off=keys.filter(x=>st.hide.has(x)).length, r=el('div','row'), l=el('label'), open=st.open.has(k);
+  l.append(box('f-'+k,off<keys.length,off>0&&off<keys.length,v=>keys.forEach(x=>v?st.hide.delete(x):st.hide.add(x))),el('span','',(k==='x'?'':k+'. ')+n),el('span','n',num(keys.reduce((a,x)=>a+(count[x]||0),0))));
+  const b=el('button','more',open?'▾':'▸');b.type='button';b.id='o-'+k;b.setAttribute('aria-expanded',open);b.setAttribute('aria-label','Substates of '+n);b.onclick=()=>{open?st.open.delete(k):st.open.add(k);menu();$('o-'+k).focus()};
+  r.append(l,b);out.push(r);
+  if(open){const d=el('div','sub');subs.forEach(([s,t])=>{const x=k+'/'+s,l=el('label',count[x]?'':'none');l.append(box('f-'+k+'-'+s,!st.hide.has(x),false,v=>v?st.hide.delete(x):st.hide.add(x)),el('span','',t),el('span','n',num(count[x]||0)));d.append(l)});out.push(d)}}
+ out.push(el('h2','','Show these priorities'));
+ const p=el('div','pris');[0,1,2,3,4].filter(x=>count['p'+x]).forEach(x=>{const l=el('label');l.append(box('p-'+x,!st.pri.has(x),false,v=>v?st.pri.delete(x):st.pri.add(x)),el('span','','P'+x));p.append(l)});out.push(p);
+ const f=el('div','foot');[['Show everything',()=>{st.hide.clear();st.pri.clear()}],['Back to default',()=>{st.hide=START();st.pri.clear()}]].forEach(([t,g])=>{const b=el('button','btn',t);b.type='button';b.onclick=()=>{g();change()};f.append(b)});out.push(f);
+ m.replaceChildren(...out);m.scrollTop=top}
+function change(){st.n=PAGE;save();draw();menu()}
+function toggle(v){$('menu').hidden=!v;$('filter').setAttribute('aria-expanded',v)}
+$('filter').onclick=()=>toggle($('menu').hidden);
+addEventListener('pointerdown',e=>{if(!$('menu').hidden&&!e.target.closest('#menu,#filter'))toggle(false)});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('menu').hidden){toggle(false);$('filter').focus()}});
+$('q').oninput=e=>{st.q=e.target.value;st.n=PAGE;draw()};
+$('sort').onchange=e=>{st.sort=e.target.value;st.n=PAGE;save();draw()};
+$('next').onclick=()=>{st.n+=PAGE;draw()};
+const D=$('states'), route=()=>{if(location.hash==='#states'){if(!D.open)D.showModal()}else if(D.open)D.close()};
+$('explain').onclick=e=>{e.preventDefault();D.showModal()};
+$('shut').onclick=()=>D.close();D.onclick=e=>{if(e.target===D)D.close()};
+D.onclose=()=>{if(location.hash==='#states')location.hash='items'};
+addEventListener('hashchange',route);route();
+const a=window.WORK_ITEM_SAMPLE;
+items=a.map(([id,title,p,type,made,k,s,t,who,on],at)=>({id,title,p,k,key:k+'/'+s,t,who,on,at,find:(title+' '+id+' p'+p+' '+type).toLowerCase()}));
+ items.forEach(i=>{by[i.id]=i;count[i.key]=(count[i.key]||0)+1;count['p'+i.p]=1});draw();menu();
+}</script></body></html>
