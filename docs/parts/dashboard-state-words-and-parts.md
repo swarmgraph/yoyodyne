@@ -55,7 +55,7 @@ A state word is one box: the page's ordinary typeface at `--size-13`, semibold, 
 
 | Colour | What it means | States that get it |
 |---|---|---|
-| Blue | being worked on, and moving | every stage of a run in hand; a turn in flight; an item being worked on; an approved change on its way to landing; a program manager or an epic that is working; a message being answered; Answer on its way |
+| Blue | being worked on, and moving | every stage of a run in hand; a turn in flight; an item being worked on; an approved change on its way to landing; a program manager or an epic that is working; a message being answered |
 | Amber | waiting or slowed, with nothing wrong | a run nothing is working on now, or held for a limit; waiting on a decision by anyone but the operator; slowed; a program manager blocked by others only; an epic blocked outside the factory; a document that needs review, is kept waiting, is held until epic mode ends, or is kept by the operator's answer; a report not yet handled; partly met; could not tell; a possible conflict; an edit with no outcome yet; open work based on an older revision of its passage or serving a removed one; a message on its way |
 | Red | wrong or stopped, or waiting on the operator | not working; stalled; stopped; a run with no process behind it; a run that is blocked rather than asleep; a wait GitHub has decided that nothing has taken up; a program manager behind on its passes; an epic out of budget; a document that needs update; a critical report not yet handled; not met; failed; a description found out of date; anything that could not be read; anything that waits on the operator; a message not sent, not known if sent or not answered |
 | Green | landed, done or current | finished; merged; delivered; a current document; verified; passed; satisfied, with evidence; an answered message |
@@ -104,7 +104,7 @@ The edge takes the colour of the card's first state word, and is neutral on a ca
 | Document tree | `reader-tree-list`, `tree-entry`, `tree-caret` |
 | Edge you drag, or move by arrow keys | `sidebar-width` |
 | Lines about a document | `reading-about` |
-| Passage, its marks and its menu | `passage`, `passage-mark`, `passage-actions`, `passage-menu` |
+| Passage, its marks and its menu | `passage`, `passage-mark`, `passage-thread-mark`, `passage-actions`, `passage-menu` |
 | Side panel entry: when, what, then detail | `record-area`, `view-entries`, `view-entry` |
 | Conversation: yours right and tinted, theirs left | `thread-area`, `thread-messages`, `thread-step`, `thread-spinner` |
 
@@ -130,5 +130,6 @@ The styles are in `internal/dashboard/assets/dashboard.css`. The words for store
 
 ## Known traps
 
-- The box that says Thread beside a passage is not a state. It opens something, and its double box tells it from Agreed without colour.
+- The marker beside a passage, which says Thread and how many messages it holds, is not a state. It is a button that opens the thread, and its double box tells it from Agreed without colour. Its other lines, such as No reply yet, Answer on its way and Words not sent, are plain words in the same box, with no colour of their own.
+- The marker stands in a margin at the right of the text where the text's column is at least 38rem wide, and under its passage where it is narrower. The column's width decides this, not the window's, because the two sidebars take room from the text.
 - A row in the list of parts names the styles a page uses, not every style in the file. A style name missing from it may be a detail of a part that is listed.

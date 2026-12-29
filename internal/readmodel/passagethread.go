@@ -177,8 +177,10 @@ type PassageThread struct {
 	// the latest message in her conversation, and the conversation is still
 	// held for it, so more of her answer may come.
 	Waiting bool `json:"waiting"`
-	// AnswerOnItsWay is what PassageWithThread says of the same passage.
+	// AnswerOnItsWay and NoReplyYet are what PassageWithThread says of the same
+	// passage.
 	AnswerOnItsWay bool `json:"answer_on_its_way,omitempty"`
+	NoReplyYet     bool `json:"no_reply_yet,omitempty"`
 	// Unread is what could not be read, in words, beside what could.
 	Unread []string `json:"unread,omitempty"`
 }
@@ -264,22 +266,48 @@ func ReadPassageThread(conversations PassageConversations, document, address, id
 	if err != nil {
 		return PassageThread{}, err
 	}
-	for _, kept := range reading.kept {
-		if message, ok := passageMessageIn(kept.Message, document, address, identity); ok {
-			thread.Messages = append(thread.Messages, keptThreadMessage(message, kept))
-		}
-	}
-	for _, log := range reading.logs {
-		messages, answering := log.threadOf(document, address, identity)
-		thread.Messages = append(thread.Messages, messages...)
-		thread.Waiting = thread.Waiting || answering && log.held()
+	messages, answering := reading.messagesOf(document, address, identity)
+	thread.Messages = append(thread.Messages, messages...)
+	for _, log := range answering {
+		thread.Waiting = thread.Waiting || log.held()
 	}
 	for _, message := range thread.Messages {
 		thread.AnswerOnItsWay = thread.AnswerOnItsWay || message.answerOnItsWay()
 	}
 	thread.Unread = reading.unread
-	sort.SliceStable(thread.Messages, func(i, j int) bool { return thread.Messages[i].At.Before(thread.Messages[j].At) })
+	thread.NoReplyYet = noReplyYet(thread.Messages)
 	return thread, nil
+}
+
+// messagesOf is every message of one passage's thread, oldest first, with the
+// logs whose latest operator message is one of them, which she may still be
+// answering.
+func (p *pageMessages) messagesOf(document, address, identity string) (messages []PassageThreadMessage, answering []*pageMessageLog) {
+	for _, kept := range p.kept {
+		if message, ok := passageMessageIn(kept.Message, document, address, identity); ok {
+			messages = append(messages, keptThreadMessage(message, kept))
+		}
+	}
+	for _, log := range p.logs {
+		found, latest := log.threadOf(document, address, identity)
+		messages = append(messages, found...)
+		if latest {
+			answering = append(answering, log)
+		}
+	}
+	sort.SliceStable(messages, func(i, j int) bool { return messages[i].At.Before(messages[j].At) })
+	return messages, answering
+}
+
+// noReplyYet reports whether the owner's latest message in a thread was sent
+// and has no reply after it. One that never reached a conversation, or may not
+// have, was not sent as far as anybody can tell, and its step says that.
+func noReplyYet(messages []PassageThreadMessage) bool {
+	if len(messages) == 0 {
+		return false
+	}
+	last := messages[len(messages)-1]
+	return last.From == "you" && last.Step != StepNotSent && last.Step != StepNotKnown
 }
 
 // pageMessages is every message sent from a document's page, and what could
@@ -374,9 +402,14 @@ func (p *pageMessages) readLogs() error {
 func (l *pageMessageLog) threadOf(document, address, identity string) (found []PassageThreadMessage, answering bool) {
 	seen := make(map[string]bool)
 	for _, exchange := range l.exchanges {
-		message, ok := passageMessageIn(exchange.text, document, address, identity)
-		answering = ok
-		if !ok {
+		// Most messages kept are about other documents, so each is held to this
+		// one before it is read into its parts.
+		answering = strings.Contains(exchange.text, "\n"+fieldDocument+document+" (")
+		if !answering {
+			continue
+		}
+		var message PassageThreadMessage
+		if message, answering = passageMessageIn(exchange.text, document, address, identity); !answering {
 			continue
 		}
 		if id := exchange.mark.ID; id == "" || !seen[id] {
@@ -459,11 +492,16 @@ type PassageWithThread struct {
 	// RepliedAt is when her latest reply in the thread was recorded, left out
 	// where she has not replied.
 	RepliedAt *time.Time `json:"replied_at,omitempty"`
+	// Messages is how many messages the thread holds, both sides counted.
+	Messages int `json:"messages"`
 	// PassageStep is the step of the owner's latest message about it that has
 	// one, and AnswerOnItsWay says any message about it is on its way or being
 	// answered.
 	PassageStep
 	AnswerOnItsWay bool `json:"answer_on_its_way,omitempty"`
+	// NoReplyYet is the owner's latest message having been sent with no reply
+	// after it, whether or not one is on its way.
+	NoReplyYet bool `json:"no_reply_yet,omitempty"`
 }
 
 // ReadPassagesWithThreads names, of the passages given, those whose thread
@@ -476,57 +514,23 @@ func ReadPassagesWithThreads(conversations PassageConversations, document string
 	if err != nil {
 		return nil, nil, err
 	}
-	latest := make(map[string]time.Time)
-	threaded := make(map[string]bool)
-	steps := make(map[string]PassageWithThread)
-	sentAt := make(map[string]time.Time)
-	takeStep := func(address string, at time.Time, step PassageStep) {
-		if step.Step == "" {
-			return
-		}
-		held := steps[address]
-		held.AnswerOnItsWay = held.AnswerOnItsWay || step.answerOnItsWay()
-		if !at.Before(sentAt[address]) {
-			held.PassageStep, sentAt[address] = step, at
-		}
-		steps[address] = held
-	}
-	for _, kept := range reading.kept {
-		for _, passage := range passages {
-			if message, ok := passageMessageIn(kept.Message, document, passage.Address, passage.ID); ok {
-				threaded[passage.Address] = true
-				takeStep(passage.Address, kept.AcceptedAt, keptThreadMessage(message, kept).PassageStep)
-			}
-		}
-	}
-	for _, log := range reading.logs {
-		for _, exchange := range log.exchanges {
-			// Most messages kept are about other documents, so each is held
-			// to this one before it is held to every passage.
-			if !strings.Contains(exchange.text, "\n"+fieldDocument+document+" (") {
-				continue
-			}
-			for _, passage := range passages {
-				if _, ok := passageMessageIn(exchange.text, document, passage.Address, passage.ID); !ok {
-					continue
-				}
-				threaded[passage.Address] = true
-				takeStep(passage.Address, exchange.at, log.stepOf(exchange))
-				if last := len(exchange.replies) - 1; last >= 0 && exchange.replies[last].At.After(latest[passage.Address]) {
-					latest[passage.Address] = exchange.replies[last].At
-				}
-			}
-		}
-	}
 	var found []PassageWithThread
 	for _, passage := range passages {
-		if !threaded[passage.Address] {
+		messages, _ := reading.messagesOf(document, passage.Address, passage.ID)
+		if len(messages) == 0 {
 			continue
 		}
-		each := steps[passage.Address]
-		each.Address = passage.Address
-		if at, replied := latest[passage.Address]; replied {
-			each.RepliedAt = &at
+		each := PassageWithThread{Address: passage.Address, Messages: len(messages), NoReplyYet: noReplyYet(messages)}
+		for _, message := range messages {
+			if message.From != "you" {
+				at := message.At
+				each.RepliedAt = &at
+				continue
+			}
+			each.AnswerOnItsWay = each.AnswerOnItsWay || message.answerOnItsWay()
+			if message.Step != "" {
+				each.PassageStep = message.PassageStep
+			}
 		}
 		found = append(found, each)
 	}

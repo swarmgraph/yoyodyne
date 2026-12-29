@@ -56,6 +56,10 @@
           <p id="document-check"></p>
           <p id="document-passages"></p>
           <p id="document-unsettled"></p>
+          <p id="document-threaded"></p>
+          <div id="document-threaded-list" class="reading-threads" tabindex="-1"></div>
+          <p id="document-unsent" hidden></p>
+          <div id="document-unsent-list" class="reading-threads" tabindex="-1"></div>
           <p id="document-threads" hidden></p>
           <ul id="document-problems" class="reading-problems"></ul>
         </div>
@@ -95,7 +99,8 @@
       <p id="side-heard" class="side-heard" role="status"></p>
       <div id="side-width" class="sidebar-width" role="separator" tabindex="0" aria-orientation="vertical" aria-controls="side" aria-label="Width of the conversation" hidden></div>
       <aside id="side" class="reader-side" aria-labelledby="side-heading" hidden>
-        <blockquote id="side-quote" class="side-quote"></blockquote>
+        <p id="side-passage" class="note" hidden></p>
+        <blockquote id="side-quote" class="side-quote"><button type="button" id="side-quote-show" class="side-quote-show" aria-describedby="side-passage"></button></blockquote>
         <section id="waiting" class="waiting-area" data-state="loading" hidden>
           <p id="waiting-says" class="note" role="status"></p>
           <p id="waiting-outcome" class="note" role="status"></p>
@@ -179,7 +184,7 @@
           <div id="verification-beside"></div>
         </section>
         <section id="nothing" hidden>
-          <p class="note" tabindex="0">No conversation is open. Click a passage marked Thread to open its conversation, or open the menu on any passage and choose Ask about this.</p>
+          <p class="note" tabindex="0">No conversation is open, because no passage is chosen. Click a passage, or press the Thread marker beside one or its link near the top of the page, and its conversation is shown here.</p>
         </section>
       </aside>
       </div>

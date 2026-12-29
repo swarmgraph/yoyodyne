@@ -412,7 +412,8 @@ func TestEveryPartOfAnAnswerAcrossItsTurnsJoinsTheThreadAsItIsRecorded(t *testin
 
 // The passages named as having a thread are the ones ReadPassageThread reads a
 // message for, by identity and by address, each with when her latest reply was
-// recorded: not a failed turn's, and not one about another document.
+// recorded, how many messages it holds and whether the latest has no reply yet:
+// not a failed turn's, and not one about another document.
 func TestPassagesWithThreadsAreTheOnesAThreadIsReadFor(t *testing.T) {
 	ask := func(document, address, identity string) string {
 		return PassageMessage(PassageAsk{Document: document, Address: address, Identity: identity, Question: "Why?"})
@@ -443,7 +444,7 @@ func TestPassagesWithThreadsAreTheOnesAThreadIsReadFor(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []PassageWithThread{{Address: "goals/1", RepliedAt: &replied}, {Address: "goals/2"}}; !reflect.DeepEqual(found, want) {
+	if want := []PassageWithThread{{Address: "goals/1", RepliedAt: &replied, Messages: 3}, {Address: "goals/2", Messages: 1, NoReplyYet: true}}; !reflect.DeepEqual(found, want) {
 		t.Fatalf("passages with threads = %+v, want %+v", found, want)
 	}
 	if len(unread) != 1 || !strings.Contains(unread[0], "chat-2 could not be read: no permission") {
@@ -460,6 +461,11 @@ func TestPassagesWithThreadsAreTheOnesAThreadIsReadFor(t *testing.T) {
 		}
 		if (len(thread.Messages) > 0) != named[passage.Address] {
 			t.Errorf("%s: named %v, and its thread holds %+v", passage.Address, named[passage.Address], thread.Messages)
+		}
+		for _, each := range found {
+			if each.Address == passage.Address && (each.Messages != len(thread.Messages) || each.NoReplyYet != thread.NoReplyYet) {
+				t.Errorf("%s: listed with %d messages and no reply yet %t, and its thread holds %d and says %t", passage.Address, each.Messages, each.NoReplyYet, len(thread.Messages), thread.NoReplyYet)
+			}
 		}
 	}
 }
