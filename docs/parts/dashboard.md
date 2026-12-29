@@ -5,7 +5,7 @@ title: 'Dashboard: the local web page that shows what the harness is doing and t
 covers:
     - internal/dashboard
     - internal/machinedash/assets
-checked_at: 3eeac684feccf493de2032b66937220186a4e524
+checked_at: 633a0ffa08007459526be3bfd8449a8b5a6b2d20
 parent: overview
 passages:
     - id: p12.1
@@ -53,18 +53,18 @@ passages:
       words: The rules on readiness, the one dashboard's port
       changed: 12
 status: active
-revision: 14
+revision: 15
 changed:
     action: amended
     by: architect
-    at: 2026-12-29T13:26:29.360556Z
-    reason: The text on the dashboard's browser tests now has a guide of its own, on main since 3eeac684f. This section links to that guide instead of the old section of the guide on running the checks.
+    at: 2026-12-29T17:59:00.048223Z
+    reason: The part did not link to the guide on deciding from the dashboard page, which is on main and sits under this part, and it still said the state words and parts are held in Dashboard styles. The guides line now links to that guide, and the line on the parts says the lists are in the document under Dashboard styles. Nothing else in the section changes, and no rule changes.
 approved:
     policy: approvals.designs
-    revision: 14
+    revision: 15
     by: harness
-    at: 2026-12-29T13:26:29.360556Z
-    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 73, for document-73.1 under the automatic approval policy
+    at: 2026-12-29T17:59:00.048223Z
+    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 140, for document-140.1 under the automatic approval policy
 ---
 # Dashboard
 
@@ -103,10 +103,10 @@ The rules on readiness, the one dashboard's port and its secret, and the person 
 
 ## What it connects to
 
-- **The parts under this one.** [Dashboard tokens, readiness, and serving the one dashboard](dashboard-tokens-and-the-one-dashboard.md) says where the dashboard's tokens are kept, how the supervisor confirms a new dashboard is ready before stopping the old one, and how it serves the one dashboard. [Dashboard readings](dashboard-readings.md) says how often each reading is built, how long a build may take, what is kept between builds, and what a page is told while a reading is late. [Dashboard styles](dashboard-styles.md) holds the rules, colours, sizes, state words and parts every page is built from; a change to a page file is held to it. This part names the one dashboard's own page files, `internal/machinedash/assets`, only because the styles are for them too, and describes nothing else of them.
+- **The parts under this one.** [Dashboard tokens, readiness, and serving the one dashboard](dashboard-tokens-and-the-one-dashboard.md) says where the dashboard's tokens are kept, how the supervisor confirms a new dashboard is ready before stopping the old one, and how it serves the one dashboard. [Dashboard readings](dashboard-readings.md) says how often each reading is built, how long a build may take, what is kept between builds, and what a page is told while a reading is late. [Dashboard styles](dashboard-styles.md) holds the rules, colours and sizes every page is built from, and [the document under it](dashboard-state-words-and-parts.md) lists the state words, card edges and parts; a change to a page file is held to both. This part names the one dashboard's own page files, `internal/machinedash/assets`, only because the styles are for them too, and describes nothing else of them.
 - **The designs under this part.** [The dashboard design](../designs/dashboard-design.md) is the design the dashboard is built from: one read model that every surface shows, a local page that takes only the operator's own decisions, the page's sections and their order, the Blocked list in groups, and how the page's layout is checked in a real browser and who runs those checks. [The work item references design](../designs/work-item-references.md) says how a work item named in a role's text is kept, found, and shown with its title. [The one dashboard design](../designs/one-dashboard.md) says how one process of the director's serves every factory on the machine at one address and passes each factory's pages and acts to that factory's own dashboard. [The document tree as the specification design](../designs/document-tree-as-the-specification.md) says how an owner works from the document tree on a document's page: the agreed passages, discussing and editing one, what it depends on and what a change to it affects, and its outcomes and verification.
 - **The decisions under this part.** [Saved readings of conversation logs are limited by age and size](../decisions/kept-log-readings-are-bounded.md) in every process. [What the dashboard keeps of run records and logs](../decisions/kept-run-records-are-bounded-by-work-in-flight.md) is limited by the runs still in progress, not by age or size.
-- **The guides under this part.** [Running the dashboard](../guides/running-the-dashboard.md): starting it, its token, and each JSON answer it serves. [Reading the dashboard page](../guides/reading-the-dashboard-page.md): the main page's sections. [Reading a document's page](../guides/reading-a-document-page.md): one document's page.
+- **The guides under this part.** [Running the dashboard](../guides/running-the-dashboard.md): starting it, its token, and each JSON answer it serves. [Reading the dashboard page](../guides/reading-the-dashboard-page.md): the main page's sections. [Deciding from the dashboard page](../guides/deciding-from-the-dashboard-page.md): approving, declining and asking there, a token of your own, and what the page refuses. [Reading a document's page](../guides/reading-a-document-page.md): one document's page.
 - **The read model.** The server is handed it through a small interface with one method per reading, so tests drive the security rules without a state directory. The dashboard never reads the tracker itself.
 - **The page design.** [The dashboard design](../designs/dashboard-design.md#the-main-page) sets the main page's sections and their order. The server files change only where one of its rules adds or moves an answer the page asks for.
 - **The Blocked list.** The read model works out its groups, order and counts once, as [the dashboard design](../designs/dashboard-design.md#the-blocked-list-in-groups) sets them; neither the server nor the page's script does. Reports not yet handled come apart, in `report_groups`.
