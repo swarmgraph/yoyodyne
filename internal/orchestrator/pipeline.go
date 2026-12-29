@@ -438,6 +438,10 @@ type Pipeline struct {
 	// nil leaves every review on Reviewer, as before.
 	ReviewerFor ReviewerForEndpoint
 	Checks      CheckRunner
+	// Machine is read, and a small program started on it, while a check waits
+	// for a machine that could not start programs (machineshort.go). Nil is this
+	// machine.
+	Machine MachineRoom
 	// RunProcesses stops every process a run started, including one that left
 	// its session's process group, once each developer or reviewer session ends
 	// and as the run ends (runprocesses.go). Nil stops nothing beyond what the
@@ -8177,7 +8181,9 @@ func (a *activeRun) verify(ctx context.Context) error {
 				},
 			},
 		}
-		ranResults, lastSequence, err = p.Checks.Run(checksCtx, request, a.sink)
+		// A check the machine failed, for want of room to start programs, is
+		// waited out and run again first (machineshort.go).
+		ranResults, lastSequence, err = p.runChecks(checksCtx, request, a.sink, a.machineLedger(checksCtx))
 		// A stage that ended on a failure confined to tests the change does not
 		// touch runs those tests once more before any repair attempt is spent,
 		// and the checks after it where they pass (untouchedrerun.go).
@@ -8198,6 +8204,10 @@ func (a *activeRun) verify(ctx context.Context) error {
 	var onBase baseFailing
 	if errors.As(err, &onBase) {
 		return a.blockOnBaseFailing(onBase)
+	}
+	var short machineCouldNotStart
+	if errors.As(err, &short) {
+		return a.blockOnMachineShort(short)
 	}
 	if err != nil {
 		return stoppedBy(runstate.StopChecks, fmt.Errorf("verification infrastructure failed: %w", err))

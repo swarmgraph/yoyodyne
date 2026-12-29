@@ -89,6 +89,13 @@ type Result struct {
 	// reader that judges the change skips such a check rather than counting it
 	// as a failure.
 	CouldNotRun string `json:"could_not_run,omitempty"`
+	// MachineShort is why a check that ran and failed is the machine's failure
+	// rather than the change's (machineshort.go), and nil for every other check.
+	// Passed is false and the list stops at it, as at any failure.
+	MachineShort *MachineShortage `json:"machine_short,omitempty"`
+	// FilledMachine says, for a check whose own processes filled the machine, how
+	// many it held and how many the machine allows. The failure is the change's.
+	FilledMachine string `json:"filled_machine,omitempty"`
 	// FailingTests is what the project's declared reading (failingtests.go) made
 	// of a check that ran and exited non-zero: each failing test with its file,
 	// or why the failure could not be read that way. It is nil for a check no
@@ -169,6 +176,12 @@ type Request struct {
 	// command under the developer session's restrictions
 	// (DeveloperRestrictions.Wrap). Nil starts every check as it is.
 	Wrap func(execution.Command) (execution.Command, error)
+	// TellMachineFailures asks for a check the machine had no room to run to be
+	// told apart from one the change failed (Result.MachineShort and
+	// Result.FilledMachine, machineshort.go), for a caller that waits and runs
+	// it again. Every other caller gets each check judged with neither: one whose
+	// shell never started is an error and no result.
+	TellMachineFailures bool
 	// Yield starts every check at a lower priority than the harness's own
 	// processes, so it takes the machine's spare time (yield.go). Only the
 	// supervisor's runs on the branch's head ask for it.
@@ -211,6 +224,9 @@ type Runner struct {
 	// given a new empty folder of its own as TMPDIR (checktemp.go). Empty is the
 	// system's temporary folder; a test names its own.
 	TemporaryRoot string
+	// Machine is read when a check's output says a program could not be started
+	// (machineshort.go). Nil is this machine.
+	Machine MachineReader
 }
 
 func (r Runner) Run(ctx context.Context, request Request, sink func(execution.Event) error) ([]Result, uint64, error) {
@@ -436,6 +452,10 @@ func (r Runner) Run(ctx context.Context, request Request, sink func(execution.Ev
 			}
 			checkEnvironment = withTemporary(checkEnvironment, temporary.path)
 		}
+		var machine *machineWatch
+		if request.TellMachineFailures {
+			machine = r.watchMachine(request.RunID)
+		}
 		launched := execution.Command{
 			Name:    shell,
 			Args:    []string{"-c", command},
@@ -448,6 +468,7 @@ func (r Runner) Run(ctx context.Context, request Request, sink func(execution.Ev
 			OutputRecord: execution.EventLogOf(request.RunID),
 			Redactor:     redactor,
 			Gate:         gate,
+			Started:      machine.started,
 		}
 		if request.Yield {
 			launched = yielding(launched)
@@ -466,6 +487,7 @@ func (r Runner) Run(ctx context.Context, request Request, sink func(execution.Ev
 		}
 		processResult, err := r.Process.Run(ctx, launched, func(output execution.Output) {
 			failure.add(redactor.Redact(output.Text))
+			machine.add(redactor.Redact(output.Text))
 			if tests != nil {
 				tests.add(redactor.Redact(output.Text))
 			}
@@ -525,6 +547,14 @@ func (r Runner) Run(ctx context.Context, request Request, sink func(execution.Ev
 		if gate != nil && gate.Hold != nil {
 			_ = gate.Hold.Close()
 		}
+		// A machine with no room to start even the check's own shell failed the
+		// check the way one that could not start its programs did.
+		if err != nil && machine.notStarted(err) {
+			failure.add(redactor.Redact(err.Error()))
+			now := clock.Now()
+			processResult = execution.ProcessResult{Status: execution.ProcessFailed, ExitCode: -1, StartedAt: now, FinishedAt: now}
+			err = nil
+		}
 		if err != nil {
 			return results, lastAccepted, fmt.Errorf("run check %q: %w", safeCommand, err)
 		}
@@ -557,8 +587,15 @@ func (r Runner) Run(ctx context.Context, request Request, sink func(execution.Ev
 		// line itself — and a real failure is still a failure, so it is judged
 		// as one. A check whose tool the machine refused to start
 		// (machineRefusals) could not run either, and is judged the same way.
+		//
+		// The machine having no room to start programs is asked first, whatever
+		// the output names (machineshort.go).
+		var machineShort *MachineShortage
+		if processResult.Status == execution.ProcessFailed {
+			machineShort, failure.filledMachine = machine.judge()
+		}
 		var couldNotRun string
-		if processResult.Status == execution.ProcessFailed && len(failure.names) == 0 {
+		if processResult.Status == execution.ProcessFailed && machineShort == nil && failure.filledMachine == "" && len(failure.names) == 0 {
 			couldNotRun = failure.couldNotRun
 			if couldNotRun == "" {
 				couldNotRun = failure.machineRefused
@@ -578,6 +615,8 @@ func (r Runner) Run(ctx context.Context, request Request, sink func(execution.Ev
 			StoppedByStage:  boundByStage && processResult.Status == execution.ProcessTimedOut && ctx.Err() == nil,
 			StoppedByCaller: ctx.Err() != nil && (processResult.Status == execution.ProcessTimedOut || processResult.Status == execution.ProcessCancelled),
 			CouldNotRun:     couldNotRun,
+			MachineShort:    machineShort,
+			FilledMachine:   failure.filledMachine,
 		}
 		if tests != nil && processResult.Status == execution.ProcessFailed && couldNotRun == "" {
 			read := tests.finish()
@@ -668,7 +707,7 @@ func finishPermit(permit Permit, result execution.ProcessResult, budget time.Dur
 // in the event stream long before it reaches it, and so is a stage walking
 // toward its own.
 func emitCompleted(runID string, sequence *execution.Sequence, clock execution.Clock, sink func(execution.Event) error, result Result) error {
-	return emit(runID, sequence, clock, sink, execution.EventCommandCompleted, map[string]any{
+	payload := map[string]any{
 		"command":           result.Command,
 		"kind":              "check",
 		"passed":            result.Passed,
@@ -683,7 +722,11 @@ func emitCompleted(runID string, sequence *execution.Sequence, clock execution.C
 		"stopped_by_stage":  result.StoppedByStage,
 		"stopped_by_caller": result.StoppedByCaller,
 		"could_not_run":     result.CouldNotRun,
-	})
+	}
+	if result.MachineShort != nil {
+		payload["machine_short"] = result.MachineShort.Says()
+	}
+	return emit(runID, sequence, clock, sink, execution.EventCommandCompleted, payload)
 }
 
 func emit(runID string, sequence *execution.Sequence, clock execution.Clock, sink func(execution.Event) error, eventType execution.EventType, payload any) error {

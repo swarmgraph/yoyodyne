@@ -122,6 +122,7 @@ type MergeQueueRecords interface {
 	// RecordHandoff writes the wait from a landing to the next check
 	// (mergequeuehandoff.go).
 	RecordHandoff(ctx context.Context, key runstate.MergeQueueKey, handoff runstate.MergeQueueHandoff) (bool, error)
+	MergeQueueLongWaitRecords
 }
 
 // ErrMergeQueueWorkerBusy is a queue another process is already working.
@@ -182,6 +183,11 @@ type MergeQueueWorker struct {
 	// again on it instead. It is satisfied by *gitworktree.Manager; nil goes by
 	// the local branch alone.
 	Fetch MergeQueueTargetFetcher
+	// checkingAhead marks the copy of the worker that checks a candidate ahead,
+	// and stopAhead, on the copy that works the current one, ends that check
+	// (mergequeuemachine.go).
+	checkingAhead bool
+	stopAhead     func()
 }
 
 // MergeQueueTargetFetcher brings a local target branch onto the remote's and
@@ -235,7 +241,9 @@ type MergeQueueVerification struct {
 	// UnreadableReview is why the entry is to be handed back because its
 	// reviewer answered maxMergeQueueUnreadableReviews times with no verdict that
 	// could be read, or because the copy its reviewer would be shown is too large
-	// (mergeQueueOversizedReview), and empty otherwise. The driver hands it back
+	// (mergeQueueOversizedReview), or because the machine failed one of its
+	// checks with every rerun used (mergeQueueMachineGivenUp), and empty
+	// otherwise. The driver hands it back
 	// (MergeQueuePromoter.HandBackUnreadableReview) and goes on to the next entry.
 	UnreadableReview string
 	// CheckoutRetries says each candidate checkout that failed outside the
@@ -317,6 +325,12 @@ func (w MergeQueueWorker) Work(ctx context.Context, key runstate.MergeQueueKey) 
 			outcome.UnreadableReview = unreadable.reason
 			return outcome, nil
 		}
+		var givenUp mergeQueueMachineGivenUp
+		if errors.As(err, &givenUp) {
+			outcome.UnreadableReview = givenUp.reason
+			w.reportMachine(entry, fmt.Sprintf("Merge queue entry %s on %s leaves the queue: %s. Its change is kept on its run and was charged nothing.", entry.EntryID, key.TargetBranch, givenUp.reason))
+			return outcome, nil
+		}
 		var oversized mergeQueueOversizedReview
 		if errors.As(err, &oversized) {
 			outcome.UnreadableReview = oversized.reason
@@ -336,6 +350,11 @@ func (w MergeQueueWorker) Work(ctx context.Context, key runstate.MergeQueueKey) 
 // candidate whose forge checks could not settle has the next one run the full
 // local checks (mergequeuequick.go).
 func (w MergeQueueWorker) verify(ctx context.Context, lease *runstate.Lease, key runstate.MergeQueueKey, entry runstate.MergeQueueEntry, run runstate.State, author mergeQueueAuthors, outcome MergeQueueVerification, ahead *aheadCheck) (MergeQueueVerification, error) {
+	// A queue that has waited as long as it may for the machine builds and
+	// starts nothing until the machine has room (mergequeuemachine.go).
+	if err := w.machineStillShort(ctx, key); err != nil {
+		return outcome, err
+	}
 	generation, configured, err := w.current(ctx, lease, key, entry, author, outcome.Choice, &outcome.Others, &outcome.CheckoutRetries, &outcome.Resumed)
 	outcome.Generation = generation
 	if err != nil {
@@ -360,9 +379,10 @@ func (w MergeQueueWorker) verify(ctx context.Context, lease *runstate.Lease, key
 	// A candidate whose forge checks stand in for the full check lands through
 	// a pull request, where nothing is checked ahead.
 	forge := len(generation.Checks.ForgeChecks) > 0
-	if w.CheckAhead && !forge && stagesLeft(generation) {
+	if w.CheckAhead && !forge && stagesLeft(generation) && !machineWaits(generation) {
 		ahead.start(ctx, w, lease, key, entry, generation)
 	}
+	w.stopAhead = ahead.halt
 	if forge {
 		// GitHub's checks are started as the quick local checks start, not once
 		// they pass (pushBesideQuickChecks); the review still waits for them.
@@ -1118,6 +1138,9 @@ func (w MergeQueueWorker) check(ctx context.Context, lease *runstate.Lease, key 
 		if generation.CheckRun.Problem == "" {
 			return w.moved(ctx, lease, key, generation)
 		}
+		if err := machineGaveUp(generation, generation.Candidate); err != nil {
+			return generation, false, err
+		}
 		generation = setAside(generation, runstate.MergeQueueStageChecks, generation.CheckRun.StartedAt, generation.CheckRun.Problem, w.now())
 	}
 	p := w.Pipeline
@@ -1239,7 +1262,7 @@ func (w MergeQueueWorker) check(ctx context.Context, lease *runstate.Lease, key 
 	var lastSequence uint64
 	var runErr error
 	if len(wholeCommands) > 0 {
-		results, lastSequence, runErr = p.Checks.Run(ctx, request, w.Events)
+		results, lastSequence, runErr = p.runChecks(ctx, request, w.Events, w.machineLedger(lease, key, &generation, generation.Candidate, stages))
 	} else {
 		lastSequence = generation.LastSequence
 	}
@@ -1250,7 +1273,7 @@ func (w MergeQueueWorker) check(ctx context.Context, lease *runstate.Lease, key 
 		} else {
 			request.Commands, request.Narrowing, request.LastSequence = []string{raceCheck}, &narrowing, lastSequence
 			var raced []checks.Result
-			raced, lastSequence, runErr = p.Checks.Run(ctx, request, w.Events)
+			raced, lastSequence, runErr = p.runChecks(ctx, request, w.Events, w.machineLedger(lease, key, &generation, generation.Candidate, stages))
 			results = append(results, raced...)
 		}
 	}
@@ -1277,6 +1300,10 @@ func (w MergeQueueWorker) check(ctx context.Context, lease *runstate.Lease, key 
 	if runErr != nil {
 		evidence.Problem = boundedEvidence("the checks could not be run: " + runErr.Error())
 	}
+	var short machineCouldNotStart
+	if errors.As(runErr, &short) {
+		evidence.Problem = boundedEvidence(short.Error())
+	}
 	if evidence.Problem == "" {
 		w.recordFailedChecks(ctx, generation, results, ran)
 	}
@@ -1288,6 +1315,10 @@ func (w MergeQueueWorker) check(ctx context.Context, lease *runstate.Lease, key 
 	generation.CheckRun = &evidence
 	if err := w.Queue.RecordGeneration(lease, key, generation); err != nil {
 		return generation, false, fmt.Errorf("record generation %d's checks: %w", generation.Number, err)
+	}
+	if short.wait.Command != "" {
+		err := w.stopForMachine(ctx, lease, key, &generation, short)
+		return generation, false, err
 	}
 	if runErr != nil {
 		return generation, false, fmt.Errorf("run the checks of generation %d: %w", generation.Number, runErr)

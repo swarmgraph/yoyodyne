@@ -2,6 +2,7 @@ package orchestrator
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -96,7 +97,15 @@ func (a *activeRun) settleOnBase(ctx context.Context, request checks.Request, po
 	}
 	record.Base = &settled
 	// A base run whose ending the record cannot keep settles nothing.
-	if err := a.recordUntouchedRerun(ctx, record); err != nil {
+	recordErr := a.recordUntouchedRerun(ctx, record)
+	var short machineCouldNotStart
+	if errors.As(runErr, &short) {
+		return results, last, short
+	}
+	if runErr == nil && len(onBase) > 0 && onBase[0].NotLaunched {
+		return append(slices.Clone(results[:position]), onBase[0]), last, nil
+	}
+	if recordErr != nil {
 		return results, last, nil
 	}
 	switch outcome {
@@ -133,7 +142,7 @@ func (a *activeRun) runTestsOnBase(ctx context.Context, checkouts RunBaseCheckou
 	// A check passing on the base is no evidence about the change, so it is
 	// never kept as one of the change's passed checks.
 	onBase.Finished = nil
-	results, reached, runErr = a.pipeline.Checks.Run(ctx, onBase, a.sink)
+	results, reached, runErr = a.pipeline.runChecks(ctx, onBase, a.sink, a.machineLedger(ctx))
 	return results, reached, runErr, nil
 }
 

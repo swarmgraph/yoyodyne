@@ -760,7 +760,9 @@ type RunningRun struct {
 	// again after it failed for a cause outside the work, naming the step and
 	// the local time of the next try — runstate.InstallWait.Describe — and is
 	// empty otherwise. The line says it in place of the bare phase, because a
-	// run waiting out the package registry is not doing what its phase names.
+	// run waiting out the package registry is not doing what its phase names. A
+	// run waiting for a machine that could not start a check's programs says so
+	// here too (runstate.MachineWait.Describe).
 	Install string `json:"install,omitempty"`
 	// Environments names the environments the run's work item needs whose
 	// checks did not pass before the developer's turn, each with the criteria
@@ -2541,12 +2543,16 @@ func afterReplyOf(state runstate.State, now time.Time) string {
 }
 
 // installOf is what a run in flight says while it waits to try an install step
-// again, and empty for any other run.
+// again, or for the machine to be able to start a check's programs, and empty
+// for any other run.
 func installOf(state runstate.State) string {
-	if state.InstallWait == nil {
-		return ""
+	if state.InstallWait != nil {
+		return state.InstallWait.Describe()
 	}
-	return state.InstallWait.Describe()
+	if waiting := state.MachineWaitingOn(); waiting != nil {
+		return waiting.Describe()
+	}
+	return ""
 }
 
 // readWorking is the persona conversations with a turn in flight. A conversation

@@ -2746,6 +2746,7 @@ func (s *State) recordedTexts() []recordedText {
 		}
 	}
 	s.untouchedRerunTexts(unstated)
+	s.machineWaitTexts(unstated)
 	if s.CheckFailure != nil {
 		nested("check_failure.output", "check_failure.output", &s.CheckFailure.Output, MaxCheckOutputBytes)
 		failingTestTexts(unstated, "check_failure.failing_tests", "check_failure.failing_tests", s.CheckFailure.FailingTests)
@@ -4716,6 +4717,11 @@ type State struct {
 	// bound is one per check stage per candidate commit and a restart must find
 	// the one it already spent.
 	UntouchedReruns []UntouchedRerun `json:"untouched_reruns,omitempty"`
+	// MachineWaits are what this run's checks have spent waiting for a machine
+	// that could not start programs, and their reruns once it could
+	// (machinewait.go). They outlive the attempt that made them for the reason
+	// UntouchedReruns do.
+	MachineWaits []MachineWait `json:"machine_waits,omitempty"`
 	// PathRefusal carries the protected paths the gate refused before any check
 	// ran. It is the third kind of repair input and behaves as the other two do:
 	// at most one of the three describes the current attempt, and because this
@@ -5928,6 +5934,7 @@ func (s State) Validate() error {
 			problems = append(problems, fmt.Errorf("untouched_reruns[%d]: %w", index, err))
 		}
 	}
+	problems = append(problems, validateMachineWaits(s.MachineWaits)...)
 	if s.CheckoutRestorePending && (!s.Status.Terminal() || s.ChecksPassed != nil) {
 		problems = append(problems, errors.New("an unfinished checkout restoration requires a stopped run with verification credit cleared"))
 	}

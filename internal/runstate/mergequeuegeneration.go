@@ -287,6 +287,9 @@ type MergeQueueGeneration struct {
 	// aside: started and never ended, or ended without a result. Each is kept so
 	// a reader can see why a stage ran twice.
 	Interruptions []MergeQueueInterruption `json:"interruptions,omitempty"`
+	// MachineWaits are what the generation's checks have spent waiting for a
+	// machine that could not start programs (machinewait.go).
+	MachineWaits []MachineWait `json:"machine_waits,omitempty"`
 	// ReviewRouting is where this candidate's review stands on the reviewer's
 	// endpoint pair, kept across the attempts set aside above. The candidate's
 	// review is one logical operation: it moves from the primary to the alternate
@@ -1150,6 +1153,7 @@ func (g MergeQueueGeneration) validate() error {
 			problems = append(problems, fmt.Errorf("a launch of the %s is not a whole record of a process", launch.Stage))
 		}
 	}
+	problems = append(problems, validateMachineWaits(g.MachineWaits)...)
 	for _, interruption := range g.Interruptions {
 		if len(interruption.Problem) > maxMergeQueueEvidenceText {
 			problems = append(problems, errors.New("an interruption's problem exceeds its bound"))

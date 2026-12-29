@@ -41,8 +41,8 @@ func (systemProcessTable) list() ([]processEntry, error) {
 			continue
 		}
 		// The command name is in parentheses and may hold spaces, so the fields
-		// are counted from after its closing one: state, parent, group, ... and
-		// the start time is the twentieth after it.
+		// are counted from after its closing one: state, parent, group, ... the
+		// number of threads eighteenth, and the start time twentieth.
 		closing := bytes.LastIndexByte(raw, ')')
 		if closing < 0 {
 			continue
@@ -52,7 +52,9 @@ func (systemProcessTable) list() ([]processEntry, error) {
 			continue
 		}
 		parent, _ := strconv.Atoi(fields[1])
-		entry := processEntry{PID: pid, Parent: parent, Start: fields[19], Gone: fields[0] == "Z" || fields[0] == "X"}
+		group, _ := strconv.Atoi(fields[2])
+		threads, _ := strconv.Atoi(fields[17])
+		entry := processEntry{PID: pid, Parent: parent, Group: group, Threads: threads, Start: fields[19], Gone: fields[0] == "Z" || fields[0] == "X"}
 		if open := bytes.IndexByte(raw, '('); open >= 0 && open < closing {
 			entry.Command = string(raw[open+1 : closing])
 		}

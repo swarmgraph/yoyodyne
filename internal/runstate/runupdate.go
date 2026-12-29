@@ -451,6 +451,20 @@ func (u UntouchedRerunRecorded) apply(state *State) (bool, error) {
 	return true, nil
 }
 
+// MachineWaitRecorded writes what one check on one commit has spent on a
+// machine that could not start programs (machinewait.go), in place of what was
+// recorded for the same check and commit before.
+type MachineWaitRecorded struct {
+	Wait MachineWait
+	At   time.Time
+}
+
+func (u MachineWaitRecorded) apply(state *State) (bool, error) {
+	state.MachineWaits = WithMachineWait(state.MachineWaits, u.Wait)
+	state.UpdatedAt = u.At
+	return true, nil
+}
+
 // InstallWaitRecorded puts a wait to try an install step again on the run, or
 // takes it off where Wait is nil (InstallWait).
 type InstallWaitRecorded struct {

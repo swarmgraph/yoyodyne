@@ -56,6 +56,11 @@ func TestAnEntryWaitingADayIsReportedOnceToTheLeadProductManager(t *testing.T) {
 		}
 	}
 
+	// The queue's hold for the machine is on the same record, and stays there.
+	if err := worker.holdForMachine(context.Background(), key, &runstate.MachineWait{Commit: strings.Repeat("c", 40), Command: "make test", FailedAt: now}); err != nil {
+		t.Fatal(err)
+	}
+
 	// Later passes, and a worker started afresh on the same records, file
 	// nothing more for it.
 	worker.reportLongWaits(context.Background(), key, waiting, unlanded, choice)
@@ -75,6 +80,9 @@ func TestAnEntryWaitingADayIsReportedOnceToTheLeadProductManager(t *testing.T) {
 	known, err := queue.LongWaits(key)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if known.Machine == nil || known.Machine.Command != "make test" {
+		t.Fatalf("hold for the machine = %#v, want it kept", known.Machine)
 	}
 	if _, kept := known.Reported[long.EntryID]; kept || len(known.Reported) != 1 {
 		t.Fatalf("record %+v, want only the entry still waiting", known.Reported)
