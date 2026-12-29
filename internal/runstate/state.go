@@ -2597,6 +2597,12 @@ func (s *State) recordedTexts() []recordedText {
 		for i := range d.Candidate.Artifact.Settled {
 			nested("document.candidate.artifact.settled[].names", at("document.candidate.artifact.settled", i, "names"), &d.Candidate.Artifact.Settled[i].Names, artifact.MaxReasonBytes)
 		}
+		for i := range d.Candidate.Artifact.Evidence {
+			entry := &d.Candidate.Artifact.Evidence[i]
+			nested("document.candidate.artifact.evidence[].name", at("document.candidate.artifact.evidence", i, "name"), &entry.Name, artifact.MaxReasonBytes)
+			nested("document.candidate.artifact.evidence[].names", at("document.candidate.artifact.evidence", i, "names"), &entry.Names, artifact.MaxReasonBytes)
+			nested("document.candidate.artifact.evidence[].test", at("document.candidate.artifact.evidence", i, "test"), &entry.Test, artifact.MaxReasonBytes)
+		}
 		if settle := d.Candidate.Settle; settle != nil {
 			nested("document.candidate.settle.revision.reason", "document.candidate.settle.revision.reason", &settle.Revision.Reason, artifact.MaxReasonBytes)
 			said("document.candidate.settle.revision", "document.candidate.settle.revision", &settle.Revision)

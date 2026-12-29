@@ -817,6 +817,49 @@ func (r dashboardReader) DeliveryRecords() readmodel.DeliveryRecords {
 	}
 }
 
+// VerificationRecords is the recorded checks on main and the checks the
+// configuration declares for it, the record of document checks, and the target
+// branch's history, each read when it is asked for.
+func (r dashboardReader) VerificationRecords() readmodel.VerificationRecords {
+	return readmodel.VerificationRecords{
+		MainChecks: func() (readmodel.RecordedMainChecks, error) {
+			resolved, err := loadConfiguration(r.configPath)
+			if err != nil {
+				return readmodel.RecordedMainChecks{}, err
+			}
+			recorded := readmodel.RecordedMainChecks{Here: resolved.Config.MainChecks, Forge: resolved.Config.MainForgeChecks}
+			stateRoot, err := productStateRoot(resolved)
+			if err != nil {
+				return recorded, err
+			}
+			store, err := runstate.NewMainCheckStore(stateRoot, resolved.Config.Product.ID)
+			if err != nil {
+				return recorded, err
+			}
+			recorded.Runs, err = store.List()
+			return recorded, err
+		},
+		AtOrAfter: func(ctx context.Context, given, commit string) (bool, error) {
+			git, err := r.repositoryGit()
+			if err != nil {
+				return false, err
+			}
+			return git.OnBranch(ctx, given, commit)
+		},
+		DocumentChecks: func() (map[string]doccoverage.CheckResult, error) {
+			resolved, err := loadConfiguration(r.configPath)
+			if err != nil {
+				return nil, err
+			}
+			stateRoot, err := productStateRoot(resolved)
+			if err != nil {
+				return nil, err
+			}
+			return latestDocumentChecks(resolved, stateRoot, nil)
+		},
+	}
+}
+
 // waitingOverlaps is WaitingOverlaps over the writes and the tracker it reads.
 func waitingOverlaps(ctx context.Context, document string, writes []runstate.PendingWrite, tracker orchestrator.RecurringOpenWork) (readmodel.WaitingOverlaps, error) {
 	writes = slices.DeleteFunc(writes, func(write runstate.PendingWrite) bool { return strings.TrimSpace(write.Artifact) != document })

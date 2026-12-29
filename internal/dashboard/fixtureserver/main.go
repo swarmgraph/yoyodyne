@@ -32,6 +32,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -373,6 +374,41 @@ func (r fixtureReader) DeliveryRecords() readmodel.DeliveryRecords {
 		Merges: func(context.Context, string, int) ([]doccoverage.Merge, int, error) {
 			fixture, err := held()
 			return fixture.Merges, fixture.Older, err
+		},
+	}
+}
+
+// verificationFixture is what verification-records.json holds: the runs of the
+// checks on main and each document's latest check. A document's landed changes
+// and the runs are in one order, by commit, oldest first, in Commits.
+type verificationFixture struct {
+	Commits   []string
+	Runs      []runstate.MainCheckRun
+	Documents map[string]doccoverage.CheckResult
+}
+
+// VerificationRecords answers from verification-records.json, and each record
+// holds nothing where the fixtures have none.
+func (r fixtureReader) VerificationRecords() readmodel.VerificationRecords {
+	held := sync.OnceValues(func() (verificationFixture, error) {
+		var fixture verificationFixture
+		if err := load(r.dir, "verification-records", &fixture); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return verificationFixture{}, err
+		}
+		return fixture, nil
+	})
+	return readmodel.VerificationRecords{
+		MainChecks: func() (readmodel.RecordedMainChecks, error) {
+			fixture, err := held()
+			return readmodel.RecordedMainChecks{Runs: fixture.Runs}, err
+		},
+		AtOrAfter: func(_ context.Context, given, commit string) (bool, error) {
+			fixture, err := held()
+			return slices.Index(fixture.Commits, commit) >= slices.Index(fixture.Commits, given), err
+		},
+		DocumentChecks: func() (map[string]doccoverage.CheckResult, error) {
+			fixture, err := held()
+			return fixture.Documents, err
 		},
 	}
 }

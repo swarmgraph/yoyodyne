@@ -172,11 +172,11 @@
           <div id="delivery-groups"></div>
           <p id="delivery-checks" class="note"></p>
         </section>
-        <section id="verification" class="example-area" data-example="verification" hidden>
-          <h3 class="example-heading">Example, not from your records</h3>
+        <section id="verification" class="record-area" data-state="loading" hidden>
           <p id="verification-state" class="view-title"></p>
+          <p id="verification-says" class="note" role="status" tabindex="0"></p>
           <ol id="verification-entries" class="view-entries"></ol>
-          <p id="verification-kept" class="note" role="status"></p>
+          <div id="verification-beside"></div>
         </section>
         <section id="nothing" hidden>
           <p class="note" tabindex="0">No conversation is open. Click a passage marked Thread to open its conversation, or open the menu on any passage and choose Ask about this.</p>
@@ -190,7 +190,6 @@
 {{if .MarkdownLibrary}}<script src="../assets/markdown-it.min.js"></script>
 {{end}}<script src="../assets/page-address.js"></script>
 <script src="../assets/page-words.js"></script>
-<script src="../assets/document-examples.js"></script>
 <script src="../assets/machine-bar.js" data-build="{{.Build}}"></script>
 <script src="../assets/document.js"></script>
 </body>
