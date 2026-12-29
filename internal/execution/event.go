@@ -316,7 +316,9 @@ const (
 	// the operator.message it is by sequence; and that message tried again once
 	// another message had been recorded after it, which carries what the
 	// operator.message carries so that a reader of the answers after it knows
-	// whose they are. Tried again with nothing between, it is not recorded.
+	// whose they are. Tried again with nothing between, it is not recorded,
+	// unless it was sent again from a document's page, whose new identity the
+	// log has to hold.
 	EventMessageUnanswered EventType = "message.unanswered"
 	EventMessageTriedAgain EventType = "message.tried_again"
 	// A role's session called a tool named after one of the harness's own
