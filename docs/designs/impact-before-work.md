@@ -14,7 +14,7 @@ passages:
     - id: p1.2
       at: the-ruling/2
       words: What the harness works out. For each agreed
-      changed: 1
+      changed: 4
     - id: p1.3
       at: the-ruling/3
       words: What the role writes, and where. A document
@@ -45,8 +45,8 @@ passages:
       changed: 3
     - id: p1.10
       at: the-ruling/10
-      words: Before work is admitted. Until delivery is made
-      changed: 1
+      words: Before work is admitted. Admitting work linked to
+      changed: 4
     - id: p1.11
       at: the-ruling/11
       words: Records written before this lands. Revisions without an
@@ -65,25 +65,40 @@ settled:
       outcome: new-work
       names: yoyodyne-daaaq
 status: active
-revision: 3
+revision: 4
 changed:
     action: amended
     by: architect
-    at: 2026-12-29T03:02:04.83088Z
-    reason: 'Replaces document-7646.1, which said piece 7b moved the text on who decides into the page; the asking and editing piece (yoyodyne-5hiji.3) had already put it there. Otherwise as that revision: carries the approved change from owner document page piece 7b (yoyodyne-daaaq), marks that piece built, corrects what the design says exists today, and says in rulings 3 and 9 that a proposal with no account is kept and the owner gives the account in the revision. Read from the approved change at e188402d6.'
+    at: 2026-12-29T17:11:41.13032Z
+    reason: Two rulings described stages of the build that are over. Ruling 10 said nothing links work to the passage it serves; piece 8a built the link and the refusal this ruling asked for. Ruling 2 said the panel could not yet say how a passage stands; piece 9a built that where evidence is named. Read on main at 27605992c. No decision changes.
     outcomes:
-        - passage: p1.3
-          outcome: existing-work
-          names: yoyodyne-daaaq
-        - passage: p1.9
-          outcome: existing-work
-          names: yoyodyne-daaaq
+        - passage: p1.2
+          outcome: already-true
+          names: 'Read on main at 27605992c: noteChecked in internal/readmodel/passageimpact.go says how the passage stands where evidence is named for it, and otherwise that it is not known and why. It landed with the verification panel, owner document page piece 9a (yoyodyne-4pjvh).'
+        - passage: p1.10
+          outcome: already-true
+          names: 'Read on main at 27605992c: servedPassages and unansweredQuestion in internal/chat/passageserving.go refuse naming a passage on new or admitted work while a change to it asks the operator a question he has not answered, and quote the question. It landed with owner document page piece 8a (yoyodyne-0w6b5).'
+    impact:
+        passages:
+            - passage: p1.2
+              answers:
+                - item: yoyodyne-k6p43
+                  why: The epic asks that what a change affects is shown before work starts and that what is not known is said. This describes the page as it already does both, and takes nothing away.
+                - item: yoyodyne-5hiji
+                  why: It splits and tracks the build pieces. Both pieces this names are already built beneath it, so no piece is added, removed or changed.
+                - item: yoyodyne-zgev7
+                  why: This piece lets roles name evidence for a passage. The panel already reads evidence where it is named, so what the piece builds is the same, and the wording is right before and after it lands.
+                - item: yoyodyne-vxx2w
+                  why: This piece reports failing checks and missed passages and adds kinds to Conflicts. It relies on the verification design, which does not change.
+            - passage: p1.10
+        follows:
+            - 'Nothing is left to build: the code already does what both passages now say.'
 approved:
     policy: approvals.designs
-    revision: 3
+    revision: 4
     by: harness
-    at: 2026-12-29T03:02:04.83088Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7650, for document-7650.1 under the automatic approval policy
+    at: 2026-12-29T17:11:41.13032Z
+    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 124, for document-124.1 under the automatic approval policy
 ---
 # Impact before work
 
@@ -110,7 +125,7 @@ It was written against main at 68ee9d6f on December 27, 2026. What exists today,
 ## The ruling
 
 1. **The account has two halves, and only one is written by a role.** What a change affects is worked out by the harness from records it already keeps. Which of section 3's four reasons apply is the judgment of the role writing the change, and only that half is written.
-2. **What the harness works out.** For each agreed passage a change edits, it lists the agreed passages that depend on it: those that name it as supporting them, link to it, or sit under it, read from the same links the graph is drawn from (piece 4). A link in a document's text names a heading and never one passage, so it counts for every passage in that heading's section, those under its lower headings included, and the list says "It links to the section this passage is in." A passage's link to a section it is itself in counts for nothing. A document that names another as a whole is counted in one line and not listed. The harness also lists the admitted work the waiting document overlaps, from the overlap check that exists today, and any check named against the passage. Until piece 9 records checks against passages, the panel says, in one line, that whether the running product already does what the new wording says is not known. The harness computes this list each time it is asked and keeps it nowhere.
+2. **What the harness works out.** For each agreed passage a change edits, it lists the agreed passages that depend on it: those that name it as supporting them, link to it, or sit under it, read from the same links the graph is drawn from (piece 4). A link in a document's text names a heading and never one passage, so it counts for every passage in that heading's section, those under its lower headings included, and the list says "It links to the section this passage is in." A passage's link to a section it is itself in counts for nothing. A document that names another as a whole is counted in one line and not listed. The harness also lists the admitted work the waiting document overlaps, from the overlap check that exists today. Where evidence is named for the passage, the panel says how the passage stands as it reads now, worked out as [verification made real](verification-made-real.md) (piece 9) says. Where none is named, or the header that names it cannot be read, the panel says, in one line, that whether the running product already does what the new wording says is not known, and why. The harness computes this list each time it is asked and keeps it nowhere.
 3. **What the role writes, and where.** A document write that changes an agreed passage with any outcome but `wording-only` carries a new field, `impact`, beside `outcomes`. For each such passage it says, for every dependent passage and overlapping item the harness listed, either that one of the four reasons applies, by its word, or that none does and why. It may add lines saying what follows once the change is built. A proposal to another role's document carries the same field, written by the proposer, and the owning role's revision that carries the proposal starts from it and may add to it. A proposal with no account is still kept, because it is free text and the harness cannot tell which passages it would edit; the owner then gives the account in the revision that writes the change. Before publication the account is kept on the waiting write or the proposal, where those are kept today. At publication the harness copies it into the revision's own entry in the header, under `impact`, as it copies the outcomes. No new store is added.
 4. **The four reasons, by their words.** `goals-admit`: it would change what a goal admits or refuses. `dependent-weakened`: it weakens or removes an agreed passage that another agreed passage, or admitted work, depends on. `running-work-changed`: it changes a number, limit or exception in a way that would change work already running. `leaves-contradiction`: it leaves two agreed passages contradicting each other. They are section 3's list, unchanged, and the list stays closed.
 5. **At most one question to the owner in a revision.** Where any reason applies, the account carries exactly one question: what is asked, the word for the reason that makes it his, and what answering unblocks. A change that raises two decisions is written as two revisions, one decision each. This is the operator's rule that he is asked one decision per question, held where the question is made rather than left to the asker.
@@ -118,7 +133,7 @@ It was written against main at 68ee9d6f on December 27, 2026. What exists today,
 7. **What the harness checks when the role writes, refusing the document back with each problem named.** A changed agreed passage that needs an account and has none. A dependent passage or overlapping item the harness listed that the account does not answer; one that several changed passages share is answered once, under any of them, and that answer counts for all of them. A reason that is not one of the four words. A reason that applies with no question. A question with no reason, no wording or nothing it unblocks. More than one question. A question on a revision that also marks itself as consistent with intent, which would let it pass without the operator. The passage identity check and the outcome check come first, so an account always names passages the harness has matched.
 8. **Bounded.** An account answers at most 50 dependents and items, each counted once however many changed passages share it. A change to several passages with more than 50 between them is refused back, telling the role to split it. Where one changed passage alone has more than 50, a split cannot help. The account then answers the 50 its list shows, and must carry a line on what follows that speaks for the ones left out: that none of the four reasons applies to them and why, or which one does, with its question. Each line is held to the existing bound on a revision's reason, 1 KiB. The list the harness works out is cut at 50, with the number left out said.
 9. **An impact found during development.** A developer or reviewer who finds that work in flight would meet one of the four reasons proposes the change to the document's owner, and the proposal carries an account and its question under the same checks. The question is put to the owner on the revision that carries the proposal, before the change is treated as accepted, as section 3 asks. Where the proposal came with no account, the owning role's revision must give one, so the question is not lost.
-10. **Before work is admitted.** Until delivery is made real (piece 8), nothing links a work item to the passage it serves, so the harness cannot refuse an admission while a question waits. What holds until then: an outcome of `new-work` must name an item created after the edit (piece 6), and the revision recording that outcome cannot be confirmed before the operator answers. Piece 8's design must add the refusal: admitting work linked to a passage whose change waits on the owner's answer is refused, naming the question.
+10. **Before work is admitted.** Admitting work linked to a passage whose change waits on the owner's answer is refused, naming the question, and so is linking an item already admitted to that passage. [Delivery made real](delivery-made-real.md) (piece 8) links a work item to the passage it serves, and added the refusal (`internal/chat/passageserving.go`). Work that names only its goal is not held up, because nothing says which passage it serves. For that work, what holds is this: an outcome of `new-work` must name an item created after the edit (piece 6), and the revision recording that outcome cannot be confirmed before the operator answers.
 11. **Records written before this lands.** Revisions without an account are shown as made before impact was recorded, and are never treated as waiting on anyone.
 
 ## Why a heading's link counts for the whole section
