@@ -4,7 +4,7 @@ kind: design
 title: A message sent from a document's page is kept until the conversation holds it, sent at most once, and shown at every step
 supports:
     - v1-goals
-built: proposed
+built: built
 parent: document-tree-as-the-specification
 passages:
     - id: p0.1
@@ -56,18 +56,18 @@ passages:
       words: The conversation's record and its log are written
       changed: 0
 status: active
-revision: 1
+revision: 2
 changed:
     action: amended
     by: architect
-    at: 2026-12-29T05:33:13.73752Z
-    reason: Section 5 said the document page's design allows three marks on an unselected passage, and that this design decides until that sentence is revised. The document page's design now names Answer on its way as one of four marks, so section 5 points to it instead. Nothing about what is built changes.
+    at: 2026-12-29T11:39:49.376073Z
+    reason: 'Carries the approved change from the second build piece (yoyodyne-5qju6): once it lands both pieces are built, so the header says built and this section says it describes the page as it was before them. No ruling changes. Held until that item closes.'
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-29T05:33:13.73752Z
-    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 17, for document-17.1 under the automatic approval policy
+    at: 2026-12-29T11:39:49.376073Z
+    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 45, for document-45.1 under the automatic approval policy
 ---
 # A message sent from a document's page is kept until the conversation holds it, sent at most once, and shown at every step
 
@@ -81,14 +81,14 @@ It serves the goal that an owner can work from the document tree on the document
 
 ## What happens today
 
-Read at main 1cfeb4c41.
+Both build pieces have landed: keeping each accepted message (yoyodyne-s59m1), and showing how far each has got (yoyodyne-5qju6). The page now works as the sections below say. The rest of this section describes the page as it was before them, read at main 1cfeb4c41, because it is what the ruling answers.
 
-- `AskAboutPassage` in `internal/cli/dashboardacts.go` answers the page at once, then sends the message in the background. The message waits there, in memory only, for as long as the Lead Product Manager's conversation is busy with another turn. A dashboard that stops then loses it.
-- Once the conversation is free, the message is written to its log before anything slow is read (`RecordMessage` in `internal/chat/messagerecord.go`). From then on it is safe, and `ReadPassageThread` in `internal/readmodel/passagethread.go` finds it.
-- The log says when a message ended without an answer (`message.unanswered`), and the conversation's record names each message whose answer is not finished. The thread reads neither.
-- What the page knows of a message on its way is a variable in `document.js`, which a refresh empties. A failure before the message is recorded goes only to the dashboard's own output.
+- `AskAboutPassage` in `internal/cli/dashboardacts.go` answered the page at once, then sent the message in the background. The message waited there, in memory only, for as long as the Lead Product Manager's conversation was busy with another turn. A dashboard that stopped then lost it.
+- Once the conversation was free, the message was written to its log before anything slow was read (`RecordMessage` in `internal/chat/messagerecord.go`). From then on it was safe, and `ReadPassageThread` in `internal/readmodel/passagethread.go` found it.
+- The log said when a message ended without an answer (`message.unanswered`), and the conversation's record named each message whose answer was not finished. The thread read neither.
+- What the page knew of a message on its way was a variable in `document.js`, which a refresh emptied. A failure before the message was recorded went only to the dashboard's own output.
 
-So one stretch has no record at all: from the moment the page is told the message was accepted until the conversation holds it. Everything after that is recorded and only has to be shown.
+So one stretch had no record at all: from the moment the page was told the message was accepted until the conversation held it. Everything after that was recorded and only had to be shown.
 
 ## The ruling
 
