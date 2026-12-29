@@ -20,7 +20,7 @@ const noManagers = (standing) => Object.assign(standing, { program_managers: [],
 // openChanging opens a sample whose readings a test can change. change alters
 // one reading from the next ask on, given what the sample answers, or fails
 // the ask where it is given "unreachable"; and then the page's clock is moved
-// past that ask.
+// until that ask is sent, and the ask is waited for.
 async function openChanging(page, sample) {
   const changes = {};
   await page.clock.install();
@@ -40,12 +40,16 @@ async function openChanging(page, sample) {
   await openLoaded(page, sample);
   return async function change(reading, to) {
     changes[reading] = to;
-    const asked = page.waitForEvent("requestfinished", { predicate: (request) => request.url().endsWith("/api/" + reading) });
-    const failed = page.waitForEvent("requestfailed", { predicate: (request) => request.url().endsWith("/api/" + reading) });
-    asked.catch(() => {});
-    failed.catch(() => {});
-    await page.clock.runFor(reading === "standing" ? 10500 : 60500);
-    await (to === "unreachable" ? failed : asked);
+    let next = null;
+    const sent = page.waitForEvent("request", (request) => new URL(request.url()).pathname === "/api/" + reading)
+      .then((request) => { next = request; });
+    sent.catch(() => {});
+    // The page sets its next ask only once the last is answered, and waits
+    // longer after a failed one, so the clock moves until the ask is sent.
+    while (!next) {
+      await page.clock.runFor(5000);
+    }
+    await next.response();
   };
 }
 
@@ -105,9 +109,7 @@ test("a section whose reading is out of date keeps its place, says so, and is no
   await expect(yours).not.toContainText("Nothing waits on you.");
 
   // Read again, they join the line again.
-  await page.clock.runFor(20000);
   await change("standing", null);
-  await page.clock.runFor(60000);
   await expect(line(page)).toHaveText(says(allEmpty));
   await expect(yours).toContainText("Nothing waits on you.");
 });
