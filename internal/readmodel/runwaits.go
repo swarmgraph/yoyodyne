@@ -79,6 +79,8 @@ func waitOf(state runstate.State, run RunningRun, paused bool, diskHeld string) 
 		return &runWait{what: "waiting on the shared remote: " + state.SpendWait.Summary(), sinceSaid: true}
 	case state.InstallWait != nil:
 		return &runWait{what: "waiting to try an install step again: " + state.InstallWait.Describe()}
+	case state.MachineWaitingOn() != nil:
+		return &runWait{what: state.MachineWaitingOn().Describe()}
 	case state.Phase == runstate.PhaseChecking && state.CheckStage != nil && state.CheckStage.PermitWait.Waiting():
 		permit := state.CheckStage.PermitWait
 		what := "waiting on a free place among this machine's heavy checks to run " + permit.Check

@@ -171,6 +171,9 @@ func (w MergeQueueWorker) checkBase(ctx context.Context, lease *runstate.Lease, 
 	if err := w.paused(runstate.MergeQueueStageBase); err != nil {
 		return generation, err
 	}
+	if err := w.machineStillShort(ctx, lease, key, &generation, generation.TargetBase); err != nil {
+		return generation, err
+	}
 	hold, err := w.holdStage(lease, key, generation, runstate.MergeQueueStageBase)
 	if err != nil {
 		return generation, err
@@ -203,21 +206,24 @@ func (w MergeQueueWorker) checkBase(ctx context.Context, lease *runstate.Lease, 
 		}
 		return generation, nil
 	}
-	results, lastSequence, runErr := w.Pipeline.Checks.Run(ctx, checks.Request{
+	results, lastSequence, runErr := w.Pipeline.runChecks(ctx, checks.Request{
 		RunID:        generation.EventStream(),
 		Directory:    checkout,
 		Commands:     []string{command},
 		LastSequence: generation.LastSequence,
 		Narrowing:    &checks.Narrowing{Whole: true, Reason: "the target is checked whole at a merge queue candidate's base"},
 		Gate:         launched.gate,
-	}, w.Events)
+	}, w.Events, w.machineLedger(lease, key, &generation, generation.TargetBase, queueCheckStagesOf(ctx)))
 	if lastSequence > generation.LastSequence {
 		generation.LastSequence = lastSequence
 	}
 	recorded := *generation.BaseCheck
 	finished := w.now()
 	recorded.FinishedAt = &finished
+	var short machineCouldNotStart
 	switch {
+	case errors.As(runErr, &short):
+		recorded.Problem = boundedEvidence(short.Error() + ", on the base")
 	case runErr != nil:
 		recorded.Problem = boundedEvidence("the check could not be run on the base: " + runErr.Error())
 	case len(results) != 1:
@@ -243,6 +249,10 @@ func (w MergeQueueWorker) checkBase(ctx context.Context, lease *runstate.Lease, 
 	generation.BaseCheck = &recorded
 	if err := w.Queue.RecordGeneration(lease, key, generation); err != nil {
 		return generation, fmt.Errorf("record generation %d's base check: %w", generation.Number, err)
+	}
+	if short.wait.Command != "" {
+		err := w.stopForMachine(ctx, lease, key, &generation, short)
+		return generation, err
 	}
 	if runErr != nil {
 		return generation, fmt.Errorf("run %s on the base of generation %d: %w", command, generation.Number, runErr)

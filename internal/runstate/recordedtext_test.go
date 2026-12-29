@@ -245,6 +245,8 @@ var structuredStrings = map[string]string{
 	"review_finding_details[].disposition":                 "an enumeration",
 	"review_finding_details[].absent":                      "a repository-relative path validated by review.Finding.Validate and checked against the repository evidence",
 	"check_failure.command":                                "a configured command or the names of recorded forge checks",
+	"machine_waits[].commit":                               "matched against the commit pattern",
+	"machine_waits[].command":                              "a configured command",
 	"untouched_reruns[].stage":                             "one of the two check stages, checked by UntouchedRerun.Validate",
 	"untouched_reruns[].commit":                            "matched against the commit pattern",
 	"untouched_reruns[].command":                           "a configured command",

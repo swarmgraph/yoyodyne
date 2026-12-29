@@ -1205,6 +1205,8 @@ var notAStep = map[string]string{
 	"recheckChangedCheckSet":          "decides, at the promotion, whether a document or weekly header landing whose list of checks changed after they passed runs candidate.check again over the approved change, and records its failure as candidate.check's own would be",
 	"checkLimit":                      "works out one check's own time limit as it begins, inside candidate.check",
 	"testEnvironmentsAtSubmittedHead": "runs, inside candidate.check once the configured checks pass, the test of each environment whose check passed at the submitted commit, and hands a failure back as candidate.check's own would be",
+	"blockOnMachineShort":             "ends a run one of whose checks the machine kept failing for want of room to start programs, inside candidate.check, as blockOnNoCheckRan does",
+	"machineLedger":                   "is where candidate.check keeps what its checks have waited for the machine, on the run's record",
 	"rerunUntouched":                  "runs, inside candidate.check, the one rerun of a failure confined to tests the change does not touch and the checks after it, so the stage reaches its verdict",
 
 	// The declarative path. These step the workflow instance a run is observed

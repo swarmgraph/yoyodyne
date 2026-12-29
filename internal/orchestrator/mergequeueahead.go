@@ -242,9 +242,12 @@ func (w MergeQueueWorker) checkAhead(ctx context.Context, lease *runstate.Lease,
 	}
 	var wait mergeQueueWait
 	var unreadable mergeQueueUnreadableReview
+	var givenUp mergeQueueMachineGivenUp
 	switch {
 	case errors.As(err, &wait):
 		return skip(wait.reason)
+	case errors.As(err, &givenUp):
+		return skip(givenUp.reason + "; the entry leaves the queue when the queue reaches it")
 	case errors.As(err, &unreadable):
 		// Nothing is handed back for a candidate checked ahead; the entry is handed
 		// back when it is the one worked, from the same count on its record.

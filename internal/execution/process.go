@@ -128,6 +128,11 @@ type Command struct {
 	// see launchgate.go. A platform that cannot gate a launch refuses it with
 	// ErrGateUnsupported rather than running it ungated.
 	Gate *LaunchGate
+	// Started, when set, is told which process the command is as soon as it
+	// exists, for a caller that counts what the command starts. It records
+	// nothing and refuses nothing; a launch that must be written down first uses
+	// Gate.
+	Started func(StartedProcess)
 	// EndsOnItsOwn has the process's own group carry its Timeout, so the
 	// command and everything it started are ended shortly after the limit even
 	// where the process that started it has gone and its timer with it; see
@@ -433,6 +438,9 @@ func (r OSProcessRunner) Run(ctx context.Context, command Command, observer Outp
 			return result, fmt.Errorf("%w: register the launch of %q: %w", ErrProcessNotStarted, command.Name, registered)
 		}
 		gate.release()
+	}
+	if command.Started != nil {
+		command.Started(StartedProcess{PID: process.Process.Pid, ProcessGroup: processGroupOf(process), StartedAt: result.StartedAt})
 	}
 	// The budget's clock starts here, with the process running, and never
 	// earlier: see OSProcessRunner.budget for what arming it before Start cost.
