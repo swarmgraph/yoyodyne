@@ -11,22 +11,22 @@ covers:
     - internal/config/endpoints.go
     - internal/spend
     - internal/cost
-checked_at: d3fa02f79368788a07a45d4c1571c8f5487668c6
+checked_at: 5da30563d841894423625e9f92e9d142e68e1eed
 built: partly built
 parent: provider-adapters
 status: active
-revision: 14
+revision: 15
 changed:
     action: amended
     by: architect
-    at: 2026-12-27T22:40:53.867945Z
-    reason: Clean-up of missing links from parents to their children (yoyodyne-kdknb), serving the document tree epic (yoyodyne-k6p43). On main at d3fa02f7 this design does not link to its one child, the live sandbox checks design, which names it as parent. This adds one sentence after the adapter's list of what it supplies, where the sandbox mapping is named, linking down to it. Every other line of the section is unchanged, and no rule changes.
+    at: 2026-12-29T19:06:04.414503Z
+    reason: A developer reported that the Lead Product Manager's instructions are too large for one command line argument on Linux (report-c877ee3f493fff3bbf309a14d61fb04d, from yoyodyne-zgev7). The code confirms how they are passed. This adds build piece 3, which passes every role's instructions to Claude Code in a file. It serves the epic (yoyodyne-k6p43) because an owner's questions beside a passage go to the Lead Product Manager, who could not start there on Linux. Pieces 1 and 2 are unchanged.
 approved:
     policy: approvals.designs
-    revision: 14
+    revision: 15
     by: harness
-    at: 2026-12-27T22:40:53.867945Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7396, for document-7396.1 under the automatic approval policy
+    at: 2026-12-29T19:06:04.414503Z
+    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 151, for document-151.1 under the automatic approval policy
 ---
 # Provider adapters and execution endpoints
 
@@ -159,6 +159,23 @@ As the review of designs against code found it on main at 848d86190, on November
 
    Its tests show that an MCP server, a sandbox or approval setting, and a profile set in the account's file do not reach a run, for the developer, the reviewer and a management role, fresh and resumed. They also show that nothing is written under `~/.codex` or inside any account's own home, the default account's and one configured at `accounts/<alias>/` alike, and that a session started under the earlier home still resumes without signing in again.
 2. **Cost reading leaves the Claude Code adapter.** This is the same piece as the first build piece in [provider usage and cost](provider-usage-and-cost.md), and is admitted once, not twice. Not built.
+3. **Claude Code is given a role's instructions in a file.** Not built. About 300 changed lines, tests included.
+
+   **Why.** Read on main at 5da30563 on December 29, 2026: the Claude Code adapter passes the whole of a role's instructions as one command line argument, `--append-system-prompt` (`Run` in `internal/backend/claudecode/backend.go`). Linux refuses to start a program given a single argument of 131,072 bytes or more, counting its closing zero byte. macOS limits only the total, at a much higher figure, so the fault does not show there. The developer who built naming evidence for agreed passages (yoyodyne-zgev7) calculated about 138,000 bytes for the Lead Product Manager's instructions with the role's real description. A recurring pass adds the product documents to the same argument (`withPassBriefing` in `internal/chat/passcontext.go`), which in this repository is about 45,000 bytes more, so other management roles' passes may be over the limit too. Nobody has run this on Linux; the sizes are calculated.
+
+   **The rule.** The Claude Code adapter never passes a role's instructions as an argument.
+
+   - It writes them, byte for byte what it would have passed, to a file, and names the file with `--append-system-prompt-file`. It does this for every session that has instructions, whatever their size and whatever the system.
+   - The file is readable only by its owner, inside a new folder that only its owner can open, in the system's temporary folder. The Codex adapter already makes its folder for sessions that only read there.
+   - It is written before the check that the reading guard will run, because that check starts Claude Code with the session's own arguments. It is removed when the call returns, however the call ended. A copy left by a harness that was killed is never read again, and is left for the system to clear.
+   - A session whose file cannot be written is not started, and the error says so.
+   - The record of what the invocation was sent still holds the text itself, not the file's path.
+
+   **The check on an upgraded Claude Code.** `reliedFlags` in `internal/backend/claudecode/settingscheck.go` names the new flag in place of the old one. The recorded help for 2.1.286 names it only inside the description of `--bare`, as `--append-system-prompt[-file]`, and `helpNames` finds only a flag that opens an option line. Changing the list alone would therefore refuse every developer's start. The same change teaches the check to accept that spelling for this flag.
+
+   **What was rejected.** Shortening the instructions until they fit: they grow with each tool a role is given and with the project's own product documents, so the limit would be met again. Using a file only on Linux, or only above a size: the path would then go unused where this product is developed, and would fail first on somebody else's machine. Moving the instructions into the message on standard input: they would no longer be the session's instructions, and a provider would treat them as the message's text. The constraint that decided it: the size of a role's instructions depends on the project, so no fixed limit on one argument can hold for every project.
+
+   **How it is shown to work.** A test gives each role instructions of more than 200,000 bytes and finds no argument of 131,072 bytes or more, for a first turn, a resumed turn and a recurring pass with its product documents. The test helper `argumentsFitLinux`, which naming evidence for agreed passages (yoyodyne-zgev7) adds to `internal/cli/providerbinary_test.go`, is used where it has landed. A test finds that the file held exactly the instructions while Claude Code ran, that only its owner could read it, and that it is gone after a success, a failure, a cancelled call and a refused reading guard. A test that asks the installed Claude Code, against the stand-in for the model the harness already serves itself, finds the file's text in the instructions it sends. On the forge's Linux check, a test starts a real program through the harness's runner with instructions of that size.
 
 ## What a reviewer can check
 
