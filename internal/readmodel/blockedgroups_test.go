@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/backlog"
+	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/epicprogress"
 	"github.com/mason-bryant/yoyodyne/internal/epicscope"
@@ -809,5 +810,26 @@ func TestNoWordCheckNoteIsPrintedWhereTheHarnessStands(t *testing.T) {
 		if strings.Contains(entry.CitedWhat()+entry.CitedWhose(), "[wording:") {
 			t.Errorf("the entry the dashboard shows carries a word-check note: %q", entry.CitedWhat())
 		}
+	}
+}
+
+// Only an entry of the operator's names the passages its work item serves, the
+// newest line for each.
+func TestAnEntryWaitingOnTheOperatorNamesThePassagesItsWorkServes(t *testing.T) {
+	t.Parallel()
+
+	const line = "Serves passage: lending p1.1 at revision "
+	standing := Standing{
+		Problems: []Problem{{Identity: "mine", Entry: Attention{WorkItemID: "ex-1"}}, {Identity: "none", Entry: Attention{WorkItemID: "ex-2"}}, {Identity: "itemless"}, {Identity: "hers", Entry: Attention{WorkItemID: "ex-1"}}},
+		BlockedGroups: []BlockedGroup{
+			{Key: BlockedYours, Entries: []BlockedEntry{{Identity: "mine"}, {Identity: "none"}, {Identity: "itemless"}}},
+			{Key: BlockedProductManager, Entries: []BlockedEntry{{Identity: "hers"}}},
+		},
+	}
+	standing.NameServedPassages([]beads.WorkItem{{ID: "ex-1", Notes: line + "2\n" + line + "3"}, {ID: "ex-2", Notes: "Goal served: doors"}})
+	yours := standing.BlockedGroups[0].Entries
+	if len(yours[0].Serves) != 1 || yours[0].Serves[0] != (ServedPassage{Document: "lending", Passage: "p1.1", Revision: 3}) ||
+		yours[1].Serves != nil || yours[2].Serves != nil || standing.BlockedGroups[1].Entries[0].Serves != nil {
+		t.Fatalf("groups = %+v", standing.BlockedGroups)
 	}
 }

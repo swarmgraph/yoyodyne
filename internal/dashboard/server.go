@@ -62,8 +62,11 @@
 // in one document at /api/document-changes, which that page's Changes view
 // asks, what a change to one passage would affect at
 // /api/documents/<id>/impact, which that page's editor and impact panel ask,
-// and what became of each edit to one passage at
-// /api/documents/<id>/outcomes, which that page's outcome panel asks.
+// what became of each edit to one passage at
+// /api/documents/<id>/outcomes, which that page's outcome panel asks,
+// and the work that carries out one passage at
+// /api/documents/<id>/delivery, which that page's delivery panel asks, and,
+// with no passage, its Conflicts view.
 // The page never reads the tracker; the card and the backlog are
 // the read model's projections of it, served here like the rest.
 //
@@ -87,6 +90,7 @@
 package dashboard
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"crypto/subtle"
@@ -235,6 +239,10 @@ type Reader interface {
 	// the work an account of what a change affects names. It is asked for only
 	// where one names work whose title is not already read.
 	WorkItemTitles(ctx context.Context) (*readmodel.WorkItemTitles, error)
+	// DeliveryRecords is where that page's delivery panel and Conflicts view
+	// read the work linked to a document's passages. Nothing is read until the
+	// reading asks, and a record that fails is said in the answer.
+	DeliveryRecords() readmodel.DeliveryRecords
 }
 
 // Server is one dashboard process: the token it generated or was handed, the
@@ -915,6 +923,10 @@ func (s *Server) serveDocument(writer http.ResponseWriter, request *http.Request
 		s.servePassageImpact(writer, request, document)
 		return
 	}
+	if document, isDelivery := strings.CutSuffix(id, documentDeliverySuffix); isDelivery {
+		s.serveDocumentDelivery(writer, request, document)
+		return
+	}
 	if !readmodel.ValidDocumentID(id) {
 		refuse(writer, request, http.StatusNotFound, "nothing is served at that path")
 		return
@@ -1093,6 +1105,60 @@ func (s *Server) serveDocumentOutcomes(writer http.ResponseWriter, request *http
 		return
 	}
 	s.serveReading(writer, request, func(context.Context) (any, error) { return outcomes, err })
+}
+
+// documentDeliverySuffix is where the page for one document reads the work that
+// carries out a passage, after the document's own address, as
+// ?passage=<identity or address>. With &revision=<n> it is what the passage with
+// that identity said at that revision, and with no passage it is the document's
+// flagged work. It is cut from what follows /api/documents/, so a document whose
+// id is "delivery" keeps its own address.
+const documentDeliverySuffix = "/delivery"
+
+// serveDocumentDelivery is one of the three delivery readings of a document, up
+// to the commit of the latest documents reading.
+func (s *Server) serveDocumentDelivery(writer http.ResponseWriter, request *http.Request, id string) {
+	query := request.URL.Query()
+	passage := query.Get("passage")
+	if !readmodel.ValidDocumentID(id) {
+		refuse(writer, request, http.StatusNotFound, "nothing is served at that path")
+		return
+	}
+	if passage != "" && !readmodel.ValidPassageIdentity(passage) && !readmodel.ValidPassageAddress(passage) {
+		refuse(writer, request, http.StatusBadRequest, "a delivery is read for one passage, by its identity or its address")
+		return
+	}
+	revision, err := strconv.Atoi(cmp.Or(query.Get("revision"), "0"))
+	if err != nil || revision < 0 || query.Has("revision") && !readmodel.ValidPassageIdentity(passage) {
+		refuse(writer, request, http.StatusBadRequest, "a passage is read at a revision by its identity and the revision's number")
+		return
+	}
+	latest, err := s.documents.latest(request.Context())
+	if err != nil {
+		refuseReading(writer, request, err)
+		return
+	}
+	reading, _ := latest.(readmodel.DesignDocuments)
+	records := s.reader.DeliveryRecords()
+	records.Placed = s.placed.rows()
+	var delivery any
+	switch {
+	case query.Has("revision"):
+		delivery, err = readmodel.ReadPassageAtRevision(request.Context(), reading, id, passage, revision, s.reader.DocumentLandings, s.reader.DocumentText)
+	case passage != "":
+		delivery, err = readmodel.ReadPassageDelivery(request.Context(), reading, id, passage, s.reader.DocumentLandings, s.reader.DocumentText, records)
+	default:
+		delivery, err = readmodel.ReadDocumentDelivery(request.Context(), reading, id, s.reader.DocumentLandings, s.reader.DocumentText, records)
+	}
+	switch {
+	case errors.Is(err, readmodel.ErrNoSuchDocument):
+		refuse(writer, request, http.StatusNotFound, "nothing is served at that path")
+		return
+	case errors.Is(err, readmodel.ErrNoSuchPassage):
+		refuse(writer, request, http.StatusNotFound, "the document as last read holds no such passage")
+		return
+	}
+	s.serveReading(writer, request, func(context.Context) (any, error) { return delivery, err })
 }
 
 // passageThreadPath is where the page for one document reads the thread

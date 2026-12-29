@@ -341,6 +341,12 @@ func TestTheFixturesAreTheReadModelsShape(t *testing.T) {
 					t.Fatalf("fixture %s names %s, which has nothing waiting that overlaps work or says what it affects", name, document)
 				}
 			}
+		case name == "delivery-records":
+			// The records the sample documents' delivery is read from, whose shape
+			// is the sample data server's own. A link names a document by its id.
+			if !strings.Contains(string(body), "Serves passage: sample-goals p1.1 at revision ") {
+				t.Fatalf("fixture %s links no work to the sample goals", name)
+			}
 		case strings.HasPrefix(name, "epics-"):
 			// The mode and the open epics, which the scenarios put in a standing,
 			// as the server sends them: the mode in status's words, and each open
@@ -365,7 +371,7 @@ func TestTheFixturesAreTheReadModelsShape(t *testing.T) {
 				t.Fatalf("fixture %s carries no stall", name)
 			}
 		default:
-			t.Fatalf("fixture %s is none of a standing, a summary, a throughput, a spend, an accomplishment, an item, a report, a documents reading, the work waiting changes overlap, the mode and its epics, or a list of stalls", name)
+			t.Fatalf("fixture %s is none of a standing, a summary, a throughput, a spend, an accomplishment, an item, a report, a documents reading, the work waiting changes overlap, the records a delivery is read from, the mode and its epics, or a list of stalls", name)
 		}
 	}
 	if standings < 4 || throughputs < 3 || spends < 3 || items < 3 || reports < 3 || summaries < 3 {

@@ -36,6 +36,7 @@ package readmodel
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strconv"
 	"strings"
@@ -136,16 +137,25 @@ func ReadWorkItemTitles(ctx context.Context, sources Sources) (*WorkItemTitles, 
 	if sources.Tracker == nil {
 		return nil, nil
 	}
+	items, err := ReadEveryWorkItem(ctx, sources)
+	if err != nil {
+		return UnreadableWorkItemTitles(sources.now(), sources.TrackerPrefixes...), err
+	}
+	return NewWorkItemTitles(items, sources.TrackerPrefixes...), nil
+}
+
+// ReadEveryWorkItem is every item the tracker holds, closed work included, out
+// of the product's shared reading where the sources carry one.
+func ReadEveryWorkItem(ctx context.Context, sources Sources) ([]beads.WorkItem, error) {
+	if sources.Tracker == nil {
+		return nil, errors.New("no tracker is configured")
+	}
 	if sources.TrackerReadings != nil {
 		var shared *sharedTracker
 		ctx, sources, shared = sources.sharing(ctx)
 		defer shared.finish()
 	}
-	items, err := sources.list(ctx, "")
-	if err != nil {
-		return UnreadableWorkItemTitles(sources.now(), sources.TrackerPrefixes...), err
-	}
-	return NewWorkItemTitles(items, sources.TrackerPrefixes...), nil
+	return sources.list(ctx, "")
 }
 
 // Index is the matcher's knowledge of this reading, which is what text being
