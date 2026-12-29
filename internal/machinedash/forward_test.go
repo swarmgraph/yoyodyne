@@ -466,7 +466,7 @@ func TestTheDecodedAddressIsJudgedAndForwardedAndAmbiguousOnesAreRefused(t *test
 
 	// (c) Every encoded spelling of each reading the factory guards is that
 	// reading: refused without a token, and forwarded as it with one.
-	for _, reading := range []string{"/api/standing", "/api/summary", "/api/throughput", "/api/spend", "/api/backlog", "/api/delivery",
+	for _, reading := range []string{"/api/standing", "/api/summary", "/api/throughput", "/api/spend", "/api/backlog", "/api/work-items", "/api/delivery",
 		"/api/accomplishment", "/api/documents", "/api/documents/brief", "/api/session", "/api/items/yoyodyne-1", "/api/program-managers/pm"} {
 		for _, spelling := range spellings(reading) {
 			if answer := send(server, http.MethodGet, "/factories/shop"+spelling, "", nil); answer.Code != http.StatusUnauthorized {
