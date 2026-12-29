@@ -56,18 +56,18 @@ passages:
       words: The conversation's record and its log are written
       changed: 0
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-29T03:05:30.123269Z
-    reason: 'Rules on the developer''s question for the message sent from a document''s page (yoyodyne-s59m1): a sent message is held only in the dashboard''s memory while the conversation is busy, so a refresh hides it and a restart loses it. It permits one new record of waiting work, says why no existing list or record fits, names its one writer, how it is sent at most once across restarts and two dashboards, how long a failed one is kept, and what the page shows at each step.'
+    at: 2026-12-29T05:33:13.73752Z
+    reason: Section 5 said the document page's design allows three marks on an unselected passage, and that this design decides until that sentence is revised. The document page's design now names Answer on its way as one of four marks, so section 5 points to it instead. Nothing about what is built changes.
 approved:
     policy: approvals.designs
-    revision: 0
+    revision: 1
     by: harness
-    at: 2026-12-29T03:05:30.123269Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7661, for document-7661.1 under the automatic approval policy
+    at: 2026-12-29T05:33:13.73752Z
+    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 17, for document-17.1 under the automatic approval policy
 ---
 # A message sent from a document's page is kept until the conversation holds it, sent at most once, and shown at every step
 
@@ -208,7 +208,7 @@ While a message about a passage is on its way or being answered, the passage car
 
 The page asks for its document's threads every 30 seconds today. While any passage has an answer on its way, it asks every 10 seconds.
 
-[The document page's design](document-tree-as-the-specification.md#7-the-document-page) says an unselected passage shows three marks and nothing else. This mark is a fourth. This design decides until that sentence is revised, and the architect revises it once this has landed.
+[The document page's design](document-tree-as-the-specification.md#7-the-document-page) names this as one of the four marks an unselected passage may show, and gives the check a reviewer makes of it.
 
 Every session that may read a thread sees these messages, as it sees the rest of the thread.
 
