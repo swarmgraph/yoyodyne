@@ -12,22 +12,22 @@ covers:
     - internal/cli/dashboardacts.go
     - internal/cli/dashboardchild.go
     - internal/maystart/inside.go
-checked_at: 2cbed6174981fc363dd72919a49aa217d6efb87e
+checked_at: 3eeac684feccf493de2032b66937220186a4e524
 built: partly built
 parent: dashboard
 status: active
-revision: 8
+revision: 9
 changed:
     action: amended
     by: architect
-    at: 2026-12-29T07:24:56.645917Z
-    reason: 'yoyodyne-8a8zs.10: the one line that the front page''s empty sections share is being built, and three passages here said it was not. The design no longer keeps its own word on that: it says which list in Dashboard styles names the rules not built yet, and the change that builds a rule takes its line off that list, so this text is true both before and after the change lands. The line leaves the Not built list, and the sentences beginning Until leave section 2, Open epics, and the rule on sections with nothing in them. No rule changes.'
+    at: 2026-12-29T13:29:22.085968Z
+    reason: 'yoyodyne-46bsa: how to run the dashboard''s browser tests now has a guide of its own, on main at 3eeac684f. The link under A developer''s own run opens that guide instead of the old section of the guide on running the checks. Nothing else changes.'
 approved:
     policy: approvals.designs
-    revision: 8
+    revision: 9
     by: harness
-    at: 2026-12-29T07:24:56.645917Z
-    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 39, for document-39.1 under the automatic approval policy
+    at: 2026-12-29T13:29:22.085968Z
+    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 76, for document-76.1 under the automatic approval policy
 ---
 # The dashboard
 
@@ -309,7 +309,7 @@ The page's own script is tested under Node against saved drawings, which cannot 
 
 **Where they run.** The run that decides a change is `make dashboard-browser`, run by the harness outside the developer's sandbox, because Chromium does not start normally inside it. It runs as a path check for any change touching `scripts/dashboard-browser.paths`, and as the environment named by the dashboard epic's items. When the packages or Chromium are missing, it prints a line starting `yoyo check could not run:`, which spends no repair attempt. When they are present but Chromium did not start or no test ran, it prints a line starting `the dashboard browser check failed:` and fails the change. Every run ends with counts of tests that passed, failed, were expected to fail, or were skipped, in total and for each sample. The merge queue's checks and GitHub's do not run these tests.
 
-**A developer's own run.** `make dashboard-browser-one-process` runs the same tests inside the sandbox with Chromium as one process, keeping one page for each worker through Playwright's undocumented option, which works on 1.56.1. A developer whose change touches the dashboard runs it before submitting and records the result as their own evidence. That result never decides a change. If Chromium crashes in this mode, that says nothing against the change and costs no repair attempt. [Running the dashboard's browser tests](../guides/developing-yoyo/running-the-checks.md#running-the-dashboards-browser-tests) says how to run both.
+**A developer's own run.** `make dashboard-browser-one-process` runs the same tests inside the sandbox with Chromium as one process, keeping one page for each worker through Playwright's undocumented option, which works on 1.56.1. A developer whose change touches the dashboard runs it before submitting and records the result as their own evidence. That result never decides a change. If Chromium crashes in this mode, that says nothing against the change and costs no repair attempt. [Running the dashboard's browser tests](../guides/running-the-dashboards-browser-tests.md) says how to run both.
 
 **What the tests run against.** `internal/dashboard/fixtureserver` serves the real dashboard over saved samples, with `-json` and `-scenario`. Each test puts the sample's token in local storage before the page loads. The `long` sample, built in Go at start, holds at least 50 entries in every list, 60 in the merge queue with a third of them handed back, titles of up to 240 characters, an 80 character run with no space, and times on two days. A Go test fails if any list in it holds fewer than 50 entries. Every check runs at 1440 by 900 and at 390 by 844 with a touch screen. Nothing the tests write lands in the checkout.
 
