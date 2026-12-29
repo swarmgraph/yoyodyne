@@ -173,6 +173,13 @@ func (t *sharedTracker) start(ctx context.Context) {
 		return
 	}
 	t.once.Do(func() {
+		// Every command of this reading is one picture's, so together they are
+		// passed over in the tracker's line for no longer than one may be.
+		if tracker, ok := t.tracker.(interface {
+			OnePicture(context.Context) context.Context
+		}); ok {
+			ctx = tracker.OnePicture(ctx)
+		}
 		t.every.done = make(chan struct{})
 		t.ready.done = make(chan struct{})
 		if t.readings != nil {

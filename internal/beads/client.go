@@ -660,7 +660,7 @@ type Client struct {
 	// RefreshesPages says this client's readings only refresh a page or a status
 	// picture, so a reading for a person's turn goes ahead of them in the line,
 	// for a time (turnkind.go). A context that says what a call is for decides
-	// instead.
+	// instead. The readings of one picture are made under OnePicture.
 	RefreshesPages bool
 	// unshared makes this client read the open and ready listings afresh rather
 	// than from the ones this process shares (sharedlistings.go). It is set on the
