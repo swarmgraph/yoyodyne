@@ -4,7 +4,7 @@ kind: design
 title: 'Verification and differences made real: evidence named against an agreed passage, its four states, the five kinds of difference, and the verification panel on real records'
 supports:
     - v1-goals
-built: proposed
+built: partly built
 parent: document-tree-as-the-specification
 passages:
     - id: p1.1
@@ -56,18 +56,18 @@ passages:
       words: Records written before this lands. Passages without entries
       changed: 1
 status: active
-revision: 1
+revision: 2
 changed:
     action: amended
     by: architect
-    at: 2026-12-28T13:06:16.122848Z
-    reason: 'Carries the developer''s proposal 4b1e8584 and answers the reviewer''s report f2f9c0c6, both from Changes and Conflicts made real (yoyodyne-5hiji.4.2). That work already takes the conflicts example data and heading away and shows recorded contradictions, so what exists today, how the page reads Conflicts, the rule on the example data, and piece 9c are corrected: 9c now adds the remaining kinds of conflict. The file of example data is removed by whichever piece takes the last area out of it. No ruling changes. Read on that work''s branch at 6f1b0e48f.'
+    at: 2026-12-29T16:30:54.44403Z
+    reason: 'Carries the developer''s approved proposal from the verification panel change (yoyodyne-4pjvh): piece 9a is built, the panel is drawn from real records, and the file of example data is gone. The section on what exists today is corrected to match, including what the delivery and impact panels now say, and the design is marked partly built. Read on that change''s branch at f4f5ce2e8. No ruling changes.'
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-28T13:06:16.122848Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7510, for document-7510.1 under the automatic approval policy
+    at: 2026-12-29T16:30:54.44403Z
+    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 101, for document-101.1 under the automatic approval policy
 ---
 Part of: overview > dashboard > document-tree-as-the-specification
 
@@ -81,14 +81,18 @@ It was written against main at 6441337e, read on December 27, 2026. The design f
 
 ## What exists today
 
+Piece 9a is built (yoyodyne-4pjvh), and pieces 9b and 9c are not. What follows was corrected on December 29, 2026, from the change that built 9a.
+
 - The checks on main are recorded per run: for each run, the branch, the commit it ran on, and how each declared check ended, from this machine's `main_checks` and from the forge's `main_forge_checks` (`MainCheckRun` in `internal/runstate/maincheck.go`). A failed run already files a report naming the commit, the failing tests, the last commit that passed and the commits between (`internal/maincheck`).
 - The document check records, for each document after each landing and on the scheduled pass, whether the document is still true against the code at a commit, and records the contradiction question beside it (`Check` in `internal/doccheck/record.go`).
 - [Passage identity](passage-identity.md) gives each agreed passage an identity in its document's header, with `changed`, the revision that last changed its words.
-- [What became of each edit](edit-outcomes.md) records an outcome for each changed agreed passage. Its word `already-true` names its evidence in words until this piece.
-- [Impact before work](impact-before-work.md) lists, for a change, any check named against a passage, and says until this piece that whether the running product already does what a new wording says is not known.
-- The piece 8 design links each passage to the work serving it, flags work based on an older revision, and shows one line in the delivery panel saying no check is yet recorded against the passage.
-- The Conflicts view already shows one kind of conflict from real records: each recorded contradiction with this document on either side, with both passages, when it was found, what is still not known, and who moves it next (`internal/readmodel/documentconflicts.go`). It has no example data and no Example heading. It says itself which other kinds nothing checks yet.
-- The verification panel is still drawn from invented example data, under `verification` in `internal/dashboard/assets/document-examples.js`.
+- The header's `evidence` field is read, held to the bounds of rulings 1 and 11, and written back unchanged (`internal/artifact/evidence.go`). No role can write it until piece 9b is built, so no document names evidence yet.
+- The verification panel is drawn from real records (`internal/readmodel/passageverification.go`), at the address given under [How the page reads it](#how-the-page-reads-it). It works out the four states on every read, from the header and the record of the checks on main. With no evidence named, every agreed passage shows as not checked, and the panel says why. Judgments and readings from outside the repository cannot be recorded until piece 9b is built, so the panel would say there is no result yet for either.
+- [What became of each edit](edit-outcomes.md) records an outcome for each changed agreed passage. Its word `already-true` names its evidence in words until piece 9b is built, and the panel shows those words as evidence that nothing checked.
+- [Impact before work](impact-before-work.md) says how a passage stands where evidence is named for it. Where none is, it says it is not known whether the running product already does what a new wording says.
+- The delivery panel links each passage to the work serving it, flags work based on an older revision, and gives the passage's state with a link to the verification panel.
+- The Conflicts view already shows one kind of conflict from real records: each recorded contradiction with this document on either side, with both passages, when it was found, what is still not known, and who moves it next (`internal/readmodel/documentconflicts.go`). It says itself which other kinds nothing checks yet; piece 9c adds them.
+- No area of the page is drawn from example data. The verification panel was the last, so piece 9a removed the example file, `internal/dashboard/assets/document-examples.js`.
 
 ## The ruling
 
