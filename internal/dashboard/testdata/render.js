@@ -14,7 +14,7 @@
 // The document model is deliberately small. The script uses getElementById,
 // createElement, textContent, appendChild, removeChild, firstChild, className,
 // setAttribute, removeAttribute, addEventListener (on an element and on the
-// document), focus, isConnected, and value, and this implements those and no more, so a
+// document), focus, activeElement, getElementsByTagName, isConnected, and value, and this implements those and no more, so a
 // new DOM call in the script fails here loudly rather than passing on a shim
 // that quietly did nothing. It is not a browser: layout, style, and the policy
 // are checked elsewhere, and what this checks is that the right words land in
@@ -156,6 +156,10 @@ class Element extends Node {
   }
   focus() {
     this.focused = true;
+    this.ownerDocument.activeElement = this;
+  }
+  getElementsByTagName(name) {
+    return this.ownerDocument.find((element) => element.tagName === name, this).filter((element) => element !== this);
   }
   serialize(indent) {
     const pad = indent || "";
@@ -182,6 +186,7 @@ class Document {
     this.root = null;
     this.byId = new Map();
     this.listeners = {};
+    this.activeElement = null;
   }
   createElement(tagName) {
     return new Element(this, tagName);
@@ -210,7 +215,7 @@ class Document {
     this.index();
     return this.byId.get(id) || null;
   }
-  find(predicate) {
+  find(predicate, under) {
     const found = [];
     const walk = (node) => {
       if (node instanceof Element) {
@@ -220,7 +225,7 @@ class Document {
         node.childNodes.forEach(walk);
       }
     };
-    walk(this.root);
+    walk(under || this.root);
     return found;
   }
 }
@@ -496,6 +501,10 @@ const pages = [
   { name: "signin", token: "", standing: pending, throughput: pending, spend: pending },
   { name: "loading", token: "t", standing: pending, throughput: pending, spend: pending },
   { name: "quiet", token: "t", standing: ok(fixture("standing-quiet")), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
+  // The quiet page read once and then not again, in epic mode with no epic
+  // open: every section with nothing in it keeps its place, because its
+  // reading is out of date, and says when it was read.
+  { name: "quiet-old", token: "t", standing: ok(Object.assign(fixture("standing-quiet"), { epics: epicsNoneOpen.epics })), summary: ok(fixture("summary-quiet")), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")), then: { "/api/standing": unreachable, "/api/throughput": unreachable, "/api/spend": unreachable } },
   { name: "busy", token: "t", standing: ok(fixture("standing-busy")), throughput: ok(fixture("throughput-busy")), spend: ok(fixture("spend-busy")) },
   // Developer slots: a run in a slot that prefers a label, and two slots
   // standing idle, one with preferred labels and one with none; then every
@@ -920,9 +929,17 @@ async function run(scenario, shared) {
   // A section the server left out of the page — the summary, where
   // services.dashboard.hide_summary is set — is absent from the matrix's
   // account of it and from the render.
+  // A section hidden because it has nothing in it, which the line at the foot
+  // names, is hidden in the matrix and dropped from the render.
   const sections = ["yours", "summary", "live", "paused", "pipeline", "waiting", "factory", "spend", "throughput", "managers"].filter((id) => {
-    if (document.getElementById(id) === null) {
+    const panel = document.getElementById(id);
+    if (panel === null) {
       matrix.sections[id] = "absent";
+      return false;
+    }
+    if (panel.getAttribute("hidden") !== null) {
+      matrix.sections[id] = "hidden";
+      panel.parentNode.removeChild(panel);
       return false;
     }
     return true;
