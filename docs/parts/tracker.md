@@ -6,7 +6,7 @@ supports:
     - design-document-upkeep
 covers:
     - internal/beads
-checked_at: 1b31bdaa9de41374c1c613c324c5e60f024a86cb
+checked_at: f4b681cf034e70d1d7d622cccd4498ac85a18155
 parent: overview
 passages:
     - id: p6.1
@@ -54,38 +54,18 @@ passages:
       words: A fresh export is always taken before a
       changed: 6
 status: active
-revision: 7
+revision: 8
 changed:
     action: amended
     by: architect
-    at: 2026-12-29T21:54:16.084864Z
-    reason: Rules 1 and 6 said a shared listing is cleared only by a write from the same process. The change sharing the tracker's answers between programs (yoyodyne-p1oks) shares the open list, the ready list and a read of several items in one call between every harness process on the machine, and a write by any of them ends their use. This writes the approved change ca980cfd, checked against internal/beads/sharedanswers.go and sharedlistings.go at c8bb26fe7. The other nine rules are unchanged.
-    outcomes:
-        - passage: p6.1
-          outcome: existing-work
-          names: yoyodyne-p1oks
-        - passage: p6.6
-          outcome: existing-work
-          names: yoyodyne-p1oks
-    impact:
-        passages:
-            - passage: p6.1
-              answers:
-                - item: yoyodyne-p1oks
-                  why: 'It holds and is what this describes: the item builds the sharing between processes, and its one path ends the use of the shared answers before and after every write.'
-            - passage: p6.6
-              answers:
-                - item: yoyodyne-0i1dw
-                  why: 'No reason applies: that item makes the listed documents agree with the code and with each other, and this change brings the two rules into line with the code, so it takes nothing from that work.'
-        follows:
-            - A change made by a bd that a person runs by hand can still take up to 30 seconds to show, as it can today.
-            - The 30 second limit, and the rule that nothing on the way to a write comes from a shared listing, stay as they are.
+    at: 2026-12-29T22:58:59.342768Z
+    reason: Adds the missing link down to the design on scratch trackers in tests (scratch-trackers-in-tests), which has sat under this part since December 28, 2026 with no line here. Nothing else changes.
 approved:
     policy: approvals.designs
-    revision: 7
+    revision: 8
     by: harness
-    at: 2026-12-29T21:54:16.084864Z
-    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 173, for document-173.1 under the automatic approval policy
+    at: 2026-12-29T22:58:59.342768Z
+    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 179, for document-179.1 under the automatic approval policy
 ---
 # The tracker and how the harness reads and writes it
 
@@ -133,6 +113,7 @@ These designs, decisions and guides sit under this description:
 - [At least one label per work item, from a configured list](../designs/one-label-per-item.md): which labels an item must carry, and where the list of them is kept.
 - [Keeping the tracker store small](../designs/tracker-store-size.md): which writes change, when the store is rebuilt from its export, and the limit the harness keeps.
 - [Every bd write on this machine waits its turn](../designs/bd-inside-the-turn.md): how bd's Git hooks, the tracker server, and a bd started outside the harness are kept from writing out of turn.
+- [Scratch trackers in tests](../designs/scratch-trackers-in-tests.md): how a test gets a tracker, and how many are held at once.
 - [The tracker version CI pins, and the times the tracker records](../guides/developing-yoyo/the-tracker-ci-pins.md): which version of the tracker the project's checks use, and how the times it records are read.
 
 ## Where its code is
