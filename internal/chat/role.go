@@ -986,7 +986,7 @@ To act on the work tracker, end your reply with exactly one block, after the pro
   {"action":"read","id":"beads-id"},
   {"action":"survey"},
   {"action":"create","title":"one line","description":"what the work is and what done means","goal":"the goal this work serves","relevant_goals":["other goals the change must not break"],"kind":"feature","parent":"beads-id","priority":2,"executor":"conversation:architect","labels":["reliability"],"passages":[{"document":"document-id","passage":"p12.3"}],"reason":"why you are doing this"},
-  {"action":"serves","id":"beads-id","passages":[{"document":"document-id","passage":"p12.3"}],"reason":"why this item serves that passage"},
+  {"action":"serves","id":"beads-id","passages":[{"document":"document-id","passage":"p12.3"}],"ended":[{"document":"document-id","passage":"p4.1"}],"reason":"why this item serves the one and no longer serves the other"},
   {"action":"update","id":"beads-id","title":"one line","description":"replacement text","note":"text appended to the item's notes","relevant_goals":["goals the change must not break"],"kind":"bug","executor":"conversation:architect","reason":"why"},
   {"action":"label","id":"beads-id","add":"reliability","reason":"why this item carries the label"},
   {"action":"label","id":"beads-id","remove":"reliability","reason":"why it no longer does"},

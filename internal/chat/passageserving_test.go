@@ -265,3 +265,77 @@ func TestAPassageWhoseChangeWaitsOnTheOwnerIsNotNamed(t *testing.T) {
 		t.Errorf("work naming only its goal: outcome %+v, error %v", outcome, err)
 	}
 }
+
+func endsAction(passages, ended string) string {
+	return `{"action":"serves","id":"yoyodyne-a1","passages":[` + passages + `],"ended":[` + ended + `],"reason":"the work goes on without it"}`
+}
+
+// An ending is checked against the item's own lines: the document has no p9.9,
+// and a question waiting on p0.1 holds back only a new link.
+func TestServesRecordsThatAnItemNoLongerServesAPassage(t *testing.T) {
+	t.Parallel()
+
+	const gone, goneLine = `{"document":"lending","passage":"p9.9"}`, "Serves passage: lending p9.9 at revision 0"
+	question := &runstate.PendingWrite{ID: "document-3.1", Artifact: "lending", Action: "revise", Body: settlingBody, Reason: "longer", Impact: asking("p0.1"), WrittenAt: fixedClock{}.Now()}
+	for name, test := range map[string]struct {
+		with   serving
+		action string
+		adds   string
+		says   string
+	}{
+		"a passage the document no longer has": {serving{notes: goneLine}, endsAction("", gone),
+			"No longer serves passage: lending p9.9", "recorded that yoyodyne-a1 no longer serves p9.9 of lending"},
+		"a passage a question waits on": {serving{notes: lendingLine, waiting: question}, endsAction("", lendingPassage),
+			"No longer serves passage: lending p0.1", "recorded that yoyodyne-a1 no longer serves p0.1 of lending"},
+		"one named and another ended": {serving{role: domain.RoleDevelopmentManager, notes: goneLine}, endsAction(lendingPassage, gone),
+			lendingLine + "\nNo longer serves passage: lending p9.9", "recorded that yoyodyne-a1 serves p0.1 of lending at revision 1, and no longer serves p9.9 of lending"},
+		"one named already and another ended": {serving{notes: lendingLine + "\n" + goneLine}, endsAction(lendingPassage, gone),
+			"No longer serves passage: lending p9.9", "recorded that yoyodyne-a1 no longer serves p9.9 of lending"},
+	} {
+		outcome, tracker, err := test.with.send(t, test.action)
+		if err != nil || !outcome.Applied || len(tracker.updates) != 1 || outcome.Summary != test.says {
+			t.Errorf("%s: outcome %+v, updates %+v, error %v", name, outcome, tracker.updates, err)
+			continue
+		}
+		change := tracker.updates[0].change
+		if !strings.HasSuffix(change.AppendNotes, "Reason: the work goes on without it\n\n"+test.adds) {
+			t.Errorf("%s: added %q, want the reason and then %q", name, change.AppendNotes, test.adds)
+		}
+		change.AppendNotes = ""
+		if fmt.Sprintf("%+v", change) != fmt.Sprintf("%+v", beads.WorkItemChange{}) {
+			t.Errorf("%s: changed more than the notes: %+v", name, change)
+		}
+	}
+}
+
+func TestAnEndingThatCannotBeRecordedIsRefused(t *testing.T) {
+	t.Parallel()
+
+	other := `{"document":"lending","passage":"p0.2"}`
+	var eleven []string
+	for number := range 11 {
+		eleven = append(eleven, fmt.Sprintf(`{"document":"lending","passage":"p0.%d"}`, number+1))
+	}
+	for name, test := range map[string]struct{ notes, action, says string }{
+		"one the item does not serve":  {lendingLine, endsAction("", lendingPassage+","+other), "yoyodyne-a1 does not say it serves p0.2 of lending now"},
+		"one ended already":            {lendingLine + "\nNo longer serves passage: lending p0.1", endsAction("", lendingPassage), "yoyodyne-a1 does not say it serves p0.1 of lending now"},
+		"one refused beside one named": {"", endsAction(lendingPassage, other), "yoyodyne-a1 does not say it serves p0.2 of lending now"},
+		"the same passage in both":     {lendingLine, endsAction(lendingPassage, lendingPassage), `p0.1 of lending is in both "passages" and "ended"`},
+		"one twice":                    {lendingLine, endsAction("", lendingPassage+","+lendingPassage), "ended names p0.1 of lending twice"},
+		"eleven":                       {lendingLine, endsAction("", strings.Join(eleven, ",")), "ended names 11 passages, limit is 10"},
+		"no passage":                   {lendingLine, endsAction("", `{"document":"lending"}`), `ended[0] requires "passage"`},
+		"neither list":                 {lendingLine, endsAction("", ""), `serves requires "passages"`},
+		"no reason":                    {lendingLine, strings.Replace(endsAction("", lendingPassage), "the work goes on without it", "", 1), "reason"},
+		"on a creation":                {"", strings.Replace(createServing(lendingPassage), `"passages"`, `"ended"`, 1), "ended"},
+		"written in a note": {lendingLine, `{"action":"update","id":"yoyodyne-a1","note":"No longer serves passage: lending p0.1","reason":"ending it"}`,
+			`a line opening "Serves passage:" or "No longer serves passage:"`},
+		"written after the line it ends": {"", `{"action":"update","id":"yoyodyne-a1","note":"Serves passage: lending p0.1 at revision 1\nNo longer serves passage: lending p0.1","reason":"ending it"}`,
+			"which only the harness writes"},
+		"written in a reason": {lendingLine, `{"action":"update","id":"yoyodyne-a1","note":"done","reason":"it is so\nNo longer serves passage: lending p0.1"}`, "which only the harness writes"},
+	} {
+		outcome, tracker, err := serving{notes: test.notes}.send(t, test.action)
+		if err != nil || outcome.Applied || len(tracker.created)+len(tracker.updates) != 0 || !strings.Contains(outcome.Failure, test.says) {
+			t.Errorf("%s: outcome %+v, error %v, want refused saying %q", name, outcome, err, test.says)
+		}
+	}
+}
