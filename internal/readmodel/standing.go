@@ -1530,7 +1530,7 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	// (sharedlisting.go).
 	Step(ctx, "asking the tracker for the admitted and ready work")
 	reach := readTrackerReach(ctx, sources)
-	sources, shared := sources.sharing()
+	ctx, sources, shared := sources.sharing(ctx)
 	shared.start(ctx)
 	defer shared.finish()
 	standing := Standing{

@@ -180,7 +180,7 @@ func TestAWaiterOnTheSharedListingStopsWithItsOwnContext(t *testing.T) {
 	tracker := newCountingTracker(every, ready)
 	tracker.gate = true
 	tracker.hold = make(chan struct{})
-	sources, shared := Sources{Tracker: tracker}.sharing()
+	_, sources, shared := Sources{Tracker: tracker}.sharing(context.Background())
 	// The shared tracker starts the listing and the readiness query together,
 	// so the gate between them opens at once; the hold is what keeps the
 	// listing under way until the cancelled waiter has given up on it.
@@ -206,7 +206,7 @@ func TestAWaiterWhoseContextEndedGetsItsEndEvenWhenTheListingHasAnswered(t *test
 	t.Parallel()
 	every, ready := sharedListingItems()
 	tracker := newCountingTracker(every, ready)
-	sources, shared := Sources{Tracker: tracker}.sharing()
+	_, sources, shared := Sources{Tracker: tracker}.sharing(context.Background())
 	if _, err := shared.List(context.Background(), "open"); err != nil {
 		t.Fatalf("open: %v; want the listing answered", err)
 	}

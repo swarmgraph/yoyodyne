@@ -205,6 +205,10 @@ var expresses = map[string]expression{
 		},
 		gap: "which lane an instance owns is configuration, the label it is configured with, and no bundle carries it; the block-level refusals — no lane configured, the lane label removed, a directive carried out — are shapes of what was asked rather than capabilities",
 	},
+	"conversation.passages-on-create": {
+		question: "may this role say which agreed passages work serves, as `serves` does?",
+		asks:     []capability.Capability{capability.WorkDecompose},
+	},
 	"conversation.lane-at-act": {
 		question: "does the role hold this action only through its lane-scoped name?",
 		asks: []capability.Capability{

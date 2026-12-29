@@ -222,13 +222,25 @@ func earlierBuildWaits(t *testing.T, dir, mine string) bool {
 // A build from before the kinds and this one share the line: an earlier
 // build's ticket keeps its place whatever is on either side of it, a person's
 // reading does not go ahead of it, and it runs beside none of this build's
-// calls.
+// calls. The same holds where a picture's time to be passed over is used up, so
+// that its readings keep their place on both sides of the earlier build's.
 func TestAnEarlierBuildsTicketSharesTheLineAndNoTwoCallsRunAtOnce(t *testing.T) {
+	t.Run("a picture that may still be passed over", func(t *testing.T) {
+		shareWithAnEarlierBuild(t, 0, "page-1 person page-2")
+	})
+	t.Run("a picture that may be passed over no more", func(t *testing.T) {
+		shareWithAnEarlierBuild(t, pageReadingPassedFor, "page-1 page-2 person")
+	})
+}
+
+func shareWithAnEarlierBuild(t *testing.T, spent time.Duration, want string) {
+	t.Helper()
 	dir := listingStore(t)
 	runner := &orderRunner{pause: 60 * time.Millisecond}
 	line := &kindLine{t: t, dir: dir, client: Client{Runner: runner, Binary: "bd-test", Dir: dir}}
 	first := holdTicket(t, dir, turnName(time.Now().Add(-time.Minute), 1, 1, turnOrdinary))
 	page, person := ForPageRefresh(context.Background()), ForPersonsTurn(context.Background())
+	passedOverOf(page).spent = spent
 	line.ask(page, "show", "page-1", "--json")
 	// The name an earlier build gives its ticket, written out as it writes it.
 	earlier := fmt.Sprintf("%020d-%010d-%020d.turn", time.Now().UnixNano(), 7, 1)
@@ -249,7 +261,7 @@ func TestAnEarlierBuildsTicketSharesTheLineAndNoTwoCallsRunAtOnce(t *testing.T) 
 	}
 	giveUp()
 	line.wg.Wait()
-	if got, want := strings.Join(runner.order, " "), "page-1 person page-2"; got != want {
+	if got := strings.Join(runner.order, " "); got != want {
 		t.Errorf("this build's calls ran in the order %s, want %s", got, want)
 	}
 	if peak := runner.peak.Load(); peak != 1 {

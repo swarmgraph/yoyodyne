@@ -324,10 +324,15 @@ var conversationAuthorities = map[domain.AgentRole]conversationAuthority{
 // (docs/designs/finished-conversation-work.md, yoyodyne-ifd.430.57). It closes
 // nothing, so it is held under work-item.finished-note and grants no other
 // tracker write.
+//
+// The product manager's and the development manager's `serves` records which
+// agreed passages an admitted item serves, as "passages" on a creation does
+// (docs/designs/delivery-made-real.md, rulings 2 and 3). It is part of saying
+// what work is for, so it is held under work.decompose, which only the two hold.
 var grantedSinceTheConversion = map[domain.AgentRole][]string{
-	domain.RoleProductManager:     {"repair", "label", "inflight", "withdraw", "directive", "amendment", "place", "unplace", "put-first", "drop-first", "grant", "operator_raised", "send-back", "intake.test", "intake.answer"},
+	domain.RoleProductManager:     {"repair", "label", "inflight", "withdraw", "directive", "amendment", "place", "unplace", "put-first", "drop-first", "grant", "operator_raised", "send-back", "intake.test", "intake.answer", "serves"},
 	domain.RoleArchitect:          {"handle", "amendment", "agree", "finished"},
-	domain.RoleDevelopmentManager: {"brake", "held_document", "keep_version", "label", "queue", "team_conflict", "handle", "finished"},
+	domain.RoleDevelopmentManager: {"brake", "held_document", "keep_version", "label", "queue", "team_conflict", "handle", "finished", "serves"},
 }
 
 func TestConversationAuthorityDecidesWhatItDecidedBeforeTheConversion(t *testing.T) {

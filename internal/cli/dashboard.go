@@ -657,6 +657,7 @@ func (r dashboardReader) Backlog(ctx context.Context) (readmodel.Backlog, error)
 // the page and the command cannot disagree. The configuration is read afresh
 // each time, so a changed editor is used at the next reading.
 func (r dashboardReader) DesignDocuments(ctx context.Context) (readmodel.DesignDocuments, error) {
+	ctx = beads.ForPageRefresh(ctx)
 	resolved, err := loadConfiguration(r.configPath)
 	if err != nil {
 		return readmodel.DesignDocuments{}, err

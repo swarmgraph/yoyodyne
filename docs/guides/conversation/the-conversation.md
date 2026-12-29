@@ -170,7 +170,7 @@ narrowed to the items whose title or description contains given words —
 open, in progress, blocked, or closed in the last 30 days — which is how it checks for an existing item before
 admitting one; a parked item is marked "parked" beside its priority, with why
 on the line under it, as in the listing the conversation opens with), create, attribute to a
-goal, update, label and unlabel, reparent, reprioritize, park and unpark, place
+goal, record [the agreed passages it serves](../configuration/goals.md#the-agreed-passages-an-item-serves), update, label and unlabel, reparent, reprioritize, park and unpark, place
 an item first among its priority and take that back, link and unlink a dependency, repair state the records have made stale, close, and
 retire. Three further operations are about none of that: `handle` records
 what became of a report another role filed, which is how the pile it is shown

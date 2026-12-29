@@ -84,6 +84,41 @@ func TestAnOutcomeNamingWorkTheTrackerDoesNotBearOutIsRefused(t *testing.T) {
 	}
 }
 
+// An outcome and the item it names are the two records of one link, so an item
+// saying it serves other passages of the document is handed back, by name.
+func TestAnOutcomeNamingWorkThatServesOtherPassagesIsRefused(t *testing.T) {
+	t.Parallel()
+
+	for name, test := range map[string]struct {
+		notes   string
+		refused bool
+	}{
+		"other passages of the document":    {"Serves passage: lending p0.7 at revision 1", true},
+		"this passage among others":         {"Serves passage: lending p0.1 at revision 0\nServes passage: lending p0.7 at revision 1", false},
+		"no passage":                        {"Goal served: Lend tools.", false},
+		"passages of another document only": {"Serves passage: borrowing p0.7 at revision 1", false},
+	} {
+		session := settlingSession(t)
+		set, err := session.options.Documents.(artifact.Store).Load()
+		if err != nil {
+			t.Fatal(err)
+		}
+		document, _ := set.Find("lending")
+		byAddress := rewording(artifact.OutcomeExistingWork, "yoyodyne-new1")
+		byAddress.Outcomes[0].Passage = document.Passages[0].At
+		for _, write := range []artifact.Write{settling(artifact.OutcomeNewWork, "yoyodyne-new1"), rewording(artifact.OutcomeExistingWork, "yoyodyne-new1"), byAddress} {
+			items := session.options.Tracker.(*fakeTracker).items
+			item := items["yoyodyne-new1"]
+			item.Notes = test.notes
+			items["yoyodyne-new1"] = item
+			err := session.refuseWrites(context.Background(), []artifact.Write{write})
+			if (err != nil) != test.refused || test.refused && !strings.Contains(err.Error(), "names yoyodyne-new1, and that item says it serves p0.7 of lending") {
+				t.Errorf("%s: %s refuseWrites() = %v, want refused = %t", name, write.Action, err, test.refused)
+			}
+		}
+	}
+}
+
 // A document refused for its outcomes goes back to its writer in the same
 // message, naming the passage and what to write.
 func TestADocumentMissingAnOutcomeIsHandedBackToItsWriter(t *testing.T) {
