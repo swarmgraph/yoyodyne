@@ -335,7 +335,7 @@ func catchUpState(state runstate.State, entry runstate.MergeQueueEntry, handback
 		TargetBranch: entry.TargetBranch, TargetCommit: conflict.TargetBase, Paths: paths, Omitted: omitted,
 		Detail: boundedTail(marker+"\n"+conflict.Detail, runstate.MaxConflictDetailBytes),
 		Phase:  runstate.PhaseIntegrating, RecordedAt: now.UTC(),
-		Handback: state.RecordConflictHandback(queueConflictHandback(entry, *conflict, now)),
+		Handback: state.RecordConflictHandback(queueConflictHandback(entry, *conflict, handback.At)),
 	}
 	reason := fmt.Sprintf("the merge queue could not merge entry %d onto %s at %s because %s moved under it (conflicting: %s), so the run was put back for an attempt to bring the change up to date, checked and reviewed again, and admitted to the queue again; it is not a repair attempt and not a fresh run",
 		entry.Order, entry.TargetBranch, shortCommit(conflict.TargetBase), entry.TargetBranch, nonEmpty(conflictPathsSay(paths, omitted), "no paths named"))
@@ -343,11 +343,11 @@ func catchUpState(state runstate.State, entry runstate.MergeQueueEntry, handback
 }
 
 // queueConflictHandback is the run's record of the queue handing its change
-// back for a conflict, named by the entry, which is handed back once.
-func queueConflictHandback(entry runstate.MergeQueueEntry, conflict runstate.MergeQueueConflict, now time.Time) runstate.ConflictHandback {
+// back for a conflict at a moment, named by the entry, which is handed back once.
+func queueConflictHandback(entry runstate.MergeQueueEntry, conflict runstate.MergeQueueConflict, at time.Time) runstate.ConflictHandback {
 	return runstate.ConflictHandback{
-		ID: entry.EntryID, From: runstate.ConflictFromMergeQueue, At: now.UTC(),
-		TargetBranch: entry.TargetBranch, TargetCommit: conflict.TargetBase,
+		ID: entry.EntryID, From: runstate.ConflictFromMergeQueue, At: at.UTC(),
+		TargetBranch: entry.TargetBranch, TargetCommit: conflict.TargetBase, HeadCommit: entry.Head(),
 		Paths: conflict.Paths, Omitted: conflict.Omitted,
 		Lines: conflict.Lines, LinesUnknown: conflict.LinesUnknown,
 	}

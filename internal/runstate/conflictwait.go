@@ -1,6 +1,7 @@
 package runstate
 
-// The hold and the wait of a change the merge queue handed back for a conflict:
+// The hold and the wait of a change handed back for a conflict, by the merge
+// queue or by its own run before it joined, which then has a hold and no wait:
 // section 4.2 of docs/designs/merge-queue-design.md. Each
 // hand-back gives the change MaxConflictWait of holding the files it changes,
 // counted only while it holds (HoldUsed and HoldingSince, written only by
@@ -49,7 +50,8 @@ type ConflictWaitEntry struct {
 	Paths      []string `json:"paths"`
 }
 
-// ConflictWait is the hold and the wait of the change handed back as EntryID.
+// ConflictWait is the hold and the wait of the change handed back as EntryID:
+// the queue's entry, or the id of a conflict the run found itself.
 type ConflictWait struct {
 	EntryID string    `json:"entry_id"`
 	Since   time.Time `json:"since"`
@@ -116,8 +118,8 @@ func (w ConflictWait) Validate() error {
 	if w.Unreadable != "" {
 		return errors.Join(problems...)
 	}
-	if !mergeQueueEntryIDPattern.MatchString(w.EntryID) {
-		problems = append(problems, fmt.Errorf("entry_id %q is not a merge queue entry", w.EntryID))
+	if !validConflictID(w.EntryID) {
+		problems = append(problems, fmt.Errorf("entry_id %q is neither a merge queue entry nor a conflict its run found", w.EntryID))
 	}
 	if w.Since.IsZero() || w.Until.Before(w.Since) {
 		problems = append(problems, errors.New("a wait ends after its hand-back"))
@@ -125,7 +127,7 @@ func (w ConflictWait) Validate() error {
 	if w.HoldUsed < 0 || w.HoldUsed > MaxConflictWait || (w.HoldingSince != nil && w.HoldingSince.Before(w.Since)) {
 		problems = append(problems, fmt.Errorf("a change holds its files for at most %s, after its hand-back", MaxConflictWait))
 	}
-	if held := w.WaitsToHold; held != nil && (!mergeQueueEntryIDPattern.MatchString(held.EntryID) || len(held.Paths) == 0 || len(held.Paths) > MaxConflictedPaths) {
+	if held := w.WaitsToHold; held != nil && (!validConflictID(held.EntryID) || len(held.Paths) == 0 || len(held.Paths) > MaxConflictedPaths) {
 		problems = append(problems, fmt.Errorf("the change waited for %q does not name its entry and files", held.EntryID))
 	}
 	if len(w.Ahead) > MaxConflictWaitAhead || w.Omitted < 0 {

@@ -4338,7 +4338,7 @@ func (a *activeRun) recordReplayConflict(conflict runstate.ReplayConflict, cause
 	recorded := conflict
 	handback := runstate.ConflictHandback{
 		From: runstate.ConflictFromLanding, At: conflict.RecordedAt,
-		TargetBranch: conflict.TargetBranch, TargetCommit: conflict.TargetCommit,
+		TargetBranch: conflict.TargetBranch, TargetCommit: conflict.TargetCommit, HeadCommit: a.state.HarnessCommit,
 		Paths: conflict.Paths, Omitted: conflict.Omitted,
 	}
 	var refused *gitworktree.RebaseConflict

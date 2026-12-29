@@ -380,6 +380,7 @@ var structuredStrings = map[string]string{
 	"conflict_handbacks[].from":                                                              "an enumeration",
 	"conflict_handbacks[].target_branch":                                                     "a local branch name",
 	"conflict_handbacks[].target_commit":                                                     "matched against the commit pattern",
+	"conflict_handbacks[].head_commit":                                                       "matched against the commit pattern",
 	"conflict_handbacks[].paths[]":                                                           "repository paths that conflict, bounded in number",
 	"conflict_spending.handback":                                                             "a hand-back id the harness makes",
 	"replay_conflict.target_branch":                                                          "a local branch name",

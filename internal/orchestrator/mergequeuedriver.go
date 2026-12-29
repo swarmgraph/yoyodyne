@@ -307,6 +307,32 @@ func stopPersonOnly(err error) ownership.PersonOnlyReason {
 	return ""
 }
 
+// nothingInQueueCanMove is what a pass says that found nothing to do. It is
+// never said while an approved change is held (heldSays).
+const nothingInQueueCanMove = "nothing in the queue can move now: every entry has landed, been handed back, or waits on its target being made to pass a check"
+
+// heldSays names each approved change the pass's last choice held for another
+// that is still in the queue, what it is held for, the files, and until when at
+// the latest, and is empty where none is held.
+func (d MergeQueueDriver) heldSays(ctx context.Context, key runstate.MergeQueueKey) string {
+	progress, _ := ctx.Value(queueProgressKey{}).(*queueProgress)
+	if progress == nil {
+		return ""
+	}
+	order := progress.order()
+	if order == nil {
+		return ""
+	}
+	var says []string
+	for _, held := range order.Held {
+		if landing, found, err := d.Queues.Landing(key, held.EntryID); err == nil && found && !landing.Waiting() {
+			continue
+		}
+		says = append(says, held.ChangeSays())
+	}
+	return strings.Join(says, "; ")
+}
+
 func (d MergeQueueDriver) pass(ctx context.Context, key runstate.MergeQueueKey) runstate.MergeQueuePass {
 	landed, handedBack := 0, 0
 	var untidied []string
@@ -340,6 +366,15 @@ func (d MergeQueueDriver) pass(ctx context.Context, key runstate.MergeQueueKey) 
 		if outcome == runstate.MergeQueuePassStopped && ctx.Err() != nil {
 			outcome, says = runstate.MergeQueuePassWaiting, cutShortSays(ctx, says)
 		}
+		held := d.heldSays(ctx, key)
+		if held != "" && unrecorded == "" && outcome == runstate.MergeQueuePassIdle {
+			// Something can move, once the change that holds the files has landed
+			// or its time is up.
+			says, held = held, ""
+			if landed == 0 && handedBack == 0 {
+				outcome = runstate.MergeQueuePassWaiting
+			}
+		}
 		if unrecorded != "" {
 			if outcome == runstate.MergeQueuePassIdle {
 				outcome, says = runstate.MergeQueuePassWaiting, unrecorded
@@ -366,6 +401,9 @@ func (d MergeQueueDriver) pass(ctx context.Context, key runstate.MergeQueueKey) 
 		}
 		if len(moved) > 0 {
 			says = fmt.Sprintf("%s; %s", says, strings.Join(moved, "; "))
+		}
+		if held != "" {
+			says = fmt.Sprintf("%s; %s", says, held)
 		}
 		pass := runstate.MergeQueuePass{Outcome: outcome, EntryID: entry.EntryID, WorkItemID: entry.WorkItemID, Says: says}
 		if outcome == runstate.MergeQueuePassWaiting {
@@ -632,7 +670,7 @@ func (d MergeQueueDriver) pass(ctx context.Context, key runstate.MergeQueueKey) 
 			gitHubWait = verified.GitHubWait
 			return done(runstate.MergeQueuePassWaiting, verified.Entry, verified.Waiting)
 		case verified.Entry.EntryID == "" && promoted.Entry.EntryID == "":
-			return done(runstate.MergeQueuePassIdle, runstate.MergeQueueEntry{}, "nothing in the queue can move now: every entry has landed, been handed back, or waits on its target being made to pass a check")
+			return done(runstate.MergeQueuePassIdle, runstate.MergeQueueEntry{}, nothingInQueueCanMove)
 		case verified.Entry.EntryID == "":
 			return done(runstate.MergeQueuePassStopped, promoted.Entry, nonEmpty(promoted.Refusal, "the first unfinished entry is not one the worker can verify"))
 		case verified.Verified:

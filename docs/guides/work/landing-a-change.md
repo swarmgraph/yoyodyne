@@ -403,7 +403,7 @@ The queue then lands the change on its own, one entry at a time, in the
 backlog's order: priority first, then placement, then approval time. It chooses
 the next entry each time, by these rules, the first that applies deciding: an
 entry already being checked or reviewed; then code brought up to date after a
-conflict at landing; then priority 0 code; then documents, each only once no
+conflict; then priority 0 code; then documents, each only once no
 code approved before it is still waiting, so a document never takes the turn of
 code already waiting; then other code by priority; then code whose priority
 could not be read, oldest first. Within
@@ -419,7 +419,28 @@ waited 24 hours, the harness tells the Lead Product Manager once, naming the
 change, its work item, its priority and its wait, so she can raise its priority,
 place it first, or leave it. The full rules are in
 [the merge queue design](../../designs/merge-queue-design.md#3-the-order-the-queue-takes-entries-in).
-It builds a candidate — the target as it stands with the
+
+**A change that met a conflict goes first, and holds its files.** A conflict
+counts the same whether the queue found it or the change's own run found it
+before the change joined the queue. Either way:
+
+- The change goes ahead of every other waiting change once it is up to date and
+  in the queue. Where several have met one, the change whose latest conflict came
+  first goes first.
+- From the conflict until it lands, it holds the files it changed when it met the
+  conflict: no other waiting change that touches one of them is taken. A hold
+  lasts at most two hours for each conflict, counted through a restart. One
+  change at a time holds a file, so a second one that shares it waits to hold.
+- Once in the queue it is never itself held for another change.
+
+Priority 0 code is never held. Neither is a change already being checked or
+reviewed, one that the holding change's work item depends on, or one whose files
+cannot be read. A document that met a conflict takes no such turn and holds
+nothing. While an approved change is held, the queue's line in `yoyo status` and
+on the dashboard names it by title and number, with the change it is held for,
+the files they share, and the latest time the hold can end.
+
+The queue builds a candidate — the target as it stands with the
 change merged onto it — and lands that candidate only once the candidate itself
 has passed the check on protected paths, the configured checks, and an independent
 review: the run's own approval admitted the change and authorizes no landing.
@@ -505,12 +526,13 @@ What can happen to a queued change instead:
   it was resolved. Any other resolution is reviewed before it rejoins. The item
   is told, not blocked, and no repair attempt or fresh run is spent.
 
-  That attempt first waits while a change the queue would take before this one,
-  and has not finished with, touches any of the conflicting files. The wait is at
-  most two hours from the hand-back, holds no developer slot and no candidate,
-  and spends nothing; a change that was itself handed back is never waited for,
-  and neither is one the records cannot show. `yoyo status` names the files, the
-  changes waited for, and when the wait ends at the latest, read from
+  That attempt starts once the change holds its files, as described above. Until
+  then it waits for the change that holds them, for a candidate on those files
+  already being built, checked or reviewed, or for a waiting change on them that
+  its work item depends on. The wait ends once its two hours of holding are used,
+  holds no developer slot and no candidate, and spends nothing. `yoyo status`
+  names the files, the changes waited for, and when its hold ends at the latest,
+  read from
   `conflict_wait` on the run's record, which a restart goes on from; a wait that
   cannot be read ends and the attempt starts. When it ends, the change is
   first merged onto the target as it then stands: where it merges again, it goes

@@ -1,14 +1,14 @@
 package orchestrator
 
-// The list of changes the merge queue handed back for a conflict, and the files
-// each holds: section 4.2 of docs/designs/merge-queue-design.md,
+// The list of changes handed back for a conflict, by the merge queue or by their
+// own run before they joined it, and the files each holds: section 4.2 of docs/designs/merge-queue-design.md,
 // and the last of the rules that hold whatever the order says, in section 3
 // of the same design.
 //
-// A returned change is a code change the queue handed back for a conflict that
-// has not landed since: its run's newest entry is that hand-back, or an entry
-// admitted after it that still waits (the change has rejoined). It stops being
-// one when that entry lands or is handed back for anything but a conflict, and
+// A returned change is a code change whose latest conflict, wherever it was
+// found (mergequeuelastconflict.go), it has not landed since: no entry has been
+// admitted after it, or the one that has still waits (the change has joined). It
+// stops being one when that entry lands or is handed back for anything but a conflict, and
 // when its run is neither waiting on the queue nor live — put to the development
 // manager, or ended. Another hand-back for a conflict makes it one again, with
 // two new hours.
@@ -45,6 +45,7 @@ package orchestrator
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"sort"
@@ -58,12 +59,11 @@ import (
 // returnedChange is one change in the list.
 type returnedChange struct {
 	run runstate.State
-	// handedBack is the entry handed back for the conflict, base the target it
-	// conflicted with, and at when.
-	handedBack runstate.MergeQueueEntry
-	base       string
-	at         time.Time
-	// rejoined is the entry the change rejoined the queue as, where it has.
+	// conflict is the latest conflict the change met.
+	conflict          queueConflict
+	workItemID, title string
+	// rejoined is the entry the change waits in the queue as since, where it
+	// has joined.
 	rejoined *runstate.MergeQueueEntry
 	files    []string
 	wait     runstate.ConflictWait
@@ -78,7 +78,7 @@ type returnedChange struct {
 	shared   []string
 }
 
-func (c *returnedChange) item() string { return c.handedBack.WorkItemID }
+func (c *returnedChange) item() string { return c.workItemID }
 
 // until is the latest the change's hold ends, read at now.
 func (c *returnedChange) until(now time.Time) time.Time {
@@ -108,13 +108,14 @@ type queueHeld struct {
 	files []string
 }
 
-// find is the change handed back as entryID, where it stands in the list.
-func (h *queueHolds) find(entryID string) (*returnedChange, bool) {
+// find is the change whose conflict is recorded as id, which is the entry's
+// where the queue handed it back, where it stands in the list.
+func (h *queueHolds) find(id string) (*returnedChange, bool) {
 	if h == nil {
 		return nil, false
 	}
 	for _, c := range h.list {
-		if c.handedBack.EntryID == entryID {
+		if c.conflict.id == id {
 			return c, true
 		}
 	}
@@ -139,81 +140,95 @@ func (h *queueHolds) heldFor(given func(runstate.MergeQueueEntry) string) func(r
 		if !found || hold.by == nil {
 			return ""
 		}
-		return fmt.Sprintf("%s (%s, run %s)", hold.by.handedBack.WorkItemTitle, hold.by.item(), hold.by.run.RunID)
+		return fmt.Sprintf("%s (%s, run %s)", hold.by.title, hold.by.item(), hold.by.run.RunID)
 	}
 }
 
-// returnedChanges is every returned change on key's queue, unordered.
-func (o queueOrder) returnedChanges(ctx context.Context, key runstate.MergeQueueKey) []*returnedChange {
-	if o.records == nil || o.pipeline.Store == nil || o.paths == nil {
+// returnedChanges is every returned change on the queue the conflicts were read
+// from, unordered: of the runs in the queue, and of the runs in flight that met
+// a conflict and have not joined it yet.
+func (o queueOrder) returnedChanges(ctx context.Context, conflicts *queueConflicts) []*returnedChange {
+	if conflicts == nil || o.pipeline.Store == nil || o.paths == nil {
 		return nil
 	}
-	entries, err := o.records.Entries(key)
-	if err != nil {
-		return nil
+	var runs []runstate.State
+	seen := map[string]bool{}
+	for _, runID := range conflicts.mayHold() {
+		if run, err := o.pipeline.Store.Load(runID); err == nil {
+			runs, seen[runID] = append(runs, run), true
+		}
 	}
-	entries = slices.Clone(entries)
-	sort.SliceStable(entries, func(i, j int) bool { return entries[i].Order < entries[j].Order })
-	byRun := map[string]*returnedChange{}
-	var runs []string
-	for _, entry := range entries {
-		if _, seen := byRun[entry.RunID]; !seen {
-			runs = append(runs, entry.RunID)
+	// A listing that cannot be read leaves out the changes not yet in the queue.
+	inFlight, _ := o.pipeline.Store.Incomplete()
+	for _, run := range inFlight {
+		if !seen[run.RunID] && len(run.ConflictHandbacks) > 0 {
+			runs = append(runs, run)
 		}
-		current := byRun[entry.RunID]
-		landing, found, err := o.records.Landing(key, entry.EntryID)
-		switch {
-		case err != nil:
-			// Nothing is known of it, so no hold rests on it.
-			current = nil
-		case !found || landing.Waiting():
-			if current != nil && !entry.AdmittedAt.Before(current.at) {
-				rejoined := entry
-				current.rejoined = &rejoined
-			}
-		case landing.Handback != nil && landing.Handback.Conflict != nil:
-			current = &returnedChange{handedBack: entry, base: landing.Handback.Conflict.TargetBase, at: landing.Handback.At.UTC()}
-		default:
-			current = nil
-		}
-		byRun[entry.RunID] = current
 	}
 	var changes []*returnedChange
-	for _, runID := range runs {
-		c := byRun[runID]
-		if c == nil {
+	for _, run := range runs {
+		if run.Status != runstate.StatusRunning && !run.AwaitingMergeQueue() {
 			continue
 		}
-		run, err := o.pipeline.Store.Load(runID)
-		if err != nil || !(run.Status == runstate.StatusRunning || run.AwaitingMergeQueue()) {
+		conflict, met := conflicts.latest(run)
+		if !met {
 			continue
 		}
-		wait, recorded := run.ConflictWaitFor(c.handedBack.EntryID)
+		joined, ended := conflicts.since(run.RunID, conflict)
+		if ended {
+			continue
+		}
+		wait, recorded := run.ConflictWaitFor(conflict.id)
 		if recorded && wait.Unreadable != "" {
 			continue
 		}
 		if !recorded {
-			wait = runstate.ConflictWait{EntryID: c.handedBack.EntryID, Since: c.at, Until: c.at.Add(runstate.MaxConflictWait)}
+			wait = runstate.ConflictWait{EntryID: conflict.id, Since: conflict.at, Until: conflict.at.Add(runstate.MaxConflictWait)}
 		}
-		files, err := o.paths(ctx, c.base, c.handedBack.Head())
-		if files = nonBlankPaths(files); err != nil || len(files) == 0 {
+		files, err := o.conflictFiles(ctx, run, conflict, joined)
+		if err != nil || len(files) == 0 || changeIsDocument(o.pipeline.Config, files) {
 			continue
 		}
-		c.run, c.wait, c.files = run, wait, files
-		c.impliedFrom = impliedSpell(run, wait, c.handedBack.EntryID)
+		c := &returnedChange{run: run, conflict: conflict, rejoined: joined, files: files, wait: wait, workItemID: run.WorkItemID, title: run.WorkItemTitle}
+		if entries := conflicts.byRun[run.RunID]; len(entries) > 0 {
+			newest := entries[len(entries)-1]
+			c.workItemID, c.title = newest.WorkItemID, newest.WorkItemTitle
+		}
+		c.impliedFrom = impliedSpell(run, wait, conflict, recorded)
 		c.left = c.holdLeft(o.now)
 		changes = append(changes, c)
 	}
 	return changes
 }
 
+// conflictFiles is every file the change changed at its conflict. A conflict
+// recorded without the head that met it is read from the change as it stands.
+func (o queueOrder) conflictFiles(ctx context.Context, run runstate.State, conflict queueConflict, joined *runstate.MergeQueueEntry) ([]string, error) {
+	base, head := conflict.base, conflict.head
+	if head == "" {
+		base, head = run.BaseCommit, run.HarnessCommit
+		if joined != nil {
+			head = joined.Head()
+		}
+	}
+	if base == "" {
+		base = run.BaseCommit
+	}
+	if base == "" || head == "" {
+		return nil, errors.New("the change's base or head at its conflict is not recorded")
+	}
+	files, err := o.paths(ctx, base, head)
+	return nonBlankPaths(files), err
+}
+
 // impliedSpell is when a spell of holding the record does not show began, and
 // zero where the record shows every spell. With no spell open, that is a run
-// that is live now, or one whose record names an attempt for this hand-back
-// that started after its last spell ended: it may have held while live, so it
+// that is live now, one that was live when it found the conflict itself and has
+// no hold recorded since, or one whose record names an attempt for this
+// hand-back that started after its last spell ended: it may have held while live, so it
 // is charged from the latest of the hand-back, the end of its last spell and the
 // start of that attempt.
-func impliedSpell(run runstate.State, wait runstate.ConflictWait, entryID string) time.Time {
+func impliedSpell(run runstate.State, wait runstate.ConflictWait, conflict queueConflict, recorded bool) time.Time {
 	if wait.HoldingSince != nil {
 		return time.Time{}
 	}
@@ -222,11 +237,11 @@ func impliedSpell(run runstate.State, wait runstate.ConflictWait, entryID string
 		from = *wait.HoldEndedAt
 	}
 	attempt := run.Reconciliation
-	wentLive := attempt != nil && attempt.Handback == entryID && !attempt.UsedAt.Before(from)
+	wentLive := attempt != nil && attempt.Handback == conflict.id && !attempt.UsedAt.Before(from)
 	switch {
 	case wentLive:
 		return attempt.UsedAt.UTC()
-	case !run.AwaitingMergeQueue():
+	case !run.AwaitingMergeQueue() || (conflict.foundByRun && !recorded):
 		return from.UTC()
 	}
 	return time.Time{}
@@ -249,10 +264,11 @@ func (c *returnedChange) holdLeft(now time.Time) time.Duration {
 func returnedList(changes []*returnedChange, dependsOn func(item, on string) bool) []*returnedChange {
 	remaining := slices.Clone(changes)
 	sort.SliceStable(remaining, func(i, j int) bool {
-		if !remaining[i].at.Equal(remaining[j].at) {
-			return remaining[i].at.Before(remaining[j].at)
+		a, b := remaining[i].conflict, remaining[j].conflict
+		if !a.at.Equal(b.at) {
+			return a.at.Before(b.at)
 		}
-		return remaining[i].handedBack.Order < remaining[j].handedBack.Order
+		return a.order < b.order
 	})
 	list := make([]*returnedChange, 0, len(remaining))
 	for len(remaining) > 0 {
@@ -313,15 +329,15 @@ func (o queueOrder) recordHolds(ctx context.Context, list []*returnedChange) {
 			at = c.impliedFrom
 		}
 		state, err := o.pipeline.Store.Update(ctx, c.run.RunID, runstate.ConflictHoldRecorded{
-			EntryID: c.handedBack.EntryID, Since: c.at, Holding: c.holding, WaitsToHold: waitsToHold, At: at,
+			EntryID: c.conflict.id, Since: c.conflict.at, Holding: c.holding, WaitsToHold: waitsToHold, At: at,
 		})
 		if err != nil {
 			c.holding = c.holding && open
 			continue
 		}
-		if wait, recorded := state.ConflictWaitFor(c.handedBack.EntryID); recorded && wait.Unreadable == "" {
+		if wait, recorded := state.ConflictWaitFor(c.conflict.id); recorded && wait.Unreadable == "" {
 			c.run, c.wait = state, wait
-			c.impliedFrom = impliedSpell(state, wait, c.handedBack.EntryID)
+			c.impliedFrom = impliedSpell(state, wait, c.conflict, true)
 			c.left = c.holdLeft(o.now)
 		}
 		c.holding = c.holding && c.wait.HoldingSince != nil
@@ -337,14 +353,14 @@ func (c *returnedChange) waitsToHold() *runstate.ConflictWaitEntry {
 	}
 	kept, _ := runstate.BoundConflictPaths(c.shared)
 	return &runstate.ConflictWaitEntry{
-		EntryID: ahead.handedBack.EntryID, Order: ahead.handedBack.Order, WorkItemID: ahead.item(),
-		Title: oneline.Fold(ahead.handedBack.WorkItemTitle, runstate.MaxConflictWaitTextBytes-8), Paths: kept,
+		EntryID: ahead.conflict.id, Order: ahead.conflict.order, WorkItemID: ahead.item(),
+		Title: oneline.Fold(ahead.title, runstate.MaxConflictWaitTextBytes-8), Paths: kept,
 	}
 }
 
 // heldEntries is which of the waiting entries the holds keep from being
-// chosen. Four kinds are never held: a returned change that has rejoined, an
-// entry the holding change's item depends on, priority 0 code, and an entry
+// chosen. Four kinds are never held: a returned change that has joined or holds
+// the next turn, an entry the holding change's item depends on, priority 0 code, and an entry
 // whose files cannot be read. Neither is an entry already being built, checked
 // or reviewed, which a hold never stops.
 func (o queueOrder) heldEntries(list []*returnedChange, ranked []rankedEntry, files map[string][]string, dependsOn func(item, on string) bool) *queueHolds {
@@ -364,7 +380,7 @@ func (o queueOrder) heldEntries(list []*returnedChange, ranked []rankedEntry, fi
 	}
 	for _, r := range ranked {
 		id := r.entry.EntryID
-		if r.inProgress || rejoined[id] || (!r.document && r.readable && r.priority == 0) {
+		if r.inProgress || rejoined[id] || !r.returnedAt.IsZero() || (!r.document && r.readable && r.priority == 0) {
 			continue
 		}
 		changed, read := files[id]
@@ -397,7 +413,7 @@ func (h *queueHolds) record(waiting []runstate.MergeQueueEntry, now time.Time) [
 			continue
 		}
 		held = append(held, runstate.MergeQueueHeldEntry{
-			EntryID: entry.EntryID, ForRunID: hold.by.run.RunID, ForWorkItemID: hold.by.item(), ForTitle: hold.by.handedBack.WorkItemTitle,
+			EntryID: entry.EntryID, Order: entry.Order, WorkItemID: entry.WorkItemID, Title: entry.WorkItemTitle, ForRunID: hold.by.run.RunID, ForWorkItemID: hold.by.item(), ForTitle: hold.by.title,
 			Files: slices.Clone(hold.files), Until: hold.by.until(now).UTC(),
 		})
 	}

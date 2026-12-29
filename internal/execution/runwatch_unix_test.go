@@ -235,7 +235,23 @@ func TestWhatASessionLeavesAfterItsReply(t *testing.T) {
 	t.Run("over the limit it is stopped at once", func(t *testing.T) {
 		command := leaving(20)
 		command.AfterReplyTimeout = 50 * time.Second
-		result, err := (OSProcessRunner{watch: quickWatch()}).Run(context.Background(), command, nil)
+		// No look is made until the reply is in. One made while the session is
+		// still starting its processes stops them before the reply, as it should,
+		// and leaves nothing over the limit after it.
+		watching := quickWatch()
+		watching.passing.Lock()
+		go func() {
+			defer watching.passing.Unlock()
+			for deadline := time.Now().Add(30 * time.Second); time.Now().Before(deadline); time.Sleep(time.Millisecond) {
+				watching.mu.Lock()
+				replied := watching.due
+				watching.mu.Unlock()
+				if replied {
+					return
+				}
+			}
+		}()
+		result, err := (OSProcessRunner{watch: watching}).Run(context.Background(), command, nil)
 		if err != nil || result.Status != ProcessSucceeded || result.EndedForProcesses || len(result.Stops) == 0 {
 			t.Fatalf("result = %+v, %v", result, err)
 		}

@@ -275,8 +275,9 @@ type rankedEntry struct {
 	// where no placement orders it.
 	placed *time.Time
 	// returnedAt is when the entry's change was last handed back for a
-	// conflict at landing, where the entry holds the next turn that hand-back
-	// gives (conflictTurn), and zero otherwise.
+	// conflict, by the queue or by its own run, where the entry holds the next
+	// turn that hand-back gives (queueConflicts.turn), and zero otherwise. An
+	// entry with one is never held for another change.
 	returnedAt time.Time
 	// base is the commit the entry's run recorded its change against, and
 	// paths what the change makes against it; pathsRead says they were read.
@@ -307,7 +308,7 @@ type queueOrder struct {
 	lastLandedDocument bool
 	// records are the queue's own records, read to learn whether a change
 	// brought up to date after a conflict has already had the turn that gives
-	// it (conflictTurn). Without them no entry is given that turn.
+	// it (queueConflicts.turn). Without them no entry is given that turn.
 	records queueLandingRecords
 	// sizes renders a change the way its reviewer is shown it, to keep a
 	// candidate of several code entries within the reviewer's limit on a
@@ -422,7 +423,8 @@ func (o queueOrder) pick(ctx context.Context, waiting []runstate.MergeQueueEntry
 // pickOn is pick on key's queue, which works out the holds there even where
 // nothing waits.
 func (o queueOrder) pickOn(ctx context.Context, key runstate.MergeQueueKey, waiting []runstate.MergeQueueEntry, started map[string]bool) (MergeQueueChoice, bool) {
-	returned := o.returnedChanges(ctx, key)
+	conflicts := o.readConflicts(key)
+	returned := o.returnedChanges(ctx, conflicts)
 	if len(waiting) == 1 && len(returned) == 0 {
 		// Whether it is a document is recorded even here, because the choice
 		// made after it lands reads that from this record.
@@ -445,7 +447,6 @@ func (o queueOrder) pickOn(ctx context.Context, key runstate.MergeQueueKey, wait
 	var firstReadError error
 	var remembered, forgotten, splitUnread []string
 	read := o.readEntryItems(ctx, waiting, returned)
-	turns := conflictTurns{records: o.records}
 	for _, entry := range waiting {
 		r := rankedEntry{entry: entry, inProgress: started[entry.EntryID]}
 		if o.pipeline.Store != nil {
@@ -457,7 +458,7 @@ func (o queueOrder) pickOn(ctx context.Context, key runstate.MergeQueueKey, wait
 					r.document = changeIsDocument(o.pipeline.Config, changed)
 				}
 				if !r.document {
-					r.returnedAt = turns.of(entry, run)
+					r.returnedAt = conflicts.turn(entry, run)
 					var unread string
 					if r.split, unread = o.splitPart(entry); unread != "" {
 						splitUnread = append(splitUnread, unread)
@@ -597,93 +598,6 @@ func handedBackAt(chosen rankedEntry, rule string) time.Time {
 	return chosen.returnedAt
 }
 
-// conflictTurns decides which waiting entries hold the next turn a hand-back
-// for a conflict gives: section 4.1 of
-// docs/designs/merge-queue-design.md, and the last of the rules that hold
-// whatever the order says, in section 3 of the same design.
-//
-// A code entry holds it when its run was handed back for a conflict at landing
-// — by the queue or by the run's own landing — and the entry was admitted at or
-// after the latest such hand-back, and no earlier entry of the same run
-// admitted since that hand-back has had a candidate built. The turn is kept
-// through any repair before the change rejoins, because a repair builds no
-// candidate. It is spent when the change's candidate is built: if that
-// candidate conflicts, the new hand-back gives a new turn; if it fails a check
-// or its review, the entry admitted after it finds the turn spent and goes
-// under the ordinary order. The entry whose candidate was built keeps the turn
-// while it still waits, so a candidate rebuilt only because the target moved
-// does not lose it.
-//
-// Everything the turn depends on is already durable before the choice it
-// decides: the hand-back is written on the run's record when it is made, the
-// entry's admission on the queue's, and a candidate's generation on the queue's
-// before it is checked. So the turn is worked out afresh at every choice, and a
-// restart reads the same records and goes on. A queue whose records cannot be
-// read gives no turn, so the ordinary order decides.
-type conflictTurns struct {
-	records queueLandingRecords
-	entries map[runstate.MergeQueueKey][]runstate.MergeQueueEntry
-	failed  map[runstate.MergeQueueKey]bool
-}
-
-// of is when entry's change was last handed back for a conflict, where the
-// entry holds the turn that hand-back gives, and zero where it does not.
-func (t *conflictTurns) of(entry runstate.MergeQueueEntry, run runstate.State) time.Time {
-	if t.records == nil {
-		return time.Time{}
-	}
-	key := entry.Key()
-	handedBack := run.LastConflictHandback()
-	all, ok := t.read(key)
-	if !ok {
-		return time.Time{}
-	}
-	if entry.Supersedes != "" {
-		// The queue's own hand-back of the entry this one followed is written
-		// before the run's record is, so a change rejoined between the two is
-		// not passed over for want of the second.
-		if landing, found, err := t.records.Landing(key, entry.Supersedes); err == nil && found {
-			if back := landing.Handback; back != nil && back.Conflict != nil && back.At.After(handedBack) {
-				handedBack = back.At.UTC()
-			}
-		}
-	}
-	if handedBack.IsZero() || entry.AdmittedAt.Before(handedBack) {
-		return time.Time{}
-	}
-	for _, earlier := range all {
-		if earlier.RunID != entry.RunID || earlier.Order >= entry.Order || earlier.AdmittedAt.Before(handedBack) {
-			continue
-		}
-		generations, err := t.records.Generations(key, earlier.EntryID)
-		if err != nil || len(generations) > 0 {
-			// Its candidate was built, so the turn is spent; a record that will
-			// not read is taken the same way, so it gives no turn it may not owe.
-			return time.Time{}
-		}
-	}
-	return handedBack
-}
-
-func (t *conflictTurns) read(key runstate.MergeQueueKey) ([]runstate.MergeQueueEntry, bool) {
-	if t.failed[key] {
-		return nil, false
-	}
-	if all, read := t.entries[key]; read {
-		return all, true
-	}
-	all, err := t.records.Entries(key)
-	if t.entries == nil {
-		t.entries, t.failed = map[runstate.MergeQueueKey][]runstate.MergeQueueEntry{}, map[runstate.MergeQueueKey]bool{}
-	}
-	if err != nil {
-		t.failed[key] = true
-		return nil, false
-	}
-	t.entries[key] = all
-	return all, true
-}
-
 // rankAll is every candidate in the order the rules take them, supposing each
 // lands in turn, with the rule that puts each at its place: after a document,
 // the next is chosen as the document rule says it is after a document landing.
@@ -787,8 +701,8 @@ func queuePassedOver(waiting []runstate.MergeQueueEntry, chosen runstate.MergeQu
 // it, and whether the document rule was passed over. candidates is not empty.
 //
 // After an entry already in progress, a code entry brought up to date after a
-// conflict at landing goes first, ahead of every numbered rule, the one handed
-// back earliest first (conflictTurns). Its candidate is code, so it is built
+// conflict goes first, ahead of every numbered rule, the one handed back
+// earliest first (queueConflicts.turn). Its candidate is code, so it is built
 // alone.
 //
 // Rule 1, the age rule, is removed: how long an entry has waited never puts it
