@@ -56,18 +56,18 @@ passages:
       words: The conversation's record and its log are written
       changed: 0
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
-    at: 2026-12-29T11:39:49.376073Z
-    reason: 'Carries the approved change from the second build piece (yoyodyne-5qju6): once it lands both pieces are built, so the header says built and this section says it describes the page as it was before them. No ruling changes. Held until that item closes.'
+    at: 2026-12-29T16:49:54.962873Z
+    reason: Section 6 said this design decides what the saved reading keeps until the architect revises rule 7 of the decision on saved log readings. That rule was revised on December 28, 2026 (its revision 6) and both build pieces are on main at 745ca96b2, so the section now points to the rule as the place it is settled. No ruling changes.
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-29T11:39:49.376073Z
-    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 45, for document-45.1 under the automatic approval policy
+    at: 2026-12-29T16:49:54.962873Z
+    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 114, for document-114.1 under the automatic approval policy
 ---
 # A message sent from a document's page is kept until the conversation holds it, sent at most once, and shown at every step
 
@@ -214,7 +214,7 @@ Every session that may read a thread sees these messages, as it sees the rest of
 
 ## 6. The saved reading of the log
 
-[The decision on saved log readings](../decisions/kept-log-readings-are-bounded.md), rule 7, lists what the thread's saved reading keeps. It now also keeps every `message.unanswered` line. There are few, each names its message by number, and one can come after another message has already closed the answer it is about. The names of the saved reading change, so a copy kept by an earlier build is read again. The limits do not change. This design decides until the architect revises that rule.
+[The decision on saved log readings](../decisions/kept-log-readings-are-bounded.md), rule 7, says what the thread's saved reading keeps, and that decision is where it is settled. This design needed one thing added to it, and the rule now says so: the reading also keeps every `message.unanswered` line. There are few, each names its message by number, and one can come after another message has already closed the answer it is about. The names of the saved reading changed when this was built, so a copy kept by an earlier build is read again. The limits did not change.
 
 ## 7. The record of the act
 
