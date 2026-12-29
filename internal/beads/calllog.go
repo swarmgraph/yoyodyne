@@ -20,7 +20,8 @@ import (
 // live store.
 
 // LoggedCall is one bd invocation, once it has ended, as the process's call log
-// keeps it, or one the harness never made because its turn did not come in time.
+// keeps it, or one the harness never made: its turn did not come in time, or
+// another process had the answer by the time it did.
 type LoggedCall struct {
 	// At is when bd was started, or when a call never made asked.
 	At time.Time `json:"at"`
@@ -40,6 +41,10 @@ type LoggedCall struct {
 	// waited out its bound there and was never made is logged too, with At when
 	// it asked, no Took, and StoppedAtLimit set.
 	Waited time.Duration `json:"waited,omitempty"`
+	// Shared says the call waited and was then answered from what another call
+	// had just read (sharedanswers.go), so bd was not run and Took is nothing. At
+	// is when it was answered.
+	Shared bool `json:"shared,omitempty"`
 }
 
 // Answered is how long the call's caller waited for its answer: the wait for

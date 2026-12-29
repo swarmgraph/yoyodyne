@@ -127,7 +127,9 @@ func (c Client) ItemsAsListed(ctx context.Context, ids []string) (map[string]Wor
 // for each fifty, and reports it by id. It is for a caller that needs only
 // whether items are closed: unlike ShowMany it does not read the items they
 // link to, so it costs the store one listing however many items it names. An id
-// the tracker holds no item under is absent from the answer, as in ShowMany.
+// the tracker holds no item under is absent from the answer, as in ShowMany. It
+// always asks the tracker, never using a shared answer (sharedanswers.go),
+// because a merge is armed and an item written to on what it says.
 //
 // The merge queue's carry-out, its re-arming and reconcile each ask whether the
 // items a merge withdrawn for a red target waits on are closed, every pass; read
@@ -149,7 +151,7 @@ func (c Client) Statuses(ctx context.Context, ids []string) (map[string]string, 
 	if len(wanted) == 0 {
 		return map[string]string{}, nil
 	}
-	read, err := c.listByID(ctx, wanted)
+	read, err := c.live().listByID(ctx, wanted)
 	if err != nil {
 		return nil, err
 	}
@@ -322,7 +324,8 @@ func (c Client) PrefetchItems(ctx context.Context, ids []string) (release func()
 		return func() {}
 	}
 	read := c.Reads.clock()
-	items, err := c.ShowMany(ctx, ids)
+	// Read afresh: what the sweep holding these settles is written to them.
+	items, err := c.live().ShowMany(ctx, ids)
 	if err == nil {
 		c.Reads.hold(items, read)
 	}
@@ -373,9 +376,9 @@ func describeShow(args []string) string {
 
 // live is the client with nothing held: what a write reads an item through
 // before or after changing it, so what it writes is decided on, and confirmed
-// against, the item as it stands now rather than as it was read ahead. It lists
-// the open and ready work afresh too, rather than from the listings this
-// process shares (sharedlistings.go).
+// against, the item as it stands now rather than as it was read ahead. It asks
+// the tracker for everything else too, rather than using an answer the harness's
+// processes share (sharedanswers.go).
 func (c Client) live() Client {
 	c.Reads = nil
 	c.unshared = true
