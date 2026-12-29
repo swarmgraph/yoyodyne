@@ -1257,7 +1257,9 @@ func reportSection(reports bool) string {
 
 ` + report.Contract + `
 
-A finding and a report are different things and must not be swapped. A finding is what this change has to do before it is approved, and it goes in the verdict above. A report is something outside this change that a person should know, and it decides nothing about the verdict: reporting it never turns an approval into a repair, and something that does need repairing is a finding rather than a report.`
+A finding and a report are different things and must not be swapped. A finding is what this change has to do before it is approved, and it goes in the verdict above. A report decides nothing about the verdict: filing one never turns an approval into a repair, never holds an approval back, and never costs a review round. Something that does need repairing is a finding rather than a report.
+
+There are two kinds of report. As a rule, a report is about something outside this change that a person should know. The one kind about the change itself is this: the change alters something a person uses, meets its conditions, and would still confuse or mislead that person. File that as a report for the Lead Product Manager, with "for" set to "product-manager", naming the step and what the person would see. Do not give it as a finding as well, not even one marked "out_of_scope": what to do about it is the Lead Product Manager's to decide. An unmet condition, a broken standing goal, and a document the change makes false are always findings, and never reports of this kind, however much they would also confuse a person.`
 }
 
 // reviewIntroduction says what change this review is of. It is the only part of

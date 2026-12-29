@@ -628,6 +628,43 @@ func TestReviewCarriesWhatTheReviewerReportedWithoutMovingTheVerdict(t *testing.
 	}
 }
 
+// The built-in instructions stand above the persona, so they have to allow the
+// report the persona asks for: a change that meets its conditions and would
+// still confuse the person using it. They also have to keep a report from
+// standing in for a finding, and a reviewer that may not file reports is told
+// none of it.
+func TestTheReviewContractNamesBothKindsOfReport(t *testing.T) {
+	t.Parallel()
+
+	wants := []string{
+		// Both kinds of report.
+		"a report is about something outside this change that a person should know",
+		"the change alters something a person uses, meets its conditions, and would still confuse or mislead that person",
+		// Who the second kind is for, what it says, and that it holds nothing up.
+		`File that as a report for the Lead Product Manager, with "for" set to "product-manager", naming the step and what the person would see.`,
+		"never turns an approval into a repair, never holds an approval back, and never costs a review round",
+		// What needs repairing stays a finding.
+		"Something that does need repairing is a finding rather than a report.",
+		"An unmet condition, a broken standing goal, and a document the change makes false are always findings",
+	}
+	for _, scope := range []Scope{ScopeWorkItem, ScopeBranch} {
+		allowed := reviewContract(scope, true)
+		refused := reviewContract(scope, false)
+		for _, want := range wants {
+			if !strings.Contains(allowed, want) {
+				t.Errorf("%s: the contract of a reviewer that may file reports is missing %q", scope, want)
+			}
+			if strings.Contains(refused, want) {
+				t.Errorf("%s: the contract of a reviewer that may not file reports still says %q", scope, want)
+			}
+		}
+		// Taking the whole section away leaves nothing of it behind.
+		if !strings.HasSuffix(allowed, reportSection(true)) || strings.Contains(refused, "a report") {
+			t.Errorf("%s: a reviewer that may not file reports is still told about them", scope)
+		}
+	}
+}
+
 func TestReviewDecodesTheVerdictWhenTheReportBlockCannotBeRead(t *testing.T) {
 	t.Parallel()
 
