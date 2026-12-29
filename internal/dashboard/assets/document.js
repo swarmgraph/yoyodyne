@@ -81,11 +81,10 @@
 // from the documents, the work items, the epics and the merge records when the
 // panel is opened (/api/documents/<id>/delivery).
 //
-// One area is not made from real records yet: the verification panel beside a
-// selected passage. It is drawn from the example
-// file document-examples.js and from nothing else, under the
-// heading "Example, not from your records", and what is done in it is kept
-// in this browser only and sends nothing (section 8).
+// Whether an agreed passage has been checked, in the verification panel, is
+// read from the document's header, the record of the checks on main and the
+// record of document checks when the panel is opened
+// (/api/documents/<id>/verification).
 //
 // The token is the main page's, held under the same local storage key on the
 // same origin, so a tab this page opens in already has it. The same rules
@@ -753,7 +752,7 @@
       check = standing.state + (standing.finding ? ", because " + standing.finding : "") + ".";
     }
     labelled("document-check", "Checked against the code:", " " + check);
-    labelled("document-passages", "Its passages:", " never verified, because no test, check or review has been named against any passage yet.");
+    labelled("document-passages", "Its passages:", " select an agreed one and choose How it is checked to see whether it has been.");
     var unsettled = [];
     if (standing && standing.state !== "current") {
       unsettled.push("it " + (standing.state === "needs update" ? "needs an update" : "needs a review"));
@@ -1841,8 +1840,7 @@
   });
 
   // stored and keep are this browser's own record for this document: the
-  // passage last read, the drafts of edits not yet submitted, and what was
-  // done in the areas on example data.
+  // passage last read, and the drafts of edits not yet submitted.
   function stored(name) {
     return readRecord("yoyo-document-" + name + ":" + id);
   }
@@ -1917,7 +1915,6 @@
 
   // ---- the panels beside the text ------------------------------------------
 
-  var examples = window.documentExamples || {};
   var side = document.getElementById("side");
   var sideSwitch = document.getElementById("side-switch");
   var threadBox = document.getElementById("thread-box");
@@ -3304,10 +3301,8 @@
 
   // ---- the impact, delivery and verification panels ------------------------
   //
-  // Opened from the selected passage. The impact panel is made from real
-  // records; the other two are drawn from the example file, and each action in
-  // them kept in this browser, for this passage, and said so where
-  // it is taken. Every state is written in words.
+  // Opened from the selected passage, and read from real records each time.
+  // Every state is written in words.
 
   function fill(listID, lines) {
     var into = document.getElementById(listID);
@@ -3683,7 +3678,7 @@
   function showDelivery(state, says) {
     document.getElementById("delivery").setAttribute("data-state", state);
     text("delivery-says", says.trim());
-    text("delivery-checks", "");
+    clear(document.getElementById("delivery-checks"));
     clear(document.getElementById("delivery-groups"));
   }
 
@@ -3716,7 +3711,6 @@
   function listDelivery(reading) {
     if (!reading.agreed) {
       showDelivery("empty", "This passage is not agreed. Work is linked only to an agreed passage.");
-      text("delivery-checks", reading.checks);
       return;
     }
     var unread = reading.unread || [];
@@ -3729,13 +3723,25 @@
       (reading.commits_not_read ? " Only the latest 100 commits to this document were read for the work it names: " + reading.commits_not_read + " older " + (reading.commits_not_read === 1 ? "one was" : "ones were") + " not." : "") +
       (reading.merges_not_read ? " Only the newest 1,000 merge commits were read for changes the merge queue's record does not name: " + reading.merges_not_read.toLocaleString("en-US") + " older " + (reading.merges_not_read === 1 ? "one was" : "ones were") + " not." : "") +
       notAllRead(unread));
-    text("delivery-checks", reading.checks);
+    sayChecked(reading.checks);
     deliveryGroup("epics", "Epics", reading.epics.map(function (epic) { return epicEntry(epic, partly); }), partly, "epics", linked > 0);
     deliveryGroup("open", "Open work", reading.open.map(workEntry), cut, "items", linked > 0);
     deliveryGroup("landed", "Landed changes", reading.landed.map(workEntry), Boolean(cut || reading.merges_not_read), "items", linked > 0);
     deliveryGroup("closed", "Closed, with no landed change found", reading.closed.map(workEntry), cut, "items", false);
     deliveryGroup("attributed", "Work attributed to this goal", reading.attributed.map(workEntry), cut, "items", Boolean(reading.goal && linked > 0));
     deliveryGroup("removed", "Work naming a passage this document no longer has", reading.removed.map(workEntry), partly, "items", false);
+  }
+
+  // sayChecked says how the passage stands, with the way to the panel that says
+  // why, in place of the delivery.
+  function sayChecked(standing) {
+    var line = document.getElementById("delivery-checks");
+    line.appendChild(document.createTextNode("Whether it has been checked: "));
+    line.appendChild(checkWord(standing.state));
+    line.appendChild(document.createTextNode(" " + standing.says + " "));
+    var open = actionButton("See how it is checked", function () { openPanel("verification", null, { passage: panelFor }); });
+    open.className = "view-open";
+    line.appendChild(open);
   }
 
   // deliveryGroup draws one list under a heading that carries its count and
@@ -3826,55 +3832,120 @@
     return box;
   }
 
-  // The states a passage and each piece of evidence for it can be in
-  // (section 5 of the design), in words. Only "verified" says verified: a
-  // skipped check, missing evidence, a suspicion and a description checked
-  // against the code each say what they are.
-  var checkWords = {
-    verified: "Verified",
-    "partly-met": "Partly met",
-    "not-met": "Not met",
-    skipped: "Not checked: the check was skipped",
-    "no-evidence": "Not checked: there is no evidence",
-    uncertain: "Not settled: a possible conflict, uncertain until evidence settles it",
-    description: "A description checked against the code, not a verification"
+  // The colour of each state a passage, a piece of evidence for it, or its
+  // document's own check can be in. The words are the server's
+  // (readmodel.ReadPassageVerification), and one with no colour here is grey.
+  var checkTones = {
+    Verified: "tone-landed",
+    Passed: "tone-landed",
+    "Partly met": "tone-waiting",
+    "Could not tell": "tone-waiting",
+    "Possible conflict": "tone-waiting",
+    "Not met": "tone-wrong",
+    Failed: "tone-wrong",
+    "Description found out of date": "tone-wrong",
+    "Not checked: a source could not be read": "tone-wrong",
+    "Not checked: a read was refused": "tone-wrong"
   };
 
-  // drawVerification says the passage's state and each piece of evidence
-  // behind it, with its age and whether it checked a branch or the running
-  // service. Asking for a skipped check to run again is kept in this browser
-  // only.
-  function drawVerification() {
-    var verification = examples.verification || {};
-    var state = document.getElementById("verification-state");
-    clear(state);
-    state.appendChild(document.createTextNode("This passage, on the evidence below: "));
-    state.appendChild(stateWord(checkWords[verification.state] || "Not checked"));
-    state.appendChild(document.createTextNode(". It is not verified while any part of it is not checked."));
-    var into = document.getElementById("verification-entries");
-    clear(into);
-    (verification.entries || []).forEach(function (entry, at) {
-      var item = document.createElement("li");
-      item.className = "view-entry";
-      item.appendChild(lineWithState("", checkWords[entry.state] || "Not checked: this state has no words on this page"));
-      item.appendChild(paragraph("view-title", entry.what));
-      item.appendChild(paragraph("view-line", entry.says));
-      item.appendChild(paragraph("view-line", entry.at
-        ? "Checked " + pageWords.moment(entry.at) + ", " + pageWords.duration(Math.max(0, (Date.now() - Date.parse(entry.at)) / 1000)) +
-          " ago, against " + entry.of + "."
-        : "Never checked, so it has no age."));
-      if (entry.rerun) {
-        var name = "example-check-rerun:" + panelFor.address + ":" + at;
-        var asked = paragraph("view-line", stored(name) ? "You asked for it to run again, kept in this browser." : "");
-        item.appendChild(asked);
-        item.appendChild(actionButton("Ask for this check to run again", function () {
-          keep(name, new Date().toISOString());
-          asked.textContent = "You asked for it to run again, kept in this browser.";
-          text("verification-kept", examples.kept);
-        }));
-      }
-      into.appendChild(item);
+  function checkWord(words) {
+    var word = stateWord(words);
+    word.className += " " + (checkTones[words] || "tone-plain");
+    return word;
+  }
+
+  var verificationReads = 0;
+
+  function showVerification(state, says) {
+    document.getElementById("verification").setAttribute("data-state", state);
+    text("verification-says", says);
+    ["verification-state", "verification-entries", "verification-beside"].forEach(function (part) {
+      clear(document.getElementById(part));
     });
+  }
+
+  // drawVerification reads and draws whether the passage has been checked.
+  function drawVerification() {
+    verificationReads += 1;
+    var asked = verificationReads;
+    var passage = panelFor;
+    showVerification("loading", "Reading what is named as evidence for this passage, and what it came to.");
+    readOf("/verification?passage=" + encodeURIComponent(passage.id || passage.address)).then(function (reading) {
+      if (asked !== verificationReads) {
+        return;
+      }
+      if (reading.commit !== shown.commit && !passage.id) {
+        throw new Error("the document's text has changed since this page read it, and this passage has no identity to find it by in the new text");
+      }
+      listVerification(reading);
+    }).catch(function (error) {
+      if (asked === verificationReads) {
+        showVerification("error", "Whether this passage has been checked could not be read: " + error.message + ". Opening this panel again asks again.");
+      }
+    });
+  }
+
+  function listVerification(reading) {
+    if (!reading.agreed) {
+      showVerification("empty", "This passage is not agreed. Evidence is named only for an agreed passage.");
+      return;
+    }
+    showVerification("ready", reading.standing.says + notAllRead(reading.unread || []));
+    var state = document.getElementById("verification-state");
+    state.appendChild(document.createTextNode("This passage: "));
+    state.appendChild(checkWord(reading.standing.state));
+    var into = document.getElementById("verification-entries");
+    reading.evidence.forEach(function (entry) {
+      into.appendChild(checkedEntry("li", entry));
+    });
+    var beside = document.getElementById("verification-beside");
+    function shownBeside(heading, entry) {
+      var title = document.createElement("h3");
+      title.textContent = heading;
+      beside.appendChild(title);
+      beside.appendChild(entry);
+    }
+    (reading.conflicts || []).forEach(function (conflict) {
+      var entry = checkedEntry("div", { state: "Possible conflict", what: "With " + conflict.other, says: conflict.says + " It does not change the state above.", at: conflict.at });
+      if (conflict.address) {
+        var there = document.createElement("a");
+        there.setAttribute("href", pageAddress.under(root, conflict.address));
+        there.textContent = "Read the other passage in " + conflict.other;
+        entry.appendChild(there);
+      }
+      shownBeside("A possible conflict", entry);
+    });
+    if (reading.description) {
+      var described = checkedEntry("div", reading.description);
+      described.appendChild(paragraph("view-line", "This checks the document's description and never counts toward the state above."));
+      shownBeside("The document's own check", described);
+    }
+    if (reading.in_words) {
+      shownBeside("Evidence given in words", paragraph("view-line", reading.in_words));
+    }
+  }
+
+  // checkedEntry is one result: its state, what it is about, what came of it,
+  // and when, at which commit and where it was checked.
+  function checkedEntry(tag, entry) {
+    var item = document.createElement(tag);
+    item.className = "view-entry";
+    var state = paragraph("view-line", "");
+    state.appendChild(checkWord(entry.state + (entry.reason ? ": " + entry.reason : "")));
+    item.appendChild(state);
+    item.appendChild(paragraph("view-title", (entry.name ? entry.name + ". " : "") + entry.what));
+    item.appendChild(paragraph("view-line", entry.says));
+    if (entry.at) {
+      item.appendChild(paragraph("view-line", "Recorded " + pageWords.moment(entry.at) + ", " + pageWords.duration(Math.max(0, (Date.now() - Date.parse(entry.at)) / 1000)) + " ago" +
+        (entry.of ? ", on " + entry.of : "") + (entry.commit ? ", at commit " + entry.commit.slice(0, 12) : "") + "."));
+    }
+    if (/^https:/.test(entry.url || "")) {
+      var run = document.createElement("a");
+      run.setAttribute("href", entry.url);
+      run.textContent = "Open this check on the forge";
+      item.appendChild(run);
+    }
+    return item;
   }
 
   // Escape hides the sidebar from inside it, and from its own button and edge.

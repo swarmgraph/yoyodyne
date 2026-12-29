@@ -784,6 +784,7 @@ func render(recorded Artifact, body string) (string, error) {
 		Passages:  short.Passages,
 		OpenEdits: short.OpenEdits,
 		Settled:   short.Settled,
+		Evidence:  short.Evidence,
 		Status:    short.Status,
 	}
 	if summary := short.Base; summary != nil {
@@ -979,7 +980,9 @@ type frontmatter struct {
 	// settled later (outcomes.go).
 	OpenEdits []OpenEdit    `yaml:"open_edits,omitempty"`
 	Settled   []SettledEdit `yaml:"settled,omitempty"`
-	Status    Status        `yaml:"status"`
+	// Evidence is kept as read and written back unchanged (evidence.go).
+	Evidence []EvidenceEntry `yaml:"evidence,omitempty"`
+	Status   Status          `yaml:"status"`
 	// The short form.
 	Revision *int      `yaml:"revision,omitempty"`
 	Changed  *Revision `yaml:"changed,omitempty"`
@@ -1017,6 +1020,7 @@ func parse(content string) (Artifact, error) {
 		Passages:  decoded.Passages,
 		OpenEdits: decoded.OpenEdits,
 		Settled:   decoded.Settled,
+		Evidence:  decoded.Evidence,
 		Status:    decoded.Status,
 		Revisions: decoded.Revisions,
 		Approvals: decoded.Approvals,

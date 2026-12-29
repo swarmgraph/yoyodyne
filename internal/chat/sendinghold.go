@@ -440,7 +440,7 @@ func (s *Session) refuseWriteCount(writes []artifact.Write, places []revisionPla
 		}
 	}
 	for _, write := range writes {
-		size := len(write.Body) + artifact.OutcomeBytes(write.Outcomes, write.Settle) + write.Impact.Bytes()
+		size := len(write.Body) + artifact.OutcomeBytes(write.Outcomes, write.Settle) + write.Impact.Bytes() + artifact.EvidenceBytes(write.Evidence)
 		if write.Hold == nil {
 			size *= 2
 		}

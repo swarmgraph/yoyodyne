@@ -44,12 +44,13 @@ func (w PendingWrite) ShownDigest() string {
 		Outcomes []artifact.PassageOutcome `json:"outcomes,omitempty"`
 		Settle   []artifact.SettledEdit    `json:"settle,omitempty"`
 		Impact   *artifact.Impact          `json:"impact,omitempty"`
+		Evidence []artifact.EvidenceChange `json:"evidence,omitempty"`
 	}{
 		Action: w.Action, Artifact: w.Artifact, Kind: w.Kind, Title: w.Title,
 		Supports: w.Supports, Covers: w.Covers, Built: w.Built, Parent: w.Parent,
 		Directory: w.Directory, Body: w.Body, Section: w.Section, Reason: w.Reason,
 		Intent: w.Intent, Answers: w.Answers, EstablishedBy: w.EstablishedBy, Scope: w.Scope,
-		Outcomes: w.Outcomes, Settle: w.Settle, Impact: w.Impact,
+		Outcomes: w.Outcomes, Settle: w.Settle, Impact: w.Impact, Evidence: w.Evidence,
 	}
 	// Marshalling a struct of strings, and of slices, structs and pointers made
 	// of them, cannot fail.

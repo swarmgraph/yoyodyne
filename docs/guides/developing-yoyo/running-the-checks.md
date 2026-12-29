@@ -693,16 +693,15 @@ what it found:
   reload, and a failed one's words put back; that a question for the owner opens
   the impact panel, its buttons in view; that no sidebar's button lies over words;
   Changes and Conflicts, opened and closed by keyboard, Changes also while its
-  history is still being read and Conflicts also where none is recorded, drawn
-  from the sample's records and never headed as an example, each entry with a
-  passage opening it in place, selected and in view, what was marked as seen
-  kept over a reload, and the kinds of conflict nothing checks said to be
-  unchecked; the impact, outcome, delivery and verification panels, each opened
-  and closed by keyboard beside the passage it quotes, every outcome and state
-  in its own words, and only passing evidence called verified; that every area
-  drawn from the example file carries its heading, and an action there sends no
-  request; that a first reading under way is said as loading and becomes the
-  document without a reload, while a failed one is said as an error; that the
+  history is still being read and Conflicts also where none is recorded, each
+  entry with a passage opening it in place, selected and in view, what was
+  marked as seen kept over a reload, and the kinds of conflict nothing checks
+  said to be unchecked; the impact, outcome, delivery and verification panels,
+  each opened and closed by keyboard beside the passage it quotes, every
+  outcome, state and reason for not checked in its own words, and nothing called
+  verified without a passed result; that no area is headed as an example; that a
+  first reading under way is said as loading and becomes the document without a
+  reload, while a failed one is said as an error; that the
   side panels' plain notes are not in the problem colour; that the thread sets
   your messages and hers apart by side, rule and colour, also with forced
   colours; that replies, passage marks and the count of what waits on you update

@@ -141,9 +141,8 @@ waits on you](#what-waits-on-you). All three are read from your records, as are
 [what a passage connects to](#what-a-passage-connects-to), [what a change to it
 would affect](#what-a-change-to-a-passage-would-affect), [what became of its
 edits](#what-became-of-a-passages-edits) and [its
-delivery](#the-delivery-of-a-passage). One of [the panels beside a selected
-passage](#the-panels-beside-a-selected-passage), how it is checked, is still
-drawn from invented examples.
+delivery](#the-delivery-of-a-passage), and [whether it has been
+checked](#whether-a-passage-has-been-checked).
 
 ## Asking about a passage and editing it
 
@@ -316,8 +315,7 @@ to 32rem, than the other panels do.
 
 **What it connects to** opens a graph centred on the passage, with the same
 links under it as a list for a keyboard or a screen reader. It is read from the
-documents' records, at `/api/passage-links?at=<key>` with the token, and never
-carries the heading *Example, not from your records*. Each link is said in one
+documents' records, at `/api/passage-links?at=<key>` with the token. Each link is said in one
 of six words, with an arrow for which way it reads:
 
 - **is part of**: a document's recorded parent, and a passage's own document;
@@ -369,8 +367,10 @@ nowhere. It lists:
 Each is named in words. The list stops at 50 and says how many it left out. A
 document that names this whole document, and not this passage, is counted and not
 listed. What could not be read is said: a document's text, or the admitted work.
-Until checks are recorded against passages, a line says it is not known whether
-the running product already does what the new wording says. Which of the changes
+Where evidence is named for the passage, a line gives [its
+state](#whether-a-passage-has-been-checked) as it reads now. Where none is, a line
+says it is not known whether the running product already does what the new
+wording says. Which of the changes
 need your answer before work starts is judged after you submit the edit, by the
 role that writes it into the document. That role answers for everything on this
 list, and [the panel](#what-each-change-says-it-affects) shows what it said.
@@ -439,17 +439,9 @@ by the sidebar's button, or by Escape, which puts you back on the passage:
 - **Its delivery**: [the epics, open work and landed
   changes](#the-delivery-of-a-passage) that carry the passage out, from your
   records.
-- **How it is checked**: the passage's state, which is never verified while any
-  part of it is not checked, and each piece of evidence with its state in
-  words, when it was checked and how long ago, and whether it checked a branch
-  or the running service. A skipped check, missing evidence, a possible
-  conflict a model suspected, and a description checked against the code each
-  say what they are and are never called verified. A skipped check offers
-  **Ask for this check to run again**.
-
-The verification panel is drawn from invented examples headed *Example, not from
-your records*. A request for a check is kept in this browser only, and the panel
-says so where you make it.
+- **How it is checked**: [whether the passage has been
+  checked](#whether-a-passage-has-been-checked), by what, and why not, from your
+  records.
 
 ## What became of a passage's edits
 
@@ -548,7 +540,44 @@ when the item closes. An item that names no passage is never marked.
 At most 100 items are listed, and the panel says how many were left out. What
 could not be read is named. A count that items left out, older merge commits or
 an unread record could add to says *at least*, or *none found* in place of zero.
-No check is yet recorded against a passage, and the panel says that too.
+The last line gives the passage's [state](#whether-a-passage-has-been-checked),
+with **See how it is checked**, which opens the panel that says why.
+
+## Whether a passage has been checked
+
+**How it is checked** gives an agreed passage one of four states, worked out each
+time you open it, at
+`/api/documents/<id>/verification?passage=<identity or address>` with the token,
+and kept nowhere:
+
+- **Verified**: at least one piece of evidence is named for it, and every piece
+  passed.
+- **Partly met**: some passed and some did not.
+- **Not met**: none passed and at least one failed.
+- **Not checked**: no evidence is named for it, or none has passed or failed.
+
+Evidence is named in the document's header, under
+[`evidence`](configuration/artifacts.md#artifact-identity-and-metadata). No role can write that field
+yet, so for now every passage is not checked, and the panel says that no evidence
+is named for it.
+
+Each piece of evidence is a check of the main branch, a judgment, or something
+outside the repository. A check takes its result from its latest run on main, on
+this machine or on the forge, and the panel says when it ran, on which commit and
+where. Where a test inside a check is named, the whole check's result counts for
+it. A piece not checked gives its reason: no result yet, a result older than the
+wording, a check that could not run or was skipped, a source that could not be
+read, or a read that was refused. A result counts only from the commit that
+published the passage's present wording; for an older one the panel names the
+revision that changed the passage since. Judgments and readings from outside
+cannot be recorded yet, so those pieces say there is no result yet.
+
+Shown under the evidence, and never counted toward the state:
+
+- a possible conflict a check of the documents recorded with this passage;
+- the document's own check against the code, for a document that describes code,
+  which is a check of the description and is never called verified;
+- evidence an edit gave in words when it was recorded as already true.
 
 ## Conflicts
 
@@ -585,8 +614,7 @@ Conflicts, says how many things wait on you, `nothing`, or `could not be
 read`, and opens the list beside the text on a wide window and in place of it
 below 900 pixels wide. It closes by the sidebar's button, or by Escape, which puts
 you back on the passage you had selected, quoted at the top of the list, or
-on the button where none was. Unlike the areas above, it is drawn from your
-records and never carries the heading *Example, not from your records*.
+on the button where none was. It is drawn from your records.
 
 It lists only what waits on you and on nobody else: the same entries as the
 main page's Waiting on you, read from `/api/standing`, so a decision a role
