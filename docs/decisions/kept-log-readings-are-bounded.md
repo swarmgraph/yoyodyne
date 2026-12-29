@@ -10,7 +10,7 @@ covers:
     - internal/runstate/turnsasked.go
     - internal/runstate/turnsasked_test.go
     - internal/readmodel/passagethread.go
-checked_at: 292818c5b7504c7609ae8355343ab6475029a66f
+checked_at: 2e326fdc52b51906d0a96657a985b7f563bf9e2b
 built: built
 parent: dashboard
 passages:
@@ -45,7 +45,7 @@ passages:
     - id: p5.8
       at: decision/8
       words: The thread beside a passage on a document's
-      changed: 5
+      changed: 6
     - id: p5.9
       at: decision/9
       words: All seven rules are built, and a review
@@ -55,18 +55,22 @@ passages:
       words: The limits are held in code, as limits
       changed: 5
 status: active
-revision: 5
+revision: 6
 changed:
     action: amended
     by: architect
-    at: 2026-12-28T00:32:57.498655Z
-    reason: 'Answers the reviewer''s report on the fix for the passage thread stopping after the first part of an answer (yoyodyne-7qviq), which has landed on main (commit 292818c5): rule 7 and its test description now say what internal/runstate/turnsasked.go does, keeping every reply, turn end and turn failure after a page message up to the next message, kept only as a mark, with the page asking every 4 seconds. The limit itself is unchanged.'
+    at: 2026-12-29T05:30:32.526941Z
+    reason: Section 6 of the design for a message sent from a document's page (yoyodyne-s59m1) has the thread's saved reading also keep the lines saying a message went unanswered, and leaves this record to be revised. Rule 7 now says so. No limit changes.
+    outcomes:
+        - passage: p5.8
+          outcome: existing-work
+          names: yoyodyne-s59m1
 approved:
     policy: approvals.designs
-    revision: 5
+    revision: 6
     by: harness
-    at: 2026-12-28T00:32:57.498655Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7421, for document-7421.1 under the automatic approval policy
+    at: 2026-12-29T05:30:32.526941Z
+    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 2, for document-2.1 under the automatic approval policy
 ---
 # Saved readings of conversation logs are limited by age and size in every process
 
@@ -90,7 +94,7 @@ The fix lands as it is: a dashboard that spins a whole core and shows a picture 
 4. A dropped reading is read again the next time it is asked for: from the copy kept on disk where one still matches the log, as rule 6 says, and otherwise from the start of its log. The answer is the same as if it had been saved; only the time taken differs.
 5. When a process drops readings to keep under the size limit, it writes one line to its own log saying how much is saved and how many readings were dropped, at most once an hour, so a limit that is too small for the product is visible.
 6. A reading is also kept on disk, in the product's `kept-readings/conversations` folder beside its other kept summaries, so a new process reads only what was added to the log since some process last kept it. A copy is used only where the log still begins with the bytes it was read from; a copy that is missing, unreadable, from another version, or no longer matching is ignored and replaced, which costs a longer read and never a different answer. A copy is written again only once at least 1 MiB more of the log has been read, and a copy over 64 MiB is not kept, so the next process reads that log from its start. These limits are in `internal/runstate/savedeventreadings.go`.
-7. The thread beside a passage on a document's page (`readmodel.ReadPassageThread`) reads the Lead Product Manager's conversation logs through a saved reading under rules 1 to 6, never by loading each log whole. The page asks again every 4 seconds while a reply is pending, and her log holds thousands of turns, so a whole read on every request grows with her history and not with the thread. Its saved reading keeps only what the thread shows: each message sent from the page, and after it every reply, the end or failure of every turn, up to the next message in her conversation, which is kept only as a mark with nothing of what it said, to show the answer ended. One message from the page can be answered over several turns, because each later turn hands her back what the turn before asked for, so the reading does not stop at the end of the first turn. Between reads it carries only whether the latest message in her conversation was one from the page, so the next read carries on from where the last one stopped and gives the same thread as reading the log whole. It counts toward the same memory limit and is kept on disk the same way. Asking `EventsOfType` for the four kinds of event the thread reads was rejected: her replies are most of her log, so that reading would be nearly as large as the log and soon past the 64 MiB a reading may be saved at, which would bring the whole read back on every request. Decided on December 27, 2026, from the developer's warning on the piece that makes asking and editing real on the owner document page (yoyodyne-5hiji.3). That piece landed loading each log whole; the follow-up for the thread's reading (yoyodyne-l52x3) built this rule as `ConversationStore.TurnsAsked` in `internal/runstate/turnsasked.go`, and the fix for the thread stopping after the first part of an answer (yoyodyne-7qviq) made it keep every turn of an answer, as this rule now says.
+7. The thread beside a passage on a document's page (`readmodel.ReadPassageThread`) reads the Lead Product Manager's conversation logs through a saved reading under rules 1 to 6, never by loading each log whole. The page asks again every 4 seconds while a reply is pending, and her log holds thousands of turns, so a whole read on every request grows with her history and not with the thread. Its saved reading keeps only what the thread shows: each message sent from the page, and after it every reply, the end or failure of every turn, up to the next message in her conversation, which is kept only as a mark with nothing of what it said, to show the answer ended. It also keeps every line saying that a message ended without an answer (`message.unanswered`), wherever the line falls: there are few, each names its message by number, and one can come after a later message has already closed the answer it is about. One message from the page can be answered over several turns, because each later turn hands her back what the turn before asked for, so the reading does not stop at the end of the first turn. Between reads it carries only whether the latest message in her conversation was one from the page, so the next read carries on from where the last one stopped and gives the same thread as reading the log whole. It counts toward the same memory limit and is kept on disk the same way. Asking `EventsOfType` for the kinds of event the thread reads was rejected: her replies are most of her log, so that reading would be nearly as large as the log and soon past the 64 MiB a reading may be saved at, which would bring the whole read back on every request. Decided on December 27, 2026, from the developer's warning on the piece that makes asking and editing real on the owner document page (yoyodyne-5hiji.3). That piece landed loading each log whole; the follow-up for the thread's reading (yoyodyne-l52x3) built this rule as `ConversationStore.TurnsAsked` in `internal/runstate/turnsasked.go`, the fix for the thread stopping after the first part of an answer (yoyodyne-7qviq) made it keep every turn of an answer, and the work that shows a sent message at every step (yoyodyne-s59m1) made it keep the lines for messages that went unanswered.
 
 All seven rules are built, and a review of a change to this code checks against them. Rules 1 to 5 were the follow-up's (yoyodyne-gl9ap); rule 6 came with the change that made `yoyo status --json` meet its ten seconds (yoyodyne-wy1zt); rule 7 came with the follow-up for the thread's reading (yoyodyne-l52x3) and the fix for the thread stopping early (yoyodyne-7qviq). Rule 7's tests are in `internal/runstate/turnsasked_test.go`: the thread read in steps, wherever the steps fall, equals the thread read from the whole log and reads only what was added since; a new process takes up the copy kept on disk; and an answer is kept across every turn it takes, with the next message that is not the page's kept only as a mark.
 
