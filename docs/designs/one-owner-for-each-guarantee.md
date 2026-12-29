@@ -13,21 +13,21 @@ covers:
     - internal/checks
     - internal/maincheck
     - internal/developerslot
-checked_at: 19e9498c9256558182d08f7ad90739160c87c3dc
+checked_at: 0715160e6ff0a8b523e05a5869ea6c4d93a34412
 parent: checks
 status: active
-revision: 29
+revision: 30
 changed:
     action: amended
     by: architect
-    at: 2026-12-19T07:55:28.86609Z
-    reason: Point 4 said a critical report from the run on main is admitted at priority 0 with the reliability label. The operating rules of November 15 keep priority 0 for a bug that materially degrades usability or raises the factory's total cost by a quarter or more, and the checks part's rule 12 (document-6414.1, item yoyodyne-ifd.429.240) now says the Lead Product Manager sets that priority. This revision says the same here. Only that sentence changes; the rest of the subsection is copied from main at 19e9498c.
+    at: 2026-12-29T21:21:34.67089Z
+    reason: The reviewer of the change sharing the tracker's answers between programs (yoyodyne-p1oks) reported (report-271f76726e9d46e4a0d992a5816c244c) that section 7 still says each process keeps its own open and ready lists and that another process's write does not clear them. The section now says what that change does, read at c8bb26fe7. The rule that nothing on the way to a write is decided from a shared answer is unchanged, as are the scheduler's own layer, what is left for migration item 13 and the ruling on optional abilities.
 approved:
     policy: approvals.designs
-    revision: 29
+    revision: 30
     by: harness
-    at: 2026-12-19T07:55:28.86609Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6416, for document-6416.1 under the automatic approval policy
+    at: 2026-12-29T21:21:34.67089Z
+    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 172, for document-172.1 under the automatic approval policy
 ---
 # Guarantees the whole system relies on: one owning component and one way in for each
 
@@ -201,18 +201,19 @@ Way in: the client, which is the only code that runs the tracker's command. It:
 
 - carries each call's time limit;
 - records how long a call that ran past its limit took and what held the store (yoyodyne-ifd.433.49);
-- shares a listing between its users.
+- shares its recent answers between all their users.
 
-The sharing is built, in `internal/beads/sharedlistings.go`, as read at main e4ebef1ccbe7 on November 23, 2026:
+The sharing covers every harness process on the machine that reaches the same store. The change that shares the tracker's answers between programs (yoyodyne-p1oks) does this, and the rules below were read from it at commit c8bb26fe7 on December 29, 2026. Before that change each process kept lists of its own, so the scheduler and the dashboard each paid for the same one.
 
-- Each process keeps, for each store, one listing of the unfinished items and one of what is ready. A caller is answered from a listing while it is younger than 30 seconds and nothing the process wrote has cleared it. A caller that arrives while a listing is being read waits for that read.
-- A listing of one or several unfinished statuses is read out of the first. A listing that names closed work, or every status, is made afresh.
-- Every command that is not a read clears both listings, before it runs and again once it has ended.
-- A listing that fails is handed to the callers that waited for it and is not kept.
+- Three answers are shared: the list of unfinished items, the list of what is ready, and a read of several items in one call. Each is kept in a file beside the store's own locks. A caller in any of those processes is given it while it is younger than 30 seconds, counted from when its read began, and no harness process has written to the tracker since then.
+- A caller that asks for one of the two lists while its own process is reading it waits for that read. A call that has waited in the line looks for a kept answer again when its turn comes, and uses it in place of asking the tracker.
+- A listing of one or several unfinished statuses is read out of the list of unfinished items. A listing that names closed work, or every status, is made afresh.
+- Every command that is not a read ends the use of all three answers for every process, before it runs and again once it has ended. An answer read while a write may still have been running is not kept.
+- A read that fails is handed to the callers that waited for it and is not kept. A kept answer that is damaged, half written or from another build is passed over, and the tracker is asked.
 
-A write made by another process does not clear this process's listings, so nothing on the way to a write is decided from a shared listing. Code about to change an item reads that item, or lists, afresh first. This is a rule for every caller, and not only for the ones that keep it today.
+A `bd` a person runs by hand does not end the use of a kept answer, and neither does a harness process on a build from before the sharing. What either of them writes can take up to 30 seconds to show. So nothing on the way to a write is decided from a shared answer. Code about to change an item reads that item, or lists, afresh first. This is a rule for every caller, and not only for the ones that keep it today.
 
-The scheduler keeps a second layer of its own, in `internal/orchestrator/cyclelistings.go` (yoyodyne-ifd.433.45), read at the same commit. It gives every part of one pull the same answer, failures included, so a listing that failed is not asked for again in the same pull. That is a different question from the client's, which is how old an answer may be, so the layer stays. It makes its listings only through the client. This replaces the statement in an earlier revision of this section that the layer would move into the client.
+The scheduler keeps a second layer of its own, in `internal/orchestrator/cyclelistings.go` (yoyodyne-ifd.433.45), read at main e4ebef1ccbe7 on November 23, 2026. It gives every part of one pull the same answer, failures included, so a listing that failed is not asked for again in the same pull. That is a different question from the client's, which is how old an answer may be, so the layer stays. It makes its listings only through the client.
 
 Wherever another passage of this design about tracker listings differs from this section, migration item 13 and the list of what was not read included, this section decides. Three things remain for migration item 13 to settle:
 
