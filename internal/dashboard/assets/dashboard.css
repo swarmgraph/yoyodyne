@@ -214,7 +214,8 @@ main[data-state="ready"] .state-ready {
 .note-problem,
 .waiting-area[data-state="error"] > #waiting-says,
 #changes[data-state="error"] > #changes-since,
-#outcome[data-state="error"] > #outcome-count {
+#outcome[data-state="error"] > #outcome-count,
+#delivery[data-state="error"] > #delivery-says {
   color: var(--attention);
   font-weight: 600;
 }

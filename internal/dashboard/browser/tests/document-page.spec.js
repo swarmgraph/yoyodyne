@@ -13,13 +13,13 @@
 // from the sample's documents and its waiting-overlaps.json.
 //
 // It holds the page to every criterion of section 7 for the areas the first
-// two pieces build, the impact, delivery and verification panels
+// two pieces build, the panels beside a selected passage
 // among them, and to the two rules of section 8: every area drawn from the
 // example file carries the heading "Example, not from your records", and an
 // action taken in one sends nothing. The list of what waits on the owner is
 // drawn from real records, on the documents-waiting and documents-unreadable
 // samples, and is held to never carrying that heading; so are the thread
-// beside a passage and the editor in place (piece 3), what became of a passage's edits, and the graph, Changes and
+// beside a passage and the editor in place (piece 3), what became of a passage's edits, its delivery, and the graph, Changes and
 // Conflicts (piece 4), read from the sample's documents; the thread and the editor's reading of her
 // conversation and whose posts to the ask act each test answers itself.
 "use strict";
@@ -39,7 +39,7 @@ const exampleHeading = "Example, not from your records";
 const panels = [
   { action: "What an edit would affect", area: "impact", heading: "What an edit to this passage would affect", real: true },
   { action: "What became of its edits", area: "outcome", heading: "What became of the edits to this passage", real: true },
-  { action: "Its delivery", area: "delivery", heading: "The delivery of this passage" },
+  { action: "Its delivery", area: "delivery", heading: "The delivery of this passage", real: true },
   { action: "How it is checked", area: "verification", heading: "How this passage is checked" },
 ];
 
@@ -2426,8 +2426,8 @@ for (const size of sizes) {
       const conflicts = page.locator("#conflicts");
       await expect(conflicts.locator("h4")).toHaveText([
         "Documents that disagree: 2",
+        "Work based on an older revision, or naming a removed passage: none found",
         "Agreed passages the product breaks: not checked",
-        "Work based on an older revision: not checked",
         "Passages not checked: all of them",
       ]);
       await expect(conflicts.locator(".view-entry")).toHaveCount(2);
@@ -2440,7 +2440,7 @@ for (const size of sizes) {
       await expect(entry).toContainText("Which of the two is meant: the check marks One pass over the whole document set (design) as the one to update");
       await expect(entry).toContainText("Who moves it next: The architect, who owns One pass over the whole document set (design)");
       await expect(conflicts).toContainText("No test, check or review is named against a passage yet");
-      await expect(conflicts).toContainText("Work items do not yet record which passage, at which revision, they were admitted for.");
+      await expect(conflicts).toContainText("None was found in what could be read. Not everything could be read: the document's header");
       await expect(entry.getByRole("link", { name: "Read the other passage in Dashboard (part)" })).toHaveAttribute("href", /documents\/dashboard#dashboard\/2$/);
       expect(await page.locator("#reader").innerText()).not.toMatch(/[a-z0-9-]+\/\d+\b/);
 
@@ -3077,19 +3077,127 @@ for (const size of sizes) {
       await expect(entries.nth(2)).toContainText("Never checked, so it has no age.");
     });
 
-    test("the delivery panel lists epics, work, landed changes and checks, and leads back to the passage", async ({ page }) => {
-      await openDocument(page, "documents-pass");
-      const passage = page.locator("p.passage", { hasText: "Every branch opens and closes" });
-      await passage.click();
+    test("the delivery panel lists a passage's epics, open work and landed changes from records, each saying which side recorded it", async ({ page }) => {
+      await inDecember2026(page);
+      await openDocument(page, "sample-goals");
+      await pick(page.locator("li.passage", { hasText: "A neighbour can borrow a tool" }));
       await choose(page, "Its delivery");
-      await expect(page.locator("#delivery-groups .view-subheading")).toHaveText([
-        "Epics: 1", "Open work: 2", "Landed changes: 1", "Verification: 1",
-      ]);
-      await page.getByRole("button", { name: "Back to the passage and revision that justified it" }).click();
+      const delivery = page.locator("#delivery");
+      await expect(delivery).toHaveAttribute("data-state", "ready");
+      await expect(delivery.locator("h3")).toHaveText(["Epics: 1", "Open work: 1", "Landed changes: 2", "Work attributed to this goal: 1", "Work naming a passage this document no longer has: 1"]);
+      await expect(page.locator("#delivery-says")).toHaveText("Only the newest 1,000 merge commits were read for changes the merge queue's record does not name: 4,704 older ones were not.");
+      await expect(page.locator("#delivery-checks")).toHaveText("No check is yet recorded against this passage.");
+
+      const open = page.locator("#delivery-open .view-entry");
+      await expect(open).toContainText("Remind a neighbour the day before a tool is due (yoyodyne-lend.1)");
+      await expect(open).toContainText("State: Not finished");
+      await expect(open).toContainText("Recorded by the work item, at revision 2.");
+      await expect(open).toContainText("Needs attention: Based on an older revision");
+      await expect(open).toContainText("This work was last recorded against revision 2, and revision 3 has changed the passage's words since. The development manager moves it next");
+
+      const landed = page.locator("#delivery-landed .view-entry");
+      await expect(landed).toHaveCount(2);
+      await expect(landed.filter({ hasText: "Lend a tool for a week" })).toContainText("Landed Dec 18, 09:30 PST, as commit 4d4d4d4d4d4d, from the merge queue's record.");
+      await expect(landed.filter({ hasText: "Say when a tool is due back" })).toContainText("Landed Dec 21, 11:05 PST, as commit 9e9e9e9e9e9e, from the first line of its merge commit.");
+      await expect(page.locator("#delivery-attributed .view-entry")).toContainText("The revision it was admitted against was not recorded.");
+      await expect(page.locator("#delivery-removed .view-entry")).toContainText("Needs attention: Serves a removed passage");
+
+      // Every item is named by its title and then its identifier, and every
+      // time has its zone.
+      const names = await delivery.locator(".waiting-item-open").allInnerTexts();
+      expect(names.length).toBe(6);
+      for (const name of names) {
+        expect(name).toMatch(/^[A-Z][a-z].* \(yoyodyne-[a-z0-9.]+\)$/);
+      }
+      expect((await delivery.innerText()).match(/\d\d:\d\d(?! P[SD]T)/g)).toBeNull();
+      expect(await delivery.innerText()).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+      await expect(delivery).not.toContainText(exampleHeading);
+      expect(await page.evaluate(() => "delivery" in window.documentExamples)).toBe(false);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), "nothing runs off the side").toBeLessThanOrEqual(0);
+
+      // Its heading folds a list.
+      await page.getByRole("button", { name: "Landed changes: 2" }).click();
+      await expect(landed.first()).toBeHidden();
+    });
+
+    test("an epic leads to each passage it serves, at the revision named and as it stands now", async ({ page }) => {
+      await inDecember2026(page);
+      await openDocument(page, "sample-goals");
+      await pick(page.locator("li.passage", { hasText: "When two neighbours ask" }));
+      await choose(page, "Its delivery");
+      await expect(page.locator("#delivery-open .view-entry", { hasText: "Offer a tool first" })).toContainText("Recorded by both: the work item, at revision 2, and the document, for its revision 2.");
+      const epic = page.locator("#delivery-epics > .view-entries > .view-entry");
+      await expect(epic).toContainText("Neighbours borrow and return tools (yoyodyne-lend)");
+      await expect(epic.getByRole("button", { name: /^Open it at revision/ })).toHaveText(["Open it at revision 2", "Open it at revision 2", "Open it at revision 3"]);
+      const borrowed = epic.locator("ul > li", { hasText: "A neighbour can borrow" }).first();
+      const then = borrowed.getByRole("button", { name: "Open it at revision 2" });
+      await then.press("Enter");
+      await expect(then).toHaveAttribute("aria-expanded", "true");
+      await expect(borrowed.locator(".waiting-item")).toHaveAttribute("data-state", "ready");
+      await expect(borrowed.locator(".waiting-item")).toContainText("Revision 2, landed Dec 16, 02:00 PST:");
+      await expect(borrowed.locator(".waiting-item")).toContainText("Its words have changed since.");
+      await borrowed.getByRole("link", { name: "Open the passage as it stands now" }).click();
       await expect(page.locator("#side")).toBeHidden();
-      await expect(passage).toBeFocused();
-      await expect(passage).toBeInViewport();
-      await expect(page.locator("#passage-note")).toContainText("the passage whose revision 4 justified the epic; nothing was sent or recorded.");
+      await expect(page.locator("li.passage", { hasText: "A neighbour can borrow a tool" })).toBeFocused();
+      await expect(page.locator("#passage-note")).toContainText("which the epic “Neighbours borrow and return tools” serves.");
+    });
+
+    test("a delivery says what it left out, what it could not read, and that nothing is linked", async ({ page }) => {
+      await openDocument(page, "sample-goals");
+      const none = { commit: "8f2c4e1a9b7d3c5e6f708192a3b4c5d6e7f80912", passage: "p1.1", agreed: true, epics: [], open: [], landed: [], closed: [], attributed: [], removed: [], checks: "No check is yet recorded against this passage." };
+      const rows = Array.from({ length: 12 }, (_, at) => ({ id: "ex-" + at, title: "Lend tool " + at, state: "Being worked on", detail: "In review", says: "Recorded by the work item, at revision 3." }));
+      let answer = { json: Object.assign({}, none, { open: rows, left_out: 7, merges_not_read: 4704, commits_not_read: 1, unread: ["the merge commits on the main branch: git was stopped"] }) };
+      await page.route("**/api/documents/sample-goals/delivery?*", (route) => route.fulfill(answer));
+      await pick(page.locator("li.passage", { hasText: "A neighbour can borrow a tool" }));
+      await choose(page, "Its delivery");
+      const says = page.locator("#delivery-says");
+      await expect(says).toContainText("Only 100 work items are listed: 7 more are linked and not shown.");
+      await expect(says).toContainText("Only the latest 100 commits to this document were read for the work it names: 1 older one was not.");
+      await expect(says).toContainText("Only the newest 1,000 merge commits were read for changes the merge queue's record does not name: 4,704 older ones were not.");
+      await expect(says).toContainText("Not everything could be read: the merge commits on the main branch: git was stopped.");
+      await expect(page.getByRole("button", { name: "Open work: at least 12" })).toBeVisible();
+      await expect(page.locator("#delivery-open .view-entry:visible")).toHaveCount(10);
+      await expect(page.locator("#delivery-open .view-entry").first()).toContainText("State: Being worked on: In review");
+      await page.getByRole("button", { name: "Show all 12 items" }).click();
+      await expect(page.locator("#delivery-open .view-entry:visible")).toHaveCount(12);
+
+      for (const [next, state, words] of [
+        [{ json: none }, "empty", "No work is linked to this passage."],
+        [{ json: Object.assign({}, none, { unread: ["the work items: locked"] }) }, "empty", "No work linked to this passage was found in what could be read. Not everything could be read: the work items: locked."],
+        [{ json: Object.assign({}, none, { agreed: false }) }, "empty", "This passage is not agreed. Work is linked only to an agreed passage."],
+        [{ status: 503, json: { error: "git did not answer" } }, "error", "The delivery of this passage could not be read: git did not answer. Opening this panel again asks again."],
+      ]) {
+        answer = next;
+        await hideSide(page);
+        await choose(page, "Its delivery");
+        await expect(page.locator("#delivery")).toHaveAttribute("data-state", state);
+        await expect(says).toHaveText(words);
+      }
+    });
+
+    test("Conflicts lists work on an older revision and on a removed passage, and opens its passage", async ({ page }) => {
+      await openDocument(page, "sample-goals");
+      await page.getByRole("button", { name: "Conflicts", exact: true }).click();
+      await expect(page.locator("#conflicts h4").nth(1)).toHaveText("Work based on an older revision, or naming a removed passage: 2");
+      const flagged = page.locator("#conflicts-flagged .view-entry");
+      await expect(flagged).toHaveCount(2);
+      const older = flagged.filter({ hasText: "Remind a neighbour" });
+      await expect(older).toContainText("last recorded against revision 2, and revision 3 has changed the passage's words since. The development manager moves it next");
+      await expect(flagged.filter({ hasText: "Collect tools kept too long" })).toContainText("The Lead Product Manager decides next whether the work is still wanted");
+      await expect(flagged.filter({ hasText: "Collect tools kept too long" }).getByRole("button", { name: /^Open the passage/ })).toHaveCount(0);
+      await older.getByRole("button", { name: /^Open the passage/ }).click();
+      await expect(page.locator("#side")).toBeHidden();
+      await expect(page.locator("li.passage", { hasText: "A neighbour can borrow a tool" })).toBeFocused();
+
+      let answer = { json: { commit: "abc", flagged: [] } };
+      await page.route("**/api/documents/sample-goals/delivery", (route) => route.fulfill(answer));
+      await page.getByRole("button", { name: "Conflicts", exact: true }).click();
+      await expect(page.locator("#conflicts h4").nth(1)).toHaveText("Work based on an older revision, or naming a removed passage: 0");
+      await expect(page.locator("#conflicts")).toContainText("No open work is linked to an older revision of a passage here, or to a passage it no longer has.");
+      await hideSide(page);
+      answer = { status: 503, json: { error: "the tracker is locked" } };
+      await page.getByRole("button", { name: "Conflicts", exact: true }).click();
+      await expect(page.locator("#conflicts")).toContainText("The work linked to this document's passages could not be read: the tracker is locked. Opening this list again asks again.");
     });
 
     test("what waits on you lists only the owner's, each with its reason in words, and where it comes from", async ({ page }) => {
@@ -3131,12 +3239,17 @@ for (const size of sizes) {
 
       // Where each comes from: a passage where its record names one, and
       // otherwise said in words, with its work item where it names one.
-      await expect(area.locator(".waiting-from[data-from=passage]")).toHaveCount(2);
-      await expect(area.locator(".waiting-from[data-from=none]")).toHaveCount(3);
+      await expect(area.locator(".waiting-from[data-from=passage]")).toHaveCount(3);
+      await expect(area.locator(".waiting-from[data-from=none]")).toHaveCount(2);
       for (const none of await area.locator(".waiting-from[data-from=none]").all()) {
         await expect(none).toContainText("It comes from no passage");
       }
-      await expect(area.locator(".view-entry", { hasText: "proposed" }).first().locator(".waiting-from a")).toHaveText("Open Product brief");
+      // One whose work item names a passage opens that passage in place of the item.
+      const change = area.locator(".view-entry", { hasText: "proposed" }).first();
+      await expect(change.locator(".waiting-from")).toContainText("Its work item serves a passage of Sample goals, recorded at revision 2.");
+      await expect(change.locator(".waiting-from a")).toHaveText(["Open the passage it serves in Sample goals", "Open Product brief"]);
+      expect(await change.locator(".waiting-from a").first().evaluate((a) => new URL(a.href).pathname + new URL(a.href).hash)).toBe("/documents/sample-goals#p2.1");
+      await expect(change.locator(".waiting-item-open")).toHaveCount(0);
       await expect(area.locator(".view-entry", { hasText: "directive" }).first()).toContainText("It names no work item either.");
       const goals = area.getByRole("link", { name: "Open the passage it comes from, at the start of “Goals” in Sample goals" });
       const href = new URL(await goals.evaluate((a) => a.href));
@@ -3287,8 +3400,8 @@ for (const size of sizes) {
         await hideSide(page);
       }
       // The check itself fails on an example shown without its heading.
-      await choose(page, "Its delivery");
-      await page.locator("#delivery .example-heading").evaluate((heading) => heading.remove());
+      await choose(page, "How it is checked");
+      await page.locator("#verification .example-heading").evaluate((heading) => heading.remove());
       expect((await unlabelledExamples(page)).length).toBeGreaterThan(0);
     });
 
@@ -3352,19 +3465,13 @@ for (const size of sizes) {
 
       await pick(page.locator("p.passage", { hasText: "Every branch opens and closes" }));
 
-      // The two example panels beside a passage: asking for a check to run
-      // again is kept here and says so, and following an epic back says
-      // nothing was sent.
+      // The one example panel beside a passage: asking for a check to run
+      // again is kept here and says so.
       const kept = "Kept in this browser only: this area is an example, so nothing was sent and nothing was recorded.";
       await choose(page, "How it is checked");
       await page.getByRole("button", { name: "Ask for this check to run again" }).click();
       await expect(page.locator("#verification-kept")).toHaveText(kept);
       await expect(page.locator("#verification-entries")).toContainText("You asked for it to run again, kept in this browser.");
-      await hideSide(page);
-      await choose(page, "Its delivery");
-      await expect(page.locator("#delivery")).toContainText("Following an epic back from here changes nothing");
-      await page.getByRole("button", { name: "Back to the passage and revision that justified it" }).click();
-      await expect(page.locator("#passage-note")).toContainText("nothing was sent or recorded.");
 
       expect(sent.filter((url) => new URL(url).pathname.indexOf("/api/acts/") >= 0), "requests to the act addresses").toEqual([]);
       // A browser asking for its own tab icon is not the page asking, and
