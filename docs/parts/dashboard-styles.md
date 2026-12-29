@@ -107,7 +107,7 @@ Part of: overview > dashboard
 
 Every page the dashboard serves is built from the parts, colours and sizes listed here. A new or changed page element uses the part that already does its job. Where none does, the change adds the new part to the table below and says why no present one would do.
 
-The operator asked for this document on December 28, 2026, and its tables are the ones he was shown that day, checked against the page files at main 63920daee2d2. The reasons behind the rules are in [the dashboard design](../designs/dashboard-design.md#rules-for-the-page) and [the document page's design](../designs/document-tree-as-the-specification.md#7-the-document-page).
+The operator asked for this document on December 28, 2026, and its tables are the ones he was shown that day, checked at main 63920daee2d2. The reasons behind the rules are in [the dashboard design](../designs/dashboard-design.md#rules-for-the-page) and [the document page's design](../designs/document-tree-as-the-specification.md#7-the-document-page).
 
 It covers the page files in `internal/dashboard/assets` and `internal/machinedash/assets`. A run or a review of a page file is handed this document and [the dashboard part](dashboard.md) above it, with its rules on access.
 
@@ -150,7 +150,7 @@ Each is written in rem, so it follows the size the reader chose. The name says i
 | `--size-22` | the page's name, a document's second headings | 1.35rem; 1.4em |
 | `--size-30` | large figures, a document's title | 1.8rem; 1.8em |
 
-Code inside a sentence takes the size of the text around it. The largest is 30 because a document's title has to be at least 1.6 times the size of its text, which a browser test checks; 28 over 18 would be 1.56.
+Code inside a sentence takes the size of the text around it. The largest is 30 because a document's title has to be at least 1.6 times the size of its text, which a browser test checks.
 
 ### The six gaps
 
@@ -169,10 +169,10 @@ A state word is one box: the page's ordinary typeface at `--size-13`, in ordinar
 
 | Colour | What it means | States that get it |
 |---|---|---|
-| Blue | being worked on, and moving | every stage of a run in hand; a turn in flight; an item being worked on; an approved change on its way to landing; a program manager or an epic that is working |
-| Amber | waiting or slowed, with nothing wrong | a run nothing is working on now, or held for a limit; waiting on a decision by anyone but the operator; slowed; a program manager blocked on its own questions; an epic blocked outside the factory; a document that needs review, is kept waiting, or is held until epic mode ends; partly met; not settled; an edit with no outcome yet; open work based on an older revision of its passage or serving a removed one |
-| Red | wrong or stopped, or waiting on the operator | not working; stalled; stopped; a run with no process behind it; a run that is blocked rather than asleep; a wait GitHub has decided that nothing has taken up; a program manager behind on its passes; an epic out of budget; a document that needs update; not met; anything that could not be read; anything of the operator's |
-| Green | landed, done or current | finished; merged; delivered; a current document; verified; satisfied, with evidence |
+| Blue | being worked on, and moving | every stage of a run in hand; a turn in flight; an item being worked on; an approved change on its way to landing; a program manager or an epic that is working; a message being answered; Answer on its way |
+| Amber | waiting or slowed, with nothing wrong | a run nothing is working on now, or held for a limit; waiting on a decision by anyone but the operator; slowed; a program manager blocked on its own questions; an epic blocked outside the factory; a document that needs review, is kept waiting, or is held until epic mode ends; partly met; not settled; an edit with no outcome yet; open work based on an older revision of its passage or serving a removed one; a message on its way |
+| Red | wrong or stopped, or waiting on the operator | not working; stalled; stopped; a run with no process behind it; a run that is blocked rather than asleep; a wait GitHub has decided that nothing has taken up; a program manager behind on its passes; an epic out of budget; a document that needs update; not met; anything that could not be read; anything of the operator's; a message not sent, not known if sent or not answered |
+| Green | landed, done or current | finished; merged; delivered; a current document; verified; satisfied, with evidence; an answered message |
 | Grey | says nothing good or bad | not started, ready or held back; deferred; closed with no merge recorded; cancelled; cleanup after finished work; a document that covers no code; proposed, partly built and built; not checked; checked as a description only; the other outcomes of an edit; the word Agreed beside a passage |
 
 Where two rows fit, what waits on the operator is red, and otherwise the state's own words decide. A new state is added here in the change that adds it.
@@ -226,7 +226,7 @@ The edge takes the colour of the card's first state word. So a role's conversati
 | Passage, its marks and its menu | `passage`, `passage-actions`, `passage-menu` |
 | Side panel entry: when, what, then detail | `record-area`, `view-entries`, `view-entry` |
 | Example data, in a dashed amber box that says so | `example-area`, `example-heading` |
-| Conversation: yours right and tinted, theirs left | `thread-area`, `thread-messages`, `thread-spinner` |
+| Conversation: yours right and tinted, theirs left | `thread-area`, `thread-messages`, `thread-step`, `thread-spinner` |
 
 ### Wording
 

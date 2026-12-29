@@ -40,6 +40,9 @@ var pageMessageIDPattern = regexp.MustCompile(`^page-[a-f0-9]{32}$`)
 // pageMessageKind is the file as every build running at once shares it.
 var pageMessageKind = recordjson.Kind{Name: "a message sent from a document's page", Version: 1}
 
+// ValidPageMessageID reports an identity of the shape Accept gives a message.
+func ValidPageMessageID(id string) bool { return pageMessageIDPattern.MatchString(id) }
+
 // PageMessage is one accepted message that no conversation is known to hold.
 type PageMessage struct {
 	ID         string           `json:"id"`
@@ -57,6 +60,9 @@ type PageMessage struct {
 	Agent string           `json:"agent,omitempty"`
 	// Message is the whole message, with secrets removed.
 	Message string `json:"message"`
+	// Replaces is the identity of the failed message this one is sent in place
+	// of, where there is one.
+	Replaces string `json:"replaces,omitempty"`
 	// Attempt is the latest sending begun, and Ending how the message ended
 	// where it ended without being recorded.
 	Attempt *PageMessageAttempt `json:"attempt,omitempty"`
@@ -87,6 +93,8 @@ func (m PageMessage) validate() error {
 		return errors.New("it does not say when it was accepted")
 	case domain.ValidateIdentifier("role", string(m.Role)) != nil:
 		return errors.New("it names no role")
+	case m.Replaces != "" && !pageMessageIDPattern.MatchString(m.Replaces):
+		return errors.New("the message it replaces has an invalid identity")
 	case strings.TrimSpace(m.Message) == "":
 		return errors.New("it holds no message")
 	case m.Attempt != nil && (!conversationIDPattern.MatchString(m.Attempt.ConversationID) || m.Attempt.LogBytes < 0):

@@ -91,6 +91,9 @@ func TestEachStepOfAMessageIsReadFromTheFolderTheLogAndTheRecord(t *testing.T) {
 			}
 			passages, _, err := ReadPassagesWithThreads(conversations, "lending", []artifact.Passage{{Address: "goals/1"}, {Address: "goals/2"}})
 			coming := test.want.Step == StepOnItsWay || test.want.Step == StepBeingAnswered
+			if thread.AnswerOnItsWay != coming {
+				t.Errorf("the thread says an answer is on its way: %t, want %t", thread.AnswerOnItsWay, coming)
+			}
 			if err != nil || len(passages) != 1 || passages[0].PassageStep != test.want || passages[0].AnswerOnItsWay != coming {
 				t.Errorf("the passages with threads read %+v, %v", passages, err)
 			}
@@ -126,5 +129,20 @@ func TestTwoMessagesOfTheSameWordsAreEachInTheThread(t *testing.T) {
 		recorded: []runstate.Conversation{{ConversationID: "chat-1", Role: domain.RoleProductManager}}}, "lending", "goals/1", "")
 	if err != nil || len(thread.Messages) != 3 || thread.Messages[0].ID != stepMessageID || thread.Messages[1].ID != otherID || thread.Messages[1].Step != StepAnswered {
 		t.Fatalf("the thread reads %+v, %v", thread.Messages, err)
+	}
+}
+
+// A kept message to another role names that role and whose conversation it
+// goes to, and an edit sent with no meaning reads back with none.
+func TestAKeptMessageToAnotherRoleNamesItAndAnEditWithNoMeaningHasNone(t *testing.T) {
+	t.Parallel()
+	thread, err := ReadPassageThread(threadConversations{kept: []runstate.PageMessage{{ID: stepMessageID, AcceptedAt: time.Now(),
+		Role: domain.RoleArchitect, Agent: "architect", Message: PassageMessage(PassageAsk{Document: "lending", Address: "goals/1", Edit: "Better."})}}},
+		"lending", "goals/1", "")
+	if err != nil || len(thread.Messages) != 1 {
+		t.Fatalf("the thread reads %+v, %v", thread, err)
+	}
+	if sent := thread.Messages[0]; sent.To != domain.RoleArchitect || sent.ToTitle != domain.RoleArchitect.Title() || sent.ToAgent != "architect" || sent.Text != "Better." || sent.Meaning != "" {
+		t.Fatalf("the message reads %+v", sent)
 	}
 }

@@ -893,6 +893,9 @@
         writeRecord(bar.choice, shown ? "shown" : "hidden");
       }
       describeSidebars();
+      if (!shown && bar.hid) {
+        bar.hid();
+      }
     };
 
     button.addEventListener("click", function () {
@@ -1249,7 +1252,7 @@
       var known = recorded[address] || {};
       var thread = threads[address];
       var passage = {
-        threaded: !!thread, repliedAt: repliedAt(thread),
+        threaded: !!thread, repliedAt: repliedAt(thread), answering: answerComing(thread),
         element: element, address: address, text: words, agreed: agreed[address] === true,
         id: known.id || "", reworded: known.reworded || 0,
         heading: headings.map(function (heading) { return heading.text; }).join(" > "),
@@ -1296,8 +1299,14 @@
     return (thread && Date.parse(thread.replied_at)) || 0;
   }
 
+  // answerComing is whether a reading says an answer about a passage is on its
+  // way, which is the read model's to say.
+  function answerComing(thread) {
+    return !!thread && thread.answer_on_its_way === true;
+  }
+
   // drawMarks puts on a passage the marks its reading gives it, Agreed, the
-  // word Thread where it has one, its identity and the revision that reworded
+  // word Thread where it has one, the words Answer on its way, its identity and the revision that reworded
   // it, in place of any it carried,
   // so a later reading of the same text changes the marks and nothing else.
   function drawMarks(passage) {
@@ -1315,6 +1324,12 @@
     });
     element.classList.toggle("passage-agreed", passage.agreed);
     element.classList.toggle("passage-threaded", passage.threaded);
+    if (passage.answering) {
+      var coming = document.createElement("span");
+      coming.className = "passage-mark passage-answer-mark";
+      coming.textContent = "Answer on its way";
+      element.insertBefore(coming, element.firstChild);
+    }
     if (passage.threaded) {
       var threaded = document.createElement("span");
       threaded.className = "passage-mark passage-thread-mark";
@@ -1354,9 +1369,7 @@
     takeAnsweredUpTo(reading);
     (reading.passages || []).forEach(function (passage) { recorded[passage.address] = passage; });
     passages.forEach(function (passage) {
-      if (threads[passage.address]) {
-        markThreaded(passage, repliedAt(threads[passage.address]));
-      }
+      takeThread(passage, threads[passage.address], reading.threads_unread);
       var known = recorded[passage.address] || {};
       var agreed = known.agreed === true;
       var identity = known.id || "";
@@ -1376,15 +1389,35 @@
   // not the one drawn. An address may name another passage there, so only a
   // passage with an identity is matched. The reading's other answers are not
   // counted as told of (takeAnsweredUpTo), so they are once its text is shown.
+  // A passage it cannot match that says an answer is on its way has its own
+  // thread read instead, by the address the text shown gave it, so the words go
+  // when the answer arrives. It is done once those have been read.
   function takeThreadsByIdentity(reading) {
     var threads = threadsIn(reading);
+    var matched = [];
     (reading.passages || []).forEach(function (known) {
-      var passage = identityShape.test(known.id || "") && threads[known.address] ? passageAt(known.id) : null;
+      var passage = identityShape.test(known.id || "") ? passageAt(known.id) : null;
       if (passage) {
-        markThreaded(passage, repliedAt(threads[known.address]));
+        matched.push(passage);
+        takeThread(passage, threads[known.address], reading.threads_unread);
       }
     });
     tellOfAnswers();
+    return Promise.all(passages.filter(function (passage) {
+      return passage.answering && matched.indexOf(passage) === -1;
+    }).map(readMarks));
+  }
+
+  // takeThread takes what a reading says of one passage's thread. Where it
+  // names none, no answer is on its way there any more, unless some of her
+  // conversation could not be read, which unread names.
+  function takeThread(passage, thread, unread) {
+    if (thread) {
+      markThreaded(passage, repliedAt(thread), answerComing(thread));
+    } else if (passage.answering && (unread || []).length === 0) {
+      passage.answering = false;
+      drawMarks(passage);
+    }
   }
 
   // identityShape is a passage's identity as the header records it, such as
@@ -1990,8 +2023,9 @@
     }
   }
 
-  // An answer that arrives while the sidebar is hidden is said in words on
-  // its button, and to a screen reader, until the sidebar is shown. What had
+  // While the sidebar is hidden, its button says that an answer is on its way
+  // for as long as one is. An answer that arrives meanwhile is said in words on
+  // the button, and to a screen reader, until the sidebar is shown. What had
   // been answered when it was last shown is kept in this browser for each
   // document (answers-seen), so an answer not yet told of is still said after
   // a reload, and one that came while the page was closed is said too. The
@@ -2039,21 +2073,32 @@
   }
 
   // markThreaded takes what a reading says of a passage's thread: that it has
-  // one, and when her latest reply in it was recorded.
-  function markThreaded(passage, replied) {
-    if (!passage.threaded) {
+  // one, when her latest reply in it was recorded, and whether an answer is on
+  // its way.
+  function markThreaded(passage, replied, coming) {
+    if (!passage.threaded || passage.answering !== coming) {
       passage.threaded = true;
+      passage.answering = coming;
       drawMarks(passage);
     }
     passage.repliedAt = Math.max(passage.repliedAt, replied);
   }
 
   // tellOfAnswers says on the button which answers came since the sidebar was
-  // last shown and, while it is shown, takes them all as seen.
+  // last shown, and that one is on its way, and, while the sidebar is shown,
+  // takes them all as seen.
   function tellOfAnswers() {
     var seen = readAnswersSeen();
+    var coming = side.hidden ? passages.filter(function (passage) { return passage.answering; }) : [];
+    function tell(words, heard) {
+      if (coming.length > 0) {
+        words += (words ? ". " : "") + "Answer on its way";
+        heard += (heard ? " " : "") + "An answer is on its way about " + namesOf(coming) + ".";
+      }
+      sayNews(words, heard);
+    }
     if (!seen) {
-      sayNews("", "");
+      tell("", "");
       return;
     }
     function key(passage) {
@@ -2079,7 +2124,7 @@
       return;
     }
     if (unseen.length === 0) {
-      sayNews("", "");
+      tell("", "");
       return;
     }
     var held = heldPanel();
@@ -2091,8 +2136,12 @@
     } else if (held.passage && elsewhere) {
       words = "New answer about another passage";
     }
-    sayNews(words, "The Lead Product Manager has answered about " +
-      unseen.map(function (passage) { return passage.name; }).join("; and about ") + ".");
+    tell(words, "The Lead Product Manager has answered about " + namesOf(unseen) + ".");
+  }
+  sideBar.hid = tellOfAnswers;
+
+  function namesOf(some) {
+    return some.map(function (passage) { return passage.name; }).join("; and about ");
   }
 
   // sayNews leaves words already there alone, so a screen reader hears them once.
@@ -2114,8 +2163,11 @@
   // sent are set aside under their own passage, with the highlighted words
   // they are about, whenever the thread closes or gives way to another, and
   // are put back when that passage's thread opens again, so they are never
-  // sent about another. They last until the page is loaded again.
+  // sent about another. They last until the page is loaded again. replacing is
+  // the identity of the failed message whose words were put back in the box
+  // (putBack), which what is sent from it then replaces.
   var threadFor = null;
+  var replacing = "";
   var unsent = [];
 
   // takeUnsent takes out what was set aside for a passage, found by its
@@ -2133,10 +2185,11 @@
   function setMessageAside() {
     if (threadFor && threadBox.value.trim() !== "") {
       takeUnsent(threadFor);
-      unsent.push({ passage: threadFor, words: threadBox.value, highlight: highlightAsked });
+      unsent.push({ passage: threadFor, words: threadBox.value, highlight: highlightAsked, replaces: replacing });
     }
     threadFor = null;
     threadBox.value = "";
+    replacing = "";
     highlightAsked = "";
   }
 
@@ -2166,6 +2219,7 @@
       threadFor = panelFor;
       var kept = takeUnsent(threadFor);
       threadBox.value = kept ? kept.words : "";
+      replacing = kept ? kept.replaces : "";
       highlightAsked = pendingHighlight || (kept ? kept.highlight : "");
     }
     pendingHighlight = "";
@@ -3231,9 +3285,16 @@
       said.textContent = "Sending.";
       var about = passageOfAct(passage);
       about.news_of = edit.revision;
+      // An ask that failed about this same edit is replaced by this one.
+      if (newsAgain && newsAgain.passage === passage && newsAgain.message.text.indexOf("the edit revision " + edit.revision + " made ") !== -1) {
+        about.replaces = newsAgain.message.id;
+      }
       postAsk({ passage: about }).then(function (answer) {
         button.disabled = answer.sent;
-        said.textContent = answer.said;
+        said.textContent = answer.said || notKnownIfSent("This passage's thread, which Ask about this opens,");
+        if (!answer.refused) {
+          readLater(waitingToken);
+        }
       });
     });
     box.appendChild(button);
@@ -3833,22 +3894,22 @@
   // her conversation (/api/passage-thread), oldest first and newest last, so
   // reopening the page shows the thread where it was. Her answer to one
   // message can take several turns, reading the repository or the tracker in
-  // between, and each part is in the thread as soon as it is recorded. From
-  // the moment he sends until her whole answer has ended, the thread shows a
-  // moving indicator with words beside it, and is read again every few
-  // seconds for as long as the sidebar holds it, shown or hidden.
+  // between, and each part is in the thread as soon as it is recorded. How far
+  // each message of his has got, and whether an answer is still to come, is the
+  // read model's to say (docs/designs/messages-sent-from-a-document-page.md,
+  // sections 4 and 5), so both are still there after a reload. While an answer
+  // is to come, the thread shows a moving indicator with words beside it, and
+  // is read again every few seconds for as long as the sidebar holds it, shown
+  // or hidden.
 
   var threadPoll = 0;
   var threadPollMs = 4000;
-  // awaiting is the message he has sent from this page and not yet seen
-  // answered in full: the passage it is about, how many of his messages the
-  // thread held before it (null where the thread was not open, as for an
-  // edit submitted from the editor), and when it was sent. It keeps the
-  // indicator on until the thread holds the message and says she is no
-  // longer answering, or, should the message never reach her conversation,
-  // for awaitingMs.
-  var awaiting = null;
-  var awaitingMs = 15 * 60 * 1000;
+  // sending is the passage of a message sent from the thread's box that the
+  // dashboard has not answered for yet, and null otherwise.
+  var sending = null;
+  // newsAgain is a failed ask for news of an open edit that he is asking
+  // again, with its passage (putBack).
+  var newsAgain = null;
 
   // showAnswering shows or hides the indicator under the thread, with its
   // words.
@@ -3866,8 +3927,16 @@
     };
   }
 
-  // postAsk sends one ask about a passage and answers what came of it, in
-  // words, and whether it was sent.
+  // notKnownIfSent says that an ask may or may not have reached the dashboard,
+  // and where that shows.
+  function notKnownIfSent(thread) {
+    return "It is not known whether this was sent. " + thread + " shows it if it was.";
+  }
+
+  // postAsk sends one ask about a passage and answers what came of it: sent or
+  // refused, with that in words, or neither where the dashboard did not say. A
+  // 502 is the one dashboard's, whose factory may have taken the ask before it
+  // stopped answering.
   function postAsk(body) {
     return fetch(root + "api/acts/ask", {
       method: "POST",
@@ -3876,15 +3945,13 @@
       body: JSON.stringify(body)
     }).then(function (response) {
       return response.json().then(function (answer) {
-        if (!response.ok) {
-          return { sent: false, said: "Refused, so nothing was sent: " + ((answer && answer.error) || (response.status + " " + response.statusText)) };
+        if (response.ok) {
+          return { sent: true, said: "Sent as " + answer.person + ": " + answer.done + "." };
         }
-        return { sent: true, said: "Sent as " + answer.person + ": " + answer.done + "." };
-      }, function () {
-        return { sent: false, said: "Refused, so nothing was sent: " + response.status + " " + response.statusText + ", and the answer was not JSON" };
+        return response.status === 502 ? {} : { refused: true, said: "Refused, so nothing was sent: " + ((answer && answer.error) || (response.status + " " + response.statusText)) };
       });
-    }).catch(function (error) {
-      return { sent: false, said: "The dashboard could not be reached (" + error.message + "), so nothing was sent." };
+    }).catch(function () {
+      return {};
     });
   }
 
@@ -3914,6 +3981,7 @@
         item.appendChild(paragraph("thread-said", "The change, in words: " + message.change));
       }
       item.appendChild(paragraph("thread-said", "What you mean by it: " + (message.meaning || "not said")));
+      addStep(item, message);
       return item;
     }
     if (message.highlight) {
@@ -3923,15 +3991,128 @@
     if (message.draft) {
       item.appendChild(paragraph("thread-said", "Sent with your draft edit: " + message.draft));
     }
+    addStep(item, message);
     return item;
   }
 
-  // threadReads is how many readings of a thread are under way, and
-  // threadSaid the line above the thread as its last good reading gave it.
+  // stepTones is the colour of each step (docs/parts/dashboard-styles.md, State
+  // words), beside its words in page-words.js.
+  var stepTones = {
+    "on-its-way": "waiting", "being-answered": "working", answered: "landed",
+    "not-sent": "wrong", "not-known-if-sent": "wrong", "not-answered": "wrong"
+  };
+
+  // addStep says how far one of his messages has got and since when and, for
+  // one that failed, why, what to do next, and a button that puts its words
+  // back. A message from before messages had steps says nothing.
+  function addStep(item, message) {
+    if (!message.step) {
+      return;
+    }
+    var line = paragraph("thread-step tone-" + (stepTones[message.step] || "plain"), "");
+    line.appendChild(stateWord(pageWords.said("step", message.step)));
+    line.appendChild(document.createTextNode((message.step === "on-its-way" || message.step === "being-answered" ? " since " : " ") + pageWords.moment(message.step_at)));
+    item.appendChild(line);
+    if (stepTones[message.step] !== "wrong") {
+      return;
+    }
+    if (message.step_reason) {
+      item.appendChild(paragraph("thread-said", "Why: " + message.step_reason));
+    }
+    var whose = message.to ? "the " + message.to_title : "the Lead Product Manager";
+    var reads = message.to ? "`yoyo agent chat " + message.to_agent + "` shows that" : "`yoyo chat` shows her";
+    item.appendChild(paragraph("thread-said", {
+      "not-sent": "This was not sent. Send it again when you are ready.",
+      "not-known-if-sent": "It is not known whether this reached " + whose + "'s conversation. " + reads + " conversation. Send it again if it is not there.",
+      "not-answered": "This reached the Lead Product Manager, and her answer did not finish. Send it again to ask her again."
+    }[message.step]));
+    var button = actionButton(message.to ? "Ask again from What became of its edits" :
+      message.kind === "edit" ? "Put this edit back in the editor" : "Put these words back in the box", function () { putBack(message); });
+    button.className = "decide-quiet";
+    item.appendChild(button);
+  }
+
+  // putBack puts the words of a message that failed back where he wrote them,
+  // for him to send: a question in the box, with the words it was about, and an
+  // edit in the editor. It never replaces words already there, and sends
+  // nothing. An ask that went to another role is asked again from its edit.
+  function putBack(message) {
+    var passage = panelFor;
+    if (message.to) {
+      newsAgain = { passage: passage, message: message };
+      openPanel("outcome", null, { passage: passage });
+      return;
+    }
+    if (message.kind === "edit") {
+      putEditBack(passage, message);
+      return;
+    }
+    var highlighted = message.highlight || "";
+    var written = threadBox.value.trim();
+    if ((written !== "" && written !== message.text) || (highlightAsked !== "" && highlightAsked !== highlighted) || (written !== "" && highlightAsked !== highlighted)) {
+      text("thread-kept", written !== "" ? "Words are already in the box, so they were left as they are. Send them or clear the box, then press the button again." :
+        "Other words you highlighted are already quoted above the box, so they were left as they are. Choose Ask about this from the passage's menu to drop them, then press the button again.");
+    } else {
+      threadBox.value = message.text;
+      highlightAsked = highlighted;
+      replacing = message.id;
+      drawReceives();
+      text("thread-kept", "Your words are back in the box. Nothing is sent until you press Send.");
+    }
+    threadBox.focus({ preventScroll: true });
+    boxInView();
+  }
+
+  function putEditBack(passage, message) {
+    var written = editing && editing.passage === passage ? { text: editing.box.value, meaning: editing.meaning.value, before: passage.text } : draftOf(passage.address);
+    var meaning = message.meaning || "";
+    if (written && (written.text !== written.before || (written.meaning || "").trim() !== "") &&
+        (written.text !== message.text || (written.meaning || "").trim() !== meaning)) {
+      text("thread-kept", "You already have an edit of this passage that is not sent, so it was left as it is. Submit or cancel it, then press the button again. Suggest an edit, in the passage's menu, opens it.");
+      return;
+    }
+    if (editing) {
+      stopEdit();
+    }
+    if (window.innerWidth < 900) {
+      sideBar.show(false, true);
+    }
+    if (formattedView.hidden) {
+      setView("formatted", true);
+    }
+    select(passage, true);
+    startEdit({ text: message.text, meaning: meaning, revision: revisionOf(shown), before: passage.text, replaces: message.id });
+    var now = revisionOf(shown);
+    editing.note.textContent = "Your edit is back in the editor. Nothing is sent until you submit it." +
+      (String(message.revision || "") === String(now || "") ? "" : " It was written against " + revisionWords(message.revision) + ", and the change shown is against the text here, " + revisionWords(now) + ".");
+  }
+
+  // threadReads is how many readings of a thread are under way, threadAsked
+  // counts those begun, so one overtaken by a later one is not drawn over it,
+  // and threadSaid is the line above the thread as its last good reading gave
+  // it.
   var threadReads = 0;
+  var threadAsked = 0;
   var threadSaid = "";
 
+  // sayThread says the line above the thread: what is given, or what was said
+  // last, with Sending in its place until the dashboard answers for a message.
+  function sayThread(words) {
+    threadSaid = words === undefined ? threadSaid : words;
+    text("thread-says", sending && panelFor && sending.address === panelFor.address ? "Sending…" : threadSaid);
+  }
+
+  // messageTaken says that the dashboard has a message, until the thread is
+  // read again and shows it.
+  function messageTaken() {
+    sayThread("The dashboard has your message, and this thread is being read again.");
+    showAnswering("Your message is on its way to the Lead Product Manager's conversation.");
+  }
+
+  // readThread reads one passage's thread and takes its marks from it, open or
+  // not, unless a later reading of the same thread has begun since.
   function readThread(passage) {
+    var reading = passage.threadReading = (passage.threadReading || 0) + 1;
     var byIdentity = passage.id ? "&identity=" + encodeURIComponent(passage.id) : "";
     threadReads += 1;
     return fetch(root + "api/passage-thread?document=" + encodeURIComponent(shown.id) + "&passage=" + encodeURIComponent(passage.address) + byIdentity, {
@@ -3948,11 +4129,25 @@
       });
     }).then(function (body) {
       threadReads -= 1;
+      if (reading === passage.threadReading) {
+        var messages = body.messages || [];
+        var replies = messages.filter(function (message) { return message.from !== "you"; });
+        takeThread(passage, messages.length === 0 ? null : {
+          replied_at: replies.length === 0 ? "" : replies[replies.length - 1].at, answer_on_its_way: body.answer_on_its_way
+        }, body.unread);
+        tellOfAnswers();
+      }
       return body;
     }, function (error) {
       threadReads -= 1;
       throw error;
     });
+  }
+
+  // readMarks reads a thread for its marks alone. One that cannot be read
+  // leaves them as they are, and is asked for again with the document.
+  function readMarks(passage) {
+    return readThread(passage).catch(function () {});
   }
 
   // drawThread reads the thread beside the passage the panel was opened for
@@ -3967,36 +4162,30 @@
     }
     var area = document.getElementById("thread");
     var list = document.getElementById("thread-messages");
-    var says = document.getElementById("thread-says");
     var passage = panelFor;
     drawReceives();
     if (!passage) {
       return;
     }
-    if (awaiting && awaiting.address === passage.address) {
-      if (document.getElementById("thread-answering").hidden) {
-        showAnswering("Your message is on its way to the Lead Product Manager's conversation.");
-      }
+    if (sending && sending.address === passage.address) {
+      showAnswering("Sending your message to the Lead Product Manager…");
     } else if (area.getAttribute("data-for") !== passage.address) {
       showAnswering("");
     }
     if (!area.hasAttribute("data-state") || area.getAttribute("data-for") !== passage.address) {
       clear(list);
       area.setAttribute("data-state", "loading");
-      says.textContent = "Reading the thread from the Lead Product Manager's conversation…";
+      threadSaid = "Reading the thread from the Lead Product Manager's conversation…";
     }
     area.setAttribute("data-for", passage.address);
+    sayThread();
+    threadAsked += 1;
+    var asked = threadAsked;
     readThread(passage).then(function (thread) {
-      if (panelFor !== passage || panelKind !== "thread") {
+      if (panelFor !== passage || panelKind !== "thread" || asked !== threadAsked) {
         return;
       }
       var messages = thread.messages || [];
-      if (messages.length > 0) {
-        markThreaded(passage, messages.reduce(function (latest, message) {
-          return message.from === "you" ? latest : Math.max(latest, Date.parse(message.at) || 0);
-        }, 0));
-        tellOfAnswers();
-      }
       // The thread is read again while it is open (keepUpToDate), so the
       // list is drawn again only when what it holds has changed, and a
       // reader scrolled back up it stays where he is until a message comes.
@@ -4014,57 +4203,38 @@
       var said = messages.length === 0
         ? "Nothing has been said about this passage yet. What you send here goes to the Lead Product Manager's conversation, and her answer appears here."
         : plural(messages.length, "message") + " about this passage, from the Lead Product Manager's conversation, newest last.";
-      var yours = messages.filter(function (message) { return message.from === "you"; }).length;
-      var sent = awaiting && awaiting.address === passage.address ? awaiting : null;
-      // His message has arrived once the thread holds one more of his than
-      // before he sent it or, where that count is not known, one recorded
-      // since he sent it.
-      var arrived = sent && (sent.yours !== null ? yours > sent.yours : messages.some(function (message) {
-        return message.from === "you" && Date.parse(message.at) >= sent.since - 10000;
-      }));
-      // A message sent before the page was opened or refreshed, still kept by
-      // the dashboard until her conversation holds it.
-      var onItsWay = messages.some(function (message) { return message.step === "on-its-way" && !message.to; });
-      if (sent && arrived && !thread.waiting) {
-        awaiting = sent = null;
-      }
-      if (sent && !arrived && Date.now() - sent.since > awaitingMs) {
-        awaiting = sent = null;
-        said += " Your last message has not reached her conversation after 15 minutes, so this page has stopped waiting for it; `yoyo chat` shows her conversation.";
-      }
-      if (thread.waiting || sent || onItsWay) {
+      var answering = thread.waiting || messages.some(function (message) { return message.step === "being-answered"; });
+      var hers = answering || messages.some(function (message) { return message.step === "on-its-way" && !message.to; });
+      if (hers) {
         said += " Her answer to your last message is still to come; each part appears here as it arrives, and this thread is read again every 4 seconds while it is open.";
-        showAnswering(thread.waiting
-          ? "The Lead Product Manager is answering. Each part of her answer appears above as it arrives."
-          : "Your message is on its way to the Lead Product Manager's conversation.");
         threadPoll = window.setTimeout(drawThread, threadPollMs);
-      } else {
-        showAnswering("");
+      }
+      if (!sending || sending.address !== passage.address) {
+        showAnswering(answering ? "The Lead Product Manager is answering. Each part of her answer appears above as it arrives." :
+          hers ? "Your message is on its way to the Lead Product Manager's conversation." : "");
       }
       if ((thread.unread || []).length > 0) {
         said += " Not all of her conversation could be read: " + thread.unread.join("; ") + ".";
       }
-      says.textContent = said;
-      threadSaid = said;
+      sayThread(said);
     }).catch(function (error) {
+      if (panelFor !== passage || panelKind !== "thread" || asked !== threadAsked) {
+        return;
+      }
       var drawn = area.getAttribute("data-state");
-      if (panelFor === passage && (drawn === "ready" || drawn === "empty")) {
+      if (drawn === "ready" || drawn === "empty") {
         // The thread already drawn stays, and the line above it says the
         // latest reading failed. It is asked for again by itself.
-        says.textContent = threadSaid + " The latest reading of this thread failed (" + error.message +
-          "), so this is the thread as it was last read; the page asks again by itself.";
-        if (!document.getElementById("thread-answering").hidden) {
-          threadPoll = window.setTimeout(drawThread, threadPollMs);
-        }
-        return;
+        var good = threadSaid;
+        sayThread(good + " The latest reading of this thread failed (" + error.message +
+          "), so this is the thread as it was last read; the page asks again by itself.");
+        threadSaid = good;
+      } else {
+        area.setAttribute("data-state", "error");
+        sayThread("The thread could not be read: " + error.message + ". Closing it and opening it again asks again; `yoyo chat` shows her conversation too.");
       }
-      if (panelFor !== passage) {
-        return;
-      }
-      area.setAttribute("data-state", "error");
-      says.textContent = "The thread could not be read: " + error.message + ". Closing it and opening it again asks again; `yoyo chat` shows her conversation too.";
-      // A message he is waiting on an answer to is asked after again.
-      if (awaiting && awaiting.address === passage.address) {
+      // An answer still to come is asked after again.
+      if (!document.getElementById("thread-answering").hidden) {
         threadPoll = window.setTimeout(drawThread, threadPollMs);
       }
     });
@@ -4113,7 +4283,12 @@
     text("thread-receives", said.join("\n"));
   }
 
-  threadBox.addEventListener("input", drawReceives);
+  threadBox.addEventListener("input", function () {
+    if (threadBox.value.trim() === "") {
+      replacing = "";
+    }
+    drawReceives();
+  });
 
   document.getElementById("thread-form").addEventListener("submit", function (event) {
     event.preventDefault();
@@ -4130,13 +4305,20 @@
     if (highlighted !== "") {
       body.passage.highlight = highlighted;
     }
-    text("thread-kept", "Sending…");
+    var replaces = replacing;
+    if (replaces !== "") {
+      body.passage.replaces = replaces;
+    }
+    text("thread-kept", "");
     // The indicator starts the moment he sends, not once her conversation
     // has the message.
-    awaiting = { address: passage.address, yours: document.querySelectorAll("#thread-messages li[data-from=\"you\"]").length, since: Date.now() };
+    sending = passage;
+    sayThread();
     showAnswering("Sending your message to the Lead Product Manager…");
     postAsk(body).then(function (outcome) {
-      text("thread-kept", outcome.said);
+      sending = null;
+      var here = panelFor === passage && panelKind === "thread";
+      text("thread-kept", outcome.said || notKnownIfSent(here ? "This thread" : "The passage's thread"));
       if (outcome.sent) {
         if (threadFor !== passage) {
           // Another passage's thread is open by now, so what was sent is
@@ -4152,12 +4334,21 @@
           if (highlightAsked === highlighted) {
             highlightAsked = "";
           }
+          if (replacing === replaces) {
+            replacing = "";
+          }
         }
-      } else {
-        awaiting = null;
-        showAnswering("");
       }
-      if (panelFor === passage && panelKind === "thread") {
+      if (!here) {
+        readMarks(passage);
+        readLater(waitingToken);
+      } else {
+        if (outcome.sent) {
+          messageTaken();
+        } else {
+          sayThread(outcome.refused ? undefined : notKnownIfSent("This thread"));
+          showAnswering("");
+        }
         drawThread();
         if (!side.hidden) {
           threadBox.focus({ preventScroll: true });
@@ -4356,8 +4547,8 @@
     }
   }
 
-  function keepDraft(passage, words, meaning) {
-    keep("draft:" + passage.address, JSON.stringify({ text: words, meaning: meaning, revision: revisionOf(shown), before: passage.text }));
+  function keepDraft(passage, words, meaning, replaces) {
+    keep("draft:" + passage.address, JSON.stringify({ text: words, meaning: meaning, revision: revisionOf(shown), before: passage.text, replaces: replaces || undefined }));
   }
 
   function forgetDraft(address) {
@@ -4387,13 +4578,18 @@
     return button;
   }
 
-  function startEdit() {
+  // startEdit opens the editor on the selected passage, with the draft given,
+  // as an edit that failed and is put back is (putEditBack), or else the one
+  // this browser keeps.
+  function startEdit(given) {
     if (editing) {
       editing.box.focus();
       return;
     }
     var passage = selected;
-    var kept = draftOf(passage.address);
+    var kept = given || draftOf(passage.address);
+    // replaces is the failed message this edit is sent in place of.
+    var replaces = (kept && kept.replaces) || "";
     var editor = document.createElement(passage.element.tagName === "LI" ? "li" : "div");
     editor.className = "passage-editor";
     var label = document.createElement("label");
@@ -4451,17 +4647,26 @@
       body.passage.edit = words;
       body.passage.change = changeInWords(passage.text, words);
       body.passage.meaning = meaning.value.trim();
-      var sentAt = Date.now();
+      if (replaces !== "") {
+        body.passage.replaces = replaces;
+      }
       postAsk(body).then(function (outcome) {
         submit.disabled = false;
         if (!outcome.sent) {
-          note.textContent = outcome.said + " Your draft is kept in this browser.";
+          note.textContent = (outcome.said || notKnownIfSent("The passage's thread, which Ask about this edit opens,")) + " Your draft is kept in this browser.";
+          if (!outcome.refused) {
+            if (panelFor === passage && panelKind === "thread") {
+              drawThread();
+            } else {
+              readMarks(passage);
+            }
+          }
           return;
         }
         forgetDraft(passage.address);
         stopEdit();
-        awaiting = { address: passage.address, yours: null, since: sentAt };
         openPanel("thread");
+        messageTaken();
         text("thread-kept", outcome.said);
       });
     });
@@ -4480,7 +4685,7 @@
     }
     function saveDraft() {
       drawChange();
-      keepDraft(passage, box.value, meaning.value);
+      keepDraft(passage, box.value, meaning.value, replaces);
       drawReceives();
     }
     box.addEventListener("input", saveDraft);
@@ -4545,7 +4750,10 @@
     drawChange();
     passage.element.hidden = true;
     passage.element.parentNode.insertBefore(editor, passage.element.nextSibling);
-    editing = { passage: passage, editor: editor, box: box };
+    editing = { passage: passage, editor: editor, box: box, meaning: meaning, note: note };
+    if (given) {
+      saveDraft();
+    }
     focus.focus();
   }
 
@@ -4638,8 +4846,8 @@
   // Once a document is shown, the page reads again by itself, with no reload:
   // every liveMs, what waits on the owner, so the count on its button and an
   // open list are current, and the thread the sidebar holds, shown or hidden;
-  // and every documentEvery of those, the document and the tree. While an
-  // answer is awaited the thread has its own, shorter, timer (threadPollMs)
+  // and every documentEvery of those, or each of them while an answer about any
+  // passage is on its way, the document and the tree. While an answer is awaited the thread has its own, shorter, timer (threadPollMs)
   // and is left to it. A later reading of the same text takes its marks,
   // Agreed, identities and rewording, onto the passages in place, and its
   // stage and check above the text. A later reading whose text differs moves
@@ -4688,7 +4896,7 @@
         threadReads === 0 && document.getElementById("thread-answering").hidden) {
       drawThread();
     }
-    var reads = liveTicks % documentEvery === 0 ? readLater(waitingToken) : Promise.resolve();
+    var reads = liveTicks % documentEvery === 0 || passages.some(function (passage) { return passage.answering; }) ? readLater(waitingToken) : Promise.resolve();
     reads.then(keepUpToDate, keepUpToDate);
   }
 
@@ -4764,8 +4972,7 @@
         if (reading.text !== setAside) {
           sayMoved(reading);
         }
-        takeThreadsByIdentity(reading);
-        return;
+        return takeThreadsByIdentity(reading);
       }
       newer = null;
       setAside = null;
