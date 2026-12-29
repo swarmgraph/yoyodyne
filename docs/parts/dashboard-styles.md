@@ -208,7 +208,7 @@ The edge takes the colour of the card's first state word. So a role's conversati
 | Reason box, under a decision | `decide-form`, `decide-actions` |
 | Panel: title, grey line, content | `panel`, `panel-head`, `panel-note` |
 | A panel's four states | `section-loading`, `section-error`, `section-empty`, `section-ready` |
-| Line at the foot naming the front page's empty sections; every present note is inside one panel | `empty-sections` |
+| Line at the foot naming the front page's empty sections; present notes sit in a panel | `empty-sections` |
 | Reading mark; error and what to do | `reading-line`, `pulse`; `problem`, `remedy` |
 | Notice, above what it affects | `summary-stopped`, `banner`, `stale`, `degraded` |
 | Outcome of an act, under its buttons | `decide-outcome`, `decide-refused` |
@@ -271,7 +271,7 @@ Say who acts next and what happens then. Never show a stored value as it is stor
 
 ## Where its code is
 
-The styles are in `internal/dashboard/assets/dashboard.css`, which every dashboard page uses. The words for stored values are in `internal/dashboard/assets/page-words.js`. The page across factories has its own small style file in `internal/machinedash/assets`.
+The styles are in `internal/dashboard/assets/dashboard.css`, which every dashboard page uses, and the words for stored values in `page-words.js` beside it. The page across factories has its own small style file in `internal/machinedash/assets`.
 
 ### Rules not built yet
 
@@ -302,6 +302,6 @@ Rules 1, 2, 5 and 7 are judged by the reviewer, helped by the saved copies of th
 
 - The space beside each sidebar on the document page is also the strip it is dragged by. Both are 1.5rem, so a change to one changes the other.
 - The width of an epic card is worked out from the gap between cards. A change to that gap changes the sum.
-- The shade behind a window over the page is a colour with no name today. The change that adds the test for colours gives it one.
-- The backlog chart uses two colours for more and fewer beside its lines' colours. They are chart colours too, so the test allows them.
+- The shade behind a window over the page has no colour name yet. The change that adds the test for colours gives it one.
+- The backlog chart's two colours for more and fewer are chart colours too, so the test allows them.
 - The box that says Thread beside a passage is not a state. It opens something, and keeps its double box so that it is told from Agreed without colour.
