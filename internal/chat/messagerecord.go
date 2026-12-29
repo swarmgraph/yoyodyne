@@ -59,6 +59,10 @@ func (s *Session) RecordPageMessage(message string, mark runstate.PageMessageMar
 	return err
 }
 
+// HoldsPageMessage reports whether the message this session recorded, and has
+// not yet had answered, was sent from a document's page.
+func (s *Session) HoldsPageMessage() bool { return s.pageMessage != nil }
+
 // recordAhead records a message before its turn is built, or takes up the one
 // recorded where this is it being tried again.
 func (s *Session) recordAhead(message string) error {

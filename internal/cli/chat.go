@@ -325,8 +325,6 @@ func converseWith(ctx context.Context, prepared preparedChat, request conversati
 	}
 
 	if request.page != nil {
-		// It is about a passage and never a command or a decision, whatever its
-		// words, so it goes straight onto the log and to the role.
 		if personAtCommandLine() {
 			session.FromPerson(viaCommandLine)
 		}
@@ -336,7 +334,6 @@ func converseWith(ctx context.Context, prepared preparedChat, request conversati
 			}
 			return 0
 		}
-		return answerChatMessage(beads.ForPersonsTurn(ctx), session, role, request.message, request.jsonOutput, stdout, stderr)
 	}
 	if request.message != "" {
 		return runChatMessage(ctx, session, role, request.message, request.jsonOutput, stdout, stderr)
@@ -383,11 +380,14 @@ func runChatMessage(ctx context.Context, session *chat.Session, role domain.Agen
 	if personAtCommandLine() {
 		session.FromPerson(viaCommandLine)
 	}
-	said := !chat.IsCommand(message)
+	// A message from a document's page is on the log already. It is about a
+	// passage and never a command or a decision, whatever its words.
+	fromPage := session.HoldsPageMessage()
+	said := fromPage || !chat.IsCommand(message)
 	if said {
 		ctx = beads.ForPersonsTurn(ctx)
 	}
-	if said && !session.MayDecide(message) {
+	if said && (fromPage || !session.MayDecide(message)) {
 		// Whoever sent it sees it in the conversation from here, before anything
 		// slow is read for its turn. Send offers the waiting documents itself.
 		if err := session.RecordMessage(message); err != nil {
@@ -414,26 +414,24 @@ func runChatMessage(ctx context.Context, session *chat.Session, role domain.Agen
 	// spent, nothing reached the queue, and nothing said so — and once a message
 	// could decide a proposal, a "yes" meant for a question approved whatever
 	// proposal was undecided instead.
-	if decided, settled, err := session.Decide(ctx, message); settled {
-		return reportChatDecisions(stdout, stderr, jsonOutput, role, session, decided, err)
+	if !fromPage {
+		if decided, settled, err := session.Decide(ctx, message); settled {
+			return reportChatDecisions(stdout, stderr, jsonOutput, role, session, decided, err)
+		}
 	}
 	// An answer to a document the conversation is waiting on is carried out here
 	// for the same reason, and the cost of getting it wrong is higher: the "y"
 	// that reached the agent as speech was an approval to write a file, and the
 	// document went back to being something a person transcribed by hand.
-	if outcomes, decided, err := session.DecideWrites(message); decided {
-		return reportChatWriteDecisions(ctx, stdout, stderr, jsonOutput, role, session, outcomes, err)
+	if !fromPage {
+		if outcomes, decided, err := session.DecideWrites(message); decided {
+			return reportChatWriteDecisions(ctx, stdout, stderr, jsonOutput, role, session, outcomes, err)
+		}
 	}
 	// What turned out to decide nothing is a message like any other.
 	if err := session.RecordMessage(message); err != nil {
 		return reportChatFailure(stdout, stderr, jsonOutput, role, nil, err)
 	}
-	return answerChatMessage(ctx, session, role, message, jsonOutput, stdout, stderr)
-}
-
-// answerChatMessage has the role answer a message already recorded, and writes
-// the answer.
-func answerChatMessage(ctx context.Context, session *chat.Session, role domain.AgentRole, message string, jsonOutput bool, stdout, stderr io.Writer) int {
 	// A one-shot message resumes the same recorded conversation an interactive
 	// one does, and carries the same risk of answering from a picture taken hours
 	// ago. It is said on stderr because stdout is the reply and, with --json, a
