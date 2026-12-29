@@ -208,6 +208,7 @@ The edge takes the colour of the card's first state word. So a role's conversati
 | Reason box, under a decision | `decide-form`, `decide-actions` |
 | Panel: title, grey line, content | `panel`, `panel-head`, `panel-note` |
 | A panel's four states | `section-loading`, `section-error`, `section-empty`, `section-ready` |
+| Line at the foot naming the front page's empty sections; every present note is inside one panel | `empty-sections` |
 | Reading mark; error and what to do | `reading-line`, `pulse`; `problem`, `remedy` |
 | Notice, above what it affects | `summary-stopped`, `banner`, `stale`, `degraded` |
 | Outcome of an act, under its buttons | `decide-outcome`, `decide-refused` |
@@ -280,7 +281,6 @@ The change that builds a rule takes its line off this list, and brings the table
 |---|---|
 | 13, 14, 15 and 16 | the shared shape for state words, the edges, sizes and labels (yoyodyne-8a8zs.8) |
 | 10, 11 and 12 | the dashboard's buttons (yoyodyne-8a8zs.7) |
-| 17 | one line for the front page's empty sections (yoyodyne-8a8zs.10) |
 
 The short counts in the document tree, and the one line that opens to the lines about a document, are built by the document page item (yoyodyne-8a8zs.9). It lists them among the parts.
 

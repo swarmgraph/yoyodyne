@@ -360,15 +360,6 @@
             <p id="live-note" class="footnote" hidden></p>
           </div>
         </section>
-        <section id="paused" class="panel paused" data-state="empty" aria-labelledby="paused-heading">
-          <div class="panel-head">
-            <h2 id="paused-heading">Waiting</h2>
-            <p class="panel-note">each run in flight that nothing is working on now, with what it waits on and since when</p>
-          </div>
-          <div class="section-empty">
-            <p id="paused-empty" class="empty">No run in flight is waiting on anything.</p>
-          </div>
-        </section>
         <section id="pipeline" class="panel pipeline" data-state="ready" aria-labelledby="pipeline-heading">
           <div class="panel-head">
             <h2 id="pipeline-heading">Where the work stands</h2>
@@ -1023,6 +1014,9 @@
             </div>
           </div>
         </section>
+        <div role="status">
+          <p id="empty-sections" class="empty-sections" tabindex="-1">Nothing to show in: Waiting.</p>
+        </div>
       </div>
     </main>
     <script src="about:blank" data-note="the script ran once to produce this render; it is not loaded again here"></script>
