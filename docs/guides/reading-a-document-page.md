@@ -542,8 +542,15 @@ serves](configuration/goals.md#the-agreed-passages-an-item-serves), or both.
 An open item last recorded against a revision older than the one that last
 changed the passage's words is marked **Based on an older revision**, with both
 revisions and the role that moves it next: the one that admitted it. The mark
-goes when that role records that the work serves the passage as it now reads, or
-when the item closes. An item that names no passage is never marked.
+goes when that role records that the work serves the passage as it now reads,
+when it records that the work [no longer serves
+it](configuration/goals.md#the-agreed-passages-an-item-serves), or when the item
+closes. An item that names no passage is never marked.
+
+An item recorded as no longer serving the passage leaves these lists, while its
+work goes on. Where an outcome in the document still names it, the item stays,
+as recorded by the document only, and the entry says that the work item has
+since recorded that it no longer serves the passage.
 
 At most 100 items are listed, and the panel says how many were left out. What
 could not be read is named. A count that items left out, older merge commits or
@@ -572,7 +579,8 @@ quoted, the entry says that whether the two still disagree is not known.
 item [marked so](#the-delivery-of-a-passage) for any passage of this document,
 with who moves it next. A removed passage is named by what it last said and the
 revision that removed it, where the document's latest 100 commits show it, and
-the entry stays until its item closes.
+the entry stays until that role records that the work no longer serves the
+passage, or the item closes.
 
 One kind of conflict is shown as **not checked**, with the reason, because
 nothing records it yet: agreed passages the product breaks. The last heading says

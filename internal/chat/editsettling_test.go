@@ -95,6 +95,8 @@ func TestAnOutcomeNamingWorkThatServesOtherPassagesIsRefused(t *testing.T) {
 	}{
 		"other passages of the document":    {"Serves passage: lending p0.7 at revision 1", true},
 		"this passage among others":         {"Serves passage: lending p0.1 at revision 0\nServes passage: lending p0.7 at revision 1", false},
+		"this passage ended, others served": {"Serves passage: lending p0.1 at revision 1\nServes passage: lending p0.7 at revision 1\nNo longer serves passage: lending p0.1", true},
+		"its only passage of it ended":      {"Serves passage: lending p0.7 at revision 1\nNo longer serves passage: lending p0.7", false},
 		"no passage":                        {"Goal served: Lend tools.", false},
 		"passages of another document only": {"Serves passage: borrowing p0.7 at revision 1", false},
 	} {

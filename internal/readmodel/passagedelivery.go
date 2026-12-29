@@ -190,7 +190,10 @@ type deliveryLink struct {
 	line *goal.ServedPassage
 	// edit is the newest edit whose outcome names the item.
 	edit *PassageEdit
-	goal bool
+	// ended says the item's notes record that it no longer serves the passage,
+	// which is looked for only where an outcome links it.
+	ended bool
+	goal  bool
 }
 
 func (l deliveryLink) says() string {
@@ -200,7 +203,11 @@ func (l deliveryLink) says() string {
 	case l.line != nil:
 		return fmt.Sprintf("Recorded by the work item, at revision %d.", l.line.Revision)
 	case l.edit != nil:
-		return fmt.Sprintf("Recorded by the document only, for its revision %d.", l.edit.Revision)
+		says := fmt.Sprintf("Recorded by the document only, for its revision %d.", l.edit.Revision)
+		if l.ended {
+			says += " The work item has since recorded that it no longer serves this passage."
+		}
+		return says
 	}
 	return "Recorded by the work item, which names this goal. The revision it was admitted against was not recorded."
 }
@@ -386,6 +393,9 @@ func (d *deliveryReading) links(ctx context.Context, here artifact.PassageReadin
 				of(id).line = &line
 			}
 		}
+		if link := links[id]; link != nil && here.ID != "" {
+			link.ended = goal.PassageEnded(notes, d.line.ID, here.ID)
+		}
 		if !delivery.Goal || err != nil {
 			continue
 		}
@@ -554,7 +564,7 @@ func (d *deliveryReading) unreadDocument(document TreeDocument) bool {
 }
 
 // mover is the role that admitted an item, which is who records its passages
-// again. Only the two roles that admit work can, so any other item is the Lead
+// again, or that it no longer serves one. Only the two roles that admit work can, so any other item is the Lead
 // Product Manager's.
 func (d *deliveryReading) mover(id string) string {
 	if by := d.items[id].Origin.AdmittedBy; by == domain.RoleDevelopmentManager {
@@ -571,7 +581,7 @@ func (d *deliveryReading) olderFlag(id string, line goal.ServedPassage, now arti
 	}
 	next := d.mover(id)
 	return &DeliveryFlag{State: "Based on an older revision", Next: next, Passage: passageName(d.line, now), Open: line.Passage,
-		Says: fmt.Sprintf("This work was last recorded against revision %d, and revision %d has changed the passage's words since. The %s moves it next, by recording that the work serves the passage as it reads now, or by closing the item.",
+		Says: fmt.Sprintf("This work was last recorded against revision %d, and revision %d has changed the passage's words since. The %s moves it next, by recording that the work serves the passage as it reads now or that it no longer serves it, or by closing the item.",
 			line.Revision, now.Changed, next)}
 }
 
@@ -615,7 +625,7 @@ func (d *deliveryReading) flagged(ctx context.Context, removed bool) []DeliveryI
 		if found, isGone := gone[flagged[i].Flag.Open]; isGone {
 			flag := flagged[i].Flag
 			flag.Passage, flag.Open = found.Passage, ""
-			flag.Says += " " + found.Says + fmt.Sprintf(" The %s decides next whether the work is still wanted, and closing the item ends this.", flag.Next)
+			flag.Says += " " + found.Says + fmt.Sprintf(" The %s moves it next, by recording that the work no longer serves the passage, or by closing the item.", flag.Next)
 		}
 	}
 	return flagged
