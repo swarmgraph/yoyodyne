@@ -59,29 +59,29 @@ passages:
       at: the-ruling/13
       words: The ruling on waiting records. A flag of
       changed: 1
-open_edits:
+settled:
     - revision: 1
       passage: p1.3
-      next: product-manager
-      opened: 2026-12-29T06:09:09.227698Z
+      outcome: new-work
+      names: yoyodyne-p47q7
     - revision: 1
       passage: p1.9
-      next: product-manager
-      opened: 2026-12-29T06:09:09.227698Z
+      outcome: new-work
+      names: yoyodyne-p47q7
     - revision: 1
       passage: p1.10
-      next: product-manager
-      opened: 2026-12-29T06:09:09.227698Z
+      outcome: new-work
+      names: yoyodyne-p47q7
     - revision: 1
       passage: p1.12
-      next: product-manager
-      opened: 2026-12-29T06:09:09.227698Z
+      outcome: new-work
+      names: yoyodyne-p47q7
     - revision: 1
       passage: p1.13
-      next: product-manager
-      opened: 2026-12-29T06:09:09.227698Z
+      outcome: new-work
+      names: yoyodyne-p47q7
 status: active
-revision: 1
+revision: 2
 changed:
     action: amended
     by: architect
