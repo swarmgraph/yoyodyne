@@ -36,6 +36,7 @@ func storedValueLists() map[string][]string {
 	for _, status := range []readmodel.ProgramManagerStatus{readmodel.ProgramManagerBlocked, readmodel.ProgramManagerStale, readmodel.ProgramManagerWorking} {
 		lists["manager"] = append(lists["manager"], string(status))
 	}
+	lists["step"] = readmodel.PassageSteps()
 	return lists
 }
 

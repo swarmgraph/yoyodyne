@@ -692,7 +692,7 @@ found:
   passages sent whole about the passage it starts in; that a click never drops
   or misdirects unsent words; an answer in three parts, each
   shown as it arrives, with the indicator on from sending until the whole
-  answer has ended; that a question for the owner opens the impact panel, its
+  answer has ended; each sent message's step, also after a reload, and a failed one's words put back; that a question for the owner opens the impact panel, its
   buttons in view; that no sidebar's button lies over words; Changes and Conflicts, opened and closed by
   keyboard, Changes also while its history is still being read and Conflicts
   also where none is recorded, drawn from the sample's records and never headed

@@ -79,6 +79,9 @@ type PassageAsk struct {
 	Edit    string
 	Change  string
 	Meaning string
+	// Replaces is the identity of an earlier message that failed and that this
+	// one is sent in place of, empty where there is none.
+	Replaces string
 	// To is the role the message goes to, set for an ask for news of an open
 	// edit, and empty for the Lead Product Manager.
 	To domain.AgentRole
@@ -110,6 +113,9 @@ const (
 	fieldChange    = "The change, in words: "
 	fieldQuestion  = "Their question: "
 	fieldMeaning   = "What they mean by it: "
+	// meaningNotSaid stands where an edit was sent with no meaning, and is read
+	// back as none.
+	meaningNotSaid = "they did not say."
 )
 
 // PassageMessage is the message an ask is sent to the Lead Product Manager as.
@@ -142,7 +148,7 @@ func PassageMessage(ask PassageAsk) string {
 		fmt.Fprintf(&message, "%s%s\n", fieldChange, line(ask.Change))
 		meaning := strings.TrimSpace(ask.Meaning)
 		if meaning == "" {
-			meaning = "they did not say."
+			meaning = meaningNotSaid
 		}
 		fmt.Fprintf(&message, "%s%s", fieldMeaning, meaning)
 		return message.String()
@@ -171,6 +177,8 @@ type PassageThread struct {
 	// the latest message in her conversation, and the conversation is still
 	// held for it, so more of her answer may come.
 	Waiting bool `json:"waiting"`
+	// AnswerOnItsWay is what PassageWithThread says of the same passage.
+	AnswerOnItsWay bool `json:"answer_on_its_way,omitempty"`
 	// Unread is what could not be read, in words, beside what could.
 	Unread []string `json:"unread,omitempty"`
 }
@@ -204,8 +212,11 @@ type PassageThreadMessage struct {
 	ID         string    `json:"id,omitempty"`
 	AcceptedAt time.Time `json:"accepted_at,omitzero"`
 	// To is the role a message no conversation holds yet goes to, where that is
-	// not the Lead Product Manager.
-	To domain.AgentRole `json:"to,omitempty"`
+	// not the Lead Product Manager, with that role's name in words and the
+	// agent whose conversation it is.
+	To      domain.AgentRole `json:"to,omitempty"`
+	ToTitle string           `json:"to_title,omitempty"`
+	ToAgent string           `json:"to_agent,omitempty"`
 	PassageStep
 }
 
@@ -262,6 +273,9 @@ func ReadPassageThread(conversations PassageConversations, document, address, id
 		messages, answering := log.threadOf(document, address, identity)
 		thread.Messages = append(thread.Messages, messages...)
 		thread.Waiting = thread.Waiting || answering && log.held()
+	}
+	for _, message := range thread.Messages {
+		thread.AnswerOnItsWay = thread.AnswerOnItsWay || message.answerOnItsWay()
 	}
 	thread.Unread = reading.unread
 	sort.SliceStable(thread.Messages, func(i, j int) bool { return thread.Messages[i].At.Before(thread.Messages[j].At) })
@@ -471,7 +485,7 @@ func ReadPassagesWithThreads(conversations PassageConversations, document string
 			return
 		}
 		held := steps[address]
-		held.AnswerOnItsWay = held.AnswerOnItsWay || step.Step == StepOnItsWay || step.Step == StepBeingAnswered
+		held.AnswerOnItsWay = held.AnswerOnItsWay || step.answerOnItsWay()
 		if !at.Before(sentAt[address]) {
 			held.PassageStep, sentAt[address] = step, at
 		}
@@ -579,7 +593,9 @@ func passageMessageIn(text, document, address, identity string) (PassageThreadMe
 			message.Text = strings.TrimSpace(strings.TrimPrefix(rest, fieldQuestion))
 			return message, true
 		case strings.HasPrefix(line, fieldMeaning):
-			message.Meaning = strings.TrimSpace(strings.TrimPrefix(rest, fieldMeaning))
+			if meaning := strings.TrimSpace(strings.TrimPrefix(rest, fieldMeaning)); meaning != meaningNotSaid {
+				message.Meaning = meaning
+			}
 			return message, true
 		}
 	}

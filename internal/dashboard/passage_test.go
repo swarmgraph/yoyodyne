@@ -131,6 +131,7 @@ func TestAnAskAboutAPassageIsRefusedWithItsReason(t *testing.T) {
 		{"a question and an edit", askPath, strings.Replace(passageEdit, `}}`, `},"question":"and?"}`, 1), ownerToken, http.StatusBadRequest, "not both"},
 		{"highlighted words beside an edit", askPath, strings.Replace(passageEdit, `"edit":`, `"highlight":"a caret","edit":`, 1), ownerToken, http.StatusBadRequest, "not with a submitted edit"},
 		{"highlighted words past their limit", askPath, strings.Replace(passageQuestion, `"draft":`, `"highlight":"`+strings.Repeat("a", maxHighlight+1)+`","draft":`, 1), ownerToken, http.StatusBadRequest, "highlight fewer words"},
+		{"a replaced message not of an identity's shape", askPath, strings.Replace(passageQuestion, `"draft":`, `"replaces":"../page-1","draft":`, 1), ownerToken, http.StatusBadRequest, "by the identity the thread gives it"},
 		{"an unknown field", askPath, strings.Replace(passageEdit, `"edit":`, `"write":"x","edit":`, 1), ownerToken, http.StatusBadRequest, "could not be read"},
 	}
 	for _, each := range cases {

@@ -15,7 +15,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
-// The steps of a message sent from a document's page.
+// The steps of a message sent from a document's page, which PassageSteps lists.
 const (
 	StepOnItsWay      = "on-its-way"
 	StepBeingAnswered = "being-answered"
@@ -25,6 +25,11 @@ const (
 	StepNotAnswered   = "not-answered"
 )
 
+// PassageSteps is every step, for the page's table of words.
+func PassageSteps() []string {
+	return []string{StepOnItsWay, StepBeingAnswered, StepAnswered, StepNotSent, StepNotKnown, StepNotAnswered}
+}
+
 // PassageStep is the step a message is at, when that step began, and for a
 // message that failed the reason, where one was recorded.
 type PassageStep struct {
@@ -33,12 +38,17 @@ type PassageStep struct {
 	StepReason string    `json:"step_reason,omitempty"`
 }
 
+// answerOnItsWay reports a message whose answer is still to come.
+func (s PassageStep) answerOnItsWay() bool {
+	return s.Step == StepOnItsWay || s.Step == StepBeingAnswered
+}
+
 // keptThreadMessage is a message read back from the file the dashboard keeps
 // of it, with its step.
 func keptThreadMessage(message PassageThreadMessage, kept runstate.PageMessage) PassageThreadMessage {
 	message.At, message.ID, message.AcceptedAt = kept.AcceptedAt, kept.ID, kept.AcceptedAt
 	if kept.Role != domain.RoleProductManager {
-		message.To = kept.Role
+		message.To, message.ToTitle, message.ToAgent = kept.Role, kept.Role.Title(), kept.Agent
 	}
 	message.PassageStep = PassageStep{Step: StepOnItsWay, StepAt: kept.AcceptedAt}
 	if ending := kept.Ending; ending != nil {

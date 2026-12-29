@@ -2405,6 +2405,14 @@ span.tree-caret {
   border: 3px double var(--accent);
 }
 
+/* While an answer about the passage is on its way: a state word, in the colour
+   of work that is moving. */
+.passage-answer-mark {
+  color: var(--accent-ink);
+  background: var(--accent-paper);
+  border-color: var(--accent-ink);
+}
+
 .passage-threaded {
   cursor: pointer;
 }
@@ -2692,6 +2700,13 @@ span.tree-caret {
 .thread-said {
   white-space: pre-line;
   margin: 0.2rem 0;
+}
+
+/* How far one of the owner's messages has got, and since when. */
+.thread-step {
+  margin: 0.25rem 0;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
 }
 
 /* Under the thread while the Lead Product Manager is answering: a turning
@@ -3008,6 +3023,7 @@ span.tree-caret {
 .tone-wrong { --tone: var(--attention); --tone-paper: var(--attention-paper); }
 .tone-landed { --tone: var(--landed); --tone-paper: var(--landed-paper); }
 
+.thread-step .state-word,
 .work-item .state-word {
   display: inline-block;
   font-size: 0.82rem;
