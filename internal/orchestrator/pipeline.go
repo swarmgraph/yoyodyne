@@ -3289,6 +3289,9 @@ type activeRun struct {
 	// behind, on a run pinned to an endpoint pair (developerrouting.go), and nil
 	// for every other invocation.
 	launchGate *execution.LaunchGate
+	// unstopped is what stops over the process limit could not end since the
+	// ordinary stop last ran, which names them on the run (withUnstopped).
+	unstopped []execution.LeftProcess
 	// reviewRoute is the routed review operation the review being made serves,
 	// nil for a run whose reviews are not routed.
 	reviewRoute *reviewerRoute
@@ -4863,6 +4866,7 @@ func (a *activeRun) recordCheckFailure(failing checkFailure) {
 		TouchedTests: judgeFailingTests(failing),
 		ReviewBefore: before,
 		RefusedPush:  failing.refusedPush,
+		ProcessStop:  processStopSays(failing),
 	}
 	if failing.environment != nil {
 		said := environmentTestFailureSays(*failing.environment) + "\n\n"
@@ -4959,6 +4963,9 @@ func (a *activeRun) blockOnFailingCheck(limit int) error {
 	failure := *a.state.CheckFailure
 	cause := fmt.Errorf("verification failed after %d of %d permitted attempt(s): %s exited with %d",
 		a.state.RepairAttempts, limit, failure.Command, failure.ExitCode)
+	if failure.ProcessStop != "" {
+		cause = fmt.Errorf("verification failed after %d of %d permitted attempt(s): %s", a.state.RepairAttempts, limit, failure.ProcessStop)
+	}
 	if err := a.block(renderCheckBlockerNotes(a.outcome, failure, limit)); err != nil {
 		return stoppedBy(runstate.StopRepairBudget, withFailedRecord(cause, fmt.Errorf("record the failing check as a blocker: %w", err)))
 	}
@@ -5509,6 +5516,14 @@ func (a *activeRun) develop(ctx context.Context, prompt, sessionID string) error
 	if a.state.ReplayConflict == nil {
 		a.state.ConflictSpendingUnclear()
 	}
+	// A session the harness ended before a restart is still to be handed back, so
+	// what it left is committed and nothing is asked of the developer until it is
+	// (processlimit.go).
+	if a.state.ProcessStopOwed() != nil {
+		committed := a.commitAttempt(ctx)
+		a.observeDevelopEnded(ctx, committed)
+		return committed
+	}
 	// The project's dependencies are put back in the worktree where they are not
 	// what its inputs now ask for, for the same reason the refusals below are
 	// read here: every developer invocation passes through this point, so a
@@ -5684,6 +5699,13 @@ func (a *activeRun) develop(ctx context.Context, prompt, sessionID string) error
 		if committed != nil {
 			a.observeDevelopEnded(ctx, committed)
 			return committed
+		}
+		// A session the harness ended for the processes its run held goes back to
+		// the developer as a failing check does. It is answered here, before
+		// anything below reads its death as the provider's.
+		if ended, endErr := a.finishEndedSession(ctx, route, providerResult, sessionID); ended {
+			a.observeDevelopEnded(ctx, endErr)
+			return endErr
 		}
 		// An attempt that was never started because what it was to be sent could
 		// not be written down first stops the run: the cause is the harness's own
@@ -6270,6 +6292,7 @@ func (a *activeRun) attemptDevelopment(ctx context.Context, prompt, sessionID st
 		RedactValues:      p.RedactValues,
 		EventSink:         a.sink,
 		AfterReplyWaiting: a.recordAfterReplyWaiting,
+		Watch:             a.watchProcesses(),
 		AccountAlias:      account.Alias,
 		AccountConfigDir:  account.Directory,
 		// The adapter asks the budget again as the process starts, with the
@@ -8116,6 +8139,7 @@ func (a *activeRun) verify(ctx context.Context) error {
 			ProviderCLIs: keeping.providerCLIs,
 			LastSequence: a.state.LastSequence,
 			Narrowing:    &narrowing,
+			Watch:        a.watchProcesses(),
 			// The bound is read again as each check begins, because the load a
 			// stage starts under is not the load three suites beside each other
 			// build up; it only ever grows, and the record carries it before the
@@ -8824,6 +8848,9 @@ func (e checkFailure) Error() string {
 	if e.refusedPush {
 		return "the forge refused the change's push for what it carries"
 	}
+	if said := processStopSays(e); said != "" {
+		return "verification failed: " + said
+	}
 	if e.environment != nil {
 		return "verification failed: " + e.environment.DescribeTest()
 	}
@@ -9089,6 +9116,7 @@ func (a *activeRun) runLandingChecks(ctx context.Context) {
 				Directory:    path,
 				Commands:     p.Config.LandingChecks,
 				LastSequence: a.state.LastSequence,
+				Watch:        a.watchProcesses(),
 				// A landing is where the whole suite runs, so a landing check written
 				// to read the narrowing is told there is none — and it is given the
 				// landing's own budget with no stage bound, because the suite moved
@@ -10917,6 +10945,12 @@ func (a *activeRun) reviewChange(ctx context.Context) (review.Decision, error) {
 		if problem, unsettled := unsettledReply(err); unsettled {
 			if reask == nil {
 				reask = &review.Reask{SessionID: a.state.ReviewSessionID, Problem: problem, Backend: reported.reviewBackend, AccountAlias: reported.reviewAccount}
+				// A session the harness ended had not answered, so there is no reply
+				// in it to ask for again.
+				var ended review.EndedReviewError
+				if errors.As(err, &ended) {
+					reask.FreshBecause = "the harness ended the reviewer's session"
+				}
 				continue
 			}
 			return "", stoppedBy(runstate.StopReviewAccount, fmt.Errorf("the reviewer was asked twice and neither reply could be accepted as a verdict; the second%s: %w", freshly, err))
@@ -11180,6 +11214,10 @@ func unsettledReply(err error) (string, bool) {
 	if errors.As(err, &unread) {
 		return unread.Error(), true
 	}
+	var ended review.EndedReviewError
+	if errors.As(err, &ended) {
+		return ended.Error(), true
+	}
 	// Only the review of a merge queue candidate of several changes is offered
 	// a list of refused changes, so only that review meets this.
 	var refusal review.CandidateRefusalError
@@ -11410,6 +11448,7 @@ func (a *activeRun) attemptReview(ctx context.Context, reask *review.Reask) (rev
 	// piece of work cost is what one subscription was spent.
 	request.AccountAlias, request.AccountConfigDir = account.Alias, account.Directory
 	request.LaunchGate = launchGate
+	request.Watch = a.watchProcesses()
 	// Asked last, with the account the reviewer's route finally chose: a
 	// route onto an account budgeted at zero starts no review.
 	request.AskBudget = p.Config.AskBudget()
@@ -12476,7 +12515,9 @@ func checkRepairPrompt(invariants, scratchDirectory string, checks []string, lim
 		prompt.WriteString("Run the relevant local checks and finish with a concise summary of what you changed. The harness pushes the repaired change again and re-runs every configured check; review and integration stay out of reach until the forge accepts it and they all pass.")
 		return prompt.String()
 	}
-	if failure.ForgeHeadCommit != "" {
+	if failure.ProcessStop != "" && failure.Command == endedSessionCommand {
+		prompt.WriteString(endedSessionRepairOpening(attempt, limit))
+	} else if failure.ForgeHeadCommit != "" {
 		fmt.Fprintf(&prompt, "The forge checks failed on your change and the harness withdrew its queued merge. This is repair attempt %d of %d. Continue the preserved change in your worktree and fix the reported failure.\n\nForge check: %s\nChecked commit: %s\n\n", attempt, limit, failure.Command, failure.ForgeHeadCommit)
 	} else if environmentTestFailed(failure) {
 		fmt.Fprintf(&prompt, "The test of an environment the work item names failed on your change. This is repair attempt %d of %d. Continue the change already in your worktree instead of starting over, and make this test pass.\n\n", attempt, limit)

@@ -186,6 +186,12 @@ type RunRequest struct {
 	// waiting on background processes rather than on the provider. It is
 	// optional and decides nothing.
 	AfterReplyWaiting func(execution.AfterReply)
+	// Watch, when set, has the session's processes counted for its run, and a
+	// command of it stopped if the run holds more than one run may
+	// (execution.ProcessWatch). A caller gives the run, its limit, whose session
+	// it is, and what to call; the adapter fills in the rest (WatchSession). Nil
+	// is a session of no run.
+	Watch *execution.ProcessWatch
 	// LaunchGate, when set, starts the provider behind the gate a reserved
 	// invocation attempt was given (runstate.AttemptLaunch.Gate), so the attempt's
 	// execution is registered before the provider can begin work. An adapter

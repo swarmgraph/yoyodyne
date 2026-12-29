@@ -16,7 +16,20 @@ import (
 // here runs lsof.
 type systemProcessTable struct{}
 
-func (systemProcessTable) list() ([]processEntry, error) {
+func (systemProcessTable) list() ([]processEntry, error) { return linuxProcesses(true) }
+
+// brief reads each process's stat file alone.
+func (systemProcessTable) brief() ([]processEntry, error) { return linuxProcesses(false) }
+
+func (systemProcessTable) arguments(pid int) []string {
+	raw, err := os.ReadFile(filepath.Join("/proc", strconv.Itoa(pid), "cmdline"))
+	if err != nil || len(raw) == 0 {
+		return nil
+	}
+	return strings.Split(strings.TrimSuffix(string(raw), "\x00"), "\x00")
+}
+
+func linuxProcesses(environments bool) ([]processEntry, error) {
 	names, err := os.ReadDir("/proc")
 	if err != nil {
 		return nil, err
@@ -57,6 +70,10 @@ func (systemProcessTable) list() ([]processEntry, error) {
 		entry := processEntry{PID: pid, Parent: parent, Group: group, Threads: threads, Start: fields[19], Gone: fields[0] == "Z" || fields[0] == "X"}
 		if open := bytes.IndexByte(raw, '('); open >= 0 && open < closing {
 			entry.Command = string(raw[open+1 : closing])
+		}
+		if !environments {
+			entries = append(entries, entry)
+			continue
 		}
 		if environ, err := os.ReadFile(filepath.Join(directory, "environ")); err == nil {
 			// Read, even if empty: nil is kept for an environment that could
@@ -125,3 +142,6 @@ func (systemProcessTable) listening(pid int) []string {
 func sendSignal(pid int, signal syscall.Signal) error {
 	return syscall.Kill(pid, signal)
 }
+
+// pauseSignal has a process stop where it is until it is killed or continued.
+const pauseSignal = syscall.SIGSTOP

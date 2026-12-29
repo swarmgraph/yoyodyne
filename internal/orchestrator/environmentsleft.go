@@ -208,6 +208,7 @@ func (a *activeRun) checksAtHead(ctx context.Context, head string) (string, erro
 		Env:          a.checkEnvironment(),
 		Commands:     commands,
 		ProviderCLIs: providerCLIs,
+		Watch:        a.watchProcesses(),
 		LastSequence: a.state.LastSequence,
 		Permit: checks.PermitRequest{
 			WorkItemID: a.state.WorkItemID,

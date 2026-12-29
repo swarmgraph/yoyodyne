@@ -16,7 +16,17 @@ import (
 // from its kern.procargs2 record.
 type systemProcessTable struct{}
 
-func (systemProcessTable) list() ([]processEntry, error) {
+func (systemProcessTable) list() ([]processEntry, error) { return darwinProcesses(true) }
+
+// brief reads the kernel's process list alone.
+func (systemProcessTable) brief() ([]processEntry, error) { return darwinProcesses(false) }
+
+func (systemProcessTable) arguments(pid int) []string {
+	_, arguments, _ := darwinStartingArguments(pid)
+	return arguments
+}
+
+func darwinProcesses(environments bool) ([]processEntry, error) {
 	procs, err := unix.SysctlKinfoProcSlice("kern.proc.all")
 	if err != nil {
 		return nil, err
@@ -35,7 +45,9 @@ func (systemProcessTable) list() ([]processEntry, error) {
 			Start:  fmt.Sprintf("%d.%06d", proc.Proc.P_starttime.Sec, proc.Proc.P_starttime.Usec),
 			Gone:   proc.Proc.P_stat == darwinZombie,
 		}
-		entry.Command, entry.Environment = darwinStartingArguments(pid)
+		if environments {
+			entry.Command, _, entry.Environment = darwinStartingArguments(pid)
+		}
 		if entry.Command == "" {
 			entry.Command = unix.ByteSliceToString(proc.Proc.P_comm[:])
 		}
@@ -52,16 +64,16 @@ const darwinZombie = 5
 // of arguments, the executable's path, the arguments, and then the environment
 // it started with. A record that cannot be read gives no environment, which
 // makes the process nobody's run's.
-func darwinStartingArguments(pid int) (string, []string) {
+func darwinStartingArguments(pid int) (string, []string, []string) {
 	raw, err := unix.SysctlRaw("kern.procargs2", pid)
 	if err != nil || len(raw) < 4 {
-		return "", nil
+		return "", nil, nil
 	}
 	argc := int(binary.LittleEndian.Uint32(raw[:4]))
 	rest := raw[4:]
 	end := bytes.IndexByte(rest, 0)
 	if end < 0 {
-		return "", nil
+		return "", nil, nil
 	}
 	command := filepath.Base(string(rest[:end]))
 	rest = rest[end:]
@@ -70,7 +82,11 @@ func darwinStartingArguments(pid int) (string, []string) {
 	}
 	fields := bytes.Split(rest, []byte{0})
 	if len(fields) < argc {
-		return command, nil
+		return command, nil, nil
+	}
+	arguments := make([]string, 0, argc)
+	for _, field := range fields[:argc] {
+		arguments = append(arguments, string(field))
 	}
 	// Read, even if empty: nil is kept for a record that could not be read.
 	environment := []string{}
@@ -80,7 +96,7 @@ func darwinStartingArguments(pid int) (string, []string) {
 		}
 		environment = append(environment, string(field))
 	}
-	return command, environment
+	return command, arguments, environment
 }
 
 func (systemProcessTable) workingDirectories(pids []int) map[int]string {
@@ -112,3 +128,6 @@ func (systemProcessTable) connections() (map[int][]localConnection, error) {
 func sendSignal(pid int, signal syscall.Signal) error {
 	return syscall.Kill(pid, signal)
 }
+
+// pauseSignal has a process stop where it is until it is killed or continued.
+const pauseSignal = syscall.SIGSTOP

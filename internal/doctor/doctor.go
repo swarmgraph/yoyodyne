@@ -203,6 +203,9 @@ type Environment struct {
 	// harness keeps its own folder for the checks it runs. Nil asks the
 	// operating system.
 	TemporaryDirectory func() string
+	// UserProcessLimit is the most processes this machine allows one user, and
+	// zero where it sets no limit. Nil reads the machine's.
+	UserProcessLimit func() int
 }
 
 // defaultTimeout is what each probe gets when nothing says. It is generous for
@@ -278,6 +281,7 @@ func Diagnose(ctx context.Context, env Environment) Report {
 	report.Findings = append(report.Findings, diagnosis.checkProviderAuthentication(resolved))
 	report.Findings = append(report.Findings, diagnosis.checkFailover(resolved))
 	report.Findings = append(report.Findings, diagnosis.checkRetiredSettings(resolved)...)
+	report.Findings = append(report.Findings, diagnosis.checkRunProcessLimit(resolved)...)
 	report.Findings = append(report.Findings, diagnosis.checkForge(ctx, resolved, repository))
 	report.Findings = append(report.Findings, diagnosis.checkUpToDate(ctx, resolved, repository))
 	report.Findings = append(report.Findings, diagnosis.checkTeam(ctx, resolved, repository)...)

@@ -1381,6 +1381,13 @@ func (b Backend) Run(ctx context.Context, request backend.RunRequest) (backend.R
 		// 2026-09-28 five minutes after writing its final reply, over the make
 		// test and make race it had left running.
 		Replied: parser.SawResult,
+		Watch: request.WatchSession(execution.SessionPrograms(b.binary(), "claude"), false, func(said string) error {
+			recordErr := parser.RecordHarnessLine(said)
+			if recordErr != nil {
+				parseErrors = append(parseErrors, recordErr)
+			}
+			return recordErr
+		}),
 		// The budget is asked here, as the process is about to start and with
 		// the account the request carries now, and the runner compares its
 		// answer with that account before it starts anything.
@@ -1488,7 +1495,10 @@ func (b Backend) Run(ctx context.Context, request backend.RunRequest) (backend.R
 	// it looked like on the way in; judged first, it failed the invocation as an
 	// unreadable stream before stderr was read at all, which is the gap
 	// yoyodyne-ifd.393 reported after closing the stderr one.
-	if processResult.Status == execution.ProcessFailed && !parser.SawResult() && !parser.SawUsageLimit() {
+	//
+	// A session the harness ended for the processes it started has nothing to
+	// say about its provider either.
+	if processResult.Status == execution.ProcessFailed && !processResult.EndedForProcesses && !parser.SawResult() && !parser.SawUsageLimit() {
 		parser.ObservePlainOutput()
 	}
 	if len(parseErrors) > 0 && !parser.ReadRefusalOffPlainOutput() {
@@ -1528,6 +1538,9 @@ func (b Backend) Run(ctx context.Context, request backend.RunRequest) (backend.R
 	}
 	if processResult.Status == execution.ProcessFailed {
 		result.IsError = true
+		if stop, ended := processResult.EndingStop(); ended {
+			result.StopReason = stop.Describe()
+		}
 		if result.StopReason == "" {
 			result.StopReason = fmt.Sprintf("process_exit_%d", processResult.ExitCode)
 		}

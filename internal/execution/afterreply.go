@@ -12,8 +12,9 @@ const (
 	// AfterReplyExited is a process that was still running after its final reply
 	// and ended on its own inside the bound it was given.
 	AfterReplyExited AfterReplyOutcome = "exited"
-	// AfterReplyEnded is a process still running when that bound ran out, whose
-	// tree the runner then ended itself.
+	// AfterReplyEnded is a process still running when that bound ran out, or
+	// when its run passed its process limit, whose tree the runner then ended
+	// itself.
 	AfterReplyEnded AfterReplyOutcome = "ended"
 )
 
@@ -52,6 +53,9 @@ type AfterReply struct {
 	// went where every other line went, so they are in the invocation's record
 	// rather than here.
 	Lines int `json:"lines,omitempty"`
+	// OverLimit is a process ended before the bound because what it left
+	// running took the run past its process limit (runwatch.go).
+	OverLimit bool `json:"over_limit,omitempty"`
 }
 
 // Waiting reports an account whose process is still being waited out.
@@ -73,6 +77,10 @@ func (a AfterReply) Describe(now time.Time) string {
 		return fmt.Sprintf("reply written at %s; the background processes it left ended on their own after %s%s",
 			a.RepliedAt.UTC().Format(time.RFC3339), spanOf(time.Duration(a.WaitedSeconds)*time.Second), a.linesSaid())
 	case AfterReplyEnded:
+		if a.OverLimit {
+			return fmt.Sprintf("reply written at %s; the background processes it left were more than one run may hold and were stopped at once%s",
+				a.RepliedAt.UTC().Format(time.RFC3339), a.linesSaid())
+		}
 		return fmt.Sprintf("reply written at %s; the background processes it left were still running at the %s bound and were ended%s",
 			a.RepliedAt.UTC().Format(time.RFC3339), spanOf(a.Bound()), a.linesSaid())
 	}

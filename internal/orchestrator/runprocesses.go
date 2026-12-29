@@ -48,6 +48,7 @@ func (a *activeRun) stopWhatItStarted(ctx context.Context) {
 		holds, _ = lister.LaunchHolds(a.state.RunID)
 	}
 	left := stopper.Stop(context.WithoutCancel(ctx), execution.RunProcessesRequest{RunID: a.state.RunID, Holds: holds, Folders: folders})
+	left = a.withUnstopped(left)
 	if len(left) > maxLeftProcesses {
 		left = left[:maxLeftProcesses]
 	}

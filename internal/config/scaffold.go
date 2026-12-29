@@ -281,6 +281,12 @@ execution:
   # starts only when its own number and this total both have a free place.
   # Left out, it is the sum of the numbers above, and it may not be more.
   # heavy_checks_total: 1
+  # The most processes one run may hold, all its sessions and checks together.
+  # A run that passes it has the command holding the most stopped at once, with
+  # everything that command started, so that one runaway command cannot use up
+  # the machine. Left out, it is an eighth of the most processes this machine
+  # allows one user, and it is never more than a quarter of that.
+  # run_process_limit: 1300
   # A promotion that loses a race -- to another run, or to whoever moved the
   # target branch while this one was working -- is replayed onto where the
   # target went and tried again. Every replay re-runs the checks and asks for a

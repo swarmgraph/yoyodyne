@@ -1107,6 +1107,8 @@ var notAStep = map[string]string{
 	"acceptDespiteBackgroundWork": "records that a turn sent back once for background work ended the same way again and its reply is taken as it stands; it decides nothing the develop step does not already do",
 	"newDeveloperAsks":            "builds the attempt's MCP caller from the configuration, or nothing for a developer holding no MCP tool; it decides nothing about the work",
 	"withMCPContract":             "adds the section telling a developer holding an MCP tool how to ask to the prompt it is about to be sent, inside the develop step",
+	"watchProcesses":              "builds what a session or check of the run is started with so that the processes the run holds are counted (processlimit.go); it is part of the step that starts it and decides nothing about the work",
+	"finishEndedSession":          "closes a developer attempt whose session the harness ended for the processes the run held, inside the develop step; the run's checks hand it back as a failing check",
 	"carryOutAsk":                 "carries out the MCP block a developer turn ended with and builds the message its session is resumed with inside the same develop step; the resume is the step's own loop, not a step of its own",
 	"askDespiteBackgroundWork":    "records that a turn sent back once for background work left it running again and also asked for MCP calls; it decides nothing the develop step does not already do",
 

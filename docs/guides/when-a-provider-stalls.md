@@ -66,7 +66,10 @@ after it is being kept alive by work the agent started in the background, a
 harness waits that work out for up to five minutes, with anything it prints
 still going into the run's event log, and then ends it. The run's record
 (`after_reply`) and the log say which of the two happened: the work finished on
-its own, or it was still running at the bound and was ended. While the wait
+its own, or it was still running at the bound and was ended. Work that takes the
+run past [the most processes one run may
+hold](checks-and-review-limits.md#how-many-processes-one-run-may-hold) is not waited
+for: it is stopped at once, and the log says that instead. While the wait
 lasts, `yoyo status` and the dashboard show the run as `reply written, waiting
 for background processes: 2m of 5m` instead of `developing`. A developer turn
 that ended this way is then sent back once rather than taken as a finished
