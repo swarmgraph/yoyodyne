@@ -4,21 +4,21 @@ kind: design
 title: One dashboard for every factory on the machine
 supports:
     - director-goals
-built: partly built
+built: built
 parent: dashboard
 status: active
-revision: 11
+revision: 12
 changed:
     action: amended
     by: architect
-    at: 2026-12-29T16:23:13.53624Z
-    reason: Build piece 9 of the one dashboard is being built in the change that stops an act being sent to a factory twice (yoyodyne-jmj3m). The section described sending any failed request again as what the code does. It now says which change builds the rule, and that the old behaviour is that of a build without that change, so it is true before and after the change lands. It also names the command that shows another role's conversation. The design is marked partly built, because its earlier pieces are on main. No rule changes.
+    at: 2026-12-29T20:07:08.987629Z
+    reason: The change that stops an act being sent to a factory twice (yoyodyne-jmj3m) is on main at 4dd21670c, and with it all nine build pieces are built. Section 4 no longer describes builds without it as today's, and gives the error words the code writes. Section 5 says the default as the code has it since piece 6. The list of build pieces gains piece 9, the never sent twice rule joins what is enforced in code, and the advice on which pieces to build side by side is dropped because none is left to build. Read against the code at 144592d39. No rule changes.
 approved:
     policy: approvals.designs
-    revision: 11
+    revision: 12
     by: harness
-    at: 2026-12-29T16:23:13.53624Z
-    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 104, for document-104.1 under the automatic approval policy
+    at: 2026-12-29T20:07:08.987629Z
+    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 168, for document-168.1 under the automatic approval policy
 ---
 # One dashboard for every factory on the machine
 
@@ -65,7 +65,7 @@ A factory's own dashboard is reached through the factory's own command, as the d
 - **The address without its last slash.** A request for exactly `/factories/<name>`, with no slash after the name, is never forwarded. The one dashboard answers it itself by sending the browser on to `/factories/<name>/`, with any query kept, using a redirect that keeps the request's method (status 308). Without the slash the browser reads the factory's main page as a file in `/factories/` rather than a folder of its own, so the stylesheet, scripts and links the page names relative to its own address would be looked for one folder too high and not found. A name the director does not cover is answered as not found, with or without the slash, and is never redirected.
 - **Where the factory keeps its secret.** In its dashboard's folder under the harness's services folder, beside the token it keeps today, which every session the harness starts is refused. A new secret is made at every start, so a secret read before a restart stops working.
 
-The factory's pages find their own readings under the address they were served from, so a factory's dashboard learns, when it serves the one dashboard, that its pages and readings sit under `/factories/<name>/`. Today the pages ask for `/api/...` from the root, so this is a change in each factory's dashboard code, built once in `internal/dashboard` and taken up by each factory on its next build. The redirect above belongs to forwarding (build piece 5) and is tested there: a request for `/factories/<name>` comes back as a 308 to `/factories/<name>/` with its query, and the page it leads to loads its stylesheet and scripts.
+The factory's pages find their own readings under the address they were served from, so a factory's dashboard learns, when it serves the one dashboard, that its pages and readings sit under `/factories/<name>/`. Before build piece 3 the pages asked for `/api/...` from the root, so this was a change in each factory's dashboard code, built once in `internal/dashboard` and taken up by each factory on its next build. The redirect above belongs to forwarding (build piece 5) and is tested there: a request for `/factories/<name>` comes back as a 308 to `/factories/<name>/` with its query, and the page it leads to loads its stylesheet and scripts.
 
 The address rule belongs to forwarding too, and its tests are there: `/factories/<name>/%61pi/standing` without a token is refused, and with the operator's token it reaches the factory as `/api/standing`; each refused form above (an encoded slash, an encoded backslash, a `.` part, a `..` part, two slashes together, an address that does not decode cleanly) is refused with nothing forwarded; and for each reading the factory guards, every encoded spelling of its address is treated as that reading.
 
@@ -99,7 +99,7 @@ What each factory's state looks like is decided by the director's reading, never
 
 ### When a request is sent to a factory again
 
-Build piece 9 builds everything under this heading, in the change that stops an act being sent to a factory twice (yoyodyne-jmj3m). A build of the one dashboard without that change does what this paragraph describes: `forward` in `internal/machinedash/forward.go` sends any request a second time whenever the first try fails, whatever the failure was. A factory that took an act and then stopped before answering can so be sent it twice. A question could reach the Lead Product Manager twice, or a decision already recorded could come back as refused. The developer on the steps of a message sent from a document's page (yoyodyne-5qju6) reported it. A build with that change follows this rule:
+A factory that took an act and then stopped before answering must not be sent it twice: a question could reach the Lead Product Manager twice, or a decision already recorded could come back as refused. The developer on the steps of a message sent from a document's page (yoyodyne-5qju6) reported that this could happen, and build piece 9 (yoyodyne-jmj3m) built this rule, in `forward` in `internal/machinedash/forward.go`:
 
 1. **A reading may be sent again once after any failure.** A reading is a GET or a HEAD, and changes nothing.
 2. **An act is sent again only when it is certain the factory did nothing with the first.** An act is every other request the one dashboard forwards, which today is a POST. There are two such cases: the factory refused the secret (status 401), which it does before it looks at anything else, and the connection to its port could not be opened at all, so nothing was sent. In both, the address is asked for again and the act is sent once more.
@@ -107,9 +107,9 @@ Build piece 9 builds everything under this heading, in the change that stops an 
 4. **The second try is judged the same way.** If its connection could not be opened, or the secret was refused again, nothing was done. After any other failure it is not known.
 5. **Nothing below this code sends an act again either.** Go's own web client repeats a POST on a broken connection when the request carries an `Idempotency-Key` or `X-Idempotency-Key` header, so forwarding drops both of those from what the browser sent.
 
-**What the one dashboard answers.** Where nothing was done, the status is 502 and the answer is JSON whose `error` says why. Where it is not known, the status is also 502, and the JSON carries `"not_known": true` beside an `error` that says: "It is not known whether shop took this. Its dashboard stopped answering before it replied.", with the factory's own name and the error after it.
+**What the one dashboard answers.** Where nothing was done, the status is 502 and the answer is JSON whose `error` says why. Where it is not known, the status is also 502, and the JSON carries `"not_known": true` beside an `error` that says: "It is not known whether shop took this. Its dashboard stopped answering before it replied. The error was: EOF", with the factory's own name and the error that came.
 
-**What a factory's page says.** The three places that send an act are `send` in `dashboard.js`, and `sendAct` and `postAsk` in `document.js`. Each treats an act as refused, with nothing done, only when the answer is JSON with an `error` and without `not_known`. In every other failure it does not know: the answer carries `not_known`, the answer is not JSON or breaks off, or the dashboard could not be reached. It then never says that nothing was done or sent. The one rule for reading an answer this way is written once, in a script all three use.
+**What a factory's page says.** The three places that send an act are `send` in `dashboard.js`, and `sendAct` and `postAsk` in `document.js`. Each treats an act as refused, with nothing done, only when the answer is JSON with an `error` and without `not_known`. In every other failure it does not know: the answer carries `not_known`, the answer is not JSON or breaks off, or the dashboard could not be reached. It then never says that nothing was done or sent. The one rule for reading an answer this way is written once, as `actOutcome` in `page-words.js`, which all three use.
 
 - **For a decision,** the page says that it is not known whether the decision was recorded, and reads the list of what waits again. A decision that was taken is no longer on it. One that is still there can be taken again, because the factory refuses a decision already taken.
 - **For a message about a passage,** the page says what [a message sent from a document's page](messages-sent-from-a-document-page.md) gives for this in its section 4, keeps the words in the box, and reads the thread again.
@@ -121,25 +121,25 @@ A factory's page from a build older than this ignores `not_known` and shows the 
 
 **What a reviewer can check.** With a factory that reads an act and then closes the connection without answering, and with one that reads it and answers nothing until the time limit, the factory receives the act once and the answer carries `not_known`. A reading in the first case is sent twice. With a stale secret, and with a port where nothing listens, the act reaches the right port once and is answered. With both ports closed, the answer has no `not_known`. An act carrying either header named in point 5 reaches the factory without it. In the browser tests, each of the three places, given an answer with `not_known`, one that is not JSON, and no answer at all, says that it is not known, never that nothing was done, and keeps what was written.
 
-**Build piece 9: an act is never sent to a factory twice (yoyodyne-jmj3m).** Everything under this heading: `internal/machinedash/forward.go` and `factorypages.go`, the three places in `internal/dashboard/assets`, and the tests above. It follows the steps of a message sent from a document's page (yoyodyne-5qju6), which changed the same lines of `document.js`.
-
 ## 5. Each factory's own dashboard: kept, then retired as a separate address
 
-A factory's dashboard setting gains one choice, `services.dashboard.serve: own | machine | both`.
+A factory's dashboard setting has one choice for this, `services.dashboard.serve: own | machine | both`.
 
-- `own` is today's dashboard, on its own port, and stays the default until the one dashboard has been checked on this machine.
+- `own` is the factory's dashboard on its own port, as it was before the one dashboard.
 - `machine` serves only the one dashboard: no port a browser can reach, no shared token printed or published for the factory.
 - `both` serves the two at once, for the change from one to the other.
 
-**How the supervisor knows a factory's dashboard has started.** Today the supervisor confirms a dashboard is ready by reading its published shared token and asking `/api/ready` with it. Under `machine` there is no such token, so the supervisor confirms readiness instead with the secret the factory keeps for the one dashboard (section 2), sent to `/api/ready` on the loopback port the factory listens on for the one dashboard. A request with that secret and no person's name has exactly the rights of the shared token (section 3): it reads and acts on nothing, so the check gains no power it lacked. Under `own` and `both` the supervisor keeps using the shared token as now. A secret that cannot be kept safely is reported the way an unsafe token is today, as the file owner's to settle, and is not retried. This is built in build piece 4, with a test that a factory set to `machine` is confirmed ready and publishes no shared token.
+Where the setting is not stated, it is `machine` while the director runs the one dashboard for the factory's machine home, and `own` otherwise. `yoyo director stop` removes the one dashboard, so each factory that states nothing serves its own page again.
+
+**How the supervisor knows a factory's dashboard has started.** Under `own` and `both` the supervisor confirms a dashboard is ready by reading its published shared token and asking `/api/ready` with it. Under `machine` there is no such token, so the supervisor confirms readiness instead with the secret the factory keeps for the one dashboard (section 2), sent to `/api/ready` on the loopback port the factory listens on for the one dashboard. A request with that secret and no person's name has exactly the rights of the shared token (section 3): it reads and acts on nothing, so the check gains no power it lacked. A secret that cannot be kept safely is reported the way an unsafe token is, as the file owner's to settle, and is not retried. This is built in build piece 4, with a test that a factory set to `machine` is confirmed ready and publishes no shared token.
 
 Two other ways were rejected. Publishing the shared token anyway under `machine` would keep on disk a credential nothing uses, which is what this setting exists to remove. Letting `/api/ready` answer without any token would add the one page that answers anyone on the machine.
 
-The last build piece makes `machine` the default for a factory in a machine home whose director runs the one dashboard, and `yoyo doctor` says which a factory uses. The factory's own address is then retired: nothing of the factory is lost, because the same code serves the same pages through the one dashboard. A factory may still choose `own`, for example while its build is older than the one dashboard's change.
+Build piece 6 made `machine` the default for a factory in a machine home whose director runs the one dashboard, and `yoyo doctor` says which a factory uses and why. The factory's own address is then retired: nothing of the factory is lost, because the same code serves the same pages through the one dashboard. A factory may still choose `own`, for example while its build is older than the one dashboard's change.
 
 The one dashboard is started and kept running by a launch agent of its own, installed and removed with the director's watch by `yoyo director start` and `yoyo director stop`, and moves onto a new build the way the watch does. It does not depend on the watch: the watch keeps telling the operator when a factory stops whether or not the one dashboard runs.
 
-**The order piece 6 moves things in.** `director/config.yaml` gains `dashboard.people` in the forwarding piece (yoyodyne-kv61i), and a director build from before that piece refuses a `config.yaml` carrying it, because its loader refuses keys it does not know. A watch still on such a build would then fail to start, and the operator would stop being told when a factory stops. So piece 6 keeps these in order:
+**The order piece 6 moves things in.** `director/config.yaml` gained `dashboard.people` in the forwarding piece (yoyodyne-kv61i), and a director build from before that piece refuses a `config.yaml` carrying it, because its loader refuses keys it does not know. A watch still on such a build would then fail to start, and the operator would stop being told when a factory stops. So piece 6 keeps these in order:
 
 1. `yoyo director start` first moves a watch already running onto the build it is run from, and only then installs the one dashboard's launch agent.
 2. The watch and the one dashboard are installed from the same binary, never one without the other, so they always run the same build.
@@ -166,7 +166,7 @@ An open page asked every 30 seconds, and until this section every ask started a 
 
 **Changed from the first decision.** The decision first recorded on December 25 also let the operator ask for a new reading, at most once a minute per factory. The page has no such control, and adding one would put a new act on the page. The one-minute re-read of a factory first seen out of Working or Idle gives what it was for, seeing a stop soon after it happens, and `yoyo director status` gives a reading at once.
 
-**Changed on December 26.** This section first said a held status reading was due after one minute whenever any factory in it was out of Working or Idle. On this machine some factory nearly always is, so the one dashboard read every factory every minute, more often than the watch, which broke this section's own rule: in the hour from 21:00 PST on December 25 it took 56 readings and 30% of the tracker store's time. The developer on the slow tracker listings fix (yoyodyne-ifd.428.126.4.44) proposed the rule above, and it is built by that fix (build piece 8).
+**Changed on December 26.** This section first said a held status reading was due after one minute whenever any factory in it was out of Working or Idle. On this machine some factory nearly always is, so the one dashboard read every factory every minute, more often than the watch, which broke this section's own rule: in the hour from 21:00 PST on December 25 it took 56 readings and 30% of the tracker store's time. The developer on the slow tracker listings fix (yoyodyne-ifd.428.126.4.44) proposed the rule above, and that fix built it (build piece 8).
 
 Two other ways were rejected. Showing the watch's own latest readings: the watch keeps only what it has told the operator (`internal/director/alerts.go`), so it would need a new kept record shared by two processes. Slowing only the page's script: each open page or tab would still start its own reading, so the hold has to be on the one dashboard's side.
 
@@ -175,6 +175,7 @@ Two other ways were rejected. Showing the watch's own latest readings: the watch
 - The one dashboard listens only on loopback and holds to every rule under Web security in the dashboard design.
 - It reaches a factory only through the director's one way of reaching a factory and that factory's own dashboard; it opens no factory's state directory, tracker or documents folder.
 - It never reads or changes the body of a forwarded request or answer, takes no act of its own, and writes nothing but its own token file.
+- It sends an act to a factory a second time only where it is certain the factory did nothing with the first, and otherwise answers that it is not known whether the factory took it.
 - It starts a status reading no sooner than `director.ReadEvery` after the last one ended, or `director.ReadAgainAfter` where that one failed or first found a factory out of Working or Idle as `director.FirstSeenOut` judges it, and a reading of the trees no sooner than `director.ReadEvery`.
 - A factory's dashboard trusts a forwarded person's name only with its own current secret, and checks that person against its own operators settings and grants before any act.
 - `yoyo dashboard address` and `yoyo director dashboard token` are refused to every process the harness launched for a role.
@@ -188,22 +189,22 @@ Two other ways were rejected. Showing the watch's own latest readings: the watch
 - Approving a waiting document from a factory's page with the operator's own token is recorded on that factory's records as his act through the one dashboard; the same request with the shared token, or for a person not bound in that factory, is refused by the factory.
 - A request to a factory's own dashboard on its one dashboard port without its secret, or with the secret from before its restart, is refused.
 - A stopped factory, a factory whose dashboard is down, and a factory whose build has no `yoyo dashboard address` each show the words section 4 gives, and the others keep working.
+- An act the factory may have taken reaches it once, and the page says that it is not known whether it was taken, as section 4 says in full.
 - No file but the one dashboard's token is written, and a restart of either kind loses nothing.
 
-## Build pieces, for the Lead Product Manager to admit under the director goal
+## Build pieces
 
-Each is expected at about 300 to 600 changed lines with its tests, except pieces 7 and 8. New code for the one dashboard goes in a new package, `internal/machinedash`, which calls the director's readings without changing `internal/director`, except for the one rule piece 8 moves there.
+All nine are built and on main. Each was sized at about 300 to 600 changed lines with its tests, except pieces 7 and 8. The code for the one dashboard is in its own package, `internal/machinedash`, which calls the director's readings without changing `internal/director`, except for the one rule piece 8 moved there.
 
-1. **The one dashboard with its home page and menu.** `internal/machinedash` and `yoyo director dashboard` in a new file of `internal/cli`, adding only its one line to the director commands' list. The loopback listener and every Web security rule, the shared token and its file, the bar with the menu of factories and their states, and the All factories page, from the director's status and waiting readings. Needs director piece 1 and 3, both on main.
-2. **The document trees page.** Drawn from `yoyo director documents --json`, as section 1 says. Needs piece 1 here and director piece 10 (yoyodyne-00q5b).
-3. **A factory's pages under an address of their own.** In `internal/dashboard`: every page and every reading it asks for found under the address it was served from, with the root unchanged, so a factory's own dashboard behaves exactly as now. Needs nothing.
-4. **A factory's dashboard serving the one dashboard.** In `internal/dashboard` and the factory's dashboard command in `internal/cli`: the `serve` setting, the second loopback listener on a port of its own, the secret made at start and kept in its services folder, `yoyo dashboard address --json`, and trusting a forwarded person's name only with the secret, checked against its own operators settings. Needs piece 3.
-5. **Forwarding to each factory.** In `internal/machinedash`: finding each factory's address through the director's one way of reaching a factory, forwarding requests and acts whole, a person's own token from `dashboard.people`, and the words of section 4 for a factory stopped, down or on an older build. Needs pieces 1 and 4, and the reaching code moved out by director piece 10.
-6. **Running it, and retiring each factory's own address.** The launch agent installed with the watch by `yoyo director start` and `stop`, the move onto a new build, `machine` as the default under section 5, `yoyo doctor`'s line, and the guide's section on the one dashboard. Needs piece 5.
-7. **Holding the readings (yoyodyne-xsqfu).** In `internal/machinedash/server.go`: the reading that is dropped once answered becomes one held reading of each kind with the time it ended, read again only as section 7 says, with its times taken from `director.ReadEvery` and `director.ReadAgainAfter`, and the reviewer's check in section 7's line above as its tests, under a stopped clock. Expected about 200 to 300 changed lines with its tests, all in that one file and its tests, so it is not combined with a neighbour. Needs pieces 1 and 2, both on main.
-8. **Reading a stopped factory no more often than the watch (yoyodyne-ifd.428.126.4.44).** The watch's rule for the one reading after which a factory is read again in a minute moves out of its schedule into `director.FirstSeenOut` in `internal/director/watch.go`, with no change to what the watch does. In `internal/machinedash/server.go` the held status reading falls due by that rule, judged against the reading held before it, and the time it falls due is set as it ends. Its tests are the reviewer's check above for a factory that stays Stuck. About 180 changed lines with its tests, under the point where pieces are combined; it is already built, approved and in the merge queue as part of the slow tracker listings fix, and work already in flight is not combined again. Needs piece 7, on main.
-
-**What can be built at the same time.** With three developer slots, three can run at once now: director piece 10 (in `internal/director`), piece 1 here (in `internal/machinedash` and a new command file), and piece 3 here (in `internal/dashboard`). They share no file except the one line piece 1 adds to the director commands' list. After those, piece 2 and piece 4 can run at once, beside the remaining director pieces. Piece 5 comes after 1 and 4, and piece 6 last, because it changes the director's own commands and the factories' default. Piece 7 touches only `internal/machinedash/server.go`, so it can run beside any piece but 5, which changes the same file. The validation with two factories on one machine (director piece 9) covers the checks above as well.
+1. **The one dashboard with its home page and menu.** `internal/machinedash` and `yoyo director dashboard` in a new file of `internal/cli`, adding only its one line to the director commands' list. The loopback listener and every Web security rule, the shared token and its file, the bar with the menu of factories and their states, and the All factories page, from the director's status and waiting readings.
+2. **The document trees page (yoyodyne-6ccdm).** Drawn from `yoyo director documents --json`, as section 1 says. Needed piece 1 here and director piece 10 (yoyodyne-00q5b).
+3. **A factory's pages under an address of their own.** In `internal/dashboard`: every page and every reading it asks for found under the address it was served from, with the root unchanged, so a factory's own dashboard behaves exactly as before.
+4. **A factory's dashboard serving the one dashboard.** In `internal/dashboard` and the factory's dashboard command in `internal/cli`: the `serve` setting, the second loopback listener on a port of its own, the secret made at start and kept in its services folder, `yoyo dashboard address --json`, and trusting a forwarded person's name only with the secret, checked against its own operators settings. Needed piece 3.
+5. **Forwarding to each factory (yoyodyne-kv61i).** In `internal/machinedash`: finding each factory's address through the director's one way of reaching a factory, forwarding requests and acts whole, a person's own token from `dashboard.people`, and the words of section 4 for a factory stopped, down or on an older build. Needed pieces 1 and 4, and the reaching code moved out by director piece 10.
+6. **Running it, and retiring each factory's own address (yoyodyne-qkodh).** The launch agent installed with the watch by `yoyo director start` and `stop`, the move onto a new build, `machine` as the default under section 5, `yoyo doctor`'s line, and the guide's section on the one dashboard. Needed piece 5.
+7. **Holding the readings (yoyodyne-xsqfu, built under yoyodyne-47vxq.4).** In `internal/machinedash/server.go`: the reading that was dropped once answered became one held reading of each kind with the time it ended, read again only as section 7 says, with its times taken from `director.ReadEvery` and `director.ReadAgainAfter`, and the reviewer's check on readings above as its tests, under a stopped clock. Needed pieces 1 and 2.
+8. **Reading a stopped factory no more often than the watch (yoyodyne-ifd.428.126.4.44).** The watch's rule for the one reading after which a factory is read again in a minute moved out of its schedule into `director.FirstSeenOut` in `internal/director/watch.go`, with no change to what the watch does. In `internal/machinedash/server.go` the held status reading falls due by that rule, judged against the reading held before it, and the time it falls due is set as it ends. Its tests are the reviewer's check above for a factory that stays Stuck. It was built as part of the slow tracker listings fix. Needed piece 7.
+9. **An act is never sent to a factory twice (yoyodyne-jmj3m).** The rule under "When a request is sent to a factory again" in section 4: `internal/machinedash/forward.go` and `factorypages.go`, the three places in `internal/dashboard/assets` that send an act and the one rule in `page-words.js` they read its answer by, and the tests that section names. It followed the steps of a message sent from a document's page (yoyodyne-5qju6), which changed the same lines of `document.js`.
 
 ## Alternatives rejected
 
