@@ -118,8 +118,7 @@ everything done is a short card saying so. Under one control, closed on load,
 its history lists the members taken out with your words, those that joined
 without you, how each was counted as done, and comments left after delivery.
 Cards sit side by side, at most three to a row, and in one column on a phone.
-With every epic ended the section is one line, `Every epic you named has
-ended.`
+With every epic ended the section is named in the line at the foot.
 
 1. **Waiting on you** — every entry waiting on the operator with a step he can
    take now: the first group of [the Blocked list](blocked-list-and-problems.md#the-blocked-list-in-groups),
@@ -133,7 +132,8 @@ ended.`
    section is its heading and one line, `Nothing waits on you.`; with what
    waits on him unreadable it says so rather than nothing. The page's header
    carries the one link to it, `Waiting on you: N`, with the same count, or
-   `Waiting on you: could not be read` where the section says so, beside
+   `Waiting on you: could not be read` where the section says so, or that the
+   last reading, with nothing waiting, is out of date, beside
    the links to the work items, backlog, delivery, and Design Documents pages.
 2. **Summary** — the owner summary for today or the last seven days, in the
    read model's words, without its decisions answer, because the first section
@@ -173,8 +173,7 @@ ended.`
    GitHub, the shared remote, an install step, room to run a heavy check — or that
    no process is working on it, or that its record does not say. A run with
    no process keeps its dashed rule; a wait GitHub has decided with nothing
-   taking it up says so as a problem. With none it says `No run in flight is
-   waiting on anything.`
+   taking it up says so as a problem.
 5. **Where the work stands** — admitted items; how many are held back — not
    startable now — split into the read model's groups by what each waits on,
    exactly as the terminal's `-` lines under
@@ -366,14 +365,12 @@ ended.`
 
 Every section has four states and shows exactly one. **Loading** says it is
 reading, and for the spend box that it is pricing the last thirty days, with one
-slow pulse that stops for a reader who asked for reduced motion. **Empty** says
-in a sentence that there is nothing — nothing waits on you, nothing is running,
-the backlog is empty, nothing ran in the last seven days, nothing was spent in
-the last thirty days (and, where anything has ever been priced, how far back the
-oldest priced record goes),
-no run or conversation is waiting on capacity, no instance of the program
-manager role is configured and none has a restart request open — because a panel with nothing in
-it and a panel nobody filled look the same. **Error** says what could not be
+slow pulse that stops for a reader who asked for reduced motion. **Empty** is
+nothing to show: Waiting on you then says `Nothing waits on you.`, the summary
+says so too, and every other empty section leaves its place and is named on one
+line at the foot, such as `Nothing to show in: Problems, Program managers.`,
+until it has something again. One whose reading is out of date stays in its
+place and says when it was read. **Error** says what could not be
 read, in the read model's own words, and what to do: which command says the
 same thing with more room, and that the page keeps asking. **Ready** is the
 content above. A section whose sources could only partly be read stays ready
@@ -822,7 +819,7 @@ path, the body, and the bearer header the scenario expects — each opened by cl
 one of the pages and holding the pop-ups alone, over the page render it names
 — which together show every section and each pop-up in each of its four
 states. The `busy` page lists a program manager in each of the three
-statuses, `quiet` shows that section empty, `unreadable` in its error, and
+statuses, `quiet` names it in the line, `quiet-old` shows it empty, `unreadable` in its error, and
 `degraded` ready with what could not be read listed under it. They are golden files:
 `TestThePageRendersEverySectionInEveryState` runs the page's script under Node
 against the fixtures, checks that each section and each pop-up reaches each

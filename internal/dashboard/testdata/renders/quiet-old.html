@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>yoyodyne — yoyo dashboard</title>
+    <link rel="stylesheet" href="../../assets/dashboard.css">
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <span class="mark" aria-hidden="true">yoyo</span>
+        <h1>yoyodyne</h1>
+      </div>
+      <p class="observed">
+        last read
+        <time id="observed-at" datetime="2026-09-19T14:05:09Z">14:05 UTC</time>
+        <span id="read-ago"></span>
+        <span id="freshness" class="freshness freshness-stale">this reading is out of date; why is said under the header</span>
+      </p>
+      <div id="factory-mode" class="factory-mode">
+        <p id="factory-mode-says" class="factory-mode-says">Mode: epic mode; only work in the epics you named starts</p>
+      </div>
+      <p class="header-links">
+        <a id="yours-link" class="page-link yours-link" href="#yours">Waiting on you: the last reading is out of date</a>
+        <a class="page-link" href="work-items">Every work item</a>
+        ·
+        <a class="page-link" href="backlog">The backlog over time</a>
+        ·
+        <a class="page-link" href="delivery">How the work ships</a>
+        ·
+        <a class="page-link" href="documents">Design Documents</a>
+        <span id="documents-due"></span>
+      </p>
+      <p class="switch-token">
+        <button type="button" id="switch-token" class="switch-token-button">Use a different token</button>
+      </p>
+    </header>
+    <main id="page" data-state="ready">
+      <div class="state state-ready">
+        <p id="stale" class="stale" role="status">The last reading failed for the standing — the dashboard could not be reached (Failed to fetch); the yoyo dashboard process may have stopped, and starting it again prints a new token unless services.dashboard.token names a stored one — so this is the reading from 14:05 UTC, and the page asks again in 20 seconds, less often while the dashboard answers slowly or not at all; and for the throughput — the dashboard could not be reached (Failed to fetch); the yoyo dashboard process may have stopped, and starting it again prints a new token unless services.dashboard.token names a stored one — so its figures are from 14:05 UTC, and the page asks again in 2 minutes, less often while the dashboard answers slowly or not at all; and for the spend — the dashboard could not be reached (Failed to fetch); the yoyo dashboard process may have stopped, and starting it again prints a new token unless services.dashboard.token names a stored one — so its figures are from 14:05 UTC, and the page asks again in 2 minutes, less often while the dashboard answers slowly or not at all.</p>
+        <p id="banner" class="banner" role="status" hidden></p>
+        <section id="yours" class="panel yours" data-state="empty" aria-labelledby="yours-heading">
+          <div class="panel-head">
+            <h2 id="yours-heading">
+              <span class="heading-name">Waiting on you</span>
+              <span id="yours-heading-count" class="heading-count"></span>
+            </h2>
+            <p class="panel-note">every entry waiting on you with a step you can take now, each with that step; a decision this page can take carries its Approve, Decline and Ask about it first buttons</p>
+          </div>
+          <div class="section-empty">
+            <p id="yours-empty" class="empty">Nothing waited on you at 14:05 UTC, when this was last read. That reading is out of date, so something may wait on you now.</p>
+          </div>
+        </section>
+        <section id="epics" class="panel epics" data-state="empty" aria-labelledby="epics-heading">
+          <div class="panel-head">
+            <h2 id="epics-heading">
+              <span class="heading-name">Open epics</span>
+              <span id="epics-heading-count" class="heading-count"></span>
+            </h2>
+            <p class="panel-note">each epic you named and have not ended: what it is doing, who it waits on, and what it has cost, with its history folded under it</p>
+          </div>
+          <div class="section-empty">
+            <p id="epics-empty" class="empty">Every epic you named has ended. That was read at 14:05 UTC and is out of date, so it may not be so now.</p>
+          </div>
+        </section>
+        <section id="summary" class="panel summary" data-state="empty" aria-labelledby="summary-heading">
+          <div class="panel-head">
+            <h2 id="summary-heading">Summary</h2>
+            <p id="summary-since" class="panel-note">what landed, what is moving, what is blocked, what needs you, and what it cost</p>
+            <p class="summary-periods">
+              <button id="summary-today" type="button" class="period" data-act="summary-today" aria-pressed="true">Today</button>
+              <button id="summary-week" type="button" class="period" data-act="summary-week" aria-pressed="false">Last 7 days</button>
+            </p>
+          </div>
+          <div class="section-empty">
+            <p id="summary-empty" class="empty">Nothing landed, nothing is in progress or blocked, no run ended without landing, nothing needs you, and nothing was spent, today, since 00:00 PDT on Sunday October 25.</p>
+          </div>
+        </section>
+        <section id="live" class="panel live" data-state="empty" aria-labelledby="live-heading">
+          <div class="panel-head">
+            <h2 id="live-heading">Running now</h2>
+            <p class="panel-note">each run a live process is working on — a developer writing, checks running here, or a review being made — each conversation with a turn in flight, and each developer slot standing idle with what it prefers; runs in flight that nothing is working on are in Waiting, below</p>
+          </div>
+          <div class="section-empty">
+            <p id="live-empty" class="empty">Nothing is being worked on, and no conversation has a turn in flight. That was read at 14:05 UTC and is out of date, so it may not be so now.</p>
+          </div>
+        </section>
+        <section id="paused" class="panel paused" data-state="empty" aria-labelledby="paused-heading">
+          <div class="panel-head">
+            <h2 id="paused-heading">Waiting</h2>
+            <p class="panel-note">each run in flight that nothing is working on now, with what it waits on and since when</p>
+          </div>
+          <div class="section-empty">
+            <p id="paused-empty" class="empty">No run in flight is waiting on anything. That was read at 14:05 UTC and is out of date, so it may not be so now.</p>
+          </div>
+        </section>
+        <section id="pipeline" class="panel pipeline" data-state="empty" aria-labelledby="pipeline-heading">
+          <div class="panel-head">
+            <h2 id="pipeline-heading">Where the work stands</h2>
+            <p class="panel-note">admitted work, what holds it back by what each waits on, and what can start; what is running is in Running now, and what landed in What finished</p>
+          </div>
+          <div class="section-empty">
+            <p id="pipeline-empty" class="empty">The backlog is empty: nothing is admitted. That was read at 14:05 UTC and is out of date, so it may not be so now.</p>
+          </div>
+        </section>
+        <section id="waiting" class="panel waiting" data-state="empty" aria-labelledby="waiting-heading">
+          <div class="panel-head">
+            <h2 id="waiting-heading">Waiting on a decision</h2>
+            <p class="panel-note">work waiting on a decision a role, other work, or the harness has not made yet, in the Blocked list's groups; what waits on you is in the first section</p>
+          </div>
+          <div class="section-empty">
+            <p id="waiting-empty" class="empty">Nothing waits on a decision by a role, on other work, or on the harness. That was read at 14:05 UTC and is out of date, so it may not be so now.</p>
+          </div>
+        </section>
+        <section id="factory" class="panel factory" data-state="empty" aria-labelledby="factory-heading">
+          <div class="panel-head">
+            <h2 id="factory-heading">Problems</h2>
+            <p class="panel-note">everything the harness is not doing that it should, where nothing in the ordinary flow fixes it by itself, what is not working first; each with how long it has stood, what it has cost, who has to act next, the work item that fixes it, and how many it covers. Work held on provider capacity is listed here as slowed. What waits on a decision is in its own sections above.</p>
+          </div>
+          <div class="section-empty">
+            <p id="factory-empty" class="empty">Nothing is down, stalled, or slowed, and no work is held on provider capacity. That was read at 14:05 UTC and is out of date, so it may not be so now.</p>
+          </div>
+        </section>
+        <section id="spend" class="panel spend" data-state="empty" aria-labelledby="spend-heading">
+          <div class="panel-head">
+            <h2 id="spend-heading">Spend</h2>
+            <p class="panel-note">each account's provider usage as last reported, then the last 24 hours, rolling from this reading, and the last 7 local days, each split by kind</p>
+          </div>
+          <div id="usage-limits-block" class="folded-list" hidden>
+            <h3 id="usage-limits-head" class="list-head"></h3>
+            <ul id="usage-limits" class="usage-limits"></ul>
+            <p id="usage-limits-more" class="show-all-line" hidden></p>
+          </div>
+          <div class="section-empty">
+            <p id="spend-empty" class="empty">Nothing is recorded as spent: no run, conversation, branch review, side thread, or exchange here has a priced record. That was read at 14:05 UTC and is out of date, so it may not be so now.</p>
+          </div>
+        </section>
+        <section id="throughput" class="panel throughput" data-state="empty" aria-labelledby="throughput-heading">
+          <div class="panel-head">
+            <h2 id="throughput-heading">What finished</h2>
+            <p class="panel-note">
+              local calendar days, today counting as the first; the endings
+              <code>yoyo status</code>
+              prints, and what each cost is in Spend above
+            </p>
+          </div>
+          <div class="section-empty">
+            <p id="throughput-empty" class="empty">Nothing ran in the last 7 days, from 2026-09-13. That was read at 14:05 UTC and is out of date, so it may not be so now.</p>
+          </div>
+        </section>
+        <section id="managers" class="panel managers" data-state="empty" aria-labelledby="managers-heading">
+          <div class="panel-head">
+            <h2 id="managers-heading">Program managers</h2>
+            <p class="panel-note">
+              each management role that is unavailable, since when and why, and each program manager instance with its lane and its status, as
+              <code>yoyo status</code>
+              lists them under the four lines; each instance opens its current lane report
+            </p>
+          </div>
+          <div class="section-empty">
+            <p id="managers-empty" class="empty">No instance of the program manager role is configured, and none has a restart request open. That was read at 14:05 UTC and is out of date, so it may not be so now.</p>
+          </div>
+        </section>
+        <div role="status">
+          <p id="empty-sections" class="empty-sections" tabindex="-1" hidden></p>
+        </div>
+      </div>
+    </main>
+    <script src="about:blank" data-note="the script ran once to produce this render; it is not loaded again here"></script>
+    <script src="assets/machine-bar.js" data-build></script>
+    <script src="about:blank" data-note="the script ran once to produce this render; it is not loaded again here"></script>
+    <script src="about:blank" data-note="the script ran once to produce this render; it is not loaded again here"></script>
+  </body>
+</html>
