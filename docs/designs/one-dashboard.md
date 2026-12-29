@@ -4,21 +4,21 @@ kind: design
 title: One dashboard for every factory on the machine
 supports:
     - director-goals
-built: proposed
+built: partly built
 parent: dashboard
 status: active
-revision: 10
+revision: 11
 changed:
     action: amended
     by: architect
-    at: 2026-12-29T09:30:00.321572Z
-    reason: The one dashboard sends an act to a factory again after any failure, so a factory that took it and then stopped can be sent it twice. Section 4 now rules when a request may be sent again, what the one dashboard answers when it cannot know, what a factory's page says then, and names the build piece. It answers a developer's report from the document page's message steps.
+    at: 2026-12-29T16:23:13.53624Z
+    reason: Build piece 9 of the one dashboard is being built in the change that stops an act being sent to a factory twice (yoyodyne-jmj3m). The section described sending any failed request again as what the code does. It now says which change builds the rule, and that the old behaviour is that of a build without that change, so it is true before and after the change lands. It also names the command that shows another role's conversation. The design is marked partly built, because its earlier pieces are on main. No rule changes.
 approved:
     policy: approvals.designs
-    revision: 10
+    revision: 11
     by: harness
-    at: 2026-12-29T09:30:00.321572Z
-    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 44, for document-44.1 under the automatic approval policy
+    at: 2026-12-29T16:23:13.53624Z
+    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 104, for document-104.1 under the automatic approval policy
 ---
 # One dashboard for every factory on the machine
 
@@ -99,21 +99,21 @@ What each factory's state looks like is decided by the director's reading, never
 
 ### When a request is sent to a factory again
 
-Read at main 74f7629ad, on December 29, 2026: `forward` in `internal/machinedash/forward.go` sends any request a second time whenever the first try fails, whatever the failure was. A factory that took an act and then stopped before answering can so be sent it twice. A question could reach the Lead Product Manager twice, or a decision already recorded could come back as refused. The developer on the steps of a message sent from a document's page (yoyodyne-5qju6) reported it. The rule is now:
+Build piece 9 builds everything under this heading, in the change that stops an act being sent to a factory twice (yoyodyne-jmj3m). A build of the one dashboard without that change does what this paragraph describes: `forward` in `internal/machinedash/forward.go` sends any request a second time whenever the first try fails, whatever the failure was. A factory that took an act and then stopped before answering can so be sent it twice. A question could reach the Lead Product Manager twice, or a decision already recorded could come back as refused. The developer on the steps of a message sent from a document's page (yoyodyne-5qju6) reported it. A build with that change follows this rule:
 
 1. **A reading may be sent again once after any failure.** A reading is a GET or a HEAD, and changes nothing.
-2. **An act is sent again only when it is certain the factory did nothing with the first.** An act is every other request the one dashboard forwards, which today is a POST. There are two such cases: the factory refused the secret (status 401), which it does before it looks at anything else, and the connection to its port could not be opened at all, so nothing was sent. In both, the address is asked for again and the act is sent once more, as now.
+2. **An act is sent again only when it is certain the factory did nothing with the first.** An act is every other request the one dashboard forwards, which today is a POST. There are two such cases: the factory refused the secret (status 401), which it does before it looks at anything else, and the connection to its port could not be opened at all, so nothing was sent. In both, the address is asked for again and the act is sent once more.
 3. **After any other failure the act is not sent again.** The connection may have broken after the act was sent, or the 30 seconds may have run out. The one dashboard drops the address it held, so the next request asks for it again, and answers that it is not known whether the factory took the act.
 4. **The second try is judged the same way.** If its connection could not be opened, or the secret was refused again, nothing was done. After any other failure it is not known.
 5. **Nothing below this code sends an act again either.** Go's own web client repeats a POST on a broken connection when the request carries an `Idempotency-Key` or `X-Idempotency-Key` header, so forwarding drops both of those from what the browser sent.
 
-**What the one dashboard answers.** Where nothing was done, the answer is as today: status 502 and JSON whose `error` says why. Where it is not known, the status is also 502, and the JSON carries `"not_known": true` beside an `error` that says: "It is not known whether shop took this. Its dashboard stopped answering before it replied.", with the factory's own name and the error after it.
+**What the one dashboard answers.** Where nothing was done, the status is 502 and the answer is JSON whose `error` says why. Where it is not known, the status is also 502, and the JSON carries `"not_known": true` beside an `error` that says: "It is not known whether shop took this. Its dashboard stopped answering before it replied.", with the factory's own name and the error after it.
 
 **What a factory's page says.** The three places that send an act are `send` in `dashboard.js`, and `sendAct` and `postAsk` in `document.js`. Each treats an act as refused, with nothing done, only when the answer is JSON with an `error` and without `not_known`. In every other failure it does not know: the answer carries `not_known`, the answer is not JSON or breaks off, or the dashboard could not be reached. It then never says that nothing was done or sent. The one rule for reading an answer this way is written once, in a script all three use.
 
 - **For a decision,** the page says that it is not known whether the decision was recorded, and reads the list of what waits again. A decision that was taken is no longer on it. One that is still there can be taken again, because the factory refuses a decision already taken.
 - **For a message about a passage,** the page says what [a message sent from a document's page](messages-sent-from-a-document-page.md) gives for this in its section 4, keeps the words in the box, and reads the thread again.
-- **For any other question,** the page says that it is not known whether the question was sent, that `yoyo chat` shows the Lead Product Manager's conversation, or the conversation of the role it was put to where that is another, and keeps the words written.
+- **For any other question,** the page says that it is not known whether the question was sent, names the command that shows the conversation it was put to, and keeps the words written. That command is `yoyo chat` for the Lead Product Manager's conversation, and `yoyo agent chat` with the agent's name for another role's.
 
 A factory's page from a build older than this ignores `not_known` and shows the `error` after its own word Refused. The sentence in `error` still tells the operator the truth, and the act is still sent only once, because that is decided by the one dashboard.
 
@@ -121,7 +121,7 @@ A factory's page from a build older than this ignores `not_known` and shows the 
 
 **What a reviewer can check.** With a factory that reads an act and then closes the connection without answering, and with one that reads it and answers nothing until the time limit, the factory receives the act once and the answer carries `not_known`. A reading in the first case is sent twice. With a stale secret, and with a port where nothing listens, the act reaches the right port once and is answered. With both ports closed, the answer has no `not_known`. An act carrying either header named in point 5 reaches the factory without it. In the browser tests, each of the three places, given an answer with `not_known`, one that is not JSON, and no answer at all, says that it is not known, never that nothing was done, and keeps what was written.
 
-**Build piece 9: an act is never sent to a factory twice.** Everything under this heading: `internal/machinedash/forward.go` and `factorypages.go`, the three places in `internal/dashboard/assets`, and the tests above. About 350 changed lines. It follows the steps of a message sent from a document's page (yoyodyne-5qju6), which changes the same lines of `document.js`.
+**Build piece 9: an act is never sent to a factory twice (yoyodyne-jmj3m).** Everything under this heading: `internal/machinedash/forward.go` and `factorypages.go`, the three places in `internal/dashboard/assets`, and the tests above. It follows the steps of a message sent from a document's page (yoyodyne-5qju6), which changed the same lines of `document.js`.
 
 ## 5. Each factory's own dashboard: kept, then retired as a separate address
 
