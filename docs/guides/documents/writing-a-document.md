@@ -44,7 +44,10 @@ decision, also says what became of each one it changed: it was already true,
 existing or new work covers it, something else in the document replaces it, it
 was declined, only its wording changed, or it is still open and names the role
 that moves it next. A document that leaves one out, or names work the tracker
-does not hold, goes back to its writer in the same message. The role is told of
+does not hold, goes back to its writer in the same message. So does one naming
+work that says it serves
+[other passages of the document](../configuration/goals.md#the-agreed-passages-an-item-serves)
+and not that one. The role is told of
 its own open edits at the top of every turn and records what became of one with
 a settle, which changes no text. You are not asked about a settle; it lands
 through a reviewed run like the documents below. Only where no run can carry a
