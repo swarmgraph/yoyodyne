@@ -2961,10 +2961,17 @@ span.tree-caret {
 
 /* ---- the work items page ---------------------------------------------------- */
 
+/* The page's script keeps the row being read in its place when a reading comes
+   (still, in work-items.js), so the browser must not move the page as well. */
+#work-items {
+  overflow-anchor: none;
+}
+
 .work-items-bar {
   position: relative;
   display: flex;
   flex-wrap: wrap;
+  align-items: end;
   gap: var(--gap-8);
   margin-top: 0.75rem;
 }
@@ -2976,6 +2983,11 @@ span.tree-caret {
 
 .work-items-bar input::placeholder {
   color: var(--muted);
+}
+
+.work-items-sort {
+  display: grid;
+  gap: var(--gap-4);
 }
 
 .work-items-menu {
@@ -3062,6 +3074,11 @@ span.tree-caret {
   vertical-align: top;
   border-bottom: 1px solid var(--rule);
   overflow-wrap: anywhere;
+}
+
+.work-items-heading h3 {
+  padding-top: var(--gap-12);
+  font-size: var(--size-16);
 }
 
 .work-item-what {

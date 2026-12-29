@@ -177,7 +177,8 @@ what it found:
   are in `lost-answers.js`, which `tests/document-page.spec.js` holds a message
   about a passage and the list of what waits on you to as well.
 - `tests/work-items.spec.js`: in both windows, the work items page's rows,
-  filter and search.
+  filter, search and three orders, and that a reading that moves rows leaves the
+  row at the top of the window and the focus where they were.
 - `tests/page-style.spec.js`: in both windows, that Waiting on a decision has
   its content under its heading, in the colour other sections use, and the
   line saying a page is reading keeps its look; that, in the light and the

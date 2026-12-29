@@ -8,7 +8,8 @@
 // The first answer holds every unfinished item and the counts over all of
 // them. The finished ones are most of the items, so they are asked for only
 // when the filter shows some or a search starts, and at most once every five
-// minutes. Only the rows shown are drawn, a hundred at a time.
+// minutes. Only the rows shown are drawn, a hundred at a time, in the order the
+// reader chose.
 //
 // The token is the main page's, under the same rules as there (dashboard.js):
 // it goes in the Authorization header of a request to this origin and nowhere
@@ -25,6 +26,14 @@
   var storageKey = "yoyo-dashboard-token";
   // What the reader chose to show and hide, kept in this browser alone.
   var filterKey = "yoyo-work-items-filter";
+  // The order the reader chose, kept the same way.
+  var sortKey = "yoyo-work-items-sort";
+  // The orders the page can draw, with the words above the rows for each.
+  var orders = {
+    priority: "In priority order.",
+    state: "In order of state, and by priority within each.",
+    time: "Longest in their state first."
+  };
   var every = 30000;
   var soon = 5000;
   var finishedEvery = 5 * 60000;
@@ -41,6 +50,8 @@
   var search = at("work-items-search");
   var filterButton = at("work-items-filter");
   var menu = at("work-items-menu");
+  var sort = at("work-items-sort");
+  var orderSays = at("work-items-order");
   var says = at("work-items-says");
   var rows = at("work-items-rows");
   var next = at("work-items-next");
@@ -48,9 +59,11 @@
 
   var reading = null;
   // finished is the closed items' rows, null until they are asked for, with
-  // when they came and why the latest request for them failed.
+  // when they came, the time of the reading they are from, and why the latest
+  // request for them failed.
   var finished = null;
   var finishedAt = 0;
+  var finishedRead = "";
   var finishedProblem = "";
   var finishedUnderWay = false;
   var timer = null;
@@ -138,6 +151,10 @@
     forget(filterKey);
   }
 
+  // A remembered order the page does not know is read as priority.
+  sort.value = Object.keys(orders).indexOf(kept(sortKey)) >= 0 ? kept(sortKey) : "priority";
+  orderSays.textContent = orders[sort.value];
+
   function askForToken(note) {
     generation += 1;
     window.clearTimeout(timer);
@@ -207,18 +224,20 @@
 
   function read(current) {
     ask("", current, function (body) {
-      reading = body;
-      stale(body.snapshot || {});
-      show("ready");
-      at("observed-at").textContent = pageWords.moment(readAt());
-      draw();
-      drawMenu();
-      drawStates();
+      still(function (held) {
+        reading = body;
+        stale(body.snapshot || {});
+        show("ready");
+        at("observed-at").textContent = pageWords.moment(readAt());
+        draw(held);
+        drawMenu();
+        drawStates();
+      });
       readFinished(current);
       schedule(current, every);
     }, function (reason) {
       if (reading) {
-        stale({ stale: true, failure: reason });
+        still(function () { stale({ stale: true, failure: reason }); });
       } else {
         at("problem").textContent = reason;
         at("remedy").textContent = "This page asks again in a few seconds; reloading it asks now.";
@@ -269,13 +288,14 @@
       body.states.forEach(function (state) { closed[state.key] = !!state.finished; });
       finished = body.items.filter(function (item) { return closed[item.state]; });
       finishedAt = Date.now();
+      finishedRead = (body.snapshot && body.snapshot.taken_at) || body.observed_at;
       finishedUnderWay = false;
       finishedProblem = "";
-      draw();
+      still(draw);
     }, function (reason) {
       finishedUnderWay = false;
       finishedProblem = reason;
-      draw();
+      still(draw);
     });
   }
 
@@ -295,19 +315,115 @@
     }) || Object.keys(choices.priorities).length > 0;
   }
 
-  // known is every row the page holds, in the backlog's order. An unfinished
-  // row is from the latest reading, and wins over an older finished one.
+  // known is every row the page holds. An unfinished row is from the latest
+  // reading, and wins over an older finished one.
   function known() {
     if (!finished) {
       return reading.items;
     }
     var latest = {};
     reading.items.forEach(function (item) { latest[item.id] = true; });
-    return reading.items.concat(finished.filter(function (item) { return !latest[item.id]; }))
-      .sort(function (a, b) { return a.priority - b.priority || a.order - b.order; });
+    return reading.items.concat(finished.filter(function (item) { return !latest[item.id]; }));
   }
 
-  function draw() {
+  function byPriority(a, b) {
+    return a.priority - b.priority || a.order - b.order;
+  }
+
+  function byTime(a, b) {
+    return Date.parse(a.since) - Date.parse(b.since) || byPriority(a, b);
+  }
+
+  // unread is whether a state's rows are wanted and are not all here: it is
+  // finished, the filter, or a search showing what the filter hides, lets some
+  // of it through, and its rows were never sent or the latest request for them
+  // failed. Rows sent before that failure stay drawn.
+  function unread(state) {
+    return (!finished || finishedProblem !== "") && !!state.finished && state.details.some(function (detail) {
+      return detail.count > 0 && (shows(detail) || matchesToo && searched().length > 0);
+    });
+  }
+
+  // grouped puts the rows shown in the order chosen, in groups. A group with
+  // words has a heading, and one with rows still to come says that there in
+  // place of a number.
+  function grouped(shown) {
+    var why = finished ? "newer ones could not be read" : finishedProblem ? "could not be read" : "still being read";
+    var all = shown.slice().sort(byPriority);
+    if (sort.value === "state") {
+      return reading.states.map(function (state) {
+        var items = all.filter(function (item) { return item.state === state.key; });
+        return { items: items, unread: unread(state), words: state.name + ": " + (unread(state) ? why : counted(items.length)) };
+      }).filter(function (group) { return group.items.length > 0 || group.unread; });
+    }
+    if (sort.value === "time") {
+      var undated = all.filter(function (item) { return !item.since; });
+      return [
+        { items: all.filter(function (item) { return item.since; }).sort(byTime) },
+        { items: undated, words: "Time in state not recorded: " +
+          (!reading.states.some(unread) ? counted(undated.length)
+            : finished ? "newer merged and closed items could not be read"
+              : "the merged and closed items " + (finishedProblem ? "could not be read" : "are still being read")) }
+      ].filter(function (group) { return group.items.length > 0; });
+    }
+    return [{ items: all }];
+  }
+
+  function counted(count) {
+    return number(count) + (count === 1 ? " item" : " items");
+  }
+
+  // ---- keeping the reader's place -------------------------------------------------
+
+  function drawnRows() {
+    return Array.prototype.slice.call(rows.querySelectorAll(".work-item"));
+  }
+
+  function drawnRow(id) {
+    return drawnRows().filter(function (each) { return each.getAttribute("data-item") === id; })[0];
+  }
+
+  // still makes a change a reading brings without moving what is being read:
+  // the row at the top of the window stays where it is on the screen, and the
+  // focus stays on its row. While the top of the list is still in view, no row
+  // is at the top of the window, and the page is left where it is.
+  function still(change) {
+    var before = drawnRows();
+    var top = rows.getBoundingClientRect().top < 0
+      ? before.filter(function (each) { return each.getBoundingClientRect().bottom > 0; })[0] : undefined;
+    var from = top ? top.getBoundingClientRect().top : 0;
+    var focused = rows.contains(document.activeElement) ? document.activeElement : null;
+    var focusedRow = focused ? focused.closest(".work-item") : undefined;
+    var nth = focused ? Array.prototype.indexOf.call(focusedRow.querySelectorAll("a"), focused) : 0;
+    // draw puts another row's id here where one of these is gone.
+    var held = {
+      ids: before.map(function (each) { return each.getAttribute("data-item"); }),
+      top: top && top.getAttribute("data-item"),
+      focus: focusedRow && focusedRow.getAttribute("data-item")
+    };
+    change(held);
+    var now = held.focus && drawnRow(held.focus);
+    if (now) {
+      var links = now.querySelectorAll("a");
+      (held.focus === focusedRow.getAttribute("data-item") && links[nth] || links[0]).focus({ preventScroll: true });
+    }
+    now = held.top && drawnRow(held.top);
+    if (now) {
+      window.scrollBy(0, now.getBoundingClientRect().top - from);
+    }
+  }
+
+  // stays is the id itself where its row is still listed, or else the next
+  // one's that is, or the nearest before it where none after it is.
+  function stays(id, ids, listed) {
+    var from = ids.indexOf(id);
+    return ids.slice(from).concat(ids.slice(0, Math.max(from, 0)).reverse())
+      .filter(function (each) { return listed.indexOf(each) >= 0; })[0];
+  }
+
+  // draw draws the rows. After a reading, held names the rows to keep in place,
+  // which are drawn however far down the list they have moved.
+  function draw(held) {
     var details = {};
     var stateOf = {};
     reading.states.forEach(function (state) {
@@ -327,15 +443,37 @@
     var hiddenRows = matching.filter(function (item) { return !passes(item); });
 
     var focused = document.activeElement && document.activeElement.id;
-    empty(rows);
-    shown.slice(0, limit).forEach(function (item) {
-      rows.appendChild(row(item, stateOf[item.state], details[item.detail]));
-    });
-    if (focused && at(focused) && document.activeElement !== at(focused)) {
-      at(focused).focus();
+    var groups = grouped(shown);
+    if (held) {
+      var listed = [];
+      groups.forEach(function (group) { group.items.forEach(function (item) { listed.push(item.id); }); });
+      ["top", "focus"].forEach(function (which) {
+        held[which] = held[which] && stays(held[which], held.ids, listed);
+        while (held[which] && listed.indexOf(held[which]) >= limit) {
+          limit += pageOf;
+        }
+      });
     }
-    setHidden(at("work-items-table"), shown.length === 0);
-    summarise(words, shown, hiddenRows);
+    empty(rows);
+    var room = limit;
+    groups.forEach(function (group) {
+      // A heading is drawn once the rows above it all are, and one whose rows
+      // are still to come needs no room for them.
+      if (group.words && (room > 0 || room === 0 && group.unread)) {
+        rows.appendChild(heading(group.words));
+      }
+      group.items.slice(0, Math.max(room, 0)).forEach(function (item) {
+        rows.appendChild(row(item, stateOf[item.state], details[item.detail]));
+      });
+      room -= group.items.length;
+    });
+    setHidden(at("work-items-table"), groups.every(function (group) { return !group.words && group.items.length === 0; }));
+    summarise(words, shown, hiddenRows, groups.some(function (group) { return group.unread; }));
+    // What the drawing replaced and was in use, such as the button in the line
+    // above the rows, is in use again.
+    if (focused && at(focused) && document.activeElement !== at(focused)) {
+      at(focused).focus({ preventScroll: true });
+    }
 
     var rest = shown.length - limit;
     setHidden(next, rest <= 0);
@@ -357,11 +495,12 @@
     return listed(names) + (priorities.length > 0 && !searching ? (names.length ? ", with " : "") + "everything at " + listed(priorities) : "");
   }
 
-  function summarise(words, shown, hiddenRows) {
+  // waiting is whether a heading already says that rows are still to come.
+  function summarise(words, shown, hiddenRows, waiting) {
     empty(says);
     var searching = words.length > 0;
     var hidden = searching ? hiddenRows.length : reading.total - shown.length;
-    says.appendChild(make("strong", "", number(shown.length) + (shown.length === 1 ? " item" : " items")));
+    says.appendChild(make("strong", "", counted(shown.length)));
     var after = searching ? " matching “" + search.value.trim() + "”. " : " of " + number(reading.total) + ". ";
     if (hidden > 0 && !(searching && matchesToo)) {
       after += searching
@@ -374,6 +513,9 @@
       after += finishedProblem
         ? "The merged and closed items could not be read, so they are not among these: " + finishedProblem + ". "
         : "The merged and closed items are still being read. ";
+    } else if (wantsFinished() && finishedProblem) {
+      after += "The merged and closed items are as they were read at " + pageWords.moment(finishedRead) +
+        ", because newer ones could not be read: " + finishedProblem + ". ";
     }
     says.appendChild(document.createTextNode(after));
     if (searching && hidden > 0) {
@@ -391,7 +533,7 @@
     none.textContent = !searching && reading.total === 0 ? "The tracker holds no work items."
       : hidden > 0 ? "The filter hides every item that matches."
         : "No work item matches.";
-    setHidden(none, shown.length > 0);
+    setHidden(none, shown.length > 0 || waiting);
   }
 
   // ---- one row --------------------------------------------------------------------
@@ -408,10 +550,24 @@
     return made;
   }
 
+  // heading is the line above a group of rows. It is a row of its own, so that
+  // the rows under it stay in the one table.
+  function heading(words) {
+    var made = make("tr", "work-items-heading");
+    made.setAttribute("role", "row");
+    var across = cell("");
+    across.setAttribute("colspan", "4");
+    across.setAttribute("aria-colspan", "4");
+    across.appendChild(make("h3", "", words));
+    made.appendChild(across);
+    return made;
+  }
+
   function row(item, state, detail) {
     var tone = pageWords.itemTone(state.key, detail.key);
     var made = make("tr", "work-item tone-" + tone);
     made.setAttribute("role", "row");
+    made.setAttribute("data-item", item.id);
 
     var what = cell("work-item-what");
     var title = make("p", "work-item-title", "P" + item.priority + " ");
@@ -567,7 +723,7 @@
     menu.appendChild(foot);
     menu.scrollTop = scrolled;
     if (focused && at(focused)) {
-      at(focused).focus();
+      at(focused).focus({ preventScroll: true });
     }
   }
 
@@ -600,12 +756,18 @@
       draw();
     }
   });
+  sort.addEventListener("change", function () {
+    keep(sortKey, sort.value);
+    orderSays.textContent = orders[sort.value];
+    limit = pageOf;
+    draw();
+  });
   next.addEventListener("click", function () {
     var from = limit;
     limit += pageOf;
     draw();
     // The button may be gone, so the focus goes to the first row it added.
-    var first = rows.children[from];
+    var first = drawnRows()[from];
     if (first) {
       first.querySelector("a").focus();
     }
