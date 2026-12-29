@@ -495,7 +495,8 @@ serves](configuration/goals.md#the-agreed-passages-an-item-serves), or both.
 - **Epics**: each epic you named that holds linked work, with every passage its
   work serves. **Open it at revision** shows the passage as that revision left
   it, and says whether its words have changed since; **Open the passage as it
-  stands now** goes to it.
+  stands now** goes to it. A passage in a document that could not be read says
+  that, and not that the passage is gone.
 - **Open work**: each unfinished item with its state, in the words the work items
   page uses.
 - **Landed changes**: what landed for each item and when, from the merge queue's

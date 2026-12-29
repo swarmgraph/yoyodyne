@@ -229,6 +229,8 @@ type deliveryReading struct {
 	noItems  bool
 	placed   map[string]WorkItemRow
 	unread   []string
+	// said is the other documents unread already names.
+	said map[string]bool
 }
 
 func newDeliveryReading(ctx context.Context, reading DesignDocuments, id string,
@@ -238,7 +240,7 @@ func newDeliveryReading(ctx context.Context, reading DesignDocuments, id string,
 	if !found {
 		return nil, ErrNoSuchDocument
 	}
-	d := &deliveryReading{reading: reading, line: line, landings: landings, read: readOnce(read), records: records, items: map[string]beads.WorkItem{}, placed: map[string]WorkItemRow{}}
+	d := &deliveryReading{reading: reading, line: line, landings: landings, read: readOnce(read), records: records, items: map[string]beads.WorkItem{}, placed: map[string]WorkItemRow{}, said: map[string]bool{}}
 	if d.now = readVersion(ctx, reading.Commit, line, d.read); d.now.problem != "" {
 		return nil, fmt.Errorf("read %s at %s: %s", line.Path, shortCommit(reading.Commit), d.now.problem)
 	}
@@ -281,7 +283,9 @@ func readOnce(read func(ctx context.Context, commit, path string) ([]byte, error
 // given by its identity or its address, up to the commit the reading was taken
 // at. landings and read are as ReadDocumentChanges takes them. An id the tree
 // does not hold is ErrNoSuchDocument, and a passage the text does not hold
-// ErrNoSuchPassage.
+// ErrNoSuchPassage. An identity asked for while the header that records
+// identities cannot be read is an error of its own, because whether the
+// document holds that passage is not known.
 func ReadPassageDelivery(ctx context.Context, reading DesignDocuments, id, passage string,
 	landings func(ctx context.Context, commit, path string, limit int) ([]doccoverage.Commit, error),
 	read func(ctx context.Context, commit, path string) ([]byte, error), records DeliveryRecords) (PassageDelivery, error) {
@@ -292,6 +296,9 @@ func ReadPassageDelivery(ctx context.Context, reading DesignDocuments, id, passa
 	at := slices.IndexFunc(d.now.passages, func(each artifact.PassageReading) bool {
 		return each.Address == passage || each.ID != "" && each.ID == passage
 	})
+	if at < 0 && d.now.headerProblem != "" && ValidPassageIdentity(passage) {
+		return PassageDelivery{}, fmt.Errorf("the header of %s, which records its passages' identities, could not be read at %s: %s", d.line.Path, shortCommit(reading.Commit), d.now.headerProblem)
+	}
 	if at < 0 {
 		return PassageDelivery{}, ErrNoSuchPassage
 	}
@@ -511,19 +518,39 @@ func (d *deliveryReading) epics(ctx context.Context, here artifact.PassageReadin
 	return found
 }
 
-// served is a passage a work item's line names, as the tree holds it now.
+// served is a passage a work item's line names, as the tree holds it now. One in
+// a document whose text or header could not be read is said to be unread, since
+// whether the document still holds it is not known.
 func (d *deliveryReading) served(ctx context.Context, line goal.ServedPassage) DeliveryPassage {
 	served := DeliveryPassage{Document: line.Document, Passage: line.Passage, Revision: &line.Revision, Says: deliveryLink{line: &line}.says()}
 	document, passage, found := d.names.find(ctx, line.Document, line.Passage)
 	switch {
 	case found:
 		served.Name, served.Address = passageName(document, passage), passageAddress(document, line.Passage)
-	case document.ID != "":
-		served.Name = shortTitle(document) + ", a passage its text no longer holds"
+	case document.ID == "":
+		served.Name = "A passage of a document that is not in the tree as last read"
+	case d.unreadDocument(document):
+		served.Name = shortTitle(document) + ", a passage that could not be read"
 	default:
-		served.Name = "A passage of a document that is no longer in the tree"
+		served.Name = shortTitle(document) + ", a passage its text no longer holds"
 	}
 	return served
+}
+
+// unreadDocument reports whether the text or header of a document names has
+// looked in could not be read, and names it in unread once. This document's own
+// header is named there already.
+func (d *deliveryReading) unreadDocument(document TreeDocument) bool {
+	version := d.names.held[document.ID]
+	problem := cmp.Or(version.problem, version.headerProblem)
+	if problem == "" {
+		return false
+	}
+	if document.ID != d.line.ID && !d.said[document.ID] {
+		d.said[document.ID] = true
+		d.unread = append(d.unread, shortTitle(document)+", which an epic's work serves: "+problem)
+	}
+	return true
 }
 
 // mover is the role that admitted an item, which is who records its passages
@@ -598,24 +625,33 @@ func (d *deliveryReading) flagged(ctx context.Context, removed bool) []DeliveryI
 // and what the passage said, in the changes ReadPassageOutcomes would read.
 func (d *deliveryReading) findRemoved(ctx context.Context, gone map[string]*DeliveryFlag) {
 	for identity := range gone {
-		gone[identity] = &DeliveryFlag{Passage: shortTitle(d.line) + ", a passage its text no longer holds",
-			Says: fmt.Sprintf("this document no longer has the passage. Which revision removed it was not found in its latest %d changes.", MaxOutcomeCommits)}
+		gone[identity] = &DeliveryFlag{Passage: shortTitle(d.line) + ", a passage its text no longer holds"}
+	}
+	// notFound is what is said of each passage still looked for.
+	notFound := func(why string) {
+		for _, flag := range gone {
+			if flag.Open == "" {
+				flag.Says = "this document no longer has the passage. " + why
+			}
+		}
 	}
 	commits, err := d.landings(ctx, d.reading.Commit, d.line.Path, MaxOutcomeCommits)
 	if err != nil {
 		d.unread = append(d.unread, "the document's history, for the revision that removed a passage: "+err.Error())
+		notFound("Its history could not be read, so which revision removed the passage is not known.")
 		return
 	}
 	// newer is the oldest version read so far, which holds none still looked
 	// for, and skipped says one between it and the next could not be read.
-	newer, skipped, left := d.now, false, len(gone)
+	newer, skipped, left, unread := d.now, false, len(gone), 0
 	for _, commit := range commits {
 		if left == 0 || ctx.Err() != nil {
-			return
+			break
 		}
 		version := readVersion(ctx, commit.ID, d.line, d.read)
 		if version.problem != "" || version.headerProblem != "" {
 			skipped = true
+			unread++
 			continue
 		}
 		for identity, flag := range gone {
@@ -633,6 +669,11 @@ func (d *deliveryReading) findRemoved(ctx context.Context, gone map[string]*Deli
 		}
 		newer, skipped = version, false
 	}
+	if unread > 0 {
+		notFound(fmt.Sprintf("Which revision removed it is not known: %s to the document could not be read.", counted(unread, "change", "changes")))
+		return
+	}
+	notFound(fmt.Sprintf("Which revision removed it was not found in its latest %d changes.", MaxOutcomeCommits))
 }
 
 // landedFor is what landed for each item: from the merge queues' records, and
@@ -788,8 +829,11 @@ func ReadPassageAtRevision(ctx context.Context, reading DesignDocuments, id, ide
 			break
 		}
 		then.At, then.Words = commit.At, passage.Words
-		now, stands := of(readVersion(ctx, reading.Commit, line, read))
+		current := readVersion(ctx, reading.Commit, line, read)
+		now, stands := of(current)
 		switch {
+		case current.problem != "" || current.headerProblem != "":
+			then.Says = "Whether its words have changed since is not known, because the document as it stands now could not be read: " + cmp.Or(current.problem, current.headerProblem)
 		case !stands:
 			then.Says = "The document no longer has this passage."
 		case now.Words == passage.Words:

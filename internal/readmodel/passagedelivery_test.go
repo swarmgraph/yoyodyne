@@ -28,12 +28,16 @@ type deliveryWorld struct {
 	merges   []doccoverage.Merge
 	older    int
 	mergeErr error
+	landErr  error
 	asked    int
 }
 
 var lendingReading = DesignDocuments{Commit: "head", Tree: []TreeDocument{{ID: "lending", Kind: "goals", Title: "Lending goals", Path: "docs/lending.md", Address: "/documents/lending"}}}
 
 func (w *deliveryWorld) landings(_ context.Context, _, _ string, limit int) ([]doccoverage.Commit, error) {
+	if w.landErr != nil {
+		return nil, w.landErr
+	}
 	commits := []doccoverage.Commit{}
 	for i := range w.versions[:min(limit, len(w.versions))] {
 		commits = append(commits, doccoverage.Commit{ID: fmt.Sprint(i), At: changesDay.AddDate(0, 0, -i)})
@@ -181,7 +185,7 @@ func TestAnEpicLeadsToEachPassageItServesAtItsRevision(t *testing.T) {
 	}
 	want := "lending p1.1 3 /documents/lending#p1.1 Lending goals (goals), under “Goals”: “A tool is lent for three weeks.”\n" +
 		"lending p1.1 2 /documents/lending#p1.1 Lending goals (goals), under “Goals”: “A tool is lent for three weeks.”\n" +
-		"gone p4.4 7  A passage of a document that is no longer in the tree"
+		"gone p4.4 7  A passage of a document that is not in the tree as last read"
 	if got := strings.Join(said, "\n"); got != want {
 		t.Fatalf("passages:\n%s\nwant:\n%s", got, want)
 	}
@@ -302,9 +306,80 @@ func TestWorkNamingARemovedPassageIsFlaggedWithTheRevisionThatRemovedIt(t *testi
 	if flag := world.document(t).Flagged[0].Flag; !strings.Contains(flag.Says, "gone from this document by revision 3; a change between could not be read") {
 		t.Fatalf("flag past an unread change = %+v", flag)
 	}
+	if flag := world.document(t).Flagged[1].Flag; !strings.Contains(flag.Says, "Which revision removed it is not known: 1 change to the document could not be read.") {
+		t.Fatalf("flag not found past an unread change = %+v", flag)
+	}
+	world.landErr = errors.New("git was stopped")
+	conflicts = world.document(t)
+	if said := strings.Join(conflicts.Unread, "\n"); !strings.Contains(said, "for the revision that removed a passage: git was stopped") {
+		t.Fatalf("unread = %s", said)
+	}
+	for _, item := range conflicts.Flagged {
+		if !strings.Contains(item.Flag.Says, "Its history could not be read, so which revision removed the passage is not known.") || strings.Contains(item.Flag.Says, "latest 100") {
+			t.Fatalf("flag with no history = %+v", item.Flag)
+		}
+	}
 	world.items[0].Status, world.items[1].Status = "closed", "closed"
 	if flagged := world.document(t).Flagged; len(flagged) != 0 {
 		t.Fatalf("closed, still flagged: %+v", flagged)
+	}
+}
+
+// A document whose text or header cannot be read is said to be unread, never to
+// have lost the passage.
+func TestADocumentThatCannotBeReadIsNotSaidToHaveLostItsPassage(t *testing.T) {
+	t.Parallel()
+
+	whole := agreedAt(3, 3, "three weeks", "", "")
+	broken := strings.Replace(whole, "revision: 3\nchanged:", "revision: [\nchanged:", 1)
+	reading := lendingReading
+	reading.Tree = append([]TreeDocument{{ID: "fees", Kind: "goals", Title: "Fee goals", Path: "docs/fees.md", Address: "/documents/fees"}}, reading.Tree...)
+	for name, each := range map[string]struct {
+		fees    string
+		err     error
+		called  string
+		unreads int
+	}{
+		"text not read":   {err: errors.New("git was stopped"), called: "Fee goals (goals), a passage that could not be read", unreads: 1},
+		"header not read": {fees: broken, called: "Fee goals (goals), a passage that could not be read", unreads: 1},
+		"passage gone":    {fees: whole, called: "Fee goals (goals), a passage its text no longer holds"},
+	} {
+		world := &deliveryWorld{versions: []string{whole},
+			items: []beads.WorkItem{workItem("ex-1", "Lend a ladder", "open", serving("p1.1", 3)+"\nServes passage: fees p2.1 at revision 1\nServes passage: fees p2.2 at revision 1")},
+			epics: []EpicItems{{ID: "ex-epic", Items: []string{"ex-1"}}}}
+		read := func(ctx context.Context, commit, path string) ([]byte, error) {
+			if path == "docs/fees.md" {
+				return []byte(each.fees), each.err
+			}
+			return world.read(ctx, commit, path)
+		}
+		delivery, err := ReadPassageDelivery(context.Background(), reading, "lending", "p1.1", world.landings, read, world.records())
+		if err != nil {
+			t.Fatal(err)
+		}
+		served := delivery.Epics[0].Passages
+		if len(served) != 3 || served[1].Name != each.called || served[2].Name != each.called || served[1].Address != "" {
+			t.Errorf("%s: passages = %+v", name, served)
+		}
+		// Two passages of one unread document name it once.
+		if len(delivery.Unread) != each.unreads || each.unreads == 1 && !strings.HasPrefix(delivery.Unread[0], "Fee goals (goals), which an epic's work serves: ") {
+			t.Errorf("%s: unread = %q", name, delivery.Unread)
+		}
+	}
+
+	// The older words are still shown where the document as it stands now cannot
+	// be read, and nothing is said of what it holds.
+	world := &deliveryWorld{versions: []string{"", whole}}
+	for name, now := range map[string]string{"text not read": "", "header not read": broken} {
+		world.versions[0] = now
+		then, err := ReadPassageAtRevision(context.Background(), lendingReading, "lending", "p1.1", 3, world.landings, world.read)
+		if err != nil || then.Words != "A tool is lent for three weeks." ||
+			!strings.HasPrefix(then.Says, "Whether its words have changed since is not known, because the document as it stands now could not be read: ") {
+			t.Errorf("%s: %+v, %v", name, then, err)
+		}
+	}
+	if _, err := ReadPassageDelivery(context.Background(), lendingReading, "lending", "p1.1", world.landings, func(context.Context, string, string) ([]byte, error) { return []byte(broken), nil }, world.records()); err == nil || errors.Is(err, ErrNoSuchPassage) || !strings.Contains(err.Error(), "could not be read") {
+		t.Errorf("an identity asked for past an unread header = %v", err)
 	}
 }
 
