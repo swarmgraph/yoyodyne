@@ -7,7 +7,7 @@ supports:
 covers:
     - internal/releasecut
     - internal/runstate/sweep.go
-checked_at: 397739b3bfb5aa646df3f6f70ba959f3ec264713
+checked_at: 13b98f72a38323409382a192b6c04e29b7c0b132
 built: built
 parent: releases
 status: active

@@ -5,7 +5,7 @@ title: Developer run scratch folders live in the state directory, outside the re
 covers:
     - internal/execution/scratch.go
     - internal/maintain/oldscratch.go
-checked_at: 3331b9faec6fee865e9be38e6315d18def2415a3
+checked_at: 0e6fbb50d619429317ab8df8f740a4975af2d80f
 built: built
 parent: developer-runs
 status: active
@@ -24,7 +24,7 @@ approved:
 ---
 # Developer run scratch folders live in the state directory, outside the repository's .git directory
 
-Part of: developer-runs
+Part of: overview > developer-runs
 
 **Status:** Accepted.
 

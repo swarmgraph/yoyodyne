@@ -42,7 +42,7 @@ covers:
     - internal/cli/teamrecords.go
     - internal/cli/teamspends.go
     - internal/cli/forgecheck.go
-checked_at: ad65c9cf1822110d68a209e3b3a7549ab18900f7
+checked_at: 3507dc35f8e6a68f4063435dfa761708fca369c9
 built: partly built
 parent: merge-queue
 status: active

@@ -4,7 +4,7 @@ kind: part
 title: 'Dashboard readings: how often each is built, how long a build may take, and what a page is told while one is late'
 covers:
     - internal/dashboard/snapshot.go
-checked_at: ad404455b06674bee55519ad9e86db246911c323
+checked_at: 49cda25b0e194652fde5b6ccddbb6ebf82447d51
 built: built
 parent: dashboard
 passages:

@@ -5,7 +5,7 @@ title: The tracker version CI pins, and the times the tracker records
 covers:
     - .github/workflows/ci.yml
     - internal/beads/dependencystamp.go
-checked_at: 74e8965371e854fa6377eb57a1820e607b1df5d9
+checked_at: e056d3ab08f25a2b42ed47d785c12c52486e023d
 built: built
 parent: tracker
 status: active
@@ -24,7 +24,7 @@ approved:
 ---
 # The tracker version CI pins, and the times the tracker records
 
-Part of: tracker
+Part of: overview > tracker
 
 For someone changing yoyo itself who has to move the tracker version CI
 installs, or who reads when a dependency between work items was added. It

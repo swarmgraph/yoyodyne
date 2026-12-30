@@ -8,7 +8,7 @@ covers:
     - internal/runstate/docket.go
     - internal/runstate/runstop.go
     - internal/orchestrator/triage.go
-checked_at: b3584d9313b58308dc7cb36de804a408d147e460
+checked_at: 68d33d2b1a53d1d8ec79e18f44aebe5c396e5318
 built: partly built
 parent: stopped-runs-design
 status: active

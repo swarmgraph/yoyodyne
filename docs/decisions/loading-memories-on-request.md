@@ -25,7 +25,7 @@ approved:
 ---
 # A role sees a one-line summary of every memory and loads the full text of the ones it asks for
 
-Part of: conversations
+Part of: overview > conversations
 
 This records the architect's ruling on handing a role its notes by subject first (yoyodyne-108g). The operator decided on December 3, 2026 at about 11:05 PST: give a role the subject of every note, and let it decide which ones to load in full.
 

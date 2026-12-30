@@ -7,7 +7,7 @@ supports:
 covers:
     - internal/chat/tracker.go
     - internal/chat/onewrongaction_test.go
-checked_at: 7297f3ecec5722a3b9e5a17ea6561903af256c86
+checked_at: 49cda25b0e194652fde5b6ccddbb6ebf82447d51
 built: built
 parent: conversations
 status: active

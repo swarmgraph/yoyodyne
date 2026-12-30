@@ -5,7 +5,7 @@ title: Keeping when the forge answered a run's wait, and saying when a pull coul
 covers:
     - internal/runstate/state.go
     - internal/runstate/watch.go
-checked_at: 7738c511cf1b9758b2eb856d9c9d530a10217e45
+checked_at: a1689268b2dcb69be2709686a95de185418e7cf0
 built: proposed
 parent: checks-on-the-forge
 status: active

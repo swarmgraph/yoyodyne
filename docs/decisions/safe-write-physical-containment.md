@@ -4,7 +4,7 @@ kind: decision
 title: One safe-write primitive proving physical containment; lexical checks rejected
 covers:
     - internal/repowrite
-checked_at: 07fc28eb17eafae6d784653b77f38a4b7546e256
+checked_at: eac1a331e92231fab661356b68cf64011678da55
 built: built
 parent: documents
 status: active
@@ -23,7 +23,7 @@ approved:
 ---
 # One safe-write primitive proving physical containment; lexical checks rejected
 
-Part of: documents
+Part of: overview > documents
 
 **Status:** Accepted.
 

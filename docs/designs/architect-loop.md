@@ -8,7 +8,7 @@ covers:
     - internal/orchestrator/conversationlanding.go
     - internal/orchestrator/standingrulings.go
     - internal/amendment
-checked_at: 927ec92bf1bc94df35e3bef250c3bc9ec96b79ae
+checked_at: e69185dce540cc004e0de6c034d4d66672fefd06
 built: partly built
 parent: conversations
 status: active

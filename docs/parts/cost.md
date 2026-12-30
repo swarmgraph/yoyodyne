@@ -9,7 +9,7 @@ covers:
     - internal/readmodel/spend.go
     - internal/readmodel/ownerinterventions.go
     - internal/intervention
-checked_at: cab2d8c3bfaac7f6c2a0907ca9bc9eaba6e50637
+checked_at: 8b26efe2b5c7ef0f03eca6a06f4fe7aa6abd1576
 parent: overview
 status: active
 revision: 4

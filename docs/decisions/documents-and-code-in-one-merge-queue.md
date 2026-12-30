@@ -7,7 +7,7 @@ supports:
 covers:
     - internal/orchestrator/mergequeueorder.go
     - internal/orchestrator/mergequeuedocumentbatch.go
-checked_at: 1fbae24bb3b3c5dd045bea0bcbe3a995ff290b49
+checked_at: b297e84332c6cb9f698a0a02b5c56c0328d8af35
 built: built
 parent: merge-queue
 status: active

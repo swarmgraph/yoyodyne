@@ -9,7 +9,7 @@ covers:
     - internal/doccoverage
     - internal/cli/doccheck.go
     - internal/cli/docupkeep.go
-checked_at: d48cfca3667eb3122816e869bdc99aee97b0ae70
+checked_at: 5da0ae07eb7629553b7a2305837dc57f39c9118a
 built: built
 parent: overview
 passages:

@@ -27,7 +27,7 @@ approved:
 ---
 # Writing a project configuration
 
-Part of: configuration
+Part of: overview > configuration
 
 This guide is for an operator giving a project its own configuration, or
 changing the one it already has, in `.yoyodyne/config.yaml`. It says what

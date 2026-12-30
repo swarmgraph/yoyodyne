@@ -6,7 +6,7 @@ covers:
     - internal/releasecut
     - internal/runstate/releasecut.go
     - internal/cli/release.go
-checked_at: 18d950c739f6339dc4032e332bb4e9562972b4aa
+checked_at: 5a3c66e529c52db26ae3b9ef236a7e78641a9d65
 built: built
 parent: supervisor
 status: active

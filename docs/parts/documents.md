@@ -6,7 +6,7 @@ supports:
     - design-document-upkeep
 covers:
     - internal/artifact
-checked_at: 0665cd541b4958de59807b32c5a97bbccba50cec
+checked_at: 779c822a2dc4322b09c93b00471f7f17eb506893
 built: built
 parent: overview
 passages:

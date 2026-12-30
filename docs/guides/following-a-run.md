@@ -15,7 +15,7 @@ covers:
     - internal/runstate/spend.go
     - internal/runstate/price.go
     - internal/runstate/shipped.go
-checked_at: 0e6fbb50d619429317ab8df8f740a4975af2d80f
+checked_at: a1689268b2dcb69be2709686a95de185418e7cf0
 built: built
 parent: developer-runs
 status: active

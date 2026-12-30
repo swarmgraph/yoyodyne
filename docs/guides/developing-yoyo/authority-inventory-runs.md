@@ -4,7 +4,7 @@ kind: guide
 title: 'The rest of the authority inventory: protected paths, runs, review, providers and landing'
 covers:
     - internal/authority
-checked_at: 1db5b2a97e88e38d7ebf9c267acd5e85d6393b4a
+checked_at: 0e6fbb50d619429317ab8df8f740a4975af2d80f
 built: built
 parent: authority-inventory
 status: active

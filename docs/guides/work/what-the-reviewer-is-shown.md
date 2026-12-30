@@ -5,7 +5,7 @@ title: What the reviewer is shown, and how its verdict is read
 covers:
     - internal/review
     - internal/shadow
-checked_at: 84865505f09c1cabee30b4e368d012acbbc7c3c9
+checked_at: 43885e2159413bc60849b6c9f4e31d1bf5550ff0
 built: built
 parent: independent-review
 status: active

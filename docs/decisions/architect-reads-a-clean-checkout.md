@@ -11,7 +11,7 @@ covers:
     - internal/backend/codex
     - internal/chat/readcheckout.go
     - internal/gitworktree/readcheckout.go
-checked_at: 3331b9faec6fee865e9be38e6315d18def2415a3
+checked_at: 779c822a2dc4322b09c93b00471f7f17eb506893
 built: built
 parent: conversations
 status: active
@@ -30,7 +30,7 @@ approved:
 ---
 # The architect's conversation reads one clean checkout of main, with the reviewer's access and no more
 
-Part of: conversations
+Part of: overview > conversations
 
 ## Context
 

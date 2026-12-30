@@ -11,7 +11,7 @@ covers:
     - internal/runstate/divergedtarget.go
     - internal/orchestrator/integrationresume.go
     - internal/ownership/stallreason.go
-checked_at: 6939e703ab7eb2f5874215dbefe0128fe480ff8e
+checked_at: 7945cd9feeaa5ce2d9293c12413a572551c7c55d
 built: built
 parent: supervisor-passes
 status: active

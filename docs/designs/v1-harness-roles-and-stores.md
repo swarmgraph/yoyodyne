@@ -21,7 +21,7 @@ approved:
 ---
 # V1 harness: roles, the operator's interaction, stores, provider backends and configuration
 
-Part of: v1-harness-design
+Part of: overview > v1-harness-design
 
 ## Status
 

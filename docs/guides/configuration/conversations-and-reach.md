@@ -12,7 +12,7 @@ covers:
     - internal/intake
     - internal/intakerules
     - internal/repositoryread
-checked_at: 2639bbe3f810bb99ab6c78db0215b2a2fc866f23
+checked_at: 13b98f72a38323409382a192b6c04e29b7c0b132
 built: built
 parent: configuration
 status: active

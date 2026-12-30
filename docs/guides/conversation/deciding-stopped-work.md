@@ -26,7 +26,7 @@ approved:
 ---
 # Deciding what becomes of stopped work
 
-Part of: stopped-runs
+Part of: overview > stopped-runs
 
 For an operator who reads the development manager's decisions about stopped
 work, or carries one out by hand. It answers what each decision means, what

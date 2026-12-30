@@ -9,7 +9,7 @@ covers:
     - internal/health
     - internal/runinspect
     - internal/runrecover
-checked_at: f1194d069478930b0619e7ae005f6f89306834a3
+checked_at: f92e8fa1d85e8bd4be5b2c69c5ffd458e9173a91
 parent: status-and-factory-health
 status: active
 revision: 26

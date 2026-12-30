@@ -22,7 +22,7 @@ approved:
 ---
 # Reducing what the factory costs to run
 
-Part of: cost
+Part of: overview > cost
 
 ## What this is for
 

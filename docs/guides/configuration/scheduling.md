@@ -24,7 +24,7 @@ its first YAML block breaks the test.
 -->
 # Scheduling ready work: how many runs start at once, slots that prefer a label, and when a setting takes effect
 
-Part of: configuration > runs
+Part of: overview > configuration > runs
 
 This guide is for an operator deciding, in `.yoyodyne/config.yaml`, how the
 harness picks up ready work. It answers how many developer runs start at once,

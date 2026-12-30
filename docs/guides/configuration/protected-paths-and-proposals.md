@@ -18,7 +18,7 @@ changed:
 ---
 # Protected paths in a developer's change, and proposing a change to a document you do not own
 
-Part of: configuration > artifacts
+Part of: overview > configuration > artifacts
 
 This guide is for an operator writing work items, or deciding what a run may
 change, once the product's documents are in place as [configuring artifact

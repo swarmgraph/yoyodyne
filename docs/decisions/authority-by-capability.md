@@ -5,7 +5,7 @@ title: Authority is enforced as capabilities in Go; role names become data only 
 covers:
     - internal/authority
     - internal/capability
-checked_at: c08fa11091d598e914aa2f28da460fee4058714a
+checked_at: 49cda25b0e194652fde5b6ccddbb6ebf82447d51
 built: partly built
 parent: configuration
 status: active
@@ -24,7 +24,7 @@ approved:
 ---
 # Authority is enforced as capabilities in Go; role names become data only after parity
 
-Part of: configuration
+Part of: overview > configuration
 
 **Status:** Accepted. Refines the fixed-roles ruling (recorded via amendment e43b8198) rather than reversing it.
 
