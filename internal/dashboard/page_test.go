@@ -33,6 +33,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -1608,6 +1609,27 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 	for _, key := range []string{"admitted", "held", "startable", "running", "landed:today", "landed:week", "pile:held-decision", "pile:held-carry-out", "pile:directive", "attention", "spend:days"} {
 		if !strings.Contains(page("busy"), `data-grouping="`+key+`"`) {
 			t.Errorf("the busy render has nothing that opens the %s grouping", key)
+		}
+	}
+	// Two groups of one kind each open their own list: its title, and its items
+	// and no other group's.
+	for scenario, list := range map[string]struct {
+		title string
+		items []string
+	}{
+		"grouping-first-reason":  {"Held back: are ready and sequenced behind work in flight that they would race (2 items)", []string{"item-a", "item-b"}},
+		"grouping-second-reason": {"Held back: is ready, and the scheduler says why they have not started: held: the moon is in the wrong phase (1 item)", []string{"item-c"}},
+		"grouping-first-parent":  {"Held back: is blocked through parent-one, which waits on work-one and holds back the items under it (1 item)", []string{"item-d"}},
+		"grouping-second-parent": {"Held back: are blocked through parent-two, which waits on work-two and holds back the items under it (2 items)", []string{"item-e", "item-f"}},
+	} {
+		body := page(scenario)
+		if !strings.Contains(body, `<h2 id="grouping-heading" class="popup-title">`+list.title+`</h2>`) {
+			t.Errorf("the %s render is not titled %q", scenario, list.title)
+		}
+		for _, id := range []string{"item-a", "item-b", "item-c", "item-d", "item-e", "item-f"} {
+			if listed := strings.Contains(body, `data-item="`+id+`"`); listed != slices.Contains(list.items, id) {
+				t.Errorf("the %s render lists %s: %t, want %t", scenario, id, listed, !listed)
+			}
 		}
 	}
 	// A section whose one source could not be read says why in its error

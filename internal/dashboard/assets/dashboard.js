@@ -1634,10 +1634,19 @@ var standingWarningAgeSeconds = 5 * 60;
   // The piles under Held back are the read model's groups of the not-startable
   // work, by what each waits on, in the model's order and the model's words:
   // each arrives with its count, its next step, and who takes that step, so the
-  // page counts nothing and words nothing of its own. A pile's key names its
-  // kind, and the wait or the role where the model splits a kind by one.
+  // page counts nothing and words nothing of its own. A pile's key is unique
+  // among the groups: its kind, then the wait or the role where the model splits
+  // a kind by one, and, for the ready items the scheduler passed over and the
+  // items under a waiting item, a colon and what the group waits on, since
+  // several groups of those kinds differ only in that. Its first word is left
+  // out, because it is a verb that changes with the count ("are", "is"), and an
+  // open list keeps its group when a poll changes the count.
   function pileKey(group) {
-    return group.kind + (group.awaiting ? "-" + group.awaiting : "") + (group.kind === "conversation" ? "-" + group.mover : "");
+    var key = group.kind + (group.awaiting ? "-" + group.awaiting : "") + (group.kind === "conversation" ? "-" + group.mover : "");
+    if (group.kind === "scheduler" || group.kind === "inherited") {
+      key += ":" + group.waits_on.slice(group.waits_on.indexOf(" ") + 1);
+    }
+    return key;
   }
 
   function pileGroups(standing) {
@@ -2791,11 +2800,12 @@ var standingWarningAgeSeconds = 5 * 60;
   // groupingOf is what one grouping key lists, from the readings in hand: its
   // title and a note saying what the list is, and either the items — each with
   // the word the page had for it — or why there are none to list. The keys
-  // are a stage of Where the work stands, `pile:<kind>` for a pile under Held
-  // back, `running` for the developer runs in Running now, and `landed:today`
-  // or `landed:week` for what landed in What finished — and `attention` for
-  // everything waiting on anybody, opened from Waiting on a decision, which
-  // lists the entries of the attention line rather than work items.
+  // are a stage of Where the work stands, `pile:` and the pile's own key, which
+  // may hold colons itself, for a pile under Held back, `running` for the
+  // developer runs in Running now, and `landed:today` or `landed:week` for what
+  // landed in What finished — and `attention` for everything waiting on
+  // anybody, opened from Waiting on a decision, which lists the entries of the
+  // attention line rather than work items.
   function groupingOf(key) {
     var standing = model.standing;
     var parts = key.split(":");
@@ -2837,7 +2847,7 @@ var standingWarningAgeSeconds = 5 * 60;
       case "held":
         return listing("Held back", "admitted items not startable now, each with the refusal that stops it", standing.not_startable_problem, whatToDoAboutTheQueue(), "No admitted item is held back.", refused.map(withReason));
       case "pile":
-        var found = pileNamed(standing, which);
+        var found = pileNamed(standing, key.slice("pile:".length));
         var inPile = {};
         (found ? found.items : []).forEach(function (item) { inPile[item.work_item_id] = true; });
         return listing("Held back: " + (found ? found.waits_on : which), found ? pileWhose(found) : "", standing.not_startable_problem, whatToDoAboutTheQueue(), "No admitted item is in this pile.",
