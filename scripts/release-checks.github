@@ -1,0 +1,14 @@
+# The checks of a release that GitHub answers for, when the harness cuts it.
+#
+# Each line is a check as it is run here, the workflow file under
+# .github/workflows, and that workflow's job. Where GitHub shows the job passed
+# for a push that left the default branch at the commit being tagged, the check
+# is not run here again. The release step reads this file from that commit, and
+# takes no result a line here does not name (internal/releasecut/github.go).
+# internal/composition holds each line to a job that runs the check, and make
+# check to nothing beyond what is listed.
+make fmtcheck        | ci.yml | build
+make test            | ci.yml | test
+make race            | ci.yml | race
+make vet             | ci.yml | vet
+make getting-started | ci.yml | getting-started

@@ -413,6 +413,14 @@ one that asked first starts first. A landing takes its turn on its target
 branch first and its place second, never the other way round. A confirmed
 document's landing takes a place only for a document check named here.
 
+**A release the harness cuts waits in the same line.** Each check it runs here
+takes a place under that check's own name where it is named here, and everything
+else it runs takes a place under `release`, which has one place for the whole
+machine; both count in the total. It asks in the last of the three orders. Once
+it has waited half an hour over all its places, it waits with the landing checks
+instead, so it is given the next place that falls free, and never one beyond the
+limits.
+
 **A place is kept free for landing checks.** The order above cannot help a
 landing check that arrives when every place is already running ordinary checks:
 it would wait for a whole check to finish, and every approved change behind it
