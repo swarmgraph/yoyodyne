@@ -218,3 +218,75 @@ func TestADecisionNamesWhoHasItNow(t *testing.T) {
 		t.Errorf("an escalation to the operator names %q", row.Mover)
 	}
 }
+
+// A change the merge queue handed back asks its question only while nobody has
+// answered it: a decision already made says what it waits for, and one passed on
+// names who has it.
+func TestAHandedBackChangeAsksOnlyWhereADecisionIsOwed(t *testing.T) {
+	t.Parallel()
+	handedBackAt, decidedAt := moment.Add(-2*time.Hour), moment.Add(-time.Hour)
+	decide := func(item beads.WorkItem, decision *runstate.TriageDecision, carryOut ...runstate.TriageCarryOut) (WorkItemRow, *WorkItemDecision, string) {
+		t.Helper()
+		run := approvedRun(placedRun(1, "ex-a", runstate.StatusSucceeded, runstate.PhaseIntegrating))
+		run.MergeQueue = &runstate.MergeQueueAdmissionRecord{EntryID: "mqe-a", Order: 1, TargetBranch: "main", AdmittedAt: moment.Add(-3 * time.Hour)}
+		item.ID, item.Title = "ex-a", "A"
+		sources := placingSources(map[string][]beads.WorkItem{"blocked": {item}, "open": {{ID: "ex-other", Title: "The other work"}}}, run)
+		sources.Stoppages = queueLandings{fakeStoppages: fakeStoppages{runs: []runstate.State{run}}, handbacks: map[uint64]runstate.MergeQueueHandback{
+			1: {At: handedBackAt, Continuation: runstate.MergeQueueUnattributed, Reason: strings.Repeat("make test failed on the candidate; ", 12)}}}
+		counters := runstate.TriageCounters{WorkItemID: "ex-a"}
+		if decision != nil {
+			decision.RunID, decision.Reason, decision.DecidedBy, decision.Conversation, decision.Turn, decision.DecidedAt = run.RunID, "the reason given", "development-manager", "chat-dm", 1, decidedAt
+			counters.Decisions = []runstate.TriageDecision{*decision}
+		}
+		for at := range carryOut {
+			carryOut[at].RunID, carryOut[at].DecidedAt = run.RunID, decidedAt
+		}
+		counters.CarryOuts = carryOut
+		sources.Decisions = recordedDecisions{"ex-a": counters}
+		list, rows := placedRows(t, sources)
+		row := rows["ex-a"]
+		if row.State != WorkItemApproved || row.Detail != DetailHandedBack || row.Since == nil || !row.Since.Equal(handedBackAt) {
+			t.Errorf("it is placed %+v, want it approved and handed back since then", row)
+		}
+		rendered := ReadStanding(context.Background(), sources).Render()
+		if owed, asked := list.Decisions["ex-a"]; asked {
+			if row.Mover != owed.Decider || row.Says != owed.Asks || !strings.Contains(rendered, owed.Says()) {
+				t.Errorf("the row says %q by %q, want %q, and in status:\n%s", row.Says, row.Mover, owed.Says(), rendered)
+			}
+			return row, &owed, rendered
+		}
+		if strings.Contains(rendered, wordsByKind[decisionHandedBack].asks) || strings.Contains(row.Mover, "decides") {
+			t.Errorf("a question nobody owes is asked, by %q and in status:\n%s", row.Mover, rendered)
+		}
+		return row, nil, rendered
+	}
+	none := beads.WorkItem{}
+
+	if row, owed, _ := decide(none, nil); owed == nil || row.Mover != "The development manager decides" || row.Says != wordsByKind[decisionHandedBack].asks || !strings.Contains(owed.Happened, "make test failed") {
+		t.Errorf("undecided = %+v, %+v, want the open question", row, owed)
+	}
+	rerun := func() *runstate.TriageDecision {
+		return &runstate.TriageDecision{Decision: runstate.TriageDecisionRerun}
+	}
+	if row, owed, rendered := decide(none, rerun()); owed != nil || row.Mover != "The harness" || row.Says != awaitingCarryOutClause || !strings.Contains(rendered, awaitingCarryOutClause) || !strings.Contains(rendered, "entry 1 in the merge queue") {
+		t.Errorf("a decided re-run = %+v, want it the harness's, saying it is decided", row)
+	}
+	parkedWait := runstate.TriageCarryOut{Decision: runstate.TriageDecisionRerun, Gate: runstate.TriageGateParked, Waiting: true, RefusedAt: decidedAt}
+	if row, owed, _ := decide(beads.WorkItem{Parking: "until the new year"}, rerun(), parkedWait); owed != nil || row.Mover != "The Lead Product Manager" || row.Says != awaitingUnparkingClause {
+		t.Errorf("a decision waiting on the parking = %+v, want it waiting to be unparked", row)
+	}
+	epicWait := runstate.TriageCarryOut{Decision: runstate.TriageDecisionRerun, Gate: runstate.TriageGateNamedEpics, Waiting: true, RefusedAt: decidedAt}
+	if row, owed, _ := decide(none, rerun(), epicWait); owed != nil || row.Mover != "The harness" || row.Says != awaitingNamedEpicsClause {
+		t.Errorf("a decision waiting on the named epics = %+v, want it waiting on them", row)
+	}
+	if row, owed, _ := decide(none, &runstate.TriageDecision{Decision: runstate.TriageDecisionWait, WaitsOn: "ex-other"}); owed != nil || row.After == nil || row.After.Title != "The other work" || !strings.Contains(row.Says, "decided to wait") {
+		t.Errorf("a wait on unfinished work = %+v, want it waiting on that work", row)
+	}
+	if row, owed, _ := decide(none, &runstate.TriageDecision{Decision: runstate.TriageDecisionEscalate, EscalatedTo: domain.RoleProductManager}); owed == nil || row.Mover != "The Lead Product Manager decides" || row.Says != wordsByKind[decisionPassedOn].asks {
+		t.Errorf("passed to the Lead Product Manager = %+v, %+v", row, owed)
+	}
+	refused := runstate.TriageCarryOut{Decision: runstate.TriageDecisionRerun, Gate: "the item's budget", Refusal: "it is spent", Clears: "another decision", RefusedAt: decidedAt}
+	if row, owed, _ := decide(none, rerun(), refused); owed == nil || row.Mover != "The development manager decides" || row.Says != wordsByKind[decisionNotCarried].asks {
+		t.Errorf("a decision the harness was refused = %+v, %+v", row, owed)
+	}
+}

@@ -351,7 +351,7 @@ func (p *workItemPlacer) placeOf(item beads.WorkItem) placed {
 		}
 	}
 	if ran && latest.AwaitingMergeQueue() || held && (hold.MergeQueued || hold.MergeQueueHandedBack) {
-		return p.placeQueued(latest, hold)
+		return p.placeQueued(item, latest, hold)
 	}
 	entry, admitted := p.queue.entries[item.ID]
 	if p.queue.err != nil {
@@ -458,12 +458,11 @@ func (p *workItemPlacer) runWaitMover(state runstate.State, run RunningRun) stri
 
 // placeQueued is an item whose approved change is in a merge queue, or was
 // handed back by one.
-func (p *workItemPlacer) placeQueued(run runstate.State, hold backlog.Hold) placed {
+func (p *workItemPlacer) placeQueued(item beads.WorkItem, run runstate.State, hold backlog.Hold) placed {
 	at := placed{state: WorkItemApproved, detail: DetailInQueue, mover: moverName(ownership.MoverHarness), step: stepApproved}
 	if hold.MergeQueueHandedBack {
 		at.detail, at.since = DetailHandedBack, hold.Since
-		at.decision = p.decisionAboutHold(run.WorkItemID, hold, runstate.TriageDecision{}, false)
-		return at
+		return p.placeHandedBack(item, hold, at)
 	}
 	if run.MergeQueue != nil {
 		at.since = run.MergeQueue.AdmittedAt
@@ -482,15 +481,52 @@ func (p *workItemPlacer) placeQueued(run runstate.State, hold backlog.Hold) plac
 	return at
 }
 
+// placeHandedBack is who moves a change the merge queue gave the development
+// manager, and why. The question is asked only while no decision about the run
+// stands: one already made says what it waits for instead.
+func (p *workItemPlacer) placeHandedBack(item beads.WorkItem, hold backlog.Hold, at placed) placed {
+	decision, decided := p.decisionAbout(item.ID, hold.RunID)
+	if open := p.replacedBy(item.ID, decision, decided); len(open) > 0 {
+		return p.covered(open, decision.DecidedAt, at.step)
+	}
+	if waits := strings.TrimSpace(hold.WaitsOn); waits != "" && p.unfinished(waits) {
+		at.says, at.mover, at.after = "the development manager decided to wait for another item", "", p.afterItem("Waits on", waits)
+		return at
+	}
+	if !hold.Decided {
+		at.decision = p.decisionAboutHold(item.ID, hold, decision, decided)
+		return at
+	}
+	// The hold's reason opens with the queue's account, which can fill the row
+	// before it reaches the decision, so the row says the decision alone.
+	at.says = awaitingCarryOutClause
+	record := ownership.Record{AwaitingCarryOut: true}
+	switch {
+	case hold.WaitsOnParking && item.Parking.Parked():
+		at.says, record = awaitingUnparkingClause, ownership.Record{Parked: true}
+	case hold.WaitsOnNamedEpics:
+		at.says = awaitingNamedEpicsClause
+	}
+	at.mover = moverName(ownership.Resolve(ownership.KindHeldWork, record).Owner)
+	return at
+}
+
+// replacedBy is the open pieces an item was split into by the decision about
+// its run, and none where that is not what was decided.
+func (p *workItemPlacer) replacedBy(item string, decision runstate.TriageDecision, decided bool) []string {
+	if !decided || decision.Decision != runstate.TriageDecisionRescope {
+		return nil
+	}
+	return p.openPieces(item)
+}
+
 // placeHeld is an item held after a run that stopped.
 func (p *workItemPlacer) placeHeld(item beads.WorkItem, hold backlog.Hold) placed {
 	at := placed{state: WorkItemStopped, detail: DetailNeedsDecision, says: hold.Reason, since: hold.Since,
 		mover: moverName(ownership.Resolve(ownership.KindHeldWork, ownership.Record{}).Owner), step: p.stepOf(hold.RunID)}
 	decision, decided := p.decisionAbout(item.ID, hold.RunID)
-	if decided && decision.Decision == runstate.TriageDecisionRescope {
-		if open := p.openPieces(item.ID); len(open) > 0 {
-			return p.covered(open, decision.DecidedAt, at.step)
-		}
+	if open := p.replacedBy(item.ID, decision, decided); len(open) > 0 {
+		return p.covered(open, decision.DecidedAt, at.step)
 	}
 	if waits := strings.TrimSpace(hold.WaitsOn); waits != "" && p.unfinished(waits) {
 		at.detail, at.mover, at.after = DetailWaitsDecided, "", p.afterItem("Waits on", waits)
@@ -507,7 +543,9 @@ func (p *workItemPlacer) placeHeld(item beads.WorkItem, hold backlog.Hold) place
 	return at
 }
 
-// decisionAbout is the decision standing about the stopped run a hold names.
+// decisionAbout is the decision standing about the run a hold names, and false
+// where none does: a repair carried out since, or a wait that ran out, decides
+// nothing about what holds the item now.
 func (p *workItemPlacer) decisionAbout(workItemID, runID string) (runstate.TriageDecision, bool) {
 	run, known := p.run(runID)
 	if !known {
@@ -518,7 +556,7 @@ func (p *workItemPlacer) decisionAbout(workItemID, runID string) (runstate.Triag
 		return runstate.TriageDecision{}, false
 	}
 	standing, found := runstate.StandingAboutRunIn(run, counters, p.now)
-	return standing.TriageDecision(), found
+	return standing.TriageDecision(), found && standing.Rule.Decided
 }
 
 // placeClaimed is an item the tracker marks in progress that no run in flight

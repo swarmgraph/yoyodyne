@@ -245,18 +245,17 @@ func stopKind(run runstate.State) runstate.StopClass {
 // the last one recorded about its run, where decided says there is one.
 func (p *workItemPlacer) decisionAboutHold(item string, hold backlog.Hold, decision runstate.TriageDecision, decided bool) *WorkItemDecision {
 	owner := ownership.Resolve(ownership.KindHeldWork, ownership.Record{}).Owner
-	if hold.MergeQueueHandedBack {
-		return decisionOf(decisionHandedBack, owner, hold.Reason, hold.Since)
-	}
 	if hold.RunID == "" {
 		// The one hold with no run is over two machines' versions of the item.
 		return decisionOf(decisionTwoVersions, owner, hold.Reason, hold.Since)
 	}
-	run, known := p.run(hold.RunID)
-	if !known {
-		return decisionOf(runstate.StopUnknown, owner, hold.Reason, hold.Since)
+	kind, recorded := runstate.StopUnknown, ""
+	if hold.MergeQueueHandedBack {
+		// No run stopped, so the queue's own account is what happened.
+		kind = decisionHandedBack
+	} else if run, known := p.run(hold.RunID); known {
+		kind, recorded = stopKind(run), stopRecorded(run)
 	}
-	kind, recorded := stopKind(run), stopRecorded(run)
 	if decided {
 		if passedTo, passed := p.passedTo(item, decision); passed {
 			return decisionOf(decisionPassedOn, passedTo, decision.Reason, decision.DecidedAt)

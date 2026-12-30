@@ -260,6 +260,11 @@ type QueueLandings interface {
 // its run is left as the harness's: the queue has still to write it there, and
 // the run is a stoppage once it has. A record that could not be read leaves the
 // hold standing and says so, rather than saying whose move it is.
+//
+// A decision to try the change again has already replaced the queued hold with
+// one worded for a run that stopped (holdDecisions), which is corrected the same
+// way. One that says the decision's own run could not be reconciled keeps its
+// words, and is only marked as handed back.
 func holdHandedBack(stoppages Stoppages, reasons map[string]backlog.Hold, runs []runstate.State, decided standing) {
 	source, ok := stoppages.(QueueLandings)
 	if !ok {
@@ -267,22 +272,26 @@ func holdHandedBack(stoppages Stoppages, reasons map[string]backlog.Hold, runs [
 	}
 	for workItemID, run := range latestPerItem(runs, func(run runstate.State) bool { return run.WorkItemID != "" }) {
 		hold, held := reasons[workItemID]
-		if !held || !hold.MergeQueued || hold.RunID != run.RunID || run.MergeQueue == nil {
+		if !held || !awaitingMergeQueue(run) || hold.RunID != run.RunID {
 			continue
 		}
 		landing, found, err := source.MergeQueueLanding(*run.MergeQueue)
 		switch {
 		case err != nil:
-			hold.Reason = unreadQueuedChange(run, err)
-			reasons[workItemID] = hold
+			if hold.MergeQueued {
+				hold.Reason = unreadQueuedChange(run, err)
+				reasons[workItemID] = hold
+			}
 		case found && landing.Completion == nil && landing.Handback != nil && landing.Handback.AwaitsDevelopmentManager():
 			handback := *landing.Handback
 			since := handback.At
 			if handback.IsSetAside() {
 				since = *handback.SetAsideAt
 			}
-			hold = heldFor(run.RunID, handedBackChange(run, handback), decided.of(workItemID, run), since)
-			hold.MergeQueueHandedBack = true
+			if reading := decided.of(workItemID, run); hold.MergeQueued || hold.Decided || reading.refused != nil {
+				hold = heldFor(run.RunID, handedBackChange(run, handback), reading, since)
+			}
+			hold.MergeQueueHandedBack, hold.Since = true, since
 			reasons[workItemID] = hold
 		}
 	}
