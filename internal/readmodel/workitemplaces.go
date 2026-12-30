@@ -178,12 +178,7 @@ func newWorkItemPlacer(ctx context.Context, sources Sources, standing *Standing,
 		outlines: make(map[string]runstate.RunOutline, len(outlines)), latest: map[string]runstate.RunOutline{},
 		carrying: map[string]RunningRun{}, starting: map[string]DispatchWait{}, queued: map[string]QueueEntryStanding{},
 		unowned: map[string]ClaimedNoRun{}, refused: map[string]Refused{}, landed: map[string]workLanding{}, gates: sources.Gates}
-	for _, item := range listed {
-		p.items[item.ID] = item
-		if parent := item.DecomposedFrom(); parent != "" {
-			p.pieces[parent] = append(p.pieces[parent], item.ID)
-		}
-	}
+	p.know(listed)
 	for _, run := range outlines {
 		p.outlines[run.RunID] = run
 		if _, newer := p.latest[run.WorkItemID]; !newer && run.WorkItemID != "" {
@@ -305,7 +300,11 @@ type placed struct {
 }
 
 func (p *workItemPlacer) place(item beads.WorkItem) (WorkItemRow, *WorkItemDecision) {
-	at := p.placeOf(item)
+	return p.row(item, p.placeOf(item))
+}
+
+// row is an item's row for the place it was given.
+func (p *workItemPlacer) row(item beads.WorkItem, at placed) (WorkItemRow, *WorkItemDecision) {
 	if at.decision != nil {
 		at.mover, at.says = at.decision.Decider, at.decision.Asks
 	}
@@ -369,7 +368,7 @@ func (p *workItemPlacer) placeOf(item beads.WorkItem) placed {
 		return at
 	}
 	if item.Parking.Parked() {
-		return p.heldBack(DetailParked, item.Parking.Reason(), item.ParkedAt, ownership.Record{Parked: true}, hold, held)
+		return p.parked(item, hold, held)
 	}
 	if admitted && entry.NeedsDesign && ran && latest.RaisedForDesign() {
 		return placed{state: WorkItemStopped, detail: DetailDesignFirst, says: latest.LandingReason, since: stoppedAt(latest),
@@ -630,6 +629,16 @@ func (p *workItemPlacer) placeClaimed(item beads.WorkItem, latest runstate.State
 	return p.unreadable(why)
 }
 
+// know takes in the items listed, and which is a piece of which.
+func (p *workItemPlacer) know(listed []beads.WorkItem) {
+	for _, item := range listed {
+		p.items[item.ID] = item
+		if parent := item.DecomposedFrom(); parent != "" {
+			p.pieces[parent] = append(p.pieces[parent], item.ID)
+		}
+	}
+}
+
 // placeNeverRun is an item marked in progress that never had a run. Nothing
 // stopped, so nobody owes a decision on it: what holds it is said, then its open
 // pieces, and otherwise the mark itself.
@@ -645,10 +654,14 @@ func (p *workItemPlacer) placeNeverRun(item beads.WorkItem) placed {
 }
 
 // heldWhileMarked is an item marked in progress that something else holds: a
-// role's conversation does it, it needs a design, or it needs a step only a
-// person can take. The backlog leaves an item so marked out of its order, so
-// the holds are read from the item itself. A parked one is placed before this.
+// role's conversation does it, it is parked, it needs a design, or it needs a
+// step only a person can take. The backlog leaves an item so marked out of its
+// order, so the holds are read from the item itself. The list has already placed
+// a parked one (placeOf); the holder line asks here first.
 func (p *workItemPlacer) heldWhileMarked(item beads.WorkItem) (placed, bool) {
+	if item.Parking.Parked() {
+		return p.parked(item, backlog.Hold{}, false), true
+	}
 	entry := backlog.Entry{ID: item.ID, Executor: item.Executor, NeedsDesign: domain.NeedsDesign(item.Labels)}
 	if declared := humangate.Of(item); declared.Pending(nil).Holds() {
 		var discharged map[string][]string
@@ -695,6 +708,10 @@ func (p *workItemPlacer) heldBack(detail WorkItemDetailKey, says string, since t
 		at.step, at.afterStop = p.stepOf(hold.RunID), true
 	}
 	return at
+}
+
+func (p *workItemPlacer) parked(item beads.WorkItem, hold backlog.Hold, afterStop bool) placed {
+	return p.heldBack(DetailParked, item.Parking.Reason(), item.ParkedAt, ownership.Record{Parked: true}, hold, afterStop)
 }
 
 func (p *workItemPlacer) covered(open []string, since time.Time, stoppedStep int) placed {

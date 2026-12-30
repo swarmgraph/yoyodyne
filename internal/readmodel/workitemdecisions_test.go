@@ -190,6 +190,57 @@ func TestWhatHoldsAnItemIsSaidBeforeItsMark(t *testing.T) {
 	}
 }
 
+// Who holds an item marked in progress is said as its row says it, on its card
+// and in `yoyo status <item>`, which read the same line: what holds it and who
+// moves it, and the mark only where nothing else holds the item.
+func TestTheHolderOfAMarkedItemIsSaidAsItsRowSaysIt(t *testing.T) {
+	t.Parallel()
+	talk, parked, design, step, taken, whole := markedInProgress("ex-talk"), markedInProgress("ex-parked"), markedInProgress("ex-design"), markedInProgress("ex-step"), markedInProgress("ex-taken"), markedInProgress("ex-whole")
+	talk.Executor = "conversation:architect"
+	parked.Parking = domain.WorkItemParking("until the new year")
+	design.Labels = []string{domain.NeedsDesignLabel}
+	step.Description = "human-gate: soak-reviewed — read a week of soak runs"
+	taken.Description = step.Description
+	marked := []beads.WorkItem{talk, parked, design, step, taken, whole}
+	sources := placingSources(map[string][]beads.WorkItem{"in_progress": marked,
+		"closed": {{ID: "ex-whole.1", Title: "A finished piece", Parent: "ex-whole", Status: "closed"}},
+		"open":   {{ID: "ex-whole.1.1", Title: "The piece left", Parent: "ex-whole.1"}}})
+	sources.Gates = fakeGates{discharged: map[string][]string{"ex-taken": {"soak-reviewed"}}}
+	list, rows := placedRows(t, sources)
+	read := func(item beads.WorkItem, items ItemLister) WorkItem {
+		t.Helper()
+		item.Status = "in_progress"
+		card, err := ReadWorkItem(context.Background(), WorkItemSources{Tracker: &fakeItemTracker{items: map[string]beads.WorkItem{item.ID: item}},
+			Items: items, Gates: sources.Gates, Runs: &fakeHistories{}, Now: func() time.Time { return moment }}, item.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		list.OnCard(&card)
+		return card
+	}
+	for _, item := range marked {
+		card, row := read(item, sources.Tracker), rows[item.ID]
+		says := card.HeldBy.Says
+		if card.HeldBy.Kind != HeldByNobody || card.Placed == nil || card.Placed.Detail != row.Detail {
+			t.Errorf("the card of %s is placed %+v and held by %+v, and its row says %s", item.ID, card.Placed, card.HeldBy, row.Detail)
+		}
+		if item.ID == "ex-taken" {
+			if says != "nobody the harness knows of; "+row.Says || !strings.Contains(says, "under the name Ada") {
+				t.Errorf("the item taken by hand is held by %q", says)
+			}
+			continue
+		}
+		mover := map[string]string{"ex-talk": "The architect", "ex-parked": "The Lead Product Manager", "ex-design": "The architect",
+			"ex-step": "The operator", "ex-whole": "The piece left (ex-whole.1.1)"}[item.ID]
+		if says != "nobody. "+list.stateSays(row) || !strings.HasSuffix(says, mover) || strings.Contains(says, "marked in progress") {
+			t.Errorf("%s is held by %q, want its row's words %q, moved by %s, and nothing of the mark", item.ID, says, list.stateSays(row), mover)
+		}
+	}
+	if says := read(whole, nil).HeldBy.Says; strings.Contains(says, "the mark clears") || !strings.Contains(says, "could not be read") {
+		t.Errorf("an item whose pieces could not be listed is held by %q", says)
+	}
+}
+
 // A decision the development manager passed on names who has it now, and a stop
 // made because other work took the run's place asks about that.
 func TestADecisionNamesWhoHasItNow(t *testing.T) {

@@ -928,8 +928,10 @@ func workItemSources(configPath string) (readmodel.WorkItemSources, error) {
 	if err != nil {
 		return readmodel.WorkItemSources{}, fmt.Errorf("resolve product repository: %w", err)
 	}
+	tracker := beads.Client{Runner: execution.OSProcessRunner{}, Dir: repository}
 	sources := readmodel.WorkItemSources{
-		Tracker:        beads.Client{Runner: execution.OSProcessRunner{}, Dir: repository},
+		Tracker:        tracker,
+		Items:          tracker,
 		TrackerTimeout: chatTrackerTimeout,
 		Configured:     configuredRouting(resolved),
 	}
@@ -942,6 +944,7 @@ func workItemSources(configPath string) (readmodel.WorkItemSources, error) {
 		sources.RunsProblem = err.Error()
 	} else {
 		sources.Runs = store
+		sources.Gates = store
 		// The repository, so the card says what a finished run left from a look
 		// rather than from the run's removal flags.
 		sources.Remains = standingRemains(resolved)

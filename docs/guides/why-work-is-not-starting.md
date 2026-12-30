@@ -542,11 +542,14 @@ Nobody reads the assignee to decide anything; it is there for people reading
 the tracker. The dashboard's card on an item and `yoyo status <item>` say who
 holds the item in so many words: a running run; a person, where the name is not
 marked as a claim's, no run has ever claimed the item and it is not marked in
-progress; nobody the harness knows of, where it is marked in progress and no run
-has ever claimed it, with the name the mark is under and what clears it; or
-nobody, saying
-when the name was left by an ended run's claim, or most likely was, where a run
-has claimed the item before and nothing marks the name. The tracker view the
+progress; or nobody. An item marked in progress that no run has ever claimed is
+held by nobody, and the line then says what its row on the work items page says:
+that it is done in a role's conversation, parked, needs a design, needs a step
+only a person can take, or is covered by its open pieces, and who or what moves
+it. Only where none of those holds it is the mark itself said, with the name it
+is under and what clears it. For any other item nobody holds, the line says so
+where the name was left by an ended run's claim, or most likely was, because a
+run has claimed the item before and nothing marks the name. The tracker view the
 roles read does not read the run records, so a name nothing marks is said there
 only to be the assignee and not recorded as set by a run's claim.
 
