@@ -157,7 +157,7 @@ func WorkItemStates() []WorkItemState {
 				detail(DetailSameFiles, "Comes after work that changes the same files", "It starts once that work has ended, so the two do not conflict."),
 				detail(DetailTriedAgain, "Left for another slot, or waiting to be tried again", "The scheduler passed it over for now and takes it up by itself."),
 				detail(DetailStartsHeld, "New work is stopped for everything", "A hold, a limit or an outage stops every new start."),
-				detail(DetailNotStarting, "Nothing is starting", "The row gives the reason on record, or says none is worked out yet."),
+				detail(DetailNotStarting, "Nothing is starting", "The row gives the reason on record, or says none is on record."),
 			)},
 		{Key: WorkItemWorkedOn, Number: 3, Name: "Being worked on", Short: "being worked on", Says: "A run is carrying the item.",
 			Details: []WorkItemDetail{

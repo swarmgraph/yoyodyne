@@ -334,7 +334,7 @@ func TestARowSaysWhySinceWhenAndWhoMovesIt(t *testing.T) {
 	sources, _ := everyState()
 	_, rows := placedRows(t, sources)
 	for id, want := range map[string]WorkItemRow{
-		"ex-ready":   {Mover: "The harness", Says: reasonNotWorkedOut},
+		"ex-ready":   {Mover: "The harness", Says: noReasonOnRecord},
 		"ex-parked":  {Mover: "The Lead Product Manager", Says: "until the new year"},
 		"ex-design":  {Mover: "The architect"},
 		"ex-stopped": {Mover: "The development manager"},

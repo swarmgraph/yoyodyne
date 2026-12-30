@@ -43,13 +43,13 @@ func TestSchedulingWaitProlongedUsesTheCurrentReasonAndConfiguredTime(t *testing
 	}
 	// Past the time it is a problem, with whose move it is read off the class
 	// the scheduler recorded, as the idle line reads it.
-	wait.Class = string(runstate.PassedOverSequencedBehindWork)
+	wait.Class = string(runstate.PassedOverLeftForAnotherSlot)
 	standing := ReadStanding(context.Background(), Sources{Tracker: tracker, Runs: fakeRuns{}, SchedulingWaitProblemAfter: time.Hour, Now: func() time.Time { return moment }})
 	if len(standing.SchedulingWaitProblems) != 1 {
 		t.Fatalf("problems = %+v", standing.SchedulingWaitProblems)
 	}
 	problem := standing.SchedulingWaitProblems[0]
-	whose := passedOverMoves[runstate.PassedOverSequencedBehindWork]
+	whose := passedOverMoves[runstate.PassedOverLeftForAnotherSlot]
 	if problem.WorkItemID != item.ID || problem.SchedulingWaitWhose != whose || !strings.Contains(problem.WaitReason, "problem:") {
 		t.Fatalf("problem = %+v", problem)
 	}

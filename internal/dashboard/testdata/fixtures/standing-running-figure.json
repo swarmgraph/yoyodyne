@@ -116,7 +116,7 @@
     },
     {
       "run_id": "run-ci-decided",
-      "waiting": "waiting on GitHub's checks (check) on commit fedcba987654; since 2026-09-19 03:05 PDT",
+      "waiting": "GitHub's checks have answered: every required check passed; nothing has taken the change up yet, and the harness moves it next; since 2026-09-19 05:05 PDT",
       "work_item_id": "yoyodyne-ifd.420.2",
       "title": "A decided wait is continued ahead of new work",
       "phase": "checking",

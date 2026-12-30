@@ -226,7 +226,7 @@ func reconcileRuns(ctx context.Context, args []string, stdout, stderr io.Writer)
 	// How promptly a stall is noticed is this number and the cadence of whatever
 	// runs this sweep, so an unattended pass should run at least as often as the
 	// threshold it sets.
-	stallAfter := flags.Duration("stall-after", readmodel.DefaultStallThreshold, "how long nothing may start over ready work before this records that the harness has stopped")
+	stallAfter := flags.Duration("stall-after", readmodel.DefaultStallThreshold, "how long nothing may start over ready work with no reason on record before this records that the harness has stopped")
 	positional, err := parseArguments(flags, args)
 	if err != nil {
 		return 2
@@ -1518,10 +1518,11 @@ operator told. Nothing is put in front of a role here — recovering from a lost
 process is never a reason to ask a question nobody asked for.
 
 Its last reading is whether anything is happening at all. When nothing has started for
---stall-after, the tracker reports work ready, and no hold, no still-moving run
-and no provider usage limit accounts for it, that is recorded against the
-product as a stall — which `+"`yoyo status`"+` reads back afterwards and the Slack sink,
-if one is running, takes to the operators once. It is here because this sweep runs
+--stall-after, some ready item has no reason on record for not having started,
+and no hold, no still-moving run and no provider usage limit accounts for it,
+that is recorded against the product as a stall over the items with no reason —
+which `+"`yoyo status`"+` reads back afterwards and the Slack sink, if one is
+running, takes to the operators once. It is here because this sweep runs
 whether or not reporting was ever turned on: how promptly a stopped harness is
 noticed is this threshold and how often whatever runs this sweep does, so an
 unattended pass should run at least as often as the threshold it sets.
@@ -1539,8 +1540,8 @@ are left exactly as they are.
 Options:
   --config <path>    configuration file (default: the nearest .yoyodyne/config.yaml)
   --json             emit machine-readable JSON
-  --stall-after <d>  how long nothing may start over ready work, with nothing
-                     accounting for it, before that is recorded as a stall
+  --stall-after <d>  how long nothing may start over ready work with no reason
+                     on record, before that is recorded as a stall
                      (default 10m)`)
 }
 

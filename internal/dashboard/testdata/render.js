@@ -478,7 +478,46 @@ const epicsNoneOpen = Object.assign(fixture("standing-busy"), {
   epics: { mode: "epic", mode_says: "epic mode; only work in the epics you named starts", none_open_says: "Every epic you named has ended.", suggestions: 0, items_held_out: 0, passes_not_started: 0 },
 });
 
+// Free developer slots beside ready items that each have a reason on record, as
+// the read model words them: three behind a piece under way, with pieces at
+// GitHub's checks and one landing; two at the limit on open pull requests; and
+// one with a reason of a kind the build does not know, whose mover it does not
+// name.
+const notStarted = (kind, waitsOn, next, mover, reason, ids, extra) => Object.assign(fixture("standing-quiet"), {
+  admitted: ids.length,
+  developer_slots: [1, 2, 3].map((number) => ({ number: number, says: "developer slot " + number + " is free" })),
+  not_startable: ids.map((id) => ({ work_item_id: id, title: "Title of " + id, reason: reason, kind: kind })),
+  not_startable_groups: [{ kind: kind, count: ids.length, waits_on: waitsOn, next: next, mover: mover, items: ids.map((id) => ({ work_item_id: id, title: "Title of " + id })) }],
+  free_slots: { free: 3, says: "3 developer slots are free; " + ids.length + " ready items wait: " + reason },
+}, extra);
+const behindWork = notStarted("scheduler", "are ready and sequenced behind work in flight that they would race", "each is pulled at the first pull where the run it would have raced has ended", "harness",
+  "it changes the same files as work-one", ["item-a", "item-b", "item-c"],
+  { running_says: "none of 3 developer slots taken", no_developer_says: "No developer is working right now; 2 pieces are at GitHub's checks and 1 is landing" });
+const atPullRequestLimit = notStarted("scheduler", "are ready, and the scheduler says why they have not started: 2 pull requests are waiting (the limit is 2)", "nothing: the slot is filled at the first poll after what keeps the work out ends", "harness",
+  "2 pull requests are waiting (the limit is 2)", ["item-a", "item-b"], {});
+const unknownReason = notStarted("scheduler", "are ready, and the scheduler says why they have not started: the moon is in the wrong phase", "nothing this build can name: the scheduler looks again at its next pull", "",
+  "the moon is in the wrong phase", ["item-a", "item-b"], {});
+// Two groups of ready items held for two reasons of the scheduler's, one with
+// colons in it, and two groups held back through two waiting parent items: four
+// groups of two kinds, each with a list of its own.
+const heldApart = (groups) => Object.assign(fixture("standing-quiet"), {
+  admitted: groups.reduce((sum, group) => sum + group.items.length, 0),
+  not_startable: groups.flatMap((group) => group.items.map((item) => Object.assign({ kind: group.kind, reason: group.reason }, item))),
+  not_startable_groups: groups.map((group) => ({ kind: group.kind, count: group.items.length, waits_on: group.waits_on, next: group.next, mover: "harness", items: group.items })),
+});
+const named = (...ids) => ids.map((id) => ({ work_item_id: id, title: "Title of " + id }));
+const twoReasons = heldApart([
+  { kind: "scheduler", waits_on: "are ready and sequenced behind work in flight that they would race", next: "each is pulled at the first pull where the run it would have raced has ended", reason: "it changes the same files as work-one", items: named("item-a", "item-b") },
+  { kind: "scheduler", waits_on: "is ready, and the scheduler says why they have not started: held: the moon is in the wrong phase", next: "nothing: the scheduler looks again at its next pull", reason: "held: the moon is in the wrong phase", items: named("item-c") },
+  { kind: "inherited", waits_on: "is blocked through parent-one, which waits on work-one and holds back the items under it", next: "the tracker offers each once that work lands", reason: "blocked through parent-one", items: named("item-d") },
+  { kind: "inherited", waits_on: "are blocked through parent-two, which waits on work-two and holds back the items under it", next: "the tracker offers each once that work lands", reason: "blocked through parent-two", items: named("item-e", "item-f") },
+]);
+
 const pages = [
+  { name: "held-apart", token: "t", standing: ok(twoReasons), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
+  { name: "ready-behind-work", token: "t", standing: ok(behindWork), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
+  { name: "ready-at-pull-request-limit", token: "t", standing: ok(atPullRequestLimit), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
+  { name: "ready-unknown-reason", token: "t", standing: ok(unknownReason), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
   { name: "mode-epic", token: "t", standing: ok(epicModeOn), throughput: ok(fixture("throughput-busy")), spend: ok(fixture("spend-busy")) },
   { name: "mode-goal", token: "t", standing: ok(epicModeOff), throughput: ok(fixture("throughput-busy")), spend: ok(fixture("spend-busy")) },
   { name: "mode-changed", token: "t", standing: ok(epicModeOn), then: { "/api/standing": ok(epicModeOff) }, throughput: ok(fixture("throughput-busy")), spend: ok(fixture("spend-busy")) },
@@ -639,6 +678,12 @@ const scenarios = pages.concat([
   over("accomplished-loading", "busy", { asks: { "/api/accomplishment": pending }, open: [{ grouping: "accomplished" }] }),
   over("accomplished-error", "busy", { asks: { "/api/accomplishment": refused(503, "the state root could not be resolved") }, open: [{ grouping: "accomplished" }] }),
   over("grouping-card", "busy", { items: items("yoyodyne-ifd.153"), open: [{ grouping: "pile:held-decision" }, { item: "yoyodyne-ifd.153" }] }),
+  // Each of two groups of one kind opens its own list: two reasons of the
+  // scheduler's, and two waiting parent items.
+  over("grouping-first-reason", "held-apart", { open: [{ grouping: "pile:scheduler:ready and sequenced behind work in flight that they would race" }] }),
+  over("grouping-second-reason", "held-apart", { open: [{ grouping: "pile:scheduler:ready, and the scheduler says why they have not started: held: the moon is in the wrong phase" }] }),
+  over("grouping-first-parent", "held-apart", { open: [{ grouping: "pile:inherited:blocked through parent-one, which waits on work-one and holds back the items under it" }] }),
+  over("grouping-second-parent", "held-apart", { open: [{ grouping: "pile:inherited:blocked through parent-two, which waits on work-two and holds back the items under it" }] }),
   over("closed", "busy", { items: items("yoyodyne-ifd.153"), open: [{ grouping: "pile:held-decision" }, { item: "yoyodyne-ifd.153" }], escape: 2 }),
   // A poll redraws the page under an open grouping, so the button that opened
   // it is gone by the time Escape closes it, and focus goes to the button now

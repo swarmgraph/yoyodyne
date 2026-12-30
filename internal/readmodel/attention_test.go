@@ -157,7 +157,7 @@ func attentionOfEveryKind(t *testing.T) map[AttentionKind]struct {
 			Since: moment.Add(-6 * time.Hour), LastPull: moment.Add(-6 * time.Hour), Limit: 2 * time.Hour, At: moment,
 			Failures: []PassFailure{{Task: "development-manager-sweep", At: moment.Add(-time.Hour), Attempts: 6, Problem: "list work items: timed out"}},
 		}),
-			"no work has been pulled and no recurring pass has succeeded for 6h0m0s, past the 2h0m0s limit: work was last pulled at " + localMoment(moment.Add(-6*time.Hour)) +
+			"no work has been pulled and no recurring pass has succeeded for 6 hours, past the limit of 2 hours: work was last pulled at " + localMoment(moment.Add(-6*time.Hour)) +
 				", and no recurring pass has ever succeeded; each pass's latest failure: development-manager-sweep failed 6 times since, latest at " + localMoment(moment.Add(-time.Hour)) +
 				": list work items: timed out"},
 		AttentionTrackerUnanswered: {trackerUnansweredAttention(runstate.TrackerListings{

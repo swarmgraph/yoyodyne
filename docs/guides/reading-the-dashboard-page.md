@@ -154,7 +154,11 @@ With every epic ended the section is named in the line at the foot.
    standing idle stays in view; with every slot idle the section lists them
    rather than saying it is empty. Under them the section says the slot
    figure in the terminal's words, `Developer slots: 3 of 3 developer slots
-   taken: 2 developing, 1 in its checks; 1 document publication.` A
+   taken: 2 developing, 1 in its checks; 1 document publication.` With no
+   developer working and pieces still under way it says those instead: `No
+   developer is working right now; 2 pieces are at GitHub's checks and 1 is
+   landing.` Where slots are free and every ready item has a reason on record
+   for not having started, the list of idle slots ends with what they wait for. A
    document publication's card is titled `document publication`, names the
    document, and says it holds no developer slot; a run with no phase recorded
    says `starting`. The list of developer runs by work
@@ -178,7 +182,8 @@ With every epic ended the section is named in the line at the foot.
    them: the development manager's decision, the harness carrying a decision
    out, a directive, a
    [step only a person can take](steps-only-you-can-take.md#recording-a-step-only-you-can-take), which is
-   the operator's through `yoyo gate record`, ready work a switch or a missing session stops, ready work epic mode keeps out while nothing in the named epics may start, a ready member its epic's budget refuses, other
+   the operator's through `yoyo gate record`, ready work a switch or a missing session stops, ready work the scheduler
+   gave a reason for not starting, ready work epic mode keeps out while nothing in the named epics may start, a ready member its epic's budget refuses, other
    items, a role's conversation, parked by the Lead Product Manager, covered by
    other work, and not offered for a reason nothing here can read — each with
    its next step and who has to act on it, the largest listed first, with

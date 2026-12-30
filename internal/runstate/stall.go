@@ -77,8 +77,8 @@ type StallEvent struct {
 	// different questions: one is how long nothing happened, and the other is how
 	// long it took anybody to notice.
 	Since time.Time `json:"since"`
-	// Ready is how much admitted work the tracker called ready when the stall was
-	// noticed. It is the fact that makes the stall a stall rather than a rest.
+	// Ready is how much ready work had no reason on record for not having started
+	// when the stall was noticed. It is the fact that makes the stall a stall rather than a rest.
 	Ready int `json:"ready,omitempty"`
 	// Chooser is what the record last said about the thing that chooses work. It
 	// is the one field that tells a dead scheduler from a wedged one, which is the

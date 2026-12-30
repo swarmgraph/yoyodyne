@@ -11,7 +11,7 @@ package slack
 // nothing. The operator found it by noticing.
 //
 // So the absence is read instead: nothing has started since a moment the runs
-// themselves date; the tracker says work is ready; no hold, no full machine and
+// themselves date; ready work has no reason on record for waiting; no hold, no full machine and
 // no run in flight accounts for it. That reading needs no cooperation from the
 // process it is about, which is the whole point — a dead scheduler cannot file a
 // report about being dead, and a wedged one files that it is watching. It is

@@ -34,8 +34,8 @@ import (
 // hundreds of rows stays small. The item's card has the whole record.
 const maxRowSaysBytes = 240
 
-// reasonNotWorkedOut is what a ready item says where nothing recorded a reason.
-const reasonNotWorkedOut = "reason not worked out yet"
+// noReasonOnRecord is what a ready item says where nothing recorded a reason.
+const noReasonOnRecord = "ready, with no reason on record for not having started"
 
 // holdsUnread is what the harness holds after stopped runs failing to read,
 // told apart from the tracker failing so that the items are then shown as ones
@@ -51,19 +51,15 @@ type queuePlaces struct {
 	coverage backlog.Coverage
 	holds    backlog.Holds
 	pausing  []directive.Directive
-	stall    Stall
-	// stallOwner is who ends the stall.
-	stallOwner ownership.Answer
-	err        error
+	// reasons is why each ready item has not started.
+	reasons StartReasons
+	err     error
 }
 
-func queuePlacesOf(queue backlog.Queue, coverage backlog.Coverage, holds backlog.Holds, held switches, stall Stall) *queuePlaces {
-	places := &queuePlaces{entries: make(map[string]backlog.Entry, len(queue.Entries)), coverage: coverage, holds: holds, pausing: held.pausing, stall: stall}
+func queuePlacesOf(queue backlog.Queue, coverage backlog.Coverage, holds backlog.Holds, held switches, reasons StartReasons) *queuePlaces {
+	places := &queuePlaces{entries: make(map[string]backlog.Entry, len(queue.Entries)), coverage: coverage, holds: holds, pausing: held.pausing, reasons: reasons}
 	for _, entry := range queue.Entries {
 		places.entries[entry.ID] = entry
-	}
-	if stall.Stopped() {
-		places.stallOwner = ownership.Resolve(ownership.KindStall, stallRecord(stall, held))
 	}
 	return places
 }
@@ -659,41 +655,43 @@ func (p *workItemPlacer) placeHeldBack(item beads.WorkItem, entry backlog.Entry)
 	return placed{}, false
 }
 
-// placeReady is a ready item, with why it has not started. What stops every new
-// start is said first, because a reason kept from before the stop is not what
-// holds the item now.
+// placeReady is a ready item, with why it has not started (StartReasons.Of).
 func (p *workItemPlacer) placeReady(item beads.WorkItem, entry backlog.Entry) placed {
-	at := placed{state: WorkItemReady, detail: DetailNotStarting, says: reasonNotWorkedOut, mover: moverName(ownership.MoverHarness), step: stepReady}
+	at := placed{state: WorkItemReady, detail: DetailNotStarting, says: noReasonOnRecord, mover: moverName(ownership.MoverHarness), step: stepReady}
 	wait := keptWait(entry)
-	switch stall := p.queue.stall; stall.Reason {
-	case "", ReasonNoCapacity, ReasonSessionIdle, ReasonNoWatchSession, ReasonUnwatched:
-	default:
-		at.detail, at.says, at.since, at.mover = DetailStartsHeld, stall.Says, stall.Since, moverName(p.queue.stallOwner.Owner)
+	reason, found := p.queue.reasons.Of(item.ID, wait)
+	if !found {
+		if refused := p.refused[item.ID]; refused.Kind == backlog.HeldByStall {
+			at.says = refused.Reason
+		}
+		return at
+	}
+	at.says, at.since, at.mover = reason.Says, reason.Since, ""
+	if reason.Owner.Owner != "" {
+		at.mover = moverName(reason.Owner.Owner)
+	}
+	switch {
+	case reason.full:
+		at.detail, at.mover = DetailNoSlot, moverName(ownership.MoverHarness)
+	case reason.Kind == backlog.HeldByStall:
+		if stop := p.queue.reasons.stop.Reason; stop == ReasonNoWatchSession || stop == ReasonUnwatched {
+			break
+		}
+		at.detail = DetailStartsHeld
 		if wait != nil {
 			at.says += "; the scheduler's own reason before that: " + wait.Reason
 		}
-		return at
-	}
-	if wait != nil {
-		at.says, at.since = wait.Reason, wait.ReasonSince
-		switch runstate.PassedOverClass(wait.Class) {
-		case runstate.PassedOverSequencedBehindWork:
-			at.detail = DetailSameFiles
-			if other := p.namedIn(wait.Reason, item.ID); other != "" {
-				at.after, at.mover = p.afterItem("Changes the same files as", other), ""
-			}
-		case runstate.PassedOverLeftForAnotherSlot, runstate.PassedOverAlreadyTried:
-			at.detail = DetailTriedAgain
-		case runstate.PassedOverWaitingOnUsageWindow:
-			at.detail, at.mover = DetailTriedAgain, moverName(ownership.MoverProvider)
+	case reason.Class == runstate.PassedOverSequencedBehindWork:
+		at.detail = DetailSameFiles
+		if other := p.namedIn(reason.Says, item.ID); other != "" {
+			at.after, at.mover = p.afterItem("Changes the same files as", other), ""
 		}
-		return at
-	}
-	switch stall := p.queue.stall; stall.Reason {
-	case ReasonNoCapacity:
-		at.detail, at.says, at.since = DetailNoSlot, stall.Says, stall.Since
-	case ReasonSessionIdle, ReasonNoWatchSession, ReasonUnwatched:
-		at.says, at.since, at.mover = stall.Says, stall.Since, moverName(p.queue.stallOwner.Owner)
+	case reason.Class == runstate.PassedOverLeftForAnotherSlot, reason.Class == runstate.PassedOverAlreadyTried:
+		at.detail = DetailTriedAgain
+	case reason.Class == runstate.PassedOverWaitingOnUsageWindow:
+		at.detail, at.mover = DetailTriedAgain, moverName(ownership.MoverProvider)
+	case reason.Class == "" && reason.Owner.Owner != "":
+		at.detail = DetailStartsHeld
 	}
 	return at
 }

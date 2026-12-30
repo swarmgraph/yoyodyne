@@ -126,7 +126,20 @@ func TestEndingTheLastEpicStartsNothingAndTurningEpicModeOffStartsWork(t *testin
 		}
 	}
 	d.off()
-	schedule = d.watch(func(poll int) bool { return poll < 30 })
+	// A poll here takes no real time and a run is a goroutine of its own, so any
+	// number of polls can pass before a started run gets the processor. Past the
+	// first thirty, the session goes on until the last item wanted has started.
+	giveUp := time.Now().Add(time.Minute)
+	schedule = d.watch(func(poll int) bool {
+		if poll < 30 {
+			return true
+		}
+		if slices.Contains(d.harness.pullOrder(), blockedMember) || time.Now().After(giveUp) {
+			return false
+		}
+		time.Sleep(time.Millisecond)
+		return true
+	})
 	got := strings.Join(startedItems(schedule), " ")
 	for _, want := range []string{"yoyodyne-outside-a", "yoyodyne-outside-b", blockedMember} {
 		if !strings.Contains(got, want) {

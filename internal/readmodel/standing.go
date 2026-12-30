@@ -1210,6 +1210,10 @@ type Standing struct {
 	// carried so the dashboard says the figure the terminal says rather than
 	// counting the list itself. Empty where the runs could not be read.
 	RunningSays string `json:"running_says,omitempty"`
+	// NoDeveloperSays is what is under way while no developer works on anything
+	// (Standing.UnderWayWithNoDeveloper), said in place of the figure, and empty
+	// where a developer is working or nothing is under way.
+	NoDeveloperSays string `json:"no_developer_says,omitempty"`
 	// PausedRuns is the runs in flight paused on work their items wait on, and
 	// the runs waiting at their merge step for GitHub to be reachable again
 	// (WaitingForGitHub). A run paused on work its item waits on
@@ -1251,6 +1255,9 @@ type Standing struct {
 	// EmptySlotsProblem is why the watch log could not be read for it.
 	EmptySlots        *EmptySlots `json:"empty_slots,omitempty"`
 	EmptySlotsProblem string      `json:"empty_slots_problem,omitempty"`
+	// FreeSlots is free developer slots beside ready items that each have a
+	// reason on record for not starting, which is no problem (notstarted.go).
+	FreeSlots *FreeSlots `json:"free_slots,omitempty"`
 	// EmptySlotsForEpics is, in epic mode, the developer slots left free because
 	// no member of the named epics can start, with what the members wait on
 	// (emptyslotsepics.go). Where it is set EmptySlots is not: ready work outside
@@ -1860,6 +1867,7 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	// the runs being worked on, so it is said again now the queues are read.
 	if runningProblem == "" {
 		standing.RunningSays = standing.RunningFigure()
+		standing.NoDeveloperSays = standing.UnderWayWithNoDeveloper()
 	}
 	standing.LandingHolds, standing.LandingHoldsProblem = ReadLandingHolds(sources.LandingHolds, sources.now())
 	Step(ctx, "reading the named epics")
@@ -1881,10 +1889,12 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 		// the whole factory, said here and woken for (epicparked.go).
 		needs = append(needs, standing.settleParkedStall(sources, now)...)
 	}
-	// The same judgment of the named epics settles what the lists of stuck and
-	// unstartable work say of an idle session (emptyslotsepics.go), so they
-	// cannot call a rest a stall while the running section says it is none.
-	needs = standing.settleStallForEpics(stall, needs)
+	// Each ready item is put under its own reason, and only what has none is
+	// left as a stall (notstarted.go).
+	if waits.places != nil {
+		waits.places.reasons = waits.places.reasons.underEpics(standing.Epics)
+		needs = standing.settleNotStarted(waits.places.reasons, stall, sources, slots.free, needs)
+	}
 	markOutside(standing.DocumentsWaitingForSlot, standing.Epics)
 	standing.MCPCalls, standing.MCPCallsProblem = ReadMCPCalls(sources.MCPCalls, now)
 	standing.IntakeQueries, standing.IntakeQueriesProblem = ReadIntakeQueries(sources.IntakeQueries)
@@ -2497,7 +2507,8 @@ func readSlots(sources Sources, running []RunningRun) []DeveloperSlotStanding {
 // rule readSlots places them by: a document's landing is counted on its own,
 // and a run whose worker is gone holds none. It is what the capacity line says
 // is in the slots, so that line and the health check's slot holders count the
-// same runs.
+// same runs, and what decides that every slot is taken, so that is never said
+// beside a slot counted free.
 func holdingSlots(running []RunningRun) int {
 	holding := 0
 	for _, run := range running {
@@ -2822,9 +2833,15 @@ func readNotStartable(ctx context.Context, sources Sources, held switches, runni
 	// other surface reads. It names no reason when the harness would start the next
 	// pullable item, which is what makes a pullable item's absence from this line
 	// mean something.
-	stopped := whyNothingStarts(sources, held, len(running), now)
+	taken := holdingSlots(running)
+	stopped := whyNothingStarts(sources, held, taken, now)
+	reasons := startReasonsOf(sources, stopped, held, now)
+	stopped = reasons.unstarted(stopped, sources, taken, now, slices.DeleteFunc(slices.Clone(queue.Entries), func(entry backlog.Entry) bool {
+		_, carried := inFlight[entry.ID]
+		return carried || !entry.Ready || len(coverage.Covering(entry.ID)) > 0 || pausedBy(held.pausing, entry.ID) != nil
+	}))
 	refusal := stopped.Refusal()
-	places := queuePlacesOf(queue, coverage, holds, held, stopped)
+	places := queuePlacesOf(queue, coverage, holds, held, reasons)
 	// What the stall could not read is said whatever the queue holds. It is a
 	// gap in this reading rather than a fact about the work, so a queue with
 	// nothing in it must not swallow it below. What could not be read about the

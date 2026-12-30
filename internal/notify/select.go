@@ -1032,7 +1032,7 @@ type Stall struct {
 	// Since is when anything last held a developer slot: the later of the last
 	// run start and the last run end.
 	Since time.Time
-	// Ready is how much admitted work the tracker called ready through it.
+	// Ready is how much ready work had no reason on record for not having started.
 	Ready int
 	// Chooser is what the record last said about the thing that chooses work.
 	Chooser string

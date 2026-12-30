@@ -1,4 +1,88 @@
 {
+  "held-apart": {
+    "page": "ready",
+    "sections": {
+      "live": "hidden",
+      "paused": "hidden",
+      "waiting": "hidden",
+      "factory": "hidden",
+      "spend": "hidden",
+      "throughput": "hidden",
+      "managers": "hidden",
+      "yours": "empty",
+      "summary": "ready",
+      "pipeline": "ready"
+    },
+    "popups": {
+      "grouping": "closed",
+      "card": "closed",
+      "report": "closed",
+      "decide": "closed"
+    }
+  },
+  "ready-behind-work": {
+    "page": "ready",
+    "sections": {
+      "paused": "hidden",
+      "waiting": "hidden",
+      "factory": "hidden",
+      "spend": "hidden",
+      "throughput": "hidden",
+      "managers": "hidden",
+      "yours": "empty",
+      "summary": "ready",
+      "live": "ready",
+      "pipeline": "ready"
+    },
+    "popups": {
+      "grouping": "closed",
+      "card": "closed",
+      "report": "closed",
+      "decide": "closed"
+    }
+  },
+  "ready-at-pull-request-limit": {
+    "page": "ready",
+    "sections": {
+      "paused": "hidden",
+      "waiting": "hidden",
+      "factory": "hidden",
+      "spend": "hidden",
+      "throughput": "hidden",
+      "managers": "hidden",
+      "yours": "empty",
+      "summary": "ready",
+      "live": "ready",
+      "pipeline": "ready"
+    },
+    "popups": {
+      "grouping": "closed",
+      "card": "closed",
+      "report": "closed",
+      "decide": "closed"
+    }
+  },
+  "ready-unknown-reason": {
+    "page": "ready",
+    "sections": {
+      "paused": "hidden",
+      "waiting": "hidden",
+      "factory": "hidden",
+      "spend": "hidden",
+      "throughput": "hidden",
+      "managers": "hidden",
+      "yours": "empty",
+      "summary": "ready",
+      "live": "ready",
+      "pipeline": "ready"
+    },
+    "popups": {
+      "grouping": "closed",
+      "card": "closed",
+      "report": "closed",
+      "decide": "closed"
+    }
+  },
   "mode-epic": {
     "page": "ready",
     "sections": {
@@ -1870,6 +1954,90 @@
     "popups": {
       "grouping": "ready",
       "card": "ready",
+      "report": "closed",
+      "decide": "closed"
+    }
+  },
+  "grouping-first-reason": {
+    "page": "ready",
+    "sections": {
+      "live": "hidden",
+      "paused": "hidden",
+      "waiting": "hidden",
+      "factory": "hidden",
+      "spend": "hidden",
+      "throughput": "hidden",
+      "managers": "hidden",
+      "yours": "empty",
+      "summary": "ready",
+      "pipeline": "ready"
+    },
+    "popups": {
+      "grouping": "ready",
+      "card": "closed",
+      "report": "closed",
+      "decide": "closed"
+    }
+  },
+  "grouping-second-reason": {
+    "page": "ready",
+    "sections": {
+      "live": "hidden",
+      "paused": "hidden",
+      "waiting": "hidden",
+      "factory": "hidden",
+      "spend": "hidden",
+      "throughput": "hidden",
+      "managers": "hidden",
+      "yours": "empty",
+      "summary": "ready",
+      "pipeline": "ready"
+    },
+    "popups": {
+      "grouping": "ready",
+      "card": "closed",
+      "report": "closed",
+      "decide": "closed"
+    }
+  },
+  "grouping-first-parent": {
+    "page": "ready",
+    "sections": {
+      "live": "hidden",
+      "paused": "hidden",
+      "waiting": "hidden",
+      "factory": "hidden",
+      "spend": "hidden",
+      "throughput": "hidden",
+      "managers": "hidden",
+      "yours": "empty",
+      "summary": "ready",
+      "pipeline": "ready"
+    },
+    "popups": {
+      "grouping": "ready",
+      "card": "closed",
+      "report": "closed",
+      "decide": "closed"
+    }
+  },
+  "grouping-second-parent": {
+    "page": "ready",
+    "sections": {
+      "live": "hidden",
+      "paused": "hidden",
+      "waiting": "hidden",
+      "factory": "hidden",
+      "spend": "hidden",
+      "throughput": "hidden",
+      "managers": "hidden",
+      "yours": "empty",
+      "summary": "ready",
+      "pipeline": "ready"
+    },
+    "popups": {
+      "grouping": "ready",
+      "card": "closed",
       "report": "closed",
       "decide": "closed"
     }

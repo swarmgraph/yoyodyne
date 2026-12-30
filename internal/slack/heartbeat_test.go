@@ -1170,7 +1170,15 @@ type countedBacklog struct {
 
 func (b countedBacklog) Ready(context.Context) (int, error) { return b.count, nil }
 
+func (b countedBacklog) Unexplained(context.Context, readmodel.StartReasons) (int, error) {
+	return b.count, nil
+}
+
 type brokenBacklog struct{}
+
+func (b brokenBacklog) Unexplained(ctx context.Context, _ readmodel.StartReasons) (int, error) {
+	return b.Ready(ctx)
+}
 
 func (brokenBacklog) Ready(context.Context) (int, error) {
 	return 0, errors.New("bd: executable file not found in $PATH")

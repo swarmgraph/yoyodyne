@@ -44,7 +44,8 @@ clears. `yoyo status` and the dashboard read it back
 ([why work is not starting](../why-work-is-not-starting.md#reading-why-the-scheduler-has-not-started-an-item)).
 `scheduling_wait_problem_after` is how long one reason may stand unchanged
 before the wait is shown as a problem, with who has to act to end it; a wait on
-other work is never shown as a problem for its age. It must not be
+other work, or behind work under way that changes the same files, is never shown
+as a problem for its age. It must not be
 negative; zero takes the default. It changes no priority, reservation, budget,
 or scheduling rule: it says when a wait is reported, and nothing else.
 

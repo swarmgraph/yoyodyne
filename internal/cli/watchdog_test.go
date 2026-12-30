@@ -101,7 +101,7 @@ func TestASweepOverADrainedQueueRecordsNoStallAndSaysNothing(t *testing.T) {
 	if result.Stall == nil || result.Stall.Standing != nil {
 		t.Fatalf("Stall = %+v, want a drained queue read as nothing to do", result.Stall)
 	}
-	if !strings.Contains(result.Stall.Silence.Explains, "nothing ready") {
+	if !strings.Contains(result.Stall.Silence.Explains, "nothing is ready to pull") {
 		t.Fatalf("Explains = %q, want the drained queue named", result.Stall.Silence.Explains)
 	}
 }
@@ -376,7 +376,7 @@ type countingBacklog struct {
 	asked int
 }
 
-func (b *countingBacklog) Ready(context.Context) (int, error) {
+func (b *countingBacklog) Unexplained(context.Context, readmodel.StartReasons) (int, error) {
 	b.asked++
 	return b.count, nil
 }
@@ -384,7 +384,7 @@ func (b *countingBacklog) Ready(context.Context) (int, error) {
 // refusingBacklog is the tracker that will not answer at all.
 type refusingBacklog struct{}
 
-func (refusingBacklog) Ready(context.Context) (int, error) {
+func (refusingBacklog) Unexplained(context.Context, readmodel.StartReasons) (int, error) {
 	return 0, errors.New("bd: executable file not found in $PATH")
 }
 
