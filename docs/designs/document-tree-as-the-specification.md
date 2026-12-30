@@ -7,18 +7,18 @@ supports:
 built: partly built
 parent: dashboard
 status: active
-revision: 11
+revision: 12
 changed:
     action: amended
     by: architect
-    at: 2026-12-30T02:57:24.810147Z
-    reason: Carries four approved changes and replaces document-161.1. Highlighting words opens the actions menu by them, as the operator decided on December 29, 2026 (yoyodyne-d9zy9), where the design said it opens nothing. The tree's short counts say 'in all' where they include the documents below, and a document's own page says 'Unsettled in this document'. The shorter document page (yoyodyne-8a8zs.9) is described as it is built, without words that go stale when it lands. Piece 9b, naming evidence for agreed passages, is built, read at 93672fc84. The prototype item no longer has a wait stated here.
+    at: 2026-12-30T09:37:37.980416Z
+    reason: A reviewer reported that section 9 says piece 9c is still to be built, which becomes false once its item lands (report-4d270f36edc1635c524036ccb7a85f5f). The entry now says what 9c adds, that its own item builds it, and that it is on main once that item closes, so it is true before and after. The correction to the outcome panel that goes with it is named there too. No ruling changes.
 approved:
     policy: approvals.designs
-    revision: 11
+    revision: 12
     by: harness
-    at: 2026-12-30T02:57:24.810147Z
-    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 203, for document-203.1 under the automatic approval policy
+    at: 2026-12-30T09:37:37.980416Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 55, for document-55.1 under the automatic approval policy
 ---
 Part of: overview > dashboard
 
@@ -225,10 +225,10 @@ Each piece is sized to the project's range, is usable by the owner when it lands
 6. **Outcomes made real. Built,** ruled in [what became of each edit](edit-outcomes.md): the outcome in the revision log (section 4), the list of open edits with who moves each next, and the outcome panel on real records. Three parts: 6a-1, the header reads and keeps the outcome fields (yoyodyne-qf41w); 6a-2, recording outcomes (yoyodyne-5hiji.6); 6b, the outcome panel (yoyodyne-47cq8). One correction to what the panel says of an outcome that was already true goes with piece 9c, as that design says.
 7. **Impact before work made real. Built,** ruled in [impact before work](impact-before-work.md): what a change to an agreed passage affects, worked out by the harness; the owning role's judgment of the closed list in section 3, recorded against the passages; at most one question to the owner in a revision; the impact panel on real records. Two parts: 7a, the field kept and the affected list real (yoyodyne-pa4ws); then 7b, accounts written, checked and asked (yoyodyne-daaaq).
 8. **Delivery made real, in both directions. Built,** ruled in [delivery made real](delivery-made-real.md): work linked to the passages it serves, admission refused while a question to the owner waits on a change to the passage, work based on an older revision flagged, and the delivery panel on real records. Three parts: 8a, links written and checked (yoyodyne-0w6b5); 8b, the delivery panel (yoyodyne-9am1y); 8c, recording that work no longer serves a passage, which ends its flag while the work goes on (yoyodyne-p47q7).
-9. **Verification and differences made real. Partly built,** ruled in [verification made real](verification-made-real.md): evidence named against passages in the document's header (section 5), the four states worked out on every read, a result older than the wording not counting, and the five kinds of difference each found from an existing record (section 6). Three parts:
+9. **Verification and differences made real,** ruled in [verification made real](verification-made-real.md): evidence named against passages in the document's header (section 5), the four states worked out on every read, a result older than the wording not counting, and the five kinds of difference each found from an existing record (section 6). Three parts:
    - 9a, evidence kept and the verification panel on real records, is built (yoyodyne-4pjvh).
    - 9b, evidence named by the role that owns a document, judged by the owner or the independent reviewer, and observed by the role an outside entry names, is built (yoyodyne-zgev7). A passage with no evidence named shows as not checked, with that reason.
-   - 9c, a failing check naming the agreed passages it breaks, a missed passage reported once, and the remaining kinds in Conflicts, is still to be built (yoyodyne-vxx2w). Conflicts already shows documents that disagree, and work based on an older revision of a passage or naming one that was removed.
+   - 9c is built by its own item (yoyodyne-vxx2w), and is on main once that item closes. It adds four things. The report of a check that fails on the main branch also names the agreed passages that check is evidence for. An agreed passage still not met or not checked a day after the work named for it closed is reported to the Lead Product Manager, once for each wording of it. Conflicts lists the agreed passages the product breaks and the passages not checked, beside the two kinds that earlier pieces put there: documents that disagree, and work based on an older revision of a passage or naming one that was removed. The outcome panel is corrected as piece 6 says.
 10. **Contradictions across branches. Built,** ruled in [contradictions across branches](contradictions-across-branches.md): a landed document is also compared with the documents it names as supporting it and those it links to, after its tree and within the question's existing size limit, never with the documents that point at it. The child design says which of the two is marked. Two parts: 10a, the wider comparison, with the relation shown in words (yoyodyne-b4we7); 10b, a contradiction between two product documents marks neither, shows on both pages, and is reported once to the Lead Product Manager (yoyodyne-ds90z).
 
 ## 10. Reconciliation with the clickable prototype
