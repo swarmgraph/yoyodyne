@@ -218,6 +218,15 @@ func (s State) HarnessAuthored() bool {
 	return s.Document != nil || s.OutsideFile != nil || s.Headers != nil
 }
 
+// LetThroughEpicMode reports a run epic mode does not hold though it may be for
+// no open epic: the weekly header landing, which records checks and changes
+// nothing a document says (docs/designs/documents-in-epic-mode.md, "Checking
+// every document"), and a document let through
+// (DocumentPublication.LetThroughEpicMode).
+func (s State) LetThroughEpicMode() bool {
+	return s.Headers != nil || s.Document != nil && s.Document.LetThroughEpicMode()
+}
+
 // HoldingOutsideFileLandings counts the runs among states that bring a file in.
 func HoldingOutsideFileLandings(states []State) int {
 	holding := 0

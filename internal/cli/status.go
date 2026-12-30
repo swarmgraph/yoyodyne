@@ -61,6 +61,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/chat"
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/director"
+	"github.com/mason-bryant/yoyodyne/internal/doccheck"
 	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
@@ -1028,6 +1029,9 @@ func standingSources(configPath string) readmodel.Sources {
 		// The recurring passes, from the same state root, for what an owning
 		// role recommended on the proposed changes put to it.
 		sources.Sweeps = store.Sweeps()
+	}
+	if record, err := doccheck.NewRecord(stateRoot, cfg.Product.ID); err == nil {
+		sources.DocumentPassStarts = record
 	}
 	if store, err := runstate.NewConversationStore(stateRoot, cfg.Product.ID); err == nil {
 		sources.Conversations = store

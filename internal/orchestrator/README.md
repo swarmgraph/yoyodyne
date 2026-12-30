@@ -778,6 +778,8 @@ what):
 `LandDocumentHeaders` lands one `runstate.HeaderLanding` a week through a run
 of its own — `runstate.State.Headers`, reserved against
 `execution.document_landings` (`reserveRun`, `runstate.State.HoldsDocumentLanding`),
+let through epic mode though it is for no open epic
+(`runstate.State.LetThroughEpicMode`, recorded as `OutsideEpics`),
 written by `writeHeaders` through `doccoverage.EditHeader` (`headerEdit`),
 refused before its checks by `gateHeaders` (`headerChangeRefusal`, through
 `doccoverage.OnlyHeaderEdited`) where any file changes in more than those

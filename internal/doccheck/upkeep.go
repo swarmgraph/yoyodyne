@@ -1339,6 +1339,7 @@ func (w *PassWatch) Look(ctx context.Context, now time.Time) {
 	pass, err := w.Pass()
 	if err != nil {
 		w.log("settles nothing today: %v", err)
+		w.recordStart(now, err)
 		return
 	}
 	pass.Taken = w.taken
@@ -1352,6 +1353,15 @@ func (w *PassWatch) Look(ctx context.Context, now time.Time) {
 		result, err := pass.Run(ctx)
 		if err != nil {
 			w.log("stopped: %v", err)
+		}
+		switch {
+		case ctx.Err() != nil:
+			// The supervisor is stopping, which says nothing about the pass.
+		case err != nil && result.didNothing():
+			// Such as its weekly header landing refused, before any check.
+			w.recordStart(now, err)
+		default:
+			w.recordStart(now, nil)
 		}
 		if result.LimitClosed != nil {
 			retryAt := result.LimitClosed.RetryAt(now)
@@ -1414,6 +1424,16 @@ func failedWords(failed []Check) string {
 		return ""
 	}
 	return "; " + strings.Join(said, " and ")
+}
+
+// recordStart keeps what one try to start the pass came to (passstart.go).
+func (w *PassWatch) recordStart(at time.Time, refused error) {
+	if w.Record == nil {
+		return
+	}
+	if err := w.Record.AppendPassStart(at, refused); err != nil {
+		w.log("whether the pass started could not be recorded for yoyo status: %v", err)
+	}
 }
 
 func (w *PassWatch) log(format string, args ...any) {

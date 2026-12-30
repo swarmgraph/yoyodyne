@@ -792,10 +792,11 @@ func (p Pipeline) reserveRun(ctx context.Context, state runstate.State) (runstat
 	state.ProviderEffort = p.Config.InvocationEffort(p.developer(), effortModel)
 	state.ProviderEffortDescription = p.Config.DescribeInvocationEffort(p.developer(), state.ProviderEffort, "", false)
 	state.EffortSettled = true
-	withdraw, err := p.EpicStarts.reserve(state)
+	start, err := p.EpicStarts.reserve(state)
 	if err != nil {
 		return state, nil, err
 	}
+	state.OutsideEpics = start.Outside
 	var lease *runstate.Lease
 	reserving := "reserve developer run"
 	if state.Document != nil || state.Headers != nil {
@@ -808,7 +809,7 @@ func (p Pipeline) reserveRun(ctx context.Context, state runstate.State) (runstat
 		reserving = "reserve the run that brings a file in"
 		store, ok := p.Store.(OutsideFileStore)
 		if !ok {
-			return runstate.State{}, nil, errors.Join(errors.New("this run store cannot reserve a run that brings a file in"), withdraw())
+			return runstate.State{}, nil, errors.Join(errors.New("this run store cannot reserve a run that brings a file in"), start.Withdraw())
 		}
 		lease, err = store.ReserveOutsideFileLanding(ctx, state)
 	} else {
@@ -818,7 +819,7 @@ func (p Pipeline) reserveRun(ctx context.Context, state runstate.State) (runstat
 		// Where the failure left a record, or another process made it, the epic's
 		// progress goes on pointing to it.
 		if _, unmade := p.Store.Load(state.RunID); errors.Is(unmade, fs.ErrNotExist) {
-			err = errors.Join(err, withdraw())
+			err = errors.Join(err, start.Withdraw())
 		}
 		// The wrapping is the reservation's own, so that what a caller reports about
 		// a run it could not start still says which of the two steps refused it.
