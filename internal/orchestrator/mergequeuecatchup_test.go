@@ -11,6 +11,7 @@ package orchestrator
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -182,6 +183,104 @@ func TestAChangeHandedBackOnlyBecauseTheTargetMovedCatchesUpAndRejoinsTheQueue(t
 	}
 }
 
+// settleRunsAround puts one stopped run older than the given one in the store,
+// and a full tail of stopped runs newer than both, each with a real checkout.
+func (r *queueRun) settleRunsAround(t *testing.T, queued runstate.State) (*gitworktree.Manager, runstate.State) {
+	t.Helper()
+	worktrees, ok := r.pipeline.Worktrees.(*gitworktree.Manager)
+	if !ok {
+		t.Fatalf("worktrees = %T, want the real manager", r.pipeline.Worktrees)
+	}
+	settle := func(index int, at time.Time) runstate.State {
+		state := settledRunWithCheckout(t, worktrees, r.runs, index)
+		state.StartedAt, state.UpdatedAt, state.CompletedAt = at, at, &at
+		if err := r.runs.Save(state); err != nil {
+			t.Fatalf("Save() run %d error = %v", index, err)
+		}
+		return state
+	}
+	older := settle(1, queued.CompletedAt.Add(-time.Hour))
+	for index := 2; index < settledWorktreeTail+2; index++ {
+		settle(index, queued.CompletedAt.Add(time.Duration(index)*time.Minute))
+	}
+	return worktrees, older
+}
+
+// A change handed back after its work item closed leaves its run's record
+// reading as still waiting on the queue. The queue has finished with it, so its
+// checkout is swept past the tail like any other finished run's.
+func TestTheSweepTakesTheCheckoutOfARunHandedBackOntoAClosedItem(t *testing.T) {
+	t.Parallel()
+
+	r, admitted := handBackWithItemReading(t, "closed")
+	handed := loadRun(t, r.runs, admitted.RunID)
+	if !handed.AwaitingMergeQueue() {
+		t.Fatalf("run = status %q; want its record still reading as waiting on the queue", handed.Status)
+	}
+	worktrees, older := r.settleRunsAround(t, handed)
+	convergence, err := (Reconciler{Tracker: r.tracker, Worktrees: worktrees, Store: r.runs, MergeQueues: r.queue}).Converge(context.Background())
+	if err != nil {
+		t.Fatalf("Converge() error = %v", err)
+	}
+	removed := map[string]bool{}
+	for _, sweep := range convergence.Worktrees {
+		removed[sweep.RunID] = sweep.Removed
+	}
+	if len(removed) != 2 || !removed[admitted.RunID] || !removed[older.RunID] {
+		t.Fatalf("worktree sweeps = %#v, want the handed-back run and the older stopped run retired", convergence.Worktrees)
+	}
+	if swept := loadRun(t, r.runs, admitted.RunID); !swept.WorktreeRemoved || swept.BranchRemoved {
+		t.Fatalf("handed-back run = worktree removed %t, branch removed %t; want the checkout gone and the unlanded branch kept", swept.WorktreeRemoved, swept.BranchRemoved)
+	}
+	branchSwept := false
+	for _, sweep := range convergence.Branches {
+		branchSwept = branchSwept || sweep.RunID == admitted.RunID && sweep.Kept != ""
+	}
+	if !branchSwept {
+		t.Fatalf("branch sweeps = %#v, want the handed-back run's branch judged like any other", convergence.Branches)
+	}
+}
+
+// queueLandings answers every landing with one record or one error.
+type queueLandings struct {
+	ReconcileMergeQueues
+	landing runstate.MergeQueueLanding
+	found   bool
+	err     error
+}
+
+func (q queueLandings) Landing(runstate.MergeQueueKey, string) (runstate.MergeQueueLanding, bool, error) {
+	return q.landing, q.found, q.err
+}
+
+func TestOnlyAFinishedHandBackEndsTheKeepingOfAQueuedRunsCheckout(t *testing.T) {
+	t.Parallel()
+
+	at := baseTime
+	handback := func(h runstate.MergeQueueHandback) ReconcileMergeQueues {
+		return queueLandings{found: true, landing: runstate.MergeQueueLanding{Handback: &h}}
+	}
+	waiting := runstate.State{Status: runstate.StatusSucceeded, MergeQueue: &runstate.MergeQueueAdmissionRecord{EntryID: "entry"}}
+	for name, test := range map[string]struct {
+		queues ReconcileMergeQueues
+		kept   bool
+	}{
+		"no queue to read":             {nil, true},
+		"queue cannot be read":         {queueLandings{err: errors.New("unreadable")}, true},
+		"nothing recorded yet":         {queueLandings{}, true},
+		"landing under way":            {queueLandings{found: true}, true},
+		"hand-back still owed":         {handback(runstate.MergeQueueHandback{}), true},
+		"set aside":                    {handback(runstate.MergeQueueHandback{SetAside: "kept", SetAsideAt: &at}), true},
+		"passed over":                  {queueLandings{found: true, landing: runstate.MergeQueueLanding{PassedOver: &runstate.MergeQueuePassedOver{}}}, true},
+		"released to the other mode":   {handback(runstate.MergeQueueHandback{HandedBackAt: &at, TransferTo: "forge"}), true},
+		"hand-back given and finished": {handback(runstate.MergeQueueHandback{HandedBackAt: &at}), false},
+	} {
+		if kept := (Reconciler{MergeQueues: test.queues}).awaitsItsArtifacts(waiting); kept != test.kept {
+			t.Errorf("%s: kept = %t, want %t", name, kept, test.kept)
+		}
+	}
+}
+
 // The maintenance sweep keeps the checkout and branch of a run whose approved
 // change waits in the merge queue, however many newer runs have ended since, so
 // a change handed back over a conflict is brought up to date in the checkout it
@@ -196,23 +295,7 @@ func TestTheSweepKeepsAQueuedRunsCheckoutUntilItsChangeLands(t *testing.T) {
 	}
 	key := admitted.MergeQueue.Key()
 	queued := loadRun(t, r.runs, admitted.RunID)
-	worktrees, ok := r.pipeline.Worktrees.(*gitworktree.Manager)
-	if !ok {
-		t.Fatalf("worktrees = %T, want the real manager", r.pipeline.Worktrees)
-	}
-	settle := func(index int, at time.Time) runstate.State {
-		state := settledRunWithCheckout(t, worktrees, r.runs, index)
-		state.StartedAt, state.UpdatedAt, state.CompletedAt = at, at, &at
-		if err := r.runs.Save(state); err != nil {
-			t.Fatalf("Save() run %d error = %v", index, err)
-		}
-		return state
-	}
-	// A stopped run older than the queued one, and a full tail newer than both.
-	older := settle(1, queued.CompletedAt.Add(-time.Hour))
-	for index := 2; index < settledWorktreeTail+2; index++ {
-		settle(index, queued.CompletedAt.Add(time.Duration(index)*time.Minute))
-	}
+	worktrees, older := r.settleRunsAround(t, queued)
 
 	// Two runs sit past the tail and only the stopped one is swept.
 	reconciler := Reconciler{Tracker: r.tracker, Worktrees: worktrees, Store: r.runs, MergeQueues: r.queue}

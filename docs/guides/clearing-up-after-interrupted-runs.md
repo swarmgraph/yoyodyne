@@ -396,7 +396,8 @@ succeeded and is landed or waiting for its merge, is left alone. `yoyo
 reconcile --json` carries each one under `convergence.closed_items`.
 
 The same sweep retires the leftover checkouts, which is what makes the worktree
-registrations a machine carries live runs, outstanding recovery, and a bounded tail rather than
+registrations a machine carries live runs, changes waiting in the merge queue,
+outstanding recovery, and a bounded tail rather than
 something that grows with the harness's history. That growth is not cosmetic: an
 agent's sandbox profile denies every registered worktree path on every command it
 spawns, so a machine that keeps them all eventually cannot spawn a command in its
@@ -420,7 +421,12 @@ never a candidate — that is a live developer's checkout. Neither is a run whos
 approved change waits in the harness's own merge queue, for its checkout or for
 its branch, however long it waits: if the target moves and the change no longer
 merges, the run brings it up to date in that checkout. Both can go once the
-change has landed, or once the run is stopped and nothing else here keeps them.
+change has landed, once the run is stopped, or once the queue has finished
+handing the change back without putting the run back to work, as it does where
+the work item was already closed, and nothing else here keeps them. They stay
+while the hand-back has still to reach the run, while the entry is set aside or
+passed over for the development manager, and while the queue's record cannot be
+read.
 Neither is a run whose
 publication records a merge the forge still holds, for its checkout or for its
 branch, however far past the tail it is: until the forge's merge is confirmed
