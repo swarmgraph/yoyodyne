@@ -2,7 +2,7 @@
 // 17), on the documents sample, whose reading is
 // internal/dashboard/testdata/fixtures/documents-tree.json: the summary of how
 // much needs work, branches that open and close with a caret and start closed
-// below level 1, each line built first and then state and size, the filters
+// below level 1, each line its labels first and then its size, the filters
 // and the switch, and each document's name linking to the dashboard's own page
 // for that document, which a click with Cmd, Ctrl or the middle button is not
 // taken from.
@@ -68,24 +68,25 @@ test("a contradiction between two product documents is quoted on both lines, eac
     "Contradicts sample-goals: this document says “For teams.”, where sample-goals says “For one person.”" + after);
   await expect(line(page, "Sample goals").locator(".document-contradiction")).toHaveText(
     "Contradicts brief: this document says “For one person.”, where brief says “For teams.”" + after);
-  await expect(line(page, "Product brief").locator(".state-word:not(.document-built)").first()).not.toHaveText("needs update");
+  await expect(line(page, "Product brief").locator(".state-word")).toHaveCount(0);
   await expect(page.locator("#documents-summary")).not.toContainText("contradict");
 });
 
-test("each line shows built first, then its state, then its size against its limit", async ({ page }) => {
+test("each line shows its labels first, then whether it is held, then its size against its limit", async ({ page }) => {
   await openTree(page);
   await line(page, "Dashboard").locator("button.tree-caret").click();
 
   const design = line(page, "One pass over the whole document set");
   const first = await design.locator(".document-entry > p").first().innerText();
-  expect(first.indexOf("partly built"), "built is shown first").toBe(0);
-  expect(first.indexOf("needs update"), "the state follows built").toBeGreaterThan(first.indexOf("partly built"));
+  expect(first.indexOf("Partly built"), "how much is built is shown first").toBe(0);
+  expect(first.indexOf("Disagrees with another document"), "a disagreement follows").toBeGreaterThan(0);
+  expect(first.indexOf("Behind the code"), "being behind the code comes last").toBeGreaterThan(first.indexOf("Disagrees with another document"));
   expect(first.indexOf("held until epic mode ends"), "a document outside the open epics says it waits").toBeGreaterThan(0);
   await expect(design.locator(".document-held")).toContainText("`yoyo document update documents-pass`, or when an epic covering its code is named or extended");
   await expect(line(page, "How the tree page draws a branch").locator(".document-held")).toHaveCount(0);
   await expect(design.locator(".document-size")).toHaveText("40,211 of the 61,440 bytes a level 2 document may hold below its header.");
   await expect(line(page, "Working on yoyo itself").locator(".document-size")).toContainText("it is over its limit");
-  await expect(line(page, "Working on yoyo itself").locator(".state-word:not(.document-built)")).toHaveText("covers no code");
+  await expect(line(page, "Working on yoyo itself").locator(".document-check")).toHaveText("It covers no code, so it is not checked against the code.");
   // The Compare and Open links the line had before the tree are still there.
   await expect(design.getByRole("link", { name: "Compare the changes since" })).toBeVisible();
   await expect(design.getByRole("link", { name: "Open in VS Code" })).toBeVisible();
@@ -104,7 +105,7 @@ test("the filters and the switch show only the documents asked for", async ({ pa
 
   await filter.selectOption("needs review");
   await expect(page.getByRole("link", { name: "How the tree page draws a branch", exact: true })).toBeVisible();
-  await expect(line(page, "Dashboard").locator(".state-word:not(.document-built)").first()).toHaveText("needs review");
+  await expect(line(page, "Dashboard").locator(".document-check")).toContainText("Checked against the code: needs review.");
 
   await filter.selectOption("either");
   await expect(page.getByRole("link", { name: "One pass over the whole document set", exact: true })).toBeVisible();

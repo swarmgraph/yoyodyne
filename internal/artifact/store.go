@@ -23,6 +23,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -195,6 +196,9 @@ func (s Store) Load() (Set, error) {
 			var unreadable unreadableError
 			if errors.As(err, &unreadable) {
 				set.Problems = append(set.Problems, Problem{Path: relative, Reason: unreadable.reason})
+				if marked := unreadable.markRefused; marked != nil && s.placementProblem(*marked) == nil {
+					set.MarkRefused = append(set.MarkRefused, *marked)
+				}
 				continue
 			}
 			return Set{}, err
@@ -225,6 +229,15 @@ func (s Store) Load() (Set, error) {
 		}
 	}
 
+	// An id more than one file claims names no document here either.
+	refused := map[string]int{}
+	for _, marked := range set.MarkRefused {
+		refused[marked.ID]++
+	}
+	set.MarkRefused = slices.DeleteFunc(set.MarkRefused, func(marked Artifact) bool {
+		return refused[marked.ID] > 1 || len(claims[marked.ID]) > 0
+	})
+	sort.Slice(set.MarkRefused, func(first, second int) bool { return set.MarkRefused[first].ID < set.MarkRefused[second].ID })
 	sort.Slice(set.Artifacts, func(first, second int) bool { return set.Artifacts[first].ID < set.Artifacts[second].ID })
 	sort.Slice(set.Problems, func(first, second int) bool { return set.Problems[first].Path < set.Problems[second].Path })
 	// The relationships, and the authority each document records having been
@@ -908,6 +921,9 @@ func isExcluded(directory string, excluded []string) bool {
 // itself is not known.
 type unreadableError struct {
 	reason string
+	// markRefused is the document as read, where its built value is all that is
+	// wrong with it.
+	markRefused *Artifact
 }
 
 func (e unreadableError) Error() string { return e.reason }
@@ -943,26 +959,41 @@ func (s Store) read(path, relative string) (Artifact, error) {
 	}
 	parsed.Path = relative
 	if err := parsed.Validate(); err != nil {
-		return Artifact{}, unreadableError{reason: err.Error()}
+		refused := unreadableError{reason: err.Error()}
+		unmarked := parsed
+		unmarked.Built = ""
+		if CarriesBuilt(parsed.Kind) && unmarked.Validate() == nil && kindProblem(parsed, string(content)) == nil {
+			refused.markRefused = &parsed
+		}
+		return Artifact{}, refused
 	}
+	if err := kindProblem(parsed, string(content)); err != nil {
+		return Artifact{}, err
+	}
+	return parsed, nil
+}
+
+// kindProblem refuses a document whose kind asks more of its file than a valid
+// header.
+func kindProblem(parsed Artifact, content string) error {
 	// An invariant is written and read through its own directory's scheme, so a
 	// document in an artifact home claiming the kind would be a constraint no
 	// developer is delivered.
 	if parsed.Kind == KindInvariant {
-		return Artifact{}, unreadableError{reason: "its kind is invariant, and an invariant is a file in the invariants directory in that directory's own form rather than an artifact"}
+		return unreadableError{reason: "its kind is invariant, and an invariant is a file in the invariants directory in that directory's own form rather than an artifact"}
 	}
 	// A part description's sections and size are its contract as much as its
 	// header is, so one that breaks them is refused the same way (part.go).
 	if parsed.Kind == KindPart {
-		_, body, err := splitDocument(string(content))
+		_, body, err := splitDocument(content)
 		if err != nil {
-			return Artifact{}, unreadableError{reason: err.Error()}
+			return unreadableError{reason: err.Error()}
 		}
 		if err := PartProblems(body); err != nil {
-			return Artifact{}, unreadableError{reason: err.Error()}
+			return unreadableError{reason: err.Error()}
 		}
 	}
-	return parsed, nil
+	return nil
 }
 
 // frontmatter is the machine-readable half of an artifact file. It is a

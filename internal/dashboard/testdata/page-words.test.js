@@ -19,7 +19,7 @@ const fs = require("fs");
 const path = require("path");
 
 const words = require(path.join(__dirname, "..", "assets", "page-words.js"));
-const lists = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+const { stored: lists, labels } = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
 
 const checks = [];
 function check(name, run) {
@@ -58,6 +58,11 @@ check("every value in the table of words has one of the five colours, and no oth
   });
   assert.strictEqual(words.tone("problem", "stalled"), "wrong", "Stalled is red");
   assert.strictEqual(words.tone("phase", "rebasing"), "plain", "a value with no words says nothing good or bad");
+});
+
+check("every label on a document has one of the five colours, and no other has one", () => {
+  assert.deepStrictEqual(Object.keys(words.labelTones).sort(), labels.slice().sort());
+  Object.values(words.labelTones).forEach((tone) => assert.ok(["waiting", "wrong", "landed", "plain"].includes(tone), tone));
 });
 
 check("a value with no words is said so, never shown as its code", () => {

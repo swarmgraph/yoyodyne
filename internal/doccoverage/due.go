@@ -3,6 +3,7 @@ package doccoverage
 import (
 	"context"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 )
@@ -34,6 +35,15 @@ type Standing struct {
 	State    State    `json:"state"`
 	// Finding says what the last check found, or why there is nothing to say.
 	Finding string `json:"finding"`
+	// CodeState and CodeFinding are State and Finding as they stand against
+	// the code alone, before any contradiction with another document is counted.
+	// Both are empty for a document only a contradiction put on the list.
+	CodeState   State  `json:"code_state,omitempty"`
+	CodeFinding string `json:"code_finding,omitempty"`
+	// PlanFinding is why a planned document is due, in words about the plan:
+	// CodeFinding speaks of code it does not describe yet. It is empty for any
+	// other document and for one that is current.
+	PlanFinding string `json:"plan_finding,omitempty"`
 	// CheckedAt is the commit the document was last checked against: the
 	// header's checked_at, or a later quick check's landing. It is empty for a
 	// document never checked, and for one whose checks left it no starting
@@ -176,6 +186,7 @@ func Stand(ctx context.Context, git Git, documents []Document, head string, chec
 		if document.BuiltMissing() {
 			standing, listed = builtNotStated(standing, listed, document), true
 		}
+		standing.CodeState, standing.CodeFinding = standing.State, standing.Finding
 		if found := standingContradictions(document, checks[document.ID], product); len(found) > 0 {
 			standing, listed = contradicted(standing, listed, document, found), true
 		}
@@ -272,6 +283,7 @@ func standOne(ctx context.Context, git Git, document Document, head string, chec
 		standing.From, standing.Whole = start, whole
 		standing.TooLarge, standing.TooLargeEvenInParts = check.TooLarge, check.TooLargeEvenInParts
 		standing.Finding = fmt.Sprintf("%s sent nothing: %s", check.by(), check.Reason)
+		standing.planned("The plan still has to be reviewed, because %s sent nothing: %s", check.by(), check.Reason)
 		if whole {
 			return standing, true, nil
 		}
@@ -290,6 +302,7 @@ func standOne(ctx context.Context, git Git, document Document, head string, chec
 			owed = "the change from its starting point at " + short(check.Owed) + " has"
 		}
 		standing.Finding = fmt.Sprintf("%s was checked against a later change only, from %s, and %s not been checked yet", check.by(), from, owed)
+		standing.planned("The plan still has to be reviewed against an earlier change to the code it plans to change")
 		if check.OwedWhole {
 			return standing, true, nil
 		}
@@ -297,6 +310,7 @@ func standOne(ctx context.Context, git Git, document Document, head string, chec
 		standing.State, standing.CheckedAt, standing.DueSince = StateNeedsUpdate, check.Commit, check.At
 		standing.From = check.Commit + "^1"
 		standing.Finding = fmt.Sprintf("%s found it untrue: %s", check.by(), check.Reason)
+		standing.planned("This was found wrong with the plan by %s: %s", check.by(), check.Reason)
 	case checked && check.Answer == AnswerCannotTell:
 		standing.State, standing.CheckedAt, standing.DueSince = StateNeedsReview, check.Commit, check.At
 		// The change the check could not judge is handed again: from where it
@@ -306,6 +320,7 @@ func standOne(ctx context.Context, git Git, document Document, head string, chec
 			standing.From = check.Commit + "^1"
 		}
 		standing.Finding = fmt.Sprintf("%s could not tell: %s", check.by(), check.Reason)
+		standing.planned("Whether the plan is right could not be told by %s: %s", check.by(), check.Reason)
 	case checked:
 		standing.CheckedAt = check.Commit
 	case document.CheckedAt == "":
@@ -313,6 +328,7 @@ func standOne(ctx context.Context, git Git, document Document, head string, chec
 			standing.State, standing.Finding = found.state, found.finding
 			if found.state != StateCurrent {
 				standing.DueSince = reviewReadBy
+				standing.planned("%s", found.plan)
 			}
 			return standing, true, nil
 		}
@@ -321,6 +337,7 @@ func standOne(ctx context.Context, git Git, document Document, head string, chec
 		}
 		standing.State = StateNeedsReview
 		standing.Finding = "no check of it against the code is recorded"
+		standing.planned("The plan has not been reviewed yet")
 		return standing, true, nil
 	}
 	if standing.State == "" && !document.DescribesCode() {
@@ -344,6 +361,7 @@ func (s *Standing) measure(ctx context.Context, git Git, head string) error {
 		if s.State == "" {
 			s.State = StateNeedsReview
 			s.Finding = fmt.Sprintf("it was last checked at %s, which is not a commit on the target branch", short(s.CheckedAt))
+			s.planned("The plan was last reviewed at %s, which is not a commit on the target branch", short(s.CheckedAt))
 		}
 		return nil
 	}
@@ -367,7 +385,16 @@ func (s *Standing) measure(ctx context.Context, git Git, head string) error {
 	}
 	s.State, s.DueSince = StateNeedsReview, s.BehindSince
 	s.Finding = fmt.Sprintf("%s to the code it covers since it was last checked at %s, and no check since", countCommits(len(s.Changes)), short(s.CheckedAt))
+	s.planned("%s to the code it plans to change since the plan was last reviewed at %s", countCommits(len(s.Changes)), short(s.CheckedAt))
 	return nil
+}
+
+// planned records why the document is due as PlanFinding, where nothing it
+// describes is built yet.
+func (s *Standing) planned(format string, arguments ...any) {
+	if Planned(s.Document.Built) {
+		s.PlanFinding = strings.TrimSuffix(fmt.Sprintf(format, arguments...), ".") + "."
+	}
 }
 
 // Oldest is the due document that has waited longest, and false where none

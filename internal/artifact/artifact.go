@@ -602,6 +602,11 @@ type Set struct {
 	// the set, and one of these is a document that is. Nothing is dropped over
 	// one.
 	ReferenceProblems []ReferenceProblem `json:"reference_problems,omitempty"`
+	// MarkRefused are the documents refused for their built value and nothing
+	// else, by id, each also among Problems. They are in no other list here, so
+	// nothing acts on one; a page that shows documents says the value could not
+	// be read rather than leaving the document out.
+	MarkRefused []Artifact `json:"mark_refused,omitempty"`
 }
 
 // Find returns the artifact with an id, whatever its lifecycle status.

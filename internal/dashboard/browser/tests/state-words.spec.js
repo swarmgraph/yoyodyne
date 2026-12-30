@@ -72,9 +72,7 @@ async function drawn(page) {
     });
     const cards = visible(cardSelector).map((element) => {
       const style = getComputedStyle(element);
-      // How much of a document is built says nothing good or bad, so the
-      // word after it is the one the edge repeats.
-      const word = element.querySelector(".state-word:not(.document-built)");
+      const word = element.querySelector(".state-word");
       return {
         says: element.innerText.replace(/\s+/g, " ").slice(0, 400), word: word && word.textContent,
         words: [...element.querySelectorAll(".state-word")].map((each) => each.textContent),

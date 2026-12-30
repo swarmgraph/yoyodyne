@@ -141,15 +141,15 @@ func TestTheDocumentsPageLoadsNothingFromAnywhereElseAndNamesEveryStateInWords(t
 			t.Fatalf("documents.js fetches %s, not this origin's documents reading", fetched[1])
 		}
 	}
-	// Every state is written out as its word, beside the colour its class
-	// gives it.
+	// Every state a document can be filtered by is named, and its labels are
+	// the read model's words.
 	for _, state := range doccoverage.States() {
 		if !strings.Contains(script, `"`+string(state)+`"`) {
 			t.Fatalf("documents.js does not name the state %q in words", state)
 		}
 	}
-	if !strings.Contains(script, `pageWords.stateWord(state, stateTones[state])`) || !strings.Contains(script, `var noCode = "covers no code";`) {
-		t.Fatal("documents.js does not write each state as words")
+	if !strings.Contains(script, `pageWords.label(label)`) || !strings.Contains(script, `var noCode = "covers no code";`) {
+		t.Fatal("documents.js does not draw the read model's labels, or does not name a document covering no code")
 	}
 	// Each name links to the document's own page in a tab of its own, and
 	// the script puts no handler on it, so a click with Cmd, Ctrl or the
