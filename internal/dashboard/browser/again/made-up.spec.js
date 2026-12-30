@@ -25,9 +25,11 @@ test.beforeEach(({}, testInfo) => {
   fs.appendFileSync(process.env.AGAIN_ORDER, testInfo.title.replace(/ @.*/, "") + "\n");
 });
 
+// A test with a short limit to run out of. The second time it has a long one,
+// so that one meant to pass then does on a busy computer too.
 function ends(title, body) {
   test(title, async ({}, testInfo) => {
-    testInfo.setTimeout(300);
+    testInfo.setTimeout(second ? 15000 : 300);
     await body();
   });
 }
