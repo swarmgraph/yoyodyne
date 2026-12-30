@@ -531,7 +531,7 @@ func TestThePageForOneDocumentLoadsNothingFromAnywhereElse(t *testing.T) {
 		switch strings.TrimSpace(fetched[1]) {
 		case `root + "api/documents/" + encodeURIComponent(id)`, `root + "api/documents"`,
 			`root + "api/document-search?words=" + encodeURIComponent(words)`, `root + "api/standing"`,
-			`root + "api/items/" + encodeURIComponent(item)`, `root + "api/acts/" + act`, `root + "api/acts/ask"`,
+			`root + "api/items/" + encodeURIComponent(item)`, `root + "api/acts/" + act`, `root + "api/acts/ask"`, `root + "api/acts/decide"`,
 			`root + "api/passage-thread?document=" + encodeURIComponent(shown.id) + "&passage=" + encodeURIComponent(passage.address) + byIdentity`,
 			`root + "api/passage-links?at=" + encodeURIComponent(key)`,
 			`root + "api/document-changes?document=" + encodeURIComponent(id)`,
@@ -548,11 +548,11 @@ func TestThePageForOneDocumentLoadsNothingFromAnywhereElse(t *testing.T) {
 	if strings.Contains(script, "sendBeacon") {
 		t.Fatal("document.js sends a beacon; nothing on the page for one document does")
 	}
-	// The act addresses appear only in the four areas made from real
-	// records that take an act: the list of what waits on the owner, the
-	// thread beside a passage, the editor in place, and what became of a
-	// passage's edits, each the section that
-	// begins at its own heading and ends where the next area begins.
+	// The act addresses appear only in the five areas made from real records
+	// that take an act: the list of what waits on the owner, the thread beside
+	// a passage, the editor in place, what became of a passage's edits, and the
+	// judgment of its evidence, each the section that begins at its own heading
+	// and ends where the next area begins.
 	section := func(from, to string) string {
 		start, end := strings.Index(script, from), strings.Index(script, to)
 		if start < 0 || end < start {
@@ -564,8 +564,9 @@ func TestThePageForOneDocumentLoadsNothingFromAnywhereElse(t *testing.T) {
 	outcome := section("// ---- what became of a passage's edits, from real records", "// ---- the impact, delivery and verification panels")
 	thread := section("// ---- the thread beside a passage, from her conversation", "// The graph, centred on the selected passage.")
 	editor := section("// Editing in place:", "// changeInWords says what an edit takes out")
+	judging := section("// judgeControls are", "// checkedEntry is one result:")
 	outside := script
-	for _, inside := range []string{waiting, outcome, thread, editor} {
+	for _, inside := range []string{waiting, outcome, thread, editor, judging} {
 		outside = strings.Replace(outside, inside, "", 1)
 	}
 	for _, reach := range []string{"api/acts", "sendAct(", "postAsk("} {

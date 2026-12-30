@@ -612,6 +612,53 @@ identity. The printed result names that checkout and file, and `--json` carries
 it as `pending_commit`; a document going through a run carries `publishing`
 instead, naming the run.
 
+## Naming the evidence for an agreed passage
+
+A role that writes a document can name, in the same document block, what shows
+that an agreed passage holds:
+
+```json
+"evidence": [
+  {"name": "loan length", "passage": "p12.3", "kind": "check", "names": "make test", "test": "TestALoanIsAFortnight"},
+  {"name": "reads clearly", "passage": "p12.3", "kind": "judgment", "names": "Whether the notice reads clearly"},
+  {"name": "forge setting", "passage": "p12.3", "kind": "outside", "names": "The forge's loan setting", "reader": "development-manager"},
+  {"name": "old check", "remove": true}
+]
+```
+
+A `check` is one of the project's checks on main, written exactly as
+[`main_checks` or `main_forge_checks`](../configuration/where-checks-run.md) has it, with a
+test inside it where one is meant. A `judgment` is for you or the independent
+reviewer. An `outside` entry is something outside the repository that the role
+named as `reader` can have the harness read. The harness keeps the entries in the
+document's header, and the document's page shows [what came of
+each](../reading-a-document-page.md#whether-a-passage-has-been-checked). Removing
+an entry and adding one of the same name replaces it.
+
+Where a role says an edit is `already-true`, its `names` gives the evidence that
+shows it: one or more entries of that passage, by name, separated by commas.
+
+The harness hands the write back, naming each problem, when an entry:
+
+- names a passage that is not there or not agreed;
+- uses a name twice in one document, or a kind that is not one of the three;
+- names a check the project does not declare for its main branch, or a test that
+  appears in no file Git tracks there;
+- names a reader that is not a role;
+- is over 10 for one passage, 100 for the document, or 1 KiB in one text;
+- is removed while an `already-true` outcome still names it;
+
+and when an `already-true` outcome names no entry of its passage.
+
+The role an `outside` entry names records what it found with `observed`, in the
+block it writes to the tracker, naming the document, the entry, whether it held
+and the read it rests on. The harness gives the role an identifier with each read
+of the repository, the factory's health or the forge's settings, and refuses an
+observation from another role or resting on a read it did not record.
+
+A `yoyo` older than this field refuses a document that carries it, so bring
+every running service and the installed command up to date first.
+
 ## What a change to an agreed passage affects
 
 A role that changes an agreed passage in more than wording says, in the same

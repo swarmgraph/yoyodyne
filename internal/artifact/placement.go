@@ -10,8 +10,9 @@ package artifact
 //
 // The store decides this itself from what it is about to write, whatever the
 // owner called the write: nothing a role says makes a revision a placement,
-// and one thing it says stops one being one: what became of a passage it marks
-// agreed, which only an amendment's line can carry (outcomes.go).
+// and what it says beyond the placing stops one being one: what became of a
+// passage it marks agreed, which only an amendment's line can carry
+// (outcomes.go), or the evidence it names (evidence.go).
 
 import (
 	"slices"

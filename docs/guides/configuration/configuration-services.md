@@ -83,7 +83,7 @@ has; a fifth is refused when the file loads, and the refusal names the four.
 | Service | What it is | Default |
 | --- | --- | --- |
 | `slack` | the reporting sink, the `yoyo slack` process that holds this product's two tokens | off |
-| `dashboard` | the read model served to a browser, which also takes the operator's own approve, decline, and ask from a person's own token ([deciding from the page](../reading-the-dashboard-page.md#deciding-from-the-page)) | off |
+| `dashboard` | the read model served to a browser, which also takes the operator's own approve, decline, ask, and judgment of a passage from a person's own token ([deciding from the page](../reading-the-dashboard-page.md#deciding-from-the-page)) | off |
 | `scheduler` | the watch loop — `yoyo work --watch` — that reads the queue and starts what is ready | on |
 | `maintenance` | the periodic pass that keeps the installation converged: reconciling interrupted runs, catching the checkout up, restarting what stopped | on |
 

@@ -693,11 +693,11 @@ func setResponseHeaders(writer http.ResponseWriter) {
 // paths; there is nothing else to send.
 func (s *Server) allowedMethod(writer http.ResponseWriter, request *http.Request) bool {
 	if request.Method != http.MethodGet && request.Method != http.MethodHead && request.Method != http.MethodPost {
-		refuse(writer, request, http.StatusMethodNotAllowed, "this dashboard reads, and takes nothing but the operator's approve, decline, and ask")
+		refuse(writer, request, http.StatusMethodNotAllowed, "this dashboard reads, and takes nothing but the operator's approve, decline, ask, and judgment")
 		return false
 	}
 	if request.Method == http.MethodPost && request.URL.Path != decidePath && request.URL.Path != askPath {
-		refuse(writer, request, http.StatusMethodNotAllowed, "this dashboard takes nothing but approve and decline at "+decidePath+" and ask at "+askPath)
+		refuse(writer, request, http.StatusMethodNotAllowed, "this dashboard takes nothing but approve and decline, and a judgment of a passage, at "+decidePath+" and ask at "+askPath)
 		return false
 	}
 	return true

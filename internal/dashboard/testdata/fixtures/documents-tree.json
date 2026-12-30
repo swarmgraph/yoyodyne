@@ -16,6 +16,17 @@
   "held_bytes": 40211,
   "held_release": "each is released when the operator runs `yoyo document update <name>` for it, or when an epic covering its code is named or extended",
   "overview": "overview",
+  "unmarked": [
+    {
+      "lower": "sample-goals",
+      "upper": "overview",
+      "lower_passage": "A neighbour can borrow a tool for a week and is told when it is due back.",
+      "upper_passage": "The overview, at the top of the document tree.",
+      "commit": "8f2c4e1a9b7d3c5e6f708192a3b4c5d6e7f80912",
+      "at": "2026-12-07T14:00:00Z",
+      "unmarked": true
+    }
+  ],
   "documents": [
     {"id": "documents-pass", "title": "One pass over the whole document set", "kind": "design", "path": "docs/designs/documents-pass.md", "built": "partly built", "state": "needs update", "late_days": 2, "changes": 3, "finding": "the last check found the tree page described as unbuilt", "contradictions": [{"lower": "documents-pass", "upper": "dashboard", "lower_passage": "Every branch opens and closes with a caret.", "upper_passage": "The local web page that shows what the harness is doing.", "commit": "8f2c4e1a9b7d3c5e6f708192a3b4c5d6e7f80912", "at": "2026-12-07T14:00:00Z"}, {"lower": "documents-pass", "upper": "sample-goals", "lower_passage": "It says needs review in bold words.", "upper_passage": "Every goal above is read in plain words, and nothing here is a term only the people who wrote it know.", "commit": "8f2c4e1a9b7d3c5e6f708192a3b4c5d6e7f80912", "at": "2026-12-07T14:00:00Z", "related": "it names the other as supporting it"}], "held_says": "held until epic mode ends, released when the operator runs `yoyo document update documents-pass`, or when an epic covering its code is named or extended", "compare_url": "https://github.com/owner/product/compare/1111111...8f2c4e1", "open_url": "vscode://file/state/document-reading-copy/8f2c4e1/docs/designs/documents-pass.md"},
     {"id": "dashboard", "title": "Dashboard", "kind": "part", "path": "docs/parts/dashboard.md", "built": "built", "state": "needs review", "late_days": 1, "changes": 1, "finding": "1 commit to the code it covers since it was last checked", "workable_now": true},

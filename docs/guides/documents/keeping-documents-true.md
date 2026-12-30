@@ -97,7 +97,7 @@ path or the commit. The same reading runs under `make test`, where a path the
 change in hand removed is escalated to the document's owner rather than failing
 the change, as every other finding in a governed document is.
 
-Three commands answer from these headers and the target branch's history alone.
+Four commands answer from these headers and the target branch's history alone.
 None asks a provider anything or changes anything (`yoyo document update`
 writes a revision, and is described with the scheduled pass below):
 
@@ -143,7 +143,11 @@ writes a revision, and is described with the scheduled pass below):
   checks it but does not revise it until then; the list closes by counting how
   many can be worked now and how many are held.
 
-Each takes `--json`. For a project run by hand, with no supervisor making the
+`yoyo document judge` is the owner's: it records whether an agreed passage holds
+([whether a passage has been
+checked](../reading-a-document-page.md#whether-a-passage-has-been-checked)).
+
+Each of the four takes `--json`. For a project run by hand, with no supervisor making the
 checks, `yoyo document check <id>` makes the quick check of that one document
 against the target branch as it stands now and does nothing else: it hands the
 lightest model the document and the change to the code it covers since its

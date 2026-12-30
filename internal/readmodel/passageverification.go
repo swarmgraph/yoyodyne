@@ -4,7 +4,8 @@ package readmodel
 // the page for its document, and the same state in the delivery and impact
 // panels (docs/designs/verification-made-real.md, rulings 3 to 5). The evidence
 // is named in the document's header, and each entry's result is read from the
-// record of the checks on main. All of it is worked out on every read and kept
+// record of the checks on main, or from the records of judgments and
+// observations (passageevidence.go). All of it is worked out on every read and kept
 // nowhere.
 
 import (
@@ -17,7 +18,9 @@ import (
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/artifact"
+	"github.com/mason-bryant/yoyodyne/internal/doccheck"
 	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
+	"github.com/mason-bryant/yoyodyne/internal/goal"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
@@ -55,6 +58,11 @@ type VerificationRecords struct {
 	AtOrAfter func(ctx context.Context, given, commit string) (bool, error)
 	// DocumentChecks is each document's latest check against the code.
 	DocumentChecks func() (map[string]doccoverage.CheckResult, error)
+	// Results is every judgment and observation recorded, and Approvals the
+	// reviewer's approvals of changes that landed for work serving the passage
+	// asked about, each oldest first.
+	Results   func() ([]doccheck.EvidenceResult, error)
+	Approvals func(ctx context.Context, passage goal.ServedPassage) ([]PassageApproval, error)
 }
 
 // RecordedMainChecks is the checks the configuration declares for main, on this
@@ -72,7 +80,8 @@ type PassageStanding struct {
 
 // PassageEvidence is one piece of evidence and how it stands.
 type PassageEvidence struct {
-	Name string `json:"name"`
+	Name string                `json:"name"`
+	Kind artifact.EvidenceKind `json:"kind,omitempty"`
 	// What is the kind of evidence and what the entry names, in words.
 	What  string `json:"what"`
 	State string `json:"state"`
@@ -101,7 +110,11 @@ type PassageVerification struct {
 	Passage string `json:"passage"`
 	// Agreed says the passage is agreed. Evidence is named for no other, so for
 	// any other there is nothing here.
-	Agreed   bool              `json:"agreed"`
+	Agreed bool `json:"agreed"`
+	// Changed is the revision that last changed the passage's words, which the
+	// owner's judgment of them names. It is always sent, since 0 is the
+	// revision that created the document.
+	Changed  int               `json:"changed"`
 	Standing *PassageStanding  `json:"standing,omitempty"`
 	Evidence []PassageEvidence `json:"evidence"`
 	// Description is the document's own check against the code. It never counts
@@ -139,7 +152,7 @@ func ReadPassageVerification(ctx context.Context, reading DesignDocuments, id, p
 	if !found {
 		return PassageVerification{}, ErrNoSuchPassage
 	}
-	verification := PassageVerification{Commit: reading.Commit, Passage: passage, Agreed: here.Agreed, Evidence: []PassageEvidence{}}
+	verification := PassageVerification{Commit: reading.Commit, Passage: passage, Agreed: here.Agreed, Changed: here.Changed, Evidence: []PassageEvidence{}}
 	if !here.Agreed {
 		return verification, nil
 	}
@@ -162,7 +175,10 @@ func ReadPassageVerification(ctx context.Context, reading DesignDocuments, id, p
 	verification.Unread = append(verification.Unread, outcomes.Unread...)
 	for _, edit := range outcomes.Edits {
 		if edit.Outcome == artifact.OutcomeAlreadyTrue && edit.Names != "" {
-			verification.InWords = fmt.Sprintf("Revision %d recorded this passage as already true and gave its evidence in words: “%s” Nothing checked that evidence, so it does not count toward the state.", edit.Revision, edit.Names)
+			// An outcome that names entries is answered by their results above.
+			if named := artifact.EvidenceNamed(edit.Names); !slices.ContainsFunc(verification.Evidence, func(each PassageEvidence) bool { return slices.Contains(named, each.Name) }) {
+				verification.InWords = fmt.Sprintf("Revision %d recorded this passage as already true and gave its evidence in words: “%s” Nothing checked that evidence, so it does not count toward the state.", edit.Revision, edit.Names)
+			}
 			break
 		}
 	}
@@ -191,6 +207,11 @@ type verifying struct {
 	// main is the record of the checks on main, once it has been asked for.
 	main    *RecordedMainChecks
 	mainErr error
+	// results and approved are the judgments, observations and approvals, once
+	// they have been asked for. One reading is of one passage, whose approvals
+	// these are.
+	results  readOnceFor[doccheck.EvidenceResult]
+	approved readOnceFor[PassageApproval]
 }
 
 // passageStanding is the state alone.
@@ -252,12 +273,12 @@ func (v *verifying) evidence(ctx context.Context, here artifact.PassageReading) 
 		return evidence
 	}
 	entries := v.now.header.EvidenceFor(here.ID)
-	var published publishedWording
-	if slices.ContainsFunc(entries, func(entry artifact.EvidenceEntry) bool { return entry.Kind == artifact.EvidenceCheck }) {
+	published := publishedWording{revision: here.Changed}
+	if slices.ContainsFunc(entries, func(entry artifact.EvidenceEntry) bool { return entry.Kind != artifact.EvidenceOutside }) {
 		published = v.published(ctx, here.Changed)
 	}
 	for _, entry := range entries {
-		each := PassageEvidence{Name: entry.Name, State: EvidenceNotChecked, Reason: ReasonNoResult}
+		each := PassageEvidence{Name: entry.Name, Kind: entry.Kind, State: EvidenceNotChecked, Reason: ReasonNoResult}
 		switch entry.Kind {
 		case artifact.EvidenceCheck:
 			each.What = "A check of the main branch: " + entry.Names
@@ -268,9 +289,11 @@ func (v *verifying) evidence(ctx context.Context, here artifact.PassageReading) 
 		case artifact.EvidenceJudgment:
 			each.What = "A judgment: " + entry.Names
 			each.Says = "No judgment of it is recorded."
+			v.recordedResult(ctx, entry, published, &each)
 		default:
 			each.What = "Something outside the repository: " + entry.Names + ", which the " + entry.Reader.Title() + " can read"
 			each.Says = "The " + entry.Reader.Title() + " has recorded no reading of it."
+			v.recordedResult(ctx, entry, published, &each)
 		}
 		evidence = append(evidence, each)
 	}

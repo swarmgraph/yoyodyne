@@ -1147,6 +1147,10 @@ func (p preparedChat) open(ctx context.Context, hold *runstate.ConversationHold,
 		OverlappedWork: func(ctx context.Context, write runstate.PendingWrite) ([]readmodel.OverlappedWork, error) {
 			return orchestrator.OverlappedByWrite(ctx, chatTracker(processRunner, repository), write)
 		},
+		// What the evidence a document write names is checked against, and where
+		// a role's observation of something outside the repository is kept.
+		Evidence:        conversationEvidence(parts),
+		EvidenceResults: conversationEvidenceResults(parts),
 		// Feedback on a delivered epic's members, which waits on the Lead Product
 		// Manager and is put in front of each of her turns.
 		EpicFeedback: epicFeedbackOf{parts},

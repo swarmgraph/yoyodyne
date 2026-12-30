@@ -249,9 +249,10 @@ func (s *snapshot) wake() {
 	if !s.running {
 		s.running = true
 		s.loops.Add(1)
+		life := s.life // read under mu, because live may set it at any time
 		go func() {
 			defer s.loops.Done()
-			s.loop(s.life)
+			s.loop(life)
 		}()
 	}
 }

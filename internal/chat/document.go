@@ -391,6 +391,9 @@ func (s *Session) refuseWrites(ctx context.Context, writes []artifact.Write) err
 	if err := s.refuseWorkItemReferences(ctx, writes); err != nil {
 		return err
 	}
+	if err := s.refuseUnfoundEvidence(ctx, writes); err != nil {
+		return err
+	}
 	// Last, so what an account answers for is of passages already matched and
 	// outcomes already checked.
 	for index := range writes {
@@ -420,7 +423,7 @@ func (s *Session) refuseUnnamedMarks(writes []artifact.Write) error {
 	return errors.Join(problems...)
 }
 
-// refuseMaskedValues refuses a document whose title, reason, outcomes or body
+// refuseMaskedValues refuses a document whose title, reason, outcomes, evidence or body
 // carries the marker secret masking leaves where it removed a value. A role's reply is
 // masked by shape on its way to the harness (execution.Redactor.
 // WithSecretShapes), so a value in a document that looked like a credential
@@ -448,6 +451,11 @@ func refuseMaskedValues(writes []artifact.Write) error {
 		for _, edit := range write.Settle {
 			if strings.Contains(edit.Names, execution.RedactedMarker) {
 				found = append(found, fmt.Sprintf("what settle names for %s", edit.Passage))
+			}
+		}
+		for _, change := range write.Evidence {
+			if strings.Contains(change.Name+"\n"+change.Names+"\n"+change.Test, execution.RedactedMarker) {
+				found = append(found, fmt.Sprintf("the evidence %q", change.Name))
 			}
 		}
 		write.Impact.EachText(func(_, place string, text *string) {
@@ -1359,6 +1367,9 @@ func (p PendingWrite) body() []string {
 	}
 	for _, edit := range p.Write.Settle {
 		lines = append(lines, fmt.Sprintf("open edit of %s in revision %d: %s", edit.Passage, edit.Revision, outcomeSaid(edit.Outcome, edit.Names)))
+	}
+	for _, change := range p.Write.Evidence {
+		lines = append(lines, evidenceSaid(change))
 	}
 	if asked := p.Write.Impact.Asked(); asked != nil {
 		lines = append(lines, "asks you: "+asked.Asks, "yours because: "+asked.Reason.Says(), "answering unblocks: "+asked.Unblocks)
