@@ -48,3 +48,19 @@ func TestActedOnWorkIsEveryItemTheReplyChanged(t *testing.T) {
 		t.Fatalf("ActedOnWork() = %v, want the two items changed, once each", got)
 	}
 }
+
+// An action carried out that names no work item is counted apart, and reading,
+// or an action that was refused, is not one.
+func TestOtherActionsAreTheOnesCarriedOutThatNameNoItem(t *testing.T) {
+	t.Parallel()
+
+	reply := Reply{Actions: []TrackerOutcome{
+		{Action: TrackerAction{Action: actionSurvey}, Applied: true},
+		{Action: TrackerAction{Action: actionUpdate}, Applied: true, WorkItemID: "yoyodyne-ab2"},
+		{Action: TrackerAction{Action: "handle"}, Applied: true},
+		{Action: TrackerAction{Action: "handle"}, Applied: false},
+	}}
+	if got := reply.OtherActions(); got != 1 {
+		t.Fatalf("OtherActions() = %d, want the one report handled", got)
+	}
+}

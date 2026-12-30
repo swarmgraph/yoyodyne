@@ -88,6 +88,11 @@ func (e epicWakes) Owed(ctx context.Context) (orchestrator.EpicWakeDue, error) {
 	if err != nil {
 		return on, err
 	}
+	paced, err := epicwake.Read(e.parts.stateRoot, product)
+	if err != nil {
+		return on, err
+	}
+	on.Waiting = paced.Waiting()
 	on.Epics, on.Reports = epicBriefs(record, view, standing.Epics), eventReports(events, reports)
 	on.HeldForDevelopmentManager = readmodel.RenderHeldDocuments(standing.DocumentsHeld)
 	return on, nil

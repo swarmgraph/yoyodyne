@@ -48,7 +48,8 @@ package orchestrator
 // again at its next cadence anyway, because the next pass looks at everything
 // this one would have. What a fast retry would buy is turns spent against a
 // provider that is out of capacity, once per pull, for as long as the outage
-// lasts.
+// lasts. A pass that did not fail and left more to do is followed at once
+// (quickstart.go).
 //
 // # The pause and not the intake hold
 //
@@ -86,6 +87,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -248,12 +250,11 @@ type RecurringRole interface {
 }
 
 // RecurringTurnOptions selects recovery within the existing conversation path.
-// A report request is allowed once per pass, outside its work-turn bound, and so
-// is a request to correct an account the harness refused for its shape.
+// Every turn that leaves its report out is asked for it once, outside the pass's
+// turn bound, so no option selects that.
 type RecurringTurnOptions struct {
-	RetryReport bool
 	// CorrectRefused lets the turn hand a refused account's reason back to the
-	// role and read one corrected account in its place.
+	// role and read one corrected account in its place, once a pass.
 	CorrectRefused bool
 	// Stops are the stopped runs a program manager's pass was handed, which are
 	// the only stops its post-mortems may count. See stopcauses.go.
@@ -281,8 +282,9 @@ type Turn struct {
 	// carried on a turn whose wait ended unanswered as well, so the pass's record
 	// says how long it waited either way (runstate.Sweep.ConversationWait).
 	Waited time.Duration `json:"waited,omitempty"`
-	// Turns counts answered provider turns, including a recovered report. It
-	// retains the first reply when the report request fails afterwards.
+	// Turns counts answered provider turns, and not the request for a missing
+	// report, which ReportRetried says was made. It retains the first reply when
+	// that request fails afterwards.
 	Turns         int  `json:"turns,omitempty"`
 	ReportRetried bool `json:"report_retried,omitempty"`
 	MissingReport bool `json:"missing_report,omitempty"`
@@ -345,6 +347,12 @@ type Turn struct {
 	// an item of the work waiting in its conversation. It is carried whichever
 	// way the turn went, for the reason Saved is.
 	ActedOn []string `json:"acted_on,omitempty"`
+	// OtherActions is how many tracker actions that name no work item were
+	// carried out, and CarriedOut what the turn's other request blocks had carried
+	// out, such as a recovery decision on a run, a line each. Both are carried
+	// whichever way the turn went.
+	OtherActions int      `json:"other_actions,omitempty"`
+	CarriedOut   []string `json:"carried_out,omitempty"`
 	// HeldForSending is every work item a document kept held for sending in the
 	// conversation answers, with that document, as the turn left it. With the
 	// account it is what says an item's design or ruling is finished and held
@@ -1391,6 +1399,9 @@ type firing struct {
 	// or left, as the queue it is not given would be, so a pass that took one
 	// ends her request as any pass of the role does (endTakenFirst).
 	namedFirst []runstate.DeliveredWork
+	// quick is why the pass was started without the usual wait, and nil for one
+	// that was not (quickstart.go).
+	quick *quickStart
 }
 
 // run takes one firing's turns and records what they came to. It never returns
@@ -1408,6 +1419,10 @@ func (t Trigger) run(ctx context.Context, f firing) Fired {
 		Agent:     f.agent,
 		Events:    f.events,
 		Criticals: f.criticals,
+	}
+	if f.quick != nil {
+		start := f.quick.QuickStart
+		recorded.QuickStart = &start
 	}
 	if f.request != nil {
 		recorded.Request, recorded.AskedBy = f.request.ID, f.request.AskedBy
@@ -1433,7 +1448,7 @@ func (t Trigger) run(ctx context.Context, f firing) Fired {
 	var merged *sweep.Result
 	var problems []string
 	var pending []triage.WindowPosition
-	options := RecurringTurnOptions{RetryReport: true, CorrectRefused: true, Stops: f.stops, EpicEvents: f.epicEvents}
+	options := RecurringTurnOptions{CorrectRefused: true, Stops: f.stops, EpicEvents: f.epicEvents}
 	// wide is every pass but one an event of a named epic started, which is given
 	// only its message and what concerns its own previous passes.
 	wide := !f.epicEvents
@@ -1588,6 +1603,14 @@ func (t Trigger) run(ctx context.Context, f firing) Fired {
 	// named is the latest reading's items the Lead Product Manager put first
 	// for this pass, said at the top of each turn's message.
 	var named string
+	// What the role's last pass came to opens the first turn's message, above
+	// everything else it is handed.
+	lastPass, err := t.lastPassSection(task.Role, f.agent, f.quick)
+	if err != nil {
+		problems = append(problems, err.Error())
+	}
+	// unreported is how many turns in a row have given no account.
+	unreported := 0
 	limit := task.Turns()
 	for turn := 0; turn < limit; turn++ {
 		// A session waiting to restart onto a new build is let have the turn in
@@ -1599,6 +1622,7 @@ func (t Trigger) run(ctx context.Context, f firing) Fired {
 				merged.Status = sweep.StatusMore
 			}
 			fired.Truncated = true
+			recorded.Ended = runstate.PassEndRestart
 			problems = append(problems, describeEndedForMove(name, task.Role, turn))
 			break
 		}
@@ -1660,22 +1684,27 @@ func (t Trigger) run(ctx context.Context, f firing) Fired {
 		if named != "" {
 			message = named + "\n" + message
 		}
+		if turn == 0 && lastPass != "" {
+			message = lastPass + "\n\n" + message
+		}
 		answered, err := t.Roles.Wake(ctx, task.Role, f.agent, pass, task.ModelSelector(), message, options)
 		recorded.ConversationWait += max(answered.Waited, 0)
 		if err != nil {
 			recorded.FailureOutput = runstate.FailureOutputTail(answered.FailureOutput)
 		}
-		// A recovery request asks only for the previous turn's account. It spends
-		// no work turn and is never offered again on this pass.
 		options.FreshAfter, options.FreshReason = "", ""
 		if answered.ReportRetried {
-			options.RetryReport = false
 			recorded.ReportRetried = true
+			recorded.ReportRequests++
 		}
 		if answered.RefusalCorrected {
 			options.CorrectRefused = false
 		}
-		recorded.MissingReport = recorded.MissingReport || answered.MissingReport
+		// A later turn that gives its report settles an earlier one's omission; a
+		// turn that never answered settles nothing.
+		if err == nil || answered.MissingReport {
+			recorded.MissingReport = answered.MissingReport
+		}
 		if answered.Replacement != nil {
 			recorded.ConversationReplacement = answered.Replacement
 		}
@@ -1692,6 +1721,15 @@ func (t Trigger) run(ctx context.Context, f firing) Fired {
 		recorded.CostUSD += answered.CostUSD
 		fired.SentBytes += max(answered.StartBytes, 0)
 		fired.Documents += max(answered.DocumentsWritten, 0)
+		recorded.Documents += max(answered.DocumentsWritten, 0)
+		recorded.OtherActions += max(answered.OtherActions, 0)
+		for _, act := range answered.CarriedOut {
+			if len(recorded.Acts) < runstate.MaxSweepSavedWrites {
+				recorded.Acts = append(recorded.Acts, act)
+			} else {
+				recorded.OtherActions++
+			}
+		}
 		// And so is what it saved: a memory or a lane report is kept the moment its
 		// store records it, so a turn that failed afterwards still made it.
 		for _, saved := range answered.Saved {
@@ -1703,6 +1741,11 @@ func (t Trigger) run(ctx context.Context, f firing) Fired {
 		// the other two traces a finding can leave.
 		recorded.Wording = terms.MergeFindings(recorded.Wording, answered.Wording)
 		actedOn = append(actedOn, answered.ActedOn...)
+		for _, item := range answered.ActedOn {
+			if len(recorded.ActedOn) < runstate.MaxSweepSavedWrites && !slices.Contains(recorded.ActedOn, item) {
+				recorded.ActedOn = append(recorded.ActedOn, item)
+			}
+		}
 		// What the conversation keeps held is a state, so the last turn's
 		// reading stands over the earlier ones.
 		if answered.HeldForSending != nil || err == nil {
@@ -1749,6 +1792,7 @@ func (t Trigger) run(ctx context.Context, f firing) Fired {
 			// turns gave and is tried again once the new build is running.
 			if drained, restarted := drainedForRedeploy(ctx); restarted {
 				recorded.StoppedForRestart = true
+				recorded.Ended = runstate.PassEndRestart
 				if merged != nil {
 					merged.Status = sweep.StatusMore
 					fired.Truncated = true
@@ -1762,6 +1806,7 @@ func (t Trigger) run(ctx context.Context, f firing) Fired {
 			}
 			if recorded.Turns == 0 && errors.Is(err, runstate.ErrConversationHeld) && f.trigger.Valid() {
 				recorded.Missed = &runstate.MissedPass{Trigger: f.trigger, How: runstate.MissConversationHeld}
+				recorded.Ended = runstate.PassEndNotStarted
 				problems = append(problems, fmt.Sprintf("the %s of %s missed its first turn because its wait for the conversation ended: %v; nothing was asked, and the next pass carries the work", f.trigger.Describe(), name, err))
 				// No provider turn failed. Keep the instance's cursor where it was
 				// and name the holder on the miss rather than raising a failure.
@@ -1774,6 +1819,7 @@ func (t Trigger) run(ctx context.Context, f firing) Fired {
 			var notStarted *NotStartedError
 			if recorded.Turns == 0 && errors.As(err, &notStarted) && notStarted.Cause.Valid() {
 				recorded.NotStarted = notStarted.Cause
+				recorded.Ended = runstate.PassEndNotStarted
 				fired.NotStarted = notStarted.Cause
 				// No turn ran on anything, so the record names no model: the one the
 				// conversation would have asked for is not what the pass ran on.
@@ -1794,6 +1840,13 @@ func (t Trigger) run(ctx context.Context, f firing) Fired {
 			// partial rather than failed, and only that turn's findings are
 			// missing from the record. A turn whose reply was refused is still a
 			// failure, because what failed there is the role's own answer.
+			recorded.Ended = runstate.PassEndTurnFailed
+			switch {
+			case recorded.Turns == 0 && errors.Is(err, ErrRoleUnreachable):
+				recorded.Ended = runstate.PassEndNotStarted
+			case providerFailed(ctx, answered, err):
+				recorded.Ended = runstate.PassEndProviderFailed
+			}
 			if merged != nil && providerFailed(ctx, answered, err) {
 				merged.Status = sweep.StatusMore
 				fired.Truncated = true
@@ -1820,18 +1873,36 @@ func (t Trigger) run(ctx context.Context, f firing) Fired {
 				"the provider compacted turn %d of the recurring task %s %d times, so its pass is partial: what the compactions dropped is only in the %s's conversation record, and the rest waits for the next firing",
 				turn+1, name, len(answered.Compactions), task.Role))
 		}
-		if answered.Result == nil && merged != nil {
+		if answered.Result == nil {
+			unreported++
+		} else {
+			unreported = 0
+		}
+		// The last account given said there is more to do, so one turn without its
+		// own does not end the pass; two in a row do.
+		goesOn := answered.Result == nil && merged != nil && merged.Status == sweep.StatusMore && unreported < 2
+		if goesOn {
+			problems = append(problems, fmt.Sprintf(
+				"turn %d of the recurring task %s gave no closing account%s; the last account given said there was more to do, so the pass went on: what turn %d found is only in the %s's conversation unless a later turn reported it, and its saved writes, reports and admissions stand",
+				turn+1, name, omittedHow(answered), turn+1, task.Role))
+		} else if answered.Result == nil && merged != nil {
 			// An earlier turn gave a valid account, so the pass keeps it rather than
 			// failing: what those turns found, saved, filed and admitted stands, and
-			// only this turn's findings are missing from the record. The pass ends
-			// here as partial, since this turn's work has no account to carry on from.
+			// only the findings of the turns without one are missing from the record.
+			recorded.Ended = runstate.PassEndNoReport
+			ending := ""
+			if unreported >= 2 {
+				recorded.Ended = runstate.PassEndTwoUnreported
+				ending = ", the second turn in a row without one"
+			}
 			merged.Status = sweep.StatusMore
 			fired.Truncated = true
 			problems = append(problems, fmt.Sprintf(
-				"turn %d of the recurring task %s gave no closing account%s, so the pass keeps the account its earlier turns gave and is recorded as partial: what turn %d found is only in the %s's conversation, and its saved writes, reports and admissions stand",
-				turn+1, name, omittedHow(answered), turn+1, task.Role))
+				"turn %d of the recurring task %s gave no closing account%s%s, so the pass keeps the account its earlier turns gave and is recorded as partial: what turn %d found is only in the %s's conversation, and its saved writes, reports and admissions stand",
+				turn+1, name, omittedHow(answered), ending, turn+1, task.Role))
 		} else if answered.Result == nil {
 			failed = true
+			recorded.Ended = runstate.PassEndNoReport
 			problems = append(problems, fmt.Sprintf(
 				"turn %d of the recurring task %s produced no account of itself, so the pass failed and its findings remain unrecorded outside the %s's conversation",
 				turn+1, name, task.Role))
@@ -1850,12 +1921,15 @@ func (t Trigger) run(ctx context.Context, f firing) Fired {
 				merged.Status = sweep.StatusMore
 			}
 		}
-		if answered.Result == nil || compactedTwice {
+		if (answered.Result == nil && !goesOn) || compactedTwice {
 			// Work cannot complete without its account; the next pass carries any
 			// unread docket entries and all writes this pass already saved. A
 			// turn compacted twice ends the pass where it stands.
 			if compactedTwice && merged != nil {
 				merged.Status = sweep.StatusMore
+			}
+			if recorded.Ended == "" {
+				recorded.Ended = runstate.PassEndCompacted
 			}
 			break
 		}
@@ -1877,6 +1951,7 @@ func (t Trigger) run(ctx context.Context, f firing) Fired {
 					message = back
 					continue
 				}
+				recorded.Ended = runstate.PassEndComplete
 				break
 			}
 			// The account said complete, and a critical it was shown is still
@@ -1885,6 +1960,7 @@ func (t Trigger) run(ctx context.Context, f firing) Fired {
 			merged.Status = sweep.StatusMore
 			if turn+1 >= limit {
 				fired.Truncated, fired.OutOfTurns = true, true
+				recorded.Ended = runstate.PassEndTurnLimit
 				problems = append(problems, fmt.Sprintf(
 					"the pass of the recurring task %s said it was complete while the critical report(s) %s it was shown stand unhandled, and all %d of its turns are spent, so it is recorded as partial and they wait on the next pass",
 					name, strings.Join(standing, ", "), limit))
@@ -1913,12 +1989,16 @@ func (t Trigger) run(ctx context.Context, f firing) Fired {
 			// places, because a truncated pass and a finished one produce the same
 			// short report and nothing else distinguishes them.
 			fired.Truncated, fired.OutOfTurns = true, true
+			recorded.Ended = runstate.PassEndTurnLimit
 			problems = append(problems, fmt.Sprintf(
 				"the recurring task %s still had more to do after all %d of its turns, so its pass is partial and the rest waits for the next firing",
 				name, limit))
 			break
 		}
 		message = continueMessage(name)
+		if goesOn {
+			message += "\n" + unreportedTurnMessage
+		}
 	}
 	if docket != nil {
 		delivery, problem := docket.Remaining()
@@ -2627,8 +2707,9 @@ func missingReportReplacement(earlier []runstate.Sweep, limit int) (string, stri
 			continue
 		}
 		// Older passes recorded the absence only in this sentence. Read those
-		// too, so deploying the fix can recover a conversation already drifting.
-		missing := pass.MissingReport || strings.Contains(pass.Problem, "answered in prose without a sweep block")
+		// too, so deploying the fix can recover a conversation already drifting. A
+		// pass that says why it ended says so of an omission a later turn made good.
+		missing := pass.MissingReport || (pass.Ended == "" && strings.Contains(pass.Problem, "answered in prose without a sweep block"))
 		if !missing || pass.ConversationID == "" {
 			break
 		}
@@ -2877,14 +2958,18 @@ func continueMessage(name string) string {
 	}, "\n")
 }
 
+// unreportedTurnMessage is added where the turn before gave no closing account:
+// what it found is on no record unless this turn's account says it.
+const unreportedTurnMessage = "Your last turn gave no closing report, even when asked, so what it found is not on the pass's record. Put it in this turn's report too. A second turn in a row without one ends the pass."
+
 // omittedHow finishes the sentence saying a turn gave no closing account: how
 // it came to give none.
 func omittedHow(answered Turn) string {
 	switch {
 	case answered.MissingReport && answered.ReportRetried:
-		return ", even after the one request for it"
+		return ", even after the request for it"
 	case answered.MissingReport:
-		return ", and the one request for a missing account had already been spent on this pass"
+		return ""
 	default:
 		return " the harness could read"
 	}
@@ -2903,7 +2988,7 @@ func omittedHow(answered Turn) string {
 // pass was handed waiting work.
 func closingContract(f firing, handedWork bool) string {
 	lines := []string{
-		"End this turn with its closing account, exactly as the first turn of this pass did: a pass asks for a missing account at most once, and a turn that gives none leaves what it found out of the pass's record.",
+		"End this turn with its closing account, exactly as the first turn of this pass did: a turn that leaves it out is asked for it once, and one that still gives none leaves what it found out of the pass's record.",
 		"",
 		sweep.Contract() + f.batch.contract(),
 	}

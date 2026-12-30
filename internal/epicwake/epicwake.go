@@ -19,6 +19,10 @@
 //   - a pass that recorded a document moved its events forward, however many
 //     of its turns it used, so it is followed by another after Soon and is not
 //     one of those passes;
+//   - a role's pass may start sooner than any of these where its last one ended
+//     with more to do or two or more of its events wait; the scheduler decides
+//     that from the pass records (internal/orchestrator/quickstart.go) and such
+//     a pass is recorded and counted here as any other;
 //   - one that moved up can be sent back to the role it moved up from, by the
 //     Lead Product Manager or the operator, with a reason and its count of passes
 //     started again (Store.SendBack).
@@ -382,6 +386,18 @@ func (r Record) Due(now time.Time) map[domain.AgentRole]Due {
 		}
 	}
 	return owed
+}
+
+// Waiting is every event that still owes its role a pass, whether or not one is
+// due yet: what a pass started without the usual wait is for.
+func (r Record) Waiting() map[domain.AgentRole][]Kept {
+	waiting := map[domain.AgentRole][]Kept{}
+	for _, event := range r.Events {
+		if _, owes := event.due(); owes {
+			waiting[event.Role] = append(waiting[event.Role], event)
+		}
+	}
+	return waiting
 }
 
 // woken records that a pass of role was started for the events, by key.

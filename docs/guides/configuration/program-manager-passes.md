@@ -65,7 +65,8 @@ agents:
 - **`every`** is the instance's schedule, measured from its last pass like a
   task's, and floored at the same `5m`. An instance with `every` fires as a
   recurring task on that cadence whether or not anything happened; one without
-  it is woken by its events alone.
+  it is woken by its events, and by nothing else but a request for a pass and
+  work its last pass left (below).
 - **`on`** is what else wakes it: `landings` (a run that landed its change),
   `stoppages` (every developer run ending `failed`, `timed_out`, or `cancelled`,
   or leaving its work item waiting on a decision), and `admissions` (work created
@@ -94,6 +95,16 @@ does not make them twice; [reading what the recurring tasks
 found](../reading-what-the-recurring-tasks-found.md#reading-what-the-recurring-tasks-found) says how the record
 names them.
 
+**A pass with work left is followed at once.** Where an instance's last pass
+ended with more to do and did not fail, its next one starts within a minute,
+with no new event and no schedule due, and without the two minutes of quiet or
+the `5m` minimum below. It is handed whatever events stand past the cursor, as a
+scheduled pass is, and moves the cadence as one does. The rules are every recurring pass's: at most
+three such starts in a row, none after one that carried nothing out, and all the
+same pauses and limits ([a pass with work left](recurring-tasks.md)). An instance
+with no `triggers` block is never started this way, and while epic mode is on no
+instance is.
+
 **An event that arrives late is still carried.** The tracker's export is written
 after the tracker's own write, and a run record is readable only once it is
 saved, so an entry can say it happened before a pass was taken and appear only
@@ -113,7 +124,8 @@ fifteen-minute bound or the caller's earlier deadline. A wait that runs out is
 recorded as a missed pass naming the holder, and the events wait past the cursor.
 A wake armed by events is not taken sooner than the
 `5m` minimum after the instance's last pass, which also paces the retry of a pass
-that failed. And while the provider is answering nobody an armed wake waits
+that failed; only a pass asked for, or one that follows a pass with work left, is
+taken sooner. And while the provider is answering nobody an armed wake waits
 rather than being recorded as a refusal on every pull; the schedule, which its
 cadence paces, is what records the wait. A pass taken for events moves the
 cadence as a scheduled one does, so the scheduled pass is not taken a minute
@@ -147,8 +159,8 @@ five of the rest — as waiting, taken, joined, completed, or failed, with when.
 cadence as an events pass does.
 
 **The triggers may name a model of their own.** A `model` under `triggers` is
-the model the passes those triggers start ask for — the scheduled pass and a pass
-its events wake — so a trial of a cheaper model for routine passes leaves every
+the model the passes those triggers start ask for — the scheduled pass, a pass
+its events wake, and one that follows at once a pass with work left — so a trial of a cheaper model for routine passes leaves every
 other turn of the instance on the agent's own `model`:
 
 ```yaml

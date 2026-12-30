@@ -98,6 +98,9 @@ func TestAConversationRoleAsksForMCPCallsAndGetsTheResultsBack(t *testing.T) {
 	if len(provider.requests) != 2 || len(calls.asked) != 1 || len(calls.asked[0]) != 2 {
 		t.Fatalf("turns=%d asks=%v", len(provider.requests), calls.asked)
 	}
+	if len(reply.CarriedOut) != 0 {
+		t.Fatalf("CarriedOut = %q, want a read to be no act", reply.CarriedOut)
+	}
 	if len(reply.MCPCalls) != 1 || len(reply.MCPCalls[0].Calls) != 2 {
 		t.Fatalf("reply calls = %#v", reply.MCPCalls)
 	}
@@ -160,8 +163,12 @@ func TestAnActCallIsRecordedUnderTheActGrant(t *testing.T) {
 	}}
 	options.MCP = calls
 	session := openTestSession(t, options)
-	if _, err := session.Send(context.Background(), "Send it."); err != nil {
+	reply, err := session.Send(context.Background(), "Send it.")
+	if err != nil {
 		t.Fatal(err)
+	}
+	if len(reply.CarriedOut) != 1 || reply.CarriedOut[0] != "outside tool call mail.send" {
+		t.Fatalf("CarriedOut = %q, want the call that changed something", reply.CarriedOut)
 	}
 	record := calls.callers[0].Record()
 	if record.Kind != mcpcall.CallerConversation || record.Agent != "architect" || record.Conversation != session.state.ConversationID || record.Turn != 1 {

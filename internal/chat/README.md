@@ -229,10 +229,12 @@ pick the message size limit.
 
 ### How does a pass that forgot its closing report get asked again?
 `roleConversation.Wake` in `internal/cli/recurring.go`: if the reply has no
-report block it sends `sweep.ReportRequest()` once (`RetryReport` /
-`ReportRetried`); if the block was refused, it sends
-`sweep.CorrectionRequest(reason)` once (`CorrectRefused` /
-`RefusalCorrected`). Repeated pass failures are written into the next pass's
+report block it sends `sweep.ReportRequest()`, once in every turn that leaves
+the report out (`ReportRetried`); the request is not counted as one of the
+pass's turns. If the block was refused, it sends
+`sweep.CorrectionRequest(reason)`, once a pass (`CorrectRefused` /
+`RefusalCorrected`). When a pass goes on without a report, and when it ends, is
+`Trigger.run`'s to decide (`internal/orchestrator/recurring.go`). Repeated pass failures are written into the next pass's
 message by `Trigger.PassFailures`; who they go to is
 `ownership.ResolvePassFailureForRole`, and the end of what a failed turn
 printed is `Session.FailureOutput`.
@@ -474,6 +476,7 @@ every role is told about both is `surveyClause`, carried in `itemReadClause`.
 | `observed.go` | the `observed` tracker action, by which the role an `outside` evidence entry names records what it found, resting on a read the harness recorded for it here (`recordObserved`, `recordedRead`, through `Options.EvidenceResults`), and the identifier handed over with each such read (`noteRead`, `readsRecorded`) |
 | `documentevidence.go` | what a document write's evidence is checked against beside the document: the declared checks, the tracked files, and the already-true outcomes that left the header (`refuseUnfoundEvidence`, `refuseHeldRemovals`, through `Options.Evidence`) |
 | `stopcause.go` | a program manager's post-mortems of stopped runs: counting the stops its pass was handed (`HandStops`) and filing each cause's one report, over `runstate/stopcause.go` |
+| `carriedout.go` | what a reply's request blocks had carried out — recovery decisions, configuration, restart and pass requests, landed defects, hand steps, post-mortems, evaluations, outside calls that change something — noted a line each on `Reply.CarriedOut` as each round takes effect, for the pass's record (`runstate.Sweep.Acts`); a new block that acts is noted here |
 | `refusedblock.go` | a block other than the tracker's that cannot be read, or whose proposal fails its checks, is refused alone (`parsedReply.Refused`, `settleRefusedBlocks`): audited, recorded as `reply.block.refused`, said on `Reply.RefusedBlocks`, and told to the role with the round's results; a role without authority for the kind is still refused whole (`refusedBlockAuthority`) |
 | `exchange.go` | one role asking another (`conductAsk`) |
 | `freshness.go`, `refresh.go` | how old the role's picture of the product is, and refreshing it |
