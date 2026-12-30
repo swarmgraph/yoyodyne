@@ -12,19 +12,26 @@ covers:
     - internal/intake
     - internal/intakerules
     - internal/repositoryread
+checked_at: 2639bbe3f810bb99ab6c78db0215b2a2fc866f23
 built: built
 parent: configuration
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-07T18:00:00Z
-    reason: 'Moved out of the agents configuration guide (agents.md) to bring it toward the 60 KB guide limit (splitting the agents guide, first part, yoyodyne-t67d). Ten whole sections are moved word for word, from how long one role may ask another to reading the repository from a conversation, with an opening paragraph added and every link to them repointed.'
+    at: 2026-12-30T05:29:10.102747Z
+    reason: The section said an agent's set of tools is read off the role and never written, and that no key switches repository reading off or moves its limits. At 2639bbe3 a role definition and an agent's tools key change the set, and tools.bounds lowers the request and round limits.
+approved:
+    policy: approvals.designs
+    revision: 1
+    by: harness
+    at: 2026-12-30T05:29:10.102747Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 155, for document-155.1 under the automatic approval policy
 ---
 # Configuring the agents' conversations, and what they may read and call
 
-Part of: configuration
+Part of: overview > configuration
 
 This guide is for an operator deciding how the agents' conversations behave and
 what the agents may reach beyond them, in `.yoyodyne/config.yaml`. It answers
@@ -916,24 +923,30 @@ directory holds, at a recorded commit. It is here beside research because it is
 the same shape and the opposite arrangement: research is evidence from outside
 the repository, run by a command you wrote and off until you name one; this is
 evidence from inside it, run by the harness's own Git, and **there is nothing to
-configure**. No key switches it on, none switches it off, and none moves a
-bound. [The conversation guide](../conversation/the-other-agents.md#reading-the-repository-at-a-recorded-commit)
-says how a role uses it; what belongs here is why the file you are reading has
-no say in it.
+switch on**. No key of its own configures it. What a project can do is take it
+away from an agent, or lower its limits, with the same keys that do so for any
+other tool. [The conversation guide](../conversation/the-other-agents.md#reading-the-repository-at-a-recorded-commit)
+says how a role uses it; what belongs here is how far the file you are reading
+has a say in it.
 
-**Which roles hold it is the role-capability registry's, in Go.** The three
+**Which shipped roles hold it is the role-capability registry's, in Go.** The three
 management bundles and the program manager's hold `repository.read` and
-`repository.list`, and the program manager's alone holds `repository.search`
+`repository.list`, and of these only the program manager's holds `repository.search`
 beside them; the developer's
 and the reviewer's hold `repository.read` alone, which is the harness reading a
 change or a context bundle on their behalf rather than a path they name. `yoyo
-config show` reports both under each agent's `capabilities`, and — as with every
-capability — the set is read off the role and never written: a `capabilities`
-key in this file is refused like any other key that does not exist. A persona
-cannot widen it either, because the block is refused where the reply is read
-whatever the persona said.
+config show` reports these under each agent's `capabilities`. A
+`capabilities` key in this file is refused like any other key that does not
+exist, but two things change the set. A
+[role definition](configuration-roles.md#protected-role-definitions) may add or
+remove tools from the shipped role it extends, once a person has activated it,
+and an agent's [`tools` key](configuration-roles.md#narrowing-one-agents-tools)
+may narrow what its role or definition holds, never widen it. Taking away either
+`repository.read` or `repository.list` leaves a conversation with neither
+reading nor listing, and search needs all three. A persona cannot widen the set,
+because the block is refused where the reply is read whatever the persona said.
 
-**The bounds are the protocol's rather than yours**, for the reason
+**The bounds start as the protocol's**, for the reason
 `max_queries_per_turn` cannot be raised past four: what is bounded is the size
 of a prompt. One reply names at most six paths; one read returns at most 48 KiB
 of a file and one reply's reads together at most 96 KiB, a file beyond that
@@ -941,8 +954,9 @@ being cut with the cut declared, its whole size named, and the bytes that remain
 counted, and read on in parts by naming `"offset"` in the next request; a listing returns at most 400 names, a longer one saying how many
 names remain and listed on in parts the same way, with `"offset"` counted in
 names; one message reads at most
-twice. A `research`-style block for it would be a bound a project could
-configure past, which is the thing this section exists to say there is not.
+twice. An agent's `tools.bounds` may lower how many requests one reply makes and
+how many rounds one message takes. Nothing raises them, and nothing changes the
+byte limits.
 
 **Every read is against the tree of the commit `HEAD` names at that moment**, in
 the repository this configuration's `product.repository` resolves to — the
