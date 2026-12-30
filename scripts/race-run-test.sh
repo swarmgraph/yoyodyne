@@ -152,6 +152,29 @@ else
 fi
 
 cases=$((cases + 1))
+name="with -skip, the tests it matches run in no part and every other test runs once"
+# The first, the second and the last part each hold one of the tests left out,
+# TestDeclaredOnTwoLines being one the name reading misses.
+for parts in 3 1; do
+	bad=
+	if output=$(cd "$repo" && sh scripts/race-run.sh "$wrapper" 5m "$parts" -skip '^(TestAlpha|TestAlphaLonger|TestDeclaredOnTwoLines|TestOther)$' ./... 2>&1); then
+		for test in TestAlpha TestAlpha/TestBeta TestAlphaLonger TestDeclaredOnTwoLines TestOther; do
+			[ "$(runs "$output" "$test")" = 0 ] || bad="$bad $test"
+		done
+		for test in TestBeta TestDelta TestEpsilon TestGamma; do
+			[ "$(runs "$output" "$test")" = 1 ] || bad="$bad $test"
+		done
+	else
+		bad=" race-run.sh failed"
+	fi
+	if [ -n "$bad" ]; then
+		fail "$name, in $parts parts: wrong for$bad" "$output"
+	else
+		echo "ok   $name, in $parts parts"
+	fi
+done
+
+cases=$((cases + 1))
 name="a failing test in one part fails the whole run"
 if output=$(cd "$repo" && RACE_RUN_TEST_FAIL=1 sh scripts/race-run.sh "$wrapper" 5m 3 ./... 2>&1); then
 	fail "$name: race-run.sh passed" "$output"

@@ -15,6 +15,7 @@
 // they waited (the Lead Product Manager's decision of 2026-11-19). It runs
 // every gate a person's cut runs (scripts/cut-release.sh, in its automatic
 // mode, in a worktree of its own at the named commit, handed main's notes),
+// except a check GitHub has already passed on that commit (github.go),
 // and pushes the tag under the harness's identity. Notes that are missing,
 // older than the decision, naming no commit or one main does not hold, naming
 // a commit that could not publish them (publishesNotes), or carrying a stale
@@ -77,8 +78,9 @@ import (
 const StepName = "release"
 
 const (
-	// CutTimeout bounds the gates: the getting-started walkthrough, make check, and the
-	// release build, which a person's cut runs in about forty minutes.
+	// CutTimeout bounds each thing the cut launches here, from when it launches:
+	// all of the gates at once, which a person's cut runs in about forty
+	// minutes, or one check GitHub gave no result for.
 	CutTimeout = 2 * time.Hour
 	// gitTimeout bounds one Git command, and pushTimeout one that reaches the
 	// remote.
@@ -96,14 +98,32 @@ const (
 )
 
 // The gates a person's cut holds, in the order scripts/cut-release.sh runs
-// them, which a cut's intent records as passed.
-var gates = []string{
-	"HEAD at the commit the notes name, which origin's default branch holds, with a clean tree",
-	"the release's notes",
-	"release readiness, matching the notes' stamp",
-	"the getting-started walkthrough",
-	"make check",
-	"the release build",
+// them, which a cut's intent records as passed. wholeChecks are the ones the
+// list of GitHub's checks can stand in for, and listedGates what the script
+// runs in their place where the commit carries that list.
+var (
+	gatesBefore = []string{
+		"HEAD at the commit the notes name, which origin's default branch holds, with a clean tree",
+		"the release's notes",
+		"release readiness, matching the notes' stamp",
+	}
+	wholeChecks  = []string{"the getting-started walkthrough", "make check"}
+	listedGates  = []string{"the macOS tests", "the tests GitHub's machines skip"}
+	releaseBuild = "the release build"
+)
+
+// gatesOf names the gates a passed cut ran here.
+func gatesOf(plan checkPlan) []string {
+	ran := append([]string(nil), gatesBefore...)
+	if !plan.listed {
+		ran = append(ran, wholeChecks...)
+		return append(ran, releaseBuild)
+	}
+	ran = append(append(ran, listedGates...), releaseBuild)
+	for _, check := range plan.here {
+		ran = append(ran, check.says())
+	}
+	return ran
 }
 
 // Tracker is the work the cut reads and the release item it writes on. It is
@@ -167,6 +187,12 @@ type Cutter struct {
 	// published release (unpublished.go), and nil where nothing is wired, which
 	// reads none.
 	Forge ReleaseForge
+	// GitHub is what the cut asks for the results of the checks the tagged
+	// commit's list gives to GitHub (github.go), and nil runs every check here.
+	GitHub CheckResults
+	// Turns is the machine's line for heavy checks, which everything the cut
+	// runs here waits in, and nil where the project names no heavy check.
+	Turns Turns
 	Now   func() time.Time
 }
 
@@ -384,7 +410,7 @@ func (c *Cutter) cut(ctx context.Context, cuts []runstate.ReleaseCut, item beads
 		return skipped(step, fmt.Sprintf("where origin/%s is could not be read, so %s is not cut on this pass: %v", branch, version, err))
 	}
 	for _, cut := range cuts {
-		if cut.Version == version && cut.ReadAtMain() == head && cut.State != runstate.ReleaseCutStale {
+		if cut.Version == version && cut.ReadAtMain() == head && cut.State != runstate.ReleaseCutStale && !cut.AwaitingGitHub {
 			return skipped(step, fmt.Sprintf("%s was refused when origin/%s held %s, which it still does, and is tried again once it moves: %s", version, branch, short(head), cut.Detail))
 		}
 	}
@@ -431,7 +457,15 @@ func (c *Cutter) cut(ctx context.Context, cuts []runstate.ReleaseCut, item beads
 		return c.handBack(ctx, cuts, refused, digest, fmt.Sprintf("%s on origin/%s names commit %s, but %s", notes, branch, short(commit), why))
 	}
 
-	result, output, cleared, err := c.gates(ctx, version, commit, text)
+	plan, waiting := c.askGitHub(ctx, cuts, &refused, branch)
+	if waiting != nil {
+		return *waiting
+	}
+
+	result, output, cleared, err := c.gates(ctx, version, commit, text, plan)
+	if errors.Is(err, errPaused) {
+		return skipped(step, fmt.Sprintf("%s was not cut on this pass, because %v%s", version, err, cleared.after("; ")))
+	}
 	if err != nil {
 		return failed(step, fmt.Sprintf("the gates for %s at %s could not be run: %v%s", version, short(commit), err, cleared.after("; ")))
 	}
@@ -469,7 +503,7 @@ func (c *Cutter) cut(ctx context.Context, cuts []runstate.ReleaseCut, item beads
 	intent := refused
 	intent.State = runstate.ReleaseCutIntent
 	intent.ReadinessVerdict, intent.ReadinessDefinition, intent.NotesDigest = verdict, definition, digest
-	intent.Gates = append([]string(nil), gates...)
+	intent.Gates = gatesOf(plan)
 	intent.Detail = fmt.Sprintf("every gate passed on %s; the tag has not been written yet", short(commit))
 	if err := c.Cuts.Put(intent); err != nil {
 		return failed(step, fmt.Sprintf("the gates for %s passed, but the intent to cut it could not be recorded, so no tag was written: %v", version, err))
@@ -805,13 +839,15 @@ func (c *Cutter) announce(ctx context.Context, cut runstate.ReleaseCut) (runstat
 func (c *Cutter) note(cut runstate.ReleaseCut) string {
 	switch {
 	case cut.State == runstate.ReleaseCutPushed:
-		return fmt.Sprintf("The harness cut %s and pushed its tag to %s at %s, under its own identity, on commit %s. Every check a person's cut runs passed on that commit first: %s. The notes' readiness stamp ended in %s, pinned to %s, and matched a fresh reading. Cut by %s. This is the evidence this item's done condition asks for; the release step closes this item on its next pass where the run that landed its notes left it open for the tag, and otherwise the Lead Product Manager closes it.",
-			cut.Version, c.remote(), local(cut.UpdatedAt), cut.Commit, strings.Join(cut.Gates, "; "), orNone(cut.ReadinessVerdict), orNone(cut.ReadinessDefinition), orNone(cut.CutBy))
+		return fmt.Sprintf("The harness cut %s and pushed its tag to %s at %s, under its own identity, on commit %s. Every release check passed on that commit first. Run here: %s.%s The notes' readiness stamp ended in %s, pinned to %s, and matched a fresh reading. Cut by %s. This is the evidence this item's done condition asks for; the release step closes this item on its next pass where the run that landed its notes left it open for the tag, and otherwise the Lead Product Manager closes it.",
+			cut.Version, c.remote(), local(cut.UpdatedAt), cut.Commit, strings.Join(cut.Gates, "; "), acceptedSays(cut.GitHubResults), orNone(cut.ReadinessVerdict), orNone(cut.ReadinessDefinition), orNone(cut.CutBy))
 	case cut.State == runstate.ReleaseCutBlocked:
 		return fmt.Sprintf("The harness did not finish cutting %s, and the release is held for the Lead Product Manager: %s.", cut.Version, cut.Detail)
 	case cut.Preparation:
 		return fmt.Sprintf("The harness did not cut %s, because its preparation is not on main: %s. This release's reviewed run drafts and curates docs/releases/%s.md, stamps it with yoyo conformance --notes --from-export, and lands both through review; the harness then cuts it on its next maintenance pass. It is handed back to the Lead Product Manager for that run.",
 			cut.Version, cut.Detail, cut.Version)
+	case len(cut.GitHubFailed) > 0:
+		return fmt.Sprintf("The harness did not cut %s: %s. It asks GitHub again on every maintenance pass, and goes on once GitHub shows them passing on the same commit; it never runs them here to overrule GitHub.", cut.Version, cut.Detail)
 	default:
 		return fmt.Sprintf("The harness did not cut %s: %s. It tries again once main moves past %s.", cut.Version, cut.Detail, short(cut.ReadAtMain()))
 	}
@@ -846,7 +882,8 @@ func (c *Cutter) report(cut runstate.ReleaseCut) error {
 	})
 }
 
-// gates runs scripts/cut-release.sh in its automatic mode, in a worktree of
+// gates runs scripts/cut-release.sh in its automatic mode, and then each check
+// the plan leaves to be run here, through the same script, in a worktree of
 // the cut's own detached at commit, handed the notes as origin's default
 // branch holds them: the commit they name is older than the notes, so its own
 // tree does not carry them. The notes are written beside the worktree rather
@@ -854,7 +891,7 @@ func (c *Cutter) report(cut runstate.ReleaseCut) error {
 // however the gates ended, and what that cleared is returned beside how they
 // ended so a failed cut can say it. What checks that failed printed is kept
 // beside the worktree, and is not removed with it.
-func (c *Cutter) gates(ctx context.Context, version, commit, notes string) (result execution.ProcessResult, output *cutOutput, cleared clearing, err error) {
+func (c *Cutter) gates(ctx context.Context, version, commit, notes string, plan checkPlan) (result execution.ProcessResult, output *cutOutput, cleared clearing, err error) {
 	output = &cutOutput{mask: execution.NewRedactor(c.RedactValues...).WithSecretShapes()}
 	if err := os.MkdirAll(c.WorkRoot, 0o700); err != nil {
 		return result, output, cleared, fmt.Errorf("create %s: %w", c.WorkRoot, err)
@@ -903,13 +940,31 @@ func (c *Cutter) gates(ctx context.Context, version, commit, notes string) (resu
 		// allowlist above keeps every inherited BEADS_ and BD_ name out.
 		"YOYODYNE_RELEASE_BEADS_DIR="+filepath.Join(c.Repository, ".beads"),
 	)
-	result, err = c.Runner.Run(ctx, execution.Command{
-		Name:    "bash",
-		Args:    []string{filepath.Join(path, "scripts", "cut-release.sh"), version},
-		Dir:     path,
-		Env:     environ,
-		Timeout: CutTimeout,
-	}, output.observe)
+	line := waitInLine{left: TurnWait}
+	launch := func(turnFor string, settings ...string) error {
+		result, err = c.takeTurn(ctx, &line, version, commit, turnFor, execution.Command{
+			Name:    "bash",
+			Args:    []string{filepath.Join(path, "scripts", "cut-release.sh"), version},
+			Dir:     path,
+			Env:     append(append([]string(nil), environ...), settings...),
+			Timeout: CutTimeout,
+		}, output.observe)
+		return err
+	}
+	if !plan.listed {
+		err = launch("scripts/cut-release.sh " + version)
+	} else {
+		err = launch("scripts/cut-release.sh "+version, "YOYODYNE_RELEASE_CHECKS=listed")
+		for _, check := range plan.here {
+			// Each says which commit it ran on, as the script does, and nothing
+			// follows one that did not pass on the commit being cut.
+			if err != nil || result.Status != execution.ProcessSucceeded || checkedCommit(result.Stdout) != commit {
+				break
+			}
+			output.checks = append(output.checks, check.command)
+			err = launch(check.command, "YOYODYNE_RELEASE_CHECK="+check.command)
+		}
+	}
 	if err == nil && result.Status != execution.ProcessSucceeded && !preparation(result) {
 		output.where = "what they printed is kept in " + filepath.Join(c.WorkRoot, outputName(version))
 		if err := output.keep(root, version, commit, c.now()); err != nil {
