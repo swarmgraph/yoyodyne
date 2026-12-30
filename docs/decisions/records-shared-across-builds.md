@@ -14,22 +14,22 @@ covers:
     - internal/epicprogress/epicprogress.go
     - internal/epicprogress/store.go
     - internal/epicprogress/tie.go
-checked_at: 41424b1de5396ad14cfec1a19ef4f17ae858f2a0
+checked_at: 13b98f72a38323409382a192b6c04e29b7c0b132
 built: partly built
 parent: supervisor
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
-    at: 2026-12-26T06:26:02.684857Z
-    reason: Document-tree catch-up (yoyodyne-wk3ma.3), fourth of the twelve listed documents. The decision said nothing was built. At main 960ac65b, pieces 1 (yoyodyne-33g4l) and 2 (yoyodyne-p96e2) have landed, and piece 3 is open as yoyodyne-tvd1u. It now says partly built, covers the shared package and the files moved onto it, names the one detail the code adds (version fields are written only above version 1), and records what was checked. No rule changes.
+    at: 2026-12-30T10:35:16.628755Z
+    reason: The review of document-61.1 found that the closing section still gave piece 3 (yoyodyne-tvd1u) the moving of files, which Build pieces now gives to pieces 4 and 5. The closing section now gives piece 3 only the check and names pieces 4 and 5 for the moves. It was read again at main 13b98f72, where the change on new conversations (yoyodyne-krmuo) has landed, and an old count of files is taken out. Build pieces is otherwise as the reviewer found sound. Conversation records become the first group moved onto the shared reader, with how entries are matched and when a conversation is not replaced. The numbered rules are unchanged.
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-26T06:26:02.684857Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7197, for document-7197.1 under the automatic approval policy
+    at: 2026-12-30T10:35:16.628755Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 64, for document-64.1 under the automatic approval policy
 ---
 # A record several builds share keeps the fields an older build does not know
 
@@ -76,14 +76,23 @@ The development manager splits these. Each is sized to the project's range of ab
 
 1. A small shared package, `internal/recordjson`, that does rules 1 to 3: a read that only decides, a read before a write that keeps unknown fields, a save that writes them back as rule 2 says, and the version check. Tests cover a field added at the top level, inside a map entry, and inside a list element with and without a declared identity. The epics' progress record moves onto it in the same piece, with a test in which an older build's type writes a record carrying `closed` and the field is still there afterwards. Built (yoyodyne-33g4l).
 2. The amendment log and the record of decisions carried out on a stopped run move onto the shared package. Built (yoyodyne-p96e2).
-3. The `make test` check of rule 6, listing every remaining strict read, which may only shrink. Records in `internal/runstate` then move onto the shared package in groups, each group one piece, with the list shrinking as each lands. Not built yet; admitted as yoyodyne-tvd1u.
+3. The `make test` check of rule 6, listing every remaining strict read, which may only shrink. It moves no record onto the shared package. Not built yet; admitted as yoyodyne-tvd1u.
+4. The conversation records (`internal/runstate/conversation.go`) move onto the shared package. They are the first group to move after piece 3, because a role whose conversation record is refused can take no pass and answer no message until the build move ends. About 300 to 500 changed lines. Not built yet. It builds on the change that lets a new conversation take over what the old one had not finished (yoyodyne-krmuo, on main), and it holds to these points:
+   - **Reads.** `Read` and `Recorded` use the read that only decides. `Load` uses the read before a write, and the save that follows it writes back what it kept.
+   - **Identity.** Turns are counted from the start again in a new conversation, so an identifier is unique only together with the conversation it was written in. The `RecordKey` of a waiting document, a document handed back to its author, a proposal and a question is therefore its identifier together with the conversation it was taken over from, which is empty for one written in the conversation that holds it. For an unanswered message it is the message's number together with that conversation.
+   - **Replacing a conversation.** Taking an entry over can change its identity, so the save could not match it, and a field the build does not know would be lost. A build therefore does not replace a conversation whose record holds a field it does not know, and leaves that record as it is. A pass that would have opened a new conversation goes on in the recorded one instead, and the pass's account says why. A person who asked for a new conversation is told why none was started.
+   - **Tests.** A field added at the top level, in a waiting document and in an unanswered message is each still there after an older build's turn. Two waiting documents with the same identifier from different conversations each keep their own unknown field. A replacement asked for over a record with an unknown field leaves the record unchanged, and the pass still runs.
+5. The other records in `internal/runstate` that still read strictly then move onto the shared package in groups, each group one piece, with the list shrinking as each lands. Not built yet.
+
+Piece 4 does not help with the fields yoyodyne-krmuo itself added. A build from before that change reads conversation records strictly in code it already has, so once a newer build has replaced a conversation, the older build refuses that record until the build move ends. That is accepted: the refusal leaves the record unchanged, so nothing unfinished is lost, and it ends with the move. Holding yoyodyne-krmuo back until piece 4 had landed was rejected, because until yoyodyne-krmuo landed every replaced conversation lost its unfinished documents, questions and messages, which is worse than a stop.
 
 A reviewer can check each piece against this decision alone. No read that only decides refuses a record for a field it does not know. No save drops a field the build does not know. A record with a higher version is refused with its version, record and writing build named. The list of strict reads only shrinks.
 
-## What was checked, at main 960ac65b
+## What was checked, at main 13b98f72
 
 - `internal/recordjson/recordjson.go` holds rules 1 to 3. `Kind.Decide` steps over unknown fields and says each set once per process, on standard error. `Kind.Load` keeps the record as written, and `Kept.Save` copies unknown fields back: by key inside a map, by `RecordKey()` inside a list where the element type declares it, and by position only where the list kept its length. Otherwise it refuses, naming the field and the record. A record whose `record_version` is higher than the build knows is refused, naming the version, the record, the build that wrote it (`record_build`) and this build. One detail the rules did not state: a save writes `record_version` and `record_build` only above version 1, so a record at version 1 stays readable by builds from before the shared package.
 - The epics' progress record (`internal/epicprogress/epicprogress.go`, `store.go`, `tie.go`) reads and saves through it.
 - The amendment log (`internal/runstate/amendment.go`) and the stopped-run decision records (`internal/runstate/triage*.go`, `stopdecisionspend.go`) read and save through it.
-- `internal/runstate/strictdecode_audit_test.go` already sweeps `internal` and `cmd`, and fails on a strict read it does not list or a listed one that is gone. It does not yet treat the shared reader as the route rule 6 names, and does not hold the list to shrinking. That, and moving the 21 `internal/runstate` files that still read strictly, is piece 3 (yoyodyne-tvd1u).
-- `internal/runstate/tolerantread.go` is unchanged and remains the door for the records piece 3 has not moved yet.
+- `internal/runstate/strictdecode_audit_test.go` already sweeps `internal` and `cmd`, and fails on a strict read it does not list or a listed one that is gone. It does not yet treat the shared reader as the route rule 6 names, and does not hold the list to shrinking. Adding both is piece 3 (yoyodyne-tvd1u). Moving the records its list names is not part of piece 3: the conversation records are piece 4 and the others in `internal/runstate` are piece 5.
+- `internal/runstate/conversation.go` still reads its record strictly in `Load` and steps over unknown fields in `Read` and `Recorded`, through `tolerantread.go`. `internal/runstate/takeover.go` writes on each document, proposal, question and message it takes over the conversation it was written in, and that name with the identifier is what finds it again. Moving these records is piece 4.
+- `internal/runstate/tolerantread.go` remains the door for the records pieces 4 and 5 have not moved yet.
