@@ -536,7 +536,7 @@
       var lower = found.lower === each.id;
       item.appendChild(contradiction(lower ? found.upper : found.lower,
         lower ? found.lower_passage : found.upper_passage, lower ? found.upper_passage : found.lower_passage, found.commit,
-        " Neither is marked as needing an update, because both are product documents; the Lead Product Manager, who owns both, moves it next."));
+        " Neither is marked to change, because both are product documents; the Lead Product Manager, who owns both, moves it next."));
     });
     labels.forEach(function (label) {
       if (label.detail) {

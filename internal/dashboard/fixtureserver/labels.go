@@ -47,14 +47,15 @@ var labelledDocuments = []labelledDocument{
 	{id: "reminders", title: "Reminders", kind: "design", built: "partly built", stage: readmodel.StageDraft, code: doccoverage.StateCurrent, finding: "still true at 8f2c4e1a9b7d"},
 	{id: "waiting-list", title: "The waiting list", kind: "design", built: "proposed", disagrees: true, code: doccoverage.StateNeedsUpdate, finding: behindFound,
 		moved: "The code it plans to change has moved since this was written.",
-		found: &readmodel.FoundUntrue{Says: "A reminder is planned by post.", At: labelFoundAt, Section: "How long", Address: "/documents/waiting-list#how-long"}},
+		found: &readmodel.FoundUntrue{Says: "A reminder is planned by post.", At: labelFoundAt, Link: "Open the section it is about, “How long”", Address: "/documents/waiting-list#how-long"}},
 	{id: "deposits", title: "Deposits", kind: "design", built: "proposed", parent: "waiting-list", code: doccoverage.StateNeedsUpdate, finding: behindFound,
 		found: &readmodel.FoundUntrue{Says: doccoverage.NoReasonRecorded, At: labelFoundAt}},
 	{id: "repairs", title: "Repairs", kind: "design", built: doccoverage.BuiltNotStated, code: doccoverage.StateNeedsReview, finding: "its header does not say how much of it is built"},
 	{id: "returns", title: "Returns", kind: "part", built: "built", disagrees: true, stage: readmodel.StageWaitingForApproval},
 	{id: "notices", title: "Notices", kind: "part", built: "built", stage: readmodel.StageApprovedNotLanded, code: doccoverage.StateNeedsUpdate, finding: behindFound,
-		found: &readmodel.FoundUntrue{Says: "A reminder is described as sent by post.", At: labelFoundAt, Section: "How long", Address: "/documents/notices#how-long"}},
-	{id: "late-fees", title: "Late fees", kind: "part", built: "partly built", parent: "returns", disagrees: true, code: doccoverage.StateNeedsUpdate, finding: behindFound},
+		found: &readmodel.FoundUntrue{Says: "A reminder is described as sent by post.", At: labelFoundAt, Link: "Open the section it is about, “How long”", Address: "/documents/notices#how-long"}},
+	{id: "late-fees", title: "Late fees", kind: "part", built: "partly built", parent: "returns", disagrees: true, code: doccoverage.StateNeedsUpdate, finding: behindFound,
+		found: &readmodel.FoundUntrue{Says: "A late fee is described as a flat sum.", At: labelFoundAt, Link: "Open where the part it is about begins: it runs from “How long” to “What is owed”", Address: "/documents/late-fees#how-long"}},
 	{id: "donations", title: "Donations", kind: "design", built: "half done", covers: "internal/donations"},
 }
 

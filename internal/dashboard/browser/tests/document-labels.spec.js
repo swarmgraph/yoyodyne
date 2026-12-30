@@ -31,9 +31,16 @@ const documents = {
 
 const movedSays = "The code it plans to change has moved since this was written.";
 
+// The page adds the year to a date in another year than its own clock's, so the
+// clock is set to the year of the sample's records before any page opens.
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-28T18:00:00Z"));
+});
+
 const openPassage = "Open the section it is about, “How long”";
 const foundOn = " Found Dec 5, 10:30 PST.";
 const planFound = "Found wrong with the plan: A reminder is planned by post." + foundOn + " " + openPassage;
+const partFound = "Behind the code: A late fee is described as a flat sum." + foundOn + " Open where the part it is about begins: it runs from “How long” to “What is owed”";
 const behindFound = "Behind the code: A reminder is described as sent by post." + foundOn + " " + openPassage;
 
 async function openDocument(page, id) {
@@ -163,7 +170,7 @@ test("a disagreement and being behind the code are told apart, alone and togethe
   for (const [id, disagreement, check] of [
     ["returns", true, "Checked against the code: it covers no code"],
     ["notices", false, behindFound],
-    ["late-fees", true, "Behind the code: the last check found the reminder described as sent by post."],
+    ["late-fees", true, partFound],
   ]) {
     await openDocument(page, id);
     await openLines(page);

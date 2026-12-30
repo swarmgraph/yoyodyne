@@ -157,12 +157,18 @@ func (g Git) changedAfter(ctx context.Context, to string, paths []string, since 
 
 // Found is what the check, or the review of every design, that found a
 // document untrue recorded: what it found, empty where no reason was recorded,
-// when, and the heading of the section it is about, empty where none was.
+// when, and the headings the part of the document it is about begins and ends
+// with (CheckResult), which are the same where that part is one section.
 type Found struct {
-	Says    string    `json:"says,omitempty"`
-	At      time.Time `json:"at,omitzero"`
-	Section string    `json:"section,omitempty"`
+	Says         string    `json:"says,omitempty"`
+	At           time.Time `json:"at,omitzero"`
+	FirstSection string    `json:"first_section,omitempty"`
+	LastSection  string    `json:"last_section,omitempty"`
 }
+
+// OneSection says the part it is about is known to be a single section. A part
+// of several says no more than that the fault is somewhere in it.
+func (f Found) OneSection() bool { return f.FirstSection != "" && f.FirstSection == f.LastSection }
 
 // NoReasonRecorded is what is said where a check found a document untrue and
 // recorded nothing of why.
@@ -177,11 +183,16 @@ func (f Found) Reason() string {
 	return strings.TrimSuffix(says, ".") + "."
 }
 
-// said is the reason with the section and the date, for a list with no links.
+// said is the reason with the part it is about and the date, for a list with no links.
 func (f Found) said() string {
 	said := f.Reason()
-	if f.Section != "" {
-		said += fmt.Sprintf(" It is about the section %q.", f.Section)
+	switch {
+	case f.OneSection():
+		said += fmt.Sprintf(" It is about the section %q.", f.FirstSection)
+	case f.FirstSection != "":
+		said += fmt.Sprintf(" It is about the part from %q to %q.", f.FirstSection, f.LastSection)
+	case f.LastSection != "":
+		said += fmt.Sprintf(" It is about the part from the top to %q.", f.LastSection)
 	}
 	if !f.At.IsZero() {
 		said += " Found " + f.At.Local().Format("Jan 2, 2006 15:04 MST") + "."

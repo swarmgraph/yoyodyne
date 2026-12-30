@@ -287,7 +287,7 @@ means](reading-a-document-page.md#the-labels-under-the-title)). The line's left
 edge repeats the first one's colour. Under them, in words, is where the document
 stands against the code: **Behind the code**, where the last
 check found the document untrue, with what it found, when, and a link to the
-section it is about where one is recorded; **needs review**, where the last check could
+part of the document it is about where one is recorded; **needs review**, where the last check could
 not tell, code it covers has changed since it was last checked, or it was never
 checked; **current**; or that it covers no code. A planned document is never
 said to be checked against the code: its line says what was found wrong with the

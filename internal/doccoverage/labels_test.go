@@ -171,3 +171,19 @@ func TestAPlannedDocumentGivesItsOwnReasonForBeingDue(t *testing.T) {
 		}
 	}
 }
+
+// The terminal names one section only where the part found untrue is one.
+func TestWhatWasFoundNamesOneSectionOnlyWhereThePartIsOne(t *testing.T) {
+	t.Parallel()
+
+	for want, found := range map[string]Found{
+		"It moved.": {Says: "It moved"},
+		`It moved. It is about the section "Order".`:                {Says: "It moved", FirstSection: "Order", LastSection: "Order"},
+		`It moved. It is about the part from "Order" to "Landing".`: {Says: "It moved", FirstSection: "Order", LastSection: "Landing"},
+		`It moved. It is about the part from the top to "Landing".`: {Says: "It moved", LastSection: "Landing"},
+	} {
+		if got := found.said(); got != want {
+			t.Errorf("%+v says %q, want %q", found, got, want)
+		}
+	}
+}

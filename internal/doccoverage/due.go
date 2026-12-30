@@ -317,7 +317,7 @@ func standOne(ctx context.Context, git Git, document Document, head string, chec
 		standing.From = check.Commit + "^1"
 		standing.Finding = fmt.Sprintf("%s found it untrue: %s", check.by(), check.Reason)
 		standing.planned("This was found wrong with the plan by %s: %s", check.by(), check.Reason)
-		standing.Found = &Found{Says: check.Reason, At: check.At, Section: check.Section}
+		standing.Found = &Found{Says: check.Reason, At: check.At, FirstSection: check.FirstSection, LastSection: check.LastSection}
 	case checked && check.Answer == AnswerCannotTell:
 		standing.State, standing.CheckedAt, standing.DueSince = StateNeedsReview, check.Commit, check.At
 		// The change the check could not judge is handed again: from where it

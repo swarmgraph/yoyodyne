@@ -322,7 +322,7 @@ func Latest(checks []Check) map[string]doccoverage.CheckResult {
 		result := doccoverage.CheckResult{Commit: check.Commit, At: check.At, Answer: check.Answer, Reason: check.Reason, Scheduled: check.Scheduled, ByPerson: check.ByPerson, Written: check.Written, Built: check.Built,
 			From: check.From, Whole: check.Whole, TooLarge: check.TooLarge, TooLargeEvenInParts: check.TooLargeEvenInParts}
 		if check.Part != nil {
-			result.Section = check.Part.First
+			result.FirstSection, result.LastSection = check.Part.First, check.Part.Last
 		}
 		id := check.DocumentID
 		if check.sentNothing() {

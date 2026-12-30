@@ -3185,7 +3185,7 @@ for (const size of sizes) {
       await expect(entry.getByText(neither, { exact: true })).toBeVisible();
       await expect(entry).toContainText("Why the two were compared: Product brief (brief) is above Sample goals (goals) in the tree.");
       await expect(entry).toContainText("Who moves it next: The Lead Product Manager, who owns both.");
-      await expect(entry).not.toContainText("marked as needing an update");
+      await expect(entry).not.toContainText("the one marked to change");
     });
 
     test("a conflict with an invariant says what it is and where it is filed, with no link to a page", async ({ page }) => {

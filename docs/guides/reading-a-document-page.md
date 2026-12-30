@@ -45,7 +45,7 @@ to open the rest, and again to fold it; this browser remembers which, for every
 document's page. Open, it says the document's parent, its stage, how much of it
 is built, each document it disagrees with, by title, with a link and both
 passages, where it stands against the code and why, with the date a check found
-it untrue and a link to the section that is about, where one is recorded, what is unsettled, its threads, and each problem with
+it untrue and a link to the part of the document that is about, where one is recorded, what is unsettled, its threads, and each problem with
 its place in the tree as the tree check finds it, with who fixes it. Under what
 is unsettled is a list of each thing with a way to its place: the passage a
 contradiction or an open edit is about, what the check found, or the problem in
@@ -72,12 +72,14 @@ Beside it stand up to three more, each only where it is true:
   change. The open line names the other document and quotes both.
 - **Behind the code** (red): the last check found it untrue of the code it
   covers. The open line starts with the same words, then says what the check
-  found and when, with a link to the section it is about where the check
-  recorded one. A planned document never has
+  found and when. A long document is checked in parts, and there the line also has
+  a link: to the section it is about where the part is a single section, and
+  otherwise to where the part begins, naming the sections it runs from and to,
+  because the check records no more than that. A planned document never has
   this label. Where the code it covers has changed since its last revision, the
   open line says "The code it plans to change has moved since this was written."
   Where a check found the plan itself untrue, the open line starts "Found wrong
-  with the plan" and gives the reason, the date and the section, or says that no
+  with the plan" and gives the reason, the date and the same link, or says that no
   reason was recorded. Where the plan needs a review, it says so.
 - **New version on its way** (blue): a revision of it has not landed. The label
   says the step: being written, in review, approved and not landed, or in the
@@ -822,7 +824,7 @@ Each shows both passages as they were quoted, why the two documents were
 compared (one is above or below the other in the tree, one says in its header
 that it supports the other, or one links to the other), when and at which commit
 they were read, what is not known yet, and who moves it next: the owner of the
-document marked as needing an update. Between two product documents (the brief,
+document marked to change. Between two product documents (the brief,
 goals, non-goals and rules) neither is marked, and the entry says so and that the
 Lead Product Manager, who owns both, moves it next. Such an entry is left out
 once either document has been revised since and no longer holds the words quoted

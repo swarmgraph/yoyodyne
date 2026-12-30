@@ -238,12 +238,13 @@ type DesignDocument struct {
 }
 
 // FoundUntrue is what a check that found a document untrue recorded, as a page
-// says it: the reason in a sentence, or that none was recorded, when, and the
-// heading it is about with its address, both empty where none was recorded.
+// says it: the reason in a sentence, or that none was recorded, when, and a link
+// to the part of the document it is about, its words and its address both empty
+// where no part was recorded.
 type FoundUntrue struct {
 	Says    string    `json:"says"`
 	At      time.Time `json:"at,omitzero"`
-	Section string    `json:"section,omitempty"`
+	Link    string    `json:"link,omitempty"`
 	Address string    `json:"address,omitempty"`
 }
 
@@ -252,9 +253,20 @@ func foundUntrue(id string, found *doccoverage.Found) *FoundUntrue {
 	if found == nil {
 		return nil
 	}
-	page := &FoundUntrue{Says: found.Reason(), At: found.At, Section: found.Section}
-	if found.Section != "" {
-		page.Address = DocumentAddress(id) + "#" + url.PathEscape(artifact.HeadingAnchor(found.Section))
+	page := &FoundUntrue{Says: found.Reason(), At: found.At}
+	switch {
+	case found.OneSection():
+		page.Link = "Open the section it is about, “" + found.FirstSection + "”"
+	case found.FirstSection != "":
+		page.Link = "Open where the part it is about begins: it runs from “" + found.FirstSection + "” to “" + found.LastSection + "”"
+	case found.LastSection != "":
+		page.Link = "Open where the part it is about begins: it runs from the top to “" + found.LastSection + "”"
+	default:
+		return page
+	}
+	page.Address = DocumentAddress(id)
+	if found.FirstSection != "" {
+		page.Address += "#" + url.PathEscape(artifact.HeadingAnchor(found.FirstSection))
 	}
 	return page
 }

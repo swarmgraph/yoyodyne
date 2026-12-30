@@ -156,15 +156,15 @@ var pageWords = (function () {
   var wrongWithThePlan = "Found wrong with the plan";
 
   // foundUntrue is what the check that found a document untrue recorded
-  // (readmodel.FoundUntrue): the reason, the date, and a link to the section it
-  // is about where one is recorded. to turns an address into the page's own.
+  // (readmodel.FoundUntrue): the reason, the date, and a link to the part of the
+  // document it is about where one is recorded. to turns an address into the page's own.
   function foundUntrue(found, to) {
     var all = document.createDocumentFragment();
     all.appendChild(document.createTextNode(found.says + (found.at ? " Found " + moment(found.at) + "." : " No date was recorded.")));
     if (found.address) {
       var link = document.createElement("a");
       link.setAttribute("href", to(found.address));
-      link.textContent = "Open the section it is about, “" + found.section + "”";
+      link.textContent = found.link;
       all.appendChild(document.createTextNode(" "));
       all.appendChild(link);
     }

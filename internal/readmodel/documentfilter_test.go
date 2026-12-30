@@ -84,13 +84,23 @@ func TestADocumentsNewVersionIsTheOperatorsOnlyWhereItWaitsOnHim(t *testing.T) {
 	}
 }
 
-func TestWhatACheckFoundNamesItsReasonItsDateAndItsSection(t *testing.T) {
+func TestWhatACheckFoundNamesItsReasonItsDateAndThePartItIsAbout(t *testing.T) {
 	t.Parallel()
 
 	at := time.Date(2026, 12, 5, 18, 30, 0, 0, time.UTC)
-	got := foundUntrue("queue", &doccoverage.Found{Says: "it moved", At: at, Section: "How `next` works"})
-	if got.Says != "it moved." || !got.At.Equal(at) || got.Address != "/documents/queue#how-next-works" {
+	got := foundUntrue("queue", &doccoverage.Found{Says: "it moved", At: at, FirstSection: "How `next` works", LastSection: "How `next` works"})
+	if got.Says != "it moved." || !got.At.Equal(at) || got.Address != "/documents/queue#how-next-works" ||
+		got.Link != "Open the section it is about, “How `next` works”" {
 		t.Errorf("found = %+v", got)
+	}
+	// A part of several sections names both its ends, and never one as the place.
+	got = foundUntrue("queue", &doccoverage.Found{Says: "it moved", At: at, FirstSection: "Order", LastSection: "Landing"})
+	if got.Address != "/documents/queue#order" || got.Link != "Open where the part it is about begins: it runs from “Order” to “Landing”" {
+		t.Errorf("a part of several sections = %+v", got)
+	}
+	got = foundUntrue("queue", &doccoverage.Found{Says: "it moved", At: at, LastSection: "Landing"})
+	if got.Address != "/documents/queue" || got.Link != "Open where the part it is about begins: it runs from the top to “Landing”" {
+		t.Errorf("a part above the first heading = %+v", got)
 	}
 	if none := foundUntrue("queue", &doccoverage.Found{At: at}); none.Says != doccoverage.NoReasonRecorded || none.Address != "" {
 		t.Errorf("with no reason = %+v", none)

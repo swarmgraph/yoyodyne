@@ -63,7 +63,7 @@ test("a contradiction between two product documents is quoted on both lines, eac
   });
   await openTree(page);
   await line(page, "Product brief").locator("button.tree-caret").click();
-  const after = " (read at 8f2c4e1a9b7d). Neither is marked as needing an update, because both are product documents; the Lead Product Manager, who owns both, moves it next.";
+  const after = " (read at 8f2c4e1a9b7d). Neither is marked to change, because both are product documents; the Lead Product Manager, who owns both, moves it next.";
   await expect(line(page, "Product brief").locator(".document-contradiction")).toHaveText(
     "Contradicts sample-goals: this document says “For teams.”, where sample-goals says “For one person.”" + after);
   await expect(line(page, "Sample goals").locator(".document-contradiction")).toHaveText(
