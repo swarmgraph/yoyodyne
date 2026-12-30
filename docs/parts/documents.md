@@ -6,7 +6,7 @@ supports:
     - design-document-upkeep
 covers:
     - internal/artifact
-checked_at: 0665cd541b4958de59807b32c5a97bbccba50cec
+checked_at: b479874ef0e328eef14d25a4daa17e2143538fb3
 built: built
 parent: overview
 passages:
@@ -34,35 +34,133 @@ passages:
       at: rules-that-must-hold/6
       words: 'Limits: a file at most 512 KiB; a'
       changed: 19
+evidence:
+    - name: a file name that disagrees with its id
+      passage: p16.1
+      kind: check
+      names: test
+      test: TestAnIdThatDisagreesWithItsFileNameIsRefused
+    - name: two files claiming one id
+      passage: p16.1
+      kind: check
+      names: test
+      test: TestOneIdClaimedTwiceRefusesEveryClaimant
+    - name: a creation over an id already taken
+      passage: p16.1
+      kind: check
+      names: test
+      test: TestCheckWriteResolvesARevisionsOwnerBeforeAnybodyIsAskedAboutIt
+    - name: an approval names the revision it was given for
+      passage: p16.2
+      kind: check
+      names: test
+      test: TestApprovalIsRecordedAgainstTheRevisionItWasGivenFor
+    - name: one revision is approved once
+      passage: p16.2
+      kind: check
+      names: test
+      test: TestAnApprovalThatWouldRecordNothingIsRefused
+    - name: an approval naming no revision of the document
+      passage: p16.2
+      kind: check
+      names: test
+      test: TestAnApprovalThatNamesNoRevisionIsRefusedWithTheDocument
+    - name: writes stay inside the repository
+      passage: p16.3
+      kind: check
+      names: test
+      test: TestTheArtifactWriterIsConfinedToTheRepository
+    - name: reads stay inside the repository
+      passage: p16.3
+      kind: check
+      names: test
+      test: TestTheArtifactReaderIsConfinedToTheRepository
+    - name: a part that breaks its shape or size is left out
+      passage: p16.4
+      kind: check
+      names: test
+      test: TestAPartDescriptionMissingASectionOrTooLargeIsRefused
+    - name: a part's shape is checked when it is written
+      passage: p16.4
+      kind: check
+      names: test
+      test: TestWritingAPartDescriptionHoldsItToItsSections
+    - name: a developer leaves the rules section alone
+      passage: p16.4
+      kind: judgment
+      names: Whether a developer's change to a part description leaves its section Rules that must hold as it was. The reviewer holds this line and no test does.
+    - name: a broken reference is reported and the document still loads
+      passage: p16.5
+      kind: check
+      names: test
+      test: TestAReferenceThatResolvesToNothingIsReportedWithBothEndsNamed
+    - name: the brief and decision records need not trace to the brief
+      passage: p16.5
+      kind: check
+      names: test
+      test: TestTheChainThisRepositoryRecordsIsReportedAsWhole
+    - name: the limit on a whole file
+      passage: p16.6
+      kind: check
+      names: test
+      test: TestOutcomesCountTowardTheFileLimit
+    - name: the limit on a written body
+      passage: p16.6
+      kind: check
+      names: test
+      test: TestAWholeDocumentOf128KiBIsTakenFromAReply
+    - name: one document in a reply
+      passage: p16.6
+      kind: check
+      names: test
+      test: TestDecodeWritesRefusesWhatTheOperatorWouldNotBeApproving
+    - name: the limit on open edits
+      passage: p16.6
+      kind: check
+      names: test
+      test: TestADocumentHoldsAtMostFiftyOpenEdits
+    - name: the limit on outcomes and settled edits
+      passage: p16.6
+      kind: check
+      names: test
+      test: TestOutcomesAndSettledHoldAtMostAThousand
+    - name: the limits on an impact account
+      passage: p16.6
+      kind: check
+      names: test
+      test: TestAnUnusableImpactIsRefused
+    - name: the limits on evidence
+      passage: p16.6
+      kind: check
+      names: test
+      test: TestEvidenceAHeaderMayNotCarryIsRefused
+    - name: what takes a waiting place
+      passage: p16.6
+      kind: check
+      names: test
+      test: TestCountWaitingSortsDocumentsByWhatTheyWaitOn
+    - name: the limits on held and recorded documents
+      passage: p16.6
+      kind: check
+      names: test
+      test: TestConversationBoundsHeldDocumentsApart
+    - name: the limits not covered by a named test
+      passage: p16.6
+      kind: judgment
+      names: 'The numbers in internal/artifact/artifact.go and passagematch.go against this rule: a title of 200 bytes, 20 documents upstream, 50 covered paths, 500 passages in a header and 500 named in one write. No test was found for these. Tests do exist for the length of a covered path (TestAMalformedCoversHeaderIsRefused), of a passage''s first words (TestAPassageEntryOutsideItsBoundsIsRefused) and for 10 work items answered (TestAWriteChecksWhatItAnswersAndItsHold).'
 status: active
-revision: 19
+revision: 20
 changed:
     action: amended
     by: architect
-    at: 2026-12-29T16:27:40.423079Z
-    reason: 'Owner document page (yoyodyne-5hiji), the reviewer''s report 206baf1c: rule 6 lists every limit a document header is held to, and the verification panel change (yoyodyne-4pjvh) brings limits for the evidence field. Adds them, read from internal/artifact/evidence.go at that change''s commit 5b2a35513. Every other rule and limit is unchanged word for word.'
-    outcomes:
-        - passage: p16.6
-          outcome: existing-work
-          names: yoyodyne-4pjvh
-    impact:
-        passages:
-            - passage: p16.6
-              answers:
-                - item: yoyodyne-0i1dw
-                  why: The change adds one clause about the evidence field and leaves every existing rule and limit word for word, so nothing that work could rely on here is weakened or contradicted.
-                - item: yoyodyne-4pjvh
-                  why: This is the change that brings the limits. The clause describes them as its code holds them and asks nothing more of it.
-                - item: yoyodyne-5hiji
-                  why: The clause records limits one of its pieces already builds. It changes no stage of that work and no limit another piece uses.
-        follows:
-            - 'Nothing further to build: the verification panel change (yoyodyne-4pjvh) already holds these limits, and this line describes them.'
+    at: 2026-12-30T17:45:38.458534Z
+    reason: Names what would show each of the six agreed rules of this part true (yoyodyne-tj34j). The harness reported the limits rule as not checked after its work closed. Each test named was read on main at b479874ef against what its rule says. Where no test shows a part of a rule, a judgment says what to look at. No wording changes.
 approved:
     policy: approvals.designs
-    revision: 19
+    revision: 20
     by: harness
-    at: 2026-12-29T16:27:40.423079Z
-    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 63, for document-63.1 under the automatic approval policy
+    at: 2026-12-30T17:45:38.458534Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 112, for document-112.1 under the automatic approval policy
 ---
 # Documents: how the harness keeps, checks, approves and publishes them
 
