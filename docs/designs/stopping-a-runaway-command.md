@@ -6,10 +6,13 @@ supports:
     - v1-goals
 covers:
     - internal/orchestrator/runprocesses.go
+    - internal/orchestrator/processlimit.go
     - internal/execution/process.go
     - internal/execution/afterreply.go
-checked_at: 9dadde116ca1b866162102efee5efa7981e5fd74
-built: proposed
+    - internal/execution/runwatch.go
+    - internal/execution/processstop.go
+checked_at: 9b22b17fe7881f21d2ce92388fc3987c36fc7d8b
+built: partly built
 parent: developer-runs
 passages:
     - id: p0.1
@@ -115,7 +118,7 @@ passages:
     - id: p0.26
       at: 4-how-it-is-stopped/5
       words: Before every signal the process's start time is
-      changed: 0
+      changed: 1
     - id: p0.27
       at: 4-how-it-is-stopped/6
       words: The rule that leaves a process running while
@@ -205,18 +208,32 @@ passages:
       words: The field is one an older build can
       changed: 0
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-29T03:12:16.543739Z
-    reason: Corrects the four findings that sent document-7657.1 back, for the item on one run using up the machine's processes (yoyodyne-2hhyz). The exceptions to the design on stopping what a run started now include its Decision 2, so a process known only by its group may be stopped for a run over its limit. A second exception, to the rule for a machine that could not start a program, says a check the harness stopped is the change's failure, and which document decides until each is revised. Handing back an ended session moves into the first build piece, and work items are named in words.
+    at: 2026-12-30T23:09:55.163497Z
+    reason: 'The work on out-of-date built marks (yoyodyne-hczrn): this design was marked proposed, but its first piece (yoyodyne-2hhyz) is on main, read at 9b22b17fe. It is now partly built, and says that telling a developer whose session went on (yoyodyne-bvf17) is not built. Section 4 now states one exception the built code makes: a process in a group the stopped command made for itself is stopped with it, even where nothing else shows whose it is. The text on which document decides is brought up to date, and covers names the files the first piece added.'
+    outcomes:
+        - passage: p0.26
+          outcome: existing-work
+          names: yoyodyne-2hhyz
+    impact:
+        passages:
+            - passage: p0.26
+              answers:
+                - item: yoyodyne-bvf17
+                  why: That item tells a developer whose session went on what was stopped. It works from the stop's entry in the run's record, which this change leaves as it is, so it loses nothing and nothing in it contradicts the change.
+                - item: yoyodyne-hczrn
+                  why: 'That item asks for documents to match what is built. This change does that: it writes down what the code on main already does, and takes nothing from the item.'
+        follows:
+            - 'Nothing new has to be built: the first piece, already on main, stops such a process. The design on stopping what a run started is still to be revised to name the exceptions this document makes to it, this one included.'
 approved:
     policy: approvals.designs
-    revision: 0
+    revision: 1
     by: harness
-    at: 2026-12-29T03:12:16.543739Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7667, for document-7667.1 under the automatic approval policy
+    at: 2026-12-30T23:09:55.163497Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 201, for document-201.1 under the automatic approval policy
 ---
 # One run cannot use up the machine's processes
 
@@ -228,13 +245,29 @@ This design answers the item on one run using up the machine's processes (yoyody
 
 That run's developer had put a counting program in front of git, and the program called itself without end. About 9,700 git processes were left, against a limit of 10,666 for one user. The developer saw it, but the sandbox refused to let them stop the processes. After the session's last reply the harness waited its usual five minutes for work left in the background, and only then stopped everything.
 
-It was written against main at 1cfeb4c41 on December 28, 2026, and against the change for a check that failed because the machine could not start a program (yoyodyne-6878g), read at bc2e05086 before it landed. Below, that change is called the change that reads the machine.
+It was written against main at 1cfeb4c41 on December 28, 2026, and against the change for a check that failed because the machine could not start a program (yoyodyne-6878g), read at bc2e05086 before it landed. Below, that change is called the change that reads the machine. Where the text below says "today", it means the code as it stood then.
 
-## What exists today
+## What is built and what is not
 
-- [Stopping every process a run started](stopping-what-a-run-started.md) marks a run's processes with its identifier and stops them when a session or the run ends. Its Decision 3 says that a process is never stopped while a session or check of its own run is going, and nothing looks at that time.
-- The process runner (`internal/execution/process.go`) starts each session and each check as the leader of a process group of its own. After a session's last reply it waits up to five minutes for the process to end.
-- The change that reads the machine (yoyodyne-6878g) adds that reading in `internal/execution/machineroom.go`: the user's processes, the most the machine allows one user, and how many belong to one check. It reads the operating system's own records and starts no program. On Linux it counts threads, because the limit there does. It also tells the runner's caller which process a command is, as soon as the command starts.
+Read at main 9b22b17fe on December 30, 2026. The code was read; no test was run for this account.
+
+Built, as the first build piece (yoyodyne-2hhyz):
+
+- Counting what each run holds, the limit, and the stop, in sections 1 to 5: `internal/execution/runwatch.go`. The words and the entry made for each stop are in `internal/execution/processstop.go`.
+- The setting `execution.run_process_limit`. Left unset, it is an eighth of the machine's limit, as section 2 says. The warning from `yoyo doctor` is in `internal/doctor/processlimit.go`.
+- Watching every developer session, reviewer session and check of a run, and handing an ended developer session back as a failed check: `internal/orchestrator/processlimit.go`.
+- The entry on the run's record, in `internal/runstate/processstop.go`, without the part on whether a developer whose session went on was told.
+- The rule that a check the harness stopped is the change's failure, in `internal/checks/runner.go`.
+
+A later correction (yoyodyne-1t6aw) starts each session and check in a login session of its own as well as a process group, in `internal/execution/process_group_unix.go`. Without that, pausing a command could make the system end the session that ran it.
+
+Not built, the second build piece (yoyodyne-bvf17): telling a developer whose session went on, which is section 6 points 1 to 3 with the case in point 5 that comes from point 2, and the line on `yoyo status` and the run's card in section 7. Until it is, a Claude Code developer whose session went on sees only that their command was killed.
+
+## What existed before this
+
+- [Stopping every process a run started](stopping-what-a-run-started.md) marked a run's processes with its identifier and stopped them when a session or the run ended. Its Decision 3 says that a process is never stopped while a session or check of its own run is going, and nothing looked at that time.
+- The process runner (`internal/execution/process.go`) started each session and each check as the leader of a process group of its own. After a session's last reply it waited up to five minutes for the process to end.
+- The change that reads the machine (yoyodyne-6878g) added that reading in `internal/execution/machineroom.go`: the user's processes, the most the machine allows one user, and how many belong to one check. It reads the operating system's own records and starts no program. On Linux it counts threads, because the limit there does. It also tells the runner's caller which process a command is, as soon as the command starts.
 - Before each shell command of a Claude Code developer, the harness runs a check of its own (`yoyo goals guard`). It can refuse the command, and the session is shown the reason. A Codex developer has no such check.
 
 ## Exceptions to two older designs
@@ -243,7 +276,7 @@ It was written against main at 1cfeb4c41 on December 28, 2026, and against the c
 
 [That design](stopping-what-a-run-started.md) holds for every run, with one set of exceptions for a run that is over its process limit, and only while it is over it:
 
-- **Decision 2, which processes are the run's.** It stops a process only on one of its three signs. For a run over its limit, a process in the group the harness made for that run's session or check may also be stopped on that sign alone, even where its parents have all ended and its environment cannot be read. Section 1 says why that sign is safe.
+- **Decision 2, which processes are the run's.** It stops a process only on one of its three signs. For a run over its limit, a process in the group the harness made for that run's session or check may also be stopped on that sign alone, even where its parents have all ended and its environment cannot be read. Section 1 says why that sign is safe. A process in a group the stopped command made for itself may be stopped with that command too, as section 4 says.
 - **Decision 3, when a process is stopped.** It says: "A process is never stopped while a session or check of its own run is going." The processes of a run over its limit may be stopped while its session or check is going, as sections 3 to 5 below say.
 - **Decision 4, how it is stopped.** They are paused and killed as section 4 below says, in place of the stop signal, the ten seconds, and the group signal.
 - **Decision 6, on leaving a process running while something is connected to it,** does not apply.
@@ -252,11 +285,11 @@ Everything else in that design stays as it is. The reason for its rule is that a
 
 ### To the rule for a machine that could not start a program
 
-[That rule](waiting-out-failures.md#a-check-that-failed-because-the-machine-could-not-start-a-program) makes a failed check the machine's failure when its output has the words and the harness read the machine as short. Its one exception is a check that held more than half of the user's processes. This design adds a second: a check the harness stopped under section 3 below is the change's failure, whatever its output says, whatever the machine's reading was, and however small a share of the processes it held. It is not waited out and not run again. The harness knows why that check failed, because the harness ended it. Any other check that failed at the same time, of this run or another, still falls under that rule.
+[That rule](waiting-out-failures.md#a-check-that-failed-because-the-machine-could-not-start-a-program) makes a failed check the machine's failure when its output has the words and the harness read the machine as short. Its first exception is a check that held more than half of the user's processes. This design adds a second: a check the harness stopped under section 3 below is the change's failure, whatever its output says, whatever the machine's reading was, and however small a share of the processes it held. It is not waited out and not run again. The harness knows why that check failed, because the harness ended it. Any other check that failed at the same time, of this run or another, still falls under that rule.
 
-### Until those designs say so
+### Which document decides
 
-The architect revises both designs to name these exceptions as soon as this one lands. Until each revision lands, this document decides for a run over its limit and for a check the harness stopped.
+The design on what is waited out names the second exception itself. The design on stopping what a run started does not name its exceptions yet. Until the architect revises it to do so, this document decides for a run over its limit.
 
 ## The ruling
 
@@ -301,7 +334,7 @@ The ordinary stop asks a process to end and gives it ten seconds. A program that
 2. It reads the list again and pauses any that appeared in between, until a reading finds no new one, at most 20 times.
 3. It kills them all (SIGKILL) and looks for up to five seconds to see that they are gone.
 
-Before every signal the process's start time is compared with the reading, as today, so a number now used by another process is left alone. Each signal goes to one process, never to a whole group. The harness's own process and those it descends from, process 1, other users' processes, other runs' processes and unmarked ones are never signalled.
+Before every signal the process's start time is compared with the reading, as today, so a number now used by another process is left alone. Each signal goes to one process, never to a whole group. The harness's own process and those it descends from, process 1, other users' processes, other runs' processes and unmarked ones are never signalled, with one exception: an unmarked process in a group the command made for itself is stopped with that command, because macOS hides the environment of the shells a command is made of.
 
 The rule that leaves a process running while something else is connected to it is set aside for two reasons. On macOS reading connections starts a program, which may be impossible at that moment, and leaving a runaway running harms every run on the machine. Anything the kill does not end is named on the run as the ordinary stop names it.
 
@@ -356,7 +389,7 @@ The field is one an older build can do without, so it follows [the decision on r
 
 ## What this does not catch
 
-- An unmarked process, one that cleared its environment, left the process group, and whose parents have all ended, is counted for nobody. It is named and not stopped, as today.
+- An unmarked process, one that cleared its environment, left the process group, and whose parents have all ended, is counted for nobody. It is named and not stopped, as today, unless it is in the group of a command being stopped, as section 4 says.
 - A process marked by a test with another run's identifier counts for that identifier. The harness's own tests do this with a few processes.
 - Commands the harness runs outside a run, such as the merge queue's checks, carry no run's identifier and are not watched.
 - A program that fills the machine within a second is stopped after the harm and not before it. The pause and the kill need no new process, so the harness can still end it.
@@ -373,20 +406,14 @@ The field is one an older build can do without, so it follows [the decision on r
 
 ## Build pieces
 
-Both start after the change that reads the machine (yoyodyne-6878g) lands, because they use its reading and change the same files.
-
-1. **Counting, stopping, and handing back what was ended**, about 750 changed lines:
+1. **Counting, stopping, and handing back what was ended** (yoyodyne-2hhyz). Built, on main since December 28, 2026. It holds:
     - sections 1 to 5 and the setting;
     - the stop's line in the run's log and its entry in the run's record, without the part on whether the developer was told;
     - section 6 points 4 to 6, except the case in point 5 that comes from point 2: an ended session and a stopped check go back to the developer with the words;
     - the second exception above, that a check the harness stopped is the change's failure.
-2. **Telling a developer whose session went on**, about 400 changed lines: section 6 points 1 to 3 with the case in point 5 that comes from point 2, whether the developer was told in the entry, and the line on `yoyo status` and the card. It starts after piece 1. An entry written before this piece has no such mark and is taken as told.
+2. **Telling a developer whose session went on** (yoyodyne-bvf17), about 400 changed lines. Not built. It holds section 6 points 1 to 3 with the case in point 5 that comes from point 2, whether the developer was told in the entry, and the line on `yoyo status` and the card. An entry written before this piece has no such mark and is taken as told.
 
-Piece 1 is above the 300 to 600 lines a piece aims for. Splitting it would leave a build that ends a session and has no rule for what the run does next. The program names come from each provider's adapter.
-
-Piece 1 is useful alone: the machine is protected, and a developer whose session or check was ended is told why. Until piece 2 lands, a Claude Code developer whose session went on sees only that their command was killed.
-
-Before writing piece 1, the builder looks at the processes of one real session of each provider and records which process group a command runs in and which programs are the session's own. If a command cannot be told from the session's own programs, the builder stops and asks the architect.
+Piece 1 was planned at about 750 changed lines, above the 300 to 600 a piece aims for. Splitting it would have left a build that ends a session and has no rule for what the run does next.
 
 Before writing piece 2, the builder confirms from the output of one real Claude Code session that the result of a refused command carries the check's words. If it does not, the builder stops and asks the architect.
 
@@ -394,7 +421,7 @@ Before writing piece 2, the builder confirms from the output of one real Claude 
 
 Piece 1:
 
-- A command under a run's identifier that keeps starting processes is stopped at the limit. The process standing for the session, another run's process and an unmarked process are still running afterwards.
+- A command under a run's identifier that keeps starting processes is stopped at the limit. The process standing for the session, another run's process and an unmarked process outside the command's own groups are still running afterwards.
 - The same holds when each new process outlives its parent, and when only the process group shows whose it is.
 - A process that appears between the first reading and the pause is stopped too.
 - A run under its limit has none of its processes stopped while its session or check is going.
