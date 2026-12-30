@@ -709,7 +709,7 @@ func (s *Server) allowedMethod(writer http.ResponseWriter, request *http.Request
 // and whether it may read at all; unbound is what a request from nobody is
 // told when it asks to act; machine is whether it came through the one
 // dashboard.
-func (s *Server) route(writer http.ResponseWriter, request *http.Request, presenter func(*http.Request) (*Person, bool), unbound string, machine bool) {
+func (s *Server) route(writer http.ResponseWriter, request *http.Request, presenter func(*http.Request) (*Person, bool), unbound func(act string) string, machine bool) {
 	// The health answer is served whatever the dashboard's readiness, and the
 	// readiness request is what makes it ready; everything else waits for it.
 	switch request.URL.Path {

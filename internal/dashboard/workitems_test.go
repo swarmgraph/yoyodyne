@@ -22,6 +22,7 @@ func placedStanding(at time.Time, unfinished, finished int) readmodel.Standing {
 		}
 		list.Items = append(list.Items, row)
 	}
+	list.Publishing = []readmodel.DocumentPublishing{{RunID: "run-1", ID: "example-guide", Title: "Example guide", NoPage: "not on the main branch yet", Step: "In review", Since: &at}}
 	return readmodel.Standing{ObservedAt: at, WorkItems: list}
 }
 
@@ -52,6 +53,9 @@ func TestTheWorkItemsAreServedOnlyToTheToken(t *testing.T) {
 		}
 		if len(answer.Items) != want || answer.Total != 7 || answer.WithFinished != (query != "") || answer.Snapshot.Stale {
 			t.Errorf("%q sent %d items of %d, stale %v; want %d of 7", query, len(answer.Items), answer.Total, answer.Snapshot.Stale, want)
+		}
+		if len(answer.Publishing) != 1 || answer.Publishing[0].Title != "Example guide" || answer.Publishing[0].Since == nil {
+			t.Errorf("%q sent the documents being published as %+v", query, answer.Publishing)
 		}
 		if strings.Contains(body, "<script>") {
 			t.Errorf("%q carries a title as markup", query)

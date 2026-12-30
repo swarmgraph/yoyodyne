@@ -115,7 +115,10 @@ without `yoyo chat`. Under them:
 While a press is being sent, the buttons of that decision are off, dashed and
 grey, and the one you pressed says **(sending…)** after its words. Pressing
 again sends nothing more. Where it was refused, or it is not known whether it
-was taken, the buttons come back and what you wrote is still there.
+was taken, the buttons come back and what you wrote is still there. Another
+decision opened meanwhile has working buttons of its own. Opening the first one
+again still shows it being sent, or says how a press the window had left came
+out.
 
 What came of each press is said under the buttons, in the verb's own words,
 and a decision carried out leaves the list at once.
@@ -183,8 +186,10 @@ that changed between the page's check and the decision is refused the same way.
 **Only a person acts, never a token.** The token the dashboard prints or reads
 from `services.dashboard.token` reads everything and resolves to nobody, so a
 tab holding it is told, when the pop-up opens, that it reads only, and every
-act from it is refused with that reason, in words that say what to do rather
-than naming a configuration key. Beside that reason, and beside any refusal
+act from it is refused in words that name the act you tried, such as
+"cannot approve", say it needs your own dashboard token, and say what to do
+rather than naming a configuration key. Judging a passage and asking about one
+are refused the same way. Beside that reason, and beside any refusal
 the token caused — a person without the grant included — the pop-up offers
 **Use a different token**, which clears the stored token and asks for
 another. Every page of the dashboard carries the same button in its header

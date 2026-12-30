@@ -1557,16 +1557,21 @@ var standingWarningAgeSeconds = 5 * 60;
     var slots = document.getElementById("slots-idle");
     clear(slots);
     idle.forEach(function (slot) { slots.appendChild(el("li", "slot-idle", sentence(slot.says))); });
-    // Why the free slots take nothing, where every ready item has a reason on
-    // record: the read model's sentence, and each item's reason under it.
-    var freeSlots = standing.running_problem ? null : standing.free_slots;
-    if (freeSlots) {
-      slots.appendChild(el("li", "slot-idle", sentence(freeSlots.says)));
-      (freeSlots.items || []).forEach(function (item) {
-        slots.appendChild(el("li", "slot-idle", itemName(item.work_item_id, item.title) + ": " + item.wait_reason));
-      });
-    }
     foldShownList("slots-idle", "Developer slots standing idle (" + idle.length + ")");
+    // Why the free slots take nothing, where every ready item has a reason on
+    // record: the read model's sentence, which no list counts or shortens, and
+    // each item's reason in a list of its own under it.
+    var freeSlots = standing.running_problem ? null : standing.free_slots;
+    var waits = document.getElementById("slots-wait");
+    waits.textContent = freeSlots ? sentence(freeSlots.says) : "";
+    setHidden(waits, !freeSlots);
+    var waitItems = document.getElementById("slots-wait-items");
+    clear(waitItems);
+    var held = (freeSlots && freeSlots.items) || [];
+    held.forEach(function (item) {
+      waitItems.appendChild(el("li", "slot-idle", itemName(item.work_item_id, item.title) + ": " + item.wait_reason));
+    });
+    foldShownList("slots-wait-items", "What each ready item waits for (" + held.length + ")");
     // In epic mode, free slots with nothing in the named epics ready to start
     // are said as that, in the read model's words, with what each epic waits
     // on. The read model says whether that is a problem: it is where a member
@@ -3961,10 +3966,8 @@ var standingWarningAgeSeconds = 5 * 60;
   var openDecide = false;
   // decideShown is the key of the decision on screen and decideDrawn the key
   // last drawn; decideForm is "" or the form open under it, "decline" or
-  // "ask"; decideBusy is the act in flight, or ""; decideOutcome is what the last act
-  // came to, and decideRefused whether it was refused or is not known to have
-  // been taken. decideWritten is the reason or question last sent, put back in
-  // its box until an act is taken. decideByToken is a
+  // "ask". decideOutcome is what the last act on it came to, and decideRefused
+  // whether it was refused or is not known to have been taken. decideByToken is a
   // refusal the token caused — the shared token, or a person without the
   // grant — which a different token can answer, so the pop-up offers one.
   var decideShown = "";
@@ -3973,11 +3976,21 @@ var standingWarningAgeSeconds = 5 * 60;
   // digest an act sends, so what is decided is what the person read.
   var decideDrawnDecision = null;
   var decideForm = "";
-  var decideBusy = "";
   var decideOutcome = "";
   var decideRefused = false;
-  var decideWritten = null;
   var decideByToken = false;
+  // What belongs to one decision and not to the window is kept by its version,
+  // because the window can close on one act still being sent and open on
+  // another decision. decideSending is each act in flight, with the form it was
+  // sent from; decideWritten each reason or question last sent, put back in its
+  // box until an act is taken; and decideMissed what an act came to where the
+  // window had left its decision, said when it is next drawn.
+  var decideSending = {};
+  var decideWritten = {};
+  var decideMissed = {};
+  // decideOpening counts the times the window opened, so that an answer can
+  // tell whether the window it was asked from is still the one open.
+  var decideOpening = 0;
   // decidedHere is every decision this page decided, left out of the list
   // until the standing stops naming it: a snapshot taken before the act still
   // lists it, and offering it again would ask for a second decision.
@@ -4028,25 +4041,33 @@ var standingWarningAgeSeconds = 5 * 60;
     return button;
   }
 
-  // drawBusy turns the window's acts off while one is being sent, with the one
+  // sendingAct is the act in flight on the decision drawn, or "".
+  function sendingAct() {
+    return decideSending[decideDrawn] ? decideSending[decideDrawn].act : "";
+  }
+
+  // drawBusy turns the window's acts off while one on the decision drawn is
+  // being sent, with the one
   // pressed saying so and what is written held as it was sent, and brings them
   // back after. The buttons stay the same ones, so focus stays on them.
   function drawBusy() {
     var actions = document.getElementById("decide-actions");
+    var sending = sendingAct();
     Array.prototype.forEach.call(actions.getElementsByTagName("button"), function (button) {
-      if (decideBusy) {
-        pageWords.turnOff(button, button.getAttribute("data-act") === decideBusy ? "sending" : "");
+      if (sending) {
+        pageWords.turnOff(button, button.getAttribute("data-act") === sending ? "sending" : "");
       } else {
         pageWords.turnOn(button);
       }
     });
     Array.prototype.forEach.call(actions.getElementsByTagName("textarea"), function (box) {
-      if (decideBusy) {
+      if (sending) {
         box.setAttribute("readonly", "");
       } else {
         box.removeAttribute("readonly");
       }
     });
+    renderOutcome();
   }
 
   // decideHeld is the control under the decision that has the focus, and
@@ -4203,14 +4224,16 @@ var standingWarningAgeSeconds = 5 * 60;
   // writtenFor is what was written in the open form of this decision and sent
   // without being taken.
   function writtenFor(decision) {
-    return decideWritten && decideWritten.form === decideForm && decideWritten.version === decisionVersion(decision) ? decideWritten.words : "";
+    var written = decideWritten[decisionVersion(decision)];
+    return written && written.form === decideForm ? written.words : "";
   }
 
   function renderOutcome() {
     var outcome = document.getElementById("decide-outcome");
-    outcome.textContent = decideOutcome;
-    outcome.className = "decide-outcome" + (decideRefused ? " decide-refused" : "");
-    setHidden(outcome, decideOutcome === "");
+    var says = decideOutcome || (sendingAct() ? "Sending…" : "");
+    outcome.textContent = says;
+    outcome.className = "decide-outcome" + (decideOutcome && decideRefused ? " decide-refused" : "");
+    setHidden(outcome, says === "");
   }
 
   // renderDecide draws the pop-up from the standing in hand. force redraws the
@@ -4225,15 +4248,19 @@ var standingWarningAgeSeconds = 5 * 60;
     keepDecideFocus(held);
   }
 
+  // A session that is nobody is offered a different token before it presses
+  // anything, and any session is offered one once its token is refused.
+  function offerAnotherToken() {
+    setHidden(document.getElementById("decide-switch"), !(decideByToken || (session && session.acts === false && !session.person)));
+  }
+
   function drawDecide(force) {
     var standing = model.standing;
     var heading = document.getElementById("decide-heading");
     var note = document.getElementById("decide-note");
     document.getElementById("decide-session").textContent = session ? session.says : "Reading who this session is…";
     renderOutcome();
-    // A session that is nobody is offered a different token before it presses
-    // anything, and any session is offered one once its token is refused.
-    setHidden(document.getElementById("decide-switch"), !(decideByToken || (session && session.acts === false && !session.person)));
+    offerAnotherToken();
     // Nothing is offered until the page knows who would be acting, so a
     // session that reads only is told so before it presses anything.
     if (!standing || session === null) {
@@ -4275,6 +4302,17 @@ var standingWarningAgeSeconds = 5 * 60;
     }
     decideShown = key;
     decideDrawn = version;
+    if (decideSending[version]) {
+      decideForm = decideSending[version].form;
+    }
+    var missed = decideMissed[version];
+    if (missed) {
+      delete decideMissed[version];
+      decideOutcome = missed.said;
+      decideRefused = missed.refused;
+      decideByToken = missed.byToken;
+      offerAnotherToken();
+    }
     decideDrawnDecision = decision;
     heading.textContent = decision.label;
     decisionFields(decision);
@@ -4294,7 +4332,7 @@ var standingWarningAgeSeconds = 5 * 60;
 
   function onAct(act) {
     var shown = shownDecision();
-    if (!shown || decideBusy) {
+    if (!shown || sendingAct()) {
       return;
     }
     var decision = shown.decision;
@@ -4347,29 +4385,51 @@ var standingWarningAgeSeconds = 5 * 60;
   function send(path, body, decision, act) {
     var current = token();
     var deciding = body.verdict !== undefined;
+    var version = decisionVersion(decision);
+    var opening = decideOpening;
+    var sending = { act: act, form: decideForm };
     if (decideForm !== "") {
-      decideWritten = { version: decisionVersion(decision), form: decideForm, words: document.getElementById(decideForm === "decline" ? "decide-reason" : "decide-question").value };
+      decideWritten[version] = { form: decideForm, words: document.getElementById(decideForm === "decline" ? "decide-reason" : "decide-question").value };
     }
-    decideBusy = act;
-    decideOutcome = "Sending…";
+    decideSending[version] = sending;
+    decideOutcome = "";
     decideRefused = false;
     decideByToken = false;
     drawBusy();
     renderDecide(false);
-    var finish = function (said, refusedAct) {
-      decideBusy = "";
-      drawBusy();
-      decideOutcome = said;
-      decideRefused = refusedAct;
+    // The answer is said in the window where it still shows this decision, or
+    // where the decision left the list under the reader and they have begun
+    // nothing on the one that took its place. Anywhere else it is kept for when
+    // this decision is next drawn, and the window is left as it is.
+    var finish = function (said, refusedAct, byToken) {
+      var stillAsked = decideSending[version] === sending;
+      if (stillAsked) {
+        delete decideSending[version];
+      }
       if (!refusedAct) {
-        decideForm = "";
-        decideWritten = null;
+        delete decideWritten[version];
         if (deciding) {
-          decidedHere[decisionVersion(decision)] = true;
+          decidedHere[version] = true;
         }
       }
+      var here = decideDrawn === version;
+      if (openDecide && (here || (opening === decideOpening && decideForm === "" && !sendingAct()))) {
+        drawBusy();
+        decideOutcome = said;
+        decideRefused = refusedAct;
+        decideByToken = Boolean(byToken);
+        if (here && !refusedAct) {
+          decideForm = "";
+        }
+        render();
+        renderDecide(!refusedAct);
+        return;
+      }
+      if (stillAsked) {
+        decideMissed[version] = { said: said, refused: refusedAct, byToken: Boolean(byToken) };
+      }
       render();
-      renderDecide(!refusedAct);
+      renderDecide(false);
     };
     pageWords.actOutcome(fetch(pageAddress.under(root, path), {
       method: "POST",
@@ -4379,14 +4439,12 @@ var standingWarningAgeSeconds = 5 * 60;
     })).then(function (outcome) {
       var answer = outcome.taken;
       if (outcome.status === 401) {
-        decideBusy = "";
         forget();
         askForToken("that is not the token this dashboard printed when it started");
       } else if (answer) {
         finish((answer.decided ? "Done as " + answer.person + ": " : "Asked as " + answer.person + ": ") + answer.done, false);
       } else if (outcome.refused) {
-        decideByToken = outcome.status === 403;
-        finish("Refused: " + outcome.refused, true);
+        finish("Refused: " + outcome.refused, true, outcome.status === 403);
       } else if (deciding) {
         finish(pageWords.decisionNotKnown(decision, outcome.notKnown), true);
         // One reading beside the page's own clock, which goes on as it was.
@@ -4403,6 +4461,7 @@ var standingWarningAgeSeconds = 5 * 60;
 
   function showDecide(from) {
     openDecide = true;
+    decideOpening += 1;
     openers.decide = from || null;
     decideForm = "";
     decideOutcome = "";
@@ -4698,7 +4757,8 @@ var standingWarningAgeSeconds = 5 * 60;
     decideShown = "";
     decideDrawn = "";
     decideDrawnDecision = null;
-    decideBusy = "";
+    decideSending = {};
+    decideMissed = {};
     decideOutcome = "";
     decideRefused = false;
     decideByToken = false;

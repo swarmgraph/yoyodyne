@@ -89,7 +89,7 @@ The edge takes the colour of the card's first state word, and is neutral on a ca
 | Reason box, under a decision | `decide-form`, `decide-actions` |
 | Panel: title, grey line, content | `panel`, `panel-head`, `panel-note` |
 | A panel's four states | `section-loading`, `section-error`, `section-empty`, `section-ready` |
-| Line at the foot naming the front page's empty sections; present notes sit in a panel | `empty-sections` |
+| Line at the foot naming the front page's empty sections, and the work items page's empty list of documents; present notes sit in a panel | `empty-sections` |
 | Reading mark; error and what to do | `reading-line`, `pulse`; `problem`, `remedy` |
 | Notice, above what it affects | `summary-stopped`, `banner`, `stale`, `degraded` |
 | Outcome of an act, under its buttons, on a document's page too | `decide-outcome`, `decide-refused` |
@@ -101,6 +101,7 @@ The edge takes the colour of the card's first state word, and is neutral on a ca
 | Filter menu: boxes to tick, with counts no present part has | `work-items-menu` |
 | Small label, then plain words | `figure-row`, `card-field` |
 | Choices on a work item's card, each with what follows from it. It is a plain list inside one field: a folding list hides its rows, and a panel is for something the reader acts on | `card-choices` |
+| Document being published, one line of a folding list. It is no work item, so it has no state word, bars or row in that table | `publishing` |
 | Folding list, open unless it is history | `fold`, `list-head`, `show-all` |
 | Detail behind a line: run numbers, stop causes | `detail-toggle`, `detail-lines` |
 | Window over the page; Escape, Close or a click outside shuts it | `popup`, `popup-card`, `popup-head`, `grouping-items` |

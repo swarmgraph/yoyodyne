@@ -46,7 +46,11 @@ seconds after, and changes nothing.
 Each row gives the item's priority, title and identifier; its state, the detail
 within it, and the step it has reached; how long it has been in that state, or
 `since: not recorded` with when it was filed; and who or what moves it next, or
-the item it comes after, with the reason on record. A ready item with no reason
+the item it comes after, with the reason on record. For an item a run is
+carrying, the time is when the run entered its present phase, when the check it is
+at started, or when what it waits on began. A run started before the harness
+recorded when a phase began says `since: not recorded` until its phase next
+changes. A ready item with no reason
 on record says `ready, with no reason on record for not having started`. Choosing a title opens the item's
 card on the main page.
 
@@ -96,8 +100,18 @@ An item is shown as merged only where a landing is on record, never because of
 the words it was closed with. When the tracker cannot be read, the page keeps the
 last list it had, marked out of date with the time it was read and the reason.
 
+Below the items, **Documents being published** lists each document on its way to
+the main branch: its title, the step it is at, and since when, or `since: not
+recorded`. A document is not a work item, so none is a row of the view or in its
+counts. A title opens that document's page; one not on the main branch yet says so
+in place of a link. An architectural invariant, and the week's moves of document
+headers, have no page and say so. While no document is being published, the list
+is named on one line at the foot, `Nothing to show in: Documents being
+published.`
+
 `/api/work-items` answers with every unfinished item under `items`, and with the
-number of items in each state, detail and priority over all of them.
+number of items in each state, detail and priority over all of them. The documents
+are under `publishing`.
 `/api/work-items?finished=1` sends the merged and closed items too, which the page
 asks for only when a filter or a search needs them, and at most once every five
 minutes.

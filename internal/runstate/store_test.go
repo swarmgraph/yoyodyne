@@ -1199,6 +1199,7 @@ func TestStoreRoundTripsReviewAndIntegrationEvidence(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load() error = %v", err)
 	}
+	state.PhaseSince = loaded.PhaseSince // the store's to write (phasesince_test.go)
 	if !reflect.DeepEqual(loaded, state) {
 		t.Fatalf("Load() = %#v, want %#v", loaded, state)
 	}
@@ -1236,6 +1237,7 @@ func TestStoreRoundTripsTheFailingCheckARepairAttemptWasHanded(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load() error = %v", err)
 	}
+	state.PhaseSince = loaded.PhaseSince // the store's to write (phasesince_test.go)
 	if !reflect.DeepEqual(loaded, state) {
 		t.Fatalf("Load() = %#v, want %#v", loaded, state)
 	}
@@ -1274,6 +1276,7 @@ func TestStoreRoundTripsTheProtectedPathsARefusedAttemptWasHanded(t *testing.T) 
 	if err != nil {
 		t.Fatalf("Load() error = %v", err)
 	}
+	state.PhaseSince = loaded.PhaseSince // the store's to write (phasesince_test.go)
 	if !reflect.DeepEqual(loaded, state) {
 		t.Fatalf("Load() = %#v, want %#v", loaded, state)
 	}
@@ -1971,6 +1974,7 @@ func TestStoreRoundTripsThePublishedPullRequest(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load() error = %v", err)
 	}
+	state.PhaseSince = loaded.PhaseSince // the store's to write (phasesince_test.go)
 	if !reflect.DeepEqual(loaded, state) {
 		t.Fatalf("Load() = %#v, want %#v", loaded, state)
 	}

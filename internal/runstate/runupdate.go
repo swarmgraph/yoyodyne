@@ -70,6 +70,7 @@ func (s *Store) Update(ctx context.Context, runID string, update RunUpdate) (Sta
 	}
 	next.Worker = s.workerToWrite(runID, stored.Worker)
 	next = next.withStopRecorded(stopHistoryOf(stored))
+	next = next.withPhaseSince(stored.Phase, stored.PhaseSince)
 	if next, err = next.withRecordedTextsBounded(); err != nil {
 		return State{}, err
 	}
@@ -149,7 +150,7 @@ func differingFields(held, stored State) []string {
 	}
 	for name, value := range b {
 		switch name {
-		case "revision", "updated_at", "worker":
+		case "revision", "updated_at", "worker", "phase_since":
 			continue
 		}
 		if string(a[name]) != string(value) {

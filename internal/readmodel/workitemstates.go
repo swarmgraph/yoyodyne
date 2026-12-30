@@ -293,6 +293,10 @@ type WorkItemList struct {
 	// Decisions is what each item that needs a decision asks, whole, by item. A
 	// row carries only who decides and the question; its card is given the rest.
 	Decisions map[string]WorkItemDecision `json:"-"`
+	// Publishing is the documents being published, which are not items and are
+	// counted nowhere above, and PublishingProblem why it may be missing some.
+	Publishing        []DocumentPublishing `json:"publishing"`
+	PublishingProblem string               `json:"publishing_problem,omitempty"`
 	// Problem says why the items could not be placed at all, and is empty for a
 	// reading that placed them.
 	Problem string `json:"problem,omitempty"`

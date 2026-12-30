@@ -158,7 +158,10 @@ With every epic ended the section is named in the line at the foot.
    developer working and pieces still under way it says those instead: `No
    developer is working right now; 2 pieces are at GitHub's checks and 1 is
    landing.` Where slots are free and every ready item has a reason on record
-   for not having started, the list of idle slots ends with what they wait for. A
+   for not having started, a line under the list of idle slots says what they
+   wait for. It is not one of the slots counted, and stays in view when the list
+   is shortened or folded. Where the items' reasons differ, they are a list of
+   their own under it. A
    document publication's card is titled `document publication`, names the
    document, and says it holds no developer slot; a run with no phase recorded
    says `starting`. The list of developer runs by work
