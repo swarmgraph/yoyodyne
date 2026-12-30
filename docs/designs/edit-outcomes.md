@@ -4,7 +4,7 @@ kind: design
 title: 'What became of each edit to an agreed passage: recording the outcome, the open edits, and the outcome panel on real records'
 supports:
     - v1-goals
-built: partly built
+built: built
 parent: document-tree-as-the-specification
 passages:
     - id: p1.1
@@ -40,40 +40,18 @@ passages:
       words: The ruling on a new list of waiting
       changed: 3
 status: active
-revision: 7
+revision: 8
 changed:
     action: amended
     by: architect
-    at: 2026-12-30T02:54:28.374252Z
-    reason: 'Replaces document-165.1, which was written from an earlier commit of the change that lets roles name evidence (yoyodyne-zgev7) and says the outcome panel calls named evidence unchecked. The approved commit, 93672fc84, no longer does: it gives the evidence as the role gave it and points to the verification panel. The correction still to be built with yoyodyne-vxx2w is described against that. Rulings 2 and 5 are as document-165.1 had them: an already-true outcome names evidence entries by their short names.'
-    outcomes:
-        - passage: p1.2
-          outcome: existing-work
-          names: yoyodyne-zgev7
-        - passage: p1.5
-          outcome: existing-work
-          names: yoyodyne-zgev7
-    impact:
-        passages:
-            - passage: p1.2
-              answers:
-                - item: yoyodyne-k6p43
-                  why: The epic asks that an edit satisfied already is satisfied with evidence. This makes the evidence a named entry that can be checked, and takes nothing away.
-                - item: yoyodyne-5hiji
-                  why: It splits and tracks the build pieces. No piece is added or removed; the small correction to the panel is already in the last verification piece.
-                - item: yoyodyne-zgev7
-                  why: This is the piece that builds the rule, as the verification design already ruled it, so the item and this passage now say the same.
-                - item: yoyodyne-vxx2w
-                  why: It already carries the correction to the outcome panel that this passage relies on, and what that correction must show is unchanged.
-            - passage: p1.5
-        follows:
-            - The outcome panel names each evidence entry, offers the verification panel, and tells an outcome recorded in words apart, once yoyodyne-vxx2w lands.
+    at: 2026-12-30T11:28:17.595963Z
+    reason: 'Answers the reviewer''s report 755aa376: once the last verification piece (yoyodyne-vxx2w) lands, this design would still call the outcome panel''s correction unbuilt. Marks it and the whole design built, and says how the panel tells named evidence, an entry since taken out of the document, and an outcome recorded in words apart. No ruling changes. Read on the change''s commit 16e53195d; held until its item closes.'
 approved:
     policy: approvals.designs
-    revision: 7
+    revision: 8
     by: harness
-    at: 2026-12-30T02:54:28.374252Z
-    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 198, for document-198.1 under the automatic approval policy
+    at: 2026-12-30T11:28:17.595963Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 48, for document-48.1 under the automatic approval policy
 ---
 Part of: overview > dashboard > document-tree-as-the-specification
 
@@ -83,7 +61,7 @@ This is the child design for piece 6 of [the owner document page design](documen
 
 It serves the v1 goal that the approved document tree is the product's specification, in the words "every substantive edit is tracked to a stated outcome", and the goal of a traceable chain from the brief to verification. It is held to the standing goals of plain language and near autonomy: no outcome is asked of the owner, and every outcome is said in words.
 
-It was written against main at aa778db3, read on December 27, 2026, and its build pieces were revised against main at 66ecdf5b the same day. What exists today and what is built were read again at 5c6ed3d9 on December 28, 2026, and the outcome panel in the change that built it (yoyodyne-47cq8) the same day. What naming evidence changes here was read on December 29, 2026 at 93672fc84, the approved commit of the change that builds it (yoyodyne-zgev7).
+It was written against main at aa778db3, read on December 27, 2026, and its build pieces were revised against main at 66ecdf5b the same day. What exists today and what is built were read again at 5c6ed3d9 on December 28, 2026, and the outcome panel in the change that built it (yoyodyne-47cq8) the same day. What naming evidence changes here was read on December 29, 2026 at 93672fc84, the approved commit of the change that builds it (yoyodyne-zgev7). How the panel gives an outcome of `already-true` was read on December 30, 2026 at 16e53195d, a commit of the change that builds it (yoyodyne-vxx2w).
 
 ## What exists today
 
@@ -92,7 +70,7 @@ It was written against main at aa778db3, read on December 27, 2026, and its buil
 - A role records outcomes when it writes a revision, and settles open edits later with the `settle` action. The harness checks both and writes them into the header (`internal/artifact/outcomes.go`), and checks the work items they name against the tracker (`internal/chat/editsettling.go`). Each turn of a role that owns documents opens with the edits to them that are still open.
 - A role names evidence for an agreed passage in the document's header, and an outcome of `already-true` names entries of that evidence (`internal/artifact/evidence.go`), as [verification made real](verification-made-real.md) rules.
 - The header reader in `internal/artifact/store.go` refuses a field it does not know (`decoder.KnownFields(true)`), so a header carrying a new field is refused by any running copy of the harness built before that field.
-- The page's outcome panel is read from the document's Git history (`ReadPassageOutcomes` in `internal/readmodel/documentoutcomes.go`) and served at `/api/documents/<id>/outcomes`. Open edits are counted on the page, in the tree and in Changes, and asking for news of one sends a question to the role the document names as moving it next.
+- The page's outcome panel is read from the document's Git history (`ReadPassageOutcomes` in `internal/readmodel/documentoutcomes.go`) and served at `/api/documents/<id>/outcomes`. For an outcome of `already-true`, the reading gives each evidence entry the outcome names and says which of them the document no longer holds. Open edits are counted on the page, in the tree and in Changes, and asking for news of one sends a question to the role the document names as moving it next.
 - [Passage identity](passage-identity.md) (piece 5) has landed: each agreed passage has an identity in the document's header, and each changed passage is matched to the one it continues, or the revision is refused back where the match is not certain.
 
 ## The ruling
@@ -109,7 +87,7 @@ It was written against main at aa778db3, read on December 27, 2026, and its buil
 ## How the page reads it
 
 - **The outcome panel on real records.** For the selected passage, the dashboard reads the document's history from Git, newest first, and collects from each commit's header the entries naming that passage's identity, in `changed` and in `settled`. It serves them at `/api/documents/<id>/outcomes`, to the token alone, as the document's text is served. It reads at most the 100 most recent commits that touched the file; where there are more, the panel says how many were not read.
-- **An outcome of `already-true`.** The reading compares what the outcome names with the evidence entries of the same passage in the header the outcome was read from. Where they are entries, the panel names each one and offers the verification panel, which gives its result; it gives no result of its own. An entry the document no longer names is said to be that. Where they are not entries, the outcome was recorded before evidence had them, and the panel gives the words and says they are as the role wrote them and have not been checked. This is still to be built, as [One correction still to be built](#one-correction-still-to-be-built) says.
+- **An outcome of `already-true`.** The reading compares what the outcome names with the evidence entries of the same passage in the header the outcome was read from. Where any of the names is an entry, the outcome names evidence: the panel lists each name and offers the verification panel, which gives the results; it gives no result of its own. An entry the document no longer holds for the passage is said to have since been taken out of the document. Where none of the names is an entry, the outcome was recorded before evidence had them, and the panel gives the words and says they are as the role wrote them and have not been checked. Reading any one match as enough is safe, because a write that names evidence is refused unless every name is an entry.
 - **An edit with no recorded outcome.** The history can show that the passage's words changed where no entry says what became of the edit. An edit made before outcomes were kept in that document says so. One made since, such as an edit made by hand, or one whose settling change could not be read, is listed as not recorded. Neither is counted as open: only the header's `open_edits` says an edit is open and who moves it next, and the page guesses neither.
 - **The open edits.** The page's line of what is unsettled in the document, the tree's counts, and the Changes view count each open edit from `open_edits`, each with the role that moves it next and how long it has been open, in local time with the zone named.
 - **Asking for news of an open edit** goes through the ask act, as extended by piece 3, to the role named as moving it next, carrying the document, revision and passage. The server words the question and takes the role from the document's own record, and refuses where the edit is no longer open. Where that role has no conversation to reach, the Lead Product Manager is asked instead and the panel says why. It decides nothing.
@@ -117,19 +95,14 @@ It was written against main at aa778db3, read on December 27, 2026, and its buil
 
 ## Build pieces
 
-Piece 6 is three parts, all built. One correction to the outcome panel is still to be built, described below. Writing and reading can each be checked on their own, and the writing is itself split in two because of the header reader. That reader refuses a field it does not know, so a document whose header carries `outcomes`, `open_edits` or `settled` would be refused by any running copy of the harness built before those fields. An older build can do without the fields: ignoring them lets it do nothing its own rules forbid. So the part that reads and keeps the fields shipped first, and the part that writes them followed, as for passage identity.
+Piece 6 is three parts and one later correction to the outcome panel, all built. Writing and reading can each be checked on their own, and the writing is itself split in two because of the header reader. That reader refuses a field it does not know, so a document whose header carries `outcomes`, `open_edits` or `settled` would be refused by any running copy of the harness built before those fields. An older build can do without the fields: ignoring them lets it do nothing its own rules forbid. So the part that reads and keeps the fields shipped first, and the part that writes them followed, as for passage identity.
 
 - **6a-1. The header keeps the three fields. Built.** It landed on main on December 27, 2026 (yoyodyne-qf41w). The `outcomes` entries on a revision's `changed` line, and the `open_edits` and `settled` fields, are read by the header reader, kept on `Artifact`, and written back unchanged (`internal/artifact/outcomes.go`, `store.go`).
 - **6a-2. Recording outcomes. Built.** It landed on main at 19adc8da6 on December 28, 2026 (yoyodyne-5hiji.6). The outcome entries and the `settle` action in the document block, and their description in the write instructions every role is given; writing the three fields at publication; every check in ruling 5 and the limits below, each refusing the document back and naming the problem; and the briefing line for a role's open edits, which names at most 100 of them in one turn and counts the rest. The rule that `already-true` names evidence entries was added later, by the change that lets roles name evidence (yoyodyne-zgev7).
 - **6b. The outcome panel on real records. Built** (yoyodyne-47cq8). The history read and its bound, the outcomes address, the open edit counts on the page, in the tree and in Changes, asking for news through the ask act, and removing the example outcomes and their heading. Browser tests at both screen sizes: every outcome is said in words; an open edit names who moves it next; a revision made before outcomes were kept is not counted as open; the panel carries no Example heading.
+- **The correction to an outcome of `already-true`. Built** with the last piece on verification (yoyodyne-vxx2w), which changes the same page. Until then the panel gave one line for every such outcome, whether it named entries or was recorded in words. It now does what [How the page reads it](#how-the-page-reads-it) says. Its browser tests, at both screen sizes, show an outcome naming two entries, one naming an entry since removed, and one recorded in words (`internal/dashboard/browser/tests/document-conflicts-and-edits.spec.js`).
 
 Where another design says a piece follows 6a, as [impact before work](impact-before-work.md) says of 7b, it follows both parts, and so follows 6a-2.
-
-### One correction still to be built
-
-The panel gives one line for every outcome of `already-true`: the evidence as the role gave it, with a pointer to How it is checked, the verification panel, for whether anything has checked it. That line is true of named entries, but it leaves three things unsaid. It does not offer the verification panel from the outcome itself. It does not say when a named entry has since been taken out of the document. And it reads the same for an outcome recorded in words before evidence had entries, which nothing has checked and nothing can.
-
-The bullet on `already-true` under [How the page reads it](#how-the-page-reads-it) rules what the panel shows instead. It is about 80 changed lines, too small to be a piece alone, and goes with the last piece on verification (yoyodyne-vxx2w), which changes the same page. Its tests show an outcome naming two entries, one naming an entry since removed, and one recorded in words.
 
 ### The limits on the three fields
 
@@ -164,7 +137,7 @@ Ruled on December 27, 2026, on the development manager's question, put by the Le
 
 Part 6a-1 was not combined with impact piece 7a, though both change the header reader and combining them would have meant one wait for every service rather than two. 7a could not start before owner page piece 4, while 6a-1 could start at once, so combining would have held the outcomes reader behind piece 4. The combined piece would also have been about 650 changed lines, over the top of the project's range, with no reason it could not be checked on its own. Piece 7a is a new header field too, so the piece that first writes it, 7b, waited for the same two conditions, read for a build containing 7a.
 
-The three parts were estimated at about 900 changed lines, against 850 before the split, because the reader's tests stand on their own. Each is checked by its own tests.
+The three parts were estimated at about 900 changed lines, against 850 before the split, because the reader's tests stand on their own. Each is checked by its own tests. The correction was estimated at about 80 changed lines, too small to be a piece alone.
 
 ## Restarts and ownership
 
