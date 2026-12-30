@@ -125,6 +125,16 @@ func TestTheDesignReviewSeedsTheFirstList(t *testing.T) {
 			t.Fatalf("%s = %#v", id, s)
 		}
 	}
+	// The review's reading of a design that covers code was a check of it, and
+	// one it did not read was never checked.
+	covering := []Document{documents[0], documents[3]}
+	for i := range covering {
+		covering[i].Covers = []string{"internal/queue"}
+	}
+	reviewed, err := Stand(context.Background(), repo.reader(), covering, head, nil)
+	if err != nil || len(reviewed) != 2 || reviewed[0].NeverChecked || !reviewed[1].NeverChecked {
+		t.Fatalf("designs covering code = %#v, %v", reviewed, err)
+	}
 	// A design revised since the review, and anything that is not a design,
 	// describing no code, is not on the list.
 	for _, id := range []string{"since", "a-decision"} {

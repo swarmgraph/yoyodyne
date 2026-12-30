@@ -170,6 +170,7 @@ test("a document's name links to its own page, which shows that one document", a
 test("the page for one document links to its parent, and the overview says it has none", async ({ page }) => {
   await openSample(page, "documents", "/documents/documents-pass");
   await expect(page.locator("#page")).toHaveAttribute("data-state", "ready");
+  await page.locator("#about-switch").click();
   const parent = page.locator("#document-parent");
   await expect(parent).toHaveText("Part of: Dashboard");
   await expect(parent).toHaveAttribute("data-parent", "linked");
