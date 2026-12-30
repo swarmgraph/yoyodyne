@@ -17,7 +17,7 @@ changed:
 ---
 # Not an authority check
 
-Part of: checks
+Part of: overview > checks
 
 For someone changing yoyo itself whose change fails `make test` because
 `internal/authority` found a place in the code that looks like an authorization

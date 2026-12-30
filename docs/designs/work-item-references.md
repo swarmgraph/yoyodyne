@@ -7,7 +7,7 @@ supports:
 covers:
     - internal/workref
     - internal/readmodel/titles.go
-checked_at: 0389fa9330f0f12b1ef1380039232cfc9a7f5015
+checked_at: 2978daa42e4643fa002f5329f07f0dced23fedd7
 built: built
 parent: dashboard
 status: active

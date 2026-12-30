@@ -11,7 +11,7 @@ covers:
     - internal/cli/documenttree.go
     - internal/cli/artifact_check_tree.go
     - internal/cli/document_tree_repository_test.go
-checked_at: 8cb82b73fb7ff5b239b45af9e8136e4688b8cadc
+checked_at: 24ca3b62ee3ed1e311751598a19697351edd9648
 built: built
 parent: overview
 status: active

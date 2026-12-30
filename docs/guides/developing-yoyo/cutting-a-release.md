@@ -7,7 +7,7 @@ covers:
     - scripts/release-notes.sh
     - scripts/release-body.sh
     - .github/workflows/release.yml
-checked_at: 74e8965371e854fa6377eb57a1820e607b1df5d9
+checked_at: 0e6fbb50d619429317ab8df8f740a4975af2d80f
 built: built
 parent: releases
 status: active
@@ -26,7 +26,7 @@ approved:
 ---
 # Cutting a release of yoyo
 
-Part of: releases
+Part of: overview > releases
 
 For whoever cuts a release of yoyo by hand, and for someone changing how a
 release is cut. It answers what `make release` checks and refuses, how a

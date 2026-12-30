@@ -8,7 +8,7 @@ covers:
     - internal/beads
     - internal/maintain
     - internal/dolttool
-checked_at: 43885e2159413bc60849b6c9f4e31d1bf5550ff0
+checked_at: 5da0ae07eb7629553b7a2305837dc57f39c9118a
 built: partly built
 parent: tracker
 status: active

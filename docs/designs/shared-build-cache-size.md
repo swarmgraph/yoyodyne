@@ -9,7 +9,7 @@ covers:
     - internal/execution/gocache.go
     - internal/execution/buildcachetrim.go
     - internal/maintain/buildcache.go
-checked_at: f6274c70214dbcaf0d79aa803a75a43676b02a09
+checked_at: 99d5d6f5884e8c776112e22c7f7192d5df462ea2
 built: built
 parent: developer-runs
 status: active

@@ -35,7 +35,7 @@ approved:
 ---
 # MCP tools through the harness
 
-Part of: conversations
+Part of: overview > conversations
 
 ## What this is for
 

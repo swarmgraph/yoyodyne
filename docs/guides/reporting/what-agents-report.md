@@ -5,7 +5,7 @@ title: What agents report, and what they propose changing
 covers:
     - internal/report
     - internal/amendment
-checked_at: 5a3c66e529c52db26ae3b9ef236a7e78641a9d65
+checked_at: e69185dce540cc004e0de6c034d4d66672fefd06
 built: built
 parent: reports-and-asks
 status: active

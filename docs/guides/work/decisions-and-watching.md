@@ -26,7 +26,7 @@ approved:
 ---
 # Carrying out decisions and keeping a session watching
 
-Part of: developer-runs
+Part of: overview > developer-runs
 
 This guide is for an operator running `yoyo work`, and especially `yoyo work --watch`, who wants to know what a pass does besides choosing new work: how it delivers stopped runs to the development manager and carries out what she decides, when it sets a decision aside or stops a run in flight, how it gives back claims nobody is working on, and how a watching session keeps going through failed readings, stalls and new builds. [Letting the harness choose the work](choosing-the-work.md) is how a pass chooses.
 

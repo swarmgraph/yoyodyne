@@ -6,7 +6,7 @@ supports:
     - design-document-upkeep
 covers:
     - internal/epiccheck/*.go
-checked_at: a8fa53960b25dbab2319c38383db0ea4acec4927
+checked_at: c2ec8c23dcc69b6a368a75ceaeae037794bcdf2e
 built: built
 parent: epic-mode
 status: active

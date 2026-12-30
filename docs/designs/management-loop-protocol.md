@@ -9,7 +9,7 @@ covers:
     - internal/chat/exchange.go
     - internal/cli/exchange.go
     - internal/readiness
-checked_at: 1bc80bed07b2f05c767e831555808743f4dfd6a2
+checked_at: 779c822a2dc4322b09c93b00471f7f17eb506893
 built: partly built
 parent: reports-and-asks
 status: active
@@ -28,7 +28,7 @@ approved:
 ---
 # The management-loop protocol: request kinds, readiness, outcome summaries, and execution profiles
 
-Part of: reports-and-asks
+Part of: overview > reports-and-asks
 
 ## What this is for
 

@@ -18,7 +18,7 @@ changed:
 ---
 # What the delivery pipeline actually guarantees
 
-Part of: developer-runs
+Part of: overview > developer-runs
 
 *For someone changing the harness's execution path, and for whoever comes to
 re-express it. Part of [yoyo's documentation](../../../README.md#further-reading).*

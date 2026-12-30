@@ -9,7 +9,7 @@ covers:
     - internal/backend/subagents.go
     - internal/config/subagents.go
     - internal/backend/claudecode
-checked_at: 5239b95b9d896b01cead0208b690a2ac62be369f
+checked_at: 779c822a2dc4322b09c93b00471f7f17eb506893
 built: built
 parent: provider-adapters
 status: active

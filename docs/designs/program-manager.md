@@ -18,7 +18,7 @@ covers:
     - internal/runstate/stopcause.go
     - internal/orchestrator/stopcauses.go
     - internal/factoryflow
-checked_at: d43336c8f3502d2635c4a90c1eaa7cc3c743cbbe
+checked_at: 13b98f72a38323409382a192b6c04e29b7c0b132
 parent: conversations
 status: active
 revision: 24

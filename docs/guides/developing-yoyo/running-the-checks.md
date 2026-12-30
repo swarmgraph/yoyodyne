@@ -16,7 +16,7 @@ covers:
     - scripts/teambranch
     - scripts/ci-documents-only-test.sh
     - internal/execution/gocache.go
-checked_at: 0665cd541b4958de59807b32c5a97bbccba50cec
+checked_at: 99d5d6f5884e8c776112e22c7f7192d5df462ea2
 built: built
 parent: checks
 status: active

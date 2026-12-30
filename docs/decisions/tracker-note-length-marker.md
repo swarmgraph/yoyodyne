@@ -25,7 +25,7 @@ approved:
 ---
 # Each tracker note the harness writes opens with a line giving its length
 
-Part of: tracker
+Part of: overview > tracker
 
 ## Decision
 

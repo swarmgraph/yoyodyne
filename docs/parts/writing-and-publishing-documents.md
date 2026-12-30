@@ -12,7 +12,7 @@ covers:
     - internal/artifact/publication.go
     - internal/artifact/section.go
     - internal/orchestrator/documentpublication.go
-checked_at: e69185dce540cc004e0de6c034d4d66672fefd06
+checked_at: 13b98f72a38323409382a192b6c04e29b7c0b132
 built: built
 parent: overview
 passages:

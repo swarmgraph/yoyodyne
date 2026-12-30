@@ -28,7 +28,7 @@ covers:
     - internal/cli/triage.go
     - internal/readmodel/unreadableruns.go
     - internal/runstate/runindex.go
-checked_at: 943128e4fbea3565b21e3edfe95fde5d3f9ce11f
+checked_at: 5da0ae07eb7629553b7a2305837dc57f39c9118a
 built: built
 parent: supervisor-passes
 status: active

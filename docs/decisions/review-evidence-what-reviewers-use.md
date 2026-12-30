@@ -5,7 +5,7 @@ title: 'What a reviewer is handed: stop sending the list of every file, and meas
 covers:
     - internal/review/repository.go
     - internal/review/reviewer.go
-checked_at: 5ab6e092e7556b4110201abcd70216c41a64e25b
+checked_at: 0715160e6ff0a8b523e05a5869ea6c4d93a34412
 built: proposed
 parent: independent-review
 status: active

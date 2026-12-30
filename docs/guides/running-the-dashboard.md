@@ -19,7 +19,7 @@ covers:
     - internal/runstate/configreaders.go
     - internal/runstate/tolerantread.go
     - internal/runstate/refusedrecord.go
-checked_at: 1fd6269a9af0132cf0d0234f97378783ef7a9a8e
+checked_at: af58cd1b07f6025780ff4c335ab6882e71ec6d91
 built: built
 parent: dashboard
 status: active
