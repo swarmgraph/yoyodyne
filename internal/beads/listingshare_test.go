@@ -59,6 +59,44 @@ func listingStore(t *testing.T) string {
 	return dir
 }
 
+// asking is a context that says how often it has been waited on. A request for
+// a listing first waits on its context once it has either joined the read under
+// way or begun one of its own, so once every request has waited, none can still be
+// on its way to the read when a test lets it go.
+type asking struct {
+	context.Context
+	waits atomic.Int32
+}
+
+func newAsking() *asking { return &asking{Context: context.Background()} }
+
+func (a *asking) Done() <-chan struct{} {
+	a.waits.Add(1)
+	return a.Context.Done()
+}
+
+func waitForAsking(t *testing.T, times int32, asked ...*asking) {
+	t.Helper()
+	waitFor(t, "every request to join a read", func() bool {
+		for _, a := range asked {
+			if a.waits.Load() < times {
+				return false
+			}
+		}
+		return true
+	})
+}
+
+// noKeptAnswer is a clock by which every kept answer is too old to use, so that
+// only a read a request joined can answer it.
+func noKeptAnswer() func() time.Time {
+	clock := newListingClock()
+	return func() time.Time {
+		clock.move(sharedListingFresh)
+		return clock.read()
+	}
+}
+
 const oneItemListing = `[{"id":"yoyodyne-1","title":"One","status":"open"}]`
 
 func TestConcurrentRequestsForOneListingShareOneRead(t *testing.T) {
@@ -68,9 +106,14 @@ func TestConcurrentRequestsForOneListingShareOneRead(t *testing.T) {
 	var wg sync.WaitGroup
 	results := make([][]WorkItem, askers)
 	errs := make([]error, askers)
+	asked := make([]*asking, askers)
+	for i := range asked {
+		asked[i] = newAsking()
+	}
+	aged := noKeptAnswer()
 	ask := func(i int) {
 		defer wg.Done()
-		results[i], errs[i] = Client{Runner: runner, Binary: "bd-test", Dir: dir}.List(context.Background(), "open")
+		results[i], errs[i] = Client{Runner: runner, Binary: "bd-test", Dir: dir, listingClock: aged}.List(asked[i], "open")
 	}
 	wg.Add(1)
 	go ask(0)
@@ -79,7 +122,7 @@ func TestConcurrentRequestsForOneListingShareOneRead(t *testing.T) {
 		wg.Add(1)
 		go ask(i)
 	}
-	time.Sleep(100 * time.Millisecond)
+	waitForAsking(t, 1, asked...)
 	close(runner.release)
 	wg.Wait()
 	if got := runner.calls.Load(); got != 1 {
@@ -102,9 +145,14 @@ func TestFailedListingIsReportedToEveryWaiter(t *testing.T) {
 	const askers = 4
 	var wg sync.WaitGroup
 	errs := make([]error, askers)
+	asked := make([]*asking, askers)
+	for i := range asked {
+		asked[i] = newAsking()
+	}
+	aged := noKeptAnswer()
 	ask := func(i int) {
 		defer wg.Done()
-		_, errs[i] = Client{Runner: runner, Binary: "bd-test", Dir: dir}.Ready(context.Background())
+		_, errs[i] = Client{Runner: runner, Binary: "bd-test", Dir: dir, listingClock: aged}.Ready(asked[i])
 	}
 	wg.Add(1)
 	go ask(0)
@@ -113,7 +161,7 @@ func TestFailedListingIsReportedToEveryWaiter(t *testing.T) {
 		wg.Add(1)
 		go ask(i)
 	}
-	time.Sleep(100 * time.Millisecond)
+	waitForAsking(t, 1, asked...)
 	close(runner.release)
 	wg.Wait()
 	if got := runner.calls.Load(); got != 1 {
@@ -128,26 +176,41 @@ func TestFailedListingIsReportedToEveryWaiter(t *testing.T) {
 
 func TestWaiterReadsAgainWhenTheAskerGaveUp(t *testing.T) {
 	dir := listingStore(t)
-	runner := &cancelableRunner{started: make(chan struct{}, 4), stdout: oneItemListing}
+	runner := &cancelableRunner{started: make(chan struct{}, 4), release: make(chan struct{}), stdout: oneItemListing}
 	first, cancel := context.WithCancel(context.Background())
-	client := Client{Runner: runner, Binary: "bd-test", Dir: dir}
+	client := Client{Runner: runner, Binary: "bd-test", Dir: dir, listingClock: noKeptAnswer()}
 	done := make(chan error, 1)
 	go func() { _, err := client.List(first, "open"); done <- err }()
 	<-runner.started
-	second := make(chan error, 1)
-	go func() { _, err := client.List(context.Background(), "open"); second <- err }()
-	time.Sleep(100 * time.Millisecond)
+	waiters := []*asking{newAsking(), newAsking()}
+	answered := make(chan error, len(waiters))
+	for _, waiter := range waiters {
+		go func() { _, err := client.List(waiter, "open"); answered <- err }()
+	}
+	waitForAsking(t, 1, waiters...)
 	cancel()
 	if err := <-done; err == nil {
 		t.Fatal("the asker that gave up got an answer")
 	}
-	if err := <-second; err != nil {
-		t.Fatalf("waiter inherited the first asker's giving up: %v", err)
+	// Each waiter waits a second time once it has begun the read made again or
+	// joined it.
+	waitForAsking(t, 2, waiters...)
+	close(runner.release)
+	for range waiters {
+		if err := <-answered; err != nil {
+			t.Fatalf("waiter inherited the first asker's giving up: %v", err)
+		}
+	}
+	if got := runner.calls.Load(); got != 2 {
+		t.Fatalf("bd ran %d times, want 2: the read given up, and one more for both waiters", got)
 	}
 }
 
+// cancelableRunner answers its first call only by that call's caller giving up,
+// and every later one once release is closed.
 type cancelableRunner struct {
 	started chan struct{}
+	release chan struct{}
 	stdout  string
 	calls   atomic.Int32
 }
@@ -158,6 +221,7 @@ func (r *cancelableRunner) Run(ctx context.Context, _ execution.Command, _ execu
 		<-ctx.Done()
 		return execution.ProcessResult{}, ctx.Err()
 	}
+	<-r.release
 	return execution.ProcessResult{Status: execution.ProcessSucceeded, Stdout: r.stdout}, nil
 }
 
@@ -178,16 +242,21 @@ func TestTwoProcessesNeverHoldTheStoreForListingsTogether(t *testing.T) {
 			}
 		}()
 	}
-	// The first listing to reach the store is waited for rather than given a
-	// fixed time to get there, so a loaded machine cannot fail this by being
-	// slow; the second is then given time it would need to slip in beside it.
+	// The first listing to reach the store and the second to join the line are
+	// waited for rather than given a fixed time, so a slow machine cannot let the
+	// first go before the second is behind it. The time given after that is only
+	// for the second to slip in beside the first, which it must not.
 	select {
 	case <-a.started:
 	case <-b.started:
 	case <-time.After(time.Minute):
 		t.Fatal("neither listing reached the store")
 	}
-	time.Sleep(300 * time.Millisecond)
+	waitFor(t, "both listings to be in the line", func() bool {
+		tickets, _ := filepath.Glob(filepath.Join(dir, ".beads", turnDirectory, "*"+turnSuffix))
+		return len(tickets) == 2
+	})
+	time.Sleep(100 * time.Millisecond)
 	if running := a.running.Load() + b.running.Load(); running != 1 {
 		t.Fatalf("%d listings held the store at once, want 1", running)
 	}
@@ -223,18 +292,21 @@ func TestClientsBuiltLikeProductionShareOneRead(t *testing.T) {
 		return execution.ProcessResult{Status: execution.ProcessSucceeded, Stdout: oneItemListing}
 	}
 	var wg sync.WaitGroup
-	for range 4 {
+	// The four ask at the same moment, so none finds the store already read.
+	asked := []*asking{newAsking(), newAsking(), newAsking(), newAsking()}
+	aged := noKeptAnswer()
+	for _, request := range asked {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
 			// Each caller builds its own client with its own runner value.
-			client := Client{Runner: valueRunner{run: answer, calls: &calls, hold: hold}, Binary: "bd-test", Dir: dir}
-			if _, err := client.List(context.Background(), "open"); err != nil {
+			client := Client{Runner: valueRunner{run: answer, calls: &calls, hold: hold}, Binary: "bd-test", Dir: dir, listingClock: aged}
+			if _, err := client.List(request, "open"); err != nil {
 				t.Error(err)
 			}
 		}()
-		time.Sleep(50 * time.Millisecond)
 	}
+	waitForAsking(t, 1, asked...)
 	close(hold)
 	wg.Wait()
 	if got := calls.Load(); got != 1 {
