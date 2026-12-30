@@ -11,6 +11,7 @@ package orchestrator
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -19,6 +20,7 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/backend"
 	"github.com/mason-bryant/yoyodyne/internal/beads"
+	"github.com/mason-bryant/yoyodyne/internal/gitworktree"
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator/orchestratortest"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
@@ -181,8 +183,191 @@ func TestAChangeHandedBackOnlyBecauseTheTargetMovedCatchesUpAndRejoinsTheQueue(t
 	}
 }
 
-// clearCheckout does to a queued run what the maintenance sweep does to one
-// whose change waits long in the queue: its checkout is removed and its record
+// settleRunsAround puts one stopped run older than the given one in the store,
+// and a full tail of stopped runs newer than both, each with a real checkout.
+func (r *queueRun) settleRunsAround(t *testing.T, queued runstate.State) (*gitworktree.Manager, runstate.State) {
+	t.Helper()
+	worktrees, ok := r.pipeline.Worktrees.(*gitworktree.Manager)
+	if !ok {
+		t.Fatalf("worktrees = %T, want the real manager", r.pipeline.Worktrees)
+	}
+	settle := func(index int, at time.Time) runstate.State {
+		state := settledRunWithCheckout(t, worktrees, r.runs, index)
+		state.StartedAt, state.UpdatedAt, state.CompletedAt = at, at, &at
+		if err := r.runs.Save(state); err != nil {
+			t.Fatalf("Save() run %d error = %v", index, err)
+		}
+		return state
+	}
+	older := settle(1, queued.CompletedAt.Add(-time.Hour))
+	for index := 2; index < settledWorktreeTail+2; index++ {
+		settle(index, queued.CompletedAt.Add(time.Duration(index)*time.Minute))
+	}
+	return worktrees, older
+}
+
+// A change handed back after its work item closed leaves its run's record
+// reading as still waiting on the queue. The queue has finished with it, so its
+// checkout is swept past the tail like any other finished run's.
+func TestTheSweepTakesTheCheckoutOfARunHandedBackOntoAClosedItem(t *testing.T) {
+	t.Parallel()
+
+	r, admitted := handBackWithItemReading(t, "closed")
+	handed := loadRun(t, r.runs, admitted.RunID)
+	if !handed.AwaitingMergeQueue() {
+		t.Fatalf("run = status %q; want its record still reading as waiting on the queue", handed.Status)
+	}
+	worktrees, older := r.settleRunsAround(t, handed)
+	convergence, err := (Reconciler{Tracker: r.tracker, Worktrees: worktrees, Store: r.runs, MergeQueues: r.queue}).Converge(context.Background())
+	if err != nil {
+		t.Fatalf("Converge() error = %v", err)
+	}
+	removed := map[string]bool{}
+	for _, sweep := range convergence.Worktrees {
+		removed[sweep.RunID] = sweep.Removed
+	}
+	if len(removed) != 2 || !removed[admitted.RunID] || !removed[older.RunID] {
+		t.Fatalf("worktree sweeps = %#v, want the handed-back run and the older stopped run retired", convergence.Worktrees)
+	}
+	if swept := loadRun(t, r.runs, admitted.RunID); !swept.WorktreeRemoved || swept.BranchRemoved {
+		t.Fatalf("handed-back run = worktree removed %t, branch removed %t; want the checkout gone and the unlanded branch kept", swept.WorktreeRemoved, swept.BranchRemoved)
+	}
+	branchSwept := false
+	for _, sweep := range convergence.Branches {
+		branchSwept = branchSwept || sweep.RunID == admitted.RunID && sweep.Kept != ""
+	}
+	if !branchSwept {
+		t.Fatalf("branch sweeps = %#v, want the handed-back run's branch judged like any other", convergence.Branches)
+	}
+}
+
+// queueLandings answers every landing with one record or one error.
+type queueLandings struct {
+	ReconcileMergeQueues
+	landing runstate.MergeQueueLanding
+	found   bool
+	err     error
+}
+
+func (q queueLandings) Landing(runstate.MergeQueueKey, string) (runstate.MergeQueueLanding, bool, error) {
+	return q.landing, q.found, q.err
+}
+
+func TestOnlyAFinishedHandBackEndsTheKeepingOfAQueuedRunsCheckout(t *testing.T) {
+	t.Parallel()
+
+	at := baseTime
+	handback := func(h runstate.MergeQueueHandback) ReconcileMergeQueues {
+		return queueLandings{found: true, landing: runstate.MergeQueueLanding{Handback: &h}}
+	}
+	waiting := runstate.State{Status: runstate.StatusSucceeded, MergeQueue: &runstate.MergeQueueAdmissionRecord{EntryID: "entry"}}
+	for name, test := range map[string]struct {
+		queues ReconcileMergeQueues
+		kept   bool
+	}{
+		"no queue to read":             {nil, true},
+		"queue cannot be read":         {queueLandings{err: errors.New("unreadable")}, true},
+		"nothing recorded yet":         {queueLandings{}, true},
+		"landing under way":            {queueLandings{found: true}, true},
+		"hand-back still owed":         {handback(runstate.MergeQueueHandback{}), true},
+		"set aside":                    {handback(runstate.MergeQueueHandback{SetAside: "kept", SetAsideAt: &at}), true},
+		"passed over":                  {queueLandings{found: true, landing: runstate.MergeQueueLanding{PassedOver: &runstate.MergeQueuePassedOver{}}}, true},
+		"released to the other mode":   {handback(runstate.MergeQueueHandback{HandedBackAt: &at, TransferTo: "forge"}), true},
+		"hand-back given and finished": {handback(runstate.MergeQueueHandback{HandedBackAt: &at}), false},
+	} {
+		if kept := (Reconciler{MergeQueues: test.queues}).awaitsItsArtifacts(waiting); kept != test.kept {
+			t.Errorf("%s: kept = %t, want %t", name, kept, test.kept)
+		}
+	}
+}
+
+// The maintenance sweep keeps the checkout and branch of a run whose approved
+// change waits in the merge queue, however many newer runs have ended since, so
+// a change handed back over a conflict is brought up to date in the checkout it
+// always had. Once the change has landed, both are removed.
+func TestTheSweepKeepsAQueuedRunsCheckoutUntilItsChangeLands(t *testing.T) {
+	t.Parallel()
+
+	r, provider := newCatchUpRun(t, resolveBothSides)
+	admitted := r.run(t)
+	if admitted.MergeQueue == nil {
+		t.Fatalf("Run() = %#v, want the approved change admitted to the queue", admitted)
+	}
+	key := admitted.MergeQueue.Key()
+	queued := loadRun(t, r.runs, admitted.RunID)
+	worktrees, older := r.settleRunsAround(t, queued)
+
+	// Two runs sit past the tail and only the stopped one is swept.
+	reconciler := Reconciler{Tracker: r.tracker, Worktrees: worktrees, Store: r.runs, MergeQueues: r.queue}
+	convergence, err := reconciler.Converge(context.Background())
+	if err != nil {
+		t.Fatalf("Converge() error = %v", err)
+	}
+	if len(convergence.Worktrees) != 1 || convergence.Worktrees[0].RunID != older.RunID || !convergence.Worktrees[0].Removed {
+		t.Fatalf("worktree sweeps = %#v, want only the older stopped run %s retired", convergence.Worktrees, older.RunID)
+	}
+	for _, sweep := range convergence.Branches {
+		if sweep.RunID == admitted.RunID {
+			t.Fatalf("branch sweep = %#v, want the queued run's branch left alone", sweep)
+		}
+	}
+	// A run admitted after the sweep listed it is kept on its record as read
+	// again under its lease.
+	listed := queued
+	listed.MergeQueue = nil
+	if sweep, swept := reconciler.sweepWorktree(context.Background(), listed); swept {
+		t.Fatalf("worktree sweep from an old listing = %#v, want the queued run left alone", sweep)
+	}
+	if kept := loadRun(t, r.runs, admitted.RunID); kept.WorktreeRemoved || kept.BranchRemoved {
+		t.Fatalf("queued run = worktree removed %t, branch removed %t; want both kept", kept.WorktreeRemoved, kept.BranchRemoved)
+	}
+	if _, err := os.Stat(queued.WorktreePath); err != nil {
+		t.Fatalf("queued run's checkout: %v, want it standing", err)
+	}
+
+	// The target moves, and the run gets its catch-up in that checkout. Nothing
+	// here can rebuild a missing one, so the attempt rests on the sweep alone.
+	conflictOnTarget(t, r.repository, "something else\n")
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+	driver := r.catchUpDriver()
+	repair := driver.Promoter.Repair.(MergeQueueRunHandback)
+	repair.Checkouts = nil
+	driver.Promoter.Repair = repair
+	if pass := driver.Pass(ctx, key); pass.Outcome != runstate.MergeQueuePassHandedBack {
+		t.Fatalf("Pass() = %#v, want the conflicting change handed back", pass)
+	}
+	if put := loadRun(t, r.runs, admitted.RunID); !catchUpNotTakenUp(put) || put.Blocker != "" || put.RepairAttempts != 0 {
+		t.Fatalf("run = status %q, phase %q, blocker %q, repair attempts %d; want it live for its catch-up", put.Status, put.Phase, put.Blocker, put.RepairAttempts)
+	}
+	rejoined, err := r.pipeline.Continue(ctx, "yoyodyne-task", admitted.RunID)
+	if err != nil {
+		t.Fatalf("Continue() error = %v", err)
+	}
+	if rejoined.MergeQueue == nil || rejoined.MergeQueue.EntryID == admitted.MergeQueue.EntryID || provider.DeveloperAttempts != 2 {
+		t.Fatalf("Continue() = %#v after %d developer attempts, want the reconciled change admitted again", rejoined, provider.DeveloperAttempts)
+	}
+
+	// Landed, it is cleaned up as any landed run is.
+	if pass := r.catchUpPass(t, key); pass.Outcome != runstate.MergeQueuePassLanded {
+		t.Fatalf("Pass() = %#v, want the reconciled change landed", pass)
+	}
+	if _, err := reconciler.Reconcile(ctx); err != nil {
+		t.Fatalf("Reconcile() error = %v", err)
+	}
+	if _, err := reconciler.Converge(ctx); err != nil {
+		t.Fatalf("Converge() after the landing error = %v", err)
+	}
+	if landed := loadRun(t, r.runs, admitted.RunID); !landed.WorktreeRemoved || !landed.BranchRemoved {
+		t.Fatalf("landed run = worktree removed %t, branch removed %t; want both removed", landed.WorktreeRemoved, landed.BranchRemoved)
+	}
+	if _, err := os.Stat(queued.WorktreePath); !os.IsNotExist(err) {
+		t.Fatalf("landed run's checkout: %v, want it gone", err)
+	}
+}
+
+// clearCheckout does to a queued run what a removal by hand, or by a build whose
+// sweep did not keep it, does: its checkout is removed and its record
 // says so. With deleteBranch the branch goes too, and the record says that.
 func (r *queueRun) clearCheckout(t *testing.T, runID string, deleteBranch bool) runstate.State {
 	t.Helper()

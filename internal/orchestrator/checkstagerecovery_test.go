@@ -92,7 +92,7 @@ func TestAutomaticCheckContinuationKeepsArtifactsBeyondTheTailWhileDelayed(t *te
 				newer.CompletedAt = &completed
 				recorded = append(recorded, newer)
 			}
-			candidates := sweepableWorktrees(recorded)
+			candidates := (Reconciler{}).sweepableWorktrees(recorded)
 			if len(candidates) != 1 || candidates[0].RunID != s.RunID {
 				t.Fatalf("sweep candidates = %#v", candidates)
 			}

@@ -30,9 +30,10 @@ package orchestrator
 // conflict after the last attempt finds them all used and is handed back as
 // before, with the stop saying so (catchUpRefusal).
 //
-// A change can wait in the queue long enough for the maintenance sweep to
-// remove its run's checkout, and those long waits are the ones most likely to
-// meet a moved target. The run's branch still holds the approved head, so the
+// The maintenance sweep keeps the checkout of a run whose change waits in the
+// queue (awaitsItsArtifacts in converge.go). One can still be missing: removed
+// by hand, or by a build whose sweep did not keep it. The run's branch still
+// holds the approved head, so the
 // checkout is rebuilt from it (rebuildCheckout, through RestoreWorktree, the
 // same restoration a resumed promotion uses) and the attempt goes ahead as it
 // would have with the checkout in place. Only where the branch, the recorded
@@ -60,8 +61,8 @@ type MergeQueueCatchUpRuns interface {
 	Update(ctx context.Context, runID string, update runstate.RunUpdate) (runstate.State, error)
 }
 
-// MergeQueueCatchUpCheckouts rebuilds a run's checkout that the maintenance
-// sweep removed, from the branch at the head the run recorded, so the run can be
+// MergeQueueCatchUpCheckouts rebuilds a run's checkout that was removed while
+// its change waited, from the branch at the head the run recorded, so the run can be
 // given its catch-up in it. It is satisfied by *gitworktree.Manager.
 type MergeQueueCatchUpCheckouts interface {
 	RestoreWorktree(ctx context.Context, worktree gitworktree.Worktree) (gitworktree.Worktree, error)
@@ -86,8 +87,8 @@ func (e MergeQueueCatchUpWaiting) Error() string {
 // catchUpRefusal says why a hand-back of a head that would not merge does not
 // get the run's next attempt to catch up with the target, and is empty where
 // it does. It reads only the run's record and the hand-back; the item and the
-// slot are asked where the attempt is made. rebuildable is whether a checkout
-// the sweep removed can be rebuilt here; where it can, a missing checkout is
+// slot are asked where the attempt is made. rebuildable is whether a removed
+// checkout can be rebuilt here; where it can, a missing checkout is
 // refused only for what the rebuilding needs and does not have.
 func catchUpRefusal(state runstate.State, handback runstate.MergeQueueHandback, rebuildable bool) string {
 	switch {
@@ -299,7 +300,7 @@ func (h MergeQueueRunHandback) catchUp(ctx context.Context, entry runstate.Merge
 	return true, "", h.noteCatchUp(ctx, entry, notes)
 }
 
-// rebuildCheckout puts back the checkout the sweep removed from a run waiting on
+// rebuildCheckout puts back the checkout removed from a run waiting on
 // the queue, from its branch at the head the run recorded, and records on the
 // run that it is there again, through the run store's narrow update
 // (runstate.WorktreeRebuilt), so nothing another writer changed meanwhile is

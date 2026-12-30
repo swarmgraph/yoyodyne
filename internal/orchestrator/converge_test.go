@@ -125,7 +125,7 @@ func TestSweepableWorktreesHoldsBackTheMostRecentSettledRuns(t *testing.T) {
 	neverHadOne.WorktreePath = ""
 	recorded = append(recorded, inFlight, cleanedUp, neverHadOne)
 
-	swept := sweepableWorktrees(recorded)
+	swept := (Reconciler{}).sweepableWorktrees(recorded)
 	if len(swept) != 3 {
 		t.Fatalf("sweepable = %#v, want the three runs past the tail", swept)
 	}
@@ -138,7 +138,7 @@ func TestSweepableWorktreesHoldsBackTheMostRecentSettledRuns(t *testing.T) {
 	}
 	// Nothing past the tail means nothing to sweep, which is the ordinary state
 	// of a machine that is keeping up with itself.
-	if held := sweepableWorktrees(recorded[:settledWorktreeTail]); len(held) != 0 {
+	if held := (Reconciler{}).sweepableWorktrees(recorded[:settledWorktreeTail]); len(held) != 0 {
 		t.Fatalf("sweepable = %#v, want the whole tail held back", held)
 	}
 }
@@ -308,7 +308,7 @@ func TestSweepingRecordsACheckoutSomethingElseAlreadyRemoved(t *testing.T) {
 			WorktreePath: fmt.Sprintf("/worktrees/later-%02d", index),
 		})
 	}
-	if candidates := sweepableWorktrees(append(beside, recorded)); len(candidates) != 0 {
+	if candidates := (Reconciler{}).sweepableWorktrees(append(beside, recorded)); len(candidates) != 0 {
 		t.Fatalf("candidates = %#v, want the run dropped once its record says the checkout is gone", candidates)
 	}
 }
@@ -437,7 +437,7 @@ func TestConvergeNeverRetiresTheCheckoutOrBranchOfAnUnsettledQueuedMerge(t *test
 		settle(index, queued.CompletedAt.Add(time.Duration(index)*time.Minute))
 	}
 	candidates := make([]string, 0)
-	for _, candidate := range sweepableWorktrees(mustRecorded(t, fixture.store)) {
+	for _, candidate := range (Reconciler{}).sweepableWorktrees(mustRecorded(t, fixture.store)) {
 		candidates = append(candidates, candidate.RunID)
 	}
 	if len(candidates) != 1 || candidates[0] != older.RunID {

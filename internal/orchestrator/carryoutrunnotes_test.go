@@ -249,7 +249,7 @@ func TestReconcileWritesAPreservedWorkNoteThroughTheRunsRecord(t *testing.T) {
 			if len(tracker.asked) != 0 || state.PreservedWorkNotedAt != nil || !strings.Contains(state.PreservedWorkNoteUndeliverable, "no work item") {
 				t.Fatalf("asked %v, noted %v, undeliverable %q; want the note recorded once as having no item", tracker.asked, state.PreservedWorkNotedAt, state.PreservedWorkNoteUndeliverable)
 			}
-			if !reconcileFindingResolved(state, runstate.ReconcileWorktree) || len(sweepableWorktrees([]runstate.State{state})) != 0 {
+			if !reconcileFindingResolved(state, runstate.ReconcileWorktree) || len((Reconciler{}).sweepableWorktrees([]runstate.State{state})) != 0 {
 				t.Fatal("a note recorded as undeliverable must leave nothing for reconcile to retry")
 			}
 		})

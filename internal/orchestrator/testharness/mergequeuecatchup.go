@@ -92,8 +92,8 @@ func ResolveBothSides(dir string) error {
 	return os.WriteFile(filepath.Join(dir, "feature.txt"), []byte("implemented\nsomething else\n"), 0o600)
 }
 
-// ClearCheckout does to a queued run what the maintenance sweep does to one
-// whose change waits long in the queue: its checkout is removed and its record
+// ClearCheckout does to a queued run what a removal by hand, or by a build whose
+// sweep did not keep it, does: its checkout is removed and its record
 // says so. With deleteBranch the branch goes too, and the record says that.
 func (r *QueueRun) ClearCheckout(t *testing.T, runID string, deleteBranch bool) runstate.State {
 	t.Helper()
