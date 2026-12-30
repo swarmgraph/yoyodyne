@@ -268,6 +268,38 @@ func TestAnUpgradedCLIIsHeldToItsOwnHelp(t *testing.T) {
 	}
 }
 
+// The recorded help names the instructions file's flag only as
+// --append-system-prompt[-file]. The check accepts that spelling and the flag
+// written out, and refuses a help that has neither, such as one that names only
+// the flag that takes the text itself.
+func TestTheInstructionsFileFlagIsFoundInEitherSpelling(t *testing.T) {
+	t.Parallel()
+	help := readRecorded(t, recordedHelp)
+	const together = "--append-system-prompt[-file]"
+	if !strings.Contains(help, together) || strings.Contains(help, instructionsFileFlag) {
+		t.Fatalf("the recorded help does not spell the flag only as %s, so this shows nothing", together)
+	}
+	neither := strings.ReplaceAll(help, together, "--append-system-prompt")
+	for name, test := range map[string]struct {
+		help, want string
+	}{
+		"as recorded":     {help: help},
+		"written out":     {help: neither + "\n  " + instructionsFileFlag + " <path>  Read it from a file\n"},
+		"neither":         {help: neither, want: "the flag --append-system-prompt-file is not in its help (it was read from 2.1.286)"},
+		"only mentioned":  {help: neither + "\n  --other  Not the same as " + instructionsFileFlag + "\n", want: "the flag --append-system-prompt-file is not in its help (it was read from 2.1.286)"},
+		"another command": {help: neither + "\n  --no" + together + "\n", want: "the flag --append-system-prompt-file is not in its help (it was read from 2.1.286)"},
+	} {
+		cli := &scriptedCLI{version: "2.2.0 (Claude Code)", help: test.help, answers: acceptingCLI(t)}
+		check, err := (Backend{Runner: cli}).CheckLaunchSettings(context.Background(), t.TempDir())
+		if err != nil {
+			t.Fatalf("%s: CheckLaunchSettings() error = %v", name, err)
+		}
+		if check.InForce() != (test.want == "") || check.Says() != test.want {
+			t.Errorf("%s: check says %q, want %q", name, check.Says(), test.want)
+		}
+	}
+}
+
 // A CLI that answered none of the questions is not active, and is said with
 // its exit and what it printed; one that never answered in time is a check that
 // could not be made.

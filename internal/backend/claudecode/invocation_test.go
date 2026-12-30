@@ -43,7 +43,7 @@ func (k *keptInvocations) RecordInvocation(sent backendapi.SentInvocation) error
 }
 
 // What is recorded for an invocation is what the provider was given: the system
-// prompt argument and the standard input, byte for byte, for a fresh and a
+// prompt in its file and the standard input, byte for byte, for a fresh and a
 // resumed session and for each role, with what the project named in its own part.
 func TestWhatIsRecordedForAClaudeCodeInvocationIsWhatTheProviderWasGiven(t *testing.T) {
 	t.Parallel()
@@ -79,9 +79,9 @@ func TestWhatIsRecordedForAClaudeCodeInvocationIsWhatTheProviderWasGiven(t *test
 					user = &sent.Messages[index]
 				}
 			}
-			argument, _ := optionValue(fake.commands[0].Args, "--append-system-prompt")
-			if system == nil || system.Text() != argument {
-				t.Fatalf("%s: recorded system text %q, the provider was given %q", role, system, argument)
+			given := fake.instructions[len(fake.instructions)-1].Text
+			if system == nil || system.Text() != given {
+				t.Fatalf("%s: recorded system text %q, the provider was given %q", role, system, given)
 			}
 			if user == nil || user.Text() != fake.prompts[0] {
 				t.Fatalf("%s: recorded message %q, the provider was given %q", role, user, fake.prompts[0])

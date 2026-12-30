@@ -82,7 +82,7 @@ func TestTheInstalledCLIKnowsEveryFlagThisBackendPasses(t *testing.T) {
 				if !strings.HasPrefix(argument, "--") {
 					continue
 				}
-				if !known[argument] {
+				if !known[argument] && !helpNames(string(help), argument) {
 					t.Fatalf("a %s invocation passes %q, which %s does not list; an unknown option makes the CLI refuse the whole invocation",
 						role, argument, binary)
 				}

@@ -53,9 +53,8 @@ func TestAnArchitectReadingItsCheckoutIsLaunchedAsTheReviewerIs(t *testing.T) {
 	if slices.Contains(args, "--add-dir") {
 		t.Fatalf("args = %#v, want no directory beyond the checkout", args)
 	}
-	at := slices.Index(args, "--append-system-prompt")
-	if at < 0 || !strings.Contains(args[at+1], checkoutToolsNote) {
-		t.Fatalf("args = %#v, want the architect told what its tools are", args)
+	if given := runner.instructions; len(given) == 0 || !strings.Contains(given[len(given)-1].Text, checkoutToolsNote) {
+		t.Fatalf("instructions = %#v, want the architect told what its tools are", given)
 	}
 	for _, want := range []string{"GIT_OPTIONAL_LOCKS=0", "GIT_PAGER=cat"} {
 		if !slices.Contains(command.Env, want) {

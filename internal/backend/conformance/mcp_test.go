@@ -589,6 +589,11 @@ func (c *containment) problems(provider domain.Backend, command execution.Comman
 		look("the environment", entry)
 	}
 	look("the prompt", stdin)
+	if given, _, err := claudecodetest.ReadInstructions(command); err != nil {
+		say("its instructions could not be read: %v", err)
+	} else {
+		look("the instructions file", given.Text)
+	}
 	look("the directory it is started in", command.Dir)
 
 	// The places the session reads files from: the directory it starts in and
@@ -781,6 +786,11 @@ func TestTheContainmentCheckFindsEachWayAServerCouldReachASession(t *testing.T) 
 			command.Env = append(command.Env, "CLAUDE_CONFIG_DIR="+leakyHome)
 		}),
 		"a credential in the prompt": clean,
+		"a credential in the instructions file": doctored(func(command *execution.Command) {
+			instructions := filepath.Join(t.TempDir(), "instructions.md")
+			writeFile(t, instructions, "use "+loginSecret, 0o600)
+			command.Args = append(command.Args, "--append-system-prompt-file", instructions)
+		}),
 	}
 	for name, command := range cases {
 		stdin := ""

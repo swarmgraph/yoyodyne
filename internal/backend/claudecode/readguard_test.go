@@ -141,7 +141,7 @@ func readingHook(t *testing.T, request backendapi.RunRequest) (string, []string)
 	if _, err := (Backend{Runner: runner, Clock: fixedClock{}, StateRoot: testState}).Run(context.Background(), request); err != nil {
 		t.Fatal(err)
 	}
-	args := runner.commands[0].Args
+	args := replayable(t, runner).Args
 	var settings struct {
 		Hooks struct {
 			PreToolUse []struct {
