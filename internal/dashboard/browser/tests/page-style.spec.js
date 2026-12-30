@@ -5,8 +5,8 @@
 // the one way docs/designs/dashboard-design.md ("Rules for the page") sets.
 "use strict";
 
-const { test, expect } = require("@playwright/test");
-const { openSample, openLoaded } = require("../samples");
+const { expect } = require("@playwright/test");
+const { test, openSample, openLoaded } = require("../samples");
 
 // token is the colour one of the stylesheet's own names stands for now.
 async function token(page, name) {

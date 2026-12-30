@@ -1201,6 +1201,7 @@ func (p *product) mainCheck(repository string, log func(format string, args ...a
 	}
 	return &maincheck.Check{
 		Moving:       moving,
+		Passages:     checkedPassages(p.resolved.Path),
 		Every:        cfg.Execution.MainCheckEvery(),
 		Commands:     append([]string(nil), cfg.MainChecks...),
 		Repository:   repository,

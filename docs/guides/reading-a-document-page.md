@@ -301,8 +301,20 @@ page writes the document: she writes the revision where it is hers, or proposes
 it to its owner, so the usual approval decides it. Asking and submitting each
 need your own token and the grant to own intent.
 
+While an edit is being sent you can go on to another passage. What came of it is
+then said beside the button that hides the conversation, naming the passage by
+its heading, and **Go to the passage** takes you there; the page moves nothing by
+itself. Where it was refused, opening the edit again shows your words and the
+reason. Where the answer was lost, the page says it is not known whether the edit
+was sent. It never sends it again by itself, and it reads the passage's thread
+first when you press **Submit the edit** again, so an edit that arrived is not
+sent twice.
+
 Your draft is kept in this browser as you type, with the revision it was
-written against. When the document has moved on, a line above the text says
+written against. A passage with a draft you have not submitted has a mark beside
+it, under its conversation's marker: **Your edit: not submitted**, **sending…** or
+**not known if sent**. Press it to open the draft. The mark is still there after a
+reload, and goes once the edit is submitted or you cancel it. When the document has moved on, a line above the text says
 so, and opening the draft offers **Compare it with the new text**, **Reconcile
 it with the new text**, which makes it an edit of the text as it reads now, and
 **Cancel the draft**.
@@ -696,9 +708,23 @@ Shown under the evidence, and never counted toward the state:
   which is a check of the description and is never called verified;
 - evidence an edit gave in words when it was recorded as already true.
 
+**What became of its edits** names the same evidence from the other side: for an
+edit recorded as already true it lists each piece of evidence the outcome names,
+says which the document no longer holds, and leads here for what it came to. Where
+the evidence was given in words, it shows them as the role wrote them and says
+they have not been checked.
+
 ## Conflicts
 
-This lists each contradiction a check of the documents recorded between this
+The states of the document's agreed passages are read at
+`/api/documents/<id>/standings` with the token, each time you open this view.
+
+**Agreed passages the product breaks** come first: each one with a piece of
+evidence that failed. An entry gives the passage's state, each piece of evidence
+with what it came to, when and at which commit, what is not known, and who moves
+it next. A line above them counts the agreed passages in each state.
+
+**Documents that disagree** lists each contradiction a check of the documents recorded between this
 document and another ([how they are
 found](documents/keeping-documents-true.md#contradictions-between-a-document-and-those-it-is-joined-to)).
 Each shows both passages as they were quoted, why the two documents were
@@ -711,7 +737,7 @@ Lead Product Manager, who owns both, moves it next. Such an entry is left out
 once either document has been revised since and no longer holds the words quoted
 from it. **Open the passage** selects this document's passage, and a
 link leads to the other. The entry says that no test, check or review is named
-only for a passage that has none. For one that has, it says so and leads to [how
+only for a passage that has none. For one that has, it gives the passage's state and leads to [how
 that passage is checked](#whether-a-passage-has-been-checked). An architectural invariant has no page here, so in place
 of the link the entry says that it is one and where it is filed. Where a text no longer holds the words
 quoted, the entry says that whether the two still disagree is not known.
@@ -723,11 +749,13 @@ revision that removed it, where the document's latest 100 commits show it, and
 the entry stays until that role records that the work no longer serves the
 passage, or the item closes.
 
-The last headings count the agreed passages that have evidence named, each with
-a button to how it is checked, and those that have none. Agreed passages the
-product breaks are not gathered here yet: what came of a passage's evidence is in
-its own panel. Where the document's header cannot be read, the view says that
-none of this is known.
+**Passages not checked** come last, folded, with their count in the heading. Each
+gives its reasons: no evidence is named for it, or none of its evidence has a
+result that counts.
+
+**Open the passage** under any entry selects its passage and brings it into view.
+Where the document's header cannot be read, the view says that which passages are
+broken and which are not checked is not known.
 
 ## What waits on you
 

@@ -8,8 +8,8 @@
 // taken from.
 "use strict";
 
-const { test, expect } = require("@playwright/test");
-const { openSample } = require("../samples");
+const { expect } = require("@playwright/test");
+const { test, openSample } = require("../samples");
 
 // line is the tree line for the document titled title.
 function line(page, title) {

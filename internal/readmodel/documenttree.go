@@ -107,6 +107,18 @@ func inTree(document doccoverage.Document) bool {
 	return document.Kind != doccoverage.KindInvariant && !doclink.InHistory(document.Path)
 }
 
+// TreeLines is each document in the tree, for a reading of their passages that
+// needs no size or place of any.
+func TreeLines(documents []doccoverage.Document) []TreeDocument {
+	var lines []TreeDocument
+	for _, document := range documents {
+		if inTree(document) {
+			lines = append(lines, TreeDocument{ID: document.ID, Title: document.Title, Kind: document.Kind, Path: document.Path, Address: DocumentAddress(document.ID)})
+		}
+	}
+	return lines
+}
+
 // activeInvariants is what a page needs to name each active invariant, which
 // has no line in the tree and no page of its own, so none has an Address.
 func activeInvariants(documents []doccoverage.Document) []TreeDocument {

@@ -126,6 +126,7 @@ func (v *verifying) recordedResult(ctx context.Context, entry artifact.EvidenceE
 		approved, err := v.approvedResults(ctx, entry, published)
 		if err != nil {
 			each.notRead("The reviewer's approvals", err)
+			each.again = published.problem == ""
 			return
 		}
 		all = append(all, approved...)

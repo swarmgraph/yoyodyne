@@ -37,6 +37,10 @@ check and why.
 
 A change that adds or alters a browser test describes it here, under [what each
 test file checks](#what-each-test-file-checks).
+A file that answers the page's requests with `route.fetch` takes `test` from
+`samples.js` rather than from Playwright. The page asks for its readings again on
+a timer, and that `test` lets go of a request still on its way when a test ends,
+which would otherwise fail a test that had passed.
 
 The dashboard's [render tests](developing-yoyo/running-the-checks.md#what-a-checkout-needs-besides-go)
 run the page's script against an imitation of a browser, so they never load the
@@ -44,8 +48,8 @@ stylesheet or lay the page out. The browser tests under
 `internal/dashboard/browser` open the real page in Chromium, with no window, at
 two sizes: a desktop window 1440 by 900 pixels and a phone window 390 by 844
 pixels with a touch screen. `tests/document-page.spec.js`,
-`tests/document-threads.spec.js`, `tests/document-highlight.spec.js`, and the
-delivery panel's test in
+`tests/document-threads.spec.js`, `tests/document-highlight.spec.js`,
+`tests/document-conflicts-and-edits.spec.js`, and the delivery panel's test in
 `tests/state-words.spec.js`, set their own two sizes, as below.
 
 ## Installing what they need
@@ -235,7 +239,8 @@ what it found:
   the same two sizes and on the same long design: that a drag, a double click and
   a triple click each open the actions menu once, when finished; that it covers
   none of the words and moves no text; copying, closing and opening it again; a
-  second highlight; what Ask about this and Suggest an edit do with the words; a
+  second highlight; what Ask about this and Suggest an edit do with the words, and
+  that the mark of an edit not submitted is never among them; a
   heading and a code block; that highlighting changes neither the passage chosen
   nor the thread; the button that a keyboard or a touch highlight gets; and a new
   reading of the page.
@@ -244,6 +249,15 @@ what it found:
   dashboard page: it runs the tests in `again/`, written only to end in each of
   those ways, with this folder's own configuration, and reads what that run
   printed. It runs in the desktop project alone.
+- `tests/document-conflicts-and-edits.spec.js`: at the same two sizes, on
+  `sample-goals` made as long as the overview: that Conflicts lists the agreed
+  passages the product breaks first and the ones not checked last, folded with
+  their count, and that an entry opens its passage; the evidence an edit recorded
+  as already true names, one since taken out, and one in words; an edit refused,
+  lost and taken after another passage was clicked, with what is said and where;
+  a lost one submitted again, whose thread is read first;
+  and the mark of an edit not submitted, over a reload, by keyboard and in both
+  colour schemes.
 
 `lists.js` says how each test finds a list (its part of the page, its heading
 and its rows) and how many entries the long sample gives it, so a change that
@@ -309,8 +323,8 @@ The panels:
 - Changes and Conflicts, opened and closed by keyboard, Changes also while its
   history is still being read and Conflicts also where none is recorded; each
   entry with a passage opening it in place, selected and in view; what was
-  marked as seen kept over a reload; and the kinds of conflict nothing checks
-  said to be unchecked;
+  marked as seen kept over a reload; and, where a document's header cannot be
+  read, that which passages are broken or not checked is said to be not known;
 - the impact, outcome, delivery and verification panels, each opened and closed
   by keyboard beside the passage it quotes, every outcome, state and reason for
   not checked in its own words, and nothing called verified without a passed
