@@ -8,24 +8,29 @@ covers:
     - internal/readmodel/stall.go
     - internal/readmodel/stalllines.go
     - internal/readmodel/factorystall.go
+    - internal/readmodel/notstarted.go
+    - internal/readmodel/workitemplaces.go
+    - internal/readmodel/workitemstates.go
     - internal/dashboard/assets/dashboard.js
     - internal/dashboard/assets/shell.html
-checked_at: 0951d001bc628de6d19180ffd1f8b77aa5866b9a
-built: proposed
+    - internal/dashboard/assets/work-items.js
+    - internal/dashboard/assets/work-items.html
+checked_at: 3d67bc6a2eaaa1e9e34afacdba35a3465db58c57
+built: partly built
 parent: dashboard-design
 status: active
-revision: 3
+revision: 4
 changed:
     action: amended
     by: architect
-    at: 2026-12-28T22:57:37.310499Z
-    reason: 'yoyodyne-8a8zs.1: on December 28, 2026 the operator decided that the five small bars under each item''s state in the prototype stay and are labelled. This design did not mention them. Adds what the bars show, the words beside them, and what a stopped, held, closed or unreadable item shows. A row now gives its state by name with no number, as the Lead Product Manager decided, because Approved is state 5 and step 4 and both numbers on one row would contradict each other.'
+    at: 2026-12-30T03:39:02.975595Z
+    reason: 'yoyodyne-x3ma4: on December 29, 2026 the operator asked to answer their own decisions on a work item. Adds how a decision is tied to its item, how it is answered on the row or the card, what happens when it is answered elsewhere or changes, which grant each act needs, and why merging a pull request stays on GitHub, with build pieces 7a, 7b and 8. Corrects what an item marked in progress with no run is (yoyodyne-15vri): covered by its open pieces, or marked as taken by hand, and never a stop. Adds the two moves the diagram item says are missing, and says which pieces are built. Corrects the two faults the reviewer found in the earlier copy (document-207.1): it now says what each command refuses today, which is not the same for steps and for epics, and it names the statements of the dashboard design it changes.'
 approved:
     policy: approvals.designs
-    revision: 3
+    revision: 4
     by: harness
-    at: 2026-12-28T22:57:37.310499Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7601, for document-7601.1 under the automatic approval policy
+    at: 2026-12-30T03:39:02.975595Z
+    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 210, for document-210.1 under the automatic approval policy
 ---
 Part of: overview > dashboard > dashboard-design
 
@@ -37,9 +42,13 @@ He then asked for this, in his own words: "I think instead of the "Running now" 
 
 His assistant made a prototype, and that evening his answer on it was passed on: "Please send that prototype for a design. The state diagram should be updated if there are changes in available states or how they move." So the prototype is the basis of this design, and the second sentence is a standing requirement, met in the section on keeping the diagram true.
 
-This design answers the front page item (yoyodyne-nznjq) and the item on false stalls (yoyodyne-s1x5e) together, because both need the same states and the same reasons. It serves the goals that the harness's surfaces read clearly and that the operator can see what the system does on their behalf. It sits under [the dashboard design](dashboard-design.md), whose rules hold here except where this design names one it changes. It was written from the code on main at bd36f0f4, and the states and moves were read again at 2e411c6e and 9c9dce54.
+On December 29, 2026 the operator used the view and wrote of one item's card: "This is confusing -- can you say why it's stopped? It says 'needs a decision' but there's no context on what the decision is. If it's my decision, I should be able to answer it inline." The section on answering a decision on its item, and what this design says of an item marked in progress with no run, come from that.
+
+This design answers the front page item (yoyodyne-nznjq) and the item on false stalls (yoyodyne-s1x5e) together, because both need the same states and the same reasons. It serves the goals that the harness's surfaces read clearly and that the operator can see what the system does on their behalf, and the milestone measure of useful software for each hour of the owner's attention. It sits under [the dashboard design](dashboard-design.md), whose rules hold here except where this design names one it changes. It was written from the code on main at bd36f0f4, and the states and moves were read again at 2e411c6e and 9c9dce54. The parts added on December 29 were read at 49cda25b0 and 3d67bc6a2.
 
 The operator was told the main differences between this design and the prototype. He did not object to them, and he did not rule on them one by one.
+
+**How much is built,** on December 29, 2026: the view on a page of its own (yoyodyne-8a8zs.1), its choice of order by state, priority or time in state (yoyodyne-8a8zs.16), and one reason for each ready item (yoyodyne-s1x5e). The section on build pieces names the item for each of the rest where one is admitted.
 
 ## The view
 
@@ -53,7 +62,7 @@ Waiting on you (1)
 
 Work items                                                  What the states mean
 No developer is working right now. 2 pieces are at GitHub's checks and 1 is landing.
-[Filter]  [Search        ]  Order: priority
+[Filter]  [Search        ]  Sort by: priority
 Showing 10 of 4,107. The filter hides 4,097: held back, ready, merged and closed.  Show all
 
 P1  Owner document page: talk with a role          Being worked on
@@ -70,11 +79,12 @@ The rows and counts in the sketch are examples. On a phone each item is the same
 
 - **Every work item appears once,** in exactly one state. The rule that no list shows more than 10 rows on load does not apply to this view. It shows 100 rows at a time, with a button for the next 100.
 - **Each row gives** the priority, the title with the identifier after it in smaller type, the main state by name, five small bars with words saying which step the item has reached, the detail within that state, when it entered that state and how long ago, and who moves it next or which item it comes after, by title. An item the Lead Product Manager placed first says so. Choosing a row opens the item's card.
+- **An item that needs a decision says which one.** Its row says who decides and the question, in one or two plain sentences, such as The development manager decides, and never a role's name alone. Its card also says what happened that raised the question, each choice with what follows from it, and since when. The words come from the kind of stop, in the read model, so the page, `yoyo status` and its lists say the same. A kind with no words written for it says what is known and that the choices are not recorded, and a test fails until somebody writes them. Where the decision is the operator's, the row says You decide, and it is answered there, as the section on answering a decision says.
 - **No row carries a state's number.** The numbers of the main states appear only in the filter and in the state diagram. The Lead Product Manager decided this on December 28, 2026, because Approved is state 5 and step 4, and both numbers on one row would contradict each other.
 - **The Filter button opens a menu** with a checkbox and a count for each main state, each detail within a state, and each priority. On first load, states 1, 2 and 6 are hidden, as the operator asked, and so is Closed with no merge recorded, since such work is over. The browser keeps the reader's choice; one button returns to the first setting.
 - **One detail of state 1 is shown on first load: cannot be read.** This is an exception to the operator's words, which hide state 1. Such an item might be in any state, being worked on included, and the harness does not know which. Hidden, it would be one of hundreds in a count, and a fault in the records would look like an item nobody is ready for. It has its own row, with the reason it could not be read.
 - **A line above the rows always says how many items are hidden** and in which states, by name. A search looks at title and identifier over every item. Where it matches only hidden items it says so and offers to show them.
-- **Four orders:** priority, which is the first setting; longest in its state first; the order the scheduler pulls work, from the same function the scheduler calls; and most recently changed. Within one priority, the first setting keeps the backlog's own order.
+- **One control chooses the order:** priority, which is the first setting; state; or time in state. The operator asked for these three on December 29, 2026. The order the scheduler pulls work, from the same function the scheduler calls, and most recently changed join the same control later. Within one priority, the first setting keeps the backlog's own order.
 - **What needs the operator stays above the view,** in Waiting on you, whatever the filter hides.
 - **It works at phone size and in both colour schemes,** and every difference is in words, never in colour alone.
 
@@ -100,10 +110,12 @@ Stopped is not a step, because a run can stop at more than one of them. The word
 | stopped (state 4) | filled to the step it had reached | Stopped at step 3 of 5 |
 | held back after a run that stopped, such as one parked or split with that run's work kept | filled to the step that run had reached | Held at step 3 of 5 |
 | stopped, with no record of the step it had reached | none | Stopped, step not known |
+| marked as taken by hand, with no run on record | none | Step not known |
 | its record cannot be read | none | Step not known |
 | closed with no merge recorded | none | none |
 
-- **The step a stopped run had reached** is 4 where its change stood approved when it stopped, and 3 otherwise. An item the tracker marks in progress that no run carries, and that has no run on record, has no known step.
+- **The step a stopped run had reached** is 4 where its change stood approved when it stopped, and 3 otherwise.
+- **An item marked as taken by hand has no known step,** although it is in state 3. The harness has no run of it, so nothing on record says how far it has come.
 - **An item whose change landed without finishing it,** and which is held for the rest, is at step 1. The work that is left has not started.
 - **The page never guesses a step.** Where no record gives one, it says so and draws no bars.
 - **The words are ordinary text** that a screen reader reads. The bars are decoration and are hidden from it, because they say nothing the words do not.
@@ -114,19 +126,110 @@ The recorded decision left open what a held item shows when an earlier run of it
 
 Tests cover the bars and the words for an item at each of the five steps, for each of the other rows of the second table, and for a run stopped while its change stood approved. One test shows that no row carries a state's number.
 
+## Answering a decision on its item
+
+Where a decision about an item is the operator's, they answer it on the item's row or its card, without going to another section or to the command line. The Lead Product Manager set out what this must do on December 29, 2026 (yoyodyne-x3ma4), and this section says how. Today the page takes the operator's decisions only under Waiting on you, and a question from a role gives a command to type.
+
+### What this changes in the dashboard design
+
+This section changes three statements in the section Acting from the dashboard of [the dashboard design](dashboard-design.md):
+
+1. Starting a run and releasing a hold are the only acts an item's card offers. The card also offers the answers below, and an item's row offers them too.
+2. The page offers three controls on a decision: Approve, Decline and Ask about it first. A question from a role, a step only a person can take, a question of joining an epic, and an epic's budget each have controls of their own, in the table below.
+3. Any act not named there is refused. The dashboard design names each new act, the grant it needs and the record it writes.
+
+Everything else in that section stands, its rules on who may act above all. The architect revises the dashboard design to match, and build pieces 7a, 7b and 8 below start only after that revision is on main.
+
+### Which decisions belong to an item
+
+The read model ties each decision to its items once, from what the decision's own record says, and sends the ties with the decision. Every surface uses them. No tie is guessed from the words of a title or a question.
+
+| The decision | The item it belongs to |
+|---|---|
+| A document to approve | each item the document is recorded as the design or ruling for. An item its text only mentions is not one. |
+| A proposed change to a document | the item its proposer was working on, which the proposal records |
+| A question from a role | the item the role names. The record has no place for one today, so the question gains an optional field for one work item, and a question naming an item the tracker does not have is refused back to the role. A question about no item leaves it out. |
+| A step only a person can take | the item that declares it |
+| A pull request a person merges | the item whose run opened it |
+| Whether an item belongs in an open epic, where the harness has asked | that item |
+| An epic's spent budget | the epic, and each item held by it |
+
+- A decision tied to no item is under Waiting on you alone. So is a question raised before the field existed.
+- A decision tied to an item is in both places. It is one decision shown twice: Waiting on you counts it once, however many items carry it.
+- **An answer clears it everywhere.** Both places are drawn from the same list in the same reading, and the page takes a decision off both as soon as its answer is recorded, before the next reading arrives.
+
+### What the row and the card show
+
+- A row with a decision of the operator's tied to it says You decide and the question, with one button that opens the answer there. The card has the same. Only one answer is open on the page at a time, and opening another keeps the words typed in the first.
+- **A waiting decision never changes an item's state.** Where the item's work goes on meanwhile, such as a run going while a change its developer proposed waits, the row still says who moves the work next. Where the item can go no further without the answer, You decide takes that place. That is so for a step, a pull request, a budget and a question of joining an epic. It is also so for a document that is the item's design or ruling, while the item waits for a design or is done in a role's conversation.
+- **An item outside the open epics does not say You decide by that alone.** Hundreds of items may be outside, by the operator's own choice, and nothing asks about each. Its card offers adding it to an open epic. The row says You decide only where the harness has asked whether the item belongs.
+- The filter still hides what the operator chose to hide. A hidden item's decision is under Waiting on you, whose entry names the item and opens its card.
+- **A role's decision offers no act.** It is described, with who decides and the choices.
+
+### How each is answered
+
+| The decision | What is offered | What carries it out | The grant it needs |
+|---|---|---|---|
+| A document | Approve, Decline, Ask first | as today | `own-intent` |
+| A proposed change | Approve, Decline, Ask first | as today | `decide-amendments`, with `own-intent` beside it where the document is the Lead Product Manager's |
+| A question | each answer it offers, as a choice; a box for the operator's own words; Ask first | the conversation's own answer, as `yoyo chat --message "answer c5.1 ..."` gives it, or `yoyo agent chat` for another role's | `own-intent` |
+| A step only a person can take | a box for what they did, and Record it as done | the code of `yoyo gate record` | `direct-work` |
+| Adding an item to an open epic | the open epics by title, and Add it; where the harness has asked, also Keep it out, with their words | the code of `yoyo epic add` and `yoyo epic remove` | `own-intent` |
+| An epic's budget | what it has spent, its limit, and a box for the new limit | the code of `yoyo epic budget` | `own-intent` |
+| A pull request to merge | a link that opens it on GitHub | the operator, on GitHub | none |
+
+- **The two acts about epics need `own-intent`,** because they decide what the factory works on and what it may spend. `direct-work` is held by everyone who runs a harness of their own on a shared repository, and at most one person holds `own-intent`.
+- **Merging a pull request stays on GitHub.** The command line has no act that merges one, and the page offers nothing the command line does not. Where a project has a person merge its changes, the harness never merges one itself, as [human merge approval](../decisions/human-merge-keeps-review.md) decided. A merge button here would merge with the harness's account, and the record would show the harness where a person was required. The row says You decide, names the request by its number, and links to it. The harness sees the merge at its next check of the forge, and the row then moves. This is the only act of the later group that stays off the page.
+- **One confirmation where there is one today, and for the later acts.** Approve is one press, and Decline and a question's answer are one press after the reason, the words or the choice. Recording a step asks once more, because that record cannot be replaced. Adding to an epic, keeping out of one and changing a budget each ask once more, because they change what may start or what may be spent. The confirmation names the item or the epic by its title.
+- **A question's choices send the number of the choice,** as the command line does, so the record keeps the answer in the words it was offered in. Words typed in the box that are only the number of a choice choose it, as at the command line, and the page shows which one before sending.
+- **An answer starts no turn.** As at the command line, the role is told the answer at its next turn, and the page says so.
+- **An item that open work outside the epic could block** is refused by the command, which names that work and the one act that brings it all in. The page shows that refusal whole and offers that one act, with a confirmation of its own naming every item.
+
+### What is shown is what is decided
+
+- Every answer names the decision by its identifier and, where it is kept in a conversation, by that conversation, because a document's or a question's identifier is counted within its conversation. It also carries a digest of the text shown, worked out by the read model, as a document's approval does today. For an epic's budget the text shown is the spending limit, and for a step it is the declaration.
+- The harness reads the decision fresh before it does anything. Where it is no longer waiting, or its text differs from what was shown, nothing is done, and the page says which of the two it was.
+- **Answered elsewhere while it is open.** The answer stays open with its buttons off. It says the decision was already made and, where the record tells, what was decided. The words typed stay until the reader closes it.
+- **Changed while it is open.** The new text takes the place of the old one, a line says it changed, and the words typed are kept beside it. Nothing is sent until the operator presses again.
+- **A new reading of the page** never closes an open answer, clears its words, moves the reader's place or takes the keyboard's focus.
+
+### Sending, failing and finishing
+
+- While an answer is sent its buttons are off, and it says so. A second press sends nothing.
+- Where it fails, the harness's own reason stands beside the buttons and the words are kept. A role's conversation that is taking a turn refuses an answer, as it does today; the page says so and to send it again once the turn has ended.
+- Where the harness stopped before it answered, the page says it is not known whether the answer was taken, and reads the list again, as [the guide on deciding from the page](../guides/deciding-from-the-dashboard-page.md#when-the-answer-is-lost) says.
+- Words typed are kept in the browser under the decision's own name, one draft for both places, so they survive a reload. They go once the answer is recorded.
+- After an answer the row stays where it is until the reader changes the filter, the order or the search, or reloads. It says what was decided and what happens next.
+- A person whose token may not take the act sees the question and the choices, and what they would need, and is not shown a button that would be refused.
+
+### What is recorded
+
+Each act is carried out by the code the command line runs, and its record equals the command's own except for who took it and where. Some records have no field for that: the epic record keeps neither for a member added or a limit set, and the record of a step keeps the person and not the place. The piece that builds those acts adds one optional field to each, which an older build can do without, under [the decision on records shared across builds](../decisions/records-shared-across-builds.md). It moves the record onto the shared reader first where it is not there yet, so an older build still running is not stopped by the new field.
+
+**What the commands refuse today, and on the page.** The two kinds of command do not refuse the same things:
+
+- `yoyo gate record`, which records a step, refuses only a process the harness launched for a role.
+- `yoyo epic add`, `yoyo epic remove` and `yoyo epic budget` refuse that, and also a process the harness started itself, which includes everything under the product's launch agent. A dashboard the supervisor runs can be such a process.
+
+Neither refusal changes. On the page, the person's own token is what shows that a person is acting. So an act about an epic is taken below the command's refusal, by the function that both the command and the page call, and only for a request carrying such a token with the grant. Recording a step is taken the same way, so that who acts is decided in one place.
+
 ## The states
 
 The read model works out each item's state once, in one new reading, and every surface shows that answer. The page's script works out nothing. The tests below are asked in this order, and the first that holds decides.
 
 1. Closed in the tracker: state 6, or Closed with no merge recorded.
 2. Carried by a run that has not ended, or by an approved change in a merge queue: state 3 or 5.
-3. Held after a run that stopped: state 4, with two exceptions. An item parked for a reason of its own is in state 1. So is an item the development manager decided to split, while any of its smaller pieces is open.
-4. Held for any other reason: state 1.
-5. Otherwise: state 2.
+3. Held after a run that stopped, or marked in progress by a run that ended with nobody having decided what follows: state 4, with two exceptions. An item parked for a reason of its own is in state 1. So is an item the development manager decided to split, while any of its smaller pieces is open.
+4. Parked: state 1.
+5. Marked in progress in the tracker, with no run ever recorded: state 1, covered by its smaller pieces, while any item under it is open, at any depth; otherwise state 3, marked as taken by hand.
+6. Held for any other reason: state 1.
+7. Otherwise: state 2.
 
 An item no test can place, because a record could not be read, is shown in state 1 as cannot be read, with the reason, and is never left out.
 
 The second exception in test 3 is needed because a decision to split leaves the stopped run holding its item for as long as its kept change exists. Without it, a split item would read as stopped although its pieces carry the work and nobody owes a decision. An item with open pieces whose stop nobody has decided stays in state 4, because a decision is owed. When the last piece closes and the stop still holds the item, it returns to state 4.
+
+**An item marked in progress that never had a run has not stopped, and nobody owes a decision on it.** This design first put it in state 4 as needing a decision. On December 29, 2026 the operator met that on the item the project's work was filed under in August, which had 10 open pieces, had been marked in progress on August 17 and never had a run, and could not tell what had stopped. Test 5 replaces it (yoyodyne-15vri). The row of an item marked as taken by hand says whose name the mark is under, since when where that is recorded, that the harness has no run of it, and what clears the mark. The harness writes its own claims under a person's name too, so the row says the mark is under that name, and never that the person is working on it. `yoyo status` counts no such item as stopped, or as waiting on the development manager.
 
 ### Which record says each state, since when, and who moves it
 
@@ -135,7 +238,7 @@ The second exception in test 3 is needed because a decision to split leaves the 
 | 1 Parked | the parking on the item | when it was parked, on the item | the Lead Product Manager |
 | 1 Needs a design | the needs-design label | when the harness first saw the label | the architect |
 | 1 Comes after another item | the item's link, and the reason the scheduler kept | the date on that reason | the item it comes after |
-| 1 Covered by its own smaller pieces | the open child items | when the split was decided, where a decision made it; otherwise not recorded, and the row gives when it was filed | the open pieces |
+| 1 Covered by its own smaller pieces | the open child items, with their number and the first by title | when the split was decided, where a decision made it; otherwise not recorded, and the row gives when it was filed | the open pieces |
 | 1 Done in a role's conversation | the item's marker | not recorded; the row gives when it was filed | that role |
 | 1 Needs a step only the operator can take | the step declared on the item | not recorded; the row gives when it was filed | the operator |
 | 1 Paused by an instruction | the unresolved directive | when the directive was given | the Lead Product Manager |
@@ -152,13 +255,14 @@ The second exception in test 3 is needed because a decision to split leaves the 
 | 3 In GitHub's checks | the run's wait on the forge, with no answer recorded | when the commit was pushed | GitHub |
 | 3 GitHub's checks have answered, and nothing has taken the change up yet | the answer recorded on that wait, while the run has not taken a developer slot back | when the harness first read the answer | the harness |
 | 3 Paused for something outside it | the run's own record of its wait | when that wait began, where it says | as the wait says |
-| 4 Needs a decision, or failed, timed out or cancelled | the stopped run and the hold on the item | when it came to be held | the development manager |
+| 3 Marked as taken by hand | the tracker's mark and the name on it, with no run ever recorded and no open piece | when it was marked, where that is recorded | nobody the harness knows of; the row says what clears the mark |
+| 4 Needs a decision, or failed, timed out or cancelled | the stopped run, and the hold on the item where there is one | when it came to be held, or when the run ended | the development manager |
 | 4 Decided, and waiting for the harness to act | the recorded decision | when it was decided | the harness |
 | 4 Waiting on other work, by decision | the decision naming that work | when it was decided | the item it waits on |
 | 4 Cannot be met as written | the developer's raise | when it was raised | the development manager |
 | 4 Needs a design first | the label, and the stopped run that raised the question | when that run ended | the architect |
 | 5 In the merge queue | the approved change's entry | when it was admitted | the harness |
-| 5 Checked and reviewed again on latest main, or landing | the queue's current step | when the step began | the harness |
+| 5 Checked and reviewed again on latest main, or landing | the queue's current step | when the step began | the harness, or the operator where the change waits for them to merge it |
 | 5 Handed back | the queue's record of handing it back | when it was handed back | the development manager |
 | 6 Merged | a landing on record, as below | when it landed | nobody |
 | Closed with no merge recorded | the tracker | when it was closed | nobody |
@@ -167,7 +271,7 @@ Where no moment is recorded, the row says `since: not recorded`, followed by whe
 
 **A change GitHub has answered about is a detail of its own** because GitHub no longer moves it. The answer may be that every check passed, that one failed, or that the wait ran past its limit, and the row says which, in the words the run record keeps. Shown as still in GitHub's checks, it would send a reader to GitHub, where everything is finished, while the change sits. It is due to be continued ahead of new work, so `yoyo status` already lists it as a problem, and that does not change. Where the scheduler recorded why it has not continued the run, the row gives that reason and since when.
 
-A run whose process is gone stays in state 3 as paused, with the words the page already has for it. An item the tracker marks in progress that no run carries is in state 4 as needs a decision, saying that no run is carrying it. An item parked because a developer raised that it cannot be met as written is in state 4, because its run stopped and somebody owes a decision on it.
+A run whose process is gone stays in state 3 as paused, with the words the page already has for it. An item parked because a developer raised that it cannot be met as written is in state 4, because its run stopped and somebody owes a decision on it.
 
 ### Merged comes from records
 
@@ -177,7 +281,9 @@ The wording of a close reason is never read. A closed item with none of these re
 
 ### What has to be recorded that is not today
 
-One field on the run record: when the run entered its current phase, written by the save that changes the phase. A run started before the field exists says not recorded until its next phase. It is a field on an existing record with the same writer, so it needs no ruling under [the rule on new waiting records](../decisions/invariants/new-waiting-records-need-a-ruling.md). The scheduler already dates every reason it keeps on an item, its account of the slots is dated, and the run record already dates GitHub's answer. The only other thing kept is the small file of last states described under keeping the diagram true.
+One field on the run record: when the run entered its current phase, written by the save that changes the phase. A run started before the field exists says not recorded until its next phase. It is a field on an existing record with the same writer, so it needs no ruling under [the rule on new waiting records](../decisions/invariants/new-waiting-records-need-a-ruling.md). The scheduler already dates every reason it keeps on an item, its account of the slots is dated, and the run record already dates GitHub's answer.
+
+Answering decisions adds the item a role's question is about, and who took the later acts and where, as that section says. They too are fields on existing records. The only other thing kept is the small file of last states described under keeping the diagram true.
 
 ## How items move
 
@@ -191,11 +297,14 @@ The allowed moves are part of the same list as the states and their details. Eac
 | 1 | 3 | a person names it for a run although it is held |
 | 1 | 4 | it is unparked, or its last smaller piece closes, and its stopped run still needs an answer |
 | 2 | 3 | a developer slot takes it |
+| 1 or 2 | 3 | somebody marks it as taken by hand, or the last open piece of an item so marked closes |
+| 3 | 1 or 2 | the mark that it is taken by hand is cleared, or an item so marked gains an open piece |
 | 3 | 2 | a start that did not take hold is given back, to be tried again |
 | 3 | 4 | the run stops |
 | 4 | 3 | the harness carries the run on, or runs the item again |
 | 4 | 1 | it is parked or split, or something else holds it once the stop is settled |
 | 4 | 2 | the stop is settled and nothing else holds it: its design lands, its raise is retired, or the cause of a failed start has cleared |
+| 4 | 5 | an approved change that was set aside is put back in the merge queue |
 | 3 | 5 | the reviewer approves the change |
 | 3 | 6 | the change lands in a project with no merge queue |
 | 5 | 3 | the change is handed back and repaired |
@@ -205,6 +314,8 @@ The allowed moves are part of the same list as the states and their details. Eac
 | 1, 2 or 4 | 6 | another item's landed change, or a landed document, did its work |
 | any but 6 | Closed with no merge recorded | it is retired, or done with no merge on record |
 | 6, or Closed with no merge recorded | 1 or 2 | somebody opens it again |
+| any | 1, as cannot be read | a record the item's state rests on can no longer be read |
+| 1, as cannot be read | any | the record can be read again, and the item is shown where it is |
 
 Within state 3 the moves are:
 
@@ -212,6 +323,7 @@ Within state 3 the moves are:
 - being developed or in checks here, to in GitHub's checks;
 - in GitHub's checks, to answered with nothing having taken it up, and from there to in review or back for repair;
 - in checks here or in review, to back for repair, and from repair to checks;
+- marked as taken by hand, to starting, where a run then takes the item;
 - any step to paused, and back to that step.
 
 Within state 5 they are from the merge queue to checked and reviewed again or landing, and from there to handed back.
@@ -222,7 +334,7 @@ Within state 5 they are from the merge queue to checked and reviewed again or la
 
 The diagram has one box for each main state, holding its details, and one for Closed with no merge recorded. In checks is one box that stands for three details: here, at GitHub, and answered by GitHub with nothing having taken the change up yet. The box names all three, and the filter offers them apart.
 
-The usual moves are arrows. A less common move may be a line of words under the picture instead, under the heading Less common moves, where an arrow for it would make the picture hard to read. The picture the operator's assistant drew on December 27 does this for three rows of the table: 5 to 1; 1, 2 or 4 to 6; and 6 or closed back to 1 or 2. The words `Any state but 6 can end here` in the Closed box stand for every move that ends there. That picture is the starting point, with the third detail of In checks added.
+The usual moves are arrows. A less common move may be a line of words under the picture instead, under the heading Less common moves, where an arrow for it would make the picture hard to read. The picture the operator's assistant drew on December 27 does this for three rows of the table: 5 to 1; 1, 2 or 4 to 6; and 6 or closed back to 1 or 2. The moves of an item marked as taken by hand, 4 to 5, and the two into and out of cannot be read belong there too. The words `Any state but 6 can end here` in the Closed box stand for every move that ends there. That picture is the starting point, with the third detail of In checks added.
 
 It is one picture kept in the dashboard's files, with no script library. When [the drawing component](workflow-diagrams.md) is built, the picture may be drawn by it instead.
 
@@ -238,7 +350,7 @@ The third needs the states from the pass before. They are kept in one small file
 
 ## One reason for each ready item not started
 
-The scheduler already writes down why it passed over a ready item: on the item itself, and, for a reason that covers a whole look for work, in its account of the empty slots. Status, its lists, the dashboard and the stall alarm each work around those records with a list of exceptions, so every new cause has needed a new fix. One function in the read model replaces those lists. Given a ready item, it answers with the first of these that is recorded:
+The scheduler already writes down why it passed over a ready item: on the item itself, and, for a reason that covers a whole look for work, in its account of the empty slots. Before this was built, status, its lists, the dashboard and the stall alarm each worked around those records with a list of exceptions, so every new cause needed a new fix. One function in the read model replaced those lists. Given a ready item, it answers with the first of these that is recorded:
 
 1. **Something that stops all new work:** the operator's pause, a hold on new work, the AI provider away or at its usage limit, a target branch that has diverged, the scheduler moving onto a new build, or no scheduler running. These keep the words and owners they have today.
 2. **The reason the scheduler kept on the item,** in the scheduler's own words, with its date.
@@ -263,13 +375,13 @@ A stall is said only where all of these hold: at least one ready item has no cur
 
 ### What the running line says
 
-With a developer working, it says what it says today. With none, it says so and then counts what is under way elsewhere, such as `No developer is working right now; 2 pieces are at GitHub's checks and 1 is landing`. A change GitHub has answered about and nothing has taken up is counted apart from those at GitHub's checks. The line never says `no run yet` while such work exists. The page shows the same sentence above the view.
+With a developer working, it says what it says today. With none, it says so and then counts what is under way elsewhere, such as `No developer is working right now; 2 pieces are at GitHub's checks and 1 is landing`. A change GitHub has answered about and nothing has taken up is counted apart from those at GitHub's checks. An item marked as taken by hand is not counted, because the harness has no run of it. The line never says `no run yet` while work is under way elsewhere. The page shows the same sentence above the view.
 
 ## What becomes of each section of the front page
 
 | Section today | What becomes of it |
 |---|---|
-| Waiting on you | stays first, unchanged |
+| Waiting on you | stays first; a decision about an item is also on that item's row and card |
 | Open epics, Summary | stay, in that order, unchanged |
 | Running now and Waiting | replaced by the view; a run's cost, slot, model and newest result move to the item's card |
 | Role conversations, now listed in Running now | a short section, Roles at work, below the view |
@@ -281,13 +393,14 @@ So the order is: Waiting on you, Open epics, Summary, Work items, Roles at work,
 
 **Document publications** are not work items, so they are not rows. Those under way are listed under the view in a short list, Documents being published, each with its title, its step and since when. An item that was filed to publish a document is a work item and has its own row.
 
-**The planned work queue page is not built.** This view in the scheduler's order, with state 2 shown, is that page (yoyodyne-ifd.432.56). Its two acts, starting a run on an item and releasing a hold the operator placed, move to the item's card, under the rules the dashboard design gives them: the grant to direct work, one confirmation, and the command line's own code.
+**The planned work queue page is not built.** This view in the scheduler's order, with state 2 shown, is that page (yoyodyne-ifd.432.56). Its two acts, starting a run on an item and releasing a hold the operator placed, move to the item's card, under the rules the dashboard design gives them: the grant to direct work, one confirmation, and the command line's own code. They are beside the answers to the operator's decisions there, and are not the only acts the card offers.
 
 ## Staying quick with over 4,000 items
 
 - The reading is built with the page's other readings, from the one tracker listing and the run records the dashboard already keeps. It makes no tracker call, Git call or forge call of its own.
 - The page is sent every unfinished item, and a count for each state and detail. Finished items, which are most of them, are sent only when a filter shows them or a search starts, and then at most once every five minutes.
 - Only the rows shown are drawn.
+- A row carries only the identifiers of its decisions and one sentence for each. The whole text of a decision is sent once, with the list of what waits on the operator.
 - A test with 5,000 items, 500 of them unfinished, holds the first answer to 512 KiB and checks that building it makes one tracker listing.
 
 The view is served at `/api/work-items` under the dashboard's existing token rules. The dashboard keeps nothing of it on disk, so a restart loses nothing.
@@ -301,21 +414,23 @@ The view is served at `/api/work-items` under the dashboard's existing token rul
 5. **Closed without merging reads Closed with no merge recorded,** because for old items that is all that is known.
 6. **Times are filled in** for checks on this machine, approved changes, no free slot, and items that come after another. The prototype could not show them.
 7. **Documents being published** have a short list of their own.
-8. **Rows open the item's card,** which later carries the two acts.
+8. **Rows open the item's card,** which later carries the two acts, and rows and cards take the operator's own decisions.
 9. **Every move is listed in words** below the diagram.
 
 ## Build pieces
 
-The view comes first, on what the records already give, as the operator asked for the document pages and his assistant suggested here. It needs no sample data, because its rows are real from the start: anything not worked out yet says so in the row. Each piece can be used when it lands. They belong to the dashboard epic the operator asked for (yoyodyne-8a8zs).
+The view comes first, on what the records already give, as the operator asked for the document pages and his assistant suggested here. It needs no sample data, because its rows are real from the start: anything not worked out yet says so in the row. Each piece can be used when it lands. They belong to the dashboard epic the operator asked for (yoyodyne-8a8zs). The numbers are names and not an order: what is left is built as 7a, 4, 5, 7b, 6 and 8, with 2 whenever it is reached.
 
-1. **The view on a page of its own,** linked from the page header. The list of states, details and sentences; the reading, with its five tests; and the page with its rows, filter, search, priority order and count of hidden items. A ready item gives the reason the scheduler kept on it, or says `reason not worked out yet`. A run's step says `since: not recorded` where nothing dates it. The front page keeps its sections, so the operator can use the view and say what he wants changed before anything is taken away. The piece also copies the prototype's page and picture into `prototypes/work-item-view`, from the folder its work item names, with a small invented sample in place of the snapshot of the real tracker, which stays out of the repository. About 650 changed lines without the copied files, because the page cannot be checked without the reading, nor the reading seen without the page.
-2. **The moves, the diagram and what keeps it true.** The moves in the list, the diagram's page, the two tests, and the comparison in the maintenance pass with its report. Follows piece 1. About 550 changed lines.
-3. **One reason for each ready item, and what counts as a stall (yoyodyne-s1x5e).** The function above, used by status, its lists, the dashboard, the line about empty slots and the stall alarm; the running line; and the exceptions it replaces removed. It needs neither piece 1 nor piece 2 and may be built beside them. Whichever of this and piece 1 lands second makes the view use the function. About 600 changed lines.
-4. **The times, the other orders and the command line.** The new field on the run record; the three other orders; Documents being published; and `yoyo status --items`, which prints the unfinished items by state, or every item with `--all`, and gives the reading whole with `--json`. Follows pieces 1 and 3. About 500 changed lines.
-5. **The view on the front page.** It takes its place there, the replaced sections go, Roles at work is added, the run's details move to the card, and the recorded order of sections changes with it. Follows piece 4. About 500 changed lines.
-6. **The two acts on the item's card.** Follows piece 5. About 400 changed lines.
-
-The architect revises the dashboard design's list of sections, its 10-row rule and its work queue page to point here, so that until piece 5 lands it says both what the page does now and what replaces it.
+1. **The view on a page of its own. Built** (yoyodyne-8a8zs.1). The list of states, details and sentences; the reading, with its tests; and the page with its rows, filter, search, priority order and count of hidden items. The choice of order by state, priority or time in state followed it (yoyodyne-8a8zs.16).
+2. **The moves, the diagram and what keeps it true** (yoyodyne-8a8zs.2). The moves in the list, the diagram's page, the two tests, and the comparison in the maintenance pass with its report. Follows piece 1. About 550 changed lines.
+3. **One reason for each ready item, and what counts as a stall. Built** (yoyodyne-s1x5e).
+4. **The times** (yoyodyne-8a8zs.3). The new field on the run record, and Documents being published. About 350 changed lines. The two other orders and `yoyo status --items`, which prints the unfinished items by state, or every item with `--all`, and gives the reading whole with `--json`, are an item of their own after piece 5 (yoyodyne-8a8zs.15).
+5. **The view on the front page** (yoyodyne-8a8zs.4). It takes its place there, the replaced sections go, Roles at work is added, the run's details move to the card, and the recorded order of sections changes with it. Follows piece 4, and the correction of what needs a decision (yoyodyne-15vri), which is about 550 changed lines and also writes the question and the choices for each kind of stop. About 600 changed lines.
+6. **The two acts on the item's card** (yoyodyne-8a8zs.5). Follows piece 5. About 400 changed lines.
+7. **The operator's decisions answered in place, the first group** (yoyodyne-l9py6). One item now, and better built as two, because the first half waits for nothing but the dashboard design's revision and gives the operator something at once:
+   - **7a, a question answered under Waiting on you.** The item a role's question names, in the block a role writes, in the conversation's record and in the read model; the ties and the digests; the answer act; and the sending, failing and keeping of typed words, for all three kinds, under Waiting on you. It needs neither the front page piece nor the view. About 400 changed lines, in `internal/chat`, `internal/runstate`, `internal/cli/dashboardacts.go`, `internal/readmodel`, `internal/dashboard` and the guide on deciding from the page.
+   - **7b, the same answers on the row and the card.** You decide and the question on the row, the answer opened there and on the card, both places cleared together, and the row that stays and says what follows. Follows 7a and piece 5. About 400 changed lines.
+8. **The later group.** Recording a step as done, adding an item to an open epic or keeping it out, an epic's budget, and the link to a pull request that waits for the operator to merge it; with who took each act and where in the two records. Follows 7b, and may be built beside piece 6, whichever of them lands second bringing the other's acts into line on the card. About 600 changed lines.
 
 ## What a reviewer can check
 
@@ -331,6 +446,8 @@ For the states and the view:
 
 - Every item in the tracker is in exactly one state, and the counts in the filter add up to the number of items.
 - An item whose stopped run the development manager decided to split is in state 1 while a piece is open, and in state 4 once the last piece closes with the stop still holding it. The same item with no decision on its stop is in state 4 throughout.
+- An item marked in progress is in state 1, covered by its pieces, where it never had a run and has an open piece; in state 3, marked as taken by hand, where it never had a run and has none; in state 4 where its run ended with nobody having decided; and where its run is, while one is going. The page and `yoyo status` agree on each.
+- Every kind of stop that needs a decision has a question, who decides, and at least two choices with what follows from each.
 - An item whose run raised that it needs a design is in state 4 while it carries the label, and in state 2 once the design lands and nothing else holds it.
 - A run waiting on GitHub's checks says GitHub moves it next. Once the answer is on its record and before it takes a slot, it says the harness does, with the answer and when it was read, whether the checks passed, failed or ran past the limit.
 - An item whose record cannot be read has a row on first load with the reason.
@@ -339,6 +456,19 @@ For the states and the view:
 - With the first filter setting, an item that waits on the operator is still shown in Waiting on you.
 - The page, `yoyo status` and `yoyo status --items` give the same state and reason for the same item.
 - The browser tests cover the view at both window sizes: the first order, the hidden count, a search that matches only hidden items, and the filter by keyboard.
+
+For answering decisions:
+
+- A document that answers two items is on both rows and counted once under Waiting on you, and one answer clears all three. An item the document's text only mentions carries nothing.
+- A question naming an item is on that item's row. One naming none, and one raised before the field existed, are under Waiting on you alone, whatever items their words mention. One naming an item the tracker does not have is refused back to the role.
+- Each act's record equals the record its command writes, except for who took it and where.
+- An answer to a decision made elsewhere, and one to a text that changed, each do nothing and say which it was. The words typed are still there after either, after a failed send, after a reload and after a new reading of the page.
+- Each act is refused to the shared token and to a person without its grant, and the page says beforehand what they would need. The command that records a step still refuses a process launched for a role, and the epic commands still refuse that and a process the harness started itself.
+- A running item with a proposed change waiting stays in state 3, and its row says both that the operator decides the change and who moves the work.
+- An item outside every open epic says You decide only where the harness has asked whether it belongs.
+- No surface merges a pull request, and the row of one that waits for the operator links to it.
+- A row or card whose decision is a role's shows no button that decides it.
+- Every answer can be given by keyboard and at phone size.
 
 For the diagram:
 
@@ -355,3 +485,8 @@ For the diagram:
 - **Reading merged from the close reason for old items only.** Two rules for one word would leave nobody able to say what a count means.
 - **Building the view on the front page at once.** The sections it replaces would go before the operator had used what replaces them.
 - **Building the reasons and the whole reading before any page.** The operator would wait for two pieces before seeing anything.
+- **Finding a question's item from the identifiers in its words.** A question may name an item only to compare with it, and the operator would then be asked on the wrong item.
+- **A state of its own for an item that waits on the operator.** An item with a run going would leave Being worked on because of a proposed change that stops nothing. The decision is said beside the state instead.
+- **Taking decisions away from Waiting on you once they are on the rows.** The filter hides most items, so a decision on a hidden one would be lost, and some decisions are about no item.
+- **Marking every item outside the open epics as the operator's to decide.** It would put hundreds of rows to the operator that they chose to leave out.
+- **Starting the role's turn as soon as its question is answered.** The command line does not, and a turn costs money; whether it should is a change to both.
