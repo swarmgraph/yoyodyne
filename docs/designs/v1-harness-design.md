@@ -6,18 +6,18 @@ supports:
     - v1-goals
 parent: overview
 status: active
-revision: 53
+revision: 54
 changed:
     action: amended
     by: architect
-    at: 2026-12-19T00:49:03.471279Z
-    reason: 'yoyodyne-ifd.437.33: the paragraph after the table said every change passes checks and review before anything is pushed, and that an open pull request carries only an approved change. Both hold only under integration by a person; with automatic integration the developer phase pushes and opens the pull request before the checks run, as the table''s automatic/automatic row and the Remotes and pull requests bullets say. This settles the reviewers'' reports 359f3905 and d8c21644 noted on the item. The table is unchanged.'
+    at: 2026-12-30T19:47:37.464669Z
+    reason: 'yoyodyne-y4xba: carries the approved change amendment-ed516d7901eac0da3515f7e9d2feba77. The section read as though every release check runs on this machine. It now says which results are taken from GitHub for the exact commit, what each answer from GitHub leads to, what always runs here, and that a commit carrying no list has everything run here. Written from the finished change at commit fa237d7a2.'
 approved:
     policy: approvals.designs
-    revision: 53
+    revision: 54
     by: harness
-    at: 2026-12-19T00:49:03.471279Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6344, for document-6344.1 under the automatic approval policy
+    at: 2026-12-30T19:47:37.464669Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 87, for document-87.1 under the automatic approval policy
 ---
 # Yoyodyne V1 Harness Design
 
@@ -213,11 +213,25 @@ It is an opt in, `approvals.releases`, defaulting to `human`, for the reason pub
 
 - the notes and their readiness stamp are read from `main` as it stands when the cut runs;
 - the notes name exactly one commit, and `origin/main` contains it;
-- the stamp's verdict and pinned definition match a fresh reading of that commit, and the getting started walkthrough and `make check` pass at that commit.
+- the stamp's verdict and pinned definition match a fresh reading of that commit;
+- the getting started walkthrough and every check in `make check` have passed on that commit, on GitHub or on this machine as the next part says.
 
 Where a release had alphas, [the alpha releases design](alpha-releases.md) says which commit its notes name; the conditions above apply to it unchanged.
 
-The cut refuses, and says which condition failed, when the notes are absent, the stamp does not match, the notes name no commit, or the commit they name is not on `origin/main`. A refused cut hands the release item back to the Lead Product Manager rather than opening a pull request of its own.
+**Which checks run on this machine (yoyodyne-y4xba).** The commit being tagged carries a list, `scripts/release-checks.github`, naming each check GitHub may answer for with the workflow and job that run it. For each check on that list, the harness asks GitHub about the push that left the default branch at exactly that commit:
+
+- **Passed.** The result is accepted, and the check is not run here. The release's record and the release item's note give its link.
+- **Failed.** The release stops and says which check failed. Nothing is run here to overrule it. Only a later pass of that check on GitHub, for the same commit, lets the release go on.
+- **Still running, or GitHub does not answer.** Each later maintenance pass asks again. Two hours after the first time of asking, the check runs here.
+- **No result, or one cancelled or skipped.** The check runs here.
+
+A result for a pull request is never accepted, because GitHub ran it on the pull request's own commit or on a trial merge. A check the list does not name is never taken from GitHub. A commit that carries no list has all of its checks run here.
+
+The notes, the readiness reading, the release build, the tests only macOS runs, and the tests GitHub's machines skip for want of a program always run here. What runs here waits in the same line as other runs' heavy checks, one release at a time, and after half an hour in line the release is the next to go. It never runs beside more checks than the configured limits allow.
+
+This replaced running every check here. The first try at v0.12.0, on December 30, 2026, ran the whole of `make check` on this machine for about an hour and a half and failed on time limits, when GitHub had already passed the same checks on the same commit in 23 minutes. Accepting a run here in place of a failure on GitHub was rejected, because a release would then go out on a commit with a known failed check.
+
+The cut refuses, and says which condition failed, when the notes are absent, the stamp does not match, the notes name no commit, or the commit they name is not on `origin/main`. A cut refused for one of those reasons hands the release item back to the Lead Product Manager rather than opening a pull request of its own.
 
 The cut writes nothing to `main`: the notes and their stamp land through the release item's own reviewed run, which drafts the notes, names the commit they describe, and stamps them with `yoyo conformance --notes` in its worktree, so the one path into the target branch stays a run's reviewed promotion. Where the forge shows a release for the tag, its text is the release's notes as they stand on `main`, and nothing else. The tag is pushed under the harness's own identity, recorded on the release item and on the pass record, and said in the channel at warning severity, because a release is visible outside the machine. A release is not a deploy: the operations goal that a deploy happens only with the operator's explicit approval is untouched by any of this.
 
