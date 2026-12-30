@@ -380,6 +380,9 @@ or browser closing (`again.js`):
 - At most three tests are run again. Where more than three ended this way, none
   is, and the check fails saying how many there were.
 
+A test has 30 seconds in all, and one in `tests/document-page.spec.js`, whose
+tests are the longest, has 90.
+
 The other tests run whatever one of them does. The check's last lines name each
 such test, why, and how it ended the second time:
 

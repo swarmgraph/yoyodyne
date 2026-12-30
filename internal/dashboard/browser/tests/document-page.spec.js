@@ -474,6 +474,12 @@ async function rightClickPrevented(page, target) {
   return page.evaluate(() => window.contextMenuPrevented);
 }
 
+// These are the longest tests the dashboard has: one walks through a dozen
+// panels, another reloads the page at every step. Alone they take up to 20
+// seconds, and several times that on a busy computer, so each has 90 seconds in
+// all rather than Playwright's 30. An expectation keeps its own shorter limit.
+test.describe.configure({ timeout: 90000 });
+
 for (const size of sizes) {
   test.describe(`the document page at ${size.width} by ${size.height}`, () => {
     test.use({ viewport: { width: size.width, height: size.height } });
