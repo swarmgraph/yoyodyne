@@ -375,7 +375,12 @@ func (p UpkeepPass) Run(ctx context.Context) (PassResult, error) {
 			}
 		}
 		if result.Headers, err = p.landHeaders(ctx, result.Budget.WeekStart, head, inScope, documents, latest); err != nil {
-			return result, fmt.Errorf("the weekly header landing: %w", err)
+			if ctx.Err() != nil {
+				return result, ctx.Err()
+			}
+			// The documents due are checked whatever became of the landing, which
+			// the next pass tries again.
+			result.Headers.Refused = err
 		}
 	}
 	lastCost, lastCheckCost := lastCosts(checks), lastCheckCosts(checks)
@@ -1339,7 +1344,7 @@ func (w *PassWatch) Look(ctx context.Context, now time.Time) {
 	pass, err := w.Pass()
 	if err != nil {
 		w.log("settles nothing today: %v", err)
-		w.recordStart(now, err)
+		w.recordStart(now, err, nil)
 		return
 	}
 	pass.Taken = w.taken
@@ -1358,10 +1363,9 @@ func (w *PassWatch) Look(ctx context.Context, now time.Time) {
 		case ctx.Err() != nil:
 			// The supervisor is stopping, which says nothing about the pass.
 		case err != nil && result.didNothing():
-			// Such as its weekly header landing refused, before any check.
-			w.recordStart(now, err)
+			w.recordStart(now, err, result.Headers.Refused)
 		default:
-			w.recordStart(now, nil)
+			w.recordStart(now, nil, result.Headers.Refused)
 		}
 		if result.LimitClosed != nil {
 			retryAt := result.LimitClosed.RetryAt(now)
@@ -1392,6 +1396,12 @@ func (w *PassWatch) Look(ctx context.Context, now time.Time) {
 		}
 		if result.Outside > 0 {
 			w.log("left %d document(s) due without a writing turn, because the decision on what may start refused one: while epic mode is on, a document inside none of the epics the operator named is checked and not rewritten", result.Outside)
+		}
+		if refused := result.Headers.Refused; refused != nil {
+			w.log("the weekly header landing was refused or failed, and the pass went on without it; the next pass tries it again: %v", refused)
+		}
+		if result.Headers.NotMade != "" {
+			w.log("the weekly header landing is not made here: %s", result.Headers.NotMade)
 		}
 		if result.Headers.Started {
 			w.log("the weekly header landing brings %d document header(s) up to date", len(result.Headers.Moves))
@@ -1426,12 +1436,13 @@ func failedWords(failed []Check) string {
 	return "; " + strings.Join(said, " and ")
 }
 
-// recordStart keeps what one try to start the pass came to (passstart.go).
-func (w *PassWatch) recordStart(at time.Time, refused error) {
+// recordStart keeps what one try to start the pass, and its weekly header
+// landing, came to (passstart.go).
+func (w *PassWatch) recordStart(at time.Time, refused, landing error) {
 	if w.Record == nil {
 		return
 	}
-	if err := w.Record.AppendPassStart(at, refused); err != nil {
+	if err := w.Record.AppendPassStart(at, refused, landing); err != nil {
 		w.log("whether the pass started could not be recorded for yoyo status: %v", err)
 	}
 }

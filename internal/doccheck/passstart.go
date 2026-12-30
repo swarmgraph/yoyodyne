@@ -4,7 +4,9 @@ package doccheck
 // pass refused again and again is said on `yoyo status` rather than only in the
 // supervisor's log. A try refused adds one line to the record of document
 // checks, with why; the first pass that starts after one adds one line saying
-// so. The lines say what happened and hold nothing back.
+// so. A pass that starts and whose weekly header landing is refused goes on
+// without it, and the same line says why the landing was refused. The lines say
+// what happened and hold nothing back.
 
 import (
 	"encoding/json"
@@ -25,26 +27,39 @@ const PassStartRecordKind = "scheduled pass start"
 const maxPassStartReason = 2 << 10
 
 // PassStart is one line saying what one try to start the pass came to. Refused
-// is why it did not start, and empty where it did.
+// is why it did not start, and empty where it did. LandingRefused is why its
+// weekly header landing was refused or failed, and empty where it was not.
 type PassStart struct {
 	SchemaVersion int       `json:"schema_version"`
 	ProductID     string    `json:"product_id"`
 	Kind          string    `json:"kind"`
 	At            time.Time `json:"at"`
 	Refused       string    `json:"refused,omitempty"`
+	// LandingRefused is a field of its own, so a build from before it reads a
+	// pass that went on without its landing as one that started.
+	LandingRefused string `json:"landing_refused,omitempty"`
 }
 
-// AppendPassStart records one try to start the pass. A start is written only
-// where the try before it was refused, so an ordinary day adds nothing.
-func (r *Record) AppendPassStart(at time.Time, refused error) error {
+// AppendPassStart records one try to start the pass: why it was refused, and
+// why its weekly header landing was, each nil where it was not. A pass with
+// neither is written only where a refusal of either stands, so an ordinary day
+// adds nothing.
+func (r *Record) AppendPassStart(at time.Time, refused, landing error) error {
 	if at.IsZero() {
 		return errors.New("a line saying whether the scheduled pass started needs a time")
 	}
 	line := PassStart{SchemaVersion: RecordSchemaVersion, ProductID: string(r.productID), Kind: PassStartRecordKind, At: at}
 	if refused != nil {
 		line.Refused = oneline.Fold(refused.Error(), maxPassStartReason)
-	} else if standing, err := r.RefusedStarts(); err != nil || len(standing) == 0 {
-		return err
+	}
+	if landing != nil {
+		line.LandingRefused = oneline.Fold(landing.Error(), maxPassStartReason)
+	}
+	if refused == nil && landing == nil {
+		starts, err := r.passStarts()
+		if err != nil || len(refusedStarts(starts)) == 0 && len(refusedLandings(starts)) == 0 {
+			return err
+		}
 	}
 	encoded, err := json.Marshal(line)
 	if err != nil {
@@ -59,6 +74,43 @@ func (r *Record) AppendPassStart(at time.Time, refused error) error {
 // RefusedStarts is each try to start the pass refused since it last started,
 // oldest first.
 func (r *Record) RefusedStarts() ([]PassStart, error) {
+	starts, err := r.passStarts()
+	return refusedStarts(starts), err
+}
+
+// RefusedLandings is each pass whose weekly header landing was refused since a
+// pass last started without that, oldest first. A try refused before it reached
+// its landing says nothing about the landing, so it neither counts nor ends
+// the row.
+func (r *Record) RefusedLandings() ([]PassStart, error) {
+	starts, err := r.passStarts()
+	return refusedLandings(starts), err
+}
+
+func refusedStarts(starts []PassStart) []PassStart {
+	for i := len(starts) - 1; i >= 0; i-- {
+		if starts[i].Refused == "" {
+			return starts[i+1:]
+		}
+	}
+	return starts
+}
+
+func refusedLandings(starts []PassStart) []PassStart {
+	var refused []PassStart
+	for _, start := range starts {
+		switch {
+		case start.LandingRefused != "":
+			refused = append(refused, start)
+		case start.Refused == "":
+			refused = nil
+		}
+	}
+	return refused
+}
+
+// passStarts is every line about a try to start the pass, oldest first.
+func (r *Record) passStarts() ([]PassStart, error) {
 	var starts []PassStart
 	err := r.eachLine(func(raw []byte) {
 		var line PassStart
@@ -71,11 +123,6 @@ func (r *Record) RefusedStarts() ([]PassStart, error) {
 		return nil, err
 	}
 	sort.SliceStable(starts, func(i, j int) bool { return starts[i].At.Before(starts[j].At) })
-	for i := len(starts) - 1; i >= 0; i-- {
-		if starts[i].Refused == "" {
-			return starts[i+1:], nil
-		}
-	}
 	return starts, nil
 }
 

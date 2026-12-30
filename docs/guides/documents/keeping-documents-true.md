@@ -592,11 +592,19 @@ due wait until the next week begins, and when.
 
 ### When the scheduled pass is refused its start
 
-Each time the pass cannot start, such as when its weekly header landing is
-refused, the try and its reason are added to the record of document checks.
+Each time the pass cannot start, such as when the documents or the
+configuration cannot be read, the try and its reason are added to the record of
+document checks.
 From the second such try in a row, across restarts of the supervisor, `yoyo
 status` lists it among the problems, with the latest reason and since when, as
 the development manager's to look into. It goes once a pass starts.
+
+A weekly header landing that is refused or fails never stops the pass: that
+day's checks and writing turns go ahead. The refusal and its reason are added to
+the same record, and the next daily pass tries the landing again. From the
+second pass in a row whose landing was refused, `yoyo status` lists the landing
+among the problems, apart from a pass that did not start, as the development
+manager's too. It goes once a pass runs without its landing being refused.
 
 ### The weekly header landing
 
@@ -653,7 +661,9 @@ continued, or ended, at the next pass. It moves the headers of documents
 inside the open epics and outside them alike, because a moved header records a
 check and changes nothing a document says. It is
 not made where the project keeps its documents in a companion intent
-repository, or where the project does not integrate automatically.
+repository, or where the project does not integrate automatically. That is no
+refusal and no problem on `yoyo status`: the pass adds one line for the week to
+the record, saying the landing was not made and why, and goes on to its checks.
 
 The first list starts from the review that read every design against the
 code: each design its summary's verdict table calls partly

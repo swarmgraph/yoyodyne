@@ -21,7 +21,11 @@ type lander struct {
 	runs   map[string]runstate.State
 	// calls is each landing worked out and each run retired, in order.
 	calls []string
+	// notMade is why the project's settings mean no landing is made.
+	notMade string
 }
+
+func (l *lander) HeaderLandingNotMade() string { return l.notMade }
 
 func (l *lander) LandDocumentHeaders(_ context.Context, landing runstate.HeaderLanding) (runstate.State, bool, error) {
 	l.asked = append(l.asked, landing)

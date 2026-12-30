@@ -43,9 +43,12 @@ type FailingTask struct {
 	ReportID    string                 `json:"report_id,omitempty"`
 	// RefusedStart marks the scheduled document pass refused its start, read
 	// from the record of document checks rather than the sweep log.
-	RefusedStart bool             `json:"refused_start,omitempty"`
-	Task         string           `json:"task"`
-	Role         domain.AgentRole `json:"role"`
+	RefusedStart bool `json:"refused_start,omitempty"`
+	// RefusedLanding marks the weekly header landing of that pass refused, read
+	// from the same record; the pass itself went on to its checks.
+	RefusedLanding bool             `json:"refused_landing,omitempty"`
+	Task           string           `json:"task"`
+	Role           domain.AgentRole `json:"role"`
 	// Cause is the latest failed firing's, which is the one standing now.
 	Cause runstate.PreTurnCause `json:"cause"`
 	// Problem is what the latest failed firing's record says stopped it, which
@@ -76,6 +79,10 @@ func (f FailingTask) Says() string {
 	if f.RefusedStart {
 		return fmt.Sprintf("the scheduled %s was refused its start %d times in a row since %s: %s",
 			f.Task, f.Failures, localMoment(f.FirstAt), singleLine(f.Problem, maxRefusalBytes))
+	}
+	if f.RefusedLanding {
+		return fmt.Sprintf("the %s, which the scheduled %s makes, was refused or failed %d times in a row since %s: %s",
+			f.Task, doccheck.PassName, f.Failures, localMoment(f.FirstAt), singleLine(f.Problem, maxRefusalBytes))
 	}
 	return fmt.Sprintf("the recurring task %s has failed before its first turn %d times in a row since %s: %s; latest: %s",
 		f.Task, f.Failures, localMoment(f.FirstAt), f.Cause.Describe(), singleLine(f.Problem, maxRefusalBytes))
@@ -158,9 +165,11 @@ func FailingTasksRead(passes []runstate.Sweep, err error) ([]FailingTask, string
 }
 
 // DocumentPassStarts is the tries to start the scheduled document pass refused
-// since it last started. It is satisfied by doccheck.Record.
+// since it last started, and the passes that went on without their weekly header
+// landing. It is satisfied by doccheck.Record.
 type DocumentPassStarts interface {
 	RefusedStarts() ([]doccheck.PassStart, error)
+	RefusedLandings() ([]doccheck.PassStart, error)
 }
 
 // ReadRefusedDocumentPass is the scheduled document pass refused its start
@@ -179,6 +188,28 @@ func ReadRefusedDocumentPass(sources Sources) (*FailingTask, string) {
 	}
 	latest := refused[len(refused)-1]
 	return &FailingTask{RefusedStart: true, Task: doccheck.PassName, Problem: latest.Refused, Failures: len(refused),
+		FirstAt: refused[0].At, RaisedAt: refused[FailingTaskThreshold-1].At, LatestAt: latest.At}, ""
+}
+
+// headerLandingTask is what a refused weekly header landing is listed under.
+const headerLandingTask = "weekly header landing"
+
+// ReadRefusedHeaderLanding is the scheduled document pass's weekly header
+// landing refused or failed FailingTaskThreshold times in a row or more, and
+// nil otherwise. It ends once a pass runs without that.
+func ReadRefusedHeaderLanding(sources Sources) (*FailingTask, string) {
+	if sources.DocumentPassStarts == nil {
+		return nil, ""
+	}
+	refused, err := sources.DocumentPassStarts.RefusedLandings()
+	if err != nil {
+		return nil, fmt.Sprintf("whether the weekly header landing was refused could not be read: %v", err)
+	}
+	if len(refused) < FailingTaskThreshold {
+		return nil, ""
+	}
+	latest := refused[len(refused)-1]
+	return &FailingTask{RefusedLanding: true, Task: headerLandingTask, Problem: latest.LandingRefused, Failures: len(refused),
 		FirstAt: refused[0].At, RaisedAt: refused[FailingTaskThreshold-1].At, LatestAt: latest.At}, ""
 }
 
