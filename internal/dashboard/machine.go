@@ -51,10 +51,13 @@ const PersonHeader = "X-Yoyodyne-Person"
 // have come in, on the factory's own records.
 const ThroughMachine = "the one dashboard"
 
-// machineUnboundReason is the refusal every act through the one dashboard
-// carrying no person's name gets: the one dashboard sends none for its shared
-// token, which reads and acts on nothing.
-const machineUnboundReason = "This request came through the one dashboard with no person's name on it, which happens when the one dashboard was signed in to with its shared token. That token can read everything but cannot approve, decline, or ask; sign in to the one dashboard with your own token to do any of those."
+// machineUnboundReason is what a request through the one dashboard carrying no
+// person's name is told it cannot do, as unboundReason tells the dashboard's own
+// page: the one dashboard sends no name for its shared token, which reads and
+// acts on nothing.
+func machineUnboundReason(act string) string {
+	return "This request came through the one dashboard with no person's name on it, which happens when the one dashboard was signed in to with its shared token. That token can read everything but cannot " + act + ". That needs your own token: sign in to the one dashboard with it."
+}
 
 // Acting is who took an act and how it reached this factory: the person, the
 // namespace they were known by, and whether it came through the one dashboard.
@@ -143,7 +146,7 @@ func (s *Server) machinePresented(request *http.Request) bool {
 // forwardedPerson is the person a request through the one dashboard names,
 // and, where it names somebody this factory does not know, the refusal any
 // act from them gets.
-func (s *Server) forwardedPerson(request *http.Request) (*Person, string) {
+func (s *Server) forwardedPerson(request *http.Request) (*Person, func(act string) string) {
 	name := strings.TrimSpace(request.Header.Get(PersonHeader))
 	if name == "" {
 		return nil, machineUnboundReason
@@ -151,9 +154,11 @@ func (s *Server) forwardedPerson(request *http.Request) (*Person, string) {
 	s.access.RLock()
 	defer s.access.RUnlock()
 	if person, known := s.operators[name]; known {
-		return &person, ""
+		return &person, nil
 	}
-	return nil, "The person the one dashboard names on this request is not among this factory's operators, so nothing they ask for here is done. A person acts in a factory only where its configuration names them under operators, with the grant the decision needs."
+	return nil, func(string) string {
+		return "The person the one dashboard names on this request is not among this factory's operators, so nothing they ask for here is done. A person acts in a factory only where its configuration names them under operators, with the grant the decision needs."
+	}
 }
 
 // serveMachine is every request on the port the dashboard serves the one

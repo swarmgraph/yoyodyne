@@ -61,6 +61,20 @@
       <p id="work-items-empty" class="empty" hidden></p>
       <p><button type="button" id="work-items-next" hidden></button></p>
     </section>
+    <section id="publishing" class="panel" aria-labelledby="publishing-heading" hidden>
+      <div class="panel-head">
+        <h2 id="publishing-heading">Documents being published</h2>
+        <p class="panel-note">Each document on its way to the main branch, with the step it is at. These are not work items, and are counted nowhere above. Choose a title to open the document's page.</p>
+      </div>
+      <p id="publishing-problem" class="banner" role="status" hidden></p>
+      <p id="publishing-empty" class="empty" hidden></p>
+      <div id="publishing-block" class="folded-list" hidden>
+        <h3 id="publishing-head" class="list-head"><button type="button" id="publishing-fold" class="fold" data-fold="publishing" aria-expanded="true"></button></h3>
+        <ul id="publishing-list" class="report-group-list"></ul>
+        <p id="publishing-more" class="show-all-line" hidden><button type="button" id="publishing-all" class="show-all" data-show-all="publishing"></button></p>
+      </div>
+    </section>
+    <div role="status"><p id="empty-sections" class="empty-sections" hidden></p></div>
   </div>
 </main>
 <dialog id="states" class="states-dialog" aria-labelledby="states-heading">

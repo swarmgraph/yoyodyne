@@ -242,6 +242,42 @@ func TestTheTokenAloneNeverAuthorizesAnAct(t *testing.T) {
 	}
 }
 
+// Every act the shared token is refused is named in the refusal, by the
+// dashboard's own word for it, whichever port it came in on, and nothing the
+// request says is said back.
+func TestTheSharedTokensRefusalNamesTheActTried(t *testing.T) {
+	t.Parallel()
+	w, actor := acting(t)
+	passage := func(more string) string {
+		return `{"agent":"product-manager","passage":{"document":"one-screen","heading":"One","text":"words"` + more + `}}`
+	}
+	decision := `"kind":"amendment","agent":"","id":"` + architectDoc.ID + `"`
+	for _, each := range []struct{ name, path, body, act string }{
+		{"approve", decidePath, `{` + decision + `,"verdict":"approve"}`, "approve"},
+		{"decline", decidePath, `{` + decision + `,"verdict":"decline","reason":"no"}`, "decline"},
+		{"ask", askPath, `{` + decision + `,"question":"why?"}`, "ask a question"},
+		{"judge", decidePath, judgmentOf, "record a judgment"},
+		{"passage ask", askPath, passage(""), "ask about a passage"},
+		{"passage edit", askPath, passage(`,"edit":"other words"`), "suggest an edit to a passage"},
+		{"news of an edit", askPath, passage(`,"news_of":2`), "ask what became of an edit"},
+		{"an act nobody has", decidePath, `{"verdict":"delete everything"}`, "approve, decline, or record a judgment"},
+		{"a body that does not read", askPath, `{"question":`, "ask a question"},
+		{"a body past its bound", askPath, `{"question":"` + strings.Repeat("a", maxActBytes) + `"}`, "ask a question"},
+	} {
+		response, body := w.act(each.path, each.body, bearer(w.server.Token()))
+		if want := "cannot " + each.act + ". That needs your own dashboard token"; response.StatusCode != http.StatusForbidden || !strings.Contains(body, want) {
+			t.Errorf("%s: %d %s; want %q", each.name, response.StatusCode, body, want)
+		}
+		if strings.Contains(body, "delete everything") {
+			t.Errorf("%s: the refusal says the request's own words back: %s", each.name, body)
+		}
+	}
+	actor.nothingDone(t)
+	if said := machineUnboundReason("record a judgment"); !strings.Contains(said, "cannot record a judgment. That needs your own token") {
+		t.Errorf("through the one dashboard: %s", said)
+	}
+}
+
 // The refusal the shared token gets is read by the person at the page, so it
 // says what to do in words and names no configuration key: no dotted key path,
 // and no key's own name. The page's render fixture carries the same words, so
@@ -276,8 +312,8 @@ func TestTheSharedTokensRefusalSaysWhatToDoWithoutAConfigurationKey(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(render), strconv.Quote(unboundReason)) {
-		t.Errorf("testdata/render.js does not carry the shared token's refusal as the server words it: %s", unboundReason)
+	if !strings.Contains(string(render), strconv.Quote(unboundReason(everyAct))) {
+		t.Errorf("testdata/render.js does not carry the shared token's refusal as the server words it: %s", unboundReason(everyAct))
 	}
 }
 

@@ -112,6 +112,7 @@
     },
     "last_sequence": 0,
     "phase": "developing",
+    "phase_since": "\u003ctime\u003e",
     "product_id": "yoyodyne",
     "provider_effort_reported": false,
     "provider_loaded": {

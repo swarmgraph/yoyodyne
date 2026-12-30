@@ -209,6 +209,9 @@ harness.
 
 ## The steps of a run
 
+Every write that changes the phase also records when the run entered it, as
+`phase_since`; a write that keeps the phase keeps that time.
+
 | Phase | What it does | What it writes |
 | --- | --- | --- |
 | `developing` | One developer invocation in the run's worktree, resuming the run's session on every attempt after the first, and a harness commit of whatever it left there; retains the latest completed account until a final reply replaces it, bound to the attempt and change content, and keeps the account each earlier attempt ended on | `provider_session_id`, `provider_model`, `provider_resolved_model`, `harness_commit`, `changes`, `last_sequence`, `verification`, `developer_summary`, `earlier_developer_summaries` |

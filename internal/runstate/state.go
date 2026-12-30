@@ -4426,10 +4426,14 @@ type State struct {
 	ReviewComparisons []ReviewComparison `json:"review_comparisons,omitempty"`
 	Status            Status             `json:"status"`
 	Phase             Phase              `json:"phase,omitempty"`
-	LastSequence      uint64             `json:"last_sequence"`
-	StartedAt         time.Time          `json:"started_at"`
-	UpdatedAt         time.Time          `json:"updated_at"`
-	CompletedAt       *time.Time         `json:"completed_at,omitempty"`
+	// PhaseSince is when the run entered Phase. The store alone writes it, with
+	// the write that changes the phase (withPhaseSince). It is absent on a run
+	// whose phase last changed under a build that did not record it.
+	PhaseSince   *time.Time `json:"phase_since,omitempty"`
+	LastSequence uint64     `json:"last_sequence"`
+	StartedAt    time.Time  `json:"started_at"`
+	UpdatedAt    time.Time  `json:"updated_at"`
+	CompletedAt  *time.Time `json:"completed_at,omitempty"`
 	// SettledQuietSince is set only where the harness ended a run whose own
 	// process was already gone: `yoyo reconcile` settling a run nothing was
 	// carrying, or the claim audit cancelling a dead claim. It is the moment the
