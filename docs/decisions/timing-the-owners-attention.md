@@ -7,28 +7,61 @@ supports:
 covers:
     - internal/intervention
     - internal/readmodel/ownerinterventions.go
-checked_at: 7738c511cf1b9758b2eb856d9c9d530a10217e45
-built: proposed
+checked_at: c64a30b0a11551e04d93da1570ae3ec1a6e09736
+built: built
 parent: cost
+passages:
+    - id: p1.1
+      at: decision/1
+      words: Each of the three is given an estimated
+      changed: 1
+    - id: p1.2
+      at: decision/2
+      words: An ask put to the owner is timed
+      changed: 1
+    - id: p1.3
+      at: decision/3
+      words: A message the owner sends a role is
+      changed: 1
+    - id: p1.4
+      at: decision/4
+      words: A step the harness carries out on his
+      changed: 1
+    - id: p1.5
+      at: decision/5
+      words: Every estimate is at least one minute.
+      changed: 1
+    - id: p1.6
+      at: decision/6
+      words: Events close together are one sitting, so nothing
+      changed: 1
+    - id: p1.7
+      at: decision/7
+      words: Estimated time is shown apart from recorded time.
+      changed: 1
+    - id: p1.8
+      at: decision/8
+      words: The rates, the one-minute floor and the 10-minute
+      changed: 1
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-25T04:54:01.129405Z
-    reason: 'Rules on report-9f6e7e51 (filed for the architect by the developer on the intervention timing change, yoyodyne-g9fr): asks, messages and steps on the owner''s word record no time, so the weekly attention figure cannot be judged.'
+    at: 2026-12-30T21:43:44.121644Z
+    reason: 'yoyodyne-hczrn: the header said proposed, but every rule has been on main since the intervention timing change (yoyodyne-g9fr) landed. Checked against main c64a30b0a and marked built. The eight rules are unchanged word for word; the opening now speaks of the gap as past, and the build section says where each rule is held and what the code settled that the rules left open.'
 approved:
     policy: approvals.designs
-    revision: 0
+    revision: 1
     by: harness
-    at: 2026-12-25T04:54:01.129405Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6935, for document-6935.1 under the automatic approval policy
+    at: 2026-12-30T21:43:44.121644Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 168, for document-168.1 under the automatic approval policy
 ---
 # Timing the owner's attention
 
 Part of: overview > cost
 
-The milestone goals measure useful software per hour of the owner's attention, and the internal week is judged partly on it. An intervention the owner records afterwards can carry the time it took (the intervention timing change, yoyodyne-g9fr). Three kinds cannot, because the harness sees only the moment each one arrives: an ask put to the owner, a message the owner sends a role, and a step the harness carries out on his word, such as an approval he gives by command. Left untimed, the weekly time total is far below the true figure. This record decides how those three are timed.
+The milestone goals measure useful software per hour of the owner's attention, and the internal week is judged partly on it. An intervention the owner records afterwards can carry the time it took (the intervention timing change, yoyodyne-g9fr). Three kinds cannot, because the harness sees only the moment each one arrives: an ask put to the owner, a message the owner sends a role, and a step the harness carries out on his word, such as an approval he gives by command. Left untimed, they would put the weekly time total far below the true figure. This record decides how those three are timed.
 
 ## Decision
 
@@ -52,6 +85,17 @@ The milestone goals measure useful software per hour of the owner's attention, a
 
 The goal needs a time figure that is roughly right and honest about being an estimate, and the only thing the harness knows for certain is when each event arrived and what words it carried. Reading and writing speed over those words is the cheapest estimate that grows with the real effort, and the sitting rule keeps a burst of quick replies from being counted as many separate minutes.
 
-## Build
+## Where it is built
 
-One piece, after the intervention timing change (yoyodyne-g9fr) lands: the weekly figures in the read model work out each event's estimate and each sitting, and the status and dashboard figures show recorded, estimated and total time. A test holds each rule above with fixed events.
+It was built with the intervention timing change (yoyodyne-g9fr). This section was checked by reading the code on main at c64a30b0a on December 30, 2026; no test was run for it.
+
+The estimates and the sittings are worked out in `internal/readmodel/ownerinterventions.go`, where the rates, the floor and the gap are constants. `yoyo status` and the dashboard show the same line for the last 24 hours and for each of the last four weeks: recorded time, estimated time and total time. `ownerinterventions_test.go`, in the same folder, holds each rule with fixed events.
+
+The code settles these cases that the rules leave open:
+
+- An ask counts as answered once a later record of the same report says he did what was asked. One found never to have been his, and one the harness cleared because the trouble had passed, are counted with no time.
+- The reply a message answers is what the role said to his message before it in that conversation. What a recurring pass said in between, and the blocks a role writes for the harness, were not said to him and are not counted.
+- In a message the dashboard sent for him, only his own words are counted, not the ones the dashboard wrote around them.
+- A message that cannot be found in a conversation's log is timed from the words its own record holds. Where a log could not be read, the figures say so.
+- A step somebody wrote down afterwards without saying how long it took is given no time of its own, and the figures say how many carry none.
+- A sitting that crosses the edge of a week is counted for the part inside it.
