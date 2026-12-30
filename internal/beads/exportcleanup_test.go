@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -65,7 +66,6 @@ func TestExportCleanupKeepsYoungAndLiveFilesAndRemovesAbandonedOnes(t *testing.T
 func TestExportCleanupKeepsEverythingWhenOpenFilesCannotBeEstablished(t *testing.T) {
 	t.Parallel()
 	for name, runner := range map[string]*exportCleanupRunner{
-		"missing lsof":  {err: errors.New("lsof not found")},
 		"timed out":     {result: execution.ProcessResult{Status: execution.ProcessTimedOut}},
 		"permission":    {result: execution.ProcessResult{Status: execution.ProcessFailed, ExitCode: 1, Stderr: "permission denied"}},
 		"truncated":     {result: execution.ProcessResult{Status: execution.ProcessSucceeded, OutputTruncation: "cut"}},
@@ -84,6 +84,95 @@ func TestExportCleanupKeepsEverythingWhenOpenFilesCannotBeEstablished(t *testing
 				t.Fatal("a file with unknown holders was removed")
 			}
 		})
+	}
+}
+
+// While a network drive is mounted, lsof warns about it on every call, whatever
+// it is asked, unless it is given -w.
+func TestExportCleanupIsNotStoppedByAWarningAboutAnotherDrive(t *testing.T) {
+	t.Parallel()
+	repository := resolvedExportRepository(t)
+	now := time.Now()
+	held := temporaryExport(t, repository, ".~issues.jsonl.1", now.Add(-2*ExportTemporaryAge))
+	unused := temporaryExport(t, repository, ".~issues.jsonl.2", now.Add(-2*ExportTemporaryAge))
+	runner := &exportCleanupRunner{
+		output:  lsofIdentity(t, held),
+		warning: "lsof: WARNING: can't stat() smbfs file system /Volumes/Backup\n      Output information may be incomplete.\n",
+	}
+	cleaned, err := CleanExportTemporaries(context.Background(), repository, runner, now)
+	if err != nil || len(cleaned.Removed) != 1 || cleaned.Removed[0].Path != unused || len(cleaned.Kept) != 1 || cleaned.Kept[0] != held {
+		t.Fatalf("cleanup = %+v, %v; want the unused file removed and the held one kept", cleaned, err)
+	}
+	if _, err := os.Stat(unused); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("the unused file remains: %v", err)
+	}
+	if _, err := os.Stat(held); err != nil {
+		t.Fatalf("the held file was removed: %v", err)
+	}
+}
+
+// Real programs stand in for an lsof that is missing, not allowed to run, or
+// killed, and the real lsof is given a file it cannot look at: -w must not hide
+// that last one.
+func TestExportCleanupKeepsEverythingWhenLsofReallyFails(t *testing.T) {
+	t.Parallel()
+	program := func(t *testing.T, mode os.FileMode, script string) string {
+		path := filepath.Join(t.TempDir(), "lsof")
+		if err := os.WriteFile(path, []byte("#!/bin/sh\n"+script+"\n"), mode); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	for name, tc := range map[string]struct {
+		instead func(t *testing.T) string
+		vanish  bool
+		says    string
+	}{
+		"missing":                   {instead: func(t *testing.T) string { return filepath.Join(t.TempDir(), "lsof") }, says: "no such file or directory"},
+		"refused":                   {instead: func(t *testing.T) string { return program(t, 0o600, "exit 1") }, says: "permission denied"},
+		"killed":                    {instead: func(t *testing.T) string { return program(t, 0o700, "kill -9 $$") }, says: "lsof could not check every export temporary"},
+		"a file it was asked about": {vanish: true, says: "status error on"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			repository := exportRepository(t)
+			now := time.Now()
+			kept := temporaryExport(t, repository, ".~issues.jsonl.1", now.Add(-2*ExportTemporaryAge))
+			runner := &substitutedLsof{}
+			if tc.instead != nil {
+				runner.program = tc.instead(t)
+			}
+			if tc.vanish {
+				if _, err := exec.LookPath("lsof"); err != nil {
+					t.Skipf("SKIPPED, not passed: lsof is unavailable: %v", err)
+				}
+				runner.vanish = temporaryExport(t, repository, ".~issues.jsonl.2", now.Add(-2*ExportTemporaryAge))
+			}
+			cleaned, err := CleanExportTemporaries(context.Background(), repository, runner, now)
+			if err == nil || !strings.Contains(err.Error(), tc.says) || len(cleaned.Removed) != 0 {
+				t.Fatalf("cleanup = %+v, %v; want no removal and an error saying %q", cleaned, err, tc.says)
+			}
+			if _, err := os.Stat(kept); err != nil {
+				t.Fatalf("a file with unknown holders was removed: %v", err)
+			}
+		})
+	}
+}
+
+// A backlog too long for one command line is asked about in several calls, and
+// a file held in any of them is kept.
+func TestExportCleanupAsksAboutALargeBacklogInParts(t *testing.T) {
+	t.Parallel()
+	repository := resolvedExportRepository(t)
+	now := time.Now()
+	var held string
+	for i := range exportsPerInspection + 1 {
+		held = temporaryExport(t, repository, fmt.Sprintf(".~issues.jsonl.%04d", i), now.Add(-2*ExportTemporaryAge))
+	}
+	runner := &exportCleanupRunner{result: noOpenExports(), heldPath: held, output: lsofIdentity(t, held)}
+	cleaned, err := CleanExportTemporaries(context.Background(), repository, runner, now)
+	if err != nil || runner.calls != 2 || len(cleaned.Removed) != exportsPerInspection || len(cleaned.Kept) != 1 || cleaned.Kept[0] != held {
+		t.Fatalf("cleanup in %d calls removed %d and kept %v, %v", runner.calls, len(cleaned.Removed), cleaned.Kept, err)
 	}
 }
 
@@ -169,6 +258,17 @@ func TestExportCleanupRecognizesARealOpenFileThroughAHardLink(t *testing.T) {
 	}
 }
 
+// resolvedExportRepository is an export repository named by the path the
+// cleanup reports, with no symlink such as macOS's /tmp left in it.
+func resolvedExportRepository(t *testing.T) string {
+	t.Helper()
+	repository, err := filepath.EvalSymlinks(exportRepository(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return repository
+}
+
 func temporaryExport(t *testing.T, repository, name string, at time.Time) string {
 	t.Helper()
 	path := filepath.Join(repository, ".beads", name)
@@ -198,11 +298,31 @@ func noOpenExports() execution.ProcessResult {
 	return execution.ProcessResult{Status: execution.ProcessFailed, ExitCode: 1}
 }
 
+// substitutedLsof runs program in lsof's place where one is named, and removes
+// the file at vanish, where one is named, just before lsof looks.
+type substitutedLsof struct{ program, vanish string }
+
+func (r *substitutedLsof) Run(ctx context.Context, command execution.Command, observer execution.OutputObserver) (execution.ProcessResult, error) {
+	if r.program != "" {
+		command.Name = r.program
+	}
+	if r.vanish != "" {
+		if err := os.Remove(r.vanish); err != nil {
+			return execution.ProcessResult{}, err
+		}
+	}
+	return execution.OSProcessRunner{}.Run(ctx, command, observer)
+}
+
 type exportCleanupRunner struct {
-	output  string
-	result  execution.ProcessResult
-	err     error
-	inspect func()
+	output string
+	result execution.ProcessResult
+	// warning is what lsof says beside its answer unless it is given -w.
+	warning string
+	// heldPath, where set, limits output to the call that names this file.
+	heldPath string
+	calls    int
+	inspect  func()
 }
 
 func (r *exportCleanupRunner) Run(_ context.Context, command execution.Command, _ execution.OutputObserver) (execution.ProcessResult, error) {
@@ -212,12 +332,14 @@ func (r *exportCleanupRunner) Run(_ context.Context, command execution.Command, 
 	if r.inspect != nil {
 		r.inspect()
 	}
-	if r.err != nil {
-		return execution.ProcessResult{}, r.err
-	}
-	if r.output != "" {
+	r.calls++
+	if r.output != "" && (r.heldPath == "" || slices.Contains(command.Args, r.heldPath)) {
+		result := execution.ProcessResult{Status: execution.ProcessSucceeded}
+		if !slices.Contains(command.Args, "-w") {
+			result.Stderr = r.warning
+		}
 		_, err := io.WriteString(command.RawStdout, r.output)
-		return execution.ProcessResult{Status: execution.ProcessSucceeded}, err
+		return result, err
 	}
 	return r.result, nil
 }
