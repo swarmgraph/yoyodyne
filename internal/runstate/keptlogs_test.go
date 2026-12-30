@@ -298,3 +298,69 @@ func TestARememberingRunStoreDecodesOnlyTheRecordsThatChanged(t *testing.T) {
 		t.Fatal("the memo still holds a record whose file has gone")
 	}
 }
+
+// A cost log replaced by another file, cut back, or cut back and grown past
+// where the last reading stopped is read again from its start, and one with a
+// line nothing can read says so each time: every reading answers as Read does.
+func TestAKeptReadingOfTheCostLogStartsAgainWhereTheLogIsNotTheOneItRead(t *testing.T) {
+	t.Parallel()
+	store := newTestSpendStore(t, t.TempDir())
+	kept := &KeptSpendLog{}
+	fill := func(amounts ...float64) {
+		t.Helper()
+		for _, amount := range amounts {
+			if err := store.Append(branchReviewSpend("judgment-1", amount)); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	size := func() int64 {
+		t.Helper()
+		info, err := os.Stat(store.Path())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return info.Size()
+	}
+	fill(1, 2, 3)
+	appendRaw(t, store.Path(), "{not a spend}\n")
+	fill(4)
+	spendsAgree(t, store, kept)
+	if decoded := spendsAgree(t, store, kept); decoded != 0 {
+		t.Fatalf("a reading over nothing appended, with an unreadable line kept, decoded %d bytes, want none", decoded)
+	}
+
+	// Cut back in place, and then grown past where the last reading stopped.
+	stopped := size()
+	if err := os.Truncate(store.Path(), 0); err != nil {
+		t.Fatal(err)
+	}
+	fill(10)
+	spendsAgree(t, store, kept)
+	stopped = max(stopped, size())
+	if err := os.Truncate(store.Path(), 0); err != nil {
+		t.Fatal(err)
+	}
+	for size() <= stopped {
+		fill(20)
+	}
+	spendsAgree(t, store, kept)
+
+	// Replaced by another, longer file.
+	longer, err := os.ReadFile(store.Path())
+	if err != nil {
+		t.Fatal(err)
+	}
+	replacement := store.Path() + ".new"
+	if err := os.WriteFile(replacement, append(longer[:len(longer):len(longer)], longer...), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(replacement, store.Path()); err != nil {
+		t.Fatal(err)
+	}
+	spendsAgree(t, store, kept)
+	fill(30)
+	if decoded, whole := spendsAgree(t, store, kept), size(); decoded == 0 || decoded >= whole/2 {
+		t.Fatalf("one line appended to the replaced log decoded %d of its %d bytes, want that line alone", decoded, whole)
+	}
+}

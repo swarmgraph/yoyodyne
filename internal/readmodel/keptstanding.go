@@ -203,6 +203,25 @@ func (k *KeptReadings) Over(sources Sources) Sources {
 	return sources
 }
 
+// OverEpicLimits is sources reading what each open epic with a spending limit
+// has cost through what k keeps, and no other epic's cost at all, for a reader
+// that shows no cost: the scheduler's reading of which events owe a role a pass.
+// The events are worked out from where each epic stands, which its limit is part
+// of, and while the cost beside a limit cannot be read no event is owed anybody;
+// the cost of an epic with no limit, or of one that ended, changes nothing but
+// the cost line. Every other source is read as it was.
+func (k *KeptReadings) OverEpicLimits(sources Sources) Sources {
+	if k == nil {
+		return sources
+	}
+	if records, ok := sources.Epics.(epicRecords); ok {
+		records.kept, records.limitsOnly = k, true
+		records.stamps = runstate.NewFileStamps()
+		sources.Epics = records
+	}
+	return sources
+}
+
 // keptFile is what one whole reading of a few files said, kept while every one
 // of them is unchanged, or still absent. These logs are read whole and parsed
 // whole, so a change anywhere in one reads it again; what is saved is every
