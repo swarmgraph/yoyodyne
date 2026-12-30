@@ -148,13 +148,18 @@ for (const size of sizes) {
     });
 
     test("a drag, a double click and a triple click each open the menu once, when they are finished, and move no text", async ({ page }) => {
+      // The page's clock stands still but where runFor moves it, so how fast the
+      // machine is never decides which click still belongs to the one before.
+      await page.clock.install();
       await opened(page);
+      await page.clock.pauseAt(await page.evaluate(() => Date.now() + 10000));
       const before = await places(page);
       await drag(page, "Every branch", "a caret", 300, true);
-      await page.waitForTimeout(700);
+      await page.clock.runFor(700);
       await expect(menu(page)).toBeHidden();
       await expect(button(page)).toHaveCount(0);
       await page.mouse.up();
+      await page.clock.runFor(700);
       await clear(page, menu(page));
       await expect(items(page)).toHaveText(actionNames);
       await expect(about(page)).toHaveText("“The Design Documents page shows the tree. Every…”");
@@ -172,14 +177,14 @@ for (const size of sizes) {
         for (let click = 1; click <= clicks; click += 1) {
           await page.mouse.down({ clickCount: click });
           await page.mouse.up({ clickCount: click });
-          await page.waitForTimeout(150);
           if (click < clicks) {
+            await page.clock.runFor(150);
             await expect(menu(page), "between clicks").toBeHidden();
           }
         }
+        await page.clock.runFor(700);
         await clear(page, menu(page));
         expect(await highlighted(page)).toBe(words);
-        await page.waitForTimeout(700);
         expect(await page.evaluate(() => window.menuOpened), clicks + " clicks").toBe(1);
         expect(await places(page)).toEqual(before);
         await expect(chosen(page), "highlighting selects no passage").toHaveCount(0);
@@ -362,6 +367,7 @@ for (const size of sizes) {
 
     test("highlighting leaves the chosen passage and the thread as they were, and choosing an entry changes them", async ({ page }) => {
       test.skip(size.width < 900, "on a phone the thread stands in place of the text");
+      await page.clock.install();
       await opened(page);
       await passageAt(page, caret).click();
       await page.locator(".passage-actions button").click();
@@ -378,7 +384,11 @@ for (const size of sizes) {
       await page.keyboard.press("Escape");
       await page.evaluate(() => window.getSelection().removeAllRanges());
       const at = await spot(page, "its size");
+      // The page's clock is held, so a slow machine cannot part the two clicks.
+      await page.clock.pauseAt(await page.evaluate(() => Date.now() + 10000));
       await page.mouse.dblclick(at.x + 40, at.y);
+      await page.clock.runFor(700);
+      await page.clock.resume();
       await expect(about(page)).toHaveText("“then its size”");
       await same();
       await items(page).last().click();
