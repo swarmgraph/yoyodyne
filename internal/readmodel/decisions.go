@@ -279,8 +279,8 @@ func concernDecision(concern ConcernWait) OperatorDecision {
 // shown from where one is named, and its id, read fresh. It is what an act is
 // checked against before it is carried out, so a decision made since the page
 // last read is refused rather than decided twice. Ids are counted per
-// conversation, so a conversation that was replaced since the page read is not
-// the one named and its decision is not found.
+// conversation, and a decision taken over by the conversation that replaced the
+// one it was asked in is still named by that one, so it is found while it waits.
 func FindOperatorDecision(sources Sources, kind DecisionKind, agent, conversation, id string) (OperatorDecision, bool, string) {
 	decisions, problem := ReadOperatorDecisions(sources)
 	for _, decision := range decisions {

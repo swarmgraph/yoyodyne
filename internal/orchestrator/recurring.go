@@ -362,6 +362,9 @@ type Turn struct {
 	// waiting on a decision. It is carried whichever way the turn went, for the
 	// reason Saved is.
 	DocumentsWritten int `json:"documents_written,omitempty"`
+	// Raised is how many proposals and questions to the operator the turn put on
+	// the record, carried whichever way the turn went.
+	Raised int `json:"raised,omitempty"`
 	// Compactions are the times the provider compacted the session the turn
 	// ran in, as it reported them. They are carried whichever way the turn went,
 	// and a turn compacted twice makes its pass partial.
@@ -1752,6 +1755,8 @@ func (t Trigger) run(ctx context.Context, f firing) Fired {
 			heldForSending = answered.HeldForSending
 		}
 		recorded.ReportsFiled += answered.ReportsFiled
+		recorded.Raised += max(answered.Raised, 0)
+		recorded.Reported = recorded.Reported || answered.Result != nil
 		for _, compaction := range answered.Compactions {
 			if len(recorded.Compactions) < runstate.MaxSweepCompactions {
 				recorded.Compactions = append(recorded.Compactions, compaction)
@@ -2696,6 +2701,10 @@ func (t Trigger) earlierPasses(name string, role domain.AgentRole, agent string)
 	return passes, pending, RecurringTurnOptions{FreshAfter: previous, FreshReason: reason}, itemsLeftAgain(recorded), ""
 }
 
+// missingReportReplacement is the conversation a pass is to replace, and why,
+// where the last passes in it each ended with nothing kept: no valid closing
+// report on any turn, and nothing published or recorded. A pass that kept
+// something does not count and starts the count again from none.
 func missingReportReplacement(earlier []runstate.Sweep, limit int) (string, string) {
 	if limit <= 0 {
 		limit = config.DefaultMissingReportsBeforeFreshConversation
@@ -2710,7 +2719,10 @@ func missingReportReplacement(earlier []runstate.Sweep, limit int) (string, stri
 		// too, so deploying the fix can recover a conversation already drifting. A
 		// pass that says why it ended says so of an omission a later turn made good.
 		missing := pass.MissingReport || (pass.Ended == "" && strings.Contains(pass.Problem, "answered in prose without a sweep block"))
-		if !missing || pass.ConversationID == "" {
+		// A report the harness refused is not a valid one either. A pass stopped
+		// for a restart or cancelled under the role is no failure of the role's.
+		missing = missing || pass.Failed && !pass.StoppedForRestart && pass.Missed == nil
+		if !missing || pass.KeptItsWork() || pass.ConversationID == "" {
 			break
 		}
 		if conversation == "" {
@@ -2723,7 +2735,7 @@ func missingReportReplacement(earlier []runstate.Sweep, limit int) (string, stri
 	if misses < limit {
 		return "", ""
 	}
-	return conversation, fmt.Sprintf("%d consecutive passes in %s ended without their closing report; the bound is %d, so this pass opens a fresh conversation with the role's memory and briefing", misses, conversation, limit)
+	return conversation, fmt.Sprintf("%d consecutive passes in %s ended with no valid closing report and nothing published or recorded; the bound is %d, so this pass opens a fresh conversation with the role's memory and briefing", misses, conversation, limit)
 }
 
 // savedByUnfinishedPasses is every memory and lane-report write a task's

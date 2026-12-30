@@ -315,4 +315,5 @@ as it now is rather than as it was when the conversation opened.
 
 A conversation is durable. It is recorded outside the repository under the
 operating system's state directory, so leaving and running `yoyo chat` again
-resumes the same conversation; `--new` starts a fresh one instead.
+resumes the same conversation; `--new` starts a fresh one instead, which
+[takes over what the recorded one had not finished](how-fresh-the-picture-is.md).

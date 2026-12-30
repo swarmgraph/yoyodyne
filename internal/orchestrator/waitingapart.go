@@ -259,7 +259,7 @@ func conversationHeld(conversations []runstate.Conversation, item string, filed 
 			if !write.Held() {
 				continue
 			}
-			same := write.ID == filed.Write && (filed.Conversation == "" || conversation.ConversationID == filed.Conversation)
+			same := write.ID == filed.Write && (filed.Conversation == "" || write.WrittenInConversation(conversation.ConversationID) == filed.Conversation)
 			if !same && !(artifactID != "" && strings.TrimSpace(write.Artifact) == artifactID) && !slices.Contains(write.Answers, item) {
 				continue
 			}

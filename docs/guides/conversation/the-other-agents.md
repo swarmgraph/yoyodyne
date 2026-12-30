@@ -92,9 +92,10 @@ The one thing it will not do is carry on through a conversation replaced
 underneath it. An agent has **one** record, so `yoyo chat --new` elsewhere does
 not sit alongside the open conversation — it replaces it. The open one notices at
 your next message and ends, saying so, which protects the new conversation from
-being overwritten in turn. What it cannot do is give you the displaced one back:
-by the time anything notices, that record is already gone and it can no longer be
-resumed. Its event log stays on disk under its own conversation identifier, so
+being overwritten in turn. The new conversation has already
+[taken over what the displaced one had not finished](how-fresh-the-picture-is.md).
+What the open one cannot do is give you the displaced discussion back:
+by the time anything notices, it can no longer be resumed. Its event log stays on disk under its own conversation identifier, so
 what was said is still recoverable, but nothing points at it. Start a new
 conversation from the window you are actually in.
 

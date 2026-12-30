@@ -341,7 +341,7 @@ func readDocumentApprovals(sources Sources) ([]Attention, string) {
 			}
 			harness, asked := confirmed[write.ID]
 			if !asked {
-				if answer, err := sources.DocumentConfirmations.HarnessConfirms(conversation.Role, conversation.ConversationID, write); err == nil {
+				if answer, err := sources.DocumentConfirmations.HarnessConfirms(conversation.Role, write.WrittenInConversation(conversation.ConversationID), write); err == nil {
 					harness = answer
 				}
 				confirmed[write.ID] = harness
@@ -370,7 +370,7 @@ func readDocumentApprovals(sources Sources) ([]Attention, string) {
 				taken = room
 			}
 			document := DocumentApproval{
-				WriteID: write.ID, ConversationID: conversation.ConversationID, Agent: agent, Owner: conversation.Role,
+				WriteID: write.ID, ConversationID: write.WrittenInConversation(conversation.ConversationID), Agent: agent, Owner: conversation.Role,
 				Action: write.Action, Document: strings.TrimSpace(write.Artifact), Kind: write.Kind,
 				Title: strings.TrimSpace(write.Title), Directory: strings.TrimSpace(write.Directory),
 				Reason: strings.TrimSpace(write.Reason), Intent: strings.TrimSpace(write.Intent), Section: strings.TrimSpace(write.Section),

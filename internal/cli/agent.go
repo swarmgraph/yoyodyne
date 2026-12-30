@@ -306,7 +306,7 @@ func agentConversationRequest(args []string, stderr io.Writer) (domain.AgentRole
 	flags.SetOutput(stderr)
 	configPath := flags.String("config", "", "configuration file path (default: the nearest project configuration)")
 	message := flags.String("message", "", "send one message and print the reply instead of opening an interactive conversation")
-	fresh := flags.Bool("new", false, "start a new conversation instead of resuming the recorded one")
+	fresh := flags.Bool("new", false, "start a new conversation instead of resuming the recorded one; it takes over what that one had not finished")
 	jsonOutput := flags.Bool("json", false, "emit machine-readable JSON (requires --message)")
 	sideThread := flags.String("side-thread", "", "continue the named side thread with --message instead of reaching the main conversation")
 	positional, err := parseArguments(flags, args)
@@ -650,7 +650,8 @@ agent pass options:
 
 agent chat options:
   --message <text>  send one message and print the reply instead of conversing
-  --new             start a new conversation instead of resuming the recorded one
+  --new             start a new conversation instead of resuming the recorded one;
+                    it takes over what that one had not finished
   --side-thread <id>
                     continue the named side thread with --message
 

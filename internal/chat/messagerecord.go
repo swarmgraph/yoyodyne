@@ -73,6 +73,12 @@ func (s *Session) recordAhead(message string) error {
 	sum := sha256.Sum256([]byte(text))
 	digest := hex.EncodeToString(sum[:])
 	s.dropOldUnanswered()
+	// One taken over from the conversation this one replaced is on that one's
+	// log, so sent again it is recorded here as a message of its own, in place of
+	// the one taken over.
+	s.setUnanswered(func(m runstate.UnansweredMessage) (runstate.UnansweredMessage, bool) {
+		return m, m.WrittenIn == "" || m.Digest != digest
+	})
 	at := slices.IndexFunc(s.state.UnansweredMessages, func(m runstate.UnansweredMessage) bool { return m.Digest == digest })
 	if at >= 0 {
 		s.recordedMessage, s.recordedAs = message, s.state.UnansweredMessages[at]
@@ -88,9 +94,19 @@ func (s *Session) recordAhead(message string) error {
 	}
 	s.noteMessageSince()
 	s.state.UnansweredMessages = append(s.state.UnansweredMessages, named)
-	if over := len(s.state.UnansweredMessages) - runstate.MaxUnansweredMessages; over > 0 {
-		s.state.UnansweredMessages = s.state.UnansweredMessages[over:]
+	over := -runstate.MaxUnansweredMessages
+	for _, message := range s.state.UnansweredMessages {
+		if message.WrittenIn == "" {
+			over++
+		}
 	}
+	s.setUnanswered(func(m runstate.UnansweredMessage) (runstate.UnansweredMessage, bool) {
+		if m.WrittenIn != "" || over <= 0 {
+			return m, true
+		}
+		over--
+		return m, false
+	})
 	if err := s.recordOperatorMessage(message); err != nil {
 		return err
 	}
@@ -104,10 +120,11 @@ func (s *Session) recordAhead(message string) error {
 const triedAgainWithin = 24 * time.Hour
 
 // dropOldUnanswered stops the record naming messages too old to be tried again.
+// One taken over is kept until the role has been given it (settleTakeover).
 func (s *Session) dropOldUnanswered() {
 	now := s.options.clock().Now()
 	s.setUnanswered(func(m runstate.UnansweredMessage) (runstate.UnansweredMessage, bool) {
-		return m, m.Sequence == s.recordedAs.Sequence || now.Sub(m.RecordedAt) < triedAgainWithin
+		return m, m.WrittenIn != "" || m.Same(s.recordedAs) || now.Sub(m.RecordedAt) < triedAgainWithin
 	})
 }
 
@@ -137,7 +154,7 @@ func (s *Session) setUnanswered(each func(runstate.UnansweredMessage) (runstate.
 // it, and false where the record no longer does: it was answered elsewhere.
 func (s *Session) unansweredHere() (runstate.UnansweredMessage, bool) {
 	for _, message := range s.state.UnansweredMessages {
-		if s.recordedMessage != "" && message.Sequence == s.recordedAs.Sequence {
+		if s.recordedMessage != "" && message.Same(s.recordedAs) {
 			return message, true
 		}
 	}
@@ -153,7 +170,7 @@ func (s *Session) sayTriedAgain(always bool) error {
 		return nil
 	}
 	s.setUnanswered(func(m runstate.UnansweredMessage) (runstate.UnansweredMessage, bool) {
-		m.MessageSince = m.Sequence != waiting.Sequence
+		m.MessageSince = !m.Same(waiting)
 		return m, true
 	})
 	text := execution.NewRedactor(s.options.RedactValues...).Redact(s.recordedMessage)
@@ -175,7 +192,7 @@ func (s *Session) settleRecordedMessage(failure error) error {
 	}
 	if failure == nil {
 		s.setUnanswered(func(m runstate.UnansweredMessage) (runstate.UnansweredMessage, bool) {
-			return m, m.Sequence != waiting.Sequence
+			return m, !m.Same(waiting)
 		})
 		return s.record()
 	}

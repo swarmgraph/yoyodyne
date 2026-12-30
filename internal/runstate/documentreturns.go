@@ -152,13 +152,10 @@ func (s *ConversationStore) DecideReturnedDocument(_ context.Context, conversati
 	if kept, ok := KeptDecisionOn(kept, conversationID, writeID); ok {
 		return PendingWrite{}, alreadyDecided(writeID, kept.Decision)
 	}
-	var found *Conversation
-	for i := range conversations {
-		if conversations[i].ConversationID == conversationID {
-			found = &conversations[i]
-		}
-	}
-	if found == nil {
+	// The conversation it was written in may since have been replaced by one that
+	// took the revision over.
+	found, ok := Holder(conversations, conversationID)
+	if !ok {
 		return PendingWrite{}, fmt.Errorf("no recorded conversation %s holds a document to decide; nothing was recorded", conversationID)
 	}
 	hold, err := s.TryClaim(found.Identity())
@@ -166,7 +163,7 @@ func (s *ConversationStore) DecideReturnedDocument(_ context.Context, conversati
 		// Read without the writer's hold, so the decision is kept only for a
 		// revision that was held and undecided a moment ago; the writer checks
 		// again under its own hold before carrying it out.
-		write, err := heldForDecision(*found, writeID)
+		write, err := heldForDecision(found, conversationID, writeID)
 		if err != nil {
 			return PendingWrite{}, err
 		}
@@ -180,15 +177,15 @@ func (s *ConversationStore) DecideReturnedDocument(_ context.Context, conversati
 	if err != nil {
 		return PendingWrite{}, err
 	}
-	if current.ConversationID != conversationID {
+	if !current.Continues(conversationID) {
 		return PendingWrite{}, fmt.Errorf("conversation %s has been replaced by %s, so nothing was recorded", conversationID, current.ConversationID)
 	}
-	if _, err := heldForDecision(current, writeID); err != nil {
+	if _, err := heldForDecision(current, conversationID, writeID); err != nil {
 		return PendingWrite{}, err
 	}
 	for i := range current.PendingWrites {
 		write := &current.PendingWrites[i]
-		if write.ID != writeID {
+		if write.ID != writeID || write.WrittenInConversation(current.ConversationID) != conversationID {
 			continue
 		}
 		write.ReturnsHold.Decision = &decision
@@ -201,11 +198,12 @@ func (s *ConversationStore) DecideReturnedDocument(_ context.Context, conversati
 	return PendingWrite{}, fmt.Errorf("document %s is not waiting in conversation %s; nothing was recorded", writeID, conversationID)
 }
 
-// heldForDecision is the revision writeID of one conversation where it is held
-// for the development manager and undecided, and otherwise says why not.
-func heldForDecision(conversation Conversation, writeID string) (PendingWrite, error) {
+// heldForDecision is the revision writtenIn one conversation as writeID, on the
+// record that holds it now, where it is held for the development manager and
+// undecided; otherwise it says why not.
+func heldForDecision(conversation Conversation, writtenIn, writeID string) (PendingWrite, error) {
 	for _, write := range conversation.PendingWrites {
-		if write.ID != writeID {
+		if write.ID != writeID || write.WrittenInConversation(conversation.ConversationID) != writtenIn {
 			continue
 		}
 		switch {
@@ -216,7 +214,7 @@ func heldForDecision(conversation Conversation, writeID string) (PendingWrite, e
 		}
 		return write, nil
 	}
-	return PendingWrite{}, fmt.Errorf("document %s is not waiting in conversation %s; its writer may have replaced or withdrawn it, so nothing was recorded", writeID, conversation.ConversationID)
+	return PendingWrite{}, fmt.Errorf("document %s is not waiting in conversation %s; its writer may have replaced or withdrawn it, so nothing was recorded", writeID, writtenIn)
 }
 
 func alreadyDecided(writeID string, decision DocumentReturnsDecision) error {

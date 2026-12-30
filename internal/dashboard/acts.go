@@ -404,7 +404,7 @@ func (s *Server) serveAct(writer http.ResponseWriter, request *http.Request, per
 	}
 	decision, err := s.actor.Find(request.Context(), act.Kind, act.Agent, act.Conversation, act.ID)
 	if errors.Is(err, ErrNotWaiting) && act.Conversation != "" {
-		refuse(writer, request, http.StatusConflict, "that is no longer waiting in the conversation this page showed it from: it was decided since, or the conversation was replaced. Nothing was done; look at what is waiting again")
+		refuse(writer, request, http.StatusConflict, "that is no longer waiting in the conversation this page showed it from: it was decided since, or a later revision took its place. Nothing was done; look at what is waiting again")
 		return
 	}
 	if errors.Is(err, ErrNotWaiting) {

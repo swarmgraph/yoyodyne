@@ -1045,6 +1045,7 @@ func (r roleConversation) Wake(ctx context.Context, role domain.AgentRole, agent
 		// And how many documents it recorded, which says whether the pass moved
 		// the work it was woken for forward.
 		DocumentsWritten: reply.DocumentsWritten,
+		Raised:           reply.Raised(),
 		// And the times the provider compacted the session it ran in.
 		Compactions: reply.ProviderCompactions,
 	}
@@ -1154,6 +1155,7 @@ func absorbFollowUp(turn *orchestrator.Turn, session *chat.Session, followUp cha
 	turn.CarriedOut = append(turn.CarriedOut, followUp.CarriedOut...)
 	turn.HeldForSending = heldForSending(session)
 	turn.DocumentsWritten += followUp.DocumentsWritten
+	turn.Raised += followUp.Raised()
 	turn.CriticalReports = append(turn.CriticalReports, session.CriticalReportsShown()...)
 	turn.Model = servingModel(session.Evidence())
 }
@@ -1347,6 +1349,9 @@ func (r roleConversation) opener() func(context.Context, func() context.Context,
 		if err != nil {
 			return nil, nil, nil, errors.Join(err, hold.Release())
 		}
+		if replacement != nil {
+			replacement.TookOver = session.TookOver()
+		}
 		return session, hold, replacement, nil
 	}
 }
@@ -1362,7 +1367,7 @@ func recurringReplacement(store *runstate.ConversationStore, identity runstate.C
 		return nil, nil
 	}
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("no new conversation was started for the pass: the record of the one it would replace could not be read, and is left as it is. Why it could not be read: %w", err)
 	}
 	if current.ConversationID != options.FreshAfter {
 		return nil, nil
@@ -1629,6 +1634,9 @@ func renderSweep(recorded runstate.Sweep) string {
 	}
 	if replacement := recorded.ConversationReplacement; replacement != nil {
 		fmt.Fprintf(&rendered, "  replaced conversation %s with %s: %s\n", replacement.Previous, recorded.ConversationID, replacement.Reason)
+		if replacement.TookOver != "" {
+			fmt.Fprintf(&rendered, "    %s\n", strings.ReplaceAll(replacement.TookOver, "\n", "\n    "))
+		}
 	}
 	// A missed pass is said as one, naming the trigger that owed it, so a gap
 	// reads as a pass owed rather than as a quiet one.

@@ -866,22 +866,25 @@ func readOperatorQuestions(ctx context.Context, conversations Conversations) (as
 	recorded, _ := conversations.Recorded()
 	for _, conversation := range recorded {
 		for _, concern := range conversation.PendingConcerns {
-			pending[concernWaitID(conversation.ConversationID, concern.ID)] = true
+			pending[concernWaitID(concern.WrittenInConversation(conversation.ConversationID), concern.ID)] = true
 		}
 	}
 	logged, _ := events.LoggedConversations()
+	// A question taken over is answered on the log of the conversation that
+	// replaced the one it was asked in, so the two are matched across the logs.
+	at, answers := map[string]int{}, map[string]time.Time{}
 	for _, conversation := range logged {
 		Step(ctx, "reading the questions to the operator in the log of conversation "+conversation)
 		found, _, err := events.EventsOfType(conversation, execution.EventConcernRaised, execution.EventConcernAnswered)
 		if err != nil {
 			continue
 		}
-		at := map[string]int{}
 		for _, event := range found {
 			// chat.PendingConcern, which this package cannot import.
 			var concern struct {
-				ID      string `json:"id"`
-				Concern struct {
+				ID             string `json:"id"`
+				ConversationID string `json:"conversation_id"`
+				Concern        struct {
 					Subject  string `json:"subject"`
 					Detail   string `json:"detail"`
 					Question string `json:"question"`
@@ -890,16 +893,23 @@ func readOperatorQuestions(ctx context.Context, conversations Conversations) (as
 			if err := json.Unmarshal(event.Payload, &concern); err != nil || concern.ID == "" {
 				continue
 			}
-			index, known := at[concern.ID]
+			if concern.ConversationID == "" {
+				concern.ConversationID = conversation
+			}
+			id := concernWaitID(concern.ConversationID, concern.ID)
 			switch {
 			case event.Type == execution.EventConcernRaised:
-				at[concern.ID] = len(asked)
+				at[id] = len(asked)
 				asked = append(asked, operatorQuestion{texts: []string{concern.Concern.Subject, concern.Concern.Detail, concern.Concern.Question}, raised: event.Timestamp,
-					pending: pending[concernWaitID(conversation, concern.ID)]})
-			case known && asked[index].answered == nil:
-				answered := event.Timestamp
-				asked[index].answered = &answered
+					pending: pending[id]})
+			case answers[id].IsZero():
+				answers[id] = event.Timestamp
 			}
+		}
+	}
+	for id, answered := range answers {
+		if index, known := at[id]; known {
+			asked[index].answered = &answered
 		}
 	}
 	return asked

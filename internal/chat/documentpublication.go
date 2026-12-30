@@ -30,11 +30,12 @@ type DocumentPublisher interface {
 	PublishDocument(context.Context, runstate.DocumentPublication) (runstate.DocumentDelivery, error)
 }
 
-// documentResumer is the part of the publisher that reads a conversation's
-// document runs back, for resumeStoppedDocuments. A publisher without it
+// documentResumer is the part of the publisher that reads the document runs of a
+// conversation, and of the ones it took over from, oldest first, back for
+// resumeStoppedDocuments. A publisher without it
 // resumes nothing.
 type documentResumer interface {
-	ResumableDocuments(conversationID string) ([]runstate.DocumentPublication, map[string]int, map[string]string, error)
+	ResumableDocuments(conversationIDs ...string) ([]runstate.DocumentPublication, map[string]int, map[string]string, error)
 }
 
 // documentCopyJudge is the part of the publisher that says whether a revision
@@ -470,7 +471,7 @@ func (s *Session) confirmDocument(record *writeRecord, publishes, landsDecided b
 				// A conversation saved before the last returned run was kept
 				// has the count and not the run, so the run store is asked.
 				if resumer, ok := s.options.DocumentPublisher.(documentResumer); ok {
-					if _, _, runs, err := resumer.ResumableDocuments(s.state.ConversationID); err == nil {
+					if _, _, runs, err := resumer.ResumableDocuments(s.conversations()...); err == nil {
 						last = runs[candidate.Artifact.ID]
 					}
 				}
@@ -642,7 +643,7 @@ func (s *Session) resumeStoppedDocuments(publisher DocumentPublisher) error {
 		s.documentsResumed = true
 		return nil
 	}
-	resumable, judged, _, err := resumer.ResumableDocuments(s.state.ConversationID)
+	resumable, judged, _, err := resumer.ResumableDocuments(s.conversations()...)
 	if err != nil {
 		s.documentsResumed = true
 		return s.carryResults(fmt.Sprintf("The harness could not read this conversation's document runs to see whether any document stopped publishing over runs that judged nothing: %v. It looks again when this conversation is next opened.\n", err))
