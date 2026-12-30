@@ -35,22 +35,22 @@ covers:
     - internal/orchestrator/docketsupersededruns.go
     - internal/orchestrator/forgewait.go
     - internal/orchestrator/leasewait.go
-checked_at: d35573fb84618780dfa9b6490a2b795649ba5361
+checked_at: 87eb52385efed518bc7cfc4770d737be55b7b28a
 built: partly built
 parent: stopped-runs
 status: active
-revision: 14
+revision: 15
 changed:
     action: amended
     by: architect
-    at: 2026-12-29T01:54:57.711863Z
-    reason: 'Resends the revision refused in run-d2739cd6c945a9362329bd3003d6f239 (document-7630.1), answering its one finding. Three places said that What is waited out holds the rule for a check that failed because the machine could not start a program, which was not yet on main. Each now says the rule was ruled on December 28, 2026 and is in revision 4 of that document, published separately, so the text is true whichever of the two lands first. The rest is as refused and as the reviewer found sound: the cause is added to the list of causes outside the work (yoyodyne-6878g), and sections 2, 3 and 5, older copies of text the designs under this one now hold, are cut to a summary and a link under their old headings.'
+    at: 2026-12-30T22:55:20.426511Z
+    reason: 'yoyodyne-hczrn: the design still listed finished work as not built. Read against main 87eb52385: the rule for a check that failed because the machine could not start a program (yoyodyne-6878g) and the narrowed reading of the two old logs (yoyodyne-ifd.428.99.4.4) are built, so both move to Built and the second leaves the build pieces. A rerun is now described as the code carries it out, from the change the stopped run kept where its branch remains, and from the target branch otherwise. Section 4 names the second exception for a check the harness itself stopped (yoyodyne-2hhyz). No other rule changes.'
 approved:
     policy: approvals.designs
-    revision: 14
+    revision: 15
     by: harness
-    at: 2026-12-29T01:54:57.711863Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7634, for document-7634.1 under the automatic approval policy
+    at: 2026-12-30T22:55:20.426511Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 194, for document-194.1 under the automatic approval policy
 ---
 # Stopped runs
 
@@ -75,13 +75,13 @@ Three designs this one applies are unchanged: [follow-ups](follow-ups.md), which
 
 Three designs sit under this one and hold detail split out of it:
 
-- [What is waited out](waiting-out-failures.md): which failures the harness waits out instead of stopping, what counts as an answer, the rerun of a check that fails only in tests the change does not touch, and, from its revision 4, the rerun of a check that failed because the machine could not start a program.
+- [What is waited out](waiting-out-failures.md): which failures the harness waits out instead of stopping, what counts as an answer, the rerun of a check that fails only in tests the change does not touch, and the rerun of a check that failed because the machine could not start a program.
 - [The development manager's list of stopped runs](stopped-runs-list.md): how the list is worked out from run records, with one entry for each stop.
 - [Decisions on a stopped run](stopped-runs-decisions.md): how a decision is bound to the stop it answers and written on the run record, and how repairs are counted in attempts.
 
 ## What is built and what is not
 
-Read in the code at main 84a8baf3, except where an entry says otherwise. What is built of the rules on waiting out failures is listed in [What is waited out](waiting-out-failures.md#what-is-built-and-what-is-not).
+Read in the code at main 84a8baf3, except where an entry says otherwise. The entries marked December 30 were read at main 87eb52385 on December 30, 2026. No test was run for either reading. What is built of the rules on waiting out failures is listed in [What is waited out](waiting-out-failures.md#what-is-built-and-what-is-not).
 
 Built:
 
@@ -89,18 +89,19 @@ Built:
 - What failed, as four parts, on every stop (`internal/runstate/runstop.go`), compared by `runstate.SameFailure` on those parts alone; an older stop without them matches no other stop (yoyodyne-ifd.428.99.5.1).
 - The refusal of a third continue, repair or rerun on the same failure of one item, counting acts by her and by the harness (`internal/runstate/sameact.go`).
 - The hold on new work counting the causes section 4 lists and no other cause outside the work. A tracker write or catch up whose retries ran out, other than for a conflict, and an unrecognised stop reason charge no repair attempt (yoyodyne-ifd.428.99.35, yoyodyne-ifd.428.99.28).
+- The cause for a check that failed because the machine could not start a program, and the waits and reruns that come before it (yoyodyne-6878g; December 30). The waits and reruns, and the stop once they are spent, are in `internal/orchestrator/machineshort.go`. The stop is outside the work, charges nothing, and is left out of the hold.
 - Up to three attempts to bring level an approved change that conflicts when it lands, apart from its repair attempts (yoyodyne-ifd.429.298).
 - Raising an item's limit on attempts: five by the development manager, five more by the Lead Product Manager, none past ten.
-- The development manager's list worked out from run records (slice 2), and every decision and wait on a stop of a run with a run record written on that record (slice 3, `internal/runstate/stopdecisionrecord.go`). Older lines and decisions in the two logs are still read.
+- The development manager's list worked out from run records (slice 2), and every decision and wait on a stop of a run with a run record written on that record (slice 3, `internal/runstate/stopdecisionrecord.go`).
+- Reading the two old logs only for what a run record cannot say, as [the decisions design](stopped-runs-decisions.md#7-the-last-small-step) rules (yoyodyne-ifd.428.99.4.4; December 30). A stop the run record keeps is listed from the record, and its old line gives only when it was written, the item's counters as read then, and what the repository was found to hold (`internal/runstate/docketstops.go`).
 - `run.recover` for continue, repair, rerun, finish the merge, wait, the unresolved hold and release. The hold is recorded as a wait that keeps the stop listed. A repair or rerun is recorded as her decision on the stop and carried out by the work session through `run.recover`, which is the only way any decision on the list is repaired or rerun.
+- A rerun starting from the change the stopped run kept, where its branch remains (`liftOf` in `internal/orchestrator/rerun.go`; December 30).
 - The harness's own continues, finished merges and holds while the development manager is unavailable, within `execution.harness_recovery_per_hour` (`internal/runstate/harnessact.go`, yoyodyne-ifd.428.99.6.1, yoyodyne-ifd.428.99.43).
 - Settling a start failure whose cause has cleared (`cause-cleared`).
 
 Not built:
 
-- The cause for a check that failed because the machine could not start a program, and the waits and reruns that come before it (yoyodyne-6878g). Read at main d5fb0672: such a failure is handed to the developer as an ordinary failed check.
-- Giving the item back and asking the Lead Product Manager through `run.recover`. Each is refused as not yet built (`internal/runrecover/recover.go`); until then she asks with the ask block.
-- The small item that stops reading the logs' old stop lines.
+- Giving the item back and asking the Lead Product Manager through `run.recover` (December 30). Each is refused as not yet built (`internal/runrecover/recover.go`); until then she asks with the ask block.
 - Ending a flaky test's entry when a fix for it lands: nothing records a fix as being for a named test, so the entry ends only after seven quiet days.
 
 ## 1. Rules across every step
@@ -124,17 +125,20 @@ What is waited out at each boundary (the AI provider, the forge and the remote, 
 
 Such a failure is run once more on the same commit before a repair attempt is spent, and then on the base commit if it fails again. The rule is [section 2 of What is waited out](waiting-out-failures.md#2-a-check-that-fails-only-in-tests-the-change-does-not-touch). Where those tests also fail on the base commit, the run stops outside the work, as section 4 lists.
 
-A check that failed because the machine could not start a program has a rule of its own, ruled on December 28, 2026 (yoyodyne-6878g). Revision 4 of What is waited out holds it, in the same section: how such a failure is recognised, its waits and its reruns. That revision is published separately from this one, so a copy of that document at an earlier revision does not hold the rule yet. What this design decides about it is the cause of the stop, in section 4.
+A check that failed because the machine could not start a program has [a rule of its own](waiting-out-failures.md#a-check-that-failed-because-the-machine-could-not-start-a-program), ruled on December 28, 2026 (yoyodyne-6878g), in the same section: how such a failure is recognised, its waits and its reruns. What this design decides about it is the cause of the stop, in section 4.
 
 ## 4. Step 1: the run stops
 
 The stop is written on the run record where the run is stopped, and by nothing that reads the record later. It carries the attempt number, the stop time, the step, the candidate commit, whether the change is kept, the evidence (the failing check's output, the reviewer's findings, the provider's last message), what failed, and one of three causes.
 
 - **About the work:** a failing check, a repair verdict, a conflict on replay the developer can resolve, a review refusal. While repair attempts remain, the run goes straight back to its developer and is not listed; when they are spent it is listed. An approved change that conflicts with the target branch when it lands gets up to three attempts of its own to bring it level, one for each conflict, none counted against the repair attempts. That rule is this design's; how each attempt runs, in a fresh session while entries changing the same files are held, is section 4 of [the merge queue design](merge-queue-design.md#4-an-approved-change-that-no-longer-merges). A fourth conflict stops the run as about the work, with the change kept. `execution.integration_retries_before_reconciliation` limits replays that stop on the change itself; a stop past it is about the work (ruled October 27, 2026).
-- **Outside the work:** a check stopped by its time limit once its reruns are spent; a check that failed because the machine was short of processes or memory and could not start a program, once its fifteen minutes of waits or its three reruns are spent (ruled December 28, 2026; not built, yoyodyne-6878g); a provider's usage limit; the provider ending a session, or a session silent too long, once its reissues and window are spent; an unusable provider account, such as a lapsed login; the operator or the development manager stopping the run; a redeploy the watch session could not pick up again; no configured check ran; the reviewer's session running out of budget before a verdict; an approved change that lost the race to merge five counted times, where a lost race whose replay onto the newer target branch applied cleanly and passed its checks is not counted (yoyodyne-ifd.429.96); a merge the forge refused for a reason not about the change (yoyodyne-doa); the forge's two hours of retries running out; a tracker write whose retries ran out; catching up with the target branch whose retries ran out for a reason other than a conflict (ruled November 21, 2026); failing tests the change did not touch that also fail on the base commit. Listed at once.
+- **Outside the work:** a check stopped by its time limit once its reruns are spent; a check that failed because the machine was short of processes or memory and could not start a program, once its fifteen minutes of waits or its three reruns are spent (ruled December 28, 2026, yoyodyne-6878g); a provider's usage limit; the provider ending a session, or a session silent too long, once its reissues and window are spent; an unusable provider account, such as a lapsed login; the operator or the development manager stopping the run; a redeploy the watch session could not pick up again; no configured check ran; the reviewer's session running out of budget before a verdict; an approved change that lost the race to merge five counted times, where a lost race whose replay onto the newer target branch applied cleanly and passed its checks is not counted (yoyodyne-ifd.429.96); a merge the forge refused for a reason not about the change (yoyodyne-doa); the forge's two hours of retries running out; a tracker write whose retries ran out; catching up with the target branch whose retries ran out for a reason other than a conflict (ruled November 21, 2026); failing tests the change did not touch that also fail on the base commit. Listed at once.
 - **Uncertain:** the run may have merged and nothing said so. Listed at once, and only finishing the merge may act on it.
 
-Where the change's own check held more than half of the user's processes when the machine ran short of them, the failure is about the work: an ordinary failing check, handed to the developer with the number.
+In two cases a check that could not start a program is still about the work: an ordinary failing check, handed to the developer with the reason.
+
+- **The check filled the machine itself.** It held more than half of the user's processes when the machine ran short of them. The developer is given the number.
+- **The harness stopped the check** because its run held too many processes, as [the design for one run using up the machine's processes](stopping-a-runaway-command.md) says (yoyodyne-2hhyz). The developer is told which command was stopped, how many processes it held, and the limit.
 
 A redeploy the watch session picks up at its next start is not listed: the run goes on by step 5.
 
@@ -163,7 +167,7 @@ The development manager reads the entry, the run as `run.inspect` reports it, th
 
 - **Continue** the same run from the step it stopped at, spending nothing.
 - **Repair:** the same run goes back to its developer with a stated number of attempts.
-- **Rerun:** a fresh run of the item from the current target branch.
+- **Rerun:** a fresh run of the item, from the change the stopped run kept where its branch remains, and from the current target branch where it does not. Section 8 says how.
 - **Finish the merge** after a recorded or possible integration.
 - **Wait,** naming its check from the closed list of follow-ups and whether it takes the stop off the list or keeps it listed. The decision writes the follow-up in the same act and is refused without it, naming the missing field. A wait that keeps the stop listed is what she records where nothing can act yet; it replaces the unresolved hold.
 - **Give the item back:** the run is retired with its change kept, the claim and slot released, and the item returns to the queue with the stop named in a note.
@@ -211,17 +215,23 @@ Which comes first, carrying out a decision or pulling new work, is pull order, w
 
 **Repair.** The same run goes back to its repair loop with exactly the granted attempts. The developer is given the failing check and the reviewer's findings together where both exist. A repair for a conflict on replay is limited to that conflict. Never used where nothing in the change needs mending, and never taken by the harness on its own.
 
-**Rerun.** A fresh run of the item from the current target branch on a new branch. The stopped run is retired and its branch kept until the rerun lands or is retired. A rerun is spent only when the fresh run holds the item; one that loses its claim first is given back on the record (yoyodyne-ifd.428.53), and a spent rerun is given back only by a recorded decision (yoyodyne-ifd.428.41). For a run recorded as merged, or that failed while merging, the harness reads whether its commit is on the target branch: if it is, the rerun is refused and the decision is finishing the merge; if not, the disagreement is written on the run and the rerun goes ahead. Never beside a live worker of the item, and never by the harness on its own.
+**Rerun.** A fresh run of the item on a new branch.
+
+- **What it starts from.** Where the stopped run's branch is still there, the fresh run starts from the change that run kept, brought onto the target branch as it now stands. A conflict with the target branch does not drop the change: it is left for the developer to resolve. Where no kept branch remains, the run starts from the target branch. So does the rerun of a run whose change already landed with environments still to be checked, because the change is there already. An ordinary fresh start of an item whose last run kept its change also begins from that change, and [a decision of its own](../decisions/fresh-start-from-a-kept-change.md) says what its developer is told.
+- **What becomes of the stopped run.** It is retired, and its branch is kept until the rerun lands or is retired.
+- **When it is spent.** A rerun is spent only when the fresh run holds the item; one that loses its claim first is given back on the record (yoyodyne-ifd.428.53), and a spent rerun is given back only by a recorded decision (yoyodyne-ifd.428.41).
+- **A change that may have landed.** For a run recorded as merged, or that failed while merging, the harness reads whether its commit is on the target branch: if it is, the rerun is refused and the decision is finishing the merge; if not, the disagreement is written on the run and the rerun goes ahead.
+
+Never beside a live worker of the item, and never by the harness on its own.
 
 **Finish the merge.** Under the promotion lease and within its fifteen minutes: confirm the merge by finding the commit on the target branch, delete the branch, close the item, and bring the local target branch up to date. A merge refused for a reason not about the change keeps its record, so trying again needs no fresh run. An approved change something outside the work stopped on its way is taken up again at that step with its approval, charging nothing, at most sixteen times for one run. When the merge is confirmed, the harness records that it has taken the run on, which closes the stop and replaces any earlier wait. Never starts development afresh, asks the forge twice for one merge, or forces a branch.
 
 ## Build pieces not yet built
 
-Each piece carries a test that walks its step from the stop to the checked outcome in a test home. Turning them into work items is the development manager's. The sizes are estimates of changed lines, code and tests together. The pieces for waiting out failures are in [What is waited out](waiting-out-failures.md#build-pieces-not-yet-built). Running a check again when the machine could not start a program is already admitted (yoyodyne-6878g), and is listed there from that document's revision 4.
+Each piece carries a test that walks its step from the stop to the checked outcome in a test home. Turning them into work items is the development manager's. The sizes are estimates of changed lines, code and tests together. The pieces for waiting out failures are in [What is waited out](waiting-out-failures.md#build-pieces-not-yet-built).
 
 1. **Giving the item back and asking the Lead Product Manager through `run.recover`,** each carried out and checked with `run.verify` as section 7 says, in place of today's refusal as not yet built. About 400 to 500 lines.
-2. **Stopping reading the logs' old stop lines,** once no stop is read from either log; the files stay for the four kinds of entry [the list's design](stopped-runs-list.md#retiring-the-two-logs) keeps there. Expected under 150 lines, so it goes with piece 1 or with the next change to `internal/runstate/docket.go`.
-3. **Ending a flaky test's entry when its fix lands,** once something records a fix as being for a named test, which needs its own ruling first. About 300 lines.
+2. **Ending a flaky test's entry when its fix lands,** once something records a fix as being for a named test, which needs its own ruling first. About 300 lines.
 
 ## Rejected
 
@@ -235,6 +245,7 @@ Each piece carries a test that walks its step from the stop to the checked outco
 - Counting tests that also fail on the base commit, an unusable account, or a machine that could not start a program toward the hold: the first and the last stop changes that caused nothing, and the second holds the same work twice.
 - One attempt for a conflict at landing, or attempts without limit (ruled November 25, 2026, yoyodyne-32of.2).
 - Leaving raises past five to the operator: a judgment of an item's worth is the roles', and he already sees its cost.
+- Starting every rerun from the target branch: it throws away a finished change that stopped only on something outside the work, and has it written again.
 - Merging stopping every process a run started and clearing leftovers of finished work here: they are about other parts.
 
 ## How a reviewer checks it
@@ -247,6 +258,6 @@ Each piece carries a test that walks its step from the stop to the checked outco
 - Every decision ends applied and checked, refused with a reason, or unknown with a wait that keeps the stop listed.
 - No wait brings back a stop already closed, and a wait that keeps the stop listed never takes it off.
 - No continue, repair or rerun is taken a third time on the same failure of one item.
-- A rerun is counted only when the fresh run holds the item.
+- A rerun is counted only when the fresh run holds the item, and it starts from the kept change where that change's branch remains.
 - What is waited out, the reruns of a failed check, and leases held through an outage are checked against [What is waited out](waiting-out-failures.md#how-a-reviewer-checks-it).
 - The merge candidate is still checked in full before it lands.
