@@ -49,9 +49,13 @@ module.exports = defineConfig({
   outputDir: path.join(output, "results"),
   globalSetup: require.resolve("./setup.js"),
   forbidOnly: true,
+  // Playwright's own retry runs a test again at once, among the others, and
+  // whatever it failed on. count.js runs again, by themselves at the end, only
+  // the tests that ended on their time limit or lost their page. No maxFailures
+  // is set, so one failure never leaves the rest unrun.
   retries: 0,
-  // count.js says how many tests ran, in all and on each sample, and fails a
-  // run in which none ran or the browser did not start; the one-process run
+  // count.js runs those tests again, says how many tests ran, in all and on
+  // each sample, and fails a run in which none ran or the browser did not start; the one-process run
   // adds its own reporter after it (oneprocess.js).
   reporter: oneProcess
     ? [["list"], [require.resolve("./count.js")], [require.resolve("./oneprocess.js")]]
