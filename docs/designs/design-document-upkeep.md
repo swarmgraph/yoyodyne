@@ -8,22 +8,22 @@ supports:
 covers:
     - internal/doccoverage
     - internal/doccheck
-checked_at: af58cd1b07f6025780ff4c335ab6882e71ec6d91
+checked_at: 5da0ae07eb7629553b7a2305837dc57f39c9118a
 built: partly built
 parent: documents
 status: active
-revision: 32
+revision: 33
 changed:
     action: amended
     by: architect
-    at: 2026-12-30T14:16:53.854885Z
-    reason: Section 5 said a handed back header landing waits for the next week's, and rejected a second landing within the week. On December 29, 2026 the merge queue handed back that week's landing (run 7bf4cf71, pull request 6600) only because two design revisions had landed first, and nothing would have tried again before January 4. The Lead Product Manager and the architect decided it is made again the same day (yoyodyne-y7tue). The section now states that rule, how a try is made and shown, when a last-checked commit may not move, and what is still not made again; it says the rule is not on main until that item lands. The rest of the section is unchanged.
+    at: 2026-12-30T16:56:47.503439Z
+    reason: The item that makes a header landing again the same day (yoyodyne-y7tue) landed on main on December 30, 2026 at 07:49 PST, as commit 115f459dd. Section 5 still said the rule was not on main. That sentence now says it is built and when. The three parts about the weekly header landing also get headings of their own, so that a later correction can replace one part rather than the whole section. No rule changes.
 approved:
     policy: approvals.designs
-    revision: 32
+    revision: 33
     by: harness
-    at: 2026-12-30T14:16:53.854885Z
-    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 80, for document-80.1 under the automatic approval policy
+    at: 2026-12-30T16:56:47.503439Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 90, for document-90.1 under the automatic approval policy
 ---
 # Design document upkeep
 
@@ -183,13 +183,17 @@ The run is the architect's: what it writes is recorded under the architect, and 
 
 **The budget.** The setting `documents.upkeep_weekly_budget` names the most the harness spends on document upkeep in one week, in dollars. Left unset, it is a tenth of the previous week's known provider spend, as the weekly figures record it; in a project's first week it is unlimited until one week has been recorded. The week is the one the weekly figures already use. Both quick checks and scheduled runs count, by provider reported cost, and so does the command that writes one document. The run checks the budget before each writing turn and stops starting them when what is left would not cover the larger of that document's last upkeep cost or one dollar. A check made by the run needs only that what is left covers what that document's last check cost, as the same ruling says. Status shows the budget, what has been spent, and when spent, that documents due wait until the next week begins, with its start in local time.
 
-**The weekly header landing.** Once a week, the first scheduled run of the week makes one landing that brings document headers up to date: it moves `checked_at` in every document whose record says still true at a later commit, writes a `built` value into a header that has none where an upkeep turn found the value, and rewrites a "Part of" line that no longer matches the chain of parents. At most one such landing merges each week.
+### The weekly header landing
+
+Once a week, the first scheduled run of the week makes one landing that brings document headers up to date: it moves `checked_at` in every document whose record says still true at a later commit, writes a `built` value into a header that has none where an upkeep turn found the value, and rewrites a "Part of" line that no longer matches the chain of parents. At most one such landing merges each week.
 
 - **The harness's own write, not a role's.** In each file it makes only those three edits, and each only where the landing names it for that file. It starts from no conversation and needs no confirmation. It is not a revision of any document: it does not raise `revision`, and it adds no entry to any document's revision log or approvals, so what the documents rule says each revision write raises is untouched by it. It is recorded in the harness's record of document checks with each file and the commit it moved to.
 - **Still reviewed.** It goes through the route for landing documents and runs the document checks. Before any check runs, the harness refuses a change that does anything to a file beyond those edits, and its reviewer is told that only those three edits may change and refuses the landing if anything else did.
 - **Handed back.** Every header stays as it was. The record of document checks still says what was checked when, so nothing is lost. Whether it is tried again this week depends on why it was handed back, as the next part says.
 
-**A landing that no longer merges is made again the same day (yoyodyne-y7tue).** On December 29, 2026, that week's landing (run 7bf4cf71, pull request #6600, 165 files) passed its checks and its review. The merge queue handed it back at 20:51 PST only because two design revisions had landed first, and nothing would have tried again before January 4. The landing touches so many documents that one ordinary revision landing ahead of it is enough to stop it. The Lead Product Manager and the architect decided the rule below. It is not on main until yoyodyne-y7tue lands; until then, every landing handed back waits for the next week's.
+### A header landing that no longer merges is made again the same day
+
+On December 29, 2026, that week's landing (run 7bf4cf71, pull request #6600, 165 files) passed its checks and its review. The merge queue handed it back at 20:51 PST only because two design revisions had landed first, and nothing would have tried again before January 4. The landing touches so many documents that one ordinary revision landing ahead of it is enough to stop it. The Lead Product Manager and the architect decided the rule below (yoyodyne-y7tue). It is built, and has been on main since December 30, 2026.
 
 - **What does not count as the week's landing.** One handed back only because it no longer merges, since something else landed first.
 - **Worked out afresh, as a run of its own.** It is made again from main as it then stands, never by patching the old change, and is checked and reviewed whole. The old run is retired first, through the steps below. A try waits while the checkout it reads does not yet hold the commit the last try failed to merge onto, because its edits would meet that commit again.
@@ -200,7 +204,9 @@ The run is the architect's: what it writes is recorded under the architect, and 
 - **What is shown.** Status says the landing was handed back, what changed first, and when it is made again. Where only the merge queue's own record says it was handed back, the harness writes that onto the run itself, so the run never goes on reading as passed and waiting.
 - **No special place.** A try takes its ordinary turn in the merge queue as a document entry, and holds no files against other work.
 
-**A stopped header landing's run is never run again (yoyodyne-arenz).** A landing made again is always a new run. At about 07:00 PST on December 25, 2026, the development manager re-ran the stopped header landing for the week of December 21 (run c010fbcf, pull request #5711). The part that recorded the decision was still on a build from before the change that refuses such a decision (yoyodyne-ud9aa, landed 06:49 PST). The re-run was counted against the run, and writing the decision onto a work item named after the run then failed, because the tracker holds no such item. This settles what such a stop is offered.
+### A stopped header landing's run is never run again
+
+A landing made again is always a new run. At about 07:00 PST on December 25, 2026, the development manager re-ran the stopped header landing for the week of December 21 (run c010fbcf, pull request #5711). The part that recorded the decision was still on a build from before the change that refuses such a decision (yoyodyne-ud9aa, landed 06:49 PST). The re-run was counted against the run, and writing the decision onto a work item named after the run then failed, because the tracker holds no such item. This settles what such a stop is offered (yoyodyne-arenz).
 
 - **Nothing is written to the tracker.** The run is recorded under its own run identifier in place of a work item, so a decision on it is kept on the run's own record alone, as `internal/chat/ownitemdecision.go` already does.
 - **Its answers are wait, escalate and retire.** A `retire` ends the run at once, through the same steps as a document publication's `retire` (`runstate.DocumentDecisionRetire`, carried out in `internal/orchestrator/documentdecision.go`). Its open pull request is closed, its branch and checkout are removed, and its document landing place is given back. The record of document checks gets the line saying the landing was handed back, so every header stays as it was. A re-run, a repair and a re-scope stay refused (`ownItemRefusal` in `internal/runstate/stopdecision.go`). Retiring a run handed back only because it no longer merges ends that run, not the week's tries, and such a run needs no decision from anybody.
@@ -211,6 +217,8 @@ The run is the architect's: what it writes is recorded under the architect, and 
 Rejected: running the stopped run again, because its edits were worked out from a commit main has moved past. Also rejected: leaving `wait` as the only way to end such a stop. That keeps a pull request open and a stop on the development manager's list until a person or a pass remembers it. An earlier revision of this section also rejected a second landing within the week, on the ground that headers that wait a few days cost nothing. December 29 showed otherwise: any one design landing first cost a whole week, and could do so every week. Rejected with it: making again a landing that failed a check or its review, because the same edits would most likely fail the same way, and each try costs a review; and holding every document in the landing against other work until it merges, because that would make ordinary revisions wait for a header.
 
 **Build piece (yoyodyne-arenz), about 350 to 500 changed lines.** It covers four things. `retire` is offered for a header landing in `runstate.DecisionsAccepted` and carried out through the publication's retire steps. The next week's landing retires an earlier week's stopped header landing before it starts. A decision is recorded and its spend counted in one write on the run's record. Tests show a refused re-run that writes nothing to the tracker and spends nothing, a failed recording that leaves every count as it was, a `retire` that closes the pull request and gives back the landing place, and the next week's landing retiring the earlier stopped one.
+
+### What was rejected, and the order against code
 
 **Rejected.** A fresh architect conversation for each document, because it would escape the limit on waiting documents that every conversation is held to. Giving the upkeep turn tools that read the repository, because roles that only read are refused tools, and reads through the harness already serve. Recording the header landing as an architect revision of each document, because it changes no text a role decided, and would fill every revision log with entries saying nothing. For large documents: raising the 64 KiB a turn is handed, because the limit is what keeps a turn on the standard model within its window, and the largest designs would outgrow any fixed figure; and revising every untrue part in one turn, because a document has one waiting revision at a time, and one section per landing keeps each revision small enough to review against the part the check named.
 

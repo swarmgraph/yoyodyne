@@ -9,22 +9,18 @@ passages:
       changed: 6
       marked: true
 status: active
-revision: 6
+revision: 7
 changed:
     action: amended
     by: architect
-    at: 2026-12-28T21:05:09.450768Z
-    reason: 'yoyodyne-w1tcv: answers the operator''s question of December 28, 2026, asked on the passage who-does-what/2 of this page: what it means for a role to own a document. Adds the definition in the words he approved, and one sentence telling it apart from the part called Ownership. Takes out the sentence saying that a role that does not own a document proposes a change to it, because the definition says the same and names the exception. Nothing else on the page changes.'
-    outcomes:
-        - passage: p6.1
-          outcome: already-true
-          names: 'Read on main at 71cb650a: Authorize in internal/artifact/ownership.go refuses every role but the owner; docs/guides/README.md lets a developer correct any section of a guide in the same change; rule 4 of docs/parts/documents.md lets a developer correct every section of a part description but its rules; and docs/decisions/who-approves-a-change-to-intent.md keeps a change of intent with the operator.'
+    at: 2026-12-30T17:02:32.584153Z
+    reason: 'yoyodyne-umo5l: the overview is the parent of the document checks part description and did not link to it. Adds one line under Documents that links to it and says what it covers. Nothing else changes.'
 approved:
     policy: approvals.designs
-    revision: 6
+    revision: 7
     by: harness
-    at: 2026-12-28T21:05:09.450768Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7582, for document-7582.1 under the automatic approval policy
+    at: 2026-12-30T17:02:32.584153Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 94, for document-94.1 under the automatic approval policy
 ---
 # Yoyodyne
 
@@ -84,6 +80,7 @@ Each part below has a description saying how that part of the code works now, an
 - [Documents](parts/documents.md) says how the governed documents are kept: their kinds and homes, the header each carries, the tree under this page, and the history folder where a document that stopped applying is kept and never edited.
 - [The tree check and the link check](parts/tree-and-link-checks.md) hold every document to its place in the tree under this page and to the size limit for its level, and make sure every link in the documents leads to a file and heading that are there.
 - [Writing, approving and publishing documents](parts/writing-and-publishing-documents.md) says how a role's document is checked, approved under the project's settings, and landed through a reviewed run of its own.
+- [Document checks](parts/document-checks.md) find the documents the code has moved past and have the untrue ones revised, and report an agreed passage that is still not met, or not checked, a day after the work named for it closed.
 
 ### Talking to the roles, and seeing what they do
 
