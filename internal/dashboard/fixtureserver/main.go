@@ -102,6 +102,9 @@ var scenarios = map[string]scenario{
 	"documents-waiting":              {standing: "standing-documents-waiting", throughput: "throughput-quiet", spend: "spend-quiet", documents: "documents-tree"},
 	"documents-unreadable":           {standing: "standing-unreadable", throughput: "throughput-quiet", spend: "spend-quiet", documents: "documents-tree"},
 	"documents-decisions-unreadable": {standing: "standing-decisions-unreadable", throughput: "throughput-quiet", spend: "spend-quiet", documents: "documents-tree"},
+	// documents-labels is the quiet dashboard with a document in every state a
+	// label can have (labels.go).
+	"documents-labels": {standing: "standing-quiet", throughput: "throughput-quiet", spend: "spend-quiet", documents: labelSample},
 	// epics is the quiet dashboard in epic mode with three open epics as
 	// cards: one with work running, one with everything done and a long
 	// history, and one waiting on the operator; goal is the quiet dashboard
@@ -250,6 +253,11 @@ func (r fixtureReader) DesignDocuments(ctx context.Context) (readmodel.DesignDoc
 	if r.refused != nil {
 		return readmodel.DesignDocuments{}, r.refused
 	}
+	if r.documents == labelSample {
+		answer := labelledReading()
+		answer.LabelTree()
+		return answer, nil
+	}
 	var answer readmodel.DesignDocuments
 	name := "documents"
 	if r.documents != "" {
@@ -261,6 +269,7 @@ func (r fixtureReader) DesignDocuments(ctx context.Context) (readmodel.DesignDoc
 		}
 		return readmodel.DesignDocuments{}, err
 	}
+	answer.LabelTree()
 	return answer, nil
 }
 
@@ -301,6 +310,9 @@ func (r fixtureReader) DocumentText(ctx context.Context, commit, path string) ([
 	}
 	if r.refused != nil {
 		return nil, r.refused
+	}
+	if r.documents == labelSample {
+		return labelledText(path)
 	}
 	if held, err := filepath.Glob(filepath.Join(r.historyFolder(path), "*-"+commit+".md")); err == nil && len(held) == 1 {
 		return os.ReadFile(held[0])

@@ -56,10 +56,10 @@ A state word is one box: the page's ordinary typeface at `--size-13`, semibold, 
 | Colour | What it means | States that get it |
 |---|---|---|
 | Blue | being worked on, and moving | every stage of a run in hand; a turn in flight; an item being worked on; an approved change on its way to landing; a program manager or an epic that is working; a message being answered |
-| Amber | waiting or slowed, with nothing wrong | a run nothing is working on now, or held for a limit; an item marked as taken by hand; waiting on a decision by anyone but the operator; slowed; a program manager blocked by others only; an epic blocked outside the factory; a document that needs review, is kept waiting, is held until epic mode ends, or is kept by the operator's answer; a report not yet handled; partly met; could not tell; a possible conflict; an edit with no outcome yet; open work based on an older revision of its passage or serving a removed one; a message on its way |
-| Red | wrong or stopped, or waiting on the operator | not working; stalled; stopped; a run with no process behind it; a run that is blocked rather than asleep; a wait GitHub has decided that nothing has taken up; a program manager behind on its passes; an epic out of budget; a document that needs update; a critical report not yet handled; not met; failed; a description found out of date; anything that could not be read; anything that waits on the operator; a message not sent, not known if sent or not answered |
-| Green | landed, done or current | finished; merged; delivered; a current document; verified; passed; satisfied, with evidence; an answered message |
-| Grey | says nothing good or bad | not started, ready or held back; deferred; closed with no merge recorded; cancelled; cleanup after finished work; a document that covers no code; proposed, partly built and built; not checked; checked as a description only; the other outcomes of an edit; the word Agreed beside a passage |
+| Amber | waiting or slowed, with nothing wrong | a run nothing is working on now, or held for a limit; an item marked as taken by hand; waiting on a decision by anyone but the operator; slowed; a program manager blocked by others only; an epic blocked outside the factory; a document that is partly built, disagrees with another document, needs review, is kept waiting, is held until epic mode ends, or is kept by the operator's answer; a report not yet handled; partly met; could not tell; a possible conflict; an edit with no outcome yet; open work based on an older revision of its passage or serving a removed one; a message on its way |
+| Red | wrong or stopped, or waiting on the operator | not working; stalled; stopped; a run with no process behind it; a run that is blocked rather than asleep; a wait GitHub has decided that nothing has taken up; a program manager behind on its passes; an epic out of budget; a document behind the code, which its folded line calls needs update; a document whose mark for how much is built could not be read; a critical report not yet handled; not met; failed; a description found out of date; anything that could not be read; anything that waits on the operator; a message not sent, not known if sent or not answered |
+| Green | landed, done or current | finished; merged; delivered; a document that is built; a document current against its code; verified; passed; satisfied, with evidence; an answered message |
+| Grey | says nothing good or bad | not started, ready or held back; deferred; closed with no merge recorded; cancelled; cleanup after finished work; a document that is planned, or does not state how much of it is built; a document that covers no code; not checked; checked as a description only; the other outcomes of an edit; the word Agreed beside a passage |
 
 Where two rows fit, what waits on the operator is red; otherwise the state's own words decide.
 
@@ -71,7 +71,7 @@ Where two rows fit, what waits on the operator is red; otherwise the state's own
 | Dotted | waits on anything other than the operator, even if on the operator too |
 | Solid | everything else |
 
-The edge takes the colour of the card's first state word, and is neutral on a card with none. On the Design Documents page the first word, how much of a document is built, says nothing good or bad, so the edge follows the next word. Every card in "Waiting on you" is red and double, a role's decision that needs the operator's hand included. The style names are `edge-yours` (double) and `edge-waits` (dotted). The thin neutral lines beside a quotation, an agreed passage, a message, a grouped line and a branch of the tree state nothing.
+The edge takes the colour of the card's first state word, and is neutral on a card with none. On the Design Documents page that is how much of the document is built. Every card in "Waiting on you" is red and double, a role's decision that needs the operator's hand included. The style names are `edge-yours` (double) and `edge-waits` (dotted). The thin neutral lines beside a quotation, an agreed passage, a message, a grouped line and a branch of the tree state nothing.
 
 ### The parts
 
@@ -110,7 +110,9 @@ The edge takes the colour of the card's first state word, and is neutral on a ca
 | One-line note in the document tree, for a problem or an open edit: a button that opens to its sentence. A folding list has a count and rows, and this has neither | `fold` with `tree-short`, `tree-problem`, `tree-open`, `tree-whole` |
 | Edge you drag, or move by arrow keys | `sidebar-width` |
 | Title of a document, once, with its kind | `document-heading` (an id), `document-kind` |
-| Lines about a document: one line that says how much is unsettled, how it stands against the code and how many passages have a thread, and opens to the rest. A folding list's heading names one list, and this sums up several lines | `reading-about`, `fold` with `about-switch`, `about-lines`, `reading-threads` |
+| Labels under a document's title: state words on a line of their own, always seen. The title holds only its name and kind, and the lines about a document can be folded | `document-labels` |
+| How much of a document is built, in one short word by its name in the tree beside the text: a state word with its whole phrase under the pointer or the keyboard. A count has no colour, and the whole phrase leaves too little room for the name | `state-word` with `tree-mark`, `tree-heard` |
+| Lines about a document: one line that says how much is unsettled, how it stands against the code unless it is only planned, and how many passages have a thread, and opens to the rest. A folding list's heading names one list, and this sums up several lines | `reading-about`, `fold` with `about-switch`, `about-lines`, `reading-threads` |
 | Passage, its marks and its menu | `passage`, `passage-mark`, `passage-thread-mark`, `passage-actions`, `passage-menu`, `passage-menu-about` |
 | Small button by highlighted words, which opens that menu and says where the words are too many to send. It lies over the text and takes no room in it, which a passage's own button does | `highlight-actions` |
 | Mark of an edit kept and not submitted; the conversation's marker opens a thread, and this one opens the edit | `passage-edit-mark` |
@@ -132,11 +134,11 @@ The rules on how a state, an edge or a part looks and behaves are [in Dashboard 
 
 ## Where its code is
 
-The styles are in `internal/dashboard/assets/dashboard.css`. The words for stored values, and the colour of each, are in `page-words.js` beside it. The Design Documents and document scripts, `documents.js` and `document.js`, hold the colours of their own states. The page across factories has its own style file, script and page in `internal/machinedash/assets`, and uses none of these style names today.
+The styles are in `internal/dashboard/assets/dashboard.css`. The words for stored values, and the colour of each, are in `page-words.js` beside it, with the colour of each label on a document. The words of those labels come from `internal/doccoverage/labels.go`. The document script, `document.js`, holds the colours of its own states. The page across factories has its own style file, script and page in `internal/machinedash/assets`, and uses none of these style names today.
 
 ## How to test it
 
-`make test` checks in `page-words.test.js` that every value in the table of words has one of the five colours. `make dashboard-browser` checks the one shape of a state word and the edge of each card in `state-words.spec.js`. No test compares the lists here with the pages, so a reviewer checks that a new state or part has its row.
+`make test` checks in `page-words.test.js` that every value in the table of words has one of the five colours, and that every label on a document has one. `make dashboard-browser` checks the one shape of a state word and the edge of each card in `state-words.spec.js`, and the labels on a document in `document-labels.spec.js`. No test compares the lists here with the pages, so a reviewer checks that a new state or part has its row.
 
 ## Known traps
 

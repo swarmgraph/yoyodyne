@@ -132,6 +132,29 @@ var pageWords = (function () {
     return word;
   }
 
+  // labelTones is the colour of each label on a document, by its state
+  // (doccoverage.LabelStates). The words are the read model's.
+  var labelTones = {
+    planned: "plain", "partly-built": "waiting", built: "landed", "not-stated": "plain", "not-read": "wrong",
+    disagrees: "waiting", behind: "wrong"
+  };
+
+  function label(each) {
+    return stateWord(each.says, labelTones[each.state] || "plain");
+  }
+
+  // shortLabel is a label in one short word, for a tree, with the whole phrase
+  // behind it where the two differ.
+  function shortLabel(each) {
+    var word = stateWord("", labelTones[each.state] || "plain");
+    if (each.short === each.says) {
+      word.textContent = each.says;
+      return word;
+    }
+    word.classList.add("tree-mark");
+    return sentenceBehind(word, each.short, each.says);
+  }
+
   // said is the words for one stored value of the given list, and, for a
   // value the page has no words for, a sentence saying so rather than the
   // code itself.
@@ -221,12 +244,17 @@ var pageWords = (function () {
     return parseInt(says, 10) + " under it";
   }
 
-  // shortCount is a count in few words. The whole sentence behind it is what a
-  // screen reader is given, and is shown while the pointer rests on the count or
-  // the keyboard is on it (dashboard.css, .tree-counts).
+  // shortCount is a count in few words, with the whole sentence behind it.
   function shortCount(short, whole) {
     var count = document.createElement("span");
     count.className = "tree-counts";
+    return sentenceBehind(count, short, whole);
+  }
+
+  // sentenceBehind fills count with few words. The whole sentence behind them is
+  // what a screen reader is given, and is shown while the pointer rests on them
+  // or the keyboard is on them (dashboard.css, .tree-heard).
+  function sentenceBehind(count, short, whole) {
     count.setAttribute("tabindex", "0");
     count.setAttribute("role", "note");
     var few = document.createElement("span");
@@ -330,7 +358,7 @@ var pageWords = (function () {
   }
 
   return {
-    stored: stored, tones: tones, said: said, tone: tone, itemTones: itemTones, itemTone: itemTone, stateWord: stateWord, moment: moment, duration: duration,
+    stored: stored, tones: tones, said: said, tone: tone, itemTones: itemTones, itemTone: itemTone, stateWord: stateWord, labelTones: labelTones, label: label, shortLabel: shortLabel, moment: moment, duration: duration,
     underIt: underIt, shortCount: shortCount, stepLines: stepLines,
     actOutcome: actOutcome, decisionNotKnown: decisionNotKnown, questionNotKnown: questionNotKnown,
     turnOff: turnOff, turnOn: turnOn, isOff: isOff

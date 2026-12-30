@@ -13,6 +13,7 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"sort"
 	"time"
 
@@ -60,6 +61,10 @@ type DesignDocumentSources struct {
 	// document in it with its level and its size at the reading's commit.
 	// `yoyo status` leaves it off, since it shows none of it.
 	Tree bool
+	// MarkRefused are documents whose header holds a built value that is none
+	// it may hold, which Documents leaves out. The tree shows each with that
+	// said, and nothing counts one due.
+	MarkRefused []doccoverage.Document
 	// Conversations reads every role's conversation record, for each tree
 	// document's stage (documentStages), and Landed is the target branch's copy
 	// of a document, so a revision it has already taken is not counted. Nil
@@ -194,6 +199,15 @@ type DesignDocument struct {
 	NeverChecked bool `json:"never_checked,omitempty"`
 	// Finding is what the last check found.
 	Finding string `json:"finding"`
+	// CodeState and CodeFinding are where it stands against the code alone and
+	// what the last check of that found, apart from any contradiction with
+	// another document (doccoverage.Standing). Both are empty where only a
+	// contradiction put it here.
+	CodeState   doccoverage.State `json:"code_state,omitempty"`
+	CodeFinding string            `json:"code_finding,omitempty"`
+	// PlanFinding is why a planned document is due, which the pages say in
+	// place of CodeFinding.
+	PlanFinding string `json:"plan_finding,omitempty"`
 	// Changes is how many commits to the code it covers have landed since it
 	// was last checked.
 	Changes int `json:"changes"`
@@ -277,6 +291,7 @@ func ReadDesignDocuments(ctx context.Context, sources DesignDocumentSources) (De
 		}
 	}
 	if sources.Tree {
+		shown := slices.Concat(documents, sources.MarkRefused)
 		readable := copyFolder
 		if reading.LinkProblem != "" {
 			readable = ""
@@ -286,13 +301,13 @@ func ReadDesignDocuments(ctx context.Context, sources DesignDocumentSources) (De
 		// reading. Each is copied on its own, so one the branch does not hold
 		// costs its own size and not the Open links.
 		if readable != "" {
-			for _, document := range documents {
+			for _, document := range shown {
 				if inTree(document) {
 					_, _ = doccoverage.RefreshReadingCopy(ctx, sources.Git, sources.StateRoot, head, []string{document.Path})
 				}
 			}
 		}
-		reading.Tree, reading.Overview, reading.texts = readTree(ctx, sources.Git, documents, head, readable)
+		reading.Tree, reading.Overview, reading.texts = readTree(ctx, sources.Git, shown, head, readable)
 		reading.invariants = activeInvariants(documents)
 		reading.Unmarked = unmarkedShown(documents, checks, reading.texts)
 		reading.graph = &keptGraph{}
@@ -311,7 +326,11 @@ func ReadDesignDocuments(ctx context.Context, sources DesignDocumentSources) (De
 	if sources.Remote != "" {
 		web = doccoverage.WebRepository(sources.Git.RemoteURL(ctx, sources.Remote))
 	}
+	moved := map[string]string{}
 	for _, standing := range standings {
+		if sources.Tree {
+			moved[standing.Document.ID] = doccoverage.MovedSinceWritten(ctx, sources.Git, standing, head)
+		}
 		document := DesignDocument{
 			ID:           standing.Document.ID,
 			Title:        standing.Document.Title,
@@ -323,6 +342,9 @@ func ReadDesignDocuments(ctx context.Context, sources DesignDocumentSources) (De
 			DueSince:     standing.DueSince,
 			NeverChecked: standing.NeverChecked,
 			Finding:      standing.Finding,
+			CodeState:    standing.CodeState,
+			CodeFinding:  standing.CodeFinding,
+			PlanFinding:  standing.PlanFinding,
 			Changes:      len(standing.Changes),
 			// What the document contradicts is shown beside it.
 			Contradictions: standing.Contradictions,
@@ -356,6 +378,10 @@ func ReadDesignDocuments(ctx context.Context, sources DesignDocumentSources) (De
 		}
 		reading.Documents = append(reading.Documents, document)
 	}
+	for at := range reading.Tree {
+		reading.Tree[at].Moved = moved[reading.Tree[at].ID]
+	}
+	reading.LabelTree()
 	reading.Due = reading.NeedsUpdate + reading.NeedsReview
 	reading.WorkableBytes, reading.HeldBytes = dueSizes(reading.Documents, reading.Tree)
 	held := map[string]bool{}
@@ -429,6 +455,33 @@ func ReadDesignDocuments(ctx context.Context, sources DesignDocumentSources) (De
 		return first.ID < second.ID
 	})
 	return reading, nil
+}
+
+// LabelTree sets each tree line's labels from its own mark and where the
+// document stands in Documents. A mark whose document could not be read at the
+// reading's commit says so.
+func (d *DesignDocuments) LabelTree() {
+	standing := make(map[string]DesignDocument, len(d.Documents))
+	for _, document := range d.Documents {
+		standing[document.ID] = document
+	}
+	for at := range d.Tree {
+		line := &d.Tree[at]
+		stands := standing[line.ID]
+		line.Labels = doccoverage.Labels(line.Kind, line.Built, len(stands.Contradictions) > 0, stands.CodeState == doccoverage.StateNeedsUpdate, line.Moved)
+		if line.SizeProblem != "" {
+			line.Labels = markNotRead(line.Labels, line.SizeProblem)
+		}
+	}
+}
+
+// markNotRead is labels with how much is built said to be unreadable, for the
+// reason why; labels that do not say how much is built are left as they are.
+func markNotRead(labels []doccoverage.Label, why string) []doccoverage.Label {
+	if len(labels) == 0 || labels[0].Short == "" {
+		return labels
+	}
+	return append([]doccoverage.Label{doccoverage.MarkNotRead(why)}, labels[1:]...)
 }
 
 // stageTree sets each tree line's stage: the furthest along of the revisions

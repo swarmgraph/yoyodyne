@@ -674,9 +674,10 @@ func (r dashboardReader) DesignDocuments(ctx context.Context) (readmodel.DesignD
 		return readmodel.DesignDocuments{}, err
 	}
 	sources := readmodel.DesignDocumentSources{
-		Documents: func() ([]doccoverage.Document, error) { return loaded.documents, nil },
-		Checks:    func() (map[string]doccoverage.CheckResult, error) { return loaded.checks, nil },
-		Git:       loaded.git,
+		Documents:   func() ([]doccoverage.Document, error) { return loaded.documents, nil },
+		MarkRefused: loaded.markRefused,
+		Checks:      func() (map[string]doccoverage.CheckResult, error) { return loaded.checks, nil },
+		Git:         loaded.git,
 		// Code no part description covers is due a part description, and is
 		// counted on the same list.
 		CodeFolders:   loaded.codeFolders,

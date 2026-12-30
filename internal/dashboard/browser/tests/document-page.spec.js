@@ -703,7 +703,7 @@ for (const size of sizes) {
         await route.fulfill({ response, json: body });
       });
       for (const [state, due, never] of [["needs review", undefined, true], ["needs update", "2026-12-06T14:00:00Z", true], ["needs review", undefined, false]]) {
-        Object.assign(set, { state, due_since: due, never_checked: never });
+        Object.assign(set, { state, code_state: state, due_since: due, never_checked: never });
         await openDocument(page, "dashboard");
         await expect(line).toHaveText("Unsettled in this document: 2. Checked against the code: " + state + (never ? " (never checked)" : "") + " Threads: none.");
       }
@@ -770,13 +770,23 @@ for (const size of sizes) {
           const words = counts.textContent;
           const tall = (shown) => { counts.textContent = shown; return says.getBoundingClientRect().height; };
           const both = tall(words);
+          // The counts are measured without the word for how much is built,
+          // which may take one line more.
+          const mark = says.querySelector(".state-word");
+          if (mark) {
+            mark.hidden = true;
+          }
           const least = Math.min(...words.split(", ").map(tall));
-          counts.textContent = words;
-          return { name: name.textContent, both, least, cut: name.scrollWidth > says.clientWidth };
+          const alone = tall(words);
+          if (mark) {
+            mark.hidden = false;
+          }
+          return { name: name.textContent, both, least, alone, line: parseFloat(getComputedStyle(says).lineHeight), cut: name.scrollWidth > says.clientWidth };
         }));
         expect(heights.length).toBe(8);
         for (const line of heights) {
-          expect(line.both, id + ": " + line.name).toBeLessThanOrEqual(line.least);
+          expect(line.alone, id + ": " + line.name).toBeLessThanOrEqual(line.least);
+          expect(line.both, id + ": " + line.name + ", with how much is built").toBeLessThanOrEqual(line.least + line.line + 1);
           expect(line.cut, line.name + " reads whole").toBe(false);
         }
         for (const problem of await tree.locator(".tree-short").all()) {
@@ -2247,11 +2257,13 @@ for (const size of sizes) {
       await expect(count).toBeFocused();
       expect(await drawn(), "by keyboard").toBe(true);
 
-      // Both counts take no more lines than the name does with one of them.
+      // Both counts take no more lines than the name does with one of them,
+      // measured without the word for how much is built.
       for (let closed = tree.locator('button.tree-caret[aria-expanded="false"]'); await closed.count() > 0;) {
         await closed.first().click();
       }
       const lines = await tree.locator(".tree-entry-says:has(.tree-counts)").evaluateAll((all) => all.map((says) => {
+        says.querySelectorAll(".state-word").forEach((mark) => { mark.hidden = true; });
         const few = says.querySelector(".tree-counts > span");
         const words = few.textContent;
         const tall = (shown) => { few.textContent = shown; return says.getBoundingClientRect().height; };

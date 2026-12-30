@@ -238,6 +238,61 @@ func TestDocumentDueTellsAHeldDocumentCoveringNoCodeWhatReleasesIt(t *testing.T)
 	}
 }
 
+// yoyo document due says a disagreement with another document apart from being
+// behind the code, and lists the same documents in the same state for either.
+func TestDocumentDueTellsADisagreementFromBeingBehindTheCode(t *testing.T) {
+	t.Parallel()
+
+	configPath := writeConfig(t, withOwnProduct(validConfig, "two-reasons"))
+	project := filepath.Dir(configPath)
+	gitIn(t, project, "init", "-q", "-b", "main")
+	for _, id := range []string{"above", "behind", "both", "disagrees"} {
+		writeArtifact(t, project, "docs/designs/"+id+".md",
+			strings.Replace(artifactDocument(id, "design", id, nil), "status: ", "built: built\nstatus: ", 1)+"\nProse.\n")
+	}
+	gitIn(t, project, "add", "-A")
+	gitIn(t, project, "commit", "-q", "-m", "designs")
+	head := gitIn(t, project, "rev-parse", "HEAD")
+
+	loaded, err := loadDocumentMap(configPath)
+	if err != nil {
+		t.Fatalf("loadDocumentMap() error = %v", err)
+	}
+	against := func(id string) []doccoverage.Contradiction {
+		return []doccoverage.Contradiction{{Lower: id, Upper: "above", LowerPassage: "First.", UpperPassage: "Last.", Commit: head, At: time.Now()}}
+	}
+	untrue := doccoverage.CheckResult{Commit: head, At: time.Now(), Answer: doccoverage.AnswerUntrue, Reason: "the order moved"}
+	both := untrue
+	both.Contradictions = against("both")
+	loaded.checks = map[string]doccoverage.CheckResult{"behind": untrue, "both": both, "disagrees": {Contradictions: against("disagrees")}}
+	var stdout, stderr bytes.Buffer
+	if code := listDocumentsDue(context.Background(), loaded, maystart.Scope{}, "", true, &stdout, &stderr); code != 0 {
+		t.Fatalf("listDocumentsDue(json) = %d, stderr = %q", code, stderr.String())
+	}
+	const disagrees, behind = "Disagrees with another document: ", "Behind the code: "
+	text := stdout.String()
+	for _, want := range []string{disagrees, behind} {
+		if strings.Count(text, want) != 2 {
+			t.Fatalf("the JSON listing gives %q %d times, want 2:\n%s", want, strings.Count(text, want), text)
+		}
+	}
+	stdout.Reset()
+	if code := listDocumentsDue(context.Background(), loaded, maystart.Scope{}, "", false, &stdout, &stderr); code != 0 {
+		t.Fatalf("listDocumentsDue() = %d, stderr = %q", code, stderr.String())
+	}
+	said := stdout.String()
+	for id, want := range map[string][2]bool{"behind": {false, true}, "both": {true, true}, "disagrees": {true, false}} {
+		_, entry, found := strings.Cut(said, id+": needs update")
+		if !found {
+			t.Fatalf("%s is not listed as needs update:\n%s", id, said)
+		}
+		entry, _, _ = strings.Cut(entry, ": needs update")
+		if got := [2]bool{strings.Contains(entry, "\n  "+disagrees), strings.Contains(entry, "\n  "+behind)}; got != want {
+			t.Errorf("%s: disagrees and behind %v, want %v:\n%s", id, got, want, entry)
+		}
+	}
+}
+
 // yoyo document due closes with the line on checks missed, worked out from the
 // rounds of checks in the record, and the JSON listing carries the same.
 func TestDocumentDueSaysWhatTheRoundsOfChecksLeftOver(t *testing.T) {

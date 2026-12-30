@@ -246,6 +246,15 @@ func TestWhatIsNotEvidenceIsShownAndNeverCounted(t *testing.T) {
 			t.Errorf("%q: %+v", answer, found.Description)
 		}
 	}
+	// A plan nothing of which is built is never said to be checked against the
+	// code, whatever is recorded of it.
+	planned := &checksWorld{deliveryWorld: deliveryWorld{versions: []string{agreedAt(3, 3, "three weeks", "", covers+"built: proposed\n")}}, document: world.document}
+	for _, answer := range []doccoverage.Answer{doccoverage.AnswerStillTrue, doccoverage.AnswerUntrue, ""} {
+		planned.document["lending"] = doccoverage.CheckResult{Answer: answer, Reason: "why"}
+		if found := planned.verify(t); found.Description != nil {
+			t.Errorf("planned, %q: %+v", answer, found.Description)
+		}
+	}
 	world.docErr = errors.New("no such disk")
 	if found := world.verify(t); found.Description.Reason != ReasonUnread {
 		t.Errorf("unread: %+v", found.Description)

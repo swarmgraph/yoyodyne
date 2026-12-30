@@ -126,9 +126,13 @@ writes a revision, and is described with the scheduled pass below):
   takes them, needs update first and then needs review, the longest waiting
   first in each, except that a document due only because its header does not
   say whether it is built comes after every other document due for review,
-  with what each one's last check found, and closes with the
+  with why each one is due, and closes with the
   week's budget for document upkeep and the line on checks missed that
-  `yoyo status` shows ([below](#the-quick-check-after-each-landing)). While epic mode is on it marks each
+  `yoyo status` shows ([below](#the-quick-check-after-each-landing)). It says the
+  two reasons for an update apart, each on a line of its own: "Disagrees with
+  another document", with both passages, and "Behind the code", with what the
+  last check found. A planned document gives its reason in words about the plan,
+  because it does not describe the code yet. While epic mode is on it marks each
   document no open epic covers, by the same test the scheduled pass applies, as
   **held until epic mode ends**, in the words the Design Documents page uses,
   and says under it why in plain words (it answers no open epic or work item

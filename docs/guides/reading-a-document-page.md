@@ -29,7 +29,8 @@ A document's name opens the dashboard's own page for that one document, at
 `/documents/<id>`, in a tab of its own; a click with Cmd, Ctrl or the middle
 button does the same, as your browser handles it. That page shows the document
 as the target branch holds it at the commit the Design Documents page was read
-at: its title, once, then one line about it, then its text. The title is the
+at: its title, once, then [its labels](#the-labels-under-the-title), then one
+line about it, then its text. The title is the
 browser tab's too. Where the text opens with the same title as a heading, the
 formatted view leaves that heading out.
 
@@ -37,15 +38,49 @@ The line always says how many things are unsettled in this document, or
 "nothing", how it
 stands against the code (needs update, needs review, current, or covers no code,
 with "never checked" where it never was), and how many passages have a thread.
+A planned document's line says nothing of the code, because it does not describe
+it yet.
 Where you have words not sent, it says that too. Press it, or press Enter on it,
 to open the rest, and again to fold it; this browser remembers which, for every
-document's page. Open, it says the document's parent, its stage, where it stands
-against the code and why, what is unsettled, its threads, and each problem with
+document's page. Open, it says the document's parent, its stage, how much of it
+is built, each document it disagrees with, by title, with a link and both
+passages, where it stands against the code and why, what is unsettled, its threads, and each problem with
 its place in the tree as the tree check finds it, with who fixes it. Under what
 is unsettled is a list of each thing with a way to its place: the passage a
 contradiction or an open edit is about, what the check found, or the problem in
 the tree. It holds as many entries as the line counts. With nothing unsettled,
 the line says so.
+
+### The labels under the title
+
+The labels say what is wanted and what exists. They are always seen, whether the
+line under them is open or folded. How much is built always comes first:
+
+| Label | What it means | In the tree |
+|---|---|---|
+| **Planned, not built yet** (grey) | nothing it describes is built | Planned |
+| **Partly built** (amber) | some of it is built; the document's own text says which parts | Partly |
+| **Built** (green) | what it describes is built | Built |
+| **Not stated** (grey) | its header should say how much is built, and does not | Not stated |
+| **How much is built could not be read** (red) | its header holds a value that is none of the three, or cannot be read; the open line says why, and nothing checks it against the code until it is corrected | Not read |
+
+Beside it stand up to two more, each only where it is true:
+
+- **Disagrees with another document** (amber): a check found that a passage here
+  and one in another document cannot both be right, and this is the one marked to
+  change. The open line names the other document and quotes both.
+- **Behind the code** (red): the last check found it untrue of the code it
+  covers. The open line says what the check found. A planned document never has
+  this label. Where the code it covers has changed since its last revision, the
+  open line says "The code it plans to change has moved since this was written."
+  Where it is due an update or a review, the open line says what was found wrong
+  with the plan, or that it has not been reviewed.
+
+A document that needs review gets no label for it; the line under the title says
+so. The brief, goals, non-goals and rules have no labels, because they say what
+is wanted rather than describe what is built.
+
+### The stage, and what the page reads
 
 The stage is draft, waiting for approval, approved and not
 landed, in the merge queue, or merged, read from the revisions the roles'
@@ -99,7 +134,9 @@ document's page. Until you choose, the sidebar is shown on a wide window and
 hidden on one below 900 pixels wide. Each document is indented under its
 parent, and the documents under one parent are in alphabetical order of their
 titles, ignoring case. The document you are reading is in bold on a tint.
-Beside each name are its counts. A document with others
+Beside each name is one short word for how much of it is built, in its label's
+colour, where the document has that label; rest the pointer on it, or Tab to it,
+to read the label's whole words. Then come its counts. A document with others
 under it says, with its branch open or closed, such as "24 under it, 5 unsettled
 in all": how many are directly under it, in the words the Design Documents page
 uses, and how much is unsettled at it and below it together. One with none under
@@ -725,8 +762,9 @@ evidence was changed to name something else does not.
 Shown under the evidence, and never counted toward the state:
 
 - a possible conflict a check of the documents recorded with this passage;
-- the document's own check against the code, for a document that describes code,
-  which is a check of the description and is never called verified;
+- the document's own check against the code, for a document that describes code
+  already built, which is a check of the description and is never called
+  verified. A planned document has no such entry;
 - evidence an edit gave in words when it was recorded as already true.
 
 **What became of its edits** names the same evidence from the other side: for an
