@@ -15,22 +15,22 @@ covers:
     - internal/dashboard/assets/shell.html
     - internal/dashboard/assets/work-items.js
     - internal/dashboard/assets/work-items.html
-checked_at: 6166e026a494b56b5c2a2edd506da93a91eb0abd
+checked_at: d08a969a6cf7d130c3b97381614394c24f6b79d4
 built: partly built
 parent: dashboard-design
 status: active
-revision: 5
+revision: 6
 changed:
     action: amended
     by: architect
-    at: 2026-12-30T12:02:04.04231Z
-    reason: 'yoyodyne-15vri: carries the approved change amendment-c762365180062ca4b02860e907bfae3c. The detail for a decided wait is named Waiting, by decision, and covers a wait until a set time as well as a wait for another item. Puts what holds an item ahead of its mark in progress, as the Lead Product Manager decided on that item on December 29, 2026. Corrects the two faults the reviewer found in the earlier copy (document-68.1): the table of moves now says that an item marked as taken by hand moves when one of the four reasons starts or ends, and the reviewer''s checks now test those reasons and both kinds of wait.'
+    at: 2026-12-30T18:27:59.168895Z
+    reason: Carries the approved change that marks piece 4, The times, as built (yoyodyne-8a8zs.3), read in the finished change at commit e11eb2bc8. Also says the correction of what needs a decision (yoyodyne-15vri) is built, which landed on December 30, 2026, and names the items for 7a and 8, which now have one each. No piece changes what it asks for.
 approved:
     policy: approvals.designs
-    revision: 5
+    revision: 6
     by: harness
-    at: 2026-12-30T12:02:04.04231Z
-    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 72, for document-72.1 under the automatic approval policy
+    at: 2026-12-30T18:27:59.168895Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 84, for document-84.1 under the automatic approval policy
 ---
 Part of: overview > dashboard > dashboard-design
 
@@ -432,18 +432,18 @@ The view is served at `/api/work-items` under the dashboard's existing token rul
 
 ## Build pieces
 
-The view comes first, on what the records already give, as the operator asked for the document pages and his assistant suggested here. It needs no sample data, because its rows are real from the start: anything not worked out yet says so in the row. Each piece can be used when it lands. They belong to the dashboard epic the operator asked for (yoyodyne-8a8zs). The numbers are names and not an order: what is left is built as 7a, 4, 5, 7b, 6 and 8, with 2 whenever it is reached.
+The view comes first, on what the records already give, as the operator asked for the document pages and his assistant suggested here. It needs no sample data, because its rows are real from the start: anything not worked out yet says so in the row. Each piece can be used when it lands. They belong to the dashboard epic the operator asked for (yoyodyne-8a8zs). The numbers are names and not an order: what is left is built as 7a, 5, 7b, 6 and 8, with 2 whenever it is reached.
 
-1. **The view on a page of its own. Built** (yoyodyne-8a8zs.1). The list of states, details and sentences; the reading, with its tests; and the page with its rows, filter, search, priority order and count of hidden items. The choice of order by state, priority or time in state followed it (yoyodyne-8a8zs.16).
+1. **The view on a page of its own. Built** (yoyodyne-8a8zs.1). The list of states, details and sentences; the reading, with its tests; and the page with its rows, filter, search, priority order and count of hidden items. The choice of order by state, priority or time in state followed it (yoyodyne-8a8zs.16). So did the correction of what needs a decision, which also wrote the question and the choices for each kind of stop (yoyodyne-15vri). Both are built.
 2. **The moves, the diagram and what keeps it true** (yoyodyne-8a8zs.2). The moves in the list, the diagram's page, the two tests, and the comparison in the maintenance pass with its report. Follows piece 1. About 550 changed lines.
 3. **One reason for each ready item, and what counts as a stall. Built** (yoyodyne-s1x5e).
-4. **The times** (yoyodyne-8a8zs.3). The new field on the run record, and Documents being published. About 350 changed lines. The two other orders and `yoyo status --items`, which prints the unfinished items by state, or every item with `--all`, and gives the reading whole with `--json`, are an item of their own after piece 5 (yoyodyne-8a8zs.15).
-5. **The view on the front page** (yoyodyne-8a8zs.4). It takes its place there, the replaced sections go, Roles at work is added, the run's details move to the card, and the recorded order of sections changes with it. Follows piece 4, and the correction of what needs a decision (yoyodyne-15vri), which is about 550 changed lines and also writes the question and the choices for each kind of stop. About 600 changed lines.
+4. **The times. Built** (yoyodyne-8a8zs.3). The run record says when the run entered its current phase, and a run started before the field existed says not recorded until its phase next changes. Documents being published are listed below the view, each with its title, its step and since when. The two other orders and `yoyo status --items`, which prints the unfinished items by state, or every item with `--all`, and gives the reading whole with `--json`, are an item of their own after piece 5 (yoyodyne-8a8zs.15), and are not built.
+5. **The view on the front page** (yoyodyne-8a8zs.4). It takes its place there, the replaced sections go, Roles at work is added, the run's details move to the card, and the recorded order of sections changes with it. It follows piece 4 and the correction of what needs a decision, which are both built. About 600 changed lines.
 6. **The two acts on the item's card** (yoyodyne-8a8zs.5). Follows piece 5. About 400 changed lines.
-7. **The operator's decisions answered in place, the first group** (yoyodyne-l9py6). One item now, and better built as two, because the first half waits for nothing but the dashboard design's revision and gives the operator something at once:
-   - **7a, a question answered under Waiting on you.** The item a role's question names, in the block a role writes, in the conversation's record and in the read model; the ties and the digests; the answer act; and the sending, failing and keeping of typed words, for all three kinds, under Waiting on you. It needs neither the front page piece nor the view. About 400 changed lines, in `internal/chat`, `internal/runstate`, `internal/cli/dashboardacts.go`, `internal/readmodel`, `internal/dashboard` and the guide on deciding from the page.
-   - **7b, the same answers on the row and the card.** You decide and the question on the row, the answer opened there and on the card, both places cleared together, and the row that stays and says what follows. Follows 7a and piece 5. About 400 changed lines.
-8. **The later group.** Recording a step as done, adding an item to an open epic or keeping it out, an epic's budget, and the link to a pull request that waits for the operator to merge it; with who took each act and where in the two records. Follows 7b, and may be built beside piece 6, whichever of them lands second bringing the other's acts into line on the card. About 600 changed lines.
+7. **The operator's decisions answered in place, the first group.** It is built as two items, because the first half waits for neither the front page nor the view, and gives the operator something at once:
+   - **7a, a question answered under Waiting on you** (yoyodyne-hc6st). The item a role's question names, in the block a role writes, in the conversation's record and in the read model; the ties and the digests; the answer act; and the sending, failing and keeping of typed words, for all three kinds, under Waiting on you. About 400 changed lines, in `internal/chat`, `internal/runstate`, `internal/cli/dashboardacts.go`, `internal/readmodel`, `internal/dashboard` and the guide on deciding from the page.
+   - **7b, the same answers on the row and the card** (yoyodyne-l9py6). You decide and the question on the row, the answer opened there and on the card, both places cleared together, and the row that stays and says what follows. Follows 7a and piece 5. About 400 changed lines.
+8. **The later group** (yoyodyne-8a8zs.17). Recording a step as done, adding an item to an open epic or keeping it out, an epic's budget, and the link to a pull request that waits for the operator to merge it; with who took each act and where in the two records. Follows 7b, and may be built beside piece 6, whichever of them lands second bringing the other's acts into line on the card. About 600 changed lines.
 
 ## What a reviewer can check
 
