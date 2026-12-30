@@ -427,9 +427,11 @@ start a pass while only named epics are worked. The limits are the harness's
 and are not configured. Every pass opens with what the role's last one had
 carried out, its last reply, and why it ended.
 
-After consecutive passes end without their report, whether they failed or kept
-an earlier account, the next opens a fresh conversation with the role's memory
-and briefing, and the last reply given. This bound covers all recurring roles,
+After consecutive passes that each gave no valid report on any turn and
+published or recorded nothing, the next opens a fresh conversation with the
+role's memory and briefing, and the last reply given, and it
+[takes over what the old one had not finished](../conversation/how-fresh-the-picture-is.md).
+This bound covers all recurring roles,
 including program manager instances:
 
 ```yaml
@@ -437,8 +439,9 @@ execution:
   missing_reports_before_fresh_conversation: 3  # the default; zero also uses three
 ```
 
-The value must be nonnegative. A recovered report resets the count, as does
-replacing the conversation. The pass record and `yoyo sweeps` name the old and
+The value must be nonnegative. A pass that gave a valid report on any turn, or
+that published or recorded something, resets the count, as does replacing the
+conversation. The pass record and `yoyo sweeps` name the old and
 new conversations and why the replacement happened. Existing conversations and
 their events remain durable. See
 [reading the passes](../reading-what-the-recurring-tasks-found.md#reading-what-the-recurring-tasks-found).

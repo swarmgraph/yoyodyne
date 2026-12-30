@@ -722,8 +722,9 @@ type Execution struct {
 	// the provider's own refusal is still what stops work.
 	UsageWindowDegradedPercent int `yaml:"usage_window_degraded_percent" json:"usage_window_degraded_percent"`
 	// MissingReportsBeforeFreshConversation bounds consecutive recurring passes
-	// that end without their closing report even when asked for it. Zero uses
-	// the default of three; the next pass starts a new role conversation.
+	// that gave no valid closing report on any turn, even when asked for
+	// it, and published or recorded nothing. Zero uses the default of three; the
+	// next pass starts a new role conversation.
 	MissingReportsBeforeFreshConversation int `yaml:"missing_reports_before_fresh_conversation" json:"missing_reports_before_fresh_conversation"`
 	// BlockedRunsBeforeIntakeHold is the failure-storm brake: this many runs
 	// blocking in a row, with nothing landing between them, holds intake and

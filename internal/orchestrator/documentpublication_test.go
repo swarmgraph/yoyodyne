@@ -1912,3 +1912,42 @@ func TestASettleFromConversationLandsThroughIndependentReviewUnderAHumanSetting(
 		t.Fatalf("the reviewer is not told what a settle is: %q", told)
 	}
 }
+
+// Document runs are read across a conversation and the ones it took over from:
+// refusals count together, and the later conversation's run is the later one
+// though its turns count from the start again.
+func TestDocumentRunsAreReadAcrossTheConversationsOneTookOverFrom(t *testing.T) {
+	t.Parallel()
+	run := func(conversation, write string, turn int, id string, class runstate.StopClass) runstate.State {
+		document := runstate.DocumentPublication{ConversationID: conversation, WriteID: write, Turn: turn,
+			Candidate: artifact.ConfirmedDocument{Artifact: artifact.Artifact{ID: id}}}
+		return runstate.State{RunID: document.RunIDFor(0), Status: runstate.StatusFailed, StopClass: class, Document: &document}
+	}
+	refusedOld := run("chat-old", "document-40.1", 40, "refused", runstate.StopReview)
+	refusedNew := run("chat-new", "document-2.1", 2, "refused", runstate.StopReview)
+	stoppedOld := run("chat-old", "document-41.1", 41, "stopped", runstate.StopPublish)
+	stoppedNew := run("chat-new", "document-3.1", 3, "stopped", runstate.StopPublish)
+	another := run("chat-another", "document-1.1", 1, "refused", runstate.StopReview)
+	pipeline := Pipeline{Store: documentRunRecords{states: []runstate.State{refusedNew, refusedOld, stoppedNew, stoppedOld, another}}}
+
+	resumable, judged, last, err := pipeline.ResumableDocuments("chat-old", "chat-new")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if judged["refused"] != 2 || last["refused"] != refusedNew.RunID {
+		t.Errorf("judged = %v, last = %v, want both conversations' refusals and the new one's run last", judged, last)
+	}
+	if len(resumable) != 1 || resumable[0].WriteID != "document-3.1" {
+		t.Errorf("resumable = %+v, want only the later conversation's publication", resumable)
+	}
+	if resumable, judged, _, err = pipeline.ResumableDocuments("chat-old"); err != nil || judged["refused"] != 1 || len(resumable) != 1 || resumable[0].WriteID != "document-41.1" {
+		t.Errorf("one conversation alone = %+v, %v, %v", resumable, judged, err)
+	}
+}
+
+type documentRunRecords struct {
+	StateStore
+	states []runstate.State
+}
+
+func (r documentRunRecords) Recorded() ([]runstate.State, error) { return r.states, nil }

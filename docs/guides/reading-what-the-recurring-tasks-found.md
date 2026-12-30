@@ -113,7 +113,7 @@ names the turn that failed and why. A turn whose reply the harness refused to
 carry out still fails the pass, because what failed there is the role's own
 answer. It does not count toward the repeated-failure
 finding, and a program manager's event cursor moves past it as after any
-partial pass; it does count toward the bound below on opening a fresh conversation.
+partial pass, and it does not count toward the bound below on opening a fresh conversation.
 
 If no turn of the pass gave a valid report, the listing marks the pass **FAILED PASS**:
 its findings remain unrecorded, its writes stand, and it counts toward the
@@ -121,12 +121,17 @@ repeated-failure finding watched by the factory-flow program manager and
 resolved by the development manager, or by another role where the failing pass
 is her own (see [the maintenance pass](supervisor-passes.md#the-supervisors-maintenance-pass)). A program manager's failed pass also keeps
 its event cursor where it was. After
-`execution.missing_reports_before_fresh_conversation` consecutive passes still
-end without the block, failed or kept — three by default — the next pass opens a fresh conversation
+`execution.missing_reports_before_fresh_conversation` consecutive passes — three
+by default — that each gave no valid report on any turn and published or
+recorded nothing, the next pass opens a fresh conversation
 for that role or program manager instance, with its normal memory and briefing, and the last reply given.
-The pass records the previous and new conversation and the reason for replacing
-it, and the listing says so. The earlier conversation's durable records remain
-available. A recovered report ends the count; a conversation already replaced
+The new conversation
+[takes over what the old one had not finished](conversation/how-fresh-the-picture-is.md).
+The pass records the previous and new conversation, the reason for replacing
+it, and what was taken over, and the listing says so. The earlier conversation's
+event log remains available. A pass that gave a valid report on any turn, or
+published or recorded something such as a document, a tracker action, a report
+or a memory, starts the count again from none; a conversation already replaced
 by another task or by the operator is reused.
 
 Each pass's header names the model its turns ran on — the task's own

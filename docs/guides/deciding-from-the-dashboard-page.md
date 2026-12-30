@@ -164,10 +164,11 @@ holding the page for minutes.
 
 ## A document is decided only as the page showed it
 
-A document's number, such as `document-1.1`, is counted within its
-conversation, so a new conversation started with `--new` begins again at
-`document-1.1`, and the number alone could name a document you never saw. So
-**Approve** and **Decline** on a document send the conversation it was shown
+A document's number, such as `document-1.1`, is unique only among the documents
+one conversation holds, so the number alone could name a document you never saw.
+A new conversation started with `--new` takes over the documents still waiting,
+each under the number and the conversation it was written in, so a decision
+sent from a page that showed one before the change still reaches it. **Approve** and **Decline** on a document send the conversation it was shown
 from and a digest of the text shown, beside its number. When a poll finds a
 different document waiting under the same number, from a new conversation or
 with other text, the pop-up is redrawn with what now waits, so what you press is
@@ -261,8 +262,8 @@ policy, reflects nothing of the request, and does nothing:
   on a proposed change the line gives to its owning role, as not waiting on you;
 - a judgment of evidence the document no longer names, of a passage whose words
   changed since the page showed them, or without your own words;
-- an act on a document whose conversation was replaced or whose text changed
-  since the page showed it, or sent without the conversation and the digest it
+- an act on a document no longer waiting under the conversation it was shown
+  from, or whose text changed since the page showed it, or sent without the conversation and the digest it
   was shown with;
 - an act of a kind, a verdict, or a field the page does not take, or sent as
   anything but JSON;

@@ -230,11 +230,12 @@ func uncarriedClause(action TrackerAction) string {
 }
 
 // nextProposalID numbers a proposal made by a tracker action among the proposals
-// this turn has already made, so it never takes an identifier one of them holds.
+// this turn has already made, so it never takes an identifier one of them, or one
+// taken over from an earlier conversation, holds.
 func (s *Session) nextProposalID() string {
 	position := 0
 	for _, record := range s.proposals {
-		if record.pending.Turn != s.state.Turns {
+		if record.pending.Turn != s.state.Turns || record.pending.ConversationID != s.state.ConversationID {
 			continue
 		}
 		var turn, at int
@@ -242,7 +243,7 @@ func (s *Session) nextProposalID() string {
 			position = at
 		}
 	}
-	return fmt.Sprintf("%d.%d", s.state.Turns, position+1)
+	return unusedID("", s.state.Turns, position+1, s.holdsProposal)
 }
 
 // takeLaneProposals hands over the proposals this round's tracker actions made,

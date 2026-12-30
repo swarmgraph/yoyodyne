@@ -973,6 +973,9 @@ type Session struct {
 	passFresh           bool
 	freshPass           bool
 	passAccountInPrompt bool
+	// takeoverInPrompt is true while a turn carries what this conversation took
+	// over from the one it replaced. See takeover.go.
+	takeoverInPrompt bool
 	// eventPass says the pass is one an event of a named epic started, whose
 	// session is given less than a recurring turn's; ForEventPass sets it and
 	// EndPass clears it. See passcontext.go.
@@ -1635,6 +1638,11 @@ func (r Reply) AdmittedWork() []string {
 	return admitted
 }
 
+// Raised is how many proposals and questions to the operator this reply put on
+// the record. They wait on somebody's answer, so they are not among what was
+// carried out, and they are recorded all the same.
+func (r Reply) Raised() int { return len(r.Proposals) + len(r.Concerns) }
+
 // ActedOnWork is every existing work item this reply's tracker actions
 // changed, by identifier, once each, in the order first acted on. Reading an
 // item and surveying the queue change nothing, an action the tracker did not
@@ -1678,7 +1686,10 @@ func (r Reply) OtherActions() int {
 
 // Open loads or starts a role's conversation. A recorded conversation is
 // continued even when its provider holds no session: later turns rebuild from
-// the durable record. Only Fresh or an absent record starts a new conversation.
+// the durable record. Only Fresh or an absent record starts a new conversation,
+// and one started over a recorded conversation takes over what that one had not
+// finished (takeover.go). Where the record it would replace cannot be read, no
+// conversation is started and the record is left as it is.
 func Open(options Options) (*Session, error) {
 	if err := options.validate(); err != nil {
 		return nil, err
@@ -1705,9 +1716,12 @@ func Open(options Options) (*Session, error) {
 			return session, nil
 		}
 	case errors.Is(err, runstate.ErrNoConversation):
+	case options.Fresh:
+		return nil, fmt.Errorf("no new conversation was started: the record of the %s's conversation it would replace could not be read, so what that conversation had not finished could not be taken over. That record is left as it is. Why it could not be read: %w", RoleTitle(options.Role), err)
 	default:
 		return nil, fmt.Errorf("load recorded conversation: %w", err)
 	}
+	replaces := err == nil
 
 	conversationID, err := options.newID()
 	if err != nil {
@@ -1729,14 +1743,21 @@ func Open(options Options) (*Session, error) {
 		PassCarriedForward:     existing.PassCarriedForward,
 		PassCarriedForwardFrom: existing.PassCarriedForwardFrom,
 	}
+	if replaces {
+		session.state.TakeOver(existing)
+		session.adopt(session.state)
+	}
 	// The record exists before the first turn, so an interrupted first turn
-	// still leaves a conversation an operator can find rather than nothing.
+	// still leaves a conversation an operator can find rather than nothing. This
+	// one save is also the whole change from the old conversation to the new, so
+	// stopping before or after it leaves one of the two complete.
 	if err := options.Store.Save(session.state); err != nil {
 		return nil, fmt.Errorf("record new conversation: %w", err)
 	}
-	// A new conversation inherits nothing else from the one it replaces, and an
-	// undelivered picture is the one piece of that kept outside the record: the
-	// new record names none, so the text beside it goes rather than sitting there
+	// A new conversation takes over what the one it replaces had not finished and
+	// the last recurring turn's reply, and not the picture of the repository it was
+	// working from. An undelivered picture is kept outside the record: the new
+	// record names none, so the text beside it goes rather than sitting there
 	// until some later refresh happens to overwrite it.
 	if err := options.Store.ClearPendingPictureText(options.identity()); err != nil {
 		return nil, err
@@ -1785,7 +1806,7 @@ func (s *Session) adopt(existing runstate.Conversation) {
 	s.proposals = nil
 	for _, pending := range existing.PendingProposals {
 		s.proposals = append(s.proposals, &proposalRecord{
-			pending: restoredProposal(existing.ConversationID, pending),
+			pending: restoredProposal(pending.WrittenInConversation(existing.ConversationID), pending),
 		})
 	}
 	// And what the operator has not answered yet, for the same reason: a
@@ -1796,7 +1817,7 @@ func (s *Session) adopt(existing runstate.Conversation) {
 	s.concerns = nil
 	for _, pending := range existing.PendingConcerns {
 		s.concerns = append(s.concerns, &concernRecord{
-			pending: restoredConcern(existing.ConversationID, pending),
+			pending: restoredConcern(pending.WrittenInConversation(existing.ConversationID), pending),
 		})
 	}
 	// A document waiting on the operator is put back the same way and for the
@@ -1806,7 +1827,7 @@ func (s *Session) adopt(existing runstate.Conversation) {
 	s.writes = nil
 	for _, pending := range existing.PendingWrites {
 		s.writes = append(s.writes, &writeRecord{
-			pending:    restoredWrite(existing.ConversationID, pending),
+			pending:    restoredWrite(pending.WrittenInConversation(existing.ConversationID), pending),
 			unanswered: pending.Unanswered,
 		})
 	}
@@ -4079,6 +4100,7 @@ func (s *Session) settleDelivered(t *conversationTurn) error {
 			s.state.PassAccountOwed = false
 			s.passAccountInPrompt = false
 		}
+		s.settleTakeover()
 		if t.resultsInPrompt != "" {
 			s.state.PendingTrackerResults = strings.Replace(s.state.PendingTrackerResults, t.resultsInPrompt, "", 1)
 		}
@@ -4706,7 +4728,7 @@ func (s *Session) recordConcernsWithoutToolAudit(concerns []Concern) ([]PendingC
 	raised := make([]PendingConcern, 0, len(concerns))
 	for i, concern := range concerns {
 		record := &concernRecord{pending: PendingConcern{
-			ID:             fmt.Sprintf("c%d.%d", s.state.Turns, i+1),
+			ID:             unusedID("c", s.state.Turns, i+1, s.holdsConcern),
 			ConversationID: s.state.ConversationID,
 			Turn:           s.state.Turns,
 			Concern:        concern,
@@ -4876,7 +4898,7 @@ func (s *Session) recordProposalsWithoutToolAudit(proposals []Proposal, resembli
 	pending := make([]PendingProposal, 0, len(proposals))
 	for i, proposal := range proposals {
 		record := &proposalRecord{pending: PendingProposal{
-			ID:             fmt.Sprintf("%d.%d", s.state.Turns, i+1),
+			ID:             unusedID("", s.state.Turns, i+1, s.holdsProposal),
 			ConversationID: s.state.ConversationID,
 			Turn:           s.state.Turns,
 			Proposal:       proposal,
@@ -6621,6 +6643,7 @@ func (s *Session) turnPrompt(message string, picture *PictureAge) string {
 	// The blocks the role sent as tool calls and has not written open what is
 	// owed to it, outside the picture, so fitting the turn never shortens them.
 	prompt.WriteString(s.renderUnsentBlockCalls())
+	prompt.WriteString(s.renderTakeover())
 	prompt.WriteString(s.state.PendingTrackerResults)
 	prompt.WriteString("# Operator message\n\n")
 	if s.messageTurn != nil && (s.typing || s.personVia != "") {
@@ -6699,7 +6722,9 @@ func (s *Session) undecidedProposals() []runstate.PendingProposal {
 		if record.decided {
 			continue
 		}
-		pending = append(pending, record.pending.recorded())
+		recorded := record.pending.recorded()
+		recorded.WrittenIn = s.takenFrom(record.pending.ConversationID)
+		pending = append(pending, recorded)
 	}
 	if len(pending) > runstate.MaxPendingProposals {
 		pending = pending[len(pending)-runstate.MaxPendingProposals:]
@@ -6717,7 +6742,9 @@ func (s *Session) unansweredConcerns() []runstate.PendingConcern {
 		if record.answered {
 			continue
 		}
-		pending = append(pending, record.pending.recorded())
+		recorded := record.pending.recorded()
+		recorded.WrittenIn = s.takenFrom(record.pending.ConversationID)
+		pending = append(pending, recorded)
 	}
 	if len(pending) > runstate.MaxPendingConcerns {
 		pending = pending[len(pending)-runstate.MaxPendingConcerns:]

@@ -20,7 +20,7 @@ import (
 )
 
 // otherGoalsReply writes a different goals document on a new conversation's
-// first turn, so it is that conversation's document-1.1 too.
+// first turn, under the number after the document it took over.
 const otherGoalsReply = "A different goals document.\n\n```yoyodyne-artifact\n" +
 	`{"documents":[{"action":"create","id":"v3-goals","kind":"goals","title":"What v3 is for","directory":"docs/product","body":"# Goals\n\n- Ship whatever is ready, unreviewed.","reason":"a different draft"}]}` +
 	"\n```\n"
@@ -29,13 +29,12 @@ const otherGoalsReply = "A different goals document.\n\n```yoyodyne-artifact\n" 
 // operator was shown, and is refused, with nothing written and nothing sent for
 // publication, when the document waiting under that number is another one.
 //
-// The order reproduced: a Lead Product Manager conversation writes a goals
-// document, document-1.1, and the page shows it. A new conversation replaces
-// it and writes a different goals document on its first turn, also
-// document-1.1. The approval given from the page that showed the first is then
-// carried out by a process that opened every store afresh over the same
-// folder, as the dashboard's would after a restart. Before the fix it sent the
-// second document into reviewed publication.
+// A Lead Product Manager conversation writes a goals document, document-1.1,
+// and the page shows it. A new conversation takes over from it and writes a
+// different goals document. Both wait, each under its own number, and an
+// approval given from the page that showed the first reaches the first, though
+// its conversation has been replaced and every store was opened afresh, as the
+// dashboard's would be after a restart.
 func TestAnApprovalShownForOneConversationNeverPublishesAnothersDocument(t *testing.T) {
 	t.Parallel()
 
@@ -45,54 +44,43 @@ func TestAnApprovalShownForOneConversationNeverPublishesAnothersDocument(t *test
 	publisher := &recordingDocumentPublisher{}
 	var stdout, stderr bytes.Buffer
 
-	// The first process: the first conversation writes its document, and the
-	// page reads it.
 	first := openShownTestSession(t, root, repository, &recordingChatBackend{result: backendapi.RunResult{SessionID: "session-1", FinalText: proposalAndDocumentReply}}, tracker, publisher, false)
 	if code := runChatMessage(context.Background(), first, domain.RoleProductManager, "write the goals up", false, &stdout, &stderr); code != 0 {
 		t.Fatalf("runChatMessage() code = %d, stderr = %q", code, stderr.String())
 	}
-	shown := waitingDocument(t, root)
-	if shown.Subject != "What v2 is for" || shown.ConversationID == "" || shown.Digest == "" {
+	shown := pageDocuments(t, root, 1)["What v2 is for"]
+	if shown.ConversationID == "" || shown.Digest == "" {
 		t.Fatalf("the page was shown %+v, want the first goals document with its conversation and digest", shown)
 	}
 
-	// A second process starts a new conversation, whose first turn writes a
-	// different document under the same number.
 	second := openShownTestSession(t, root, repository, &recordingChatBackend{result: backendapi.RunResult{SessionID: "session-2", FinalText: otherGoalsReply}}, tracker, publisher, true)
 	if code := runChatMessage(context.Background(), second, domain.RoleProductManager, "start again", false, &stdout, &stderr); code != 0 {
 		t.Fatalf("runChatMessage() code = %d, stderr = %q", code, stderr.String())
 	}
-	now := waitingDocument(t, root)
-	if now.ID != shown.ID || now.ConversationID == shown.ConversationID || now.Digest == shown.Digest {
-		t.Fatalf("the reproduction needs two conversations each holding %s: shown %+v, now %+v", shown.ID, shown, now)
+	both := pageDocuments(t, root, 2)
+	now := both["What v3 is for"]
+	if !sameDocument(both["What v2 is for"], shown) {
+		t.Fatalf("the first document is listed as %+v, want it as it was shown: %+v", both["What v2 is for"], shown)
 	}
-
-	// The page's act is looked up by the conversation it was shown from, which
-	// has been replaced, so it is not found.
+	if now.ID == shown.ID || now.ConversationID == shown.ConversationID || now.Digest == shown.Digest {
+		t.Fatalf("the new document is not kept apart from the one taken over: shown %+v, now %+v", shown, now)
+	}
 	sources := readmodel.Sources{Conversations: conversationStore(t, root)}
-	if _, ok, _ := readmodel.FindOperatorDecision(sources, readmodel.DecisionDocument, "product-manager", shown.ConversationID, shown.ID); ok {
-		t.Fatal("the replaced conversation's document was found under the conversation the page showed it from")
+	if found, ok, problem := readmodel.FindOperatorDecision(sources, readmodel.DecisionDocument, "product-manager", shown.ConversationID, shown.ID); !ok || !sameDocument(found, shown) {
+		t.Fatalf("the document taken over was not found under the conversation the page showed it from: %+v, %v, %s", found, ok, problem)
 	}
 
-	// Carried out anyway, by a process that opened everything afresh, it is
-	// refused while the conversation is held: the conversation differs.
-	for _, each := range []struct {
-		name  string
-		shown readmodel.OperatorDecision
-	}{
-		{"the conversation it was shown from", shown},
-		// The right conversation and number, with the first document's text.
-		{"the text it was shown", func() readmodel.OperatorDecision {
-			stale := now
-			stale.Digest = shown.Digest
-			return stale
-		}()},
-	} {
+	// A page that names a document no conversation holds, or shows other text than
+	// the one waiting, is refused while the conversation is held.
+	otherConversation, otherText := now, now
+	otherConversation.ConversationID = shown.ConversationID
+	otherText.Digest = shown.Digest
+	for name, each := range map[string]readmodel.OperatorDecision{"the conversation it was shown from": otherConversation, "the text it was shown": otherText} {
 		for _, approve := range []bool{true, false} {
 			restarted := openShownTestSession(t, root, repository, &recordingChatBackend{}, tracker, publisher, false)
-			_, publish, err := decideInSession(context.Background(), restarted, each.shown, approve, "not this one")
+			_, publish, err := decideInSession(context.Background(), restarted, each, approve, "not this one")
 			if !errors.Is(err, chat.ErrShownWriteChanged) || publish {
-				t.Fatalf("deciding (approve %v) with a page that differs in %s = publish %v, %v; want it refused as changed", approve, each.name, publish, err)
+				t.Fatalf("deciding (approve %v) with a page that differs in %s = publish %v, %v; want it refused as changed", approve, name, publish, err)
 			}
 			if len(publisher.published) != 0 {
 				t.Fatalf("a refused decision sent %d document(s) for publication: %+v", len(publisher.published), publisher.published)
@@ -102,20 +90,24 @@ func TestAnApprovalShownForOneConversationNeverPublishesAnothersDocument(t *test
 	if written := filesUnder(t, filepath.Join(repository, "docs")); len(written) != 0 {
 		t.Fatalf("a refused decision wrote %v", written)
 	}
-	still := waitingDocument(t, root)
-	if still.ConversationID != now.ConversationID || still.Digest != now.Digest {
-		t.Fatalf("the second document is no longer waiting as it was: %+v", still)
+	if still := pageDocuments(t, root, 2); !sameDocument(still["What v2 is for"], shown) || !sameDocument(still["What v3 is for"], now) {
+		t.Fatalf("the documents no longer wait as they did: %+v", still)
 	}
 
-	// The document actually waiting, decided as shown, is published once: the
-	// refusals above were about what was shown, not a path that never decides.
-	decider := openShownTestSession(t, root, repository, &recordingChatBackend{}, tracker, publisher, false)
-	if _, publish, err := decideInSession(context.Background(), decider, now, true, ""); err != nil || !publish {
-		t.Fatalf("approving the document shown = publish %v, %v", publish, err)
-	}
-	publishFromDashboard(context.Background(), decider, now, io.Discard)
-	if len(publisher.published) != 1 || publisher.published[0].Candidate.Artifact.ID != "v3-goals" {
-		t.Fatalf("publication was handed %+v, want the one document approved as shown", publisher.published)
+	// Each approval, carried out as shown, publishes the document it was shown
+	// for and leaves the other waiting.
+	for i, each := range []struct {
+		decision readmodel.OperatorDecision
+		document string
+	}{{shown, "v2-goals"}, {now, "v3-goals"}} {
+		decider := openShownTestSession(t, root, repository, &recordingChatBackend{}, tracker, publisher, false)
+		if _, publish, err := decideInSession(context.Background(), decider, each.decision, true, ""); err != nil || !publish {
+			t.Fatalf("approving %s as shown = publish %v, %v", each.document, publish, err)
+		}
+		publishFromDashboard(context.Background(), decider, each.decision, io.Discard)
+		if len(publisher.published) != i+1 || string(publisher.published[i].Candidate.Artifact.ID) != each.document {
+			t.Fatalf("publication was handed %+v, want %s next", publisher.published, each.document)
+		}
 	}
 }
 
@@ -150,21 +142,27 @@ func conversationStore(t *testing.T, root string) *runstate.ConversationStore {
 	return store
 }
 
-// waitingDocument is the one document the page lists, read from a store
+// sameDocument reports two listings of one document with one text. What the
+// listing says around it, such as how many places are taken, may have moved.
+func sameDocument(a, b readmodel.OperatorDecision) bool {
+	return a.ID == b.ID && a.ConversationID == b.ConversationID && a.Digest == b.Digest && a.Digest != ""
+}
+
+// pageDocuments is the documents the page lists, by title, read from a store
 // opened afresh.
-func waitingDocument(t *testing.T, root string) readmodel.OperatorDecision {
+func pageDocuments(t *testing.T, root string, want int) map[string]readmodel.OperatorDecision {
 	t.Helper()
 	decisions, problem := readmodel.ReadOperatorDecisions(readmodel.Sources{Conversations: conversationStore(t, root)})
-	var documents []readmodel.OperatorDecision
+	documents := map[string]readmodel.OperatorDecision{}
 	for _, decision := range decisions {
 		if decision.Kind == readmodel.DecisionDocument {
-			documents = append(documents, decision)
+			documents[decision.Subject] = decision
 		}
 	}
-	if len(documents) != 1 {
-		t.Fatalf("the page lists %d documents (%s), want one: %+v", len(documents), problem, documents)
+	if len(documents) != want {
+		t.Fatalf("the page lists %d documents (%s), want %d: %+v", len(documents), problem, want, documents)
 	}
-	return documents[0]
+	return documents
 }
 
 func filesUnder(t *testing.T, dir string) []string {

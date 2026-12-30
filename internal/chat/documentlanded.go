@@ -114,6 +114,9 @@ func sameDocument(content []byte, id string) bool {
 // settleLanded records a confirmed document as landed and tells its owner.
 func (s *Session) settleLanded(record *writeRecord, file LandedFile, how string) error {
 	candidate := record.pending.Publication.Candidate
+	if err := s.logTakenOver(record); err != nil {
+		return fmt.Errorf("record document landing: %w", err)
+	}
 	if err := s.emit(execution.EventDocumentLanded, map[string]any{
 		"write_id":   record.pending.ID,
 		"artifact":   candidate.Artifact.ID,
@@ -207,6 +210,9 @@ func (s *Session) MarkLanded(ctx context.Context, writeID, commit string) (strin
 	}
 	if publication != nil {
 		payload["as_confirmed"] = artifact.LandedAsConfirmed(file.Content, publication.Candidate.Content)
+	}
+	if err := s.logTakenOver(record); err != nil {
+		return "", fmt.Errorf("record document landing: %w", err)
 	}
 	if err := s.emit(execution.EventDocumentLanded, payload); err != nil {
 		return "", fmt.Errorf("record document landing: %w", err)

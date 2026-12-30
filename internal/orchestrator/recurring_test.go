@@ -818,6 +818,10 @@ func TestMissingReportReplacementRecognizesLegacyPassesAndResetsOnRecordedReport
 	for name, next := range map[string]runstate.Sweep{
 		"recovered account": {Turns: 2, ConversationID: "chat-old", ReportRetried: true, Result: complete("recovered")},
 		"new conversation":  {Turns: 2, ConversationID: "chat-new", MissingReport: true, Failed: true},
+		"a report on an earlier turn and none on the last": {Turns: 3, ConversationID: "chat-old", MissingReport: true, Reported: true, Failed: true},
+		"no report but a document recorded":                {Turns: 2, ConversationID: "chat-old", MissingReport: true, Failed: true, Documents: 1},
+		"no report but a decision carried out":             {Turns: 2, ConversationID: "chat-old", MissingReport: true, Failed: true, Acts: []string{"recovery decision on a run"}},
+		"no report but a question raised":                  {Turns: 2, ConversationID: "chat-old", MissingReport: true, Failed: true, Raised: 1},
 	} {
 		if previous, reason := missingReportReplacement(append(append([]runstate.Sweep(nil), legacy...), next), 3); previous != "" || reason != "" {
 			t.Errorf("%s did not end the old conversation's consecutive misses: %q, %q", name, previous, reason)
