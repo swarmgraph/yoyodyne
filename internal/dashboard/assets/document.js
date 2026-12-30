@@ -384,7 +384,7 @@
     shown = reading;
     document.title = reading.title + " — yoyo dashboard";
     text("document-title", reading.title);
-    text("document-heading", reading.title + " (" + reading.kind + ")");
+    text("document-kind", "(" + reading.kind + ")");
     text("document-where", reading.path + ", as the target branch holds it at commit " +
       String(reading.commit).slice(0, 12) + ", the commit the Design Documents page was read at.");
     // The link to the parent is left alone while it is the same, so focus on
@@ -476,6 +476,7 @@
     try {
       var markdown = window.markdownit({ html: false, linkify: false, typographer: false });
       build(markdown.parse(reading.text, {}), formattedView, links(reading));
+      foldTitle(reading.title);
     } catch (error) {
       unavailable("The formatted view is not available: the text could not be formatted (" + error.message + "), so it is shown as it is written.");
       return false;
@@ -620,7 +621,7 @@
     var headings = formattedView.querySelectorAll("[data-anchor]");
     for (var i = 0; i < headings.length; i += 1) {
       if (headings[i].getAttribute("data-anchor") === wantedAnchor || headings[i].getAttribute("data-anchor") === underHeading) {
-        headings[i].scrollIntoView();
+        (headings[i].hidden ? document.getElementById("document-heading") : headings[i]).scrollIntoView();
         return true;
       }
     }
@@ -631,6 +632,19 @@
     reloading = false;
     toHeading();
   });
+
+  // foldTitle leaves the heading the text opens with out of the formatted view
+  // where it is the document's title, or the start of it, because the title
+  // stands above the text already. A heading that says anything else stays.
+  function foldTitle(title) {
+    var first = formattedView.firstElementChild;
+    if (!first || first.tagName !== "H1") {
+      return;
+    }
+    var says = first.textContent.trim().toLowerCase();
+    var whole = String(title || "").trim().toLowerCase();
+    first.hidden = says !== "" && (whole === says || whole.indexOf(says + ":") === 0);
+  }
 
   // links is the lookup a link in the reading's text is resolved by: the
   // documents the reading lists, by their repository path, and the folder the
@@ -750,7 +764,134 @@
     line.appendChild(document.createTextNode(words));
   }
 
-  // drawStanding writes, above the text, the document's stage, its check
+  // ---- the one line about the document, which opens to the rest ------------
+  //
+  // aboutSays is what the folded line says: how much is unsettled, how the
+  // document stands against the code, how many passages have a thread, and how
+  // many have words not sent, where any have. Whether it is open is kept in this
+  // browser for every document's page.
+  var aboutSwitch = document.getElementById("about-switch");
+  var aboutLines = document.getElementById("about-lines");
+  var aboutKept = "yoyo-document-about";
+  var aboutSays = { unsettled: "", check: "", checkTone: "plain", neverChecked: false, threads: "", unsent: "" };
+  var aboutTones = { "needs update": "wrong", "needs review": "waiting", "current": "landed" };
+
+  function showAbout(open) {
+    aboutLines.hidden = !open;
+    aboutSwitch.setAttribute("aria-expanded", String(open));
+  }
+
+  aboutSwitch.addEventListener("click", function () {
+    showAbout(aboutLines.hidden);
+    writeRecord(aboutKept, aboutLines.hidden ? "folded" : "open");
+  });
+  showAbout(readRecord(aboutKept) === "open");
+
+  function drawAbout() {
+    clear(aboutSwitch);
+    function part(label, words) {
+      var strong = document.createElement("strong");
+      strong.textContent = label;
+      aboutSwitch.appendChild(strong);
+      aboutSwitch.appendChild(document.createTextNode(" "));
+      aboutSwitch.appendChild(typeof words === "string" ? document.createTextNode(words) : words);
+      aboutSwitch.appendChild(document.createTextNode(" "));
+    }
+    part("Unsettled in this document:", aboutSays.unsettled + ".");
+    part("Checked against the code:", pageWords.stateWord(aboutSays.check, aboutSays.checkTone));
+    if (aboutSays.neverChecked) {
+      aboutSwitch.appendChild(document.createTextNode("(never checked) "));
+    }
+    part("Threads:", aboutSays.threads + ".");
+    if (aboutSays.unsent) {
+      part("Not sent:", aboutSays.unsent + ".");
+    }
+  }
+
+  // unsettledIn is each thing unsettled in the document, in words, with the
+  // links to its place. How many there are is the read model's to say
+  // (TreeDocument.Unsettled, internal/readmodel/documenttree.go); this only
+  // words them: the check and the contradictions together, then each problem
+  // with its place and each open edit.
+  function unsettledIn(reading, standing, contradictions) {
+    var things = [];
+    var due = standing && standing.state !== "current";
+    if (due || contradictions.length > 0) {
+      var says = due ? ["It " + (standing.state === "needs update" ? "needs an update" : "needs a review")] : [];
+      if (contradictions.length > 0) {
+        says.push(contradictions.length === 1 ? "1 contradiction with another document" : contradictions.length + " contradictions with other documents");
+      }
+      var links = due ? [{ words: "See what its check found", check: true }] : [];
+      var placed = (reading.conflicts || []).filter(function (conflict) {
+        return conflict.passage && (conflict.unmarked || contradictions.some(function (found) {
+          return found.commit === conflict.commit && (found.lower === id ? found.lower_passage : found.upper_passage) === conflict.here;
+        }));
+      });
+      placed.forEach(function (conflict) {
+        links.push({ words: "Open the passage that contradicts " + conflict.other, passage: conflict.passage, because: "which contradicts " + conflict.other });
+      });
+      if (contradictions.length > placed.length) {
+        links.push({ words: "List the contradictions", conflicts: true });
+      }
+      things.push({ says: says.join("; ") + ".", links: links });
+    }
+    (reading.problems || []).forEach(function (problem, at) {
+      things.push({ says: "A problem with where it sits in the tree: " + problemInShort(problem) + ".", links: [{ words: "Show it in the tree", problem: at }] });
+    });
+    (reading.open_edits || []).forEach(function (edit) {
+      things.push({ says: "The edit revision " + edit.revision + " made has no outcome yet. The " + edit.moves + " moves it next.",
+        links: [{ words: "Open the passage it changed", passage: edit.passage, because: "which has an edit with no outcome yet" }] });
+    });
+    return things;
+  }
+
+  // listUnsettled lists them under the line that counts them. The list is drawn
+  // again only when it says something else, and the focus stays on its link.
+  function listUnsettled(things) {
+    var box = document.getElementById("document-unsettled-list");
+    var holds = JSON.stringify(things);
+    if (box.getAttribute("data-holds") === holds) {
+      return;
+    }
+    var focused = box.contains(document.activeElement) ? document.activeElement.textContent : "";
+    box.setAttribute("data-holds", holds);
+    clear(box);
+    box.hidden = things.length === 0;
+    tenRows(box, document.createElement("ul"), things.map(function (thing) {
+      var row = document.createElement("li");
+      row.appendChild(document.createTextNode(thing.says));
+      thing.links.forEach(function (link) {
+        row.appendChild(document.createTextNode(" "));
+        row.appendChild(wayToPlace(link));
+      });
+      return row;
+    }), "unsettled things");
+    var again = focused && Array.from(box.querySelectorAll("a, button")).find(function (link) { return link.textContent === focused; });
+    if (again) {
+      again.focus({ preventScroll: true });
+    }
+  }
+
+  // wayToPlace is a link to a passage of this document, or a button that shows
+  // another place on the page: the check's line, Conflicts, or a tree problem.
+  function wayToPlace(link) {
+    if (link.passage) {
+      return linkToPassage("/documents/" + encodeURIComponent(id), id, link.passage, link.words, link.because);
+    }
+    var button = actionButton(link.words, function () {
+      if (link.conflicts) {
+        document.getElementById("open-conflicts").click();
+      } else if (link.check) {
+        document.getElementById("document-check").focus();
+      } else {
+        showProblem(link.problem);
+      }
+    });
+    button.className = "item-open";
+    return button;
+  }
+
+  // drawStanding writes, in the lines about the document, its stage, its check
   // against the code, and one line saying what is unsettled in it, all in
   // words, and the tree's problems with who fixes each. The stage is the read
   // model's, from the revisions the roles' conversations keep waiting
@@ -802,6 +943,12 @@
     }
     // How many there are is the read model's to say (TreeDocument.Unsettled).
     var place = !documents.problem && (documents.tree || []).find(function (line) { return line.id === reading.id; });
+    aboutSays.unsettled = place ? String(place.unsettled || "nothing") : "not known";
+    aboutSays.check = documents.problem ? "not known" : standing ? standing.state : "covers no code";
+    aboutSays.checkTone = documents.problem ? "wrong" : (standing && aboutTones[standing.state]) || "plain";
+    aboutSays.neverChecked = !documents.problem && !!standing && !!standing.never_checked;
+    drawAbout();
+    listUnsettled(unsettledIn(reading, standing, contradictions));
     labelled("document-unsettled", "Unsettled in this document:", " " + (place ? place.unsettled || "nothing" : "how many is not known, because the tree could not be read") +
       (unsettled.length > 0 ? ". " + unsettled.join("; ").replace(/^i/, "I") : "") + ".");
     var unread = reading.threads_unread || [];
@@ -831,6 +978,8 @@
   var treeList = document.getElementById("tree");
   var lines = [];
   var opened = {};
+  // toldWhole is which one-line notes in the tree are open, by document and place.
+  var toldWhole = {};
 
   // ---- the two sidebars: hidden, brought back, and made wider or narrower --
   //
@@ -1008,6 +1157,48 @@
     return place;
   }
 
+  // problemInShort is a tree problem in a few words, as the read model says it.
+  function problemInShort(problem) {
+    return problem.short || "a problem with its place";
+  }
+
+  // treeNote is a note in the tree as one short line, a button that opens to the
+  // whole sentence under it.
+  function treeNote(key, className, short, whole) {
+    var box = document.createElement("div");
+    box.className = className;
+    var sentence = paragraph("tree-whole", whole);
+    sentence.id = "tree-whole-" + key;
+    var button = actionButton(short, function () { tell(!toldWhole[key]); });
+    button.className = "fold tree-short";
+    button.setAttribute("aria-controls", sentence.id);
+    function tell(open) {
+      toldWhole[key] = open;
+      sentence.hidden = !open;
+      button.setAttribute("aria-expanded", String(open));
+    }
+    tell(!!toldWhole[key]);
+    box.appendChild(button);
+    box.appendChild(sentence);
+    return box;
+  }
+
+  // showProblem brings one of this document's tree problems into view, open,
+  // with the branches above it open. Where the tree could not be drawn, the same
+  // problem among the lines about the document is gone to instead.
+  function showProblem(at) {
+    toldWhole[id + "-problem-" + at] = true;
+    treeBar.show(true, false);
+    drawTree(tree);
+    var sentence = document.getElementById("tree-whole-" + id + "-problem-" + at);
+    if (!sentence) {
+      document.getElementById("document-problems").focus();
+      return;
+    }
+    sentence.previousElementSibling.scrollIntoView({ block: "center" });
+    sentence.previousElementSibling.focus({ preventScroll: true });
+  }
+
   // drawTree draws the tree folding: the overview at the top, each document
   // under its parent in title order, the branches leading to this document
   // open, and a last branch for documents not placed yet; each line says,
@@ -1015,7 +1206,7 @@
   // (directly_under_says) and how much is unsettled at it and below
   // (unsettled_below), as the read model counted them, in short beside its name
   // and as a whole sentence (pageWords.shortCount), and the problems with
-  // its place. The page counts nothing itself
+  // its place, each one line. The page counts nothing itself
   // (docs/designs/documents-pass-what-is-shown.md).
   function drawTree(documents) {
     lines = documents.tree || [];
@@ -1078,6 +1269,9 @@
         name.setAttribute("aria-current", "page");
       }
       says.appendChild(name);
+      if (line.id === id) {
+        head.setAttribute("data-here", "true");
+      }
       // The count takes in the documents below, so where there are any it says
       // "in all": the document's own page may say that nothing in it is unsettled.
       says.appendChild(document.createTextNode(" "));
@@ -1086,14 +1280,13 @@
         (line.id === id ? "you are reading this; " : "") + (line.directly_under_says ? line.directly_under_says + "; " : "") +
         (line.unsettled_below ? line.unsettled_below + " unsettled here and below" : "nothing unsettled here or below")));
       item.appendChild(head);
-      (line.problems || []).forEach(function (problem) {
-        var said = document.createElement("p");
-        said.className = "tree-problem";
-        said.textContent = "Tree problem: " + problem.says + " Who fixes it: " + problem.fixed_by;
-        item.appendChild(said);
+      (line.problems || []).forEach(function (problem, at) {
+        item.appendChild(treeNote(line.id + "-problem-" + at, "tree-problem", "Problem: " + problemInShort(problem),
+          "Tree problem: " + problem.says + " Who fixes it: " + problem.fixed_by));
       });
       if (line.open_edits) {
-        item.appendChild(paragraph("tree-open", "Unsettled here: " + openEditsSay(line.open_edits) + "."));
+        item.appendChild(treeNote(line.id + "-edits", "tree-open", plural(line.open_edits.length, "open edit"),
+          "Unsettled here: " + openEditsSay(line.open_edits) + "."));
       }
       if (kids.length > 0) {
         nested = document.createElement("ul");
@@ -1499,6 +1692,9 @@
     labelled("document-unsent", "Not sent:", " " + plural(unsent.length, "passage") + (unsent.length === 1 ? " has" : " have") +
       " a message you wrote that was not sent, or may not have been.");
     listPassages("document-unsent-list", unsent);
+    aboutSays.threads = many > 0 ? (unread ? "at least " : "") + plural(many, "passage") : unread ? "none found, but not all could be read" : "none";
+    aboutSays.unsent = unsent.length > 0 ? plural(unsent.length, "passage") : "";
+    drawAbout();
   }
 
   function listPassages(boxID, listed) {
@@ -3852,6 +4048,31 @@
   // entry that has not changed is left on the page as it stands, with its work
   // item open and whatever is half written in it, and so is a changed entry
   // the owner is writing in, until what he wrote is sent.
+  // waitingWords is what waits, in words, from the entry's own line, with the
+  // identifiers its record gives a document, a proposed change or a directive
+  // left out: ids is those, for the entry's detail to show.
+  function waitingWords(entry) {
+    var says = entry.what || "";
+    var ids = [];
+    if (entry.amendment && entry.amendment.id) {
+      ids.push(entry.amendment.id);
+      says = says.replace(" (" + entry.amendment.id + ")", "");
+    }
+    if (entry.document_approval && entry.document_approval.write_id) {
+      ids.push(entry.document_approval.write_id);
+      says = says.replace("document " + entry.document_approval.write_id + ", ", "");
+      if (entry.document_approval.conversation_id) {
+        ids.push(entry.document_approval.conversation_id);
+        says = says.replace(" in conversation " + entry.document_approval.conversation_id, "");
+      }
+    }
+    if (entry.directive && entry.directive.id) {
+      ids.push(entry.directive.id);
+      says = says.replace("directive " + entry.directive.id + " ", "a directive ");
+    }
+    return { says: says, ids: ids };
+  }
+
   function drawWaiting(keep) {
     var area = document.getElementById("waiting");
     var into = document.getElementById("waiting-entries");
@@ -3900,7 +4121,8 @@
       item.setAttribute("data-identity", listed.identity);
       item.setAttribute("data-holds", holds);
       item.appendChild(paragraph("view-when", "Waits on you: " + (entry.label || "something its record does not name")));
-      item.appendChild(paragraph("view-title", entry.what || (listed.step && (listed.step.does || listed.step.question)) || "Its record does not say what it is."));
+      var words = waitingWords(entry);
+      item.appendChild(paragraph("view-title", words.says || (listed.step && (listed.step.does || listed.step.question)) || "Its record does not say what it is."));
       item.appendChild(paragraph("view-line", "Why it is yours: " + (owned.reason_detail || entry.owner_reason ||
         "its record does not say why, only that the line names you as the one to move it") + "."));
       if (listed.decision) {
@@ -3912,6 +4134,17 @@
         item.appendChild(paragraph("view-line", listed.key
           ? "It is a decision, but the decisions could not be read, so it is decided from the main page."
           : "Only you can take it, and nothing on this page takes it, so it has no button."));
+      }
+      if (words.ids.length > 0) {
+        var known = paragraph("view-line waiting-ids", words.ids.length === 1 ? "Its identifier: " : "Its identifier, and its conversation's: ");
+        words.ids.forEach(function (each, at) {
+          known.appendChild(document.createTextNode(at > 0 ? ", " : ""));
+          var number = document.createElement("code");
+          number.className = "item-id";
+          number.textContent = each;
+          known.appendChild(number);
+        });
+        item.appendChild(known);
       }
       item.appendChild(whereFrom(entry, listed.serves));
       // The passages its work item serves stand in place of the item itself.

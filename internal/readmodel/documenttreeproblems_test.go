@@ -87,10 +87,10 @@ func TestTheTreeSaysTheTreeChecksProblemsAndWhoFixesEach(t *testing.T) {
 	placer := "The Lead Product Manager places it under a parent, or retires it."
 	for id, want := range map[string][]TreeProblem{
 		"overview": nil,
-		"queue":    {{Says: "It does not link to its child The order.", FixedBy: "This document's owner adds the link."}},
-		"order":    {{Says: "Its parent, The queue, does not link to it, so a reader of the parent cannot find it.", FixedBy: "The owner of The queue adds the link."}},
-		"lease":    {{Says: "It records no parent, so it is not placed in the document tree.", FixedBy: placer}},
-		"stray":    {{Says: "It records gone as its parent, and no document in the tree has that id.", FixedBy: placer}},
+		"queue":    {{Short: "no link to a child", Says: "It does not link to its child The order.", FixedBy: "This document's owner adds the link."}},
+		"order":    {{Short: "no link from its parent", Says: "Its parent, The queue, does not link to it, so a reader of the parent cannot find it.", FixedBy: "The owner of The queue adds the link."}},
+		"lease":    {{Short: "no parent recorded", Says: "It records no parent, so it is not placed in the document tree.", FixedBy: placer}},
+		"stray":    {{Short: "parent not in the tree", Says: "It records gone as its parent, and no document in the tree has that id.", FixedBy: placer}},
 		"unread":   nil,
 	} {
 		if got := byID[id]; !reflect.DeepEqual(got, want) {

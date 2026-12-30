@@ -1947,18 +1947,23 @@ span.tree-caret {
 .document-view-head {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: var(--gap-8);
+  margin: var(--gap-8) 0 var(--gap-12);
 }
 
 .document-view-switch {
   display: flex;
+  align-items: center;
   gap: var(--gap-4);
 }
 
-.document-view-switch button {
-  padding: 0.3rem 0.7rem;
+.document-view-switch button,
+.document-views button {
+  min-height: 1.5rem;
+  padding: var(--gap-2) var(--gap-8);
+  font-size: var(--size-14);
 }
 
 .document-formatted {
@@ -2018,6 +2023,13 @@ span.tree-caret {
    that takes the text's place below 900 pixels wide. */
 .document-page {
   max-width: 96rem;
+  padding-top: var(--gap-16);
+}
+
+/* Less room above the title than other pages leave, so the text starts high in
+   the window. */
+.document-page > header {
+  margin-bottom: var(--gap-8);
 }
 
 .document-page [hidden] {
@@ -2163,7 +2175,7 @@ span.tree-caret {
   text-align: left;
 }
 
-/* Said to a screen reader when the words on the button appear, and not drawn. */
+/* Said to a screen reader and not drawn: the words on the button as they appear. */
 .side-heard {
   position: absolute;
   width: 1px;
@@ -2224,7 +2236,7 @@ span.tree-caret {
 }
 
 .reader-tree-list ul {
-  padding-left: 0.9rem;
+  padding-left: var(--gap-12);
 }
 
 /* The triangle's place is as wide on a line with none, and the words beside
@@ -2262,13 +2274,46 @@ span.tree-caret {
   font-size: var(--size-14);
 }
 
+/* The document being read: its name in bold on a tint, with a line beside it,
+   so it takes no more room than the others. */
 .tree-name[aria-current="page"] {
   font-weight: 700;
+}
+
+.tree-entry-head[data-here="true"] {
+  background: var(--accent-paper);
+  box-shadow: -3px 0 0 var(--accent);
+}
+
+@media (forced-colors: active) {
+  .tree-entry-head[data-here="true"] {
+    outline: 1px solid Highlight;
+  }
 }
 
 .search-count {
   color: var(--ink-soft);
   font-size: var(--size-14);
+}
+
+/* A note in the tree is one line, never wrapped, that opens to its sentence. */
+.tree-short {
+  display: block;
+  max-width: 100%;
+  min-height: 1.5rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fold.tree-short:hover,
+.about-switch:hover {
+  text-decoration: underline;
+}
+
+.fold.tree-short:active,
+.about-switch:active {
+  background: var(--accent-paper);
 }
 
 .tree-problem,
@@ -2301,7 +2346,20 @@ span.tree-caret {
   background: var(--panel);
   border: 1px solid var(--rule);
   border-radius: var(--radius);
-  padding: 1rem 1.25rem 1.5rem;
+  padding: var(--gap-12) var(--gap-16) var(--gap-24);
+}
+
+/* The document's title, once, above everything said about it. */
+.reading > #document-heading {
+  font-size: var(--size-30);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.document-kind {
+  color: var(--ink-soft);
+  font-size: var(--size-18);
+  font-weight: 400;
 }
 
 .reading-note,
@@ -2324,9 +2382,30 @@ span.tree-caret {
   border: 1px solid var(--rule-strong);
   border-left-width: 4px;
   border-radius: 4px;
+  margin: var(--gap-8) 0;
+  padding: var(--gap-8) var(--gap-12);
+}
+
+/* The one line, folded or open, is the button that folds the rest. */
+.about-switch {
+  display: block;
+  width: 100%;
+  min-height: 1.5rem;
+}
+
+.about-switch .state-word {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+.about-lines {
   max-width: 66ch;
-  margin: 0.75rem 0 1.25rem;
-  padding: 0.5rem 0.8rem;
+  margin-top: var(--gap-8);
+  padding-top: var(--gap-4);
+  border-top: 1px solid var(--rule-strong);
+}
+
+.reading-about .reading-details {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
 .reading-about p {
@@ -2354,7 +2433,8 @@ span.tree-caret {
   padding-left: 1.2rem;
 }
 
-.reading-threads a {
+.reading-threads a,
+.reading-threads .item-open {
   display: inline-block;
   padding: var(--gap-2) 0;
 }
@@ -2690,6 +2770,11 @@ span.tree-caret {
   margin: 0.3rem 0;
 }
 
+/* An unbroken word, such as an identifier, wraps inside the list. */
+.waiting-area {
+  overflow-wrap: anywhere;
+}
+
 .waiting-item-text {
   white-space: pre-line;
 }
@@ -3014,8 +3099,6 @@ span.tree-caret {
   display: flex;
   flex-wrap: wrap;
   gap: var(--gap-8);
-  margin: 0.5rem 0;
-  font-size: var(--size-16);
 }
 
 .view-entries {

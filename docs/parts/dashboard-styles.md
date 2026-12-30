@@ -224,7 +224,7 @@ In `internal/dashboard/assets`, `dashboard.css` holds the styles every dashboard
 
 The change that builds a rule takes its line off this list, and corrects the tables above and [the lists of state words, edges and parts](dashboard-state-words-and-parts.md).
 
-The list is empty: every rule is built on the dashboard's own pages. The document page item (yoyodyne-8a8zs.9) builds the document tree's short counts and the one line that opens to the lines about a document, and adds them to [the list of parts](dashboard-state-words-and-parts.md#the-parts).
+The list is empty: every rule is built on the dashboard's own pages.
 
 ## How to test it
 

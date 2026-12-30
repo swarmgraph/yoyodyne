@@ -187,8 +187,11 @@ type DesignDocument struct {
 	// LateDays is how many whole days it has been behind the code.
 	LateDays int `json:"late_days"`
 	// DueSince is when it came to need an update or a review, the zero time
-	// for a current document and for one never checked.
+	// for a current document, and for one due whose time is not known.
 	DueSince time.Time `json:"due_since,omitzero"`
+	// NeverChecked says no check has ever compared it with the code it covers
+	// (doccoverage.Standing).
+	NeverChecked bool `json:"never_checked,omitempty"`
 	// Finding is what the last check found.
 	Finding string `json:"finding"`
 	// Changes is how many commits to the code it covers have landed since it
@@ -310,16 +313,17 @@ func ReadDesignDocuments(ctx context.Context, sources DesignDocumentSources) (De
 	}
 	for _, standing := range standings {
 		document := DesignDocument{
-			ID:       standing.Document.ID,
-			Title:    standing.Document.Title,
-			Kind:     standing.Document.Kind,
-			Path:     standing.Document.Path,
-			Built:    standing.Document.BuiltLabel(),
-			State:    standing.State,
-			LateDays: standing.LateDays(reading.ObservedAt),
-			DueSince: standing.DueSince,
-			Finding:  standing.Finding,
-			Changes:  len(standing.Changes),
+			ID:           standing.Document.ID,
+			Title:        standing.Document.Title,
+			Kind:         standing.Document.Kind,
+			Path:         standing.Document.Path,
+			Built:        standing.Document.BuiltLabel(),
+			State:        standing.State,
+			LateDays:     standing.LateDays(reading.ObservedAt),
+			DueSince:     standing.DueSince,
+			NeverChecked: standing.NeverChecked,
+			Finding:      standing.Finding,
+			Changes:      len(standing.Changes),
 			// What the document contradicts is shown beside it.
 			Contradictions: standing.Contradictions,
 		}
