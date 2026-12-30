@@ -309,9 +309,29 @@ var pageWords = (function () {
     return button.getAttribute("aria-disabled") === "true";
   }
 
+  // stepLines is what a person can do about an entry (OperatorStep), one line
+  // to the command or to each answer, each command whole and apart from the
+  // words around it.
+  function stepLines(step) {
+    var lines = [];
+    if (!step.question) {
+      lines.push(step.command ? { command: step.command, says: step.does } : { says: "What you can do: " + step.does });
+      return lines;
+    }
+    lines.push({ says: "It asks: " + step.question });
+    (step.answers || []).forEach(function (answer) {
+      lines.push({
+        lead: answer.answer ? "To answer " + answer.answer + ", type" : "Type",
+        command: answer.command,
+        says: answer.causes || ""
+      });
+    });
+    return lines;
+  }
+
   return {
     stored: stored, tones: tones, said: said, tone: tone, itemTones: itemTones, itemTone: itemTone, stateWord: stateWord, moment: moment, duration: duration,
-    underIt: underIt, shortCount: shortCount,
+    underIt: underIt, shortCount: shortCount, stepLines: stepLines,
     actOutcome: actOutcome, decisionNotKnown: decisionNotKnown, questionNotKnown: questionNotKnown,
     turnOff: turnOff, turnOn: turnOn, isOff: isOff
   };

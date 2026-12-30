@@ -29,14 +29,31 @@ A document's name opens the dashboard's own page for that one document, at
 `/documents/<id>`, in a tab of its own; a click with Cmd, Ctrl or the middle
 button does the same, as your browser handles it. That page shows the document
 as the target branch holds it at the commit the Design Documents page was read
-at: its stage, where it stands against the code, what is unsettled in it, each
-problem with its place in the tree as the tree check finds it and who fixes it,
-then its text. The stage is draft, waiting for approval, approved and not
+at: its title, once, then one line about it, then its text. The title is the
+browser tab's too. Where the text opens with the same title as a heading, the
+formatted view leaves that heading out.
+
+The line always says how many things are unsettled in this document, or
+"nothing", how it
+stands against the code (needs update, needs review, current, or covers no code,
+with "never checked" where it never was), and how many passages have a thread.
+Where you have words not sent, it says that too. Press it, or press Enter on it,
+to open the rest, and again to fold it; this browser remembers which, for every
+document's page. Open, it says the document's parent, its stage, where it stands
+against the code and why, what is unsettled, its threads, and each problem with
+its place in the tree as the tree check finds it, with who fixes it. Under what
+is unsettled is a list of each thing with a way to its place: the passage a
+contradiction or an open edit is about, what the check found, or the problem in
+the tree. It holds as many entries as the line counts. With nothing unsettled,
+the line says so.
+
+The stage is draft, waiting for approval, approved and not
 landed, in the merge queue, or merged, read from the revisions the roles'
 conversations keep waiting, and any but merged says the revision is not what
 the main branch says. The lines about the document sit in a bordered box above its text, in a
 smaller typeface of their own with each label in bold, so they are not taken
-for the text. The commit and the header are under *Technical details*. It reads the file from Git, never
+for the text. The commit and the header are under *Technical details*, the last
+of those lines. The page reads the file from Git, never
 from your checkout, through `/api/documents/<id>`, and the tree from
 `/api/documents`, each needing the token; a new tab already has it. An id that
 names no document in the tree is answered as any path the dashboard does not
@@ -49,8 +66,8 @@ few seconds, and shows the document as soon as that reading is done, with no
 need to reload. A reading that has really failed is said as an error, with
 its reason, and reloading the page asks again.
 
-Under the document's heading, above the text in either view, a line names the
-document's parent: "Part of:" and the parent's title, linked to the parent's
+Among the lines about the document, in either view, one names the document's
+parent: "Part of:" and the parent's title, linked to the parent's
 own page here, in the same tab, so you can climb the tree one document at a
 time to the overview. The overview says instead that it is the top of the
 document tree and has no parent. A document that records no parent says it is
@@ -81,7 +98,8 @@ same button brings it back. This browser remembers which you chose, for every
 document's page. Until you choose, the sidebar is shown on a wide window and
 hidden on one below 900 pixels wide. Each document is indented under its
 parent, and the documents under one parent are in alphabetical order of their
-titles, ignoring case. Beside each name are its counts. A document with others
+titles, ignoring case. The document you are reading is in bold on a tint.
+Beside each name are its counts. A document with others
 under it says, with its branch open or closed, such as "24 under it, 5 unsettled
 in all": how many are directly under it, in the words the Design Documents page
 uses, and how much is unsettled at it and below it together. One with none under
@@ -89,10 +107,12 @@ it says only "5 unsettled". Rest the pointer on a count, or Tab to it, to read
 the whole sentence behind it, which a screen reader is always given. The line
 above the text, **Unsettled in this document**, counts that document alone and
 says "nothing" where there is nothing, so it can say nothing while the tree
-counts what is unsettled below. A document with an edit to an agreed
-passage that has no outcome yet says how many, which role moves each next, and
-how long it has been open; the line above the text of what is unsettled says
-the same for the document you are reading. Above the tree is a search over the title and
+counts what is unsettled below. A problem with a document's place is one short
+line, such as "Problem: no parent recorded"; press it to read the whole of it
+and who fixes it. A document with an edit to an agreed passage that has no
+outcome yet says how many in one line, which opens to which role moves each next
+and how long it has been open; the lines about the document you are reading say
+the same. Above the tree is a search over the title and
 text of every document in the tree, made by the dashboard at
 `/api/document-search` and quoting what it found.
 
@@ -171,7 +191,8 @@ It says, a line for each:
 - **Words not sent**, where you have written words about the passage and not
   sent them. A passage with such words has a marker even with no thread.
 
-Among the lines above the text, **Threads** says how many passages have a thread,
+The line about the document counts the passages with a thread. Open it, and
+**Threads** says how many passages have a thread,
 or that no passage has one yet, with a link to each that names its heading, its
 first words and what its marker says. **Not sent** lists, in the same way, the
 passages with words you have not sent. A link takes you to its passage and opens
@@ -770,8 +791,13 @@ It lists only what waits on you and on nobody else: the same entries as the
 main page's Waiting on you, read from `/api/standing`, so a decision a role
 makes, a role's decision that only needs your hand to type it, and anything
 waiting on a role are never on it. Each entry says what sort of thing it is,
-what it is in one line, and **Why it is yours**, in words: a change to what
-the goals admit, which only you decide, or a step only a person can take.
+what it is in one line of words, and **Why it is yours**, in words: a change to what
+the goals admit, which only you decide, or a step only a person can take. The
+identifier of a document, a proposed change, a question a role asked you or a
+directive is not in that line, and neither is that of its conversation, or of a
+report or run it names: they stand lower in the entry, after **Its identifier**
+and the like, to read or copy. A command that holds an identifier is "the
+command below" in that line, and stands whole lower down.
 
 - **A decision**, a document waiting for your approval, a proposed change, or
   a question a role asked you, carries **Approve**, **Decline** and **Ask
@@ -791,8 +817,10 @@ the goals admit, which only you decide, or a step only a person can take.
   the decisions could not be read, the entry says it is decided from the main
   page instead.
 - **A step only a person can take** has no button, because nothing on the
-  page takes it. It says **What ends it** and **What that needs**, such as
-  the command that records it.
+  page takes it. It says **What ends it**, then the step whole, in the words
+  of whoever wrote it, with each command to type set apart so one click
+  selects it, and each answer where the step asks a question. A step a role
+  found also says who found it and where it is recorded.
 
 Then each entry says where it comes from:
 

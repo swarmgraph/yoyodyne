@@ -54,6 +54,31 @@ async function openDocument(page, id, name) {
   return sample;
 }
 
+// openLines opens the one line about the document to the rest, where it is
+// folded.
+async function openLines(page) {
+  const line = page.locator("#about-switch");
+  if (await line.getAttribute("aria-expanded") === "false") {
+    await line.click();
+  }
+  await expect(page.locator("#about-lines")).toBeVisible();
+}
+
+// tallOf is how tall an element is drawn, in pixels.
+function tallOf(locator) {
+  return locator.evaluate((element) => element.getBoundingClientRect().height);
+}
+
+// heardIn is a line of the tree as a screen reader is given it: its name and
+// the whole sentence, without the short counts.
+function heardIn(line) {
+  return line.evaluate((element) => {
+    const copy = element.cloneNode(true);
+    copy.querySelectorAll("[aria-hidden=true]").forEach((hidden) => hidden.remove());
+    return copy.textContent.replace(/\s+/g, " ").trim();
+  });
+}
+
 // inDecember2026 sets the page's clock to a moment in the year of the sample's
 // records, before the page opens. The page adds the year to a time in another
 // year than its own clock's, so a test that expects such a time in words
@@ -241,6 +266,20 @@ async function changedReading(page, id, holder) {
     const response = await route.fetch();
     const reading = await response.json();
     await route.fulfill({ response, json: holder.change ? holder.change(reading) : reading });
+  });
+}
+
+// settledOverview answers the overview as a document with nothing unsettled of
+// its own: without the contradiction the sample records between it and Sample
+// goals, and without that one in the counts.
+async function settledOverview(page) {
+  await changedReading(page, "overview", { change: (reading) => ({ ...reading, conflicts: [] }) });
+  await page.route("**/api/documents", async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    body.unmarked = [];
+    Object.assign(body.tree.find((line) => line.id === "overview"), { unsettled: 0, unsettled_below: 5 });
+    await route.fulfill({ response, json: body });
   });
 }
 
@@ -435,6 +474,12 @@ async function rightClickPrevented(page, target) {
   return page.evaluate(() => window.contextMenuPrevented);
 }
 
+// These are the longest tests the dashboard has: one walks through a dozen
+// panels, another reloads the page at every step. Alone they take up to 20
+// seconds, and several times that on a busy computer, so each has 90 seconds in
+// all rather than Playwright's 30. An expectation keeps its own shorter limit.
+test.describe.configure({ timeout: 90000 });
+
 for (const size of sizes) {
   test.describe(`the document page at ${size.width} by ${size.height}`, () => {
     test.use({ viewport: { width: size.width, height: size.height } });
@@ -475,7 +520,7 @@ for (const size of sizes) {
       expect(await contrast(page.locator("#document-check")), "secondary text contrast").toBeGreaterThanOrEqual(4.5);
       expect(await contrast(page.locator(".tree-counts").first()), "secondary text contrast").toBeGreaterThanOrEqual(4.5);
 
-      const headings = await formatted.locator("h1, h2, h3").evaluateAll((all) => all.map((h) => parseFloat(getComputedStyle(h).fontSize)));
+      const headings = await page.locator("#document-heading, #document-formatted :is(h2, h3)").evaluateAll((all) => all.map((h) => parseFloat(getComputedStyle(h).fontSize)));
       expect(new Set(headings).size, "visibly different heading sizes").toBeGreaterThanOrEqual(3);
       expect(Math.max(...headings) / style.size, "largest heading against the body").toBeGreaterThanOrEqual(1.6);
     });
@@ -534,7 +579,8 @@ for (const size of sizes) {
       // that needs an update, the detail that needs review, and the guide's
       // problem.
       const dashboard = tree.locator(".tree-entry-head", { has: page.getByRole("link", { name: "Dashboard", exact: true }) });
-      await expect(dashboard).toContainText("2 under it, 5 unsettled in all2 documents directly under it; 5 unsettled here and below");
+      await expect(dashboard.locator(".tree-counts > span").first()).toHaveText("2 under it, 5 unsettled in all");
+      expect(await heardIn(dashboard)).toContain("2 documents directly under it; 5 unsettled here and below");
       await expect(tree).toContainText("Tree problem: It does not link to its child Working on yoyo itself. Who fixes it: This document's owner adds the link.");
       await expect(tree).toContainText("Tree problem: It records no parent, so it is not placed in the document tree. Who fixes it: The Lead Product Manager places it under a parent, or retires it.");
       await expect(tree).toContainText("Not placed in the document tree yet");
@@ -551,6 +597,185 @@ for (const size of sizes) {
       await openDocument(page, "dashboard");
       await expect(page.locator("#document-problems")).toContainText("It does not link to its child Working on yoyo itself. Who fixes it: This document's owner adds the link.");
       await expect(page.locator("#document-unsettled")).toHaveText("Unsettled in this document: 2. It needs a review; 1 problem with where it sits in the tree.");
+    });
+
+    test("the title stands once above the text, one folded line follows it, and the text starts high in the window", async ({ page }) => {
+      const long = "One pass over the whole document set: guides under the check, short headers, a built field and one design per subject";
+      const holder = { change: null };
+      await changedReading(page, "documents-pass", holder);
+      for (const title of ["One pass over the whole document set", long]) {
+        holder.change = (reading) => ({ ...reading, title });
+        if (size.width >= 900) {
+          await page.setViewportSize({ width: 1440, height: 900 });
+        }
+        await openDocument(page, "documents-pass");
+        await expect(page).toHaveTitle(title + " — yoyo dashboard");
+        const shown = await page.evaluate(() => document.getElementById("page").parentElement.innerText.split("\n"));
+        const tree = page.locator("#tree-box");
+        const inTree = await tree.isVisible() ? (await tree.innerText()).split("\n") : [];
+        const named = (lines) => lines.filter((line) => line.startsWith("One pass over the whole document set")).length;
+        expect(named(shown) - named(inTree), "times the title is shown outside the tree").toBe(1);
+        const top = await page.locator("#document-formatted > :not([hidden])").first().evaluate((element) => element.getBoundingClientRect().top + window.scrollY);
+        if (size.width >= 900) {
+          expect(top, "where the text begins").toBeLessThanOrEqual(320);
+        }
+        await expect(page.locator("#about-lines")).toBeHidden();
+      }
+      // A link to the heading left out of the text goes to the title.
+      await page.evaluate(() => { window.location.hash = "#one-pass-over-the-whole-document-set"; });
+      await expect(page.locator("#document-title")).toBeInViewport();
+      // A text whose first heading is not its title keeps that heading.
+      holder.change = (reading) => ({ ...reading, title: "Another name" });
+      await page.reload();
+      await expect(page.locator("#document-formatted h1")).toBeVisible();
+      if (size.width >= 900) {
+        // The text's measure holds on the narrowest wide screen the design names.
+        await page.setViewportSize({ width: 1280, height: 850 });
+        const characters = await page.locator("#document-formatted").evaluate((element) => {
+          const probe = document.createElement("span");
+          probe.textContent = "0".repeat(100);
+          probe.style.whiteSpace = "nowrap";
+          probe.style.position = "absolute";
+          element.appendChild(probe);
+          const one = probe.getBoundingClientRect().width / 100;
+          probe.remove();
+          return element.getBoundingClientRect().width / one;
+        });
+        expect(characters).toBeGreaterThanOrEqual(60);
+      }
+    });
+
+    test("the folded line says what is unsettled, the check and the threads, opens by keyboard, and is remembered", async ({ page }) => {
+      const holder = { change: withThreads({ "17-the-tree-page/1": "" }) };
+      await changedReading(page, "documents-pass", holder);
+      await openDocument(page, "documents-pass");
+      const line = page.locator("#about-switch");
+      await expect(line).toHaveText("Unsettled in this document: 1. Checked against the code: needs update Threads: 1 passage.");
+      await expect(line.locator(".state-word")).toHaveClass("state-word tone-wrong");
+      await expect(line).toHaveAttribute("aria-expanded", "false");
+      expect(await tallOf(line)).toBeGreaterThanOrEqual(24);
+      await line.focus();
+      await page.keyboard.press("Enter");
+      await expect(line).toHaveAttribute("aria-expanded", "true");
+      await expect(line).toBeFocused();
+      for (const each of ["parent", "stage", "check", "passages", "unsettled", "threaded"]) {
+        await expect(page.locator("#document-" + each)).toBeVisible();
+      }
+      await expect(page.locator("#document-threaded-list a")).toHaveCount(1);
+      await settledOverview(page);
+      await openDocument(page, "overview");
+      await expect(page.locator("#about-lines")).toBeVisible();
+      await expect(line).toHaveText("Unsettled in this document: nothing. Checked against the code: covers no code Threads: none.");
+      await expect(page.locator("#document-unsettled")).toHaveText("Unsettled in this document: nothing.");
+      await expect(page.locator("#document-unsettled-list li")).toHaveCount(0);
+      await line.click();
+      await openDocument(page, "dashboard");
+      await expect(page.locator("#about-lines")).toBeHidden();
+
+      await expect(line).toHaveText("Unsettled in this document: 2. Checked against the code: needs review Threads: none.");
+
+      // A document the reading says was never checked says so beside its state,
+      // whatever the state is and whether or not it has a time it came due.
+      const set = {};
+      await page.route("**/api/documents", async (route) => {
+        const response = await route.fetch();
+        const body = await response.json();
+        Object.assign(body.documents.find((listed) => listed.id === "dashboard"), set);
+        await route.fulfill({ response, json: body });
+      });
+      for (const [state, due, never] of [["needs review", undefined, true], ["needs update", "2026-12-06T14:00:00Z", true], ["needs review", undefined, false]]) {
+        Object.assign(set, { state, due_since: due, never_checked: never });
+        await openDocument(page, "dashboard");
+        await expect(line).toHaveText("Unsettled in this document: 2. Checked against the code: " + state + (never ? " (never checked)" : "") + " Threads: none.");
+      }
+
+      // Where the documents reading fails, the line claims nothing it does not know.
+      await page.route("**/api/documents", (route) => route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "a made-up failure" }) }));
+      await openDocument(page, "overview");
+      await expect(line).toHaveText("Unsettled in this document: not known. Checked against the code: not known Threads: none.");
+      await openDocument(page, "dashboard");
+      await expect(line).toContainText("Unsettled in this document: not known.");
+      await expect(page.locator("#document-unsettled-list li")).toHaveCount(1);
+    });
+
+    test("each unsettled thing is listed with a way to its place, as many as the folded line and the tree count", async ({ page }) => {
+      const list = page.locator("#document-unsettled-list");
+      // The folded line shows the read model's count for the document, which is
+      // what the tree counts at it less what it counts under it, and the list
+      // holds as many entries.
+      for (const [id, own] of [["documents-pass", 1], ["dashboard", 2], ["sample-goals", 2], ["brief", 1], ["overview", 1]]) {
+        await openDocument(page, id);
+        await openLines(page);
+        await expect(page.locator("#about-switch"), id).toContainText("Unsettled in this document: " + (own === 0 ? "nothing." : own + "."));
+        await expect(list.locator("li"), id).toHaveCount(own);
+        const counted = await page.evaluate(async (id) => {
+          const token = window.localStorage.getItem("yoyo-dashboard-token");
+          const { tree } = await (await fetch("/api/documents", { headers: { Authorization: "Bearer " + token } })).json();
+          const below = tree.filter((line) => line.parent === id).reduce((sum, line) => sum + line.unsettled_below, 0);
+          return tree.find((line) => line.id === id).unsettled_below - below;
+        }, id);
+        expect(counted, id + ": the tree's own count").toBe(own);
+      }
+
+      // A contradiction's passage, the check, an edit's passage, a tree problem.
+      await openDocument(page, "documents-pass");
+      await list.getByRole("button", { name: "See what its check found" }).click();
+      await expect(page.locator("#document-check")).toBeFocused();
+      await list.getByRole("link", { name: "Open the passage that contradicts Dashboard (part)" }).press("Enter");
+      await expect(page.locator('.passage[data-address="17-the-tree-page/1"]')).toBeFocused();
+      await expect(page.locator('.passage[data-address="17-the-tree-page/1"]')).toBeInViewport();
+      await openDocument(page, "sample-goals");
+      await list.getByRole("link", { name: "Open the passage it changed" }).click();
+      await expect(page.locator("li.passage", { hasText: "A neighbour can borrow a tool" })).toBeFocused();
+      await openDocument(page, "dashboard");
+      await list.getByRole("button", { name: "Show it in the tree" }).click();
+      const problem = page.locator("#tree").getByRole("button", { name: "Problem: no link to a child" });
+      await expect(problem).toBeFocused();
+      await expect(problem).toBeInViewport();
+      await expect(problem).toHaveAttribute("aria-expanded", "true");
+    });
+
+    test("in the tree both counts take no more lines than one, names read whole, and a problem is one line that opens", async ({ page }) => {
+      for (const id of ["documents-pass", "dashboard", "brief"]) {
+        await openDocument(page, id);
+        if (await page.locator("#tree-box").isHidden()) {
+          await page.locator("#tree-switch").click();
+        }
+        const tree = page.locator("#tree");
+        for (let closed = tree.locator('button.tree-caret[aria-expanded="false"]'); await closed.count() > 0;) {
+          await closed.first().click();
+        }
+        const heights = await tree.locator(".tree-entry-says:has(.tree-counts)").evaluateAll((all) => all.map((says) => {
+          const counts = says.querySelector(".tree-counts > span");
+          const name = says.querySelector(".tree-name");
+          const words = counts.textContent;
+          const tall = (shown) => { counts.textContent = shown; return says.getBoundingClientRect().height; };
+          const both = tall(words);
+          const least = Math.min(...words.split(", ").map(tall));
+          counts.textContent = words;
+          return { name: name.textContent, both, least, cut: name.scrollWidth > says.clientWidth };
+        }));
+        expect(heights.length).toBe(8);
+        for (const line of heights) {
+          expect(line.both, id + ": " + line.name).toBeLessThanOrEqual(line.least);
+          expect(line.cut, line.name + " reads whole").toBe(false);
+        }
+        for (const problem of await tree.locator(".tree-short").all()) {
+          expect(await tallOf(problem), "one line").toBeLessThan(30);
+          expect(await tallOf(problem), "tall enough to tap").toBeGreaterThanOrEqual(24);
+          expect(await problem.evaluate((element) => element.scrollWidth <= element.clientWidth), "it is not cut short").toBe(true);
+        }
+      }
+      const short = page.locator("#tree").getByRole("button", { name: "Problem: no parent recorded" });
+      const whole = page.locator("#tree .tree-whole", { hasText: "It records no parent, so it is not placed in the document tree. Who fixes it: The Lead Product Manager places it under a parent, or retires it." });
+      await expect(whole).toBeHidden();
+      await short.click();
+      await expect(whole).toBeVisible();
+      await expect(short).toHaveAttribute("aria-expanded", "true");
+      await page.keyboard.press("Space");
+      await expect(whole).toBeHidden();
+      await page.keyboard.press("Enter");
+      await expect(whole).toBeVisible();
     });
 
     test("every name in the tree starts to the right of its parent's, in line with the others beside it, wraps under itself, and is in title order", async ({ page }) => {
@@ -695,7 +920,7 @@ for (const size of sizes) {
         "Its passages: select an agreed one and choose How it is checked to see whether it has been.");
       await openDocument(page, "sample-goals");
       await expect(page.locator("#document-check")).toContainText("Checked against the code: it covers no code, so it is not checked against the code.");
-      await changedReading(page, "overview", { change: (body) => ({ ...body, conflicts: [] }) });
+      await settledOverview(page);
       await openDocument(page, "overview");
       await expect(page.locator("#document-unsettled")).toHaveText("Unsettled in this document: nothing.");
     });
@@ -1099,6 +1324,7 @@ for (const size of sizes) {
         await route.fulfill({ response, json: standing });
       });
       await openDocument(page, "documents-pass", "documents-waiting");
+      await openLines(page);
       const parent = page.locator("#document-parent a");
       await parent.focus();
       await readAgain(page, "/api/documents/documents-pass");
@@ -1293,7 +1519,7 @@ for (const size of sizes) {
       await expect(passage).toBeFocused();
       expect(await rightClickPrevented(page, passage), "a passage opens the page's menu").toBe(true);
       await expect(menu).toBeVisible();
-      await page.locator("#document-text-heading").click();
+      await page.locator("#document-title").click();
       await expect(menu).toBeHidden();
 
       // In the window's bottom right corner it is still wholly inside.
@@ -1886,6 +2112,7 @@ for (const size of sizes) {
         });
         const body = await look(page.locator("#document-formatted p.passage").first());
         const box = await look(about);
+        await openLines(page);
         expect(box.border, "a border of its own").toBeGreaterThanOrEqual(1);
         expect(box.line).toBe("solid");
         expect(box.padding).toBeGreaterThanOrEqual(8);
@@ -1918,7 +2145,7 @@ for (const size of sizes) {
       });
     }
 
-    test("each document in the tree says how many are directly under it, open or closed, in the Design Documents list's words", async ({ page }) => {
+    test("each document in the tree says how many are directly under it, open or closed, in the Design Documents list's numbers", async ({ page }) => {
       await openDocument(page, "documents-pass");
       if (size.width < 900) {
         await page.getByRole("button", { name: "Show the document tree" }).click();
@@ -1972,7 +2199,7 @@ for (const size of sizes) {
     });
 
     test("a document with nothing unsettled of its own and something below says both, and the sentence behind a count shows by pointer and by keyboard", async ({ page }) => {
-      await changedReading(page, "overview", { change: (body) => ({ ...body, conflicts: [] }) });
+      await settledOverview(page);
       await openDocument(page, "overview");
       await expect(page.locator("#document-unsettled")).toHaveText("Unsettled in this document: nothing.");
       if (size.width < 900) {
@@ -3456,8 +3683,11 @@ for (const size of sizes) {
         await page.getByRole("button", { name: "Show the document tree" }).click();
       }
       const line = page.locator("#tree .tree-entry", { has: page.locator('.tree-name[href$="/documents/sample-goals"]') }).last();
-      await expect(line.locator(".tree-counts > span").first()).toHaveText("1 unsettled");
-      await expect(line.locator(".tree-open")).toHaveText(open);
+      await expect(line.locator(".tree-counts > span").first()).toHaveText("2 unsettled");
+      await expect(line.locator(".tree-open .tree-whole")).toBeHidden();
+      await line.getByRole("button", { name: "1 open edit" }).click();
+      await expect(line.locator(".tree-open .tree-whole")).toBeVisible();
+      await expect(line.locator(".tree-open .tree-whole")).toHaveText(open);
     });
 
     test("asking for news of an open edit sends the document, revision and passage, and says where it went", async ({ page }) => {
@@ -3832,8 +4062,8 @@ for (const size of sizes) {
       await expect(page.locator("#reader")).not.toContainText("how long a tool may be kept");
 
       // Decisions carry approve, decline and ask; a step only a person can
-      // take carries none, and says why it is yours, what ends it and what
-      // that needs.
+      // take carries none, and says why it is yours, what ends it and the
+      // whole command to type.
       await expect(area.locator(".view-entry[data-kind=decision]")).toHaveCount(3);
       for (const decision of await area.locator(".view-entry[data-kind=decision]").all()) {
         for (const act of ["Approve", "Decline", "Ask about it first"]) {
@@ -3844,7 +4074,7 @@ for (const size of sizes) {
       await expect(step).toHaveAttribute("data-kind", "step");
       await expect(step).toContainText("Why it is yours: a step the work item reserves for a person.");
       await expect(step).toContainText("What ends it: take the step and record it.");
-      await expect(step).toContainText("What that needs: yoyo gate record.");
+      await expect(step).toContainText("Type yoyo gate record signing-key --for yoyodyne-ifd.436.1 --by <you> --did \"<what you did>\": records that you took the step");
       await expect(step).toContainText("nothing on this page takes it, so it has no button.");
       await expect(step.getByRole("button", { name: /^(Approve|Decline|Ask about it first)$/ })).toHaveCount(0);
 
@@ -3905,6 +4135,102 @@ for (const size of sizes) {
       await expect(page).toHaveURL(/\/documents\/sample-goals#goals\/1$/);
       await expect(page.locator("#page")).toHaveAttribute("data-state", "ready");
       await expect(page.locator("li.passage[data-selected=true]")).toContainText("A neighbour can borrow a tool for a week");
+    });
+
+    test("an entry of what waits on you leaves its identifier out of its heading, keeps it below to copy, and nothing in the list runs past its edge", async ({ page }) => {
+      const long = "amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d";
+      const chat = "chat-91253e0e070c17b0663651cc48602122";
+      const found = "report-0c3e4f197af5547b8b6e699ec0a056e2";
+      const stopped = "run-1b6d9a3e5c7f4082b4d6e8f0a2c4e6b8";
+      const handledIn = "run-5e8c1a7d3b9f4620a1c3e5d7f9b1a3c5";
+      const [first, second] = ["amendment-3f9a1c2e8b7d4a605c6e7f8091a2b3c4", "amendment-9d8c7b6a5f4e4d3c2b1a0f9e8d7c6b5a"];
+      // A question a role asked, a step a report found, and a role's batch of
+      // recommendations, beside the sample's own entries, each with its line
+      // as the read model words it (ConcernWait.Says, OperatorAction.Says and
+      // the batch in amendments.go, internal/readmodel), a step over 160
+      // characters cut there.
+      const question = { kind: "concern", id: "c4807.1", agent: "product-manager", role: "product-manager", conversation_id: chat, subject: "A billing page for hosted customers" };
+      const finding = (key, subject, needs, found_by, recorded_in) => {
+        const said = needs.length > 160 ? needs.slice(0, 160).trim() + "…" : needs;
+        const command = (needs.match(/`([^`]*)`/) || [])[1];
+        return { identity: "blocked:operator-action:" + key + ":", step: command ? { command, does: needs } : { does: needs }, entry: { kind: "operator-action", id: key, label: "person needed",
+          ownership: { owner: "operator", remedy: "do what the finding asks", capability: "the step the finding names" },
+          operator_action: { key, subject, needs, found_by, recorded_in },
+          what: subject + " needs your hand: " + said + " (found by " + found_by + "; recorded in " + recorded_in + ")" } };
+      };
+      const resume = "yoyo triage resume " + stopped;
+      const login = "log in to the forge again, then type `" + resume + "` so the stopped work goes on";
+      const loginRecorded = "the handling of " + found + " recorded in " + handledIn + ", over the Developer's report from " + stopped;
+      const batch = "decide " + first + " approve; " + second + " decline. The reasons: " + first + " (a change to brief): the page already says this; " + second + " (a change to sample-goals): it would admit work the goals refuse.";
+      const batchRecorded = "the pass of architect-amendments at 2026-12-03 10:00 PST, which `yoyo sweeps --task architect-amendments` shows whole";
+      const added = [
+        { identity: "blocked:concern:" + chat + "/c4807.1:", decision: "concern:product-manager:c4807.1", entry: { kind: "concern", id: chat + "/c4807.1", label: "question waiting for your answer",
+          concern: { concern_id: "c4807.1", conversation_id: chat, agent: "product-manager", role: "product-manager", subject: question.subject },
+          what: "concern c4807.1, \"" + question.subject + "\", raised by the Lead Product Manager in conversation " + chat + " about work it cannot place: it serves no goal it can find, waits for the operator's answer" } },
+        finding("report:" + found, found, login, "the Lead Product Manager, handling the report", loginRecorded),
+        finding("amendments:architect-amendments@2026-12-03T18:00:00Z", "the architect's batch of 2 proposed changes", batch, "the architect, arguing the undecided changes proposed to its documents on a recurring pass", batchRecorded),
+      ];
+      await page.route("**/api/standing", async (route) => {
+        const response = await route.fetch();
+        const body = await response.json();
+        body.operator_decisions.push(question);
+        added.forEach(({ identity, decision, step, entry }) => {
+          body.problems.push({ identity, entry });
+          body.blocked_groups.find((group) => group.key === "yours").entries.push({ identity, decision, step });
+        });
+        await route.fulfill({ response, json: body });
+      });
+      await openDocument(page, "documents-pass", "documents-waiting");
+      await page.getByRole("button", { name: "What waits on you: 8" }).click();
+      const area = page.locator("#waiting");
+      const change = area.locator(".view-entry", { hasText: long });
+      const heading = change.locator(".view-title");
+      await expect(heading).toHaveText("a change to brief is proposed and undecided");
+      await expect(heading).toBeInViewport();
+      await expect(change.locator(".waiting-ids")).toHaveText("Its identifier: " + long);
+      await change.locator(".waiting-ids code").selectText();
+      expect(await page.evaluate(() => String(window.getSelection())), "what a copy takes").toBe(long);
+      const asked = area.locator(".view-entry", { hasText: "c4807.1" });
+      await expect(asked.locator(".view-title")).toHaveText(
+        "a question, \"A billing page for hosted customers\", raised by the Lead Product Manager about work it cannot place: it serves no goal it can find, waits for the operator's answer");
+      await expect(asked.locator(".waiting-ids")).toHaveText("Its identifier: c4807.1; Its conversation: " + chat);
+      // A step's command and a batch's recommendations stand whole and
+      // unaltered under a heading that holds no identifier.
+      const step = area.locator(".view-entry", { hasText: loginRecorded });
+      await expect(step.locator(".view-title")).toHaveText("a report needs your hand: log in to the forge again, then type the command below so the stopped work goes on");
+      await expect(step.locator(".waiting-step")).toHaveText("Type " + resume + ": " + login);
+      await step.locator(".waiting-step code").click();
+      expect(await page.evaluate(() => String(window.getSelection())), "what one click on the command selects").toBe(resume);
+      await expect(step).toContainText("Found by the Lead Product Manager, handling the report.");
+      await expect(step).toContainText("Recorded in " + loginRecorded + ".");
+      const recommended = area.locator(".view-entry", { hasText: "the architect's batch" });
+      await expect(recommended.locator(".view-title")).toHaveText("the architect's batch of 2 proposed changes needs your hand: what to do is below, in full");
+      await expect(recommended.locator(".waiting-step")).toHaveText("What you can do: " + batch);
+      await expect(recommended).toContainText("Recorded in " + batchRecorded + ".");
+      // No identifier is listed again where the entry already shows it.
+      await expect(step.locator(".waiting-ids")).toHaveCount(0);
+      await expect(recommended.locator(".waiting-ids")).toHaveCount(0);
+      expect((await step.textContent()).split(found).length - 1, "the report is named once").toBe(1);
+      await expect(area.locator(".view-title")).toHaveCount(8);
+      for (const title of await area.locator(".view-title").allTextContents()) {
+        expect(title).not.toMatch(/-[0-9a-f]{16,}|document-\d+\.\d+|directive-|c\d+\.\d+/);
+      }
+      const document14 = area.locator(".view-entry", { hasText: "document-14.1" });
+      await expect(document14.locator(".view-title")).toHaveText(/^a revision of documents-pass .* written by the Lead Product Manager, waits for the operator's approval/);
+      await expect(document14.locator(".waiting-ids code")).toHaveText(["document-14.1", "chat-5d1e0c7a2b9f4e6d8c3a1b0f9e8d7c6b"]);
+
+      // Nothing runs past the list's edge, a long unbroken word in a heading included.
+      await heading.evaluate((element) => { element.textContent += " " + "unbroken".repeat(40); });
+      const past = await area.evaluate((element) => {
+        const edge = element.getBoundingClientRect().right;
+        const words = document.createRange();
+        return Array.from(element.querySelectorAll("*")).filter((each) => {
+          words.selectNodeContents(each);
+          return Math.max(each.getBoundingClientRect().right, words.getBoundingClientRect().right) > edge + 0.5;
+        }).map((each) => each.className || each.tagName);
+      });
+      expect(past).toEqual([]);
+      expect(await page.locator("#side").evaluate((side) => side.scrollWidth <= side.clientWidth), "the panel does not scroll sideways").toBe(true);
     });
 
     test("a decision on the list is approved, declined or asked about through the decide act, and a refusal is said", async ({ page }) => {

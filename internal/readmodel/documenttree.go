@@ -84,6 +84,8 @@ type TreeDocument struct {
 // the page for the document and its tree show it: what is wrong, and who
 // fixes it.
 type TreeProblem struct {
+	// Short is the problem in a few words, for the one line the tree shows.
+	Short   string `json:"short"`
 	Says    string `json:"says"`
 	FixedBy string `json:"fixed_by"`
 }
@@ -207,7 +209,7 @@ func treeProblems(tree []TreeDocument, report doctree.Report) {
 	placer := "The Lead Product Manager places it under a parent, or retires it."
 	for _, id := range report.Unplaced {
 		if at, found := byID[id]; found {
-			tree[at].Problems = append(tree[at].Problems, TreeProblem{Says: "It records no parent, so it is not placed in the document tree.", FixedBy: placer})
+			tree[at].Problems = append(tree[at].Problems, TreeProblem{Short: "no parent recorded", Says: "It records no parent, so it is not placed in the document tree.", FixedBy: placer})
 		}
 	}
 	for _, finding := range report.Findings {
@@ -217,12 +219,14 @@ func treeProblems(tree []TreeDocument, report doctree.Report) {
 		}
 		switch finding.Rule {
 		case doctree.RuleParent:
+			short := "parent not in the tree"
 			says := fmt.Sprintf("It records %s as its parent, and no document in the tree has that id.", tree[at].Parent)
 			if _, held := byID[tree[at].Parent]; held || tree[at].Parent == "" {
 				// The overview naming a parent: the check's own words say why.
+				short = "wrong place in the tree"
 				says = "Where it sits breaks the tree's rule of one existing parent: " + finding.Detail + "."
 			}
-			tree[at].Problems = append(tree[at].Problems, TreeProblem{Says: says, FixedBy: placer})
+			tree[at].Problems = append(tree[at].Problems, TreeProblem{Short: short, Says: says, FixedBy: placer})
 		case doctree.RuleChildLink:
 			child, found := byID[finding.Child]
 			if !found {
@@ -230,9 +234,11 @@ func treeProblems(tree []TreeDocument, report doctree.Report) {
 			}
 			parent := titleOf(tree[at])
 			tree[child].Problems = append(tree[child].Problems, TreeProblem{
+				Short:   "no link from its parent",
 				Says:    fmt.Sprintf("Its parent, %s, does not link to it, so a reader of the parent cannot find it.", parent),
 				FixedBy: fmt.Sprintf("The owner of %s adds the link.", parent)})
 			tree[at].Problems = append(tree[at].Problems, TreeProblem{
+				Short:   "no link to a child",
 				Says:    fmt.Sprintf("It does not link to its child %s.", titleOf(tree[child])),
 				FixedBy: "This document's owner adds the link."})
 		}
