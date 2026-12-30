@@ -9,18 +9,18 @@ passages:
       changed: 6
       marked: true
 status: active
-revision: 7
+revision: 8
 changed:
     action: amended
     by: architect
-    at: 2026-12-30T17:02:32.584153Z
-    reason: 'yoyodyne-umo5l: the overview is the parent of the document checks part description and did not link to it. Adds one line under Documents that links to it and says what it covers. Nothing else changes.'
+    at: 2026-12-30T18:37:51.710519Z
+    reason: 'yoyodyne-hczrn: the opening paragraph said only that a person approves the brief and the goals, which reads as if every change to them were the person''s. The design for the workflow picture and the code both say that a rewording the Lead Product Manager records as consistent with intent is approved as hers. The paragraph now says which changes are the person''s and which are hers, as the decision on who approves a change to intent does. The agreed passage below it already said so and is unchanged.'
 approved:
     policy: approvals.designs
-    revision: 7
+    revision: 8
     by: harness
-    at: 2026-12-30T17:02:32.584153Z
-    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 94, for document-94.1 under the automatic approval policy
+    at: 2026-12-30T18:37:51.710519Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 130, for document-130.1 under the automatic approval policy
 ---
 # Yoyodyne
 
@@ -30,7 +30,7 @@ This page is the top of Yoyodyne's documents. Every other document sits under on
 
 ## Who does what
 
-A person states what they want, approves the brief and the goals, and answers what is put to them. Everything between that and merged code is done by roles the harness runs, each with its own authority:
+A person states what they want, approves the brief, the goals and every later change to what those admit or refuse, and answers what is put to them. A rewording that leaves what they admit and refuse as it was is the Lead Product Manager's to approve, and the person is told afterwards. Everything between that and merged code is done by roles the harness runs, each with its own authority:
 
 - The Lead Product Manager owns the brief and the goals, admits work to the backlog and decides its order.
 - The architect owns the designs, the decision records, the part descriptions, the guides and this page.
