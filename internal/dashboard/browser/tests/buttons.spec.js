@@ -138,14 +138,20 @@ const places = [
     await expect(page.locator("#conflicts-unchecked").getByRole("button", { name: /^Open the passage/ })).toBeVisible();
   } },
   { name: "what came of an edit left behind", solid: 0, open: async (page) => {
+    // The refusal is held until the editor has closed: one that came sooner
+    // would be said in the editor instead.
+    let refuse;
+    const left = new Promise((done) => { refuse = done; });
     await page.route("**/api/acts/ask", async (route) => {
-      await new Promise((done) => { setTimeout(done, 1000); });
+      await left;
       await route.fulfill({ status: 403, json: { error: "a made-up refusal" } });
     });
     await beside(page, "Suggest an edit", ".passage-editor");
     await page.locator(".passage-editor textarea").first().fill("Another way to say it.");
     await page.getByRole("button", { name: "Submit the edit" }).click();
     await page.locator(".passage-editor textarea").first().press("Escape");
+    await expect(page.locator(".passage-editor")).toHaveCount(0);
+    refuse();
     await expect(page.locator("#side-edits .side-edit")).toBeVisible();
     await expect(page.locator(".passage-edit-mark")).toBeVisible();
   } },
