@@ -7,13 +7,13 @@ supports:
 covers:
     - internal/chat
     - internal/contextbundle
-checked_at: d43336c8f3502d2635c4a90c1eaa7cc3c743cbbe
+checked_at: 13b98f72a38323409382a192b6c04e29b7c0b132
 parent: overview
 passages:
     - id: p8.1
       at: rules-that-must-hold/1
-      words: Rules 1 to 5 are stated as the
-      changed: 8
+      words: Rules 1 to 5 are as the chats
+      changed: 10
     - id: p8.2
       at: rules-that-must-hold/2
       words: Nothing a role's reply asks for is carried
@@ -37,7 +37,7 @@ passages:
     - id: p8.7
       at: rules-that-must-hold/7
       words: A document a role writes is checked for
-      changed: 8
+      changed: 10
     - id: p8.8
       at: rules-that-must-hold/8
       words: Before a turn is sent, it is measured
@@ -71,32 +71,34 @@ passages:
       words: A reviewer's briefing reads every reference at the
       changed: 8
 status: active
-revision: 9
+revision: 10
 changed:
     action: amended
     by: architect
-    at: 2026-12-30T08:58:11.268235Z
-    reason: 'yoyodyne-075y2: rule 5 said a pass is asked for a missing closing account once. That item''s change asks once in every turn that leaves it out, and lets a pass whose last account said there is more to do go on until two turns in a row give none. Read in internal/orchestrator/recurring.go on its branch at 432f5b283. Held until the item closes, because the present wording is true until then. No other rule changes.'
+    at: 2026-12-30T10:38:24.876028Z
+    reason: The change that lets a new conversation take over from the old one (yoyodyne-krmuo) is on main at 9c4c209c. Conversation.TakeOver copies the count of returned runs into the new conversation, so rule 6 no longer counts them within one conversation. This replaces document-52.1, which was 47 bytes over the size limit; the paragraph above the rules and two phrases of rule 6 are shortened to fit, with no change of meaning.
     outcomes:
-        - passage: p8.6
+        - passage: p8.1
+          outcome: wording-only
+        - passage: p8.7
           outcome: existing-work
-          names: yoyodyne-075y2
+          names: yoyodyne-krmuo
     impact:
         passages:
-            - passage: p8.6
+            - passage: p8.7
               answers:
                 - item: yoyodyne-iwxob
-                  why: it revises this part to agree with the code on other points, the 4 MiB turn limit and the count of waiting places, and nothing it asks for rests on how often a missing closing account is asked for
+                  why: it brings this part into agreement with the code on the turn limit and the count of waiting places, and nothing it asks for rests on whether returned runs are counted within one conversation or across a replaced one
                 - item: yoyodyne-075y2
-                  why: it is the work that builds the new rule, and the wording says what its change does
+                  why: it concerns a pass's missing closing account, which is rule 5, and nothing in it rests on the count of returned runs
         follows:
-            - a role that leaves its closing account out of one turn no longer ends a pass that has more to do
+            - a role whose conversation is replaced does not get three fresh tries at a document that automatic publication had stopped
 approved:
     policy: approvals.designs
-    revision: 9
+    revision: 10
     by: harness
-    at: 2026-12-30T08:58:11.268235Z
-    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 29, for document-29.1 under the automatic approval policy
+    at: 2026-12-30T10:38:24.876028Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 65, for document-65.1 under the automatic approval policy
 ---
 # Conversations: how a management role is spoken to, turn by turn, and what each turn is briefed with
 
@@ -121,14 +123,14 @@ The same entry point serves the interactive console, a single message from the c
 
 ## Rules that must hold
 
-Rules 1 to 5 are stated as the chats folder's own map states them; the conversation code itself was not read for them. Rule 6's limits on waiting documents were read in `internal/runstate/conversation.go` (`CountWaiting`, `Toward`, `HasRoom`) at main 8015b14b. Rules 7 to 14 were read in the code.
+Rules 1 to 5 are as the chats folder's own map states them; the conversation code was not read for them. Rule 6's limits and count were read in `internal/runstate/conversation.go` and `takeover.go` at main 13b98f72. Rules 7 to 14 were read in the code.
 
 1. Nothing a role's reply asks for is carried out before its block has been checked against that role's authority. A block that cannot be read is refused alone, recorded, and told to the role with the round's results.
 2. A message's rounds end when a round asks for nothing more, or when the spending decision refuses the next turn. A tool that reaches its round limit allows one closing turn after it.
 3. Results not yet delivered to the role are kept on the conversation's record, so a later process can deliver them. They are removed only once a turn has delivered them.
 4. One process holds a conversation at a time. A recurring pass that finds it held records a miss, not a failure. A wait for a usage limit or a provider outage puts the conversation down before sleeping and takes it back afterwards, so another process can use it meanwhile.
 5. A recurring pass sets the conversation's own session aside and starts a provider session of its own, and puts the conversation's session back when the pass ends. Opening the conversation puts it back for a pass whose process died. The start of a pass is held to its bound before anything is recorded. A turn that gives no closing account is asked for it once. If the last account given said there is more to do, the pass goes on; a second turn in a row without one ends it. A refused account is asked to be corrected once a pass.
-6. A document a role writes is checked for where it is filed, for coined words and for broken links before it is recorded. While epic mode is on, a document inside no open epic is refused before any other check, except a revision that only adds links to children its writer has open follow-ups for; that one takes a waiting place like any other. Each document keeps one waiting revision, and each role at most eight waiting documents; one written past that is kept until a place frees. A document that passed its checks and review and only waits in the merge queue takes no place; if the queue hands it back it counts again, and a role then over eight keeps every document it has and is refused only a further new one. A document that waits only because epic mode will not publish it takes a place from every new document except one that answers an item of an open epic. A conversation's record keeps at most sixteen waiting documents, whatever each waits on. After three returned runs for one document in one conversation, its next revision is held for the development manager.
+6. A document a role writes is checked for where it is filed, for coined words and for broken links before it is recorded. While epic mode is on, a document inside no open epic is refused before any other check, except a revision that only adds links to children its writer has open follow-ups for; it takes a waiting place like any other. Each document keeps one waiting revision, and each role at most eight waiting documents; one written past that is kept until a place frees. A document that passed its checks and review and only waits in the merge queue takes no place; if the queue hands it back it counts again, and a role then over eight keeps what it has and is refused only a new one. A document that waits only because epic mode will not publish it takes a place from every new document except one that answers an item of an open epic. A conversation's record keeps at most sixteen waiting documents, whatever each waits on. After three returned runs for one document, counted on across a replaced conversation, its next revision is held for the development manager.
 7. Before a turn is sent, it is measured against the input limit of the endpoint that will serve it. Replayed history is shortened first, then the briefing gives way. If what never gives way is still too large, the turn is refused as too large. A refusal for size from the provider is retried once.
 8. Briefing sections give way in this order: shipped documentation, command help, decision records, designs, architectural invariants, directory indexes, then product intent; within one kind the longest goes first. The header and its rules, the section saying whether a brief and goals are recorded, the work items, the docket, the lists of what was left out or malformed, and any document carrying the standing goals never give way.
 9. A section that gives way keeps its heading, says in place what became of it, and is listed at the end of the briefing with how to read it in full. Part of a section is kept only where at least 4 KiB of it would survive; otherwise it is left out whole.
