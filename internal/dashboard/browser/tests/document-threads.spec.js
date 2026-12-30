@@ -253,6 +253,7 @@ for (const size of sizes) {
 
       await reloaded(page);
       await expect(markerOf(page, state)).toHaveText("Thread: 1 message No reply yet Words not sent");
+      await expect(page.locator("#about-switch")).toContainText("Not sent: 1 passage.");
       await expect(page.locator("#document-unsent")).toHaveText("Not sent: 1 passage has a message you wrote that was not sent, or may not have been.");
       await clicked(page, state);
       await expect(box(page)).toHaveValue("And who sets it?");
@@ -438,6 +439,10 @@ for (const size of sizes) {
       await opened(page);
       const count = page.locator("#document-threaded");
       const links = page.locator("#document-threaded-list a");
+      const folded = page.locator("#about-switch");
+      await expect(folded).toContainText("Threads: none.");
+      await expect(count).toBeHidden();
+      await folded.click();
       await expect(count).toHaveText("Threads: no passage has a thread yet.");
       await expect(links).toHaveCount(0);
 
@@ -450,8 +455,9 @@ for (const size of sizes) {
       await reloaded(page);
       await expect(count).toHaveText("Threads: 2 passages have a thread.");
       await expect(links).toHaveCount(2);
+      await expect(folded).toContainText("Threads: 2 passages.");
       await expect(links.nth(0)).toContainText("Under “17. The tree page”");
-      expect((await put(count)).top, "it is on the first screen").toBeLessThan(size.height);
+      expect((await put(folded)).top, "it is on the first screen").toBeLessThan(size.height);
       await links.nth(1).press("Enter");
       await chosen(page, state, "then its state");
       await expect(said(page)).toHaveText(["Which state?"]);

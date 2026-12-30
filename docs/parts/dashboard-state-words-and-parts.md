@@ -102,9 +102,11 @@ The edge takes the colour of the card's first state word, and is neutral on a ca
 | Folding list, open unless it is history | `fold`, `list-head`, `show-all` |
 | Detail behind a line: run numbers, stop causes | `detail-toggle`, `detail-lines` |
 | Window over the page; Escape, Close or a click outside shuts it | `popup`, `popup-card`, `popup-head`, `grouping-items` |
-| Document tree | `reader-tree-list`, `tree-entry`, `tree-caret` |
+| Document tree: each name with its counts beside it, short, such as `2 under it, 5 unsettled`, and the whole sentence for a screen reader; the document being read is bold on a tint | `reader-tree-list`, `tree-entry`, `tree-caret`, `tree-counts`, `tree-heard` |
+| One-line note in the document tree, for a problem or an open edit: a button that opens to its sentence. A folding list has a count and rows, and this has neither | `fold` with `tree-short`, `tree-problem`, `tree-open`, `tree-whole` |
 | Edge you drag, or move by arrow keys | `sidebar-width` |
-| Lines about a document | `reading-about` |
+| Title of a document, once, with its kind | `document-heading` (an id), `document-kind` |
+| Lines about a document: one line that says how much is unsettled, how it stands against the code and how many passages have a thread, and opens to the rest. A folding list's heading names one list, and this sums up several lines | `reading-about`, `fold` with `about-switch`, `about-lines`, `reading-threads` |
 | Passage, its marks and its menu | `passage`, `passage-mark`, `passage-thread-mark`, `passage-actions`, `passage-menu` |
 | Side panel entry: when, what, then detail | `record-area`, `view-entries`, `view-entry` |
 | Conversation: yours right and tinted, theirs left | `thread-area`, `thread-messages`, `thread-step`, `thread-spinner` |
