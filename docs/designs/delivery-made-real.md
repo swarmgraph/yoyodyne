@@ -80,19 +80,113 @@ settled:
       passage: p1.13
       outcome: new-work
       names: yoyodyne-p47q7
+evidence:
+    - name: naming passages when work is created
+      passage: p1.2
+      kind: check
+      names: test
+      test: TestACreationRecordsThePassagesItsWorkServes
+    - name: what is refused when a passage is named
+      passage: p1.2
+      kind: check
+      names: test
+      test: TestAPassageThatCannotBeLinkedIsRefused
+    - name: which roles may name a passage
+      passage: p1.2
+      kind: check
+      names: test
+      test: TestOnlyTheTwoRolesThatDecomposeNameAPassage
+    - name: serves adds one line and changes nothing else
+      passage: p1.3
+      kind: check
+      names: test
+      test: TestServesAddsTheLineAndChangesNothingElse
+    - name: serves records that a passage is no longer served
+      passage: p1.3
+      kind: check
+      names: test
+      test: TestServesRecordsThatAnItemNoLongerServesAPassage
+    - name: which roles may use serves
+      passage: p1.3
+      kind: check
+      names: test
+      test: TestOnlyTheTwoRolesThatDecomposeNameAPassage
+    - name: what landed for each item
+      passage: p1.6
+      kind: check
+      names: test
+      test: TestLandedChangesComeFromTheQueueAndThenFromMergeCommits
+    - name: a question to the owner holds back new links
+      passage: p1.7
+      kind: check
+      names: test
+      test: TestAPassageWhoseChangeWaitsOnTheOwnerIsNotNamed
+    - name: an outcome and its item agree
+      passage: p1.8
+      kind: check
+      names: test
+      test: TestAnOutcomeNamingWorkThatServesOtherPassagesIsRefused
+    - name: work on an older revision is flagged until it is settled
+      passage: p1.9
+      kind: check
+      names: test
+      test: TestWorkOnAnOlderRevisionIsFlaggedUntilRecordedAgainOrClosed
+    - name: ending a link ends the flag for an older revision
+      passage: p1.9
+      kind: check
+      names: test
+      test: TestAnEndedLinkEndsItsFlagWhileTheItemStaysOpen
+    - name: work naming a removed passage is flagged
+      passage: p1.10
+      kind: check
+      names: test
+      test: TestWorkNamingARemovedPassageIsFlaggedWithTheRevisionThatRemovedIt
+    - name: ending a link ends the flag for a removed passage
+      passage: p1.10
+      kind: check
+      names: test
+      test: TestAnEndedLinkEndsItsFlagWhileTheItemStaysOpen
+    - name: only the ten newest passages count
+      passage: p1.12
+      kind: check
+      names: test
+      test: TestAnItemServesTheTenPassagesNamedMostRecently
+    - name: an ended passage takes no place
+      passage: p1.12
+      kind: check
+      names: test
+      test: TestAnEndedPassageIsNotServedUntilNamedAgain
+    - name: at most 100 items are listed and the rest counted
+      passage: p1.12
+      kind: check
+      names: test
+      test: TestADeliverySaysWhatItLeftOutAndWhatItCouldNotRead
+    - name: the limit on the search for a removed passage
+      passage: p1.12
+      kind: judgment
+      names: findRemoved in internal/readmodel/passagedelivery.go reads at most MaxOutcomeCommits changes, the limit of 100 that internal/readmodel/documentoutcomes.go sets for the outcome panel. No test goes past that limit for a removed passage.
+    - name: a flag ends when its link is ended
+      passage: p1.13
+      kind: check
+      names: test
+      test: TestAnEndedLinkEndsItsFlagWhileTheItemStaysOpen
+    - name: nothing stores a flag or schedules a check on it
+      passage: p1.13
+      kind: judgment
+      names: flagged and findRemoved in internal/readmodel/passagedelivery.go work the flags out from the items and the document on each read. Look for anything that stores a flag, or that schedules another look at one.
 status: active
-revision: 3
+revision: 4
 changed:
     action: amended
     by: architect
-    at: 2026-12-29T16:46:41.174228Z
-    reason: 'Carries the approved change from the build of ending a link (yoyodyne-p47q7): all three pieces of this design are on main, so it no longer says that ending a link and the passage''s state in the delivery panel are still to be built. What exists today, how the page reads it and the build pieces now match main at 745ca96b2. It also says when a goal gets its identity in the words of the passage identity design, which it disagreed with. Sent again after the reviewer found one false sentence: the line on whether a passage has been checked is below the panel''s lists, not above them. No ruling changes.'
+    at: 2026-12-30T17:09:38.176721Z
+    reason: 'Names what would show nine agreed passages true, five of which the harness reported as not checked after their work closed (yoyodyne-tj34j). Each test named was read on main at 5da0ae07e against what its passage says. Two passages also carry a judgment, for a part no test shows: the limit of 100 changes in the search for a removed passage, and that nothing stores a flag or schedules a check on it. No wording of the design changes.'
 approved:
     policy: approvals.designs
-    revision: 3
+    revision: 4
     by: harness
-    at: 2026-12-29T16:46:41.174228Z
-    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 112, for document-112.1 under the automatic approval policy
+    at: 2026-12-30T17:09:38.176721Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 98, for document-98.1 under the automatic approval policy
 ---
 Part of: overview > dashboard > document-tree-as-the-specification
 
