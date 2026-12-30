@@ -15,22 +15,22 @@ covers:
     - internal/dashboard/assets/shell.html
     - internal/dashboard/assets/work-items.js
     - internal/dashboard/assets/work-items.html
-checked_at: 3d67bc6a2eaaa1e9e34afacdba35a3465db58c57
+checked_at: 6166e026a494b56b5c2a2edd506da93a91eb0abd
 built: partly built
 parent: dashboard-design
 status: active
-revision: 4
+revision: 5
 changed:
     action: amended
     by: architect
-    at: 2026-12-30T03:39:02.975595Z
-    reason: 'yoyodyne-x3ma4: on December 29, 2026 the operator asked to answer their own decisions on a work item. Adds how a decision is tied to its item, how it is answered on the row or the card, what happens when it is answered elsewhere or changes, which grant each act needs, and why merging a pull request stays on GitHub, with build pieces 7a, 7b and 8. Corrects what an item marked in progress with no run is (yoyodyne-15vri): covered by its open pieces, or marked as taken by hand, and never a stop. Adds the two moves the diagram item says are missing, and says which pieces are built. Corrects the two faults the reviewer found in the earlier copy (document-207.1): it now says what each command refuses today, which is not the same for steps and for epics, and it names the statements of the dashboard design it changes.'
+    at: 2026-12-30T12:02:04.04231Z
+    reason: 'yoyodyne-15vri: carries the approved change amendment-c762365180062ca4b02860e907bfae3c. The detail for a decided wait is named Waiting, by decision, and covers a wait until a set time as well as a wait for another item. Puts what holds an item ahead of its mark in progress, as the Lead Product Manager decided on that item on December 29, 2026. Corrects the two faults the reviewer found in the earlier copy (document-68.1): the table of moves now says that an item marked as taken by hand moves when one of the four reasons starts or ends, and the reviewer''s checks now test those reasons and both kinds of wait.'
 approved:
     policy: approvals.designs
-    revision: 4
+    revision: 5
     by: harness
-    at: 2026-12-30T03:39:02.975595Z
-    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 210, for document-210.1 under the automatic approval policy
+    at: 2026-12-30T12:02:04.04231Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 72, for document-72.1 under the automatic approval policy
 ---
 Part of: overview > dashboard > dashboard-design
 
@@ -220,7 +220,7 @@ The read model works out each item's state once, in one new reading, and every s
 1. Closed in the tracker: state 6, or Closed with no merge recorded.
 2. Carried by a run that has not ended, or by an approved change in a merge queue: state 3 or 5.
 3. Held after a run that stopped, or marked in progress by a run that ended with nobody having decided what follows: state 4, with two exceptions. An item parked for a reason of its own is in state 1. So is an item the development manager decided to split, while any of its smaller pieces is open.
-4. Parked: state 1.
+4. Parked, done in a role's conversation, in need of a design, or in need of a step only the operator can take: state 1, whether or not the item is also marked in progress.
 5. Marked in progress in the tracker, with no run ever recorded: state 1, covered by its smaller pieces, while any item under it is open, at any depth; otherwise state 3, marked as taken by hand.
 6. Held for any other reason: state 1.
 7. Otherwise: state 2.
@@ -229,7 +229,9 @@ An item no test can place, because a record could not be read, is shown in state
 
 The second exception in test 3 is needed because a decision to split leaves the stopped run holding its item for as long as its kept change exists. Without it, a split item would read as stopped although its pieces carry the work and nobody owes a decision. An item with open pieces whose stop nobody has decided stays in state 4, because a decision is owed. When the last piece closes and the stop still holds the item, it returns to state 4.
 
-**An item marked in progress that never had a run has not stopped, and nobody owes a decision on it.** This design first put it in state 4 as needing a decision. On December 29, 2026 the operator met that on the item the project's work was filed under in August, which had 10 open pieces, had been marked in progress on August 17 and never had a run, and could not tell what had stopped. Test 5 replaces it (yoyodyne-15vri). The row of an item marked as taken by hand says whose name the mark is under, since when where that is recorded, that the harness has no run of it, and what clears the mark. The harness writes its own claims under a person's name too, so the row says the mark is under that name, and never that the person is working on it. `yoyo status` counts no such item as stopped, or as waiting on the development manager.
+Test 4 comes before test 5 by the Lead Product Manager's decision of December 29, 2026 (yoyodyne-15vri). What holds such an item is said, with who moves it, and the mark in progress is not. Otherwise an item a role is working on in its conversation would say that nobody the harness knows of moves it.
+
+**An item marked in progress that never had a run has not stopped, and nobody owes a decision on it.** This design first put it in state 4 as needing a decision. On December 29, 2026 the operator met that on the item the project's work was filed under in August, which had 10 open pieces, had been marked in progress on August 17 and never had a run, and could not tell what had stopped. Tests 4 and 5 replace it (yoyodyne-15vri). The row of an item marked as taken by hand says whose name the mark is under, since when where that is recorded, that the harness has no run of it, and what clears the mark. The harness writes its own claims under a person's name too, so the row says the mark is under that name, and never that the person is working on it. `yoyo status` counts no such item as stopped, or as waiting on the development manager.
 
 ### Which record says each state, since when, and who moves it
 
@@ -258,16 +260,25 @@ The second exception in test 3 is needed because a decision to split leaves the 
 | 3 Marked as taken by hand | the tracker's mark and the name on it, with no run ever recorded and no open piece | when it was marked, where that is recorded | nobody the harness knows of; the row says what clears the mark |
 | 4 Needs a decision, or failed, timed out or cancelled | the stopped run, and the hold on the item where there is one | when it came to be held, or when the run ended | the development manager |
 | 4 Decided, and waiting for the harness to act | the recorded decision | when it was decided | the harness |
-| 4 Waiting on other work, by decision | the decision naming that work | when it was decided | the item it waits on |
+| 4 Waiting, by decision | the decision, naming the item it waits for or the time it waits until | when it was decided | the item it waits on; for a set time, the harness, which asks the question again once that time comes |
 | 4 Cannot be met as written | the developer's raise | when it was raised | the development manager |
 | 4 Needs a design first | the label, and the stopped run that raised the question | when that run ended | the architect |
 | 5 In the merge queue | the approved change's entry | when it was admitted | the harness |
 | 5 Checked and reviewed again on latest main, or landing | the queue's current step | when the step began | the harness, or the operator where the change waits for them to merge it |
-| 5 Handed back | the queue's record of handing it back | when it was handed back | the development manager |
+| 5 Handed back | the queue's record of handing it back | when it was handed back | the development manager until they decide; after that, whoever the decision leaves it with |
 | 6 Merged | a landing on record, as below | when it landed | nobody |
 | Closed with no merge recorded | the tracker | when it was closed | nobody |
 
 Where no moment is recorded, the row says `since: not recorded`, followed by when the item was filed. It never shows the filing time as the time it entered the state.
+
+**A decision to wait covers two kinds of wait, under one detail.** The development manager may decide that a stopped run waits for another item, or that it waits until a set time. Both are Waiting, by decision, and neither asks a question while the wait stands, because the decision has been made. The row says which kind it is:
+
+- For another item, it names that item by title. When that item closes, the wait is over.
+- For a set time, it says when the decision was made and until when it holds. When the time comes, the wait is over.
+
+Once the wait is over and the stop still holds the item, it is back at Needs a decision, with the question and the choices, and it is on the development manager's list again. A change the merge queue handed back follows the same rule and stays in state 5 as Handed back: while the wait stands its row says what it waits for, and afterwards it asks the question. A decision to wait that has neither an item nor a time on record still asks the question, because nothing would ever end that wait. `yoyo status` counts an item waiting until a set time apart from those that need a decision.
+
+The table first had a name for the first kind only, Waiting on other work, by decision. An item left until a set time was then shown as needing a decision the development manager had already made (yoyodyne-15vri).
 
 **A change GitHub has answered about is a detail of its own** because GitHub no longer moves it. The answer may be that every check passed, that one failed, or that the wait ran past its limit, and the row says which, in the words the run record keeps. Shown as still in GitHub's checks, it would send a reader to GitHub, where everything is finished, while the change sits. It is due to be continued ahead of new work, so `yoyo status` already lists it as a problem, and that does not change. Where the scheduler recorded why it has not continued the run, the row gives that reason and since when.
 
@@ -297,8 +308,8 @@ The allowed moves are part of the same list as the states and their details. Eac
 | 1 | 3 | a person names it for a run although it is held |
 | 1 | 4 | it is unparked, or its last smaller piece closes, and its stopped run still needs an answer |
 | 2 | 3 | a developer slot takes it |
-| 1 or 2 | 3 | somebody marks it as taken by hand, or the last open piece of an item so marked closes |
-| 3 | 1 or 2 | the mark that it is taken by hand is cleared, or an item so marked gains an open piece |
+| 1 or 2 | 3 | somebody marks it as taken by hand; or, for an item so marked, its last open piece closes, or the last of the four reasons of test 4 that held it ends |
+| 3 | 1 or 2 | the mark that it is taken by hand is cleared, or an item so marked gains an open piece or comes to be held for one of the four reasons of test 4 |
 | 3 | 2 | a start that did not take hold is given back, to be tried again |
 | 3 | 4 | the run stops |
 | 4 | 3 | the harness carries the run on, or runs the item again |
@@ -316,6 +327,8 @@ The allowed moves are part of the same list as the states and their details. Eac
 | 6, or Closed with no merge recorded | 1 or 2 | somebody opens it again |
 | any | 1, as cannot be read | a record the item's state rests on can no longer be read |
 | 1, as cannot be read | any | the record can be read again, and the item is shown where it is |
+
+**The mark that an item is taken by hand moves it only where nothing else decides first.** The four reasons of test 4 are that the item is parked, is done in a role's conversation, needs a design, or needs a step only the operator can take. While one of them holds, or the item has an open piece, putting the mark on or taking it off leaves the item in state 1. When the last of the four reasons ends, a marked item that never had a run goes to state 3, or stays in state 1 as covered by its smaller pieces where one is open.
 
 Within state 3 the moves are:
 
@@ -446,8 +459,15 @@ For the states and the view:
 
 - Every item in the tracker is in exactly one state, and the counts in the filter add up to the number of items.
 - An item whose stopped run the development manager decided to split is in state 1 while a piece is open, and in state 4 once the last piece closes with the stop still holding it. The same item with no decision on its stop is in state 4 throughout.
-- An item marked in progress is in state 1, covered by its pieces, where it never had a run and has an open piece; in state 3, marked as taken by hand, where it never had a run and has none; in state 4 where its run ended with nobody having decided; and where its run is, while one is going. The page and `yoyo status` agree on each.
+- An item marked in progress that never had a run, and that is parked, done in a role's conversation, in need of a design, or in need of a step only the operator can take, is in state 1. Its row gives that reason and who moves it, and does not give the mark, whether or not the item has an open piece. Each of the four is checked by itself.
+- An item marked in progress that never had a run, and that none of those four reasons holds, is in state 1, covered by its pieces, where it has an open piece, and in state 3, marked as taken by hand, where it has none. When one of the four reasons starts on such an item it takes the item to state 1 under that reason, and when the last of them ends the item is where this check says.
+- An item marked in progress whose run ended with nobody having decided what follows, and which is not parked for a reason of its own, is in state 4. While a run of an item is going, the item is where its run is, whatever else holds it.
+- The page and `yoyo status` agree on each of the three checks above.
 - Every kind of stop that needs a decision has a question, who decides, and at least two choices with what follows from each.
+- A stopped run the development manager decided to leave until a set time is at Waiting, by decision. Its row says when that was decided and until when it holds, and that the harness moves it next, and it asks nothing. Once the time has come it is at Needs a decision, with its question and choices.
+- A stopped run the development manager decided should wait for another item is at Waiting, by decision, and names that item, until the item closes. Then it is at Needs a decision, where the stop still holds it.
+- A decision to wait with neither an item nor a time on record asks the question from the start.
+- A change the merge queue handed back does the same in each of those three cases, and stays in state 5 as Handed back throughout.
 - An item whose run raised that it needs a design is in state 4 while it carries the label, and in state 2 once the design lands and nothing else holds it.
 - A run waiting on GitHub's checks says GitHub moves it next. Once the answer is on its record and before it takes a slot, it says the harness does, with the answer and when it was read, whether the checks passed, failed or ran past the limit.
 - An item whose record cannot be read has a row on first load with the reason.
@@ -476,6 +496,7 @@ For the diagram:
 - Adding a new way for a run to end, or a new decision on a stop, without saying which move it makes fails a test.
 - An item that changes state in a way the list does not have is reported once to the architect, and a second item making the same move adds no second report while the first is unhandled.
 - An item that passes through several states between two maintenance passes, each by a listed move, is not reported.
+- An item marked as taken by hand that is parked, and then released, makes two listed moves and is not reported.
 
 ## What was considered and not chosen
 
