@@ -1,149 +1,356 @@
 ---
 id: workflow-diagrams
 kind: design
-title: Drawing a project's workflows on request, on the command line and the dashboard
+title: 'A picture of the workflow drawn from the configuration: the roles, their models, and who hands work to whom'
 supports:
     - v1-goals
     - configurable-workflows
 covers:
     - internal/workflow
-checked_at: d0d095c858c23822ee409c68d0862efb37ebf981
+checked_at: ee7f5486e19142ff45e91d9e1e223a22d654e412
 built: proposed
 parent: configuration
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
-    at: 2026-12-04T01:16:54.028072Z
-    reason: 'yoyodyne-ihd7.8: gives the design a list of the code it describes, internal/workflow, checked against main d7b37999. The section is copied unchanged; the code list is the only change.'
+    at: 2026-12-30T05:43:17.989286Z
+    reason: 'yoyodyne-7i1g6.1: redesigns the workflow picture so that the roles, their models and who hands work to whom come first. It answers both findings of the independent review that refused document-10.1. The table of arrows now has a row for a change the harness lands itself and gives back to a developer because it no longer applies to the target branch, and rows for what else comes back from each way of landing: a merge GitHub gave up on, a document that no longer applies, and a pull request a person closed without merging. A fourth test holds those rows to the shipped definitions. The two endings in which a role hands the item on are no longer given as every ending the definition does not name.'
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-07T21:18:45.919016Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5483, for document-5483.1 under the automatic approval policy
+    at: 2026-12-30T05:43:17.989286Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 14, for document-14.1 under the automatic approval policy
 ---
-# Drawing a project's workflows on request
+# A picture of the workflow, drawn from the configuration
 
-Part of: configuration
+Part of: overview > configuration
 
 ## What this is for
 
-The operator asked on November 19, 2026 for the harness to draw the workflows a project has configured, like the five diagrams his assistant drew by hand that week: an overview, intake, inside the harness, the merge queue, and what happens after a change lands. Drawn by hand, they stop being true the first time the configuration or the code changes. Drawn by the harness from what it actually runs, they stay true.
+On December 29, 2026 the operator asked for "a visual representation of the workflows -- for example, PM -> architect, dev manager, reviewer, developer, etc.", and said it "should be built dynamically from the configurations as they're defined." He wants to see at a glance who hands work to whom in this factory as it is set up now, and to trust the picture because nobody drew it by hand.
 
-This serves the goal that the harness's surfaces read clearly, and the brief's goal that the operator can see what the system does on their behalf. It builds on [configurable workflows](configurable-workflows.md), which made the delivery loop a definition a person can read; this design makes that definition, and the parts of the work that are still only Go code, something a person can see.
+The earlier revision of this design drew one box for each workflow. This one shows the roles first. The steps of a run come after them, on the same page.
+
+It serves the goal that the harness's surfaces read clearly, and the brief's goal that the operator can see what the system does on their behalf. The work is the epic on a picture of the workflow (yoyodyne-7i1g6). It builds on [configurable workflows](configurable-workflows.md), which made the steps of a run a definition a person can read.
+
+What this says about the code was read at main 9dadde116 on December 29, 2026. What it says about stopped runs, about documents that could not be published, and about what comes back from landing was read again the same day at 2639bbe3f.
 
 ## The rules
 
-These hold for everything this design describes, and each is enforced in code rather than left to habit.
+Each is held in code by a test, not left to habit.
 
-1. **A fixed description describes the code and never drives it.** No code chooses a next step from a fixed description. The loader that runs workflows refuses a file marked as a description, and the loader for descriptions refuses a runnable workflow.
-2. **Diagrams change nothing.** Drawing a diagram reads configuration and definitions and writes nothing: no state, no record, no file. Nothing drawn is stored; every diagram is drawn when it is asked for.
-3. **Nothing here widens what a workflow definition may configure.** The runnable workflow schema is unchanged. The fields a fixed description adds are accepted only by the description loader.
+1. **Nothing in the picture is written for the picture.** Every role, program manager, model and step comes from the configuration, the role definitions or the workflow definition. An arrow comes from the table below, whose ends are what an agent may do and never a role's name.
+2. **What is not configured is not drawn.** There is no empty place for it, and no words about it.
+3. **Drawing changes nothing.** It reads and it writes nothing. The one record this design adds is written by the scheduler, not by drawing.
+4. **Everything the picture says, the words say.** No difference rests on colour, position or a line's style alone.
+5. **What could not be read says so in its own box.** It is never left out and never guessed.
+6. **No secret and no person's account is shown.** Never shown: a credential, a token, an account's name, a channel's or a sender's identifier, a tool's arguments, a command, or the name of a person.
+7. **A fixed description describes the code and never drives it.** No code chooses a next step from one. The loader that runs workflows refuses a file marked as a description, and the loader for descriptions refuses a workflow that runs.
 
-## The drawing component
+## The picture of the roles
 
-One component in `internal/workflow` turns a workflow into a diagram. Every surface uses it, so the command line and the dashboard can never draw the same workflow differently.
+This is what a reader sees first.
 
-**Input.** The compiled, normalized definition the workflow package already produces, which is the same definition `yoyo workflow show --effective` prints, or a compiled fixed description. Optionally, a list of labels, each attached to one step by name. The component reads nothing else: it does not load configuration itself.
+### The boxes
 
-**What it works out first.** From the input it builds one plain description of the drawing: the start step; every step with its action and summary; every transition with the outcome that takes it; every end with its summary; and, for each transition, whether it goes forward, back to an earlier step, or back to the same step. Steps are ordered by their shortest distance from the start, and within one distance in the order the definition lists them. Every format below is written from this one description.
+- **The operator:** one box, always there.
+- **One box for each configured agent.** It carries the agent's configured name, the title of its role, and its models. An agent filling a role definition of the project's own shows that definition's name too.
+- **Each program manager** has its own box, with its configured name and its lane. The box says when it runs: the interval in `triggers.every`, the events in `triggers.on`, or "runs only when asked" where neither is set.
+- **The reader of outside messages,** with its model, only where the intake section has a query that is on.
+- **How a change lands:** one box, worded from the settings. It says one of: the harness puts an approved change on the target branch; an approved change joins the merge queue, which lands it; or a person merges it. The words "merge queue" appear only when `execution.merge_queue` is true.
 
-**Output, three formats:**
+**Program managers that are off or paused.** The Lead Product Manager decided that such a box stays and says so. Today no setting turns one program manager off or pauses it: an agent block has no such key, and a program manager with no triggers still runs when asked. So the box says one of the two things above. A change that adds such a setting adds its words to the box. The test described under Models below fails until it does.
 
-- **Text**, the default on a terminal, and the whole of what a terminal without graphics needs. Every distinction is a word, never a colour or a symbol alone. It looks like this for part of the delivery workflow:
+**Not in the picture:** short sessions the harness runs for itself, such as the helper that answers a question about the repository. They take no work from a role and hand none on. The outline names them in one line, so that a reader does not think they were missed.
+
+### Models
+
+A box lists every model its agent may use, one line each, saying the model, the provider that serves it, and when it is used. A version is shown where one is pinned. The lines come from:
+
+| Line | From |
+|---|---|
+| the agent's own model | the agent's `model`, `model_version` and `backend` |
+| when the first has no capacity | the agent's `failover`, where it is on |
+| for a program manager's own passes | `triggers.model` |
+| for one named recurring task | that task's `model`, where the task names this agent |
+| for work carrying a label | `execution.developer_models` |
+| for one developer slot, first and second choice | that slot's `routing` in `execution.developer_slots` |
+| for a developer's first attempt, where runs start on a cheaper model | the settings read by `internal/config/cheaperfirst.go` |
+| for coding a developer hands to a smaller session | the agent's or slot's `subagents`, where on |
+| for reviews of code, and of documents | `execution.reviewer_models` |
+
+A setting that names a kind, such as `cheaper`, is shown as the model that kind means for that provider. The pair for a slot comes from the code a run uses, `ResolveDeveloperEndpoints` and `ResolveReviewerEndpoints`, so the picture and a run cannot choose differently. Their answers also carry the account and where each setting was written. The reading copies out only the model, version, provider and the name of the setting.
+
+**A test keeps this list whole.** It goes through every key the configuration accepts (`config.SchemaKeys`). Each key that names a model, and each key that decides when an agent runs, is either used by the reading or on a short list with the reason it is not shown. A new setting on neither fails the test.
+
+### Where each arrow comes from
+
+The configuration and the role definitions say what each agent may do. They do not say who hands what to whom: that is known only by the code that carries it. So the arrows come from one table in Go. Each row has the end that hands work over, the end that takes it, what is handed over in a few plain words, and the function that carries it.
+
+**An end is what an agent may do, never a role.** An arrow is drawn from every configured agent that holds everything at one end to every configured agent that holds everything at the other, asked through `AgentConfig.Holds`. That already takes account of an agent whose tools were narrowed and of a project's own role definitions. An agent never gets an arrow to itself. The only other ends are the boxes that are not agents: the operator, the reader of outside messages, and how a change lands.
+
+The table starts as this. The piece that builds it checks each function again.
+
+| Hands over | Takes it | What | Carried by |
+|---|---|---|---|
+| the operator | `backlog.admit` | what they want | `(*Session).recordOperatorMessage` |
+| `concern.raise` | the operator | a question only they can answer | `(*Session).recordConcerns` |
+| `artifact.product.mutate`, where `approvals.brief` or `approvals.goals` is `human` | the operator | a brief or goals to approve | `(*Session).recordWrites` |
+| the reader of outside messages | `backlog.admit` | a message that may be work | `(Scheduler).startIntakeRuns` |
+| `backlog.admit` | `work-item.finished-note` | work to carry out in its own conversation | `readmodel.ConversationWork` |
+| `work-item.finished-note` | `backlog.admit` | that work, finished | `(*Session).recordFinished` |
+| `backlog.admit` | `worktree.mutate` | work to build | `(Scheduler).Schedule` |
+| `work.decompose` without `backlog.admit` | `worktree.mutate` | pieces of larger work | `(Scheduler).Schedule` |
+| `work-item.admit` | `worktree.mutate` | work it admits inside its own lane | `(Scheduler).Schedule` |
+| `lane-report.write` and `report.file` | `backlog.admit` | requests, and a summary of each pass | `(*Session).recordReports` |
+| `pass.request` | `lane-report.write` | a request to look at something now | `(*Session).performPassRequest` |
+| `worktree.mutate` | `review.verdict` | a change to judge | `(*activeRun).reviewChange` |
+| `review.verdict` | `worktree.mutate` | what to fix | `(*activeRun).handBackForRepair` |
+| `artifact.design.mutate` | `review.verdict` | a document to judge | `(Pipeline).PublishDocument` |
+| `artifact.product.mutate` | `review.verdict` | a document to judge | `(Pipeline).PublishDocument` |
+| `review.verdict` | `artifact.design.mutate` | a document to revise | `documentDelivery` |
+| `review.verdict` | `artifact.product.mutate` | a document to revise | `documentDelivery` |
+| `artifact.design.mutate` | `work.triage` | a document that could not be published and that nothing judged | `(Pipeline).handOverDocument` |
+| `artifact.product.mutate` | `work.triage` | a document that could not be published and that nothing judged | `(Pipeline).handOverDocument` |
+| `worktree.mutate` | `artifact.design.mutate` | a question the design has to answer | `(*activeRun).returnForDesign` |
+| `worktree.mutate` and `amendment.propose` | `amendment.decide` | a proposed change to a document | `(*activeRun).collectAmendments` |
+| `worktree.mutate` | `work.triage` | a run that stopped | `(Docketer).Build` |
+| `worktree.mutate` | `work.triage` | a work item that cannot be met as it is written | `(*activeRun).escalate` |
+| `review.verdict` | `work.triage` | a work item that cannot be met as it is written | `(*activeRun).escalate` |
+| `work.triage` | `worktree.mutate` | a decision to repair it or run it again | `(CarryOut).Carry` |
+| `review.verdict` | how a change lands, where the harness or the merge queue lands it | an approved change | `(*activeRun).promoteApproved` |
+| `review.verdict` | how a change lands, where a person merges | an approved change | `(*activeRun).handOverApproved` |
+| how a change lands, where the harness lands it itself | `worktree.mutate` | a change to bring up to date with the target branch | `(*activeRun).continueOnRebaseConflict` |
+| how a change lands, where the harness lands it itself | `work.triage` | an approved change that GitHub did not merge | `(Reconciler).settleDroppedMergeWith` |
+| how a change lands, where the harness lands it itself | `artifact.design.mutate` | a document that no longer applies there | `documentDelivery` |
+| how a change lands, where the harness lands it itself | `artifact.product.mutate` | a document that no longer applies there | `documentDelivery` |
+| how a change lands, with the merge queue on | `review.verdict` | the change combined with the target branch, to judge | `(MergeQueueWorker).ask` |
+| how a change lands, with the merge queue on | `work.triage` | a change that failed there | `(MergeQueueRunHandback).HandBack` |
+| how a change lands, with the merge queue on | `worktree.mutate` | a change to bring up to date with the target branch | `(MergeQueueRunHandback).catchUp` |
+| how a change lands, with the merge queue on | `artifact.design.mutate` | a document that was refused there | `documentDelivery` |
+| how a change lands, with the merge queue on | `artifact.product.mutate` | a document that was refused there | `documentDelivery` |
+| how a change lands, where a person merges | the operator | a change to merge | `(*activeRun).handOverApproved` |
+| how a change lands, where a person merges | `worktree.mutate` | changes asked for on the pull request | `(Reconciler).takeUpFeedback` |
+| how a change lands, where a person merges | `worktree.mutate` | a change to bring up to date with the target branch | `(*activeRun).handUpToDateConflict` |
+| how a change lands, where a person merges | `work.triage` | a comment on the pull request | `(Reconciler).listComment` |
+| how a change lands, where a person merges | `backlog.admit` | a pull request closed without being merged | `(Reconciler).returnPersonMergeClosed` |
+
+"Where the harness lands it itself" means that no person approves the landing and the merge queue is off, which is what a project gets unless its settings say otherwise.
+
+Five of these are easy to get wrong:
+
+- **A reviewer proposes no change to a document.** The harness reads proposals from a developer's reply and from no other. A program manager also holds `amendment.propose`, but nothing reads a proposal from its conversation yet (`declaredAhead` in `internal/rolecapability/bundles.go`). So the end is both permissions together. That gives a program manager no such arrow, and none to a developer whose permission to propose was taken away. The change that starts reading proposals from a conversation adds a row for it.
+- **Either the developer or the reviewer can say that a work item cannot be met.** The run ends there, the item is set aside, and the development manager decides (`State.EscalatedBy` in `internal/runstate/state.go` names which of the two said it). So there are two rows, and the reviewer's box has an arrow to the development manager.
+- **A change the harness lands itself can come back.** Where the target branch moved and the approved change no longer applies to it, a developer gets the change back to bring it up to date, as the outcome `reconciling` in the shipped definition says. A run has up to three such attempts (`runstate.MaxReconciliations`). When they are used up, or when other changes have landed first too many times, the run stops, and the row for a run that stopped covers it. A change that is brought up to date is checked and reviewed again by the same run, so the row for a change to judge covers that. The one ending those two rows do not cover comes after the run has asked GitHub to merge its pull request: where GitHub gives the merge up, or the harness takes it back because its checks fail, the development manager decides.
+- **A change that fails in the merge queue goes to the development manager,** who decides what happens to it, with two exceptions:
+  - A developer gets it back directly to bring it up to date with the target branch. Where the approved change no longer merges, a run has up to three such attempts (`runstate.MaxReconciliations`), and the count includes attempts it used on a conflict met before the queue. Where a check fails only with the change merged onto the target, and passes on the target alone, a run has one separate attempt (`QueueCheckCatchUp`). A run that has used its attempts, or that can no longer be continued, goes to the development manager instead.
+  - Where the queue lets an approved change go for a reason that says nothing about the change, the harness takes it up again itself, so nobody is handed anything and there is no arrow.
+- **A document that was judged and refused goes back to the role that owns it,** never to a developer, whether its own run or the merge queue refused it. So does one that was approved and then met a conflict on the target branch. A document whose publishing stopped with nothing judging it goes to the development manager when the harness cannot usefully try it again: after the last of its attempts, or at once where the copy on the target branch changed after the text was written (`handOverDocument` in `internal/orchestrator/documentpublication.go`).
+
+The picture and the outline give no number of attempts. The numbers above are for whoever builds the table, and the code is where they are set.
+
+A check that fails before a review also sends the change back to the developer. The harness runs the checks and no box stands for them, so that is not an arrow here. It is shown in the steps of a run.
+
+So a program manager has two arrows, as the Lead Product Manager decided: one for its requests to her, and one for work it admits in its own lane.
+
+Two things that would draw an arrow between almost every pair of boxes are written inside the box instead: which agents may ask it a question (`exchange.ask` and `exchange.answer`), and that any role's reports reach it (`report.file`). A program manager's own reports are the exception above, because that is how it asks for work outside its lane.
+
+Work handed over only while the operator has named an epic is not drawn, because naming an epic is not a setting. One example is a request on a pull request that falls outside the epic, which goes to the Lead Product Manager as a question.
+
+A row may also name a setting it depends on. The rows above that say "where" or "with the merge queue on" do. So does any row whose taker is the operator because of an approval setting: where `approvals` has the operator approve designs, work items or releases, an arrow for that kind goes to the operator from the agents that produce it.
+
+**Four tests hold the table to the code:**
+
+1. Every function a row names exists. A renamed or removed function fails the test, which names the row.
+2. Every capability in `capability.All()` is used by a row, or is on a list of those that hand nothing over, with a reason. Most only read. A new capability on neither list fails.
+3. The tests that already carry work from one role to another, such as a review sent back or a stopped run put to the development manager, note which row they went through, and which agent or box really gave the work and which took it. A row that no test goes through fails. So does a note whose giver or taker does not hold what that end of the row says. The second half is what finds a row that names a real function and the wrong role.
+4. In both shipped definitions, every outcome of the step that lands or publishes a change, other than the one that goes on to the next step, is named by a row for that way of landing, or is on a short list with the reason it is not. `superseded` is on that list, because the same run checks the change again and nobody is handed anything. This is the test that would have found the arrow an earlier version of this table lacked.
+
+These are what "a test fails if the picture and the code disagree" means here. What they cannot catch is a new way of handing work over that uses capabilities already in the table and that no shipped definition has an outcome for. The reviewer of such a change is told by the comment above the table to look for its row.
+
+**What is missing from the configuration.** Nothing has to be added to it, or to the role definitions. Adding a list of arrows there was considered and is rejected below.
+
+### How it is laid out
+
+Go works out every position. The browser only highlights and opens what is there.
+
+- **Wide:** the operator is at the top, then the roles that decide, then the roles that work inside a run, and last how a change lands. An agent works inside a run if it holds `worktree.mutate` or `review.verdict`. Program managers share a row, which wraps after four. An arrow between neighbouring rows is direct. A longer one runs in a channel of its own at the side, so that no two lie on each other.
+- **One column,** for a window under 640 pixels: the same boxes in the same order. The arrows that leave a box are lines of text under it, such as "to reviewer: a change to judge".
+
+Two boxes with more than one arrow between them in the same direction get one line, which carries the words of each.
+
+Long names wrap inside their box and are never cut. A test lays out a configuration with twelve program managers and names of sixty characters, in both arrangements, and fails if two boxes overlap, if text leaves its box, or if an arrow crosses a box. The same input always gives the same bytes.
+
+## The page and the command
+
+**One page, named Workflow,** at `/workflow`, in the dashboard's menu beside Backlog and Delivery. The roles come first and the steps of a run are below them, each with a heading that can be linked to. Two pages were considered. One is better because the operator's question runs from one to the other, and following an arrow should not need a change of page.
+
+**The command:** `yoyo workflow draw` draws the roles, `yoyo workflow draw run` the steps of a run, and `yoyo workflow draw queue` the merge queue where there is one. `--format text` is the default and `--format svg` gives the picture. `--narrow` gives the one column.
+
+Both read one new reading in the read model and give it to one drawing component, so they cannot show different things. This keeps [the rule that every surface shows one read model](../decisions/invariants/surfaces-project-one-read-model.md).
+
+**Choosing a box** opens a panel beside the picture, or under the box on a narrow window. It says what the role is responsible for, what it may do in plain words, every model with when it is used, its arrows in and out, and which settings all of that came from. Each capability has one plain sentence in a table that a test holds complete. The panel has no control that changes anything. A link opens the work items page as the reader left it: that page has no choice of role or lane today, and none is asked for here.
+
+**No running counts.** The picture says how the factory is set up. What is running now is on the front page and the work items page, and a second place for it would be a second thing to keep right.
+
+**Reading it without a mouse, without colour and without the picture.** Every box is reached with Tab in the order it is drawn, opened with Enter and closed with Escape, which returns to the box. The page follows [the dashboard's styles](../parts/dashboard-styles.md): named colours only, which give both colour schemes; at least 24 pixels to tap; and nothing off the side at 390 pixels. Under the picture is the whole outline as text. For the roles it looks like this:
 
 ```
-delivery: claim a work item, develop a change, check it, and promote it
-starts at: claim
-
-step develop (action candidate.develop)
-  invoke the developer in this run's worktree, and publish what the attempt produced
-  run by: developer, routed per developer slot (from execution settings)
-  when produced, goes to: check
-  when reissued, goes back to: develop (the same step)
-
-end delivered
-  the change is on the target branch
+factory-flow-pm (program manager), lane factory-flow
+  model: sonnet, served by claude-code
+  runs every 45 minutes
+  hands to product-manager: requests, and a summary of each pass
+  hands to developer: work it admits inside its own lane
+  takes from product-manager: a request to look at something now
 ```
 
-  Labels appear as lines under their step, each ending with the setting it came from. An end is always written as "end", a transition to an earlier step as "goes back to", and one to the same step says so in words.
+The SVG uses the names of the styles, never colour values. When the command writes one to a file, it adds a style block with the values for both schemes, and a test compares those with `dashboard.css`. Every name is escaped before it goes into an SVG.
 
-- **SVG**, a picture the harness lays out itself, with no outside program and no script library. Steps sit in columns by their distance from the start. Forward transitions are straight arrows labelled with their outcome; transitions back are drawn as curves below, labelled the same way; a transition to the same step is a labelled loop. The start has an arrow marked "start", and every end has a double border and the word "end" in it, so nothing depends on colour. The same input always gives the same bytes, so a test can compare the output exactly.
-- **Mermaid**, as text a person can paste into a document that renders it. Nothing in the harness renders it.
+## Which configuration is drawn
 
-## The command and the dashboard page
+The scheduler reads the configuration file again before every pull (`openPull` in `internal/cli/schedule.go`), and a run keeps what its own pull read. The dashboard is a separate process and reads the file afresh when it needs it. So the file can hold a change that no pull has read yet, or one that no pull can read.
 
-**The command:** `yoyo workflow draw [workflow id] [--format text|svg|mermaid] [--bare]`. With no id it draws `delivery`. `overview` draws the overview below. `--bare` leaves the labels out. It prints to standard output and changes nothing.
+**In service means what the scheduler read at its latest successful pull.** After each such pull the scheduler works out the reading. If it differs from the one it kept, it replaces one file, `workflow-picture.json`, in the product's state folder. The file holds the reading, the configuration's revision, when it was first loaded, and what was added, removed or changed since the one before.
 
-**The dashboard page:** one page listing the project's workflows, the overview first, each drawn as SVG with its text outline beneath it, so a reader without graphics loses nothing. It takes no action and offers none.
+The page draws from that file and says one of these at the top:
 
-Both surfaces read the workflows and their labels through one new reading in the read model: the effective definitions, the fixed descriptions, and the labels for each, as of the configuration the running harness has loaded. Both then hand that reading to the drawing component. This keeps the rule in [surfaces project one read model](../decisions/invariants/surfaces-project-one-read-model.md).
+| When | What it says |
+|---|---|
+| the file gives the same reading | Drawn from the configuration loaded at 14:05 PST. |
+| the file gives a different one | The same, then: The file has changed since. The change is not in service yet. It lists what differs. |
+| the file cannot be loaded | The same, then: The file cannot be loaded now, so this is the last one that could be. It gives the reason, without any value from the file. |
+| no scheduler is running | The same, then: No scheduler is running. This is what it last loaded. |
+| no scheduler has ever recorded one | Drawn from the file as it is now. No scheduler has loaded it yet. |
 
-**What each diagram is labelled with.** Every label comes from the effective configuration or from the harness's own list of steps, never from text written for the diagram, and each names the setting it came from:
+While the page is open it asks again as the other pages do. When the reading has changed it draws again, says what was added, removed or changed, and keeps the box that was open and the place the reader had scrolled to. If the open box is gone, the panel says so.
 
-- **Which role acts at a step.** This comes from the action's registered description of the authority it needs and the role bundle that holds that authority. For a developer or reviewer step, it also names the backend and model each is routed to.
-- **Which checks run.** On a step whose action runs the project's checks: the name of each check the project declares.
-- **Who approves a landing.** On the step that promotes a change: how the project lands changes (directly, through the harness's merge queue, to a local branch, or merged by a person), and whether a person's approval is required.
-- **On the overview:** who admits work at intake, and the approval setting for each kind of document.
+**About the new file.** It has one writer, the scheduler. It holds back no work and remembers nothing that is owed, so it is not a record of waiting work. If it is lost or cannot be read, the next pull writes it again. It follows [the rules for records several builds share](../decisions/records-shared-across-builds.md). A failure to write it is logged and never stops a pull. It holds only what the picture may show, so rule 6 is kept where it is written and not only where it is drawn.
 
-No label carries a credential, an account identifier or a token. A setting the harness cannot read is labelled as not read, never left out silently.
+## The steps of a run
 
-## The three fixed descriptions
+Below the roles, the page draws the workflow definition a run of this project follows, from the same compiled definition the harness loads. For each step it shows the step, what it does, and where each outcome goes, with words for "goes back to" and "ends". Steps are ordered by their distance from the start.
 
-Intake, the merge queue, and what happens after a change lands are steps in Go code, not definitions. Each gets a fixed description, a file written in the same shape as a workflow definition so the same component can draw it.
+The labels come from the configuration:
 
-**Where they live.** Each file sits in the Go package that holds the code it describes, named `intake.workflow.yaml`, `queue.workflow.yaml` and `landed.workflow.yaml`, and is built into the binary with that package. Which package holds each is settled by the build piece that writes it, after reading that code. This design does not name the packages, because they were not read when it was written.
+- **Who does it.** Where the step's action calls an AI provider, it is the configured agent that holds everything the action needs. Where it does not, it is the harness. Where no configured agent holds it all, the step says so.
+- **Which checks run,** by the name of each check and never its command. Where a check has no name apart from its command, it is counted.
+- **How it lands,** in the same words as the box in the roles picture.
 
-**Their shape.** The same states, transitions and ends as a runnable definition, with these differences, which only the description loader accepts:
+Six facts about the code have to be shown truthfully:
 
-- `describes: code` at the top, which marks the file as a description;
-- on each state, `code:`, naming the Go function that performs that step;
-- on an end, `next:`, naming the workflow it hands work on to, where it hands work on;
-- at the top, `follows:`, naming the workflow, and the step or end within it, that this one starts from.
+1. **The definition is followed beside a run and does not drive it** (`internal/orchestrator/declarative.go`). So where `execution.declarative_delivery` is off, or the project's own copy differs from the one the build ships (`DeliveryDefinitionDrift`), the page says so, says that runs follow the built steps, and lists what differs.
+2. **A project where a person merges follows another definition,** `delivery-human-approval`. The page draws the one this project's runs are given.
+3. **With the merge queue on, a run ends when its change joins the queue** (`internal/orchestrator/mergequeueadmission.go`). What can happen to the change after that is drawn from the queue's description and not from the outcomes of the run's landing step.
+4. **Who hears of a stopped run is decided by one function, not by which end it reached.** The next section says what the picture shows for it.
+5. **A run can end in ways the definition has no outcome for.** In two of them a role hands the item on (`raisesAnEscalation` in `internal/orchestrator/declarative.go`): a developer or a reviewer says that the work item cannot be met, which goes to the development manager; or a developer says that the item needs an answer from the design first, which goes to the architect. The others are failures. The comment on `observeUnfinished` in the same file gives examples, such as a review that ended without a verdict. Under the steps the page describes the two in words, and then says: "A run can also end because something failed that these steps do not name." It never presents the two as the whole list. The definition is not changed for any of them.
+6. **Some summaries in the shipped definitions have to be reworded before they are shown.** The one at the top uses a word the operator has ruled out, the one named in the last of the operating rules. The summary of the `blocked` end says a person decides, where it is the development manager. The summary of the `abandoned` end in `internal/orchestrator/delivery.yaml` says there is nothing for anybody to decide, which is not true of every run that ends there. The piece that draws the steps rewords them in the shipped definitions, and in this repository's own copy under `.yoyodyne/workflows` in the same change, because a summary counts toward the definition's digest. That path needs a grant on the work item.
 
-The delivery definition is not changed. The overview is drawn from these `follows` and `next` links alone: one box per workflow, joined where one hands work to another.
+### What the picture says about a run that stopped
 
-**How each drift test finds the code and the description disagreeing.** Each description has its own test, in its own package, in two halves.
+The definition has two ends for a run that stopped, `blocked` and `abandoned`. Neither end says by itself whether anybody is asked to decide. One function decides that for each run, `State.StopGoesOnTheList` in `internal/runstate/runstop.go`, from the run's own record.
 
-1. **Names.** Every `code:` names a function that exists in the package. The outcomes a description lists for a step must match the set of outcomes the code declares for that step, in both directions: an outcome the code returns that the description lacks fails, and one the description lists that the code never returns fails. The code declares a step's outcomes as one typed list beside the function, which is the only change this asks of that code.
-2. **Paths.** While the package's existing tests run, each step records the step it ran and the outcome it returned through one recording call that decides nothing. Every recorded move from one step to the next must be a transition the description allows. This is how the delivery definition is already held to the paths the pipeline records.
+**The page does not repeat that function's cases.** Under the two ends it says: "When a run stops, the harness decides from the run's record whether the development manager has to decide what happens next. Her list shows which runs those are." This design does not list the cases either. That function is the only place they are stated. Two earlier versions of this section listed them in words, and both were wrong.
 
-A failure names the description, the step and the outcome, and says which side lacks it. Changing the code without changing its description, or the other way round, fails `make test`.
+A run that publishes a document has a sentence of its own: "A document that was judged and refused goes back to the role that owns it. One that could not be published, and that nothing judged, goes to the development manager when trying it again would not help."
 
-## Cost, restarts and what anyone can see
+A test holds the reworded summaries to this. It fails if the summary of either end says who decides, or that nobody does.
 
-Drawing calls no AI provider and costs nothing but local reading. It holds no lease and keeps nothing, so a restart affects nothing: the next request draws again from what is loaded. The drift tests run in `make test` with the packages they cover, adding only the recording calls to tests that already run.
+## The merge queue
 
-## Alternatives rejected
+The queue is Go code and not a definition. It gets a fixed description, `queue.workflow.yaml`, beside the code it describes and built into the binary. It has the same steps, outcomes and ends as a definition, with these additions that only the description loader accepts:
 
-- **Graphviz.** Every machine would have to install a program before a diagram could be drawn, which the readme alone would then have to explain.
-- **Drawing in the dashboard with a script library.** That would be a second drawing source beside the text outline, and the two could disagree. One layout in Go writes every format.
-- **Converting intake, the merge queue and what happens after landing into workflows that actually run.** That is the conversion order the configurable workflows design already sets, under its own conditions. A description that only describes the code is the cheap, honest step now, and it is the starting point for converting later.
-- **Diagrams written by hand into the documentation.** They go out of date, which is the problem the operator asked to end.
-- **Storing drawn diagrams.** A stored drawing goes out of date the same way.
+- `describes: code` at the top, which marks it as a description;
+- `code:` on each step, naming the Go function that performs it;
+- `next:` on an end, naming where it hands work on;
+- `follows:` at the top, naming the step of a run it starts from.
+
+**With the queue off or absent, nothing of it is drawn or read.** The words "merge queue" are nowhere in the picture, the outline or the steps, and `yoyo workflow draw queue` says that this project lands changes another way. Off and absent are one case in the code, because the switch is false unless a file turns it on. Each still has its own test, because each is a file somebody can write.
+
+**A test fails when the description and the code disagree,** in two halves:
+
+1. Every `code:` names a function that exists, and the outcomes the description lists for a step are exactly those the code declares for it. The code declares them as one list beside the function.
+2. While the package's existing tests run, each step notes the step and the outcome through one call that decides nothing. Every move noted has to be one the description allows.
+
+A failure names the step, the outcome, and which side lacks it.
+
+## What goes from the earlier design
+
+- **The description of intake.** The roles picture shows who admits work, which is what was asked. The steps inside intake were not asked for.
+- **The description of what happens after a change lands.** The same.
+- **The overview with one box for each workflow.** The roles picture takes its place.
+- **Output in Mermaid.** Nobody asked for it, and it would be a third form to keep in step.
+
+**A passage elsewhere that this makes out of date.** The section "Definitions and validation" of [configurable workflows](configurable-workflows.md) ends with a paragraph that begins "A definition can also be drawn." It says this design draws the definitions and adds fixed descriptions of intake, the merge queue and what happens after a change lands. The first is no longer the main thing drawn, and two of the three descriptions are gone. Until that paragraph is corrected, this document is the one to follow. It is replaced by:
+
+> A project's workflow can also be drawn. [A picture of the workflow](workflow-diagrams.md) sets `yoyo workflow draw` and a dashboard page. Both show first the project's roles, their models and who hands work to whom, and then the steps of the definition a run follows. The merge queue, which is still Go code rather than a definition, gets a fixed description, which is shown only where the queue is on. A fixed description is not a workflow: it carries `describes: code`, the loader for runnable definitions refuses it, only the description loader accepts its extra fields, and no code chooses a step from it. Drawing adds nothing a definition may configure, and it is not the visual authoring the conversion order below leaves for demonstrated need: it shows how the project is set up and never edits it.
+
+The architect owns both documents and publishes that correction as its own revision, once this one is on main.
 
 ## What to build
 
-In this order, for the Lead Product Manager to admit and the development manager to split further if needed:
+In this order. Sizes are changed lines, code and tests together. The Lead Product Manager admits and orders these; the development manager may split them further.
 
-1. The drawing component in `internal/workflow`, with the plain description of the drawing and the text, SVG and Mermaid formats. Tests compare its output for this project's delivery definition exactly.
-2. `yoyo workflow draw` for runnable workflows, without labels.
-3. The read model's workflows reading with labels, and the command drawing from it.
-4. The description loader and its fields, with both loaders refusing each other's files, and a test of each refusal.
-5. The merge queue's description and its drift test.
-6. The intake description and its drift test.
-7. The description of what happens after a change lands, and its drift test.
-8. The overview, drawn from the descriptions' links.
-9. The dashboard page.
-10. The operations guide's description of `yoyo workflow draw` and the dashboard page.
+| Piece | What | Size | Work item |
+|---|---|---|---|
+| 1 | **The roles picture from the command line.** The reading of agents, models and program managers; the table of arrows with its tests; the drawing component with text and the wide SVG; `yoyo workflow draw`. It draws from the file as it is now and says so. The operator can open the SVG in a browser. | about 1,000 | change yoyodyne-ifd.436.29 to this |
+| 2 | **The Workflow page.** The page, its place in the menu, both arrangements, both colour schemes, Tab order, and the outline under the picture. | about 600 | change yoyodyne-ifd.436.33 to this |
+| 3 | **Boxes that open.** The panel, the plain sentence for each capability, and the settings each box came from. | about 450 | new |
+| 4 | **The configuration in service.** The scheduler's file, the sentences at the top, what changed, and drawing again in place. | about 500 | new |
+| 5 | **The steps of a run,** with their labels, below the roles and as `yoyo workflow draw run`; the six facts above, with the reworded summaries and their test, and the sentences about a run that stopped. | about 600 | change yoyodyne-ifd.436.30 to this |
+| 6 | **The merge queue's description,** its loader and its test, drawn only when the queue is on. | about 600 | keep yoyodyne-ifd.436.31, after piece 5 |
+| 7 | **Following one path at a time,** choosing an arrow or a box to highlight everything it leads to, with the same in words; and the guide's description of the page and the command. | about 350 | new |
+
+**Piece 1 is over the usual range on purpose.** Its reading or its table alone would give the operator nothing to open, and the four conditions of the epic can only be tested on something drawn. If it passes 1,200 lines, the model lines for developer slots, labels and smaller sessions move to a piece of their own directly after it. The box then says "and others, not shown yet" where any of those is set.
+
+Pieces 2 and 5 need piece 1. Pieces 3 and 4 need piece 2. Piece 7 needs pieces 3 and 6.
+
+**Retire yoyodyne-ifd.436.32,** the descriptions of intake and of what happens after a landing.
+
+Until piece 4 is on main, the page and the command draw the file as it is now and say exactly that. They never claim it is in service.
+
+## The epic's four conditions, and the test that shows each
+
+Each test loads a configuration from a file, as the harness does, and looks at the text, the wide SVG and the narrow SVG. Each piece that adds a surface runs the same four on it, in the browser for the page.
+
+| Condition | Test | What it does |
+|---|---|---|
+| no merge queue configured, none shown | `TestNoMergeQueueAppearsWhenItIsOffOrAbsent` | Two cases: `merge_queue: false`, and no such key. The words appear nowhere, and how a change lands is still there, with its arrow back to the developer. A third case turns the queue on and finds it. |
+| every program manager has its own box | `TestAProgramManagersBoxComesAndGoesWithItsConfiguration` | Adds one by name and lane, finds its box and its two arrows, removes it, and finds neither. With none at all, no words mention one. |
+| every agent's box shows its model now | `TestABoxShowsTheModelConfiguredNow` | For every configured agent, changes its model and finds the new one and not the old. Repeats for a slot, a label, a failover and a trigger. |
+| nothing is written by hand | `TestAPictureOfAnotherConfigurationHoldsOnlyWhatItConfigures` | Draws a project with other agent names, other models, a role definition of its own, fewer roles and its own workflow. Every name in the picture is in that configuration, and none of this project's names appears. |
+
+## Cost, restarts and failures
+
+Drawing calls no AI provider. The reading is worked out from a configuration the scheduler has already loaded, once for each pull, and the file is written only when it changes. A restart loses nothing: the page draws from the file, and the scheduler writes it again if it is gone. An agent or setting that cannot be read marks its own box and leaves the rest of the picture whole.
+
+## Alternatives rejected
+
+- **A list of arrows in the configuration.** A person would then draw the picture by hand in another file. It could say that the reviewer hands work to the architect while the code does nothing of the kind.
+- **Arrows worked out from past runs and conversations.** A new project would have none, and one that never had a stopped run would lack that arrow. It would show what has happened and not how the factory is set up.
+- **Arrows between role names.** A project with its own role definition, or an agent whose tools were narrowed, would get arrows for things it may not do.
+- **Listing on the page which stopped runs reach the development manager.** It would be a second statement of a rule one function owns, and the two would come apart.
+- **Drawing in the browser with a script library.** That would be a second layout beside the text, and the two could disagree. One layout in Go gives every form.
+- **An outside drawing program.** Every machine would have to install it first.
+- **Drawing the file as it is on disk, always.** It would show a change as though it were already active when the scheduler had not read it, or could not.
+- **Asking the running scheduler.** It serves nothing to other processes, and the page would be blank whenever it was stopped.
 
 ## What a reviewer can check
 
-- Drawing any workflow writes nothing anywhere.
-- The loader that runs workflows refuses a file with `describes: code`, and no code chooses a step from a description.
-- The text format carries every distinction the SVG does, in words.
-- Every label names the setting it came from and carries no credential.
-- Changing a described step's outcomes, or the paths between its steps, without changing its description fails `make test`, naming the step.
-- The command line and the dashboard draw from one reading of the read model.
+- No role, agent, model, program manager or step is named in the drawing code or in the page's files.
+- The table of arrows has no role in it, and its four tests are there.
+- The picture of the shipped configuration has no arrow from the reviewer that says a change to a document is proposed, and has one from the reviewer to the development manager that says a work item cannot be met.
+- Under each of the three ways a change can land, the picture has an arrow from that box back to the developer.
+- The page does not present the two endings in which a role hands the item on as every ending the steps do not name.
+- The page lists no cases for which stopped runs reach the development manager, and neither end's summary says who decides or that nobody does.
+- The four tests of the epic's conditions pass on every surface the change adds.
+- The outline says everything the SVG does.
+- `workflow-picture.json` has one writer and holds nothing rule 6 excludes. A test with a configuration full of accounts, tokens, channels and people finds none of them in the file or on the page.
+- Drawing writes nothing.
+
+## Still open
+
+- **The look.** The operator has seen a prototype and has not said whether its look is right. The arrangement above follows it. A change he asks for is a change to the layout in piece 1 and to nothing else here.
+- **The functions in the table of arrows.** On December 29, 2026 the rows for reviews, documents, proposed changes, stopped runs, work items that cannot be met, and all three ways a change lands were read in the code. For the rest, the function was found and what it hands over was not followed from end to end; the row for outside messages is the least certain. Piece 1 confirms each and corrects this table where one is wrong.
