@@ -177,10 +177,29 @@ func writesTo(store string) storeWrites {
 	}
 	defer directory.Close()
 	writes, ok := readWrites(directory)
-	if !ok && changeWrites(directory, func(*storeWrites) {}) == nil {
-		writes, _ = readWrites(directory)
+	if !ok {
+		writes, _ = firstWrites(directory)
 	}
 	return writes
+}
+
+// firstWrites makes a mark where the store has none that can be read. It looks
+// again under the lock, because callers that find none at the same moment must
+// all be given the one the first of them makes: replacing it would say a write
+// was made, and end the use of a read already begun under it.
+func firstWrites(directory *repowrite.PinnedRoot) (storeWrites, error) {
+	var writes storeWrites
+	err := lockedWrites(directory, func() error {
+		kept, ok := readWrites(directory)
+		if ok {
+			writes = kept
+			return nil
+		}
+		made, err := replaceWrites(directory, storeWrites{})
+		writes = made
+		return err
+	})
+	return writes, err
 }
 
 // keepAnswer keeps data as the answer to args, read under mark from begun, where
@@ -254,6 +273,25 @@ func (c Client) noteWrite(limit time.Duration) (ended func()) {
 // changeWrites replaces the store's mark, making change to the rest of what is
 // known of its writes. What cannot be read is started afresh.
 func changeWrites(directory *repowrite.PinnedRoot, change func(*storeWrites)) error {
+	return lockedWrites(directory, func() error {
+		writes, _ := readWrites(directory)
+		if writes.UnderWay == nil {
+			writes.UnderWay = map[string]time.Time{}
+		}
+		now := time.Now()
+		for id, until := range writes.UnderWay {
+			if !now.Before(until) {
+				delete(writes.UnderWay, id)
+			}
+		}
+		change(&writes)
+		_, err := replaceWrites(directory, writes)
+		return err
+	})
+}
+
+// lockedWrites runs do holding the lock the mark is changed under.
+func lockedWrites(directory *repowrite.PinnedRoot, do func() error) error {
 	lock, err := directory.OpenLock(writesLockName, 0o600)
 	if err != nil {
 		return err
@@ -265,23 +303,21 @@ func changeWrites(directory *repowrite.PinnedRoot, change func(*storeWrites)) er
 		return err
 	}
 	defer func() { _ = unlockWriteFile(lock) }()
-	writes, _ := readWrites(directory)
-	if writes.UnderWay == nil {
-		writes.UnderWay = map[string]time.Time{}
-	}
-	now := time.Now()
-	for id, until := range writes.UnderWay {
-		if !now.Before(until) {
-			delete(writes.UnderWay, id)
-		}
-	}
-	change(&writes)
+	return do()
+}
+
+// replaceWrites keeps writes under a new mark, and returns what it kept. The
+// lock is held by its caller.
+func replaceWrites(directory *repowrite.PinnedRoot, writes storeWrites) (storeWrites, error) {
 	writes.Format, writes.Mark = answersFormat, rand.Text()
 	content, err := json.Marshal(writes)
-	if err != nil {
-		return err
+	if err == nil {
+		err = directory.ReplaceFile(writesName, content, 0o600)
 	}
-	return directory.ReplaceFile(writesName, content, 0o600)
+	if err != nil {
+		return storeWrites{}, err
+	}
+	return writes, nil
 }
 
 func readWrites(directory *repowrite.PinnedRoot) (storeWrites, bool) {
