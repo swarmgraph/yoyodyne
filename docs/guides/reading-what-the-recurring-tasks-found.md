@@ -17,7 +17,7 @@ covers:
     - internal/readmodel/amendments.go
     - internal/readmodel/failingtasks.go
     - internal/slack/failingtasks.go
-checked_at: 175fc56fe42f69cd84cb709e0cc170ec8a6bac5d
+checked_at: b35f6b71b59b9e36db705badde95b44ba0568118
 built: built
 parent: conversations
 status: active

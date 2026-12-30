@@ -8,7 +8,7 @@ covers:
     - internal/orchestrator/mergequeue*.go
     - internal/runstate
     - internal/gitworktree
-checked_at: 7945cd9feeaa5ce2d9293c12413a572551c7c55d
+checked_at: a1689268b2dcb69be2709686a95de185418e7cf0
 parent: overview
 status: active
 revision: 7

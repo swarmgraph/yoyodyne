@@ -8,7 +8,7 @@ covers:
     - internal/slack
     - internal/cli/slack.go
     - internal/doctor/slack.go
-checked_at: d23ba4959cc87ee93eaff5513eec2d5375456cd5
+checked_at: 50903404e3f296aea6d8fd7e66dca667fc3921e6
 parent: overview
 status: active
 revision: 3

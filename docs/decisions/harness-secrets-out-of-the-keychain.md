@@ -9,7 +9,7 @@ covers:
     - internal/dashboard/token.go
     - internal/slack/supervise.go
     - internal/mcpcredential
-checked_at: fc2479b8f09ce3c342af69e28f0aa0c2b4eb8061
+checked_at: eac1a331e92231fab661356b68cf64011678da55
 built: proposed
 parent: developer-runs
 status: active

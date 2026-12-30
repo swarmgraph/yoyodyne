@@ -8,7 +8,7 @@ supports:
 covers:
     - internal/publish
     - internal/orchestrator/delivery-human-approval.yaml
-checked_at: 535b39ec38daef06a6af127bddd74694e173e611
+checked_at: 7945cd9feeaa5ce2d9293c12413a572551c7c55d
 built: built
 parent: independent-review
 status: active
@@ -27,7 +27,7 @@ approved:
 ---
 # Human merge approval keeps checks, independent review and repair rounds
 
-Part of: independent-review
+Part of: overview > independent-review
 
 ## Decision
 

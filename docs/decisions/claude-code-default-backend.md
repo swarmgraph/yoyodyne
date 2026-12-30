@@ -8,7 +8,7 @@ covers:
     - internal/backend/registry.go
     - internal/config/scaffold.go
     - internal/config/builtin/v1/bundle.yaml
-checked_at: db8b0f6508e4c6fe8bbb7e07849644cd409b0850
+checked_at: 779c822a2dc4322b09c93b00471f7f17eb506893
 built: built
 parent: provider-adapters
 status: active
@@ -27,7 +27,7 @@ approved:
 ---
 # Claude Code is the default backend; Codex is an optional alternative
 
-Part of: provider-adapters
+Part of: overview > provider-adapters
 
 **Status:** Accepted. This decision was made and acted on during the v1 design;
 it was stated in [the v1 goals](../product/goals/v1-goals.md) until it was

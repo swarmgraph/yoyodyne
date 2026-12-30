@@ -21,7 +21,7 @@ approved:
 ---
 # Project groups goals
 
-Part of: brief
+Part of: overview > brief
 
 This goal reaches beyond Yoyodyne's first version. It records where the product is going, so that work toward it is designed knowing the destination. The operator chose to add it, in these words, on November 7, 2026, when he decided to develop groups of related projects with one set of management roles.
 

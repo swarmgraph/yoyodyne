@@ -28,7 +28,7 @@ approved:
 
 # Program managers
 
-Part of: conversations
+Part of: overview > conversations
 
 For an operator who runs program managers. It answers what a program manager's
 lane is, which tools it holds for reading logs, runs and the factory's health,

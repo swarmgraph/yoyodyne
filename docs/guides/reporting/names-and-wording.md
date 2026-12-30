@@ -6,7 +6,7 @@ covers:
     - internal/workref
     - internal/terms
     - internal/readmodel/titles.go
-checked_at: 21558e0c04510e962f2f71cd9f675116edb7f481
+checked_at: 2978daa42e4643fa002f5329f07f0dced23fedd7
 built: built
 parent: status-and-factory-health
 status: active

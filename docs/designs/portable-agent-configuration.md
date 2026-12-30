@@ -11,7 +11,7 @@ covers:
     - internal/config/scaffold.go
     - internal/cli/cli.go
     - internal/cli/doctor.go
-checked_at: fd6614dfb908113a9b25dcef2e889d8c7706f2f7
+checked_at: 4eeee8d5ba9a6db503cfe4bd5730fb2341d43a31
 built: partly built
 parent: configuration
 status: active

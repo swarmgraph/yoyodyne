@@ -12,7 +12,7 @@ covers:
     - internal/gitworktree/mergecheck.go
     - internal/orchestrator/trackershare.go
     - internal/runstate/trackermerge.go
-checked_at: dff7c7da414d7f8742273fd114b79ae0aea7054c
+checked_at: d48cfca3667eb3122816e869bdc99aee97b0ae70
 built: built
 parent: supervisor
 status: active

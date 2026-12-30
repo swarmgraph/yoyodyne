@@ -14,7 +14,7 @@ covers:
     - internal/redeploy
     - internal/shutdown
     - internal/watchdog
-checked_at: da65beed1fd0ca48da51ce1acf3a2223c3e9eb6c
+checked_at: c6d4c8ea848624322185c748e6a6e71e7127666a
 built: built
 parent: overview
 passages:

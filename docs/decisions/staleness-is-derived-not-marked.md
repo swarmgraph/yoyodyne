@@ -6,7 +6,7 @@ supports:
     - v1-harness-design
 covers:
     - internal/staleness/staleness.go
-checked_at: 07fc28eb17eafae6d784653b77f38a4b7546e256
+checked_at: 7e103a050f9c01b2914b2cd493f70845ad0bf612
 built: built
 parent: documents
 status: active
@@ -25,7 +25,7 @@ approved:
 ---
 # Staleness is derived, never marked
 
-Part of: documents
+Part of: overview > documents
 
 What a change upstream leaves unanswered downstream is computed, every time it
 is asked for, from the artifacts' own revision logs and the tracker's admission

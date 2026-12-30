@@ -10,7 +10,7 @@ covers:
     - internal/slack/inbound.go
     - internal/slack/mention.go
     - internal/slack/conversation.go
-checked_at: b17364ef94d76fdc5cdcffe8a695e53dbd641ae7
+checked_at: 3507dc35f8e6a68f4063435dfa761708fca369c9
 built: built
 parent: slack
 status: active
@@ -29,7 +29,7 @@ approved:
 ---
 # The Slack messages that need you
 
-Part of: slack
+Part of: overview > slack
 
 For an operator asking which Slack messages are addressed to them and what to do
 with each: findings only a person can act on, the brake's trip, the direct

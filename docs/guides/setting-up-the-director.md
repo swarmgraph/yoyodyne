@@ -7,7 +7,7 @@ covers:
     - internal/cli/onedashboard.go
     - internal/cli/directordashboard.go
     - internal/machinedash/people.go
-checked_at: 37953b9445b4631656b595ccb076b5646df02149
+checked_at: ea9c7629ad3f0ce6950589e7bc9cb5778e578593
 built: built
 parent: director-and-watch
 status: active

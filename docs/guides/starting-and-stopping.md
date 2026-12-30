@@ -27,7 +27,7 @@ approved:
 ---
 # Starting the product, and stopping it
 
-Part of: supervisor
+Part of: overview > supervisor
 
 This guide is for someone starting, stopping or deploying the product. It answers how `yoyo start` and `yoyo stop` bring the product's parts up and down; how the supervisor keeps each part running and when it leaves one down; how a program manager asks for a part to be restarted; how the launch agent starts the product with the machine, and how to check it or turn it off; why `yoyo start` will not leave the product inside a sandbox that cannot reach GitHub; how the old maintenance job is retired; how a landing is rebuilt into the binary and reaches every part with nobody restarting anything; and what it means when more than one copy of a part is running.
 

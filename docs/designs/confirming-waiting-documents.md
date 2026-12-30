@@ -8,7 +8,7 @@ covers:
     - internal/chat/documentpublication.go
     - internal/orchestrator/scheduledocuments.go
     - internal/cli/schedule.go
-checked_at: 8288ad6e173a08816b0cdf0f22c888d3c7168f7b
+checked_at: 13b98f72a38323409382a192b6c04e29b7c0b132
 built: proposed
 parent: documents
 status: active

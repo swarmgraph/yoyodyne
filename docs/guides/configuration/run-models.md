@@ -7,7 +7,7 @@ covers:
     - internal/orchestrator
     - internal/developerslot
     - internal/backend
-checked_at: 1fbae24bb3b3c5dd045bea0bcbe3a995ff290b49
+checked_at: a1689268b2dcb69be2709686a95de185418e7cf0
 built: built
 parent: runs
 status: active

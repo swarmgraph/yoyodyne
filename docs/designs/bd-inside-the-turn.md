@@ -12,7 +12,7 @@ covers:
     - internal/hookbd
     - internal/cli/bdscript.go
     - internal/doctor/bdscript.go
-checked_at: 95e941f12d33b4e13ed4b67434684a6f43f3e002
+checked_at: f92e8fa1d85e8bd4be5b2c69c5ffd458e9173a91
 built: partly built
 parent: tracker
 status: active
