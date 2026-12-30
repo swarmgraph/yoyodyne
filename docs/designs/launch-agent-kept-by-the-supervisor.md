@@ -10,22 +10,22 @@ covers:
     - internal/cli/setup.go
     - internal/cli/status.go
     - internal/health/observe.go
-checked_at: b64ea4fc69b83041af5dd20d3500517d53a94202
-built: proposed
+checked_at: 5da0ae07eb7629553b7a2305837dc57f39c9118a
+built: built
 parent: supervisor
 status: active
-revision: 1
+revision: 2
 changed:
     action: amended
     by: architect
-    at: 2026-12-25T09:16:40.819635Z
-    reason: The design named no goal it supports, so the document check reported it as tracing to nothing. It now names the v1 goals (the autonomy goal) and the milestone goals (the internal week), with one sentence saying why; nothing else changes.
+    at: 2026-12-30T17:20:07.793846Z
+    reason: 'Corrects the built mark, which still said proposed: both build pieces have been on main since December 25, 2026 (yoyodyne-ifd.434.59.1 and yoyodyne-ifd.434.59.2). Read against main at 5da0ae07e: internal/launchd/keep.go, internal/maintain/launchagent.go, internal/runstate/launchagent.go, and the change that built the second piece. The section on build pieces says so and adds when the limit on writes is looked at. No decision changes. It is one of the four corrections yoyodyne-hczrn asks for.'
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-25T09:16:40.819635Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6996, for document-6996.1 under the automatic approval policy
+    at: 2026-12-30T17:20:07.793846Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 102, for document-102.1 under the automatic approval policy
 ---
 # The supervisor writes the product's login launch agent itself, and puts it back when it goes missing or goes stale
 
@@ -115,12 +115,12 @@ The health finding "nothing starts the product at login" stays, with its words s
 
 ## Build pieces
 
-Two pieces, each within the 300 to 600 changed lines the operating rules set.
+Both pieces are on main since December 25, 2026, read again there at 5da0ae07e on December 30, 2026. Each was within the 300 to 600 changed lines the operating rules set, or close to it.
 
-1. **The step and its record** (`internal/launchd`, `internal/runstate`, `internal/maintain`). This adds the decision as one function in `internal/launchd`, about the six conditions, the comparison and the write, taking the controller, the wanted spec, this configuration path and the record. It adds the `launch-agent.json` record and the maintenance step. Tests use an injected home directory and a fake launchctl, and no test writes under the real home. They cover: a missing agent written; a stale agent (old binary path, missing program, missing other configuration) replaced; a PATH-only difference left alone; another checkout's agent left alone; an agent turned off in launchd, a decline and a temporary folder each skipped with their reason; a failed write recorded; and the fourth write in 24 hours refused.
-2. **What is shown, and setup** (`internal/readmodel`, `internal/health`, `internal/cli/status.go`, `internal/cli/setup.go`). This carries the latest write and failure on `LoginStart`, and gives the status line and the health finding the words above, with the owner as above. It adds setup's added sentence, its decline record, the clearing and `launchctl enable` under `--launch-agent`, and the new uninstall command. It also updates the starting-and-stopping guide's section on the launch agent. Tests cover each line's words and the decline round trip.
+1. **The step and its record** (`internal/launchd`, `internal/runstate`, `internal/maintain`), built by yoyodyne-ifd.434.59.1. This adds the decision as one function in `internal/launchd`, about the six conditions, the comparison and the write, taking the controller, the wanted spec, this configuration path and the record. It adds the `launch-agent.json` record and the maintenance step. Tests use an injected home directory and a fake launchctl, and no test writes under the real home. They cover: a missing agent written; a stale agent (old binary path, missing program, missing other configuration) replaced; a PATH-only difference left alone; another checkout's agent left alone; an agent turned off in launchd, a decline and a temporary folder each skipped with their reason; a failed write recorded; and the fourth write in 24 hours refused.
+2. **What is shown, and setup** (`internal/readmodel`, `internal/health`, `internal/cli/status.go`, `internal/cli/setup.go`), built by yoyodyne-ifd.434.59.2. This carries the latest write and failure on `LoginStart`, and gives the status line and the health finding the words above, with the owner as above. It adds setup's added sentence, its decline record, the clearing and `launchctl enable` under `--launch-agent`, and the new uninstall command. It also updates the starting-and-stopping guide's section on the launch agent. Tests cover each line's words and the decline round trip.
 
-Piece 2 needs piece 1's record. The item is done when both have landed and its five done conditions hold.
+The limit of three writes in 24 hours is looked at only once a write is found to be needed, so a file already as wanted is reported as left alone and not as held back.
 
 ## How a reviewer checks it
 
