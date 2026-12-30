@@ -241,7 +241,7 @@ what it found:
   reading of the page.
 - `tests/again.spec.js`: which tests are run a second time, as [the section on
   that](#a-test-that-ran-out-of-time-or-lost-its-page) says. It opens no
-  dashboard page: it runs the made-up tests in `again/`, which end in each of
+  dashboard page: it runs the tests in `again/`, written only to end in each of
   those ways, with this folder's own configuration, and reads what that run
   printed. It runs in the desktop project alone.
 
