@@ -55,7 +55,7 @@ func TestAPassRecordsOnlyTheEndingsAndQuickStartsThereAre(t *testing.T) {
 	}
 	fourth := quick
 	fourth.InARow++
-	for _, refused := range []Sweep{{Ended: "tired"}, {QuickStart: &fourth}, {QuickStart: &QuickStart{Reason: "eager", After: quick.After, InARow: 1}}, {ReportRequests: -1}} {
+	for _, refused := range []Sweep{{Ended: "tired"}, {QuickStart: &fourth}, {QuickStart: &QuickStart{Reason: "eager", After: quick.After, InARow: 1}}, {ReportRequests: -1}, {Acts: []string{" "}}, {Acts: []string{strings.Repeat("x", MaxSweepActBytes+1)}}} {
 		if len(refused.validatePassEnd()) == 0 {
 			t.Errorf("%+v was accepted", refused)
 		}

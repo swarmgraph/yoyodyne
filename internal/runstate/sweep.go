@@ -383,11 +383,14 @@ type Sweep struct {
 	// it is never written with this one.
 	NextStartedQuickly *time.Time `json:"next_started_quickly,omitempty"`
 	// ActedOn is the existing work items the pass's actions changed, Documents
-	// how many documents it recorded, and OtherActions how many actions that name
-	// no work item were carried out. With Saved, ReportsFiled and Admitted they
+	// how many documents it recorded, and Acts what its replies' other request
+	// blocks had carried out, such as a recovery decision on a run, a line each.
+	// OtherActions is how many tracker actions that name no work item were carried
+	// out, and any acts past the ones Acts has room for. With Saved, ReportsFiled and Admitted they
 	// are what CarriedOut says.
 	ActedOn      []string `json:"acted_on,omitempty"`
 	Documents    int      `json:"documents,omitempty"`
+	Acts         []string `json:"acts,omitempty"`
 	OtherActions int      `json:"other_actions,omitempty"`
 	// MissingReport marks a pass whose last answered turn still lacked its block
 	// after the request for it. Such a pass is failed unless an earlier turn's

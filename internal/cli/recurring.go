@@ -1038,6 +1038,7 @@ func (r roleConversation) Wake(ctx context.Context, role domain.AgentRole, agent
 		Admitted:     reply.AdmittedWork(),
 		ActedOn:      reply.ActedOnWork(),
 		OtherActions: reply.OtherActions(),
+		CarriedOut:   reply.CarriedOut,
 		// And the items whose finished documents the conversation keeps held
 		// for sending, which the pass's record says apart from items ruled.
 		HeldForSending: heldForSending(session),
@@ -1150,6 +1151,7 @@ func absorbFollowUp(turn *orchestrator.Turn, session *chat.Session, followUp cha
 	turn.Admitted = append(turn.Admitted, followUp.AdmittedWork()...)
 	turn.ActedOn = append(turn.ActedOn, followUp.ActedOnWork()...)
 	turn.OtherActions += followUp.OtherActions()
+	turn.CarriedOut = append(turn.CarriedOut, followUp.CarriedOut...)
 	turn.HeldForSending = heldForSending(session)
 	turn.DocumentsWritten += followUp.DocumentsWritten
 	turn.CriticalReports = append(turn.CriticalReports, session.CriticalReportsShown()...)

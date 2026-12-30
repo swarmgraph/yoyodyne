@@ -347,9 +347,12 @@ type Turn struct {
 	// an item of the work waiting in its conversation. It is carried whichever
 	// way the turn went, for the reason Saved is.
 	ActedOn []string `json:"acted_on,omitempty"`
-	// OtherActions is how many actions that name no work item were carried out,
+	// OtherActions is how many tracker actions that name no work item were
+	// carried out, and CarriedOut what the turn's other request blocks had carried
+	// out, such as a recovery decision on a run, a line each. Both are carried
 	// whichever way the turn went.
-	OtherActions int `json:"other_actions,omitempty"`
+	OtherActions int      `json:"other_actions,omitempty"`
+	CarriedOut   []string `json:"carried_out,omitempty"`
 	// HeldForSending is every work item a document kept held for sending in the
 	// conversation answers, with that document, as the turn left it. With the
 	// account it is what says an item's design or ruling is finished and held
@@ -1720,6 +1723,13 @@ func (t Trigger) run(ctx context.Context, f firing) Fired {
 		fired.Documents += max(answered.DocumentsWritten, 0)
 		recorded.Documents += max(answered.DocumentsWritten, 0)
 		recorded.OtherActions += max(answered.OtherActions, 0)
+		for _, act := range answered.CarriedOut {
+			if len(recorded.Acts) < runstate.MaxSweepSavedWrites {
+				recorded.Acts = append(recorded.Acts, act)
+			} else {
+				recorded.OtherActions++
+			}
+		}
 		// And so is what it saved: a memory or a lane report is kept the moment its
 		// store records it, so a turn that failed afterwards still made it.
 		for _, saved := range answered.Saved {

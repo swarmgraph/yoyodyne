@@ -82,8 +82,9 @@ wait. A pass that was itself started that way says why, and how many there have
 been in a row ([when a pass is followed at
 once](configuration/recurring-tasks.md)). `--json` carries
 these as `report_requests`, `ended`, `next_started_quickly` and `quick_start`,
-beside `turns`, and what the pass carried out as `acted_on`, `documents` and
-`other_actions`. A pass recorded before passes carried them says none of it,
+beside `turns`, and what the pass carried out as `acted_on`, `documents`,
+`acts` (a line for each recovery decision on a run, restart request or other
+request block that took effect) and `other_actions`. A pass recorded before passes carried them says none of it,
 and its `turns` counted a request for a missing report as one.
 
 **A closing report the harness refuses is handed back once to be corrected.**

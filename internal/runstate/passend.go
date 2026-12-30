@@ -146,6 +146,9 @@ func (s Sweep) QuickStartAfter(steps int) (QuickStart, bool) {
 // the count beside them is whole.
 const maxCarriedOutListed = 20
 
+// MaxSweepActBytes bounds one line of Acts.
+const MaxSweepActBytes = 256
+
 // CarriedOut is everything the harness carried out for the pass, a line each,
 // and nothing where it carried out nothing.
 func (s Sweep) CarriedOut() []string {
@@ -165,6 +168,7 @@ func (s Sweep) CarriedOut() []string {
 	}
 	named("changed work items", s.ActedOn)
 	named("admitted work items", s.Admitted)
+	lines = append(lines, s.Acts...)
 	if s.OtherActions > 0 {
 		lines = append(lines, fmt.Sprintf("carried out %d other action(s), such as handling a report or deciding a proposed change", s.OtherActions))
 	}
@@ -194,6 +198,14 @@ func (s Sweep) validatePassEnd() []error {
 	for i, id := range s.ActedOn {
 		if strings.TrimSpace(id) == "" || len(id) > MaxSweepModelBytes {
 			problems = append(problems, fmt.Errorf("acted_on[%d] must name a work item", i))
+		}
+	}
+	if len(s.Acts) > MaxSweepSavedWrites {
+		problems = append(problems, fmt.Errorf("%d acts in one pass, limit is %d", len(s.Acts), MaxSweepSavedWrites))
+	}
+	for i, act := range s.Acts {
+		if strings.TrimSpace(act) == "" || len(act) > MaxSweepActBytes {
+			problems = append(problems, fmt.Errorf("acts[%d] must say what was carried out in at most %d bytes", i, MaxSweepActBytes))
 		}
 	}
 	if s.QuickStart != nil {
