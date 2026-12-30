@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/artifact"
+	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/chat"
 	"github.com/mason-bryant/yoyodyne/internal/doccheck"
 	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
@@ -179,15 +180,24 @@ type runsOfItem interface {
 var _ runsOfItem = (*runstate.Store)(nil)
 
 // passageApprovals is the reviewer's approvals of changes that landed for work
-// serving one agreed passage, read through the run index.
-func passageApprovals(ctx context.Context, sources readmodel.Sources, passage goal.ServedPassage) ([]readmodel.PassageApproval, error) {
-	indexed, ok := sources.Runs.(runsOfItem)
-	if !ok {
-		return nil, errors.New("the record of runs could not be opened")
+// serving an agreed passage, read through the run index. The work items are
+// listed once however many passages one reading asks about.
+func passageApprovals(open func() readmodel.Sources) func(ctx context.Context, passage goal.ServedPassage) ([]readmodel.PassageApproval, error) {
+	var items []beads.WorkItem
+	var indexed runsOfItem
+	return func(ctx context.Context, passage goal.ServedPassage) ([]readmodel.PassageApproval, error) {
+		if indexed == nil {
+			sources := open()
+			runs, ok := sources.Runs.(runsOfItem)
+			if !ok {
+				return nil, errors.New("the record of runs could not be opened")
+			}
+			listed, err := readmodel.ReadEveryWorkItem(ctx, sources)
+			if err != nil {
+				return nil, fmt.Errorf("the work items: %w", err)
+			}
+			items, indexed = listed, runs
+		}
+		return readmodel.PassageApprovals(items, passage, indexed.Runs)
 	}
-	items, err := readmodel.ReadEveryWorkItem(ctx, sources)
-	if err != nil {
-		return nil, fmt.Errorf("the work items: %w", err)
-	}
-	return readmodel.PassageApprovals(items, passage, indexed.Runs)
 }

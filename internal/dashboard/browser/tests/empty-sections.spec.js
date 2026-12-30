@@ -7,8 +7,8 @@
 // change alters what the sample's standing answers and lets the page ask again.
 "use strict";
 
-const { test, expect } = require("@playwright/test");
-const { openLoaded } = require("../samples");
+const { expect } = require("@playwright/test");
+const { test, openLoaded } = require("../samples");
 const { sections, shownHeadings, sectionNamed } = require("../sections");
 
 const allEmpty = ["Running now", "Waiting", "Where the work stands", "Waiting on a decision", "Problems", "Spend", "What finished", "Program managers"];

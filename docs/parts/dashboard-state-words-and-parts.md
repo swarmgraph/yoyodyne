@@ -109,6 +109,8 @@ The edge takes the colour of the card's first state word, and is neutral on a ca
 | Lines about a document | `reading-about` |
 | Passage, its marks and its menu | `passage`, `passage-mark`, `passage-thread-mark`, `passage-actions`, `passage-menu`, `passage-menu-about` |
 | Small button by highlighted words, which opens that menu and says where the words are too many to send. It lies over the text and takes no room in it, which a passage's own button does | `highlight-actions` |
+| Mark of an edit kept and not submitted; the conversation's marker opens a thread, and this one opens the edit | `passage-edit-mark` |
+| What came of an edit, said beside the sidebar's button; the notices at the text's foot are hidden behind the sidebar on a phone | `side-edits`, `side-edit` |
 | Side panel entry: when, what, then detail | `record-area`, `view-entries`, `view-entry` |
 | Conversation: yours right and tinted, theirs left | `thread-area`, `thread-messages`, `thread-step`, `thread-spinner` |
 
@@ -135,5 +137,6 @@ The styles are in `internal/dashboard/assets/dashboard.css`. The words for store
 ## Known traps
 
 - The marker beside a passage, which says Thread and how many messages it holds, is not a state. It is a button that opens the thread, and its double box tells it from Agreed without colour. Its other lines, such as No reply yet, Answer on its way and Words not sent, are plain words in the same box, with no colour of their own.
+- The mark of an edit, which says Your edit and then not submitted, sending or not known if sent, is a button in the same double box and also has no colour of its own. It stands under the marker, by the count of the marker's lines (`data-marker-lines`), so a line added to the marker needs its height in the style file for both.
 - The marker stands in a margin at the right of the text where the text's column is at least 38rem wide, and under its passage where it is narrower. The column's width decides this, not the window's, because the two sidebars take room from the text.
 - A row in the list of parts names the styles a page uses, not every style in the file. A style name missing from it may be a detail of a part that is listed.

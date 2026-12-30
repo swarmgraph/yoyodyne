@@ -823,6 +823,7 @@ func (r dashboardReader) DeliveryRecords() readmodel.DeliveryRecords {
 // judgments and observations in it, the reviewer's approvals, and the target
 // branch's history, each read when it is asked for.
 func (r dashboardReader) VerificationRecords() readmodel.VerificationRecords {
+	approvals := passageApprovals(func() readmodel.Sources { return standingSources(r.configPath) })
 	return readmodel.VerificationRecords{
 		MainChecks: func() (readmodel.RecordedMainChecks, error) {
 			resolved, err := loadConfiguration(r.configPath)
@@ -861,7 +862,7 @@ func (r dashboardReader) VerificationRecords() readmodel.VerificationRecords {
 		},
 		Results: func() ([]doccheck.EvidenceResult, error) { return evidenceResults(r.configPath) },
 		Approvals: func(ctx context.Context, passage goal.ServedPassage) ([]readmodel.PassageApproval, error) {
-			return passageApprovals(beads.ForPageRefresh(ctx), standingSources(r.configPath), passage)
+			return approvals(beads.ForPageRefresh(ctx), passage)
 		},
 	}
 }

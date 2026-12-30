@@ -24,8 +24,8 @@
 // conversation and whose posts to the ask act each test answers itself.
 "use strict";
 
-const { test, expect } = require("@playwright/test");
-const { openSample } = require("../samples");
+const { expect } = require("@playwright/test");
+const { test, openSample } = require("../samples");
 const { lostAnswers } = require("../lost-answers");
 
 const sizes = [
@@ -2809,15 +2809,16 @@ for (const size of sizes) {
       await expect(page.locator("#changes-since")).toHaveText("What changed could not be read: git log did not answer. Opening this list again asks again.");
     });
 
-    test("Conflicts lists the recorded contradictions with both passages and what is not known, and says which kinds nothing checks", async ({ page }) => {
+    test("Conflicts lists the recorded contradictions with both passages and what is not known, and says what is not known where the header cannot be read", async ({ page }) => {
       await inDecember2026(page);
       await openDocument(page, "documents-pass");
       await page.getByRole("button", { name: "Conflicts", exact: true }).click();
       const conflicts = page.locator("#conflicts");
       await expect(conflicts.locator("h4")).toHaveText([
+        "Agreed passages the product breaks: not known",
         "Documents that disagree: 2",
         "Work based on an older revision, or naming a removed passage: none found",
-        "Agreed passages the product breaks: not known",
+        "Passages not checked: not known",
       ]);
       await expect(conflicts.locator(".view-entry")).toHaveCount(2);
       const entry = conflicts.locator(".view-entry", { hasText: "Dashboard (part)" });
@@ -2828,7 +2829,7 @@ for (const size of sizes) {
       await expect(entry).toContainText("A check of the documents on Dec 7, 06:00 PST read both at commit 8f2c4e1a9b7d");
       await expect(entry).toContainText("Which of the two is meant: the check marks One pass over the whole document set (design) as the one to update");
       await expect(entry).toContainText("Who moves it next: The architect, who owns One pass over the whole document set (design)");
-      await expect(conflicts).toContainText("The document's header could not be read, so whether a test, check or review is named against any passage is not known.");
+      await expect(conflicts).toContainText("This document's header, which names the evidence for its passages, could not be read, so which of them the product breaks and which are not checked is not known.");
       await expect(entry).toContainText("What the product does about the passage in Dashboard (part): no test, check or review is named against it.");
       await expect(entry).toContainText("Whether a test, check or review is named against the passage in One pass over the whole document set (design): its header could not be read.");
       await expect(conflicts).toContainText("None was found in what could be read. Not everything could be read: the document's header");
@@ -2849,9 +2850,9 @@ for (const size of sizes) {
       await expect(entry).toContainText("This document says: “The local web page that shows what the harness is doing.”");
       await openDocument(page, "brief");
       await page.getByRole("button", { name: "Conflicts", exact: true }).click();
-      await expect(conflicts.locator("h4").first()).toHaveText("Documents that disagree: 0");
+      await expect(conflicts.locator("h4").nth(1)).toHaveText("Documents that disagree: 0");
       await expect(conflicts).toContainText("No check has recorded this document disagreeing with another.");
-      await expect(conflicts).toContainText("No test, check or review is named against a passage yet");
+      await expect(conflicts).toContainText("This document has no agreed passages, and evidence is named only for agreed ones.");
     });
 
     test("Conflicts says no evidence is named only for the passage that has none, and links to how the other is checked", async ({ page }) => {
@@ -2866,8 +2867,7 @@ for (const size of sizes) {
       const here = conflicts.locator(".view-entry", { hasText: "This document and Yoyodyne (overview)" });
       await expect(here).toContainText(none);
       await expect(here).toContainText("Evidence is named for the passage in Sample goals (goals).");
-      await expect(conflicts).not.toContainText("named against any passage");
-      await expect(conflicts).toContainText("Agreed passages with evidence named: 2 of 2");
+      await expect(here).toContainText("Its state is Partly met.");
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), "nothing runs off the side").toBeLessThanOrEqual(0);
       await here.getByRole("button", { name: /^See how it is checked/ }).press("Enter");
       await expect(verification).toHaveAttribute("data-state", "ready");
@@ -2881,6 +2881,7 @@ for (const size of sizes) {
       await page.getByRole("button", { name: "Conflicts", exact: true }).click();
       const there = conflicts.locator(".view-entry", { hasText: "This document and Sample goals (goals)" });
       await expect(there).toContainText(none);
+      await expect(there).toContainText("Evidence is named for the passage in Sample goals (goals). Its state is Partly met.");
       await there.getByRole("link", { name: "See how the passage in Sample goals (goals) is checked" }).click();
       await expect(page).toHaveURL(/documents\/sample-goals\?panel=verification#p1\.1$/);
       await expect(verification).toHaveAttribute("data-state", "ready");
@@ -3391,7 +3392,7 @@ for (const size of sizes) {
       const entries = outcome.locator(".view-entry");
       await expect(entries.nth(0)).toContainText(/Who moves it next: the architect\. It has been open for 8 days.*, since Dec 20, \d\d:00 \S+\./);
       await expect(entries.nth(0)).toContainText("Before: [lend-tools] A neighbour can borrow a tool for a week.");
-      await expect(entries.nth(1)).toContainText("Evidence, as the role gave it (How it is checked says whether anything has checked it): the loan check passed for a loan of a week");
+      await expect(entries.nth(1)).toContainText("Evidence, in the role's words: “the loan check passed for a loan of a week”. These words are as the role wrote them, and have not been checked.");
       await expect(entries.nth(1)).toContainText("Why, as it was recorded: a few days was too short");
       await expect(entries.nth(2)).toContainText("Revision 1");
       await expect(outcome).not.toContainText(exampleHeading);
@@ -3780,7 +3781,7 @@ for (const size of sizes) {
     test("Conflicts lists work on an older revision and on a removed passage, and opens its passage", async ({ page }) => {
       await openDocument(page, "sample-goals");
       await page.getByRole("button", { name: "Conflicts", exact: true }).click();
-      await expect(page.locator("#conflicts h4").nth(1)).toHaveText("Work based on an older revision, or naming a removed passage: 2");
+      await expect(page.locator("#conflicts h4").nth(2)).toHaveText("Work based on an older revision, or naming a removed passage: 2");
       const flagged = page.locator("#conflicts-flagged .view-entry");
       await expect(flagged).toHaveCount(2);
       const fold = page.locator("#conflicts").getByRole("button", { name: "Work based on an older revision, or naming a removed passage: 2" });
@@ -3801,8 +3802,8 @@ for (const size of sizes) {
       let answer = { json: { commit: "abc", flagged: [] } };
       await page.route("**/api/documents/sample-goals/delivery", (route) => route.fulfill(answer));
       await page.getByRole("button", { name: "Conflicts", exact: true }).click();
-      await expect(page.locator("#conflicts h4").nth(1)).toHaveText("Work based on an older revision, or naming a removed passage: 0");
-      await expect(page.locator("#conflicts h4").nth(1).getByRole("button")).toHaveCount(0);
+      await expect(page.locator("#conflicts h4").nth(2)).toHaveText("Work based on an older revision, or naming a removed passage: 0");
+      await expect(page.locator("#conflicts h4").nth(2).getByRole("button")).toHaveCount(0);
       await expect(page.locator("#conflicts")).toContainText("No open work is linked to an older revision of a passage here, or to a passage it no longer has.");
       await hideSide(page);
       answer = { status: 503, json: { error: "the tracker is locked" } };

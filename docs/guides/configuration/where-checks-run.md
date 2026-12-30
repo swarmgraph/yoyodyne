@@ -601,7 +601,10 @@ passed on its first try. Where it fails again, where the failure named no test a
 so is not run again, or where the second run could not be made, the run files a
 critical report saying which of these happened and naming the commit, both
 runs' failing tests, the last commit the checks passed on at the first try, and the commits that
-landed between them. It calls the failure reliability work and leaves its
+landed between them. Where a check that failed is [the evidence for an agreed
+passage](../documents/writing-a-document.md#naming-the-evidence-for-an-agreed-passage),
+that report, or the one for a failure on the forge, also names each such passage
+in words, and no second report is filed. It calls the failure reliability work and leaves its
 priority to the Lead Product Manager. Either way the next run waits for the branch to move. A check that could not run is recorded as
 such, files a warning naming the commit and the reason (once for a stretch of
 tries on one commit), and is tried again ten minutes later rather than at the

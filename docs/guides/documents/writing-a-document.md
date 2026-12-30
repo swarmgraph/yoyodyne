@@ -638,6 +638,12 @@ an entry and adding one of the same name replaces it.
 Where a role says an edit is `already-true`, its `names` gives the evidence that
 shows it: one or more entries of that passage, by name, separated by commas.
 
+Where an edit's outcome named work, and that work has been closed for a day while
+the passage is still not met or not checked, the harness files one warning for the
+Lead Product Manager. It names the passage, the outcome, the work and what each
+piece of evidence came to. It looks at each landing and at least once an hour, and
+reports a passage once for each wording of it.
+
 The harness hands the write back, naming each problem, when an entry:
 
 - names a passage that is not there or not agreed;

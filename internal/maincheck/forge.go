@@ -417,8 +417,8 @@ func (c *Check) reportForgeFailure(ctx context.Context, run runstate.MainCheckRu
 		}
 		failed = append(failed, said)
 	}
-	message := fmt.Sprintf("The forge's checks on %s failed on commit %s, read at %s%s: %s.",
-		run.Branch, run.Commit, runstate.LocalStamp(c.now()), forgeOutputPointer(run), strings.Join(failed, "; "))
+	message := c.withPassages(ctx, run, fmt.Sprintf("The forge's checks on %s failed on commit %s, read at %s%s: %s.",
+		run.Branch, run.Commit, runstate.LocalStamp(c.now()), forgeOutputPointer(run), strings.Join(failed, "; ")))
 	if subject := c.subject(ctx, run.Commit); subject != "" {
 		message += fmt.Sprintf(" That commit is %q.", subject)
 	}

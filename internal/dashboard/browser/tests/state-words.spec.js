@@ -7,8 +7,8 @@
 // letters. styles_test.go reads the style file for the same names.
 "use strict";
 
-const { test, expect } = require("@playwright/test");
-const { openSample, openLoaded } = require("../samples");
+const { expect } = require("@playwright/test");
+const { test, openSample, openLoaded } = require("../samples");
 
 const cardsOf = ".card, .held, .epic-card, .document-entry";
 
