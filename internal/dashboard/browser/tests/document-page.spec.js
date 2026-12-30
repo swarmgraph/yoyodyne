@@ -703,6 +703,7 @@ for (const size of sizes) {
         "Its passages: select an agreed one and choose How it is checked to see whether it has been.");
       await openDocument(page, "sample-goals");
       await expect(page.locator("#document-check")).toContainText("Checked against the code: it covers no code, so it is not checked against the code.");
+      await changedReading(page, "overview", { change: (body) => ({ ...body, conflicts: [] }) });
       await openDocument(page, "overview");
       await expect(page.locator("#document-unsettled")).toHaveText("Nothing is unsettled in this document.");
     });
@@ -2776,8 +2777,7 @@ for (const size of sizes) {
       await expect(conflicts.locator("h4")).toHaveText([
         "Documents that disagree: 2",
         "Work based on an older revision, or naming a removed passage: none found",
-        "Agreed passages the product breaks: not checked",
-        "Passages not checked: all of them",
+        "Agreed passages the product breaks: not known",
       ]);
       await expect(conflicts.locator(".view-entry")).toHaveCount(2);
       const entry = conflicts.locator(".view-entry", { hasText: "Dashboard (part)" });
@@ -2788,7 +2788,9 @@ for (const size of sizes) {
       await expect(entry).toContainText("A check of the documents on Dec 7, 06:00 PST read both at commit 8f2c4e1a9b7d");
       await expect(entry).toContainText("Which of the two is meant: the check marks One pass over the whole document set (design) as the one to update");
       await expect(entry).toContainText("Who moves it next: The architect, who owns One pass over the whole document set (design)");
-      await expect(conflicts).toContainText("No test, check or review is named against a passage yet");
+      await expect(conflicts).toContainText("The document's header could not be read, so whether a test, check or review is named against any passage is not known.");
+      await expect(entry).toContainText("What the product does about the passage in Dashboard (part): no test, check or review is named against it.");
+      await expect(entry).toContainText("Whether a test, check or review is named against the passage in One pass over the whole document set (design): its header could not be read.");
       await expect(conflicts).toContainText("None was found in what could be read. Not everything could be read: the document's header");
       await expect(entry.getByRole("link", { name: "Read the other passage in Dashboard (part)" })).toHaveAttribute("href", /documents\/dashboard#dashboard\/2$/);
       expect(await page.locator("#reader").innerText()).not.toMatch(/[a-z0-9-]+\/\d+\b/);
@@ -2809,6 +2811,40 @@ for (const size of sizes) {
       await page.getByRole("button", { name: "Conflicts", exact: true }).click();
       await expect(conflicts.locator("h4").first()).toHaveText("Documents that disagree: 0");
       await expect(conflicts).toContainText("No check has recorded this document disagreeing with another.");
+      await expect(conflicts).toContainText("No test, check or review is named against a passage yet");
+    });
+
+    test("Conflicts says no evidence is named only for the passage that has none, and links to how the other is checked", async ({ page }) => {
+      await inDecember2026(page);
+      const verification = page.locator("#verification");
+      const conflicts = page.locator("#conflicts");
+      const none = "What the product does about the passage in Yoyodyne (overview): no test, check or review is named against it.";
+
+      // From the side with evidence, a button opens the panel in place.
+      await openDocument(page, "sample-goals");
+      await page.getByRole("button", { name: "Conflicts", exact: true }).click();
+      const here = conflicts.locator(".view-entry", { hasText: "This document and Yoyodyne (overview)" });
+      await expect(here).toContainText(none);
+      await expect(here).toContainText("Evidence is named for the passage in Sample goals (goals).");
+      await expect(conflicts).not.toContainText("named against any passage");
+      await expect(conflicts).toContainText("Agreed passages with evidence named: 2 of 2");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), "nothing runs off the side").toBeLessThanOrEqual(0);
+      await here.getByRole("button", { name: /^See how it is checked/ }).press("Enter");
+      await expect(verification).toHaveAttribute("data-state", "ready");
+      await expect(page.locator("#side-quote")).toContainText("A neighbour can borrow a tool");
+      await expect(page.locator("#verification-state")).toHaveText("This passage: Partly met");
+      await expect(page.locator("li.passage[data-selected]")).toContainText("A neighbour can borrow a tool");
+
+      // From the side without, a link opens the other document at the passage
+      // with the panel open.
+      await openDocument(page, "overview");
+      await page.getByRole("button", { name: "Conflicts", exact: true }).click();
+      const there = conflicts.locator(".view-entry", { hasText: "This document and Sample goals (goals)" });
+      await expect(there).toContainText(none);
+      await there.getByRole("link", { name: "See how the passage in Sample goals (goals) is checked" }).click();
+      await expect(page).toHaveURL(/documents\/sample-goals\?panel=verification#p1\.1$/);
+      await expect(verification).toHaveAttribute("data-state", "ready");
+      await expect(page.locator("#side-quote")).toContainText("A neighbour can borrow a tool");
     });
 
     test("a conflict across branches of the tree says in words how the two documents are joined, from either side", async ({ page }) => {
@@ -3315,7 +3351,7 @@ for (const size of sizes) {
       const entries = outcome.locator(".view-entry");
       await expect(entries.nth(0)).toContainText(/Who moves it next: the architect\. It has been open for 8 days.*, since Dec 20, \d\d:00 \S+\./);
       await expect(entries.nth(0)).toContainText("Before: [lend-tools] A neighbour can borrow a tool for a week.");
-      await expect(entries.nth(1)).toContainText("Evidence, as the role wrote it and not checked: the loan check passed for a loan of a week");
+      await expect(entries.nth(1)).toContainText("Evidence, as the role gave it (How it is checked says whether anything has checked it): the loan check passed for a loan of a week");
       await expect(entries.nth(1)).toContainText("Why, as it was recorded: a few days was too short");
       await expect(entries.nth(2)).toContainText("Revision 1");
       await expect(outcome).not.toContainText(exampleHeading);
@@ -3442,6 +3478,58 @@ for (const size of sizes) {
       await hideSide(page);
       await choose(page, "Suggest an edit");
       await expect(page.locator(".passage-editor .editor-affects")).toContainText("As it reads now, this passage is verified.");
+    });
+
+    test("the owner judges a judgment entry from the verification panel in their own words, and the state is read again", async ({ page }) => {
+      await openDocument(page, "sample-goals");
+      const posted = [];
+      let answer = { status: 409, json: { error: "your judgment was not recorded: revision 4 has changed the passage" } };
+      await page.route("**/api/acts/decide", async (route) => {
+        posted.push(route.request().postDataJSON());
+        await route.fulfill(answer);
+      });
+      let reads = 0;
+      page.on("request", (request) => { reads += /sample-goals\/verification/.test(request.url()) ? 1 : 0; });
+      await pick(page.locator("li.passage", { hasText: "A neighbour can borrow a tool" }));
+      await choose(page, "How it is checked");
+      const judging = page.getByRole("group", { name: "Judge reads clearly" });
+      const kept = page.locator("#verification-kept");
+      await expect(page.locator("#verification-entries").getByRole("group")).toHaveCount(1);
+      await judging.getByRole("button", { name: "It does not hold" }).press("Enter");
+      const words = judging.getByLabel("Why it does not hold, in your own words");
+      await expect(words).toBeFocused();
+      await judging.getByRole("button", { name: "Record the judgment" }).click();
+      await expect(kept).toHaveText("Nothing was recorded: say in your own words what you found.");
+      expect(posted).toEqual([]);
+
+      // A refusal says why and keeps what was written.
+      await words.fill("The notice says the wrong day.");
+      await judging.getByRole("button", { name: "Record the judgment" }).click();
+      await expect(kept).toHaveText("Refused: your judgment was not recorded: revision 4 has changed the passage");
+      await expect(words).toHaveValue("The notice says the wrong day.");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), "nothing runs off the side").toBeLessThanOrEqual(0);
+
+      for (const lost of lostAnswers) {
+        await page.route("**/api/acts/decide", lost.answer);
+        await judging.getByRole("button", { name: "Record the judgment" }).click();
+        await expect(kept, lost.name).toContainText("It is not known whether this was recorded. Opening this panel again shows it if it was. " + lost.why);
+        await expect(words, lost.name).toHaveValue("The notice says the wrong day.");
+        await page.unroute("**/api/acts/decide", lost.answer);
+      }
+
+      // The words begun are there when the panel is drawn again.
+      await page.locator("#side-switch").click();
+      await choose(page, "How it is checked");
+      await expect(words).toHaveValue("The notice says the wrong day.");
+
+      const before = reads;
+      answer = { json: { done: "recorded your judgment", decided: true, person: "mason", decision: "sample-goals" } };
+      await judging.getByRole("button", { name: "Record the judgment" }).click();
+      await expect(kept).toHaveText("Done as mason: recorded your judgment.");
+      await expect(kept).toBeFocused();
+      await expect.poll(() => reads).toBe(before + 1);
+      const judgment = { document: "sample-goals", entry: "reads clearly", changed: 3, holds: false, words: "The notice says the wrong day." };
+      expect(posted).toEqual([{ judgment }, { judgment }]);
     });
 
     test("the verification panel says every state and every reason in words, and calls nothing verified without a passed result", async ({ page }) => {

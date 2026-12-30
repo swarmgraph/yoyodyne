@@ -53,6 +53,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/buildinfo"
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/dashboard"
+	"github.com/mason-bryant/yoyodyne/internal/doccheck"
 	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
@@ -510,7 +511,7 @@ func dashboardTokenStores(stateRoot string) dashboard.TokenStores {
 
 // dashboardHeaderLine is said whichever way the token came, because it is
 // about how the token is presented rather than where it came from.
-const dashboardHeaderLine = "the page asks for the token and keeps it in this browser's local storage for the dashboard's address, shared by its tabs and windows; a tool sends it as `Authorization: Bearer <token>` to /api/standing, /api/summary?since=today or ?since=week, /api/throughput, /api/spend, /api/backlog, /api/work-items, /api/delivery, /api/accomplishment, /api/documents, /api/items/<work-item-id>, /api/program-managers/<agent>, and /api/session, and a person's own token posts the operator's approve, decline, and ask to /api/acts/decide and /api/acts/ask"
+const dashboardHeaderLine = "the page asks for the token and keeps it in this browser's local storage for the dashboard's address, shared by its tabs and windows; a tool sends it as `Authorization: Bearer <token>` to /api/standing, /api/summary?since=today or ?since=week, /api/throughput, /api/spend, /api/backlog, /api/work-items, /api/delivery, /api/accomplishment, /api/documents, /api/items/<work-item-id>, /api/program-managers/<agent>, and /api/session, and a person's own token posts the operator's approve, decline, judgment, and ask to /api/acts/decide and /api/acts/ask"
 
 // dashboardServer makes the server under the token the entry names, and says
 // what the command prints about it. Under `generated` the server makes its own
@@ -818,7 +819,8 @@ func (r dashboardReader) DeliveryRecords() readmodel.DeliveryRecords {
 }
 
 // VerificationRecords is the recorded checks on main and the checks the
-// configuration declares for it, the record of document checks, and the target
+// configuration declares for it, the record of document checks with the
+// judgments and observations in it, the reviewer's approvals, and the target
 // branch's history, each read when it is asked for.
 func (r dashboardReader) VerificationRecords() readmodel.VerificationRecords {
 	return readmodel.VerificationRecords{
@@ -856,6 +858,10 @@ func (r dashboardReader) VerificationRecords() readmodel.VerificationRecords {
 				return nil, err
 			}
 			return latestDocumentChecks(resolved, stateRoot, nil)
+		},
+		Results: func() ([]doccheck.EvidenceResult, error) { return evidenceResults(r.configPath) },
+		Approvals: func(ctx context.Context, passage goal.ServedPassage) ([]readmodel.PassageApproval, error) {
+			return passageApprovals(beads.ForPageRefresh(ctx), standingSources(r.configPath), passage)
 		},
 	}
 }

@@ -156,6 +156,7 @@ var GrantBlocks = map[string]string{
 	"work-item.reparent":           "yoyodyne-tracker",
 	"work-item.agreement-note":     "yoyodyne-tracker",
 	"work-item.finished-note":      "yoyodyne-tracker",
+	"outside.observe":              "yoyodyne-tracker",
 	"backlog.admit":                "yoyodyne-tracker",
 	"backlog.order":                "yoyodyne-tracker",
 	"work.decompose":               "yoyodyne-tracker",

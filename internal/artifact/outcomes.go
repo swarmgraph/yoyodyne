@@ -53,8 +53,10 @@ const (
 )
 
 // PassageOutcome is what became of a revision's edit to one agreed passage.
-// Names is what the word names: a work item, a passage or revision, the
-// evidence or reason in words, or the role that moves an open edit next.
+// Names is what the word names: a work item, a passage or revision, evidence
+// entries by their short names (EvidenceNamed), a reason in words, or the role
+// that moves an open edit next. An already-true outcome recorded before evidence
+// had entries keeps its evidence in words.
 type PassageOutcome struct {
 	Passage string  `yaml:"passage" json:"passage"`
 	Outcome Outcome `yaml:"outcome" json:"outcome"`
@@ -183,8 +185,8 @@ func (s Store) OpenEditsOf(role domain.AgentRole) ([]OpenDocument, error) {
 func namesProblem(outcome Outcome, names string) error {
 	switch outcome {
 	case OutcomeAlreadyTrue:
-		if names == "" {
-			return errors.New("\"already-true\" needs names, saying the evidence in words")
+		if len(EvidenceNamed(names)) == 0 {
+			return errors.New("\"already-true\" needs names, one or more evidence entries of the passage by their short names")
 		}
 	case OutcomeExistingWork, OutcomeNewWork:
 		return workItemReference(string(outcome)+" names", names)
@@ -528,6 +530,9 @@ func (s Store) prepareSettle(role domain.AgentRole, id string, edits []SettledEd
 		return Artifact{}, "", fmt.Errorf("artifact %q: %w", id, err)
 	}
 	settled.Revisions = append(slices.Clone(existing.Revisions), Revision{Action: ActionSettled, By: role, At: now.UTC(), Reason: strings.TrimSpace(reason)})
+	if err := settled.changeEvidence(existing, nil, edits); err != nil {
+		return Artifact{}, "", fmt.Errorf("artifact %q: %w", id, err)
+	}
 	if err := settled.Validate(); err != nil {
 		return Artifact{}, "", err
 	}

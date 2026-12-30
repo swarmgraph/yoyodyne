@@ -79,10 +79,10 @@ prints the token to your terminal when it starts:
 ```text
 dashboard for yoyodyne serving at http://127.0.0.1:52341/
 token: 9f2c41ab7e05…
-the page asks for the token and keeps it in this browser's local storage for the dashboard's address, shared by its tabs and windows; a tool sends it as `Authorization: Bearer <token>` to /api/standing, /api/summary?since=today or ?since=week, /api/throughput, /api/spend, /api/backlog, /api/work-items, /api/delivery, /api/accomplishment, /api/documents, /api/items/<work-item-id>, /api/program-managers/<agent>, and /api/session, and a person's own token posts the operator's approve, decline, and ask to /api/acts/decide and /api/acts/ask
+the page asks for the token and keeps it in this browser's local storage for the dashboard's address, shared by its tabs and windows; a tool sends it as `Authorization: Bearer <token>` to /api/standing, /api/summary?since=today or ?since=week, /api/throughput, /api/spend, /api/backlog, /api/work-items, /api/delivery, /api/accomplishment, /api/documents, /api/items/<work-item-id>, /api/program-managers/<agent>, and /api/session, and a person's own token posts the operator's approve, decline, judgment, and ask to /api/acts/decide and /api/acts/ask
 a restarted dashboard prints a new one; stop with ctrl-c
 it is also in …/services/dashboard-yoyodyne/token while this dashboard runs, and `yoyo dashboard token` prints it
-mason approves, declines, and asks from the page with their own token, read from the file …/services/secrets/yoyo-dashboard.yoyodyne.mason and not printed
+mason approves, declines, asks, and judges from the page with their own token, read from the file …/services/secrets/yoyo-dashboard.yoyodyne.mason and not printed
 who it accepts is read again every 10s, so a person bound or a token stored, changed, or removed is applied without a restart
 ```
 
@@ -92,7 +92,7 @@ so in place of the last line.
 
 The line before the last is one per person who [binds a token of their
 own](reading-the-dashboard-page.md#deciding-from-the-page); with nobody bound it says the page reads only
-and refuses every approve, decline, and ask.
+and refuses every approve, decline, ask, and judgment.
 
 **A configured token outlives a restart.** Set `services.dashboard.token` to
 `keychain` or `file` and the command reads the token from the store the
@@ -106,7 +106,7 @@ the value:
 ```text
 dashboard for yoyodyne serving at http://127.0.0.1:8765/
 the token was read from the file …/services/secrets/yoyo-dashboard.yoyodyne, as services.dashboard.token names, and is not printed
-the page asks for the token and keeps it in this browser's local storage for the dashboard's address, shared by its tabs and windows; a tool sends it as `Authorization: Bearer <token>` to /api/standing, /api/summary?since=today or ?since=week, /api/throughput, /api/spend, /api/backlog, /api/work-items, /api/delivery, /api/accomplishment, /api/documents, /api/items/<work-item-id>, /api/program-managers/<agent>, and /api/session, and a person's own token posts the operator's approve, decline, and ask to /api/acts/decide and /api/acts/ask
+the page asks for the token and keeps it in this browser's local storage for the dashboard's address, shared by its tabs and windows; a tool sends it as `Authorization: Bearer <token>` to /api/standing, /api/summary?since=today or ?since=week, /api/throughput, /api/spend, /api/backlog, /api/work-items, /api/delivery, /api/accomplishment, /api/documents, /api/items/<work-item-id>, /api/program-managers/<agent>, and /api/session, and a person's own token posts the operator's approve, decline, judgment, and ask to /api/acts/decide and /api/acts/ask
 it outlives a restart: a restarted dashboard reads the same one; stop with ctrl-c
 ```
 

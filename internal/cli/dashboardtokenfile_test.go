@@ -44,7 +44,7 @@ func TestTheDashboardCreatesAMissingOperatorTokenFile(t *testing.T) {
 	if !strings.Contains(said, "the harness created it at "+file) {
 		t.Fatalf("lines do not say where the file is: %q", said)
 	}
-	if !strings.Contains(said, "mason approves, declines, and asks from the page with their own token, read from the file "+file) {
+	if !strings.Contains(said, "mason approves, declines, asks, and judges from the page with their own token, read from the file "+file) {
 		t.Fatalf("lines = %q", said)
 	}
 	info, err := os.Stat(file)

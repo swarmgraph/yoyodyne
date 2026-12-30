@@ -324,6 +324,11 @@ const (
 	// closes work, is handed it to close. It writes a note on the item and one
 	// follow-up owned by her, and changes nothing else. See finished.go.
 	actionFinished = "finished"
+	// actionObserved records what the role an outside evidence entry names
+	// observed of it, resting on a read the harness made for the role. Its
+	// subject is a document's evidence entry, not a work item, and it writes
+	// nothing in the tracker. See observed.go.
+	actionObserved = "observed"
 	// handleNeedsOperator is the one value "needs" takes on a handling: the
 	// report asks for a change only the operator can make, and the handling is
 	// a finding for him rather than a decision that closes the report.
@@ -371,6 +376,7 @@ var trackerActionArguments = map[string][]string{
 	actionOperatorRaised: {"decision", "turn", "words"},
 	actionSendBack:       {},
 	actionFinished:       {},
+	actionObserved:       {"document", "entry", "decision", "read"},
 	actionIntakeTest:     {"message", "question"},
 	actionIntakeAnswer:   {"message", "decision", "rule"},
 	actionDropUnsent:     {"unsent"},
@@ -480,6 +486,10 @@ var trackerCapabilities = map[string]capability.Capability{
 	// sends it back, so it is a capability of its own, held by the roles that
 	// carry such work and granting no other tracker write.
 	actionFinished: capability.WorkItemFinishedNote,
+	// Recording an observation answers for one evidence entry that names the
+	// role as its reader, which is asked as it is carried out; it is a
+	// capability of its own, so holding it grants no tracker write.
+	actionObserved: capability.OutsideObserve,
 }
 
 // laneCapabilities is the lane-scoped name of each operation that has one: the
@@ -521,7 +531,7 @@ var trackerActionNames = []string{
 	actionReprioritize, actionPark, actionUnpark, actionPlace, actionUnplace, actionPutFirst, actionDropFirst, actionLink, actionUnlink, actionRepair,
 	actionClose, actionRetire, actionInFlight, actionTriage, actionHandle, actionBrake, actionKeepVersion, actionWithdraw,
 	actionDirective, actionAmendment, actionQueue, actionHeldDocument, actionTeamConflict, actionGrant, actionAgree, actionOperatorRaised,
-	actionSendBack, actionFinished, actionIntakeTest, actionIntakeAnswer,
+	actionSendBack, actionFinished, actionObserved, actionIntakeTest, actionIntakeAnswer,
 }
 
 // providerPathClause is what every role that writes an item's text is told
@@ -694,8 +704,8 @@ type TrackerAction struct {
 	IntakeQuestion string `json:"question,omitempty"`
 	IntakeRule     string `json:"rule,omitempty"`
 	// Entry names the merge queue entry a "queue" action releases, exactly as
-	// the status shows it (mqe-...), and is taken by that action and by nothing
-	// else.
+	// the status shows it (mqe-...), and the evidence entry an "observed"
+	// answers for, and is taken by those actions and by nothing else.
 	Entry string `json:"entry,omitempty"`
 	// Commit names, by its full id, the commit on the target branch a "queue"
 	// action's "landed" answer says already carries the entry's change, and is
@@ -706,6 +716,9 @@ type TrackerAction struct {
 	// write; and the document an "agree" action says agrees with its item, by its
 	// identifier. It is taken by those two actions and by nothing else.
 	Document string `json:"document,omitempty"`
+	// Read is the identifier of the read an "observed" rests on, as the harness
+	// gave it to the role with what the read returned.
+	Read string `json:"read,omitempty"`
 	// Amendment names the proposed change an "amendment" action decides, by its
 	// whole id or a prefix of it that names exactly one, and is taken by that
 	// action and by nothing else.
@@ -1460,6 +1473,11 @@ func (a TrackerAction) validateSubject() error {
 			return errors.New("amendment does not take an id; it names the proposed change it decides in \"amendment\", and a proposed change is not a work item")
 		}
 		return nil
+	case a.Action == actionObserved:
+		if id != "" {
+			return errors.New("observed does not take an id; it names the evidence it answers for in \"document\" and \"entry\", and an evidence entry is not a work item")
+		}
+		return nil
 	case a.Action == actionIntakeTest || a.Action == actionIntakeAnswer:
 		// A message is not a work item: it names the message by its number.
 		if id != "" {
@@ -1508,7 +1526,7 @@ func (a TrackerAction) actsOnExistingItem() bool {
 	}
 	switch a.Action {
 	case actionCreate, actionSurvey, actionHandle, actionBrake, actionWithdraw, actionDirective, actionAmendment, actionHeldDocument,
-		actionIntakeTest, actionIntakeAnswer, actionDropUnsent:
+		actionIntakeTest, actionIntakeAnswer, actionDropUnsent, actionObserved:
 		return false
 	default:
 		return true
@@ -1638,6 +1656,8 @@ func (a TrackerAction) validateArguments() []error {
 		problems = append(problems, proposalReferenceProblems(a.Proposal)...)
 	case actionAgree:
 		problems = append(problems, a.agreementProblems()...)
+	case actionObserved:
+		problems = append(problems, a.observedProblems()...)
 	case actionDirective:
 		problems = append(problems, a.directiveActionProblems()...)
 	case actionAmendment:
@@ -1891,6 +1911,9 @@ func (a TrackerAction) arguments() []string {
 	}
 	if strings.TrimSpace(a.Goal) != "" {
 		carried = append(carried, "goal")
+	}
+	if strings.TrimSpace(a.Read) != "" {
+		carried = append(carried, "read")
 	}
 	if len(a.Passages) > 0 {
 		carried = append(carried, "passages")
@@ -2317,6 +2340,12 @@ func (s *Session) applyTrackerAction(ctx context.Context, outcome *TrackerOutcom
 	// nothing in the tracker, so a conversation without one can still make it.
 	if outcome.Action.Action == actionAmendment {
 		s.decideAmendment(outcome)
+		return
+	}
+	// An observation is kept beside the document's check results and reads
+	// nothing in the tracker either.
+	if outcome.Action.Action == actionObserved {
+		s.recordObserved(ctx, outcome)
 		return
 	}
 	// Dropping a kept block call changes only the conversation's own record.

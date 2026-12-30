@@ -454,10 +454,10 @@ func TestTheDashboardBindsEachPersonFromTheirOwnStore(t *testing.T) {
 		"jordan": {DashboardToken: config.DashboardTokenKeychain},
 	}}
 	lines := strings.Join(bindDashboardPeople(context.Background(), server, cfg, stores), "\n")
-	if !strings.Contains(lines, "mason approves, declines, and asks from the page with their own token, read from the file "+file) {
+	if !strings.Contains(lines, "mason approves, declines, asks, and judges from the page with their own token, read from the file "+file) {
 		t.Fatalf("lines = %q", lines)
 	}
-	if !strings.Contains(lines, "jordan cannot approve, decline, or ask from the page") || !strings.Contains(lines, "dashboard.jordan.token") {
+	if !strings.Contains(lines, "jordan cannot approve, decline, ask, or judge from the page") || !strings.Contains(lines, "dashboard.jordan.token") {
 		t.Fatalf("lines = %q", lines)
 	}
 	if strings.Contains(lines, token) {

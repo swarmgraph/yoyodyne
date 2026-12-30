@@ -7,14 +7,15 @@ import (
 	"strings"
 
 	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/oneline"
 )
 
 // The evidence a document's header names for its agreed passages
-// (docs/designs/verification-made-real.md, rulings 1 and 2). This build reads
-// the entries, keeps them, and writes them back as read on every revision; no
-// role can write one yet (Write.Evidence). What an entry's result is, is read
-// from the records of checks and never kept here (readmodel's
-// passageverification.go).
+// (docs/designs/verification-made-real.md, rulings 1 and 2). The owning role
+// adds and takes away entries in a document write (Write.Evidence), and a
+// revision that names none keeps them as read. What an entry's result is, is
+// read from the records of checks, judgments and observations and never kept
+// here (readmodel's passageverification.go).
 
 // EvidenceKind is what sort of evidence an entry names.
 type EvidenceKind string
@@ -104,6 +105,196 @@ func (a Artifact) evidenceProblems() []error {
 		}
 	}
 	return problems
+}
+
+// EvidenceNamed is the entry names an already-true outcome gives: one or more
+// short names separated by commas, which no written name may contain.
+func EvidenceNamed(names string) []string {
+	var named []string
+	for _, name := range strings.Split(names, ",") {
+		if name = strings.TrimSpace(name); name != "" {
+			named = append(named, name)
+		}
+	}
+	return named
+}
+
+// writtenEvidenceProblems reports what makes the evidence of a write unusable
+// whatever document it names. As in outcomes, a passage may be an address,
+// because the role cannot know the identity of one the revision adds.
+func writtenEvidenceProblems(changes []EvidenceChange) []error {
+	var problems []error
+	if limit := 2 * MaxEvidence; len(changes) > limit {
+		problems = append(problems, fmt.Errorf("evidence has %d entries, limit is %d in one write", len(changes), limit))
+	}
+	for index, change := range changes {
+		entry := change.trimmed()
+		var err error
+		switch {
+		case change.Remove && entry.Name == "":
+			err = errors.New("name is required, saying which entry to remove")
+		case change.Remove && len(entry.Name) > MaxReasonBytes:
+			err = fmt.Errorf("name is %d bytes, limit is %d", len(entry.Name), MaxReasonBytes)
+		case change.Remove:
+		case strings.ContainsAny(entry.Name+entry.Names+entry.Test, "\r\n"):
+			err = errors.New("name, names and test are each one line")
+		case strings.Contains(entry.Name, ","):
+			err = errors.New("name holds a comma, which separates the names an outcome gives")
+		default:
+			if strings.Contains(entry.Passage, "/") && len(entry.Passage) <= MaxPassageAddressBytes {
+				entry.Passage = "p0.0"
+			}
+			if err = entry.problem(); err == nil && entry.Kind == EvidenceOutside && !entry.Reader.Valid() {
+				err = fmt.Errorf("reader %q is not a role; the roles are %s", entry.Reader, strings.Join(domain.RoleNames(), ", "))
+			}
+		}
+		if err != nil {
+			problems = append(problems, fmt.Errorf("evidence[%d], named %q: %w", index, oneline.Bound(change.Name, passageLabelBytes), err))
+		}
+	}
+	return problems
+}
+
+func (e EvidenceEntry) trimmed() EvidenceEntry {
+	e.Name, e.Passage, e.Names, e.Test = strings.TrimSpace(e.Name), strings.TrimSpace(e.Passage), strings.TrimSpace(e.Names), strings.TrimSpace(e.Test)
+	return e
+}
+
+// changeEvidence takes away and adds the entries a revision names, removals
+// first so one write can replace an entry, and refuses, with each problem
+// named, what would leave the header's evidence naming nothing: an entry for a
+// passage that is not agreed, a name used twice, a removal of a name the header
+// does not hold, a passage that stopped being agreed with entries left, and an
+// already-true outcome without its entry. It runs once the revision's passages,
+// outcomes and settled edits are recorded. existing is the document before it.
+func (a *Artifact) changeEvidence(existing Artifact, changes []EvidenceChange, settled []SettledEdit) error {
+	var problems []error
+	kept := slices.Clone(a.Evidence)
+	named := func(name string) int {
+		return slices.IndexFunc(kept, func(entry EvidenceEntry) bool { return entry.Name == name })
+	}
+	for _, change := range changes {
+		if !change.Remove {
+			continue
+		}
+		name := strings.TrimSpace(change.Name)
+		at := named(name)
+		if at < 0 {
+			problems = append(problems, fmt.Errorf("evidence removes %q, and the document names no evidence called that", name))
+			continue
+		}
+		kept = slices.Delete(kept, at, at+1)
+	}
+	for _, change := range changes {
+		if change.Remove {
+			continue
+		}
+		entry := change.trimmed()
+		at := slices.IndexFunc(a.Passages, func(passage PassageEntry) bool {
+			return passage.ID == entry.Passage || passage.At == entry.Passage
+		})
+		switch {
+		case at < 0:
+			problems = append(problems, fmt.Errorf("evidence %q names passage %s, and this document has no agreed passage of that name", entry.Name, entry.Passage))
+			continue
+		case named(entry.Name) >= 0:
+			problems = append(problems, fmt.Errorf("evidence uses the name %q twice; a name is used once in a document", entry.Name))
+			continue
+		}
+		entry.Passage = a.Passages[at].ID
+		kept = append(kept, entry)
+	}
+	if len(kept) == 0 {
+		// None reads back from the header as none.
+		kept = nil
+	}
+	a.Evidence = kept
+	agreed := map[string]bool{}
+	for _, passage := range a.Passages {
+		agreed[passage.ID] = true
+	}
+	for _, passage := range existing.Passages {
+		if left := a.EvidenceFor(passage.ID); !agreed[passage.ID] && len(left) > 0 {
+			problems = append(problems, fmt.Errorf("passage %s is no longer agreed in this document and still has evidence; remove %s in the same write", passage.ID, quotedNames(left)))
+		}
+	}
+	answered := map[string]Outcome{}
+	alreadyTrue := func(label, passage string, outcome Outcome, names string) {
+		answered[passage] = outcome
+		if outcome != OutcomeAlreadyTrue {
+			return
+		}
+		for _, name := range EvidenceNamed(names) {
+			if at := named(name); at < 0 || kept[at].Passage != passage {
+				problems = append(problems, fmt.Errorf("%s for %s says \"already-true\" and names %q, which is no evidence entry of that passage; add the entry in \"evidence\", or name one it has", label, passage, name))
+			}
+		}
+	}
+	for _, entry := range a.Revisions[len(a.Revisions)-1].Outcomes {
+		alreadyTrue("outcomes", entry.Passage, entry.Outcome, entry.Names)
+	}
+	for _, edit := range settled {
+		alreadyTrue("settle", strings.TrimSpace(edit.Passage), edit.Outcome, edit.Names)
+	}
+	for passage, names := range existing.standingEvidence() {
+		if now, said := answered[passage]; !agreed[passage] || said && now != OutcomeWordingOnly {
+			continue
+		}
+		for _, entry := range existing.EvidenceFor(passage) {
+			if at := named(entry.Name); slices.Contains(names, entry.Name) && (at < 0 || kept[at].Passage != passage) {
+				problems = append(problems, fmt.Errorf("evidence removes %q, which the \"already-true\" outcome of passage %s still names", entry.Name, passage))
+			}
+		}
+	}
+	return errors.Join(problems...)
+}
+
+func quotedNames(entries []EvidenceEntry) string {
+	var names []string
+	for _, entry := range entries {
+		names = append(names, fmt.Sprintf("%q", entry.Name))
+	}
+	return strings.Join(names, ", ")
+}
+
+// standingEvidence is what the already-true outcomes the header holds name, by
+// passage, leaving out one a later outcome replaced. Outcomes that left the
+// header are in the file's Git history, which whoever takes a write from a role
+// asks (chat's documentevidence.go).
+func (a Artifact) standingEvidence() map[string][]string {
+	outcomes, names := map[string]Outcome{}, map[string][]string{}
+	record := func(passage string, outcome Outcome, given string) {
+		if outcome == OutcomeWordingOnly {
+			return
+		}
+		outcomes[passage], names[passage] = outcome, nil
+		if outcome == OutcomeAlreadyTrue {
+			names[passage] = EvidenceNamed(given)
+		}
+	}
+	revisions := a.Revisions
+	if a.Base != nil {
+		kept := []Revision{a.Base.Changed}
+		if a.Base.Amended != nil {
+			kept = []Revision{*a.Base.Amended, a.Base.Changed}
+		}
+		revisions = append(kept, revisions...)
+	}
+	for _, revision := range revisions {
+		for _, entry := range revision.Outcomes {
+			record(entry.Passage, entry.Outcome, entry.Names)
+		}
+	}
+	changed := map[string]int{}
+	for _, passage := range a.Passages {
+		changed[passage.ID] = passage.Changed
+	}
+	for _, edit := range a.Settled {
+		if now, said := outcomes[edit.Passage]; (!said || now == OutcomeOpen) && changed[edit.Passage] <= edit.Revision {
+			record(edit.Passage, edit.Outcome, edit.Names)
+		}
+	}
+	return names
 }
 
 func (e EvidenceEntry) problem() error {

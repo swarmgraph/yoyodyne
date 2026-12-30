@@ -452,7 +452,7 @@ func TestAConsistentRulesRevisionHeldBehindAnEarlierCopyIsNotPutToTheOperator(t 
 	// An earlier revision, from another conversation, passed and waits in the
 	// merge queue.
 	candidate, approved, err := artifact.StoreFor(repository, pipeline.Config.Product).PrepareConfirmation(domain.RoleProductManager, artifact.Write{Action: artifact.WriteRevise, ID: "operating-rules", Body: "# Operating rules\n\n## Rules\n\n- A work item's notes are append-only.\n- A bug is priority 0 only if it degrades usability.", Reason: "yoyodyne-q2l: records the operator's rule for priority 0 bugs", Intent: artifact.IntentConsistent,
-		Outcomes: []artifact.PassageOutcome{{Passage: "rules/2", Outcome: artifact.OutcomeAlreadyTrue, Names: "bugs are ranked so"}}}, policy, "", time.Now())
+		Outcomes: []artifact.PassageOutcome{{Passage: "rules/2", Outcome: artifact.OutcomeDeclined, Names: "bugs are ranked so already"}}}, policy, "", time.Now())
 	if err != nil || !approved || !candidate.ProductManagerApproved() {
 		t.Fatalf("the earlier revision: %v, %v", approved, err)
 	}
@@ -483,7 +483,7 @@ func TestAConsistentRulesRevisionHeldBehindAnEarlierCopyIsNotPutToTheOperator(t 
 		}
 		if request.Role == domain.RoleProductManager {
 			wrote = true
-			return backend.RunResult{Backend: domain.BackendClaudeCode, SessionID: "author-session", FinalText: fmt.Sprintf("Recorded.\n%s\n{\"documents\":[{\"action\":\"revise\",\"id\":\"operating-rules\",\"body\":%q,\"reason\":\"yoyodyne-ifd.434.53: records the operator's slot direction; no goal changes\",\"intent\":\"consistent\",\"outcomes\":[{\"passage\":\"rules/2\",\"outcome\":\"already-true\",\"names\":\"the seat is dedicated\"}],\"impact\":{\"passages\":[{\"passage\":\"rules/2\"}]}}]}\n```",
+			return backend.RunResult{Backend: domain.BackendClaudeCode, SessionID: "author-session", FinalText: fmt.Sprintf("Recorded.\n%s\n{\"documents\":[{\"action\":\"revise\",\"id\":\"operating-rules\",\"body\":%q,\"reason\":\"yoyodyne-ifd.434.53: records the operator's slot direction; no goal changes\",\"intent\":\"consistent\",\"outcomes\":[{\"passage\":\"rules/2\",\"outcome\":\"declined\",\"names\":\"the seat is dedicated already\"}],\"impact\":{\"passages\":[{\"passage\":\"rules/2\"}]}}]}\n```",
 				artifact.WriteFence, "# Operating rules\n\n## Rules\n\n- A work item's notes are append-only.\n- One developer seat is dedicated to reliability work.")}, nil
 		}
 		return original(request)

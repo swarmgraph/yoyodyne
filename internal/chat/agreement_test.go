@@ -278,7 +278,7 @@ func TestOnlyTheArchitectMayRecordAgreement(t *testing.T) {
 	}
 	for _, action := range architect.TrackerActions {
 		switch action {
-		case actionRead, actionSurvey, actionAmendment, actionAgree, actionFinished:
+		case actionRead, actionSurvey, actionAmendment, actionAgree, actionFinished, actionObserved:
 		default:
 			t.Errorf("the architect may also %q on the tracker", action)
 		}
@@ -313,12 +313,12 @@ func revisionNumber(n int) *AgreedRevision { return &AgreedRevision{Number: &n} 
 func TestTheArchitectsInstructionsOfferTheAgreementAction(t *testing.T) {
 	t.Parallel()
 
-	for _, want := range []string{`"action":"agree"`, "Those five are the only actions you may ask for", agreementClause} {
+	for _, want := range []string{`"action":"agree"`, "Those six are the only actions you may ask for", agreementClause} {
 		if !strings.Contains(architectContract, want) {
 			t.Errorf("the architect's contract does not carry %q", want)
 		}
 	}
-	for _, stale := range []string{"Those three are the only actions", "Those two are the only", "looking is the whole of what you may do"} {
+	for _, stale := range []string{"Those five are the only actions", "Those three are the only actions", "Those two are the only", "looking is the whole of what you may do"} {
 		if strings.Contains(architectContract, stale) {
 			t.Errorf("the architect's contract still says %q", stale)
 		}

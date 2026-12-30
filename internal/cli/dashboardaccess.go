@@ -168,7 +168,7 @@ func dashboardPeople(ctx context.Context, server *dashboard.Server, cfg config.C
 	bindings := cfg.DashboardBindings()
 	if len(bindings) == 0 {
 		server.BindPeople(nil)
-		return []string{"nobody has bound a dashboard token of their own under operators.<name>.dashboard_token, so the page reads only and refuses every approve, decline, and ask with the reason"}, nil
+		return []string{"nobody has bound a dashboard token of their own under operators.<name>.dashboard_token, so the page reads only and refuses every approve, decline, ask, and judgment with the reason"}, nil
 	}
 	read := make([]dashboard.PersonBinding, 0, len(bindings))
 	origins := map[string]string{}
@@ -202,12 +202,12 @@ func dashboardPeople(ctx context.Context, server *dashboard.Server, cfg config.C
 			err = refused[binding.Operator]
 		}
 		if err != nil {
-			line := fmt.Sprintf("%s cannot approve, decline, or ask from the page: %v", binding.Operator, err)
+			line := fmt.Sprintf("%s cannot approve, decline, ask, or judge from the page: %v", binding.Operator, err)
 			lines = append(lines, line)
 			problems = append(problems, line)
 			continue
 		}
-		lines = append(lines, fmt.Sprintf("%s approves, declines, and asks from the page with their own token, read from %s and not printed", binding.Operator, origins[binding.Operator]))
+		lines = append(lines, fmt.Sprintf("%s approves, declines, asks, and judges from the page with their own token, read from %s and not printed", binding.Operator, origins[binding.Operator]))
 	}
 	return lines, problems
 }
