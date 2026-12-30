@@ -5,7 +5,7 @@ title: 'Dashboard: the local web page that shows what the harness is doing and t
 covers:
     - internal/dashboard
     - internal/machinedash/assets
-checked_at: 633a0ffa08007459526be3bfd8449a8b5a6b2d20
+checked_at: 49cda25b0e194652fde5b6ccddbb6ebf82447d51
 parent: overview
 passages:
     - id: p12.1
@@ -43,7 +43,7 @@ passages:
     - id: p12.9
       at: rules-that-must-hold/9
       words: A person may decide only where they hold
-      changed: 12
+      changed: 16
     - id: p12.10
       at: rules-that-must-hold/10
       words: An act arrives as one JSON object of
@@ -53,18 +53,39 @@ passages:
       words: The rules on readiness, the one dashboard's port
       changed: 12
 status: active
-revision: 15
+revision: 16
 changed:
     action: amended
     by: architect
-    at: 2026-12-29T17:59:00.048223Z
-    reason: The part did not link to the guide on deciding from the dashboard page, which is on main and sits under this part, and it still said the state words and parts are held in Dashboard styles. The guides line now links to that guide, and the line on the parts says the lists are in the document under Dashboard styles. Nothing else in the section changes, and no rule changes.
+    at: 2026-12-30T02:52:30.84342Z
+    reason: Carries the approved change amendment-0e800d9abb2883cb63b4a82d3d258cb0. A document's page takes a fourth act once yoyodyne-zgev7 lands, the owner's judgment of an agreed passage, and the code refuses it to a person without the grant to own intent. Rule 9 named the grants only for deciding and asking. No other rule changes.
+    outcomes:
+        - passage: p12.9
+          outcome: existing-work
+          names: yoyodyne-zgev7
+    impact:
+        passages:
+            - passage: p12.9
+              answers:
+                - item: yoyodyne-zgev7
+                  why: That work builds the judgment act and already holds it to the grant to own intent, so the rule states what it does and asks nothing more of it.
+                - item: yoyodyne-5hiji
+                  why: 'The owner document page gains no new requirement: the rule records the grant its judgment act already checks.'
+                - item: yoyodyne-8a8zs.2
+                  why: It builds the diagram of work item states and its page, which takes no act and needs no grant.
+                - item: yoyodyne-s1x5e
+                  why: It changes the reasons shown for ready work that has not started. It adds no act, so who may judge a passage does not touch it.
+                - item: yoyodyne-vxx2w
+                  why: It lists more kinds of conflict and corrects how outcomes and edits are shown. It relies on judgments being recorded, not on changing who may give one, and the grant for sending an edit is unchanged.
+        follows:
+            - 'Nothing further has to be built: the change that adds the judgment act already checks this grant.'
+            - 'Nothing further to build: the change for yoyodyne-zgev7 already holds judging to this grant, and the rule would describe it.'
 approved:
     policy: approvals.designs
-    revision: 15
+    revision: 16
     by: harness
-    at: 2026-12-29T17:59:00.048223Z
-    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 140, for document-140.1 under the automatic approval policy
+    at: 2026-12-30T02:52:30.84342Z
+    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 194, for document-194.1 under the automatic approval policy
 ---
 # Dashboard
 
@@ -96,7 +117,7 @@ This part covers the whole dashboard folder. Where a part under it names a file 
 6. Every failure refuses the whole answer. A missing or wrong token, a foreign Host or Origin, a reading no build has ever produced, and an item that cannot be read each give a refusal with its reason and no part of the read model. A reading whose later build failed is served whole as the last good one, with the failure beside its age.
 7. Only GET and HEAD are served, plus POST to the two act addresses; any other method or POST address is refused.
 8. An act is taken by a person, never by a token. The shared token reads everything and resolves to nobody, so it is refused every act with words telling the person to use their own token. A person's own token must be at least 64 characters, must not be the shared token, and must not be one another person also holds; a token two people hold resolves to neither.
-9. A person may decide only where they hold the grant the decision needs: the grant to own intent for a document, proposed work, or a concern; the grant to decide amendments for a proposed change, with the grant to own intent beside it where the document belongs to the Lead Product Manager. Asking is held to the same grant as deciding.
+9. A person may decide only where they hold the grant the decision needs: the grant to own intent for a document, proposed work, or a concern; the grant to decide amendments for a proposed change, with the grant to own intent beside it where the document belongs to the Lead Product Manager. Asking is held to the same grant as deciding. Judging, from a document's page, whether an agreed passage holds needs the grant to own intent.
 10. An act arrives as one JSON object of at most 16 KiB with no unknown fields. The decision is read fresh from the durable records before anything is done; one decided since the page last read is refused, and nothing is done.
 
 The rules on readiness, the one dashboard's port and its secret, and the person a forwarded request names are in [the part on tokens, readiness and the one dashboard](dashboard-tokens-and-the-one-dashboard.md#rules-that-must-hold).
