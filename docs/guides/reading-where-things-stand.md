@@ -336,9 +336,11 @@ has the rule.
   nothing in the epics is ready to start, and lists what each epic's members
   wait on, as the epic's own lines in `yoyo status` say it; a member whose run
   waits on GitHub's checks is named as that. The dashboard says the same under
-  its free slots. A member that is ready while a slot stands empty is still
-  said as the problem above, counting only the ready members of the open
-  epics, never the ready work outside them.
+  its free slots. A ready member beside an empty slot is said as the problem
+  above only where it has [no reason on
+  record](why-work-is-not-starting.md#why-each-ready-item-has-not-started) for
+  not having started; otherwise the line says what it waits for. Ready work
+  outside the open epics is never counted.
 
   A member that is ready and refused by a limit you set is not one a slot
   could take either: one whose epic's budget refuses its start, and, while your
@@ -348,9 +350,9 @@ has the rule.
   this is not a stall, and names each held member with its limit and the
   command that lifts it: `yoyo epic budget <epic> <dollars>` for a budget,
   `yoyo resume` for the pause. A parked member is not ready, so it is named
-  among what the members wait on, as the epic's own lines name it. Only a
-  member that is ready and refused by none of these makes the line a problem,
-  and the problem counts only those members.
+  among what the members wait on, as the epic's own lines name it. A ready
+  member refused by none of these makes the line a problem only where nothing
+  else on record says why it has not started.
 
   Every list that could call that quiet a stall asks the same question of the
   named epics: the not-startable line and its groups below, the needs line, the
@@ -359,9 +361,10 @@ has the rule.
   epic's budget refuses is said as held by the budget you set on that epic,
   with why and the command that raises it, and the ready work outside the
   epics is said as held by epic mode, in the words this line uses. Your pause
-  is already said on each of them as your hold, never as the harness's. Where
-  a member nothing refuses is ready and the session chooses nothing, every one
-  of them still says it is a stall, counting that member alone.
+  is already said on each of them as your hold, never as the harness's. A
+  ready member with any other reason on record, such as changing the same files
+  as work under way, is listed under that reason. Only one with none is a stall,
+  counting that member alone.
 
   Ready work outside every open epic is never counted on a stall's line, while
   epic mode is on, whatever stopped the choosing: it never starts until you add
@@ -516,14 +519,12 @@ has the rule.
 - **Not startable** is each admitted item that cannot be started now, with the
   refusal that stops it — the queue's own account where the queue has one, the children
   where an item's unfinished children already carry its execution, the directive
-  where a directive pauses the work, and otherwise what has stopped the harness
-  choosing at all. The coverage is the scheduling pass's own derivation rather
+  where a directive pauses the work, the scheduler's own reason where it gave
+  one, and otherwise what has stopped the harness choosing at all. The coverage is the scheduling pass's own derivation rather
   than a second reading of it, so a decomposed epic is refused here in the same
   words the pass passes it over in, with the covering children named: the
-  tracker reports an epic and the child doing its work as equally pullable, and
-  a status that only asked the tracker showed the epic as work about to be
-  started and merely stalled, which sent whoever read it after a stall that was
-  not one. That last one comes from a closed set of named reasons, each
+  tracker reports an epic and the child doing its work as equally pullable.
+  What has stopped the choosing comes from a closed set of named reasons, each
   of which says who it is waiting on: the operator's hold, a held intake, a
   target branch the harness will not catch up to the remote's, a provider
   nobody can reach, a session waiting out the provider's usage limit, a live

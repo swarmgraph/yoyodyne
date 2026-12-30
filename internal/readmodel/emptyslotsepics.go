@@ -7,9 +7,9 @@ package readmodel
 // could take: the one decision on what may start (internal/maystart) refuses
 // it. A slot left empty over only that work is the factory doing what the
 // operator asked, so it is not said as a problem; it is said as what it is,
-// with what the members wait on, which is what would fill the slot. A member
-// that is ready while a slot stands empty is still the problem it always was,
-// counted over the ready members alone. And a member waiting on a step whose
+// with what the members wait on, which is what would fill the slot. A slot empty
+// beside a ready member is a problem only where that member has no reason on
+// record for not having started (settleFreeSlots, notstarted.go). And a member waiting on a step whose
 // role's passes ran out on it waits on nobody who will move it, so where any
 // does, the line says the slots stand free over a problem, and names it
 // (epicstepnottaken.go).
@@ -212,8 +212,8 @@ func (e *Epics) readWhole() bool {
 // empty slot is dropped, because the ready work it counted is work the named
 // epics or his limit keep out, and the reason is said instead, naming each held
 // member with its limit, as no problem unless a member waits on a step no pass
-// will be started for again. Where some member may start, the account stands as
-// the problem it is, but counts no more ready items than may start. It decides
+// will be started for again. Where some member may start, the account is
+// left to settleFreeSlots, counting no more ready items than may start. It decides
 // nothing where the epics or their members could not be read, or where no slot
 // is free. paused is the operator's pause on all harness activity standing.
 func (s *Standing) settleEmptySlotsForEpics(free int, paused bool) {

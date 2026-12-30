@@ -396,7 +396,7 @@ type HarnessFeed struct {
 	// DefaultFailingTaskEscalation.
 	FailingTaskEscalation time.Duration
 	// Stalls is the durable record of this product having gone quiet — nothing
-	// started, over work the tracker calls ready, with nothing accounting for it.
+	// started, over ready work with no reason on record for not having started.
 	// It is read here and never written: what notices and records a stall is
 	// internal/watchdog, run from machinery that is always running, because Slack
 	// reporting is opt-in and a watchdog that only ran where somebody had turned it

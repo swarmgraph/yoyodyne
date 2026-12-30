@@ -236,7 +236,7 @@ func TestAClearingStallClosesItsEventAndTheNextIsOpenedAfresh(t *testing.T) {
 	if closed.Closed == nil || closed.Stalled() {
 		t.Fatalf("Check() = %+v, want the stall closed", closed)
 	}
-	if !strings.Contains(closed.Closed.Cleared, "nothing ready") {
+	if !strings.Contains(closed.Closed.Cleared, "nothing is ready to pull") {
 		t.Fatalf("Cleared = %q, want what cleared it recorded", closed.Closed.Cleared)
 	}
 
