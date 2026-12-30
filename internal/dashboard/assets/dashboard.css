@@ -1896,7 +1896,8 @@ span.tree-caret {
   color: var(--ink-soft);
 }
 
-.tree-counts:focus-visible {
+.tree-counts:focus-visible,
+.tree-mark:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
@@ -1913,7 +1914,9 @@ span.tree-caret {
 }
 
 .tree-counts:hover > .tree-heard,
-.tree-counts:focus-visible > .tree-heard {
+.tree-counts:focus-visible > .tree-heard,
+.tree-mark:hover > .tree-heard,
+.tree-mark:focus-visible > .tree-heard {
   top: calc(100% + var(--gap-2));
   left: 0;
   z-index: 10;
@@ -2363,6 +2366,22 @@ span.tree-caret {
   overflow-wrap: anywhere;
 }
 
+/* The document's labels, under its title: each a whole box, which wraps as one. */
+.document-labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-8);
+  list-style: none;
+  margin: var(--gap-8) 0;
+  padding: 0;
+  line-height: 1.4;
+}
+
+.document-labels > li {
+  display: flex;
+  max-width: 100%;
+}
+
 .document-kind {
   color: var(--ink-soft);
   font-size: var(--size-18);
@@ -2433,8 +2452,8 @@ span.tree-caret {
   font-size: inherit;
 }
 
-/* The passages with a thread, or with words not sent, under the line that counts
-   them. */
+/* The passages with a thread, or with words not sent, and the documents this one
+   disagrees with, under the line that names them. */
 .reading-threads ul {
   margin: 0;
   padding-left: 1.2rem;

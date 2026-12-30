@@ -34,6 +34,11 @@ type Standing struct {
 	State    State    `json:"state"`
 	// Finding says what the last check found, or why there is nothing to say.
 	Finding string `json:"finding"`
+	// CodeState and CodeFinding are State and Finding as they stand against
+	// the code alone, before any contradiction with another document is counted.
+	// Both are empty for a document only a contradiction put on the list.
+	CodeState   State  `json:"code_state,omitempty"`
+	CodeFinding string `json:"code_finding,omitempty"`
 	// CheckedAt is the commit the document was last checked against: the
 	// header's checked_at, or a later quick check's landing. It is empty for a
 	// document never checked, and for one whose checks left it no starting
@@ -176,6 +181,7 @@ func Stand(ctx context.Context, git Git, documents []Document, head string, chec
 		if document.BuiltMissing() {
 			standing, listed = builtNotStated(standing, listed, document), true
 		}
+		standing.CodeState, standing.CodeFinding = standing.State, standing.Finding
 		if found := standingContradictions(document, checks[document.ID], product); len(found) > 0 {
 			standing, listed = contradicted(standing, listed, document, found), true
 		}

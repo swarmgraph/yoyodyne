@@ -392,7 +392,59 @@
     if (!before || JSON.stringify(before.parent || {}) !== JSON.stringify(reading.parent || {})) {
       drawParent(reading.parent || {});
     }
+    drawLabels(reading.labels || []);
+    drawDisagreements(reading);
     text("document-header", reading.header ||"This file has no header the harness can read, so all of it is shown below.");
+  }
+
+  // drawLabels writes the document's labels under its title, in the read
+  // model's words (doccoverage.Labels), and, in the folded lines, how much of
+  // it is built with what the read model says of that.
+  function drawLabels(labels) {
+    var line = document.getElementById("document-labels");
+    clear(line);
+    line.hidden = labels.length === 0;
+    labels.forEach(function (label) {
+      line.appendChild(document.createElement("li")).appendChild(pageWords.label(label));
+    });
+    var mark = labels.find(function (label) { return label.short; });
+    document.getElementById("document-built").hidden = !mark;
+    if (mark) {
+      labelled("document-built", "How much is built:", " " + mark.says + "." + (mark.detail ? " " + mark.detail : ""));
+    }
+  }
+
+  // drawDisagreements lists, in the folded lines, each document this one
+  // disagrees with, by title, with both passages: those that mark this
+  // document, and those between two product documents, which mark neither. The
+  // list is drawn again only when it says something else, so focus stays.
+  function drawDisagreements(reading) {
+    var found = (reading.conflicts || []).filter(function (conflict) { return conflict.marks_this || conflict.unmarked; });
+    var box = document.getElementById("document-disagrees-list");
+    var holds = JSON.stringify(found);
+    if (box.getAttribute("data-holds") === holds) {
+      return;
+    }
+    box.setAttribute("data-holds", holds);
+    clear(box);
+    box.hidden = found.length === 0;
+    document.getElementById("document-disagrees").hidden = found.length === 0;
+    labelled("document-disagrees", "Disagrees with:", " " + plural(found.length, "passage") + " in other documents.");
+    tenRows(box, document.createElement("ul"), found.map(function (conflict) {
+      var row = document.createElement("li");
+      row.appendChild(conflict.other_address
+        ? linkTo(pageAddress.under(root, conflict.other_address), conflict.other)
+        : document.createTextNode(conflict.other));
+      row.appendChild(document.createTextNode(" says “" + conflict.there + "”, where this document says “" + conflict.here + "”" +
+        (conflict.other_says ? " " + conflict.other_says : "")));
+      return row;
+    }), "disagreements");
+  }
+
+  // planned says the document shown is one nothing of which is built, so it is
+  // never said to be checked against the code or behind it.
+  function planned(reading) {
+    return (reading.labels || []).some(function (label) { return label.state === "planned"; });
   }
 
   // drawParent fills the line under the document's heading, above both views:
@@ -767,13 +819,13 @@
   // ---- the one line about the document, which opens to the rest ------------
   //
   // aboutSays is what the folded line says: how much is unsettled, how the
-  // document stands against the code, how many passages have a thread, and how
+  // document stands against the code, for one not only planned, how many passages have a thread, and how
   // many have words not sent, where any have. Whether it is open is kept in this
   // browser for every document's page.
   var aboutSwitch = document.getElementById("about-switch");
   var aboutLines = document.getElementById("about-lines");
   var aboutKept = "yoyo-document-about";
-  var aboutSays = { unsettled: "", check: "", checkTone: "plain", neverChecked: false, threads: "", unsent: "" };
+  var aboutSays = { unsettled: "", check: "", checkTone: "plain", planned: false, neverChecked: false, threads: "", unsent: "" };
   var aboutTones = { "needs update": "wrong", "needs review": "waiting", "current": "landed" };
 
   function showAbout(open) {
@@ -798,14 +850,22 @@
       aboutSwitch.appendChild(document.createTextNode(" "));
     }
     part("Unsettled in this document:", aboutSays.unsettled + ".");
-    part("Checked against the code:", pageWords.stateWord(aboutSays.check, aboutSays.checkTone));
-    if (aboutSays.neverChecked) {
-      aboutSwitch.appendChild(document.createTextNode("(never checked) "));
+    if (!aboutSays.planned) {
+      part("Checked against the code:", pageWords.stateWord(aboutSays.check, aboutSays.checkTone));
+      if (aboutSays.neverChecked) {
+        aboutSwitch.appendChild(document.createTextNode("(never checked) "));
+      }
     }
     part("Threads:", aboutSays.threads + ".");
     if (aboutSays.unsent) {
       part("Not sent:", aboutSays.unsent + ".");
     }
+  }
+
+  // dueAgainstCode is what the document needs because of the code alone, in
+  // words, and empty where it needs nothing.
+  function dueAgainstCode(standing) {
+    return { "needs update": "needs an update", "needs review": "needs a review" }[standing && standing.code_state] || "";
   }
 
   // unsettledIn is each thing unsettled in the document, in words, with the
@@ -815,13 +875,13 @@
   // with its place and each open edit.
   function unsettledIn(reading, standing, contradictions) {
     var things = [];
-    var due = standing && standing.state !== "current";
+    var due = dueAgainstCode(standing);
     if (due || contradictions.length > 0) {
-      var says = due ? ["It " + (standing.state === "needs update" ? "needs an update" : "needs a review")] : [];
+      var says = due ? ["It " + due] : [];
       if (contradictions.length > 0) {
         says.push(contradictions.length === 1 ? "1 contradiction with another document" : contradictions.length + " contradictions with other documents");
       }
-      var links = due ? [{ words: "See what its check found", check: true }] : [];
+      var links = due && !planned(reading) ? [{ words: "See what its check found", check: true }] : [];
       var placed = (reading.conflicts || []).filter(function (conflict) {
         return conflict.passage && (conflict.unmarked || contradictions.some(function (found) {
           return found.commit === conflict.commit && (found.lower === id ? found.lower_passage : found.upper_passage) === conflict.here;
@@ -913,19 +973,20 @@
     var check;
     if (documents.problem) {
       check = "not known, because the documents reading could not be read (" + documents.problem + ").";
-    } else if (!standing) {
+    } else if (!standing || !standing.code_state) {
       check = "it covers no code, so it is not checked against the code.";
-    } else if (standing.state === "current") {
+    } else if (standing.code_state === "current") {
       check = "current against the code as of " + pageWords.moment(documents.observed_at) +
-        (standing.finding ? "; the last check found it " + standing.finding : "") + ".";
+        (standing.code_finding ? "; the last check found it " + standing.code_finding : "") + ".";
     } else {
-      check = standing.state + (standing.finding ? ", because " + standing.finding : "") + ".";
+      check = standing.code_state + (standing.code_finding ? ", because " + standing.code_finding : "") + ".";
     }
     labelled("document-check", "Checked against the code:", " " + check);
+    document.getElementById("document-check").hidden = planned(reading);
     labelled("document-passages", "Its passages:", " select an agreed one and choose How it is checked to see whether it has been.");
     var unsettled = [];
-    if (standing && standing.state !== "current") {
-      unsettled.push("it " + (standing.state === "needs update" ? "needs an update" : "needs a review"));
+    if (dueAgainstCode(standing)) {
+      unsettled.push("it " + dueAgainstCode(standing));
     }
     // One that marks neither of two product documents is unsettled in both.
     var contradictions = ((standing && standing.contradictions) || []).concat(
@@ -944,8 +1005,9 @@
     // How many there are is the read model's to say (TreeDocument.Unsettled).
     var place = !documents.problem && (documents.tree || []).find(function (line) { return line.id === reading.id; });
     aboutSays.unsettled = place ? String(place.unsettled || "nothing") : "not known";
-    aboutSays.check = documents.problem ? "not known" : standing ? standing.state : "covers no code";
-    aboutSays.checkTone = documents.problem ? "wrong" : (standing && aboutTones[standing.state]) || "plain";
+    aboutSays.check = documents.problem ? "not known" : (standing && standing.code_state) || "covers no code";
+    aboutSays.checkTone = documents.problem ? "wrong" : (standing && aboutTones[standing.code_state]) || "plain";
+    aboutSays.planned = planned(reading);
     aboutSays.neverChecked = !documents.problem && !!standing && !!standing.never_checked;
     drawAbout();
     listUnsettled(unsettledIn(reading, standing, contradictions));
@@ -1269,6 +1331,11 @@
         name.setAttribute("aria-current", "page");
       }
       says.appendChild(name);
+      var mark = (line.labels || []).find(function (label) { return label.short; });
+      if (mark) {
+        says.appendChild(document.createTextNode(" "));
+        says.appendChild(pageWords.shortLabel(mark));
+      }
       if (line.id === id) {
         head.setAttribute("data-here", "true");
       }

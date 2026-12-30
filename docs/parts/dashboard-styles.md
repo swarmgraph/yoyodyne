@@ -218,7 +218,7 @@ Say who acts next and what happens then. Never show a stored value as it is stor
 
 ## Where its code is
 
-In `internal/dashboard/assets`, `dashboard.css` holds the styles every dashboard page uses, and `page-words.js` the words for stored values with the colour of each. The Design Documents and document scripts hold the colours of their own states. The page across factories has its own in `internal/machinedash/assets`.
+In `internal/dashboard/assets`, `dashboard.css` holds the styles every dashboard page uses, and `page-words.js` the words for stored values with the colour of each, and the colour of each label on a document. The document script holds the colours of its own states. The page across factories has its own in `internal/machinedash/assets`.
 
 ### Rules not built yet
 

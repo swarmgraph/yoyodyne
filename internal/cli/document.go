@@ -419,10 +419,13 @@ func listDocumentsDue(ctx context.Context, loaded documentMap, scope maystart.Sc
 		OutsideEpics bool   `json:"outside_epics,omitempty"`
 		HeldSays     string `json:"held_says,omitempty"`
 		HeldReason   string `json:"held_reason,omitempty"`
+		// Reasons is why the document is due, a disagreement with another
+		// document apart from how it stands against the code.
+		Reasons []string `json:"reasons"`
 	}
 	listed := make([]dueDocument, 0, len(due))
 	for _, standing := range due {
-		entry := dueDocument{Standing: standing}
+		entry := dueDocument{Standing: standing, Reasons: standing.DueReasons(doccoverage.MovedSinceWritten(ctx, loaded.git, standing, head))}
 		if scope.On {
 			_, inside := scope.Inside(standing.Document.Answers, standing.Document.Covers)
 			entry.OutsideEpics = !inside
@@ -476,7 +479,7 @@ func listDocumentsDue(ctx context.Context, loaded documentMap, scope maystart.Sc
 			mark = ", " + doccoverage.HeldLabel
 			release = "\n  " + entry.HeldReason + "\n  " + doccoverage.HeldRelease(entry.Document.ID, entry.Document.Covers)
 		}
-		fmt.Fprintf(stdout, "%s%s: %s%s%s\n  %s\n  %s%s\n", builtFirst(entry.Document), entry.Document.ID, entry.State, late, mark, entry.Document.Path, entry.Finding, release)
+		fmt.Fprintf(stdout, "%s%s: %s%s%s\n  %s\n  %s%s\n", builtFirst(entry.Document), entry.Document.ID, entry.State, late, mark, entry.Document.Path, strings.Join(entry.Reasons, "\n  "), release)
 	}
 	if len(listed) == 0 {
 		fmt.Fprintln(stdout, "no document is due")

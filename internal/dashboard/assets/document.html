@@ -50,11 +50,15 @@
       <div id="tree-width" class="sidebar-width" role="separator" tabindex="0" aria-orientation="vertical" aria-controls="tree-box" aria-label="Width of the document tree" hidden></div>
       <article id="document" class="reading" aria-labelledby="document-heading">
         <h2 id="document-heading"><span id="document-title"></span> <span id="document-kind" class="document-kind"></span></h2>
+        <ul id="document-labels" class="document-labels" aria-label="How much is built, and where it stands" hidden></ul>
         <div id="document-about" class="reading-about">
           <button type="button" id="about-switch" class="fold about-switch" aria-expanded="false" aria-controls="about-lines"></button>
           <div id="about-lines" class="about-lines" hidden>
           <p id="document-parent"></p>
           <p id="document-stage"></p>
+          <p id="document-built" hidden></p>
+          <p id="document-disagrees" hidden></p>
+          <div id="document-disagrees-list" class="reading-threads"></div>
           <p id="document-check" tabindex="-1"></p>
           <p id="document-passages"></p>
           <p id="document-unsettled"></p>

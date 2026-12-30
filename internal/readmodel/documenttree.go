@@ -36,6 +36,11 @@ type TreeDocument struct {
 	// overview and for a document not placed yet.
 	Parent string `json:"parent,omitempty"`
 	Built  string `json:"built,omitempty"`
+	// Moved is what a planned document says where the code it covers changed
+	// since it was written (doccoverage.MovedSinceWritten), and Labels what
+	// both pages show of the document, in words (LabelTree).
+	Moved  string              `json:"moved,omitempty"`
+	Labels []doccoverage.Label `json:"labels,omitempty"`
 	// Supports is the ids of the documents its header says it supports, and
 	// Covers the code its header says it describes, which the graph of what a
 	// passage connects to is drawn from (documentlinks.go).
@@ -279,6 +284,8 @@ type DocumentPage struct {
 	Title string `json:"title"`
 	Kind  string `json:"kind"`
 	Path  string `json:"path"`
+	// Labels are its tree line's, shown under its title.
+	Labels []doccoverage.Label `json:"labels,omitempty"`
 	// Commit is the commit the text was read at, the one the tree page names.
 	Commit string `json:"commit"`
 	// Header is the YAML between the document's fences, and Text everything
@@ -395,7 +402,7 @@ func ReadDocumentPage(ctx context.Context, reading DesignDocuments, id string, r
 	if err != nil {
 		return DocumentPage{}, fmt.Errorf("read %s at %s: %w", line.Path, shortCommit(reading.Commit), err)
 	}
-	page := DocumentPage{ID: line.ID, Title: line.Title, Kind: line.Kind, Path: line.Path, Commit: reading.Commit, Parent: parentOf(reading, line), Problems: line.Problems, Stage: line.Stage, Documents: []DocumentPath{}}
+	page := DocumentPage{ID: line.ID, Title: line.Title, Kind: line.Kind, Path: line.Path, Labels: line.Labels, Commit: reading.Commit, Parent: parentOf(reading, line), Problems: line.Problems, Stage: line.Stage, Documents: []DocumentPath{}}
 	if page.Problems == nil {
 		page.Problems = []TreeProblem{}
 	}
@@ -423,6 +430,7 @@ func ReadDocumentPage(ctx context.Context, reading DesignDocuments, id string, r
 		}
 	} else {
 		page.HeaderUnread = true
+		page.Labels = markNotRead(page.Labels, "the document's header could not be read")
 	}
 	page.Conflicts = documentConflicts(ctx, reading, line, artifact.ReadPassages(artifact.Kind(line.Kind), page.Text), read)
 	return page, nil

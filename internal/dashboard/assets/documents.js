@@ -7,8 +7,8 @@
 // held, as the read model counts it; a held document says how it is
 // released; filters show only documents needing review, needing an update,
 // or either, and a switch shows only what can be worked now. Each line shows
-// the document's built value first, then its state, then its size against
-// its level's limit. Its name is a link to the dashboard's own page
+// the document's labels first, in the read model's words, then its size against
+// its level's limit and, in words, where it stands against the code. Its name is a link to the dashboard's own page
 // for that document, opened in a tab of its own; nothing here listens for a
 // click on it, so a click with Cmd, Ctrl or the middle button is the
 // browser's. Above the tree it lists the documents epic mode keeps waiting,
@@ -57,10 +57,6 @@
   // the code ("needs update", "needs review", "current"), or, for one that
   // describes no code, that there is nothing to check it against.
   var noCode = "covers no code";
-
-  // stateTones is the colour of each (docs/parts/dashboard-styles.md, State
-  // words).
-  var stateTones = { "needs update": "wrong", "needs review": "waiting", "current": "landed", "covers no code": "plain" };
 
   function text(id, words) {
     document.getElementById(id).textContent = words;
@@ -451,23 +447,36 @@
       " says \u201c" + there + "\u201d (read at " + String(commit).slice(0, 12) + ")." + more);
   }
 
-  // entry is one document's line: its built value first, then its state, its
-  // name as a link to its own page, its size against its limit, and what its
-  // last check found with the Compare and Open links the page has always had.
+  // againstTheCode is where a document stands against its code in words, for a
+  // line of its own. One only planned says what it needs and whether the code it
+  // plans to change has moved, never that it is checked or behind.
+  function againstTheCode(line, isPlanned) {
+    var standing = line.standing;
+    var state = standing && standing.code_state;
+    if (isPlanned) {
+      return { "needs update": "It needs an update.", "needs review": "It needs a review." }[state] || "";
+    }
+    if (!state) {
+      return "It covers no code, so it is not checked against the code.";
+    }
+    return "Checked against the code: " + state + ". Last check: " + standing.code_finding + ".";
+  }
+
+  // entry is one document's line: its labels first, its name as a link to its
+  // own page, its size against its limit, and what its last check found, with the Compare and Open links the page has always had.
   function entry(line) {
     var each = line.document;
-    var state = stateOf(line);
-    // The edge has the colour of the standing, not of the built value before it,
-    // which says nothing good or bad, and is dotted while epic mode holds it.
-    var item = make("div", "document-entry document-" + state.replace(/ /g, "-") + " tone-" + stateTones[state] + (isHeld(line) ? " edge-waits" : ""));
+    var labels = each.labels || [];
+    var isPlanned = labels.some(function (label) { return label.state === "planned"; });
+    // The edge has the colour of the first state word, and is dotted while epic
+    // mode holds the document.
+    var tone = labels.length > 0 ? pageWords.labelTones[labels[0].state] : isHeld(line) ? "waiting" : "";
+    var item = make("div", "document-entry" + (tone ? " tone-" + tone : "") + (isHeld(line) ? " edge-waits" : ""));
     var title = make("p");
-    if (each.built) {
-      var built = pageWords.stateWord(each.built, "plain");
-      built.classList.add("document-built");
-      title.appendChild(built);
+    labels.forEach(function (label) {
+      title.appendChild(pageWords.label(label));
       title.appendChild(document.createTextNode(" "));
-    }
-    title.appendChild(pageWords.stateWord(state, stateTones[state]));
+    });
     if (isHeld(line)) {
       title.appendChild(pageWords.stateWord("held until epic mode ends", "waiting"));
     }
@@ -499,6 +508,15 @@
         lower ? found.lower_passage : found.upper_passage, lower ? found.upper_passage : found.lower_passage, found.commit,
         " Neither is marked as needing an update, because both are product documents; the Lead Product Manager, who owns both, moves it next."));
     });
+    labels.forEach(function (label) {
+      if (label.detail) {
+        item.appendChild(make("p", "document-detail", label.detail));
+      }
+    });
+    var stands = againstTheCode(line, isPlanned);
+    if (stands) {
+      item.appendChild(make("p", "document-check", stands));
+    }
     var standing = line.standing;
     if (!standing) {
       return item;
@@ -507,7 +525,7 @@
     if (isHeld(line)) {
       item.appendChild(make("p", "document-held", "This document is " + standing.held_says + "."));
     }
-    if (standing.late_days > 0 || standing.changes > 0) {
+    if (!isPlanned && (standing.late_days > 0 || standing.changes > 0)) {
       item.appendChild(make("p", "", plural(standing.late_days, "day", "days") + " late, with " +
         plural(standing.changes, "commit", "commits") + " to the code it covers since it was last checked."));
     }
@@ -515,7 +533,6 @@
     (standing.contradictions || []).forEach(function (found) {
       item.appendChild(contradiction(found.upper, found.lower_passage, found.upper_passage, found.commit, ""));
     });
-    item.appendChild(make("p", "", "Last check: " + standing.finding + "."));
     var actions = make("p");
     if (standing.compare_url) {
       actions.appendChild(link(standing.compare_url, "Compare the changes since"));

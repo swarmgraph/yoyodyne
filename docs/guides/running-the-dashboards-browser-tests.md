@@ -144,7 +144,7 @@ what it found:
   document's text is under `testdata/fixtures/documents`, the Design Documents
   page's tree: the summary of how much needs work; that branches open and
   close with their caret and start closed below level 1; that each line shows
-  its built value, state, then size against its limit; the filter and
+  its labels, whether it is held, then size against its limit; the filter and
   the switch for only what can be worked now; that each name links to
   `/documents/<id>` in a tab of its own, and nothing on the page cancels a
   click made with Cmd, Ctrl or the middle button; that the page there shows
@@ -160,6 +160,14 @@ what it found:
   with Ctrl or Cmd held and follows the new tab: it runs only in the desktop
   window of `make dashboard-browser`. The one-process run counts it as skipped,
   because Chromium as one process closes when a second page opens.
+- `tests/document-labels.spec.js`: on the `documents-labels` sample, built by
+  `internal/dashboard/fixtureserver/labels.go` with a document in every state a
+  label can have, that each document has the right labels in the right colours
+  under its title with everything folded, read out in order and inside the
+  window at 1366 and at 390 pixels wide; that the Design Documents page has the
+  same ones; the short word in the tree and the phrase behind it; and what the
+  folded lines say of a planned document, a disagreement, being behind the code,
+  and a mark that cannot be read.
 - `tests/epics.spec.js`: on the `epics` sample, in both windows, the Open
   epics cards: an epic with work running shows its bar, its counts and the
   members running now by title; a finished epic is a short card whose history

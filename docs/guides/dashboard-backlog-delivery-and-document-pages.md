@@ -266,13 +266,17 @@ it, such as "2 under it", with the whole sentence shown when the pointer rests o
 the count or the keyboard reaches it, how many there and below need work, and, while epic mode is on, how many of
 those are held until epic mode ends.
 
-Each line shows the document's built value first, in a grey box, then its
-state, written as words in a box of its own colour, which the line's left edge
-repeats: **needs update**, where the last
+Each line shows the document's labels first, in the words and colours its own
+page has under its title: how much of it is built, then **Disagrees with another
+document** and **Behind the code** where they are true ([what each label
+means](reading-a-document-page.md#the-labels-under-the-title)). The line's left
+edge repeats the first one's colour. Under them, in words, is where the document
+stands against the code: **needs update**, where the last
 check found the document untrue; **needs review**, where the last check could
 not tell, code it covers has changed since it was last checked, or it was never
-checked; **current**; or **covers no code** for a document with no code to be
-checked against. While epic mode is on, a document due that no open epic
+checked; **current**; or that it covers no code. A planned document is never
+said to be checked against the code: its line says only what it needs, and
+whether the code it plans to change has moved since it was written. While epic mode is on, a document due that no open epic
 covers, by the same test the scheduled document pass applies, also says **held
 until epic mode ends**, and a line under it says how it is released: you run
 `yoyo document update <name>`, or an epic covering its code is named or
@@ -281,8 +285,8 @@ releases it by writing it from their own conversation with an open epic, or a
 work item in one, among what it answers. Then come the document's name, its
 kind and level, its path, and its size: the bytes of text below its header
 against the limit its level allows, saying so where it is over. Under those, a
-document that covers code shows how many days it has been behind the code, what
-the last check found, how many commits to its code landed since, a link to the
+document that covers code and is not only planned shows how many days it has been
+behind the code and how many commits to its code landed since. One that covers code also has a link to the
 forge's comparison of those commits where the remote is on GitHub, and an Open
 link. The Open link opens the document in the editor
 `services.dashboard.editor` names, VS Code by default, in the harness's own

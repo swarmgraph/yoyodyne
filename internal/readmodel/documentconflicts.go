@@ -49,6 +49,9 @@ type DocumentConflict struct {
 	// Unmarked says neither document is marked as needing an update, because
 	// both are product documents.
 	Unmarked bool `json:"unmarked,omitempty"`
+	// MarksThis says the document being read is the one marked, so it is the
+	// one labelled as disagreeing with another.
+	MarksThis bool `json:"marks_this,omitempty"`
 	// Evidence is each side whose passage has evidence named for it, for the
 	// page to link to how it is checked. The side with none is said in Unknown.
 	Evidence []ConflictEvidence `json:"evidence,omitempty"`
@@ -196,7 +199,7 @@ func documentConflict(ctx context.Context, reading DesignDocuments, line TreeDoc
 			other, known = reading.invariants[at], true
 		}
 	}
-	conflict := DocumentConflict{Here: here, There: there, Commit: found.Commit, At: found.At, Moved: found.Moved, Unmarked: found.Unmarked, Unknown: []string{}}
+	conflict := DocumentConflict{Here: here, There: there, Commit: found.Commit, At: found.At, Moved: found.Moved, Unmarked: found.Unmarked, MarksThis: found.Lower == line.ID && !found.Unmarked, Unknown: []string{}}
 	gone := func(title string) {
 		conflict.Unknown = append(conflict.Unknown, fmt.Sprintf("Whether the two still disagree: the words quoted from %s are no longer in its text, and no check has compared the two since.", title))
 	}
