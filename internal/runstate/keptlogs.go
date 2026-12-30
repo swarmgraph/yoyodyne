@@ -26,6 +26,11 @@ import (
 // answered over the same bytes, or, of the cost log, exactly what Read would
 // have answered of the lines the reader needs.
 //
+// A cost log cut back and grown past where it was between two readings is the
+// same file and no shorter, so for that log the bytes at the start and just
+// before where the last reading stopped are checked too (KeptSpendLog.holds),
+// because an epic's spending limit is judged on what it answers.
+//
 // What is kept is what the status picture reads of each log
 // (docs/decisions/kept-run-records-are-bounded-by-work-in-flight.md). Of the
 // cost log that is the few lines charged to a branch review call. The sweep
@@ -53,6 +58,10 @@ type KeptSweepLog struct {
 type KeptSpendLog struct {
 	mu   sync.Mutex
 	kept keptLog
+	// head and tail are the digests of the bytes kept read at the start of the
+	// log and just before where it stopped (progressDigests), and empty where
+	// they could not be taken.
+	head, tail string
 	// lines are the lines charged to a branch review call, as Read answers
 	// them: corrected for their session, with every later estimate of the same
 	// call folded on (foldRevisions).
@@ -177,7 +186,7 @@ func (s *SpendStore) ReadBranchReviewsKept(kept *KeptSpendLog) (SpendLog, error)
 	if err != nil {
 		return SpendLog{}, fmt.Errorf("open spend log: %w", err)
 	}
-	if !kept.kept.carriesOn(info) {
+	if !kept.kept.carriesOn(info) || !kept.holds(file) {
 		kept.forget(keptLog{file: info, decoded: kept.kept.decoded})
 		// A reading starting from nothing starts from the summary of the
 		// log's recent lines where there is one (spendsummary.go), which
@@ -223,6 +232,8 @@ func (s *SpendStore) ReadBranchReviewsKept(kept *KeptSpendLog) (SpendLog, error)
 	if readErr != nil {
 		return SpendLog{}, fmt.Errorf("read spend log: %w", readErr)
 	}
+	// Digests that cannot be taken match nothing, so the next reading starts again.
+	kept.head, kept.tail, _ = progressDigests(file, kept.kept.bytes)
 	lines := slices.Clone(kept.lines)
 	if tail != nil {
 		lines = kept.folded(lines, *tail)
@@ -231,6 +242,12 @@ func (s *SpendStore) ReadBranchReviewsKept(kept *KeptSpendLog) (SpendLog, error)
 		Lines:      lines,
 		Unreadable: append(append([]UnreadableSpend(nil), kept.unreadable...), tailUnreadable...),
 	}, nil
+}
+
+// holds reports a log that still begins with the bytes k read of it.
+func (k *KeptSpendLog) holds(file *os.File) bool {
+	head, tail, err := progressDigests(file, k.kept.bytes)
+	return err == nil && head == k.head && tail == k.tail
 }
 
 // Held is how many lines of the cost log k holds between readings.

@@ -65,6 +65,9 @@ type epicRecords struct {
 	// kept, where set, is what the surface building the standing keeps between
 	// its builds, which the cost of each epic is read through (KeptReadings).
 	kept *KeptReadings
+	// limitsOnly works out the cost only of an open epic with a spending limit,
+	// for a reader that shows no cost (KeptReadings.OverEpicLimits).
+	limitsOnly bool
 	// stamps stamps each file once for the build the records were wired for,
 	// for checking the prices kept (runstate.FileStamps).
 	stamps *runstate.FileStamps
@@ -119,6 +122,9 @@ func (e epicRecords) Cost(view epicprogress.View, epic epicscope.Epic) (epiccost
 // readCost reads what one epic has cost, through what the surface keeps where
 // it keeps anything.
 func (e epicRecords) readCost(view epicprogress.View, epic epicscope.Epic) (epiccost.Standing, error) {
+	if e.limitsOnly && (!epic.Open() || epic.Budget == nil) {
+		return epiccost.Standing{}, nil
+	}
 	if e.kept != nil {
 		return e.kept.cost(e, view, epic)
 	}

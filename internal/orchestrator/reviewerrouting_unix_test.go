@@ -198,13 +198,14 @@ func TestAUsageLimitOnTheReviewersPrimaryMovesTheReviewToItsAlternateOnce(t *tes
 			pipeline := f.pipeline(t, test.spec, claude, codex)
 			clock := &pausingClock{now: baseTime}
 			pipeline = waiting(pipeline, clock, 48*time.Hour, time.Minute)
+			waits := waitsBesideAnEndingLaunch(t, f.store, clock)
 
 			outcome, err := pipeline.Run(context.Background(), f.tracker.Item.ID)
 			if err != nil {
 				t.Fatalf("Run() error = %v", err)
 			}
-			if outcome.Integration == nil || !f.tracker.Closed || outcome.Paused || len(clock.slept) != 0 {
-				t.Fatalf("outcome = %#v, waits = %v; want the alternate to serve the review without waiting the limit out", outcome, clock.slept)
+			if outcome.Integration == nil || !f.tracker.Closed || outcome.Paused || len(waits()) != 0 {
+				t.Fatalf("outcome = %#v, waits = %v; want the alternate to serve the review without waiting the limit out", outcome, waits())
 			}
 			var primaryRequests, alternateRequests []backend.RunRequest
 			for _, provider := range []*reviewProvider{claude, codex} {
