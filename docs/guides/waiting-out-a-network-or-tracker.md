@@ -352,8 +352,10 @@ temporaries are cleaned by the same rules. It checks open files with `lsof`,
 matching device and inode
 so a holder using another path or a hard link is still recognized. Open files,
 symlinks, unrelated names, and files changed during inspection are kept. If
-`lsof` is unavailable, times out, or cannot give a complete answer, nothing is
-removed and the pass reports why. bd creates a new temporary exclusively for
+`lsof` is unavailable, times out, or cannot look at every file it was asked
+about, nothing is removed and the pass reports why. A network drive `lsof` cannot
+read, such as one mounted for a Time Machine backup, does not hold the clean-up
+back. bd creates a new temporary exclusively for
 each export; it never reopens an abandoned one.
 
 Each pass that removes files records their paths, sizes, and modification times

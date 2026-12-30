@@ -245,15 +245,14 @@ func (m *Manager) checkoutGitDirectory(ctx context.Context, path string) (string
 // can act on, and is returned as an error.
 func (m *Manager) lsofGitLockUsers(ctx context.Context, lock string, places []string) ([]gitLockUser, error) {
 	// -F pcn is lsof's machine form: a `p<pid>` line per process, its `c<name>`,
-	// and an `n<path>` per file. -n and -P keep it from looking up names, and -w
-	// keeps its warnings about other file systems out of what is read.
-	open, err := m.lsof(ctx, "-w", "-n", "-P", "-F", "pcn", "--", lock)
+	// and an `n<path>` per file. -n and -P keep it from looking up names.
+	open, err := m.lsof(ctx, "-n", "-P", "-F", "pcn", "--", lock)
 	if err != nil {
 		return nil, err
 	}
 	// -c git takes every command whose name begins with git, and -d cwd only
 	// their working directories, joined by -a.
-	working, err := m.lsof(ctx, "-w", "-n", "-P", "-a", "-c", "git", "-d", "cwd", "-F", "pcn")
+	working, err := m.lsof(ctx, "-n", "-P", "-a", "-c", "git", "-d", "cwd", "-F", "pcn")
 	if err != nil {
 		return nil, err
 	}
@@ -285,8 +284,10 @@ func withinAny(name string, places []string) bool {
 	return false
 }
 
+// lsof runs lsof with args. -w keeps its warnings about other file systems out
+// of what is read.
 func (m *Manager) lsof(ctx context.Context, args ...string) ([]lsofProcess, error) {
-	result, err := m.runner.Run(ctx, execution.Command{Name: "lsof", Args: args, Env: execution.GitEnvironment(nil), Timeout: gitLockLookupTimeout}, nil)
+	result, err := m.runner.Run(ctx, execution.Command{Name: "lsof", Args: append([]string{"-w"}, args...), Env: execution.GitEnvironment(nil), Timeout: gitLockLookupTimeout}, nil)
 	if err != nil {
 		return nil, fmt.Errorf("lsof could not be run: %w", err)
 	}
