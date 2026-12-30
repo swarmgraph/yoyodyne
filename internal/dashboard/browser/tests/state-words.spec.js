@@ -32,10 +32,10 @@ const places = [
   { name: "the epic cards", open: (page) => openLoaded(page, "epics") },
   { name: "a work item's card", open: async (page) => {
     await openLoaded(page, "busy");
-    await page.locator("#cards .card-title .item-open").first().click();
+    await page.locator("#work-items-rows .item-open").first().click();
     await expect(page.locator("#card")).toHaveAttribute("data-state", "ready");
   } },
-  { name: "the work items page", open: (page) => ready(page, "work-items", "/work-items") },
+  { name: "every work item's row", open: (page) => openLoaded(page, "work-items") },
   { name: "the Design Documents page", open: async (page) => {
     await ready(page, "documents", "/documents");
     await page.locator("#documents-filter").selectOption("either");
@@ -181,7 +181,7 @@ for (const scheme of ["light", "dark"]) {
   });
 }
 
-// Work in the delivery panel is coloured as the work items page colours it, and
+// Work in the delivery panel is coloured as the main page's work items colour it, and
 // a flag on it is amber. A state word that takes more than one line has one
 // whole box round all of them, wherever the panel puts it.
 for (const [width, height] of [[1366, 850], [390, 844]]) {

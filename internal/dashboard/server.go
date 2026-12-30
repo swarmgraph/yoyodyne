@@ -54,7 +54,7 @@
 // report at a time at /api/program-managers/<agent>, and every work item the
 // tracker holds, open and closed, at /api/backlog, which is what the backlog
 // page charts, and every work item with the one state it is in at
-// /api/work-items, which is what the work items page lists, and every document that covers code and where it stands
+// /api/work-items, which is what the main page lists as work items, and every document that covers code and where it stands
 // against the target branch at /api/documents, which is what the Design
 // Documents page lists, and one document's text at /api/documents/<id>, which
 // is what the page for one document shows, and a search of every document's
@@ -139,9 +139,6 @@ var documentsShell = template.Must(template.ParseFS(assets, "assets/documents.ht
 // documentShell is the page for one document, parsed once and escaped the
 // same way.
 var documentShell = template.Must(template.ParseFS(assets, "assets/document.html"))
-
-// workItemsShell is the work items page, parsed once and escaped the same way.
-var workItemsShell = template.Must(template.ParseFS(assets, "assets/work-items.html"))
 
 // tokenBytes is the entropy behind one token. Thirty-two bytes is more than any
 // guess on a loopback port could ever cover, and it renders as sixty-four hex
@@ -807,7 +804,7 @@ func (s *Server) serveShell(writer http.ResponseWriter, request *http.Request) {
 	case path == pages.Documents:
 		s.serveDocumentsPage(writer)
 	case path == pages.WorkItems:
-		s.serveWorkItemsPage(writer)
+		leadToWorkItems(writer)
 	case strings.HasPrefix(path, pages.Document):
 		s.serveDocumentPage(writer, request)
 	default:

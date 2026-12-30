@@ -117,6 +117,11 @@ type BlockedEntry struct {
 	// Serves is each passage the notes of the entry's work item say it serves,
 	// on an entry of the operator's (NameServedPassages).
 	Serves []ServedPassage `json:"serves,omitempty"`
+	// OnItemRow is an entry about one work item that the list of work items
+	// holds as unfinished (MarkItemEntries): the item's row and card carry it,
+	// so the dashboard leaves it out of Waiting on a decision. The group's own
+	// count and what `yoyo status` prints still hold it.
+	OnItemRow bool `json:"on_item_row,omitempty"`
 }
 
 // ServedPassage is one passage a work item serves, as its notes record it
@@ -152,6 +157,41 @@ func (s *Standing) NameServedPassages(items []beads.WorkItem) {
 			for _, line := range goal.PassagesIn(notes(about[group.Entries[at].Identity])) {
 				group.Entries[at].Serves = append(group.Entries[at].Serves, ServedPassage(line))
 			}
+		}
+	}
+}
+
+// MarkItemEntries marks each entry of a group other than the operator's that is
+// about one unfinished work item the standing's list of work items holds. With
+// no list read, no entry is marked, so none is left out for a row nobody can
+// see. An entry about a finished item is not marked, because its row says only
+// that it is finished, and neither is one that only names an item: a proposed
+// document change or a report, with the item its writer was working on, and an
+// act asked for by a report rather than by the item's own stopped run.
+func (s *Standing) MarkItemEntries() {
+	if s.WorkItems == nil || s.WorkItems.Problem != "" {
+		return
+	}
+	rows := map[string]bool{}
+	for _, row := range s.WorkItems.Unfinished().Items {
+		rows[row.ID] = true
+	}
+	about := map[string]string{}
+	for _, problem := range s.Problems {
+		switch action := problem.Entry.OperatorAction; problem.Entry.Kind {
+		case AttentionOperatorAction:
+			if action == nil || action.RunID == "" {
+				continue
+			}
+			fallthrough
+		case AttentionCarriedItem, AttentionHeldWork, AttentionHumanGate, AttentionProductDecision, AttentionLaneHumanBlock,
+			AttentionOwedStep, AttentionPublication, AttentionCapacityBlocked:
+			about[problem.Identity] = problem.Entry.WorkItemID
+		}
+	}
+	for _, group := range s.BlockedGroups {
+		for at := range group.Entries {
+			group.Entries[at].OnItemRow = group.Key != BlockedYours && rows[about[group.Entries[at].Identity]]
 		}
 	}
 }

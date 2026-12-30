@@ -23,7 +23,8 @@
       </div>
       <p class="header-links">
         <a id="yours-link" class="page-link yours-link" href="#yours">Waiting on you: 0</a>
-        <a class="page-link" href="work-items">Every work item</a>
+        <a id="problems-link" class="page-link" href="#empty-sections">Problems: 0</a>
+        <a class="page-link" href="#work-items">Every work item</a>
         ·
         <a class="page-link" href="backlog">The backlog over time</a>
         ·
@@ -37,7 +38,7 @@
       </p>
     </header>
     <main id="page" data-state="ready">
-      <div class="state state-ready">
+      <div class="state state-ready front-page">
         <p id="stale" class="stale" role="status" hidden></p>
         <p id="banner" class="banner" role="status" hidden></p>
         <section id="yours" class="panel yours" data-state="empty" aria-labelledby="yours-heading">
@@ -240,23 +241,23 @@
             </dl>
           </div>
         </section>
-        <section id="live" class="panel live" data-state="ready" aria-labelledby="live-heading">
+        <section id="work-items" class="panel work-items" data-state="ready" aria-labelledby="work-items-heading">
           <div class="panel-head">
-            <h2 id="live-heading">Running now</h2>
-            <p class="panel-note">each run a live process is working on — a developer writing, checks running here, or a review being made — each conversation with a turn in flight, and each developer slot standing idle with what it prefers; runs in flight that nothing is working on are in Waiting, below</p>
+            <h2 id="work-items-heading">Work items</h2>
+            <p class="panel-note">
+              <span id="work-items-order" role="status">In priority order.</span>
+              Choose an item's title to open its card.
+              <a id="explain" class="page-link" href="#states">What the states mean</a>
+            </p>
           </div>
-          <div class="section-ready">
-            <ul id="live-problems" class="degraded" hidden></ul>
-            <div id="cards-block" class="folded-list" hidden>
-              <h3 id="cards-head" class="list-head"></h3>
-              <ul id="cards" class="cards"></ul>
-              <p id="cards-more" class="show-all-line" hidden></p>
-            </div>
+          <ul id="work-items-problems" class="degraded" hidden></ul>
+          <p id="under-way" class="under-way" hidden></p>
+          <div>
             <div id="slots-idle-block" class="folded-list">
               <h3 id="slots-idle-head" class="list-head">
-                <button class="fold" type="button" data-fold="slots-idle" aria-expanded="true">Developer slots standing idle (3)</button>
+                <button class="fold" type="button" data-fold="slots-idle" aria-expanded="false">Free developer slots (3), and what each prefers</button>
               </h3>
-              <ul id="slots-idle" class="slots-idle">
+              <ul id="slots-idle" class="slots-idle" hidden>
                 <li class="slot-idle">Developer slot 1 is free.</li>
                 <li class="slot-idle">Developer slot 2 is free.</li>
                 <li class="slot-idle">Developer slot 3 is free.</li>
@@ -276,58 +277,58 @@
               <ul id="slots-for-epics" class="slots-idle"></ul>
               <p id="slots-for-epics-more" class="show-all-line" hidden></p>
             </div>
-            <p id="live-list" class="footnote" hidden></p>
-            <p id="live-note" class="footnote">no run is being worked on, and no conversation has a turn in flight.</p>
-          </div>
-        </section>
-        <section id="pipeline" class="panel pipeline" data-state="ready" aria-labelledby="pipeline-heading">
-          <div class="panel-head">
-            <h2 id="pipeline-heading">Where the work stands</h2>
-            <p class="panel-note">admitted work, what holds it back by what each waits on, and what can start; what is running is in Running now, and what landed in What finished</p>
           </div>
           <div class="section-ready">
-            <ol id="stages" class="stages">
-              <li class="stage stage-admitted">
-                <span class="stage-label">Admitted</span>
-                <span class="stage-figure">2</span>
-                <span class="stage-unit">items</span>
-                <span> </span>
-                <button class="grouping-open stage-list" type="button" data-grouping="admitted">List the 2 items</button>
-              </li>
-              <li class="stage stage-held">
-                <span class="stage-label">Held back</span>
-                <span class="stage-figure">2</span>
-                <span class="stage-unit">items not startable now</span>
-                <span> </span>
-                <button class="grouping-open stage-list" type="button" data-grouping="held">List the 2 items</button>
-                <ul class="piles">
-                  <li class="pile pile-largest">
-                    <span class="pile-figure">2</span>
-                    <span class="pile-label">are ready, and the scheduler says why they have not started: 2 pull requests are waiting (the limit is 2)</span>
-                    <span> </span>
-                    <button class="grouping-open pile-list" type="button" data-grouping="pile:scheduler:ready, and the scheduler says why they have not started: 2 pull requests are waiting (the limit is 2)">List the 2 items</button>
-                    <span class="pile-whose">next: nothing: the slot is filled at the first poll after what keeps the work out ends; whose: the harness's</span>
-                  </li>
-                </ul>
-              </li>
-              <li class="stage stage-clear">
-                <span class="stage-label">Startable</span>
-                <span class="stage-figure">0</span>
-                <span class="stage-unit">each ready item waits for something, and Held back says what</span>
-              </li>
-            </ol>
-            <ul id="pipeline-problems" class="degraded" hidden></ul>
-            <p id="pipeline-note" class="footnote" hidden></p>
+            <p id="work-items-stale" class="banner" role="status" hidden></p>
+            <div class="work-items-bar">
+              <input id="work-items-search" type="search" placeholder="Search titles and identifiers" aria-label="Search titles and identifiers" autocomplete="off">
+              <label class="work-items-sort">
+                Sort by
+                <select id="work-items-sort" autocomplete="off">
+                  <option value="priority">Priority</option>
+                  <option value="state">State</option>
+                  <option value="time">Time in state</option>
+                </select>
+              </label>
+              <button type="button" id="work-items-filter" aria-expanded="false" aria-controls="work-items-menu">Filter</button>
+              <div id="work-items-menu" class="work-items-menu" role="group" aria-label="Which work items to show" hidden></div>
+            </div>
+            <p id="work-items-says" class="work-items-says" role="status"></p>
+            <table id="work-items-table" class="work-items-table" role="table" aria-labelledby="work-items-heading">
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th role="columnheader" scope="col">Work item</th>
+                  <th role="columnheader" scope="col">State</th>
+                  <th role="columnheader" scope="col">In this state</th>
+                  <th role="columnheader" scope="col">What moves it next</th>
+                </tr>
+              </thead>
+              <tbody id="work-items-rows" role="rowgroup"></tbody>
+            </table>
+            <p id="work-items-none" class="empty" hidden></p>
+            <p>
+              <button type="button" id="work-items-next" hidden></button>
+            </p>
           </div>
         </section>
         <div role="status">
-          <p id="empty-sections" class="empty-sections" tabindex="-1">Nothing to show in: Waiting, Waiting on a decision, Problems, Spend, What finished, Program managers.</p>
+          <p id="empty-sections" class="empty-sections" tabindex="-1">Nothing to show in: Roles at work, Waiting on a decision, Problems, Spend, What finished, Program managers.</p>
         </div>
       </div>
     </main>
+    <dialog id="states" class="states-dialog" aria-labelledby="states-heading">
+      <div class="popup-head">
+        <h2 id="states-heading">What the states mean</h2>
+        <button type="button" id="states-close">Close</button>
+      </div>
+      <div id="states-list">
+        <p>The list of states appears once the work items have been read.</p>
+      </div>
+    </dialog>
     <script src="about:blank" data-note="the script ran once to produce this render; it is not loaded again here"></script>
     <script src="assets/machine-bar.js" data-build></script>
     <script src="about:blank" data-note="the script ran once to produce this render; it is not loaded again here"></script>
+    <script src="about:blank" data-note="the browser tests hold this script; it is not loaded here"></script>
     <script src="about:blank" data-note="the script ran once to produce this render; it is not loaded again here"></script>
   </body>
 </html>

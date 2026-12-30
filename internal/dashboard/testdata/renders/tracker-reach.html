@@ -23,7 +23,8 @@
       </div>
       <p class="header-links">
         <a id="yours-link" class="page-link yours-link" href="#yours">Waiting on you: 2</a>
-        <a class="page-link" href="work-items">Every work item</a>
+        <a id="problems-link" class="page-link" href="#factory">Problems: 5</a>
+        <a class="page-link" href="#work-items">Every work item</a>
         ·
         <a class="page-link" href="backlog">The backlog over time</a>
         ·
@@ -38,7 +39,7 @@
       <p class="tracker-reach">the tracker is reached through its server, process 4242 on port 41877, since 2026-09-18 07:00 PDT</p>
     </header>
     <main id="page" data-state="ready">
-      <div class="state state-ready">
+      <div class="state state-ready front-page">
         <p id="stale" class="stale" role="status" hidden></p>
         <p id="banner" class="banner" role="status" hidden></p>
         <section id="yours" class="panel yours" data-state="ready" aria-labelledby="yours-heading">
@@ -332,93 +333,18 @@
             </dl>
           </div>
         </section>
-        <section id="live" class="panel live" data-state="ready" aria-labelledby="live-heading">
+        <section id="work-items" class="panel work-items" data-state="ready" aria-labelledby="work-items-heading">
           <div class="panel-head">
-            <h2 id="live-heading">Running now</h2>
-            <p class="panel-note">each run a live process is working on — a developer writing, checks running here, or a review being made — each conversation with a turn in flight, and each developer slot standing idle with what it prefers; runs in flight that nothing is working on are in Waiting, below</p>
+            <h2 id="work-items-heading">Work items</h2>
+            <p class="panel-note">
+              <span id="work-items-order" role="status">In priority order.</span>
+              Choose an item's title to open its card.
+              <a id="explain" class="page-link" href="#states">What the states mean</a>
+            </p>
           </div>
-          <div class="section-ready">
-            <ul id="live-problems" class="degraded" hidden></ul>
-            <div id="cards-block" class="folded-list">
-              <h3 id="cards-head" class="list-head">
-                <button class="fold" type="button" data-fold="cards" aria-expanded="true">Runs and turns being worked on (4)</button>
-              </h3>
-              <ul id="cards" class="cards">
-                <li class="card card-run tone-working">
-                  <div class="card-head">
-                    <span class="card-kind">developer run</span>
-                    <span class="state-word tone-working">developing</span>
-                  </div>
-                  <h3 class="card-title">
-                    <button class="item-open" type="button" data-item="yoyodyne-ifd.141.3">Dashboard 3 of 3: the page, five sections, with its empty, loading, and error states</button>
-                  </h3>
-                  <p class="card-meta">
-                    <button class="item-open item-id" type="button" data-item="yoyodyne-ifd.141.3">yoyodyne-ifd.141.3</button>
-                    <span class="sep"> · </span>
-                    <span class="elapsed">12 minutes elapsed</span>
-                    <span class="sep"> · </span>
-                    <span class="spend">$3.41 so far</span>
-                  </p>
-                  <p class="card-slot">In developer slot 1, which prefers the reliability label.</p>
-                  <p class="card-provenance">claude-code · claude-opus-5 · account default</p>
-                  <p class="card-id">started 13:53 UTC · run-c07d6849e1f55fd7b982600b8f97a303</p>
-                </li>
-                <li class="card card-run tone-working">
-                  <div class="card-head">
-                    <span class="card-kind">developer run</span>
-                    <span class="state-word tone-working">in review</span>
-                  </div>
-                  <h3 class="card-title">
-                    <button class="item-open" type="button" data-item="yoyodyne-ifd.201">The heartbeat names the forge when a merge is queued</button>
-                  </h3>
-                  <p class="card-meta">
-                    <button class="item-open item-id" type="button" data-item="yoyodyne-ifd.201">yoyodyne-ifd.201</button>
-                    <span class="sep"> · </span>
-                    <span class="elapsed">3 minutes elapsed</span>
-                    <span class="sep"> · </span>
-                    <span class="spend spend-unknown">cost unknown (its event log is gone)</span>
-                  </p>
-                  <p class="card-slot">In developer slot 2, which prefers the usability, product or performance labels.</p>
-                  <p class="card-provenance">claude-code · claude-opus-5 · account default</p>
-                  <p class="card-id">started 14:02 UTC · run-49839de311bd6b4d06fbfb41f22abdf1</p>
-                </li>
-                <li class="card card-run tone-working">
-                  <div class="card-head">
-                    <span class="card-kind">developer run</span>
-                    <span class="state-word tone-working">approved, resuming integration</span>
-                  </div>
-                  <h3 class="card-title">
-                    <button class="item-open" type="button" data-item="yoyodyne-ifd.212">Recurring tasks say when a firing was skipped</button>
-                  </h3>
-                  <p class="card-meta">
-                    <button class="item-open item-id" type="button" data-item="yoyodyne-ifd.212">yoyodyne-ifd.212</button>
-                    <span class="sep"> · </span>
-                    <span class="elapsed">2 hours 45 minutes elapsed</span>
-                    <span class="sep"> · </span>
-                    <span class="spend">$12.80 so far</span>
-                  </p>
-                  <p class="card-slot">In developer slot 3, which prefers no label.</p>
-                  <p class="card-provenance">claude-code · claude-opus-5 · medium effort · account pool-b</p>
-                  <p class="card-id">started 11:20 UTC · run-5035c832b1e04d7fa9c3e2b8d1f06a11</p>
-                </li>
-                <li class="card card-turn tone-working">
-                  <div class="card-head">
-                    <span class="card-kind">conversation</span>
-                    <span class="state-word tone-working">a turn in flight</span>
-                  </div>
-                  <h3 class="card-title">product-manager</h3>
-                  <p class="card-meta">
-                    <span class="item-id">product-manager</span>
-                    <span class="sep"> · </span>
-                    <span class="elapsed">for 40 seconds after 270 recorded turns</span>
-                  </p>
-                  <p class="card-provenance">claude-code · claude-fable-5-1</p>
-                </li>
-              </ul>
-              <p id="cards-more" class="show-all-line" hidden>
-                <button class="show-all" type="button" data-show-all="cards">Show all 4</button>
-              </p>
-            </div>
+          <ul id="work-items-problems" class="degraded" hidden></ul>
+          <p id="under-way" class="under-way">3 of 3 developer slots taken: 1 developing, 1 in review, 1 landing.</p>
+          <div>
             <div id="slots-idle-block" class="folded-list" hidden>
               <h3 id="slots-idle-head" class="list-head"></h3>
               <ul id="slots-idle" class="slots-idle"></ul>
@@ -435,132 +361,75 @@
               <ul id="slots-for-epics" class="slots-idle"></ul>
               <p id="slots-for-epics-more" class="show-all-line" hidden></p>
             </div>
-            <p id="live-list" class="footnote">
-              <span>The developer runs by work item:</span>
-              <span> </span>
-              <button class="grouping-open stage-list" type="button" data-grouping="running">List the 3 items</button>
-            </p>
-            <p id="live-note" class="footnote" hidden></p>
-          </div>
-        </section>
-        <section id="paused" class="panel paused" data-state="ready" aria-labelledby="paused-heading">
-          <div class="panel-head">
-            <h2 id="paused-heading">Waiting</h2>
-            <p class="panel-note">each run in flight that nothing is working on now, with what it waits on and since when</p>
           </div>
           <div class="section-ready">
-            <div id="paused-cards-block" class="folded-list">
-              <h3 id="paused-cards-head" class="list-head">
-                <button class="fold" type="button" data-fold="paused-cards" aria-expanded="true">Runs in flight not being worked on (1)</button>
+            <p id="work-items-stale" class="banner" role="status" hidden></p>
+            <div class="work-items-bar">
+              <input id="work-items-search" type="search" placeholder="Search titles and identifiers" aria-label="Search titles and identifiers" autocomplete="off">
+              <label class="work-items-sort">
+                Sort by
+                <select id="work-items-sort" autocomplete="off">
+                  <option value="priority">Priority</option>
+                  <option value="state">State</option>
+                  <option value="time">Time in state</option>
+                </select>
+              </label>
+              <button type="button" id="work-items-filter" aria-expanded="false" aria-controls="work-items-menu">Filter</button>
+              <div id="work-items-menu" class="work-items-menu" role="group" aria-label="Which work items to show" hidden></div>
+            </div>
+            <p id="work-items-says" class="work-items-says" role="status"></p>
+            <table id="work-items-table" class="work-items-table" role="table" aria-labelledby="work-items-heading">
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th role="columnheader" scope="col">Work item</th>
+                  <th role="columnheader" scope="col">State</th>
+                  <th role="columnheader" scope="col">In this state</th>
+                  <th role="columnheader" scope="col">What moves it next</th>
+                </tr>
+              </thead>
+              <tbody id="work-items-rows" role="rowgroup"></tbody>
+            </table>
+            <p id="work-items-none" class="empty" hidden></p>
+            <p>
+              <button type="button" id="work-items-next" hidden></button>
+            </p>
+          </div>
+        </section>
+        <section id="roles" class="panel roles" data-state="ready" aria-labelledby="roles-heading">
+          <div class="panel-head">
+            <h2 id="roles-heading">Roles at work</h2>
+            <p class="panel-note">each role's conversation with a turn in flight, with how long the turn has run and what it runs on; no work item stands for one</p>
+          </div>
+          <div class="section-ready">
+            <div id="turns-block" class="folded-list">
+              <h3 id="turns-head" class="list-head">
+                <button class="fold" type="button" data-fold="turns" aria-expanded="true">Turns in flight (1)</button>
               </h3>
-              <ul id="paused-cards" class="cards">
-                <li class="card card-wait tone-waiting edge-waits">
+              <ul id="turns" class="cards">
+                <li class="card card-turn tone-working">
                   <div class="card-head">
-                    <span class="card-kind">developer run, waiting</span>
-                    <span class="state-word tone-waiting">not being worked on</span>
+                    <span class="card-kind">conversation</span>
+                    <span class="state-word tone-working">a turn in flight</span>
                   </div>
-                  <h3 class="card-title">
-                    <button class="item-open" type="button" data-item="yoyodyne-ifd.230">The sweep names the ref it preserved work on</button>
-                  </h3>
+                  <h3 class="card-title">product-manager</h3>
                   <p class="card-meta">
-                    <button class="item-open item-id" type="button" data-item="yoyodyne-ifd.230">yoyodyne-ifd.230</button>
+                    <span class="item-id">product-manager</span>
                     <span class="sep"> · </span>
-                    <span class="elapsed">55 minutes since it started</span>
-                    <span class="sep"> · </span>
-                    <span class="spend">$5.10 so far</span>
+                    <span class="elapsed">for 40 seconds after 270 recorded turns</span>
                   </p>
-                  <p class="card-waits">Waiting to try an install step again: the install step "npm packages" failed on dependency files that have installed on this machine before, so the cause is most likely the network or the package registry; trying again at 07:05 PDT (try 1 of 3); its record does not say since when.</p>
-                  <p class="card-id">run-7e2c19d4a0b34f6e9c1d5a8b2f7e3c90</p>
+                  <p class="card-provenance">claude-code · claude-fable-5-1</p>
                 </li>
               </ul>
-              <p id="paused-cards-more" class="show-all-line" hidden>
-                <button class="show-all" type="button" data-show-all="paused-cards">Show all 1</button>
+              <p id="turns-more" class="show-all-line" hidden>
+                <button class="show-all" type="button" data-show-all="turns">Show all 1</button>
               </p>
             </div>
-          </div>
-        </section>
-        <section id="pipeline" class="panel pipeline" data-state="ready" aria-labelledby="pipeline-heading">
-          <div class="panel-head">
-            <h2 id="pipeline-heading">Where the work stands</h2>
-            <p class="panel-note">admitted work, what holds it back by what each waits on, and what can start; what is running is in Running now, and what landed in What finished</p>
-          </div>
-          <div class="section-ready">
-            <ol id="stages" class="stages">
-              <li class="stage stage-admitted">
-                <span class="stage-label">Admitted</span>
-                <span class="stage-figure">9</span>
-                <span class="stage-unit">items</span>
-                <span> </span>
-                <button class="grouping-open stage-list" type="button" data-grouping="admitted">List the 9 items</button>
-              </li>
-              <li class="stage stage-held">
-                <span class="stage-label">Held back</span>
-                <span class="stage-figure">6</span>
-                <span class="stage-unit">items not startable now</span>
-                <span> </span>
-                <button class="grouping-open stage-list" type="button" data-grouping="held">List the 6 items</button>
-                <span class="stage-detail">awaiting a decision: 1, awaiting carry-out: 1</span>
-                <ul class="piles">
-                  <li class="pile pile-largest">
-                    <span class="pile-figure">1</span>
-                    <span class="pile-label">waits on the development manager's decision about a stopped run</span>
-                    <span> </span>
-                    <button class="grouping-open pile-list" type="button" data-grouping="pile:held-decision">List the 1 item</button>
-                    <span class="pile-whose">next: she decides what becomes of each stopped run: a repair, a re-run, a wait, a re-scope, or an escalation; whose: the development manager's</span>
-                  </li>
-                  <li class="pile pile-largest">
-                    <span class="pile-figure">1</span>
-                    <span class="pile-label">waits on the harness carrying out a decision already recorded</span>
-                    <span> </span>
-                    <button class="grouping-open pile-list" type="button" data-grouping="pile:held-carry-out">List the 1 item</button>
-                    <span class="pile-whose">next: the harness acts on the recorded decision — a repair, a re-run, or a re-armed merge — at its next pull; whose: the harness's</span>
-                  </li>
-                  <li class="pile pile-largest">
-                    <span class="pile-figure">1</span>
-                    <span class="pile-label">waits on an unresolved directive</span>
-                    <span> </span>
-                    <button class="grouping-open pile-list" type="button" data-grouping="pile:directive">List the 1 item</button>
-                    <span class="pile-whose">next: the Lead Product Manager ends it or carries it into a document or a work item, `yoyo directive resolve` settles it, and the work it pauses is pulled; whose: the Lead Product Manager's</span>
-                  </li>
-                  <li class="pile pile-largest">
-                    <span class="pile-figure">1</span>
-                    <span class="pile-label">waits on other items</span>
-                    <span> </span>
-                    <button class="grouping-open pile-list" type="button" data-grouping="pile:waiting">List the 1 item</button>
-                    <span class="pile-whose">next: the harness pulls each once the work it waits on lands; whose: the harness's</span>
-                  </li>
-                  <li class="pile pile-largest">
-                    <span class="pile-figure">1</span>
-                    <span class="pile-label">is done in the Lead Product Manager's conversation, not by a run</span>
-                    <span> </span>
-                    <button class="grouping-open pile-list" type="button" data-grouping="pile:conversation-product-manager">List the 1 item</button>
-                    <span class="pile-whose">next: the role does the work in its conversation, and the harness closes each item when the role's revision lands; whose: the Lead Product Manager's</span>
-                  </li>
-                  <li class="pile pile-largest">
-                    <span class="pile-figure">1</span>
-                    <span class="pile-label">is parked by the Lead Product Manager</span>
-                    <span> </span>
-                    <button class="grouping-open pile-list" type="button" data-grouping="pile:parked">List the 1 item</button>
-                    <span class="pile-whose">next: she releases each once what it was parked for is settled; whose: the Lead Product Manager's</span>
-                  </li>
-                </ul>
-              </li>
-              <li class="stage stage-flowing">
-                <span class="stage-label">Startable</span>
-                <span class="stage-figure">3</span>
-                <span class="stage-unit">3 ready, waiting for a developer slot; 3 slots, all taken</span>
-                <span> </span>
-                <button class="grouping-open stage-list" type="button" data-grouping="startable">List the 3 items</button>
-              </li>
-            </ol>
-            <ul id="pipeline-problems" class="degraded" hidden></ul>
-            <p id="pipeline-note" class="footnote">Nothing here is the operator's: only a change to the fundamental goals or an act only a person can perform is, and nothing here waits on one.</p>
           </div>
         </section>
         <section id="waiting" class="panel waiting" data-state="ready" aria-labelledby="waiting-heading">
           <div class="panel-head">
             <h2 id="waiting-heading">Waiting on a decision</h2>
-            <p class="panel-note">work waiting on a decision a role, other work, or the harness has not made yet, in the Blocked list's groups; what waits on you is in the first section</p>
+            <p class="panel-note">what waits on a decision a role or the harness has not made yet and is about no single work item, such as a proposed change to a document; what a work item waits on is on its row and card above, and what waits on you is in the first section</p>
           </div>
           <div class="section-ready">
             <ul id="waiting-problems" class="degraded" hidden></ul>
@@ -1284,9 +1153,19 @@
         </div>
       </div>
     </main>
+    <dialog id="states" class="states-dialog" aria-labelledby="states-heading">
+      <div class="popup-head">
+        <h2 id="states-heading">What the states mean</h2>
+        <button type="button" id="states-close">Close</button>
+      </div>
+      <div id="states-list">
+        <p>The list of states appears once the work items have been read.</p>
+      </div>
+    </dialog>
     <script src="about:blank" data-note="the script ran once to produce this render; it is not loaded again here"></script>
     <script src="assets/machine-bar.js" data-build></script>
     <script src="about:blank" data-note="the script ran once to produce this render; it is not loaded again here"></script>
+    <script src="about:blank" data-note="the browser tests hold this script; it is not loaded here"></script>
     <script src="about:blank" data-note="the script ran once to produce this render; it is not loaded again here"></script>
   </body>
 </html>

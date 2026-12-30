@@ -23,7 +23,8 @@
       </div>
       <p class="header-links">
         <a id="yours-link" class="page-link yours-link" href="#yours">Waiting on you: the last reading is out of date</a>
-        <a class="page-link" href="work-items">Every work item</a>
+        <a id="problems-link" class="page-link" href="#factory">Problems: the last reading is out of date</a>
+        <a class="page-link" href="#work-items">Every work item</a>
         ·
         <a class="page-link" href="backlog">The backlog over time</a>
         ·
@@ -37,7 +38,7 @@
       </p>
     </header>
     <main id="page" data-state="ready">
-      <div class="state state-ready">
+      <div class="state state-ready front-page">
         <p id="stale" class="stale" role="status">The last reading failed for the standing — the dashboard could not be reached (Failed to fetch); the yoyo dashboard process may have stopped, and starting it again prints a new token unless services.dashboard.token names a stored one — so this is the reading from 14:05 UTC, and the page asks again in 20 seconds, less often while the dashboard answers slowly or not at all; and for the throughput — the dashboard could not be reached (Failed to fetch); the yoyo dashboard process may have stopped, and starting it again prints a new token unless services.dashboard.token names a stored one — so its figures are from 14:05 UTC, and the page asks again in 2 minutes, less often while the dashboard answers slowly or not at all; and for the spend — the dashboard could not be reached (Failed to fetch); the yoyo dashboard process may have stopped, and starting it again prints a new token unless services.dashboard.token names a stored one — so its figures are from 14:05 UTC, and the page asks again in 2 minutes, less often while the dashboard answers slowly or not at all.</p>
         <p id="banner" class="banner" role="status" hidden></p>
         <section id="yours" class="panel yours" data-state="empty" aria-labelledby="yours-heading">
@@ -77,40 +78,84 @@
             <p id="summary-empty" class="empty">Nothing landed, nothing is in progress or blocked, no run ended without landing, nothing needs you, and nothing was spent, today, since 00:00 PDT on Sunday October 25.</p>
           </div>
         </section>
-        <section id="live" class="panel live" data-state="empty" aria-labelledby="live-heading">
+        <section id="work-items" class="panel work-items" data-state="ready" aria-labelledby="work-items-heading">
           <div class="panel-head">
-            <h2 id="live-heading">Running now</h2>
-            <p class="panel-note">each run a live process is working on — a developer writing, checks running here, or a review being made — each conversation with a turn in flight, and each developer slot standing idle with what it prefers; runs in flight that nothing is working on are in Waiting, below</p>
+            <h2 id="work-items-heading">Work items</h2>
+            <p class="panel-note">
+              <span id="work-items-order" role="status">In priority order.</span>
+              Choose an item's title to open its card.
+              <a id="explain" class="page-link" href="#states">What the states mean</a>
+            </p>
           </div>
-          <div class="section-empty">
-            <p id="live-empty" class="empty">Nothing is being worked on, and no conversation has a turn in flight. That was read at 14:05 UTC and is out of date, so it may not be so now.</p>
+          <ul id="work-items-problems" class="degraded" hidden></ul>
+          <p id="under-way" class="under-way" hidden></p>
+          <div>
+            <div id="slots-idle-block" class="folded-list" hidden>
+              <h3 id="slots-idle-head" class="list-head"></h3>
+              <ul id="slots-idle" class="slots-idle"></ul>
+              <p id="slots-idle-more" class="show-all-line" hidden></p>
+            </div>
+            <p id="slots-wait" class="footnote" hidden></p>
+            <div id="slots-wait-items-block" class="folded-list" hidden>
+              <h3 id="slots-wait-items-head" class="list-head"></h3>
+              <ul id="slots-wait-items" class="slots-idle"></ul>
+              <p id="slots-wait-items-more" class="show-all-line" hidden></p>
+            </div>
+            <div id="slots-for-epics-block" class="folded-list" hidden>
+              <h3 id="slots-for-epics-head" class="list-head"></h3>
+              <ul id="slots-for-epics" class="slots-idle"></ul>
+              <p id="slots-for-epics-more" class="show-all-line" hidden></p>
+            </div>
+          </div>
+          <div class="section-ready">
+            <p id="work-items-stale" class="banner" role="status" hidden></p>
+            <div class="work-items-bar">
+              <input id="work-items-search" type="search" placeholder="Search titles and identifiers" aria-label="Search titles and identifiers" autocomplete="off">
+              <label class="work-items-sort">
+                Sort by
+                <select id="work-items-sort" autocomplete="off">
+                  <option value="priority">Priority</option>
+                  <option value="state">State</option>
+                  <option value="time">Time in state</option>
+                </select>
+              </label>
+              <button type="button" id="work-items-filter" aria-expanded="false" aria-controls="work-items-menu">Filter</button>
+              <div id="work-items-menu" class="work-items-menu" role="group" aria-label="Which work items to show" hidden></div>
+            </div>
+            <p id="work-items-says" class="work-items-says" role="status"></p>
+            <table id="work-items-table" class="work-items-table" role="table" aria-labelledby="work-items-heading">
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th role="columnheader" scope="col">Work item</th>
+                  <th role="columnheader" scope="col">State</th>
+                  <th role="columnheader" scope="col">In this state</th>
+                  <th role="columnheader" scope="col">What moves it next</th>
+                </tr>
+              </thead>
+              <tbody id="work-items-rows" role="rowgroup"></tbody>
+            </table>
+            <p id="work-items-none" class="empty" hidden></p>
+            <p>
+              <button type="button" id="work-items-next" hidden></button>
+            </p>
           </div>
         </section>
-        <section id="paused" class="panel paused" data-state="empty" aria-labelledby="paused-heading">
+        <section id="roles" class="panel roles" data-state="empty" aria-labelledby="roles-heading">
           <div class="panel-head">
-            <h2 id="paused-heading">Waiting</h2>
-            <p class="panel-note">each run in flight that nothing is working on now, with what it waits on and since when</p>
+            <h2 id="roles-heading">Roles at work</h2>
+            <p class="panel-note">each role's conversation with a turn in flight, with how long the turn has run and what it runs on; no work item stands for one</p>
           </div>
           <div class="section-empty">
-            <p id="paused-empty" class="empty">No run in flight is waiting on anything. That was read at 14:05 UTC and is out of date, so it may not be so now.</p>
-          </div>
-        </section>
-        <section id="pipeline" class="panel pipeline" data-state="empty" aria-labelledby="pipeline-heading">
-          <div class="panel-head">
-            <h2 id="pipeline-heading">Where the work stands</h2>
-            <p class="panel-note">admitted work, what holds it back by what each waits on, and what can start; what is running is in Running now, and what landed in What finished</p>
-          </div>
-          <div class="section-empty">
-            <p id="pipeline-empty" class="empty">The backlog is empty: nothing is admitted. That was read at 14:05 UTC and is out of date, so it may not be so now.</p>
+            <p id="roles-empty" class="empty">No conversation has a turn in flight. That was read at 14:05 UTC and is out of date, so it may not be so now.</p>
           </div>
         </section>
         <section id="waiting" class="panel waiting" data-state="empty" aria-labelledby="waiting-heading">
           <div class="panel-head">
             <h2 id="waiting-heading">Waiting on a decision</h2>
-            <p class="panel-note">work waiting on a decision a role, other work, or the harness has not made yet, in the Blocked list's groups; what waits on you is in the first section</p>
+            <p class="panel-note">what waits on a decision a role or the harness has not made yet and is about no single work item, such as a proposed change to a document; what a work item waits on is on its row and card above, and what waits on you is in the first section</p>
           </div>
           <div class="section-empty">
-            <p id="waiting-empty" class="empty">Nothing waits on a decision by a role, on other work, or on the harness. That was read at 14:05 UTC and is out of date, so it may not be so now.</p>
+            <p id="waiting-empty" class="empty">Nothing but work items waits on a decision, on other work, or on the harness. That was read at 14:05 UTC and is out of date, so it may not be so now.</p>
           </div>
         </section>
         <section id="factory" class="panel factory" data-state="empty" aria-labelledby="factory-heading">
@@ -167,9 +212,19 @@
         </div>
       </div>
     </main>
+    <dialog id="states" class="states-dialog" aria-labelledby="states-heading">
+      <div class="popup-head">
+        <h2 id="states-heading">What the states mean</h2>
+        <button type="button" id="states-close">Close</button>
+      </div>
+      <div id="states-list">
+        <p>The list of states appears once the work items have been read.</p>
+      </div>
+    </dialog>
     <script src="about:blank" data-note="the script ran once to produce this render; it is not loaded again here"></script>
     <script src="assets/machine-bar.js" data-build></script>
     <script src="about:blank" data-note="the script ran once to produce this render; it is not loaded again here"></script>
+    <script src="about:blank" data-note="the browser tests hold this script; it is not loaded here"></script>
     <script src="about:blank" data-note="the script ran once to produce this render; it is not loaded again here"></script>
   </body>
 </html>

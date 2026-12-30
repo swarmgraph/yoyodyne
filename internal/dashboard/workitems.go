@@ -119,11 +119,10 @@ func (s *Server) serveWorkItems(writer http.ResponseWriter, request *http.Reques
 	}
 }
 
-// serveWorkItemsPage is the work items page's shell, served without a token as
-// the other pages' are: static text its script fills from /api/work-items,
-// which is behind the token.
-func (s *Server) serveWorkItemsPage(writer http.ResponseWriter) {
-	writer.Header().Set("Content-Type", "text/html; charset=utf-8")
-	writer.WriteHeader(http.StatusOK)
-	_ = workItemsShell.Execute(writer, struct{ Product, Build string }{Product: s.Product, Build: s.build})
+// leadToWorkItems answers the address the work items had a page at, which now
+// leads to them on the main page. The address given is relative, so it is found
+// under whatever address this dashboard is served from.
+func leadToWorkItems(writer http.ResponseWriter) {
+	writer.Header().Set("Location", "./#work-items")
+	writer.WriteHeader(http.StatusFound)
 }

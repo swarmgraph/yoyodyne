@@ -11,7 +11,7 @@ const { expect } = require("@playwright/test");
 const { test, openLoaded } = require("../samples");
 const { sections, shownHeadings, sectionNamed } = require("../sections");
 
-const allEmpty = ["Running now", "Waiting", "Where the work stands", "Waiting on a decision", "Problems", "Spend", "What finished", "Program managers"];
+const allEmpty = ["Documents being published", "Roles at work", "Waiting on a decision", "Problems", "Spend", "What finished", "Program managers"];
 
 const line = (page) => page.locator("#empty-sections");
 const says = (headings) => "Nothing to show in: " + headings.join(", ") + ".";
@@ -57,11 +57,11 @@ test("sections with nothing in them are named on one line at the foot, and none 
   await openLoaded(page, "quiet");
   await expect(line(page)).toBeVisible();
   await expect(line(page)).toHaveText(says(allEmpty));
-  expect(await shownHeadings(page)).toEqual(["Waiting on you", "Summary"]);
+  expect(await shownHeadings(page)).toEqual(["Waiting on you", "Summary", "Work items"]);
   await expect(sectionNamed(page, "Waiting on you")).toContainText("Nothing waits on you.");
 
   const lineTop = (await line(page).boundingBox()).y;
-  const last = await sectionNamed(page, "Summary").boundingBox();
+  const last = await sectionNamed(page, "Work items").boundingBox();
   expect(lineTop, "the line's top, under the last section").toBeGreaterThanOrEqual(last.y + last.height);
   const width = page.viewportSize().width;
   expect(await page.evaluate(() => document.documentElement.scrollWidth), "the page's width").toBeLessThanOrEqual(width);
@@ -100,8 +100,8 @@ test("a section that could not be read keeps its place with its message and is n
 test("a section whose reading is out of date keeps its place, says so, and is not named", async ({ page }) => {
   const change = await openChanging(page, "quiet");
   await change("standing", "unreachable");
-  await expect(line(page)).toHaveText(says(["Spend", "What finished"]));
-  for (const heading of allEmpty.filter((each) => each !== "Spend" && each !== "What finished")) {
+  await expect(line(page)).toHaveText(says(["Documents being published", "Spend", "What finished"]));
+  for (const heading of allEmpty.filter((each) => !["Documents being published", "Spend", "What finished"].includes(each))) {
     await expect(sectionNamed(page, heading), heading).toContainText("is out of date, so it may not be so now.");
   }
   const yours = sectionNamed(page, "Waiting on you");
@@ -150,7 +150,7 @@ test("a screen reader is told the line when it changes, and not on every reading
     new MutationObserver((changes) => { window.written += changes.length; })
       .observe(document.getElementById("empty-sections"), { childList: true, characterData: true, subtree: true });
   });
-  const redrawn = await page.locator("#live .card").first().elementHandle();
+  const redrawn = await page.locator("#roles .card").first().elementHandle();
   await change("standing", noManagers);
   await expect.poll(() => redrawn.evaluate((card) => card.isConnected), "the page was drawn again").toBe(false);
   expect(await page.evaluate(() => window.written)).toBe(0);

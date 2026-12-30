@@ -875,8 +875,8 @@ type RunningRun struct {
 	// Waiting is what the run waits on rather than being worked on, in words,
 	// with since when in local time or that its record does not say, and empty
 	// for a run a live process is working on (runwaits.go). It is what puts a run
-	// in the dashboard's Waiting section rather than Running now, and on yoyo
-	// status's waiting line rather than its running line. WaitingSince is when
+	// on yoyo status's waiting line rather than its running line, and the
+	// dashboard says it on the item's card. WaitingSince is when
 	// the wait began, where the record says.
 	Waiting      string    `json:"waiting,omitempty"`
 	WaitingSince time.Time `json:"waiting_since,omitzero"`
@@ -2234,6 +2234,7 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	Step(ctx, "working out the state each work item is in")
 	standing.WorkItems = readWorkItemList(ctx, sources, &standing, waits.places, scope, listed, listedErr)
 	standing.sayWorkItemPlaces()
+	standing.MarkItemEntries()
 	standing.NameServedPassages(listed)
 	standing.TrackerListing = shared.listingAge()
 	standing.TrackerReach = reach

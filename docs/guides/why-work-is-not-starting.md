@@ -38,7 +38,7 @@ This guide is for an operator who sees ready work in `yoyo status` or on the das
 
 ## Why each ready item has not started
 
-`yoyo status`, its lists, the dashboard, the work items page, the stall alarm
+`yoyo status`, its lists, the dashboard, the stall alarm
 and the hourly Slack line all ask one question of each ready item, and give the
 first of these on record:
 
@@ -543,7 +543,7 @@ the tracker. The dashboard's card on an item and `yoyo status <item>` say who
 holds the item in so many words: a running run; a person, where the name is not
 marked as a claim's, no run has ever claimed the item and it is not marked in
 progress; or nobody. An item marked in progress that no run has ever claimed is
-held by nobody, and the line then says what its row on the work items page says:
+held by nobody, and the line then says what its row on the dashboard says:
 that it is done in a role's conversation, parked, needs a design, needs a step
 only a person can take, or is covered by its open pieces, and who or what moves
 it. Only where none of those holds it is the mark itself said, with the name it

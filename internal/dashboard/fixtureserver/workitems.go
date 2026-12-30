@@ -7,7 +7,34 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 )
 
-// everyWorkItem is an invented list of work items for the work items page: one
+// noWorkItems is the list of a tracker that holds none.
+func noWorkItems(observed time.Time) *readmodel.WorkItemList {
+	return &readmodel.WorkItemList{ObservedAt: observed, States: readmodel.WorkItemStates(), Steps: readmodel.WorkItemSteps(), StepsSay: readmodel.WorkItemStepsSay,
+		Items: []readmodel.WorkItemRow{}, Priorities: []readmodel.WorkItemPriorityCount{}, Publishing: []readmodel.DocumentPublishing{}}
+}
+
+// longWorkItems is everyWorkItem for the long sample: some rows with a title or a reason of
+// the longest length or with no space in it, and as long a list of documents.
+func longWorkItems(observed time.Time) *readmodel.WorkItemList {
+	list := everyWorkItem(observed)
+	for at := range list.Items {
+		row := &list.Items[at]
+		switch at % 4 {
+		case 1:
+			row.Title, row.Says = lengthenTitle(row.Title), lengthenTitle("It waits")
+		case 3:
+			row.Title += " " + unbroken(at)
+		}
+	}
+	for at := len(list.Publishing); at < longEntries; at++ {
+		each := list.Publishing[at%3]
+		each.RunID, each.Title = fmt.Sprintf("run-example-%d", at+1), each.Title+" "+unbroken(at)
+		list.Publishing = append(list.Publishing, each)
+	}
+	return list
+}
+
+// everyWorkItem is an invented list of work items for the main page: one
 // in every detail of every state, and enough more that the ready ones run past
 // the hundred rows the page draws at once. The states and their words are the
 // read model's own; only the items are invented.
@@ -87,9 +114,11 @@ func everyWorkItem(observed time.Time) *readmodel.WorkItemList {
 	list.Items = ordered
 	reviewing, queued := observed.Add(-25*time.Minute), observed.Add(-5*time.Minute)
 	list.Publishing = []readmodel.DocumentPublishing{
-		{RunID: "run-example-1", ID: "example-design", Title: "Example <b>design</b>", Address: readmodel.DocumentAddress("example-design"), Step: "In review", Since: &reviewing},
+		{RunID: "run-example-1", ID: "example-design", Title: "Example <b>design</b>", Address: readmodel.DocumentAddress("example-design"), Step: "In review", Since: &reviewing,
+			Run: &readmodel.RunningRun{RunID: "run-example-1", Backend: "claude-code", Model: "claude-opus-5", Account: "default", StartedAt: reviewing, Elapsed: 25 * time.Minute, CostUSD: 1.25}},
 		{RunID: "run-example-2", ID: "example-new-guide", Title: "Example new guide", NoPage: "not on the main branch yet", Step: "In the merge queue: waiting for its turn", Since: &queued},
-		{RunID: "run-example-3", ID: "example-decision", Title: "Example decision", Address: readmodel.DocumentAddress("example-decision"), Step: "Being prepared"},
+		{RunID: "run-example-3", ID: "example-decision", Title: "Example decision", Address: readmodel.DocumentAddress("example-decision"), Step: "Being prepared",
+			Run: &readmodel.RunningRun{RunID: "run-example-3", StartedAt: queued, Elapsed: 5 * time.Minute, UnknownCost: "no priced invocation is recorded for it yet"}},
 	}
 	return list
 }

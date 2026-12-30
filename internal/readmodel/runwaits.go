@@ -9,7 +9,7 @@ import (
 
 // runWait is what a run in flight is waiting on rather than being worked on,
 // worked out once here from records the run already keeps, so that the
-// dashboard's Running now and Waiting sections and yoyo status's running and
+// dashboard's work item cards and yoyo status's running and
 // waiting lines always put a run in the same place and say the same thing about
 // it. A run is being worked on only while a live process is doing its work: a
 // developer writing, its checks running on this machine, or its review being
@@ -143,7 +143,7 @@ func (r RunningRun) Waits() bool {
 
 // BeingWorkedOn is the runs in flight a live process is doing work on, in the
 // order the standing holds them: the developer runs and document publications
-// on Running that wait on nothing. It is what Running now lists and counts.
+// on Running that wait on nothing. It is what yoyo status's running line lists.
 func (s Standing) BeingWorkedOn() []RunningRun {
 	var working []RunningRun
 	for _, run := range s.Running {

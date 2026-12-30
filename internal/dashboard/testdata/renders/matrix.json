@@ -1,17 +1,17 @@
 {
-  "held-apart": {
+  "on-item-rows": {
     "page": "ready",
     "sections": {
-      "live": "hidden",
-      "paused": "hidden",
-      "waiting": "hidden",
-      "factory": "hidden",
-      "spend": "hidden",
-      "throughput": "hidden",
-      "managers": "hidden",
-      "yours": "empty",
+      "yours": "ready",
       "summary": "ready",
-      "pipeline": "ready"
+      "work-items": "ready",
+      "roles": "ready",
+      "waiting": "ready",
+      "factory": "ready",
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -23,7 +23,7 @@
   "ready-behind-work": {
     "page": "ready",
     "sections": {
-      "paused": "hidden",
+      "roles": "hidden",
       "waiting": "hidden",
       "factory": "hidden",
       "spend": "hidden",
@@ -31,8 +31,7 @@
       "managers": "hidden",
       "yours": "empty",
       "summary": "ready",
-      "live": "ready",
-      "pipeline": "ready"
+      "work-items": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -44,7 +43,7 @@
   "ready-at-pull-request-limit": {
     "page": "ready",
     "sections": {
-      "paused": "hidden",
+      "roles": "hidden",
       "waiting": "hidden",
       "factory": "hidden",
       "spend": "hidden",
@@ -52,8 +51,7 @@
       "managers": "hidden",
       "yours": "empty",
       "summary": "ready",
-      "live": "ready",
-      "pipeline": "ready"
+      "work-items": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -65,7 +63,7 @@
   "ready-unknown-reason": {
     "page": "ready",
     "sections": {
-      "paused": "hidden",
+      "roles": "hidden",
       "waiting": "hidden",
       "factory": "hidden",
       "spend": "hidden",
@@ -73,8 +71,7 @@
       "managers": "hidden",
       "yours": "empty",
       "summary": "ready",
-      "live": "ready",
-      "pipeline": "ready"
+      "work-items": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -88,9 +85,8 @@
     "sections": {
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -111,9 +107,8 @@
     "sections": {
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -133,9 +128,8 @@
     "sections": {
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -155,9 +149,8 @@
     "sections": {
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -178,9 +171,8 @@
     "sections": {
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -201,9 +193,8 @@
     "sections": {
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -223,9 +214,8 @@
     "sections": {
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -244,11 +234,10 @@
   "outside-epics-reports": {
     "page": "ready",
     "sections": {
-      "paused": "hidden",
       "yours": "empty",
       "summary": "ready",
-      "live": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -266,11 +255,10 @@
   "outside-epics": {
     "page": "ready",
     "sections": {
-      "paused": "hidden",
       "yours": "empty",
       "summary": "ready",
-      "live": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -288,15 +276,14 @@
   "pass-failures": {
     "page": "ready",
     "sections": {
-      "live": "hidden",
-      "paused": "hidden",
-      "pipeline": "hidden",
+      "roles": "hidden",
       "waiting": "hidden",
       "spend": "hidden",
       "throughput": "hidden",
       "managers": "hidden",
       "yours": "empty",
       "summary": "ready",
+      "work-items": "ready",
       "factory": "ready"
     },
     "popups": {
@@ -309,15 +296,14 @@
   "pass-failures-unreadable": {
     "page": "ready",
     "sections": {
-      "live": "hidden",
-      "paused": "hidden",
-      "pipeline": "hidden",
+      "roles": "hidden",
       "waiting": "hidden",
       "spend": "hidden",
       "throughput": "hidden",
       "managers": "hidden",
       "yours": "empty",
       "summary": "ready",
+      "work-items": "ready",
       "factory": "error"
     },
     "popups": {
@@ -330,9 +316,7 @@
   "queues": {
     "page": "ready",
     "sections": {
-      "live": "hidden",
-      "paused": "hidden",
-      "pipeline": "hidden",
+      "roles": "hidden",
       "waiting": "hidden",
       "factory": "hidden",
       "spend": "hidden",
@@ -340,6 +324,7 @@
       "managers": "hidden",
       "yours": "empty",
       "summary": "ready",
+      "work-items": "ready",
       "queues": "ready"
     },
     "popups": {
@@ -352,9 +337,7 @@
   "queues-stopped": {
     "page": "ready",
     "sections": {
-      "live": "hidden",
-      "paused": "hidden",
-      "pipeline": "hidden",
+      "roles": "hidden",
       "waiting": "hidden",
       "factory": "hidden",
       "spend": "hidden",
@@ -362,6 +345,7 @@
       "managers": "hidden",
       "yours": "empty",
       "summary": "ready",
+      "work-items": "ready",
       "queues": "ready"
     },
     "popups": {
@@ -374,9 +358,7 @@
   "queues-unreadable": {
     "page": "ready",
     "sections": {
-      "live": "hidden",
-      "paused": "hidden",
-      "pipeline": "hidden",
+      "roles": "hidden",
       "waiting": "hidden",
       "factory": "hidden",
       "spend": "hidden",
@@ -384,6 +366,7 @@
       "managers": "hidden",
       "yours": "empty",
       "summary": "ready",
+      "work-items": "ready",
       "queues": "error"
     },
     "popups": {
@@ -396,9 +379,7 @@
   "mcp-calls": {
     "page": "ready",
     "sections": {
-      "live": "hidden",
-      "paused": "hidden",
-      "pipeline": "hidden",
+      "roles": "hidden",
       "waiting": "hidden",
       "factory": "hidden",
       "spend": "hidden",
@@ -406,6 +387,7 @@
       "managers": "hidden",
       "yours": "empty",
       "summary": "ready",
+      "work-items": "ready",
       "mcp": "ready"
     },
     "popups": {
@@ -418,9 +400,7 @@
   "mcp-calls-unreadable": {
     "page": "ready",
     "sections": {
-      "live": "hidden",
-      "paused": "hidden",
-      "pipeline": "hidden",
+      "roles": "hidden",
       "waiting": "hidden",
       "factory": "hidden",
       "spend": "hidden",
@@ -428,6 +408,7 @@
       "managers": "hidden",
       "yours": "empty",
       "summary": "ready",
+      "work-items": "ready",
       "mcp": "error"
     },
     "popups": {
@@ -440,9 +421,7 @@
   "intake-queries": {
     "page": "ready",
     "sections": {
-      "live": "hidden",
-      "paused": "hidden",
-      "pipeline": "hidden",
+      "roles": "hidden",
       "waiting": "hidden",
       "factory": "hidden",
       "spend": "hidden",
@@ -450,6 +429,7 @@
       "managers": "hidden",
       "yours": "empty",
       "summary": "ready",
+      "work-items": "ready",
       "intake": "ready"
     },
     "popups": {
@@ -462,9 +442,7 @@
   "intake-queries-unreadable": {
     "page": "ready",
     "sections": {
-      "live": "hidden",
-      "paused": "hidden",
-      "pipeline": "hidden",
+      "roles": "hidden",
       "waiting": "hidden",
       "factory": "hidden",
       "spend": "hidden",
@@ -472,6 +450,7 @@
       "managers": "hidden",
       "yours": "empty",
       "summary": "ready",
+      "work-items": "ready",
       "intake": "error"
     },
     "popups": {
@@ -484,14 +463,13 @@
   "run-steps": {
     "page": "ready",
     "sections": {
-      "paused": "hidden",
-      "pipeline": "hidden",
+      "roles": "hidden",
       "spend": "hidden",
       "throughput": "hidden",
       "managers": "hidden",
       "yours": "empty",
       "summary": "ready",
-      "live": "ready",
+      "work-items": "ready",
       "waiting": "ready",
       "factory": "ready"
     },
@@ -507,9 +485,8 @@
     "sections": {
       "yours": "loading",
       "summary": "loading",
-      "live": "loading",
-      "paused": "loading",
-      "pipeline": "loading",
+      "work-items": "loading",
+      "roles": "loading",
       "waiting": "loading",
       "factory": "loading",
       "spend": "loading",
@@ -528,9 +505,8 @@
     "sections": {
       "yours": "loading",
       "summary": "loading",
-      "live": "loading",
-      "paused": "loading",
-      "pipeline": "loading",
+      "work-items": "ready",
+      "roles": "loading",
       "waiting": "loading",
       "factory": "loading",
       "spend": "loading",
@@ -547,15 +523,14 @@
   "managers-blocked": {
     "page": "ready",
     "sections": {
-      "live": "hidden",
-      "paused": "hidden",
-      "pipeline": "hidden",
+      "roles": "hidden",
       "waiting": "hidden",
       "factory": "hidden",
       "spend": "hidden",
       "throughput": "hidden",
       "yours": "empty",
       "summary": "ready",
+      "work-items": "ready",
       "managers": "ready"
     },
     "popups": {
@@ -568,16 +543,15 @@
   "quiet": {
     "page": "ready",
     "sections": {
-      "live": "hidden",
-      "paused": "hidden",
-      "pipeline": "hidden",
+      "roles": "hidden",
       "waiting": "hidden",
       "factory": "hidden",
       "spend": "hidden",
       "throughput": "hidden",
       "managers": "hidden",
       "yours": "empty",
-      "summary": "empty"
+      "summary": "empty",
+      "work-items": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -591,9 +565,8 @@
     "sections": {
       "yours": "empty",
       "summary": "empty",
-      "live": "empty",
-      "paused": "empty",
-      "pipeline": "empty",
+      "work-items": "ready",
+      "roles": "empty",
       "waiting": "empty",
       "factory": "empty",
       "spend": "empty",
@@ -613,9 +586,8 @@
     "sections": {
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -633,8 +605,7 @@
   "slots": {
     "page": "ready",
     "sections": {
-      "paused": "hidden",
-      "pipeline": "hidden",
+      "roles": "hidden",
       "waiting": "hidden",
       "factory": "hidden",
       "spend": "hidden",
@@ -642,7 +613,7 @@
       "managers": "hidden",
       "yours": "empty",
       "summary": "ready",
-      "live": "ready"
+      "work-items": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -654,7 +625,7 @@
   "running-figure": {
     "page": "ready",
     "sections": {
-      "pipeline": "hidden",
+      "roles": "hidden",
       "waiting": "hidden",
       "factory": "hidden",
       "spend": "hidden",
@@ -662,8 +633,7 @@
       "managers": "hidden",
       "yours": "empty",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready"
+      "work-items": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -675,7 +645,7 @@
   "waiting": {
     "page": "ready",
     "sections": {
-      "pipeline": "hidden",
+      "roles": "hidden",
       "waiting": "hidden",
       "factory": "hidden",
       "spend": "hidden",
@@ -683,8 +653,7 @@
       "managers": "hidden",
       "yours": "empty",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready"
+      "work-items": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -696,8 +665,7 @@
   "slots-idle": {
     "page": "ready",
     "sections": {
-      "paused": "hidden",
-      "pipeline": "hidden",
+      "roles": "hidden",
       "waiting": "hidden",
       "factory": "hidden",
       "spend": "hidden",
@@ -705,7 +673,7 @@
       "managers": "hidden",
       "yours": "empty",
       "summary": "ready",
-      "live": "ready"
+      "work-items": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -717,8 +685,7 @@
   "slots-epics": {
     "page": "ready",
     "sections": {
-      "paused": "hidden",
-      "pipeline": "hidden",
+      "roles": "hidden",
       "waiting": "hidden",
       "factory": "hidden",
       "spend": "hidden",
@@ -726,7 +693,7 @@
       "managers": "hidden",
       "yours": "empty",
       "summary": "ready",
-      "live": "ready"
+      "work-items": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -738,9 +705,7 @@
   "unhandled-reports": {
     "page": "ready",
     "sections": {
-      "live": "hidden",
-      "paused": "hidden",
-      "pipeline": "hidden",
+      "roles": "hidden",
       "waiting": "hidden",
       "factory": "hidden",
       "spend": "hidden",
@@ -748,6 +713,7 @@
       "managers": "hidden",
       "yours": "empty",
       "summary": "ready",
+      "work-items": "ready",
       "reports": "ready",
       "interventions": "ready",
       "raised": "ready"
@@ -762,12 +728,11 @@
   "held": {
     "page": "ready",
     "sections": {
-      "paused": "hidden",
+      "roles": "hidden",
       "managers": "hidden",
       "yours": "empty",
       "summary": "ready",
-      "live": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -783,11 +748,10 @@
   "roles": {
     "page": "ready",
     "sections": {
-      "paused": "hidden",
       "yours": "empty",
       "summary": "ready",
-      "live": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -807,9 +771,8 @@
     "sections": {
       "yours": "error",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "error",
+      "work-items": "ready",
+      "roles": "error",
       "waiting": "error",
       "factory": "ready",
       "spend": "ready",
@@ -828,9 +791,8 @@
     "sections": {
       "yours": "error",
       "summary": "ready",
-      "live": "error",
-      "paused": "error",
-      "pipeline": "error",
+      "work-items": "ready",
+      "roles": "error",
       "waiting": "error",
       "factory": "error",
       "spend": "error",
@@ -850,9 +812,8 @@
     "sections": {
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -872,9 +833,8 @@
     "sections": {
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -894,9 +854,8 @@
     "sections": {
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -916,9 +875,8 @@
     "sections": {
       "yours": "ready",
       "summary": "error",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -938,9 +896,8 @@
     "sections": {
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -960,9 +917,8 @@
     "sections": {
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -982,9 +938,8 @@
     "sections": {
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "loading",
@@ -1004,9 +959,8 @@
     "sections": {
       "yours": "loading",
       "summary": "loading",
-      "live": "loading",
-      "paused": "loading",
-      "pipeline": "loading",
+      "work-items": "ready",
+      "roles": "loading",
       "waiting": "loading",
       "factory": "loading",
       "spend": "loading",
@@ -1025,9 +979,8 @@
     "sections": {
       "yours": "loading",
       "summary": "loading",
-      "live": "loading",
-      "paused": "loading",
-      "pipeline": "loading",
+      "work-items": "ready",
+      "roles": "loading",
       "waiting": "loading",
       "factory": "loading",
       "spend": "loading",
@@ -1046,9 +999,8 @@
     "sections": {
       "yours": "loading",
       "summary": "loading",
-      "live": "loading",
-      "paused": "loading",
-      "pipeline": "loading",
+      "work-items": "ready",
+      "roles": "loading",
       "waiting": "loading",
       "factory": "loading",
       "spend": "loading",
@@ -1067,9 +1019,8 @@
     "sections": {
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -1089,9 +1040,8 @@
     "sections": {
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -1111,9 +1061,8 @@
     "sections": {
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -1133,9 +1082,8 @@
     "sections": {
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -1155,9 +1103,8 @@
     "sections": {
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -1177,9 +1124,8 @@
     "sections": {
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -1199,9 +1145,8 @@
     "sections": {
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -1221,9 +1166,8 @@
     "sections": {
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -1243,9 +1187,8 @@
     "sections": {
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -1263,11 +1206,10 @@
   "decisions": {
     "page": "ready",
     "sections": {
-      "paused": "hidden",
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -1285,11 +1227,10 @@
   "decisions-unreadable": {
     "page": "ready",
     "sections": {
-      "paused": "hidden",
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -1309,9 +1250,8 @@
     "sections": {
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -1331,9 +1271,8 @@
     "sections": {
       "summary": "absent",
       "yours": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -1353,9 +1292,8 @@
     "sections": {
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -1376,9 +1314,8 @@
     "sections": {
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -1399,9 +1336,8 @@
     "sections": {
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -1422,9 +1358,8 @@
     "sections": {
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -1445,9 +1380,8 @@
     "sections": {
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -1467,9 +1401,8 @@
     "sections": {
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -1487,14 +1420,13 @@
   "attention-run-steps": {
     "page": "ready",
     "sections": {
-      "paused": "hidden",
-      "pipeline": "hidden",
+      "roles": "hidden",
       "spend": "hidden",
       "throughput": "hidden",
       "managers": "hidden",
       "yours": "empty",
       "summary": "ready",
-      "live": "ready",
+      "work-items": "ready",
       "waiting": "ready",
       "factory": "ready"
     },
@@ -1508,14 +1440,13 @@
   "attention-run-queued": {
     "page": "ready",
     "sections": {
-      "paused": "hidden",
-      "pipeline": "hidden",
+      "roles": "hidden",
       "spend": "hidden",
       "throughput": "hidden",
       "managers": "hidden",
       "yours": "empty",
       "summary": "ready",
-      "live": "ready",
+      "work-items": "ready",
       "waiting": "ready",
       "factory": "ready"
     },
@@ -1529,14 +1460,13 @@
   "attention-run-cleanup": {
     "page": "ready",
     "sections": {
-      "paused": "hidden",
-      "pipeline": "hidden",
+      "roles": "hidden",
       "spend": "hidden",
       "throughput": "hidden",
       "managers": "hidden",
       "yours": "empty",
       "summary": "ready",
-      "live": "ready",
+      "work-items": "ready",
       "waiting": "ready",
       "factory": "ready"
     },
@@ -1550,14 +1480,13 @@
   "attention-run-dropped-cleanup": {
     "page": "ready",
     "sections": {
-      "paused": "hidden",
-      "pipeline": "hidden",
+      "roles": "hidden",
       "spend": "hidden",
       "throughput": "hidden",
       "managers": "hidden",
       "yours": "empty",
       "summary": "ready",
-      "live": "ready",
+      "work-items": "ready",
       "waiting": "ready",
       "factory": "ready"
     },
@@ -1571,14 +1500,13 @@
   "attention-run-dropped": {
     "page": "ready",
     "sections": {
-      "paused": "hidden",
-      "pipeline": "hidden",
+      "roles": "hidden",
       "spend": "hidden",
       "throughput": "hidden",
       "managers": "hidden",
       "yours": "empty",
       "summary": "ready",
-      "live": "ready",
+      "work-items": "ready",
       "waiting": "ready",
       "factory": "ready"
     },
@@ -1594,9 +1522,8 @@
     "sections": {
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -1611,31 +1538,31 @@
       "decide": "closed"
     }
   },
-  "grouping-slots": {
+  "card-moves-on": {
     "page": "ready",
     "sections": {
-      "paused": "hidden",
-      "pipeline": "hidden",
-      "waiting": "hidden",
-      "factory": "hidden",
-      "spend": "hidden",
-      "throughput": "hidden",
-      "managers": "hidden",
-      "yours": "empty",
+      "yours": "ready",
       "summary": "ready",
-      "live": "ready"
+      "work-items": "ready",
+      "roles": "ready",
+      "waiting": "ready",
+      "factory": "ready",
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
-      "grouping": "ready",
-      "card": "closed",
+      "grouping": "closed",
+      "card": "ready",
       "report": "closed",
       "decide": "closed"
     }
   },
-  "grouping-running-figure": {
+  "card-waits": {
     "page": "ready",
     "sections": {
-      "pipeline": "hidden",
+      "roles": "hidden",
       "waiting": "hidden",
       "factory": "hidden",
       "spend": "hidden",
@@ -1643,12 +1570,32 @@
       "managers": "hidden",
       "yours": "empty",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready"
+      "work-items": "ready"
     },
     "popups": {
-      "grouping": "ready",
-      "card": "closed",
+      "grouping": "closed",
+      "card": "ready",
+      "report": "closed",
+      "decide": "closed"
+    }
+  },
+  "card-blocked": {
+    "page": "ready",
+    "sections": {
+      "yours": "ready",
+      "summary": "ready",
+      "work-items": "ready",
+      "roles": "ready",
+      "waiting": "ready",
+      "factory": "ready",
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
+    },
+    "popups": {
+      "grouping": "closed",
+      "card": "ready",
       "report": "closed",
       "decide": "closed"
     }
@@ -1658,9 +1605,8 @@
     "sections": {
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -1680,9 +1626,8 @@
     "sections": {
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -1702,9 +1647,8 @@
     "sections": {
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -1719,36 +1663,13 @@
       "decide": "closed"
     }
   },
-  "grouping": {
-    "page": "ready",
-    "sections": {
-      "yours": "ready",
-      "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
-      "waiting": "ready",
-      "factory": "ready",
-      "spend": "ready",
-      "throughput": "ready",
-      "managers": "ready",
-      "reports": "ready"
-    },
-    "popups": {
-      "grouping": "ready",
-      "card": "closed",
-      "report": "closed",
-      "decide": "closed"
-    }
-  },
   "grouping-landed": {
     "page": "ready",
     "sections": {
       "yours": "error",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "error",
+      "work-items": "ready",
+      "roles": "error",
       "waiting": "error",
       "factory": "ready",
       "spend": "ready",
@@ -1757,48 +1678,6 @@
     },
     "popups": {
       "grouping": "ready",
-      "card": "closed",
-      "report": "closed",
-      "decide": "closed"
-    }
-  },
-  "grouping-empty": {
-    "page": "ready",
-    "sections": {
-      "paused": "hidden",
-      "managers": "hidden",
-      "yours": "empty",
-      "summary": "ready",
-      "live": "ready",
-      "pipeline": "ready",
-      "waiting": "ready",
-      "factory": "ready",
-      "spend": "ready",
-      "throughput": "ready"
-    },
-    "popups": {
-      "grouping": "empty",
-      "card": "closed",
-      "report": "closed",
-      "decide": "closed"
-    }
-  },
-  "grouping-error": {
-    "page": "ready",
-    "sections": {
-      "yours": "error",
-      "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "error",
-      "waiting": "error",
-      "factory": "ready",
-      "spend": "ready",
-      "throughput": "ready",
-      "managers": "ready"
-    },
-    "popups": {
-      "grouping": "error",
       "card": "closed",
       "report": "closed",
       "decide": "closed"
@@ -1809,9 +1688,8 @@
     "sections": {
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -1831,9 +1709,8 @@
     "sections": {
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "empty",
@@ -1853,9 +1730,8 @@
     "sections": {
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "error",
@@ -1875,9 +1751,8 @@
     "sections": {
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -1897,9 +1772,8 @@
     "sections": {
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -1919,9 +1793,8 @@
     "sections": {
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -1941,9 +1814,8 @@
     "sections": {
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -1958,98 +1830,13 @@
       "decide": "closed"
     }
   },
-  "grouping-first-reason": {
-    "page": "ready",
-    "sections": {
-      "live": "hidden",
-      "paused": "hidden",
-      "waiting": "hidden",
-      "factory": "hidden",
-      "spend": "hidden",
-      "throughput": "hidden",
-      "managers": "hidden",
-      "yours": "empty",
-      "summary": "ready",
-      "pipeline": "ready"
-    },
-    "popups": {
-      "grouping": "ready",
-      "card": "closed",
-      "report": "closed",
-      "decide": "closed"
-    }
-  },
-  "grouping-second-reason": {
-    "page": "ready",
-    "sections": {
-      "live": "hidden",
-      "paused": "hidden",
-      "waiting": "hidden",
-      "factory": "hidden",
-      "spend": "hidden",
-      "throughput": "hidden",
-      "managers": "hidden",
-      "yours": "empty",
-      "summary": "ready",
-      "pipeline": "ready"
-    },
-    "popups": {
-      "grouping": "ready",
-      "card": "closed",
-      "report": "closed",
-      "decide": "closed"
-    }
-  },
-  "grouping-first-parent": {
-    "page": "ready",
-    "sections": {
-      "live": "hidden",
-      "paused": "hidden",
-      "waiting": "hidden",
-      "factory": "hidden",
-      "spend": "hidden",
-      "throughput": "hidden",
-      "managers": "hidden",
-      "yours": "empty",
-      "summary": "ready",
-      "pipeline": "ready"
-    },
-    "popups": {
-      "grouping": "ready",
-      "card": "closed",
-      "report": "closed",
-      "decide": "closed"
-    }
-  },
-  "grouping-second-parent": {
-    "page": "ready",
-    "sections": {
-      "live": "hidden",
-      "paused": "hidden",
-      "waiting": "hidden",
-      "factory": "hidden",
-      "spend": "hidden",
-      "throughput": "hidden",
-      "managers": "hidden",
-      "yours": "empty",
-      "summary": "ready",
-      "pipeline": "ready"
-    },
-    "popups": {
-      "grouping": "ready",
-      "card": "closed",
-      "report": "closed",
-      "decide": "closed"
-    }
-  },
   "closed": {
     "page": "ready",
     "sections": {
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -2069,9 +1856,8 @@
     "sections": {
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -2091,9 +1877,8 @@
     "sections": {
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -2111,14 +1896,13 @@
   "attention-empty": {
     "page": "ready",
     "sections": {
-      "paused": "hidden",
+      "roles": "hidden",
       "waiting": "hidden",
       "factory": "hidden",
       "managers": "hidden",
       "yours": "empty",
       "summary": "ready",
-      "live": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
       "spend": "ready",
       "throughput": "ready"
     },
@@ -2134,9 +1918,8 @@
     "sections": {
       "yours": "error",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "error",
+      "work-items": "ready",
+      "roles": "error",
       "waiting": "error",
       "factory": "ready",
       "spend": "ready",
@@ -2155,9 +1938,8 @@
     "sections": {
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -2177,9 +1959,8 @@
     "sections": {
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -2199,9 +1980,8 @@
     "sections": {
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -2221,9 +2001,8 @@
     "sections": {
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -2243,9 +2022,8 @@
     "sections": {
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -2265,9 +2043,8 @@
     "sections": {
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -2287,9 +2064,8 @@
     "sections": {
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -2307,14 +2083,13 @@
   "attention-settled": {
     "page": "ready",
     "sections": {
-      "paused": "hidden",
+      "roles": "hidden",
       "waiting": "hidden",
       "factory": "hidden",
       "managers": "hidden",
       "yours": "empty",
       "summary": "ready",
-      "live": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
       "spend": "ready",
       "throughput": "ready"
     },
@@ -2330,9 +2105,8 @@
     "sections": {
       "yours": "error",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "error",
+      "work-items": "ready",
+      "roles": "error",
       "waiting": "error",
       "factory": "ready",
       "spend": "ready",
@@ -2351,9 +2125,8 @@
     "sections": {
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -2373,9 +2146,8 @@
     "sections": {
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -2395,9 +2167,8 @@
     "sections": {
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -2415,15 +2186,14 @@
   "report-blocked-on-you": {
     "page": "ready",
     "sections": {
-      "live": "hidden",
-      "paused": "hidden",
-      "pipeline": "hidden",
+      "roles": "hidden",
       "waiting": "hidden",
       "factory": "hidden",
       "spend": "hidden",
       "throughput": "hidden",
       "yours": "empty",
       "summary": "ready",
+      "work-items": "ready",
       "managers": "ready"
     },
     "popups": {
@@ -2438,9 +2208,8 @@
     "sections": {
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -2460,9 +2229,8 @@
     "sections": {
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -2482,9 +2250,8 @@
     "sections": {
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -2504,9 +2271,8 @@
     "sections": {
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -2526,9 +2292,8 @@
     "sections": {
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -2546,11 +2311,10 @@
   "decide": {
     "page": "ready",
     "sections": {
-      "paused": "hidden",
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -2568,11 +2332,10 @@
   "decide-from-blocked": {
     "page": "ready",
     "sections": {
-      "paused": "hidden",
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -2590,11 +2353,10 @@
   "decide-next": {
     "page": "ready",
     "sections": {
-      "paused": "hidden",
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -2612,11 +2374,10 @@
   "decide-approve": {
     "page": "ready",
     "sections": {
-      "paused": "hidden",
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -2634,11 +2395,10 @@
   "decide-decline": {
     "page": "ready",
     "sections": {
-      "paused": "hidden",
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -2656,11 +2416,10 @@
   "decide-ask": {
     "page": "ready",
     "sections": {
-      "paused": "hidden",
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -2678,11 +2437,10 @@
   "decide-unbound": {
     "page": "ready",
     "sections": {
-      "paused": "hidden",
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -2700,11 +2458,10 @@
   "decide-switch": {
     "page": "ready",
     "sections": {
-      "paused": "hidden",
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -2722,11 +2479,10 @@
   "decide-loading": {
     "page": "ready",
     "sections": {
-      "paused": "hidden",
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -2746,9 +2502,8 @@
     "sections": {
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "paused": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -2766,11 +2521,10 @@
   "decide-error": {
     "page": "ready",
     "sections": {
-      "paused": "hidden",
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -2788,11 +2542,10 @@
   "decide-closed": {
     "page": "ready",
     "sections": {
-      "paused": "hidden",
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -2810,11 +2563,10 @@
   "attention-document": {
     "page": "ready",
     "sections": {
-      "paused": "hidden",
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -2832,11 +2584,10 @@
   "decide-document": {
     "page": "ready",
     "sections": {
-      "paused": "hidden",
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -2854,11 +2605,10 @@
   "decide-document-approve": {
     "page": "ready",
     "sections": {
-      "paused": "hidden",
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -2876,11 +2626,10 @@
   "decide-document-decline": {
     "page": "ready",
     "sections": {
-      "paused": "hidden",
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -2898,11 +2647,10 @@
   "decide-document-replaced": {
     "page": "ready",
     "sections": {
-      "paused": "hidden",
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",
@@ -2920,11 +2668,10 @@
   "decide-document-ask": {
     "page": "ready",
     "sections": {
-      "paused": "hidden",
       "yours": "ready",
       "summary": "ready",
-      "live": "ready",
-      "pipeline": "ready",
+      "work-items": "ready",
+      "roles": "ready",
       "waiting": "ready",
       "factory": "ready",
       "spend": "ready",

@@ -54,7 +54,7 @@ const places = [
   { name: "the epic cards", solid: 0, open: (page) => openLoaded(page, "epics") },
   { name: "a work item's card", solid: 0, open: async (page) => {
     await openLoaded(page, "busy");
-    await page.locator("#cards .card-title .item-open").first().click();
+    await page.locator("#work-items-rows .item-open").first().click();
     await expect(page.locator("#card")).toHaveAttribute("data-state", "ready");
   } },
   { name: "the decisions window", solid: 1, open: async (page) => {
@@ -62,8 +62,8 @@ const places = [
     await page.locator("#decide").getByRole("button", { name: "Decline", exact: true }).click();
     await expect(page.locator("#decide-reason")).toBeVisible();
   } },
-  { name: "the work items page", solid: 0, open: async (page) => {
-    await ready(page, "work-items", "/work-items");
+  { name: "the work items with their filter open", solid: 0, open: async (page) => {
+    await openLoaded(page, "work-items");
     await page.locator("#work-items-filter").click();
     await page.locator("#work-items-menu .tree-caret").first().click();
   } },
@@ -194,7 +194,7 @@ test("a button given no style is quiet, and only one marked as the panel's act i
   await openLoaded(page, "quiet");
   const drawn = await page.evaluate(() => {
     const look = (tag, className) => {
-      const made = document.querySelector("#live").appendChild(document.createElement(tag));
+      const made = document.querySelector("#work-items").appendChild(document.createElement(tag));
       made.className = className;
       made.textContent = "New";
       const { backgroundColor, color, borderTopColor, borderTopStyle } = getComputedStyle(made);

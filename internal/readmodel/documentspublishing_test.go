@@ -118,11 +118,27 @@ func TestTheDocumentsBeingPublishedAreListedApartFromTheItems(t *testing.T) {
 		if (got.Since == nil) != (expected.Since == nil) || got.Since != nil && !got.Since.Equal(*expected.Since) {
 			t.Errorf("%s since = %v, want %v", expected.Title, got.Since, expected.Since)
 		}
-		got.RunID, got.Since, expected.Since = "", nil, nil
+		// Only the queued one has no run in flight; the others say its cost.
+		if run := got.Run; (run == nil) != (got.ID == "queued-screen") || run != nil && (run.RunID != got.RunID || run.UnknownCost == "") {
+			t.Errorf("%s's run = %+v", expected.Title, run)
+		}
+		got.RunID, got.Since, got.Run, expected.Since = "", nil, nil, nil
 		if got != expected {
 			t.Errorf("document %d = %+v, want %+v", at, got, expected)
 		}
 	}
+
+	// A document waiting to start and one held after returned runs are listed
+	// with what each waits for, and either unread is said.
+	standing.DocumentsWaitingForSlot = []DocumentSlotWait{{RunID: "run-w", DocumentID: "waiting-screen", Title: "Waiting screen", Since: moment.Add(-3 * time.Hour)}}
+	standing.DocumentsHeld = []DocumentReturnsWait{{Document: "held-screen", Why: "the last review asked for more", Since: moment.Add(-4 * time.Hour)}}
+	standing.DocumentsHeldProblem = "a conversation could not be read"
+	documents, problem = placer.readPublishing()
+	if len(documents) != 7 || documents[0].Title != "held-screen" || documents[0].Step != "Held for the development manager: the last review asked for more" ||
+		documents[1].Title != "Waiting screen" || documents[1].Step != "Waiting to start: a document landing to free" || documents[1].NoPage == "" || problem != "a conversation could not be read" {
+		t.Errorf("documents not started = %+v, problem %q", documents, problem)
+	}
+	standing.DocumentsWaitingForSlot, standing.DocumentsHeld, standing.DocumentsHeldProblem = nil, nil, ""
 
 	// A queue that could not be read may hold one more, and the list says so.
 	standing.MergeQueues, standing.MergeQueuesProblem = nil, "the merge queue could not be read"

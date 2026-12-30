@@ -66,10 +66,7 @@ var longLists = []longList{
 	{"standing", "paused_runs", longEntries},
 	{"standing", "working", longEntries},
 	{"standing", "not_startable", longEntries},
-	{"standing", "not_startable_groups[].items", longEntries},
 	{"standing", "needs_human", longEntries},
-	{"standing", "admitted_items", longEntries},
-	{"standing", "startable_items", longEntries},
 	{"standing", "operator_decisions", longEntries},
 	{"standing", "problems", longEntries},
 	{"standing", "blocked_groups[].entries", longEntries},
@@ -87,8 +84,6 @@ var longLists = []longList{
 // long.
 var longExempt = map[string]string{
 	"developer_slots":             "one entry per configured developer slot, which is a handful on any machine, and the page lists only the idle ones",
-	"documents_waiting_for_slot":  "said as one clause of the held-back figure's sentence, not drawn as rows",
-	"documents_held":              "said as one clause of the held-back figure's sentence, not drawn as rows",
 	"batch_pull_request_says":     "one sentence for each target branch, and a project has one or two",
 	"team_branch_update_says":     "one sentence for each target branch, and a project has one or two",
 	"waiting_for_team_merge_says": "one sentence for each target branch, and a project has one or two",
@@ -151,8 +146,7 @@ func buildLong(dir string) (longSample, error) {
 	}
 	// The runs waiting for GitHub's checks are the busy sample's runs, paused,
 	// each with the words the read model gives such a wait; the runs left
-	// running are all being worked on, so Running now and Waiting each draw
-	// a long list of their own.
+	// running are all being worked on.
 	if running, ok := sample.standing["running"].([]any); ok {
 		paused := make([]any, 0, len(running))
 		for _, run := range running {
@@ -188,11 +182,6 @@ func buildLong(dir string) (longSample, error) {
 // recount says the figures beside the lists as the lists now are, so a figure
 // and the rows under it agree.
 func (s longSample) recount() {
-	s.standing["admitted"] = len(listOf(s.standing["admitted_items"]))
-	s.standing["startable"] = len(listOf(s.standing["startable_items"]))
-	listsAt(s.standing, "not_startable_groups[].items", func(group map[string]any, key string) {
-		group["count"] = len(listOf(group[key]))
-	})
 	listsAt(s.standing, "blocked_groups[].entries", func(group map[string]any, key string) {
 		group["count"] = len(listOf(group[key]))
 	})

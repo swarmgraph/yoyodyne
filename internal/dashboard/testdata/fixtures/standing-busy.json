@@ -119,6 +119,7 @@
     {"number": 2, "preferred": ["usability", "product", "performance"], "run_id": "run-49839de311bd6b4d06fbfb41f22abdf1", "work_item_id": "yoyodyne-ifd.201", "says": "developer slot 2, which prefers the usability, product or performance labels"},
     {"number": 3, "run_id": "run-5035c832b1e04d7fa9c3e2b8d1f06a11", "work_item_id": "yoyodyne-ifd.212", "says": "developer slot 3, which prefers no label"}
   ],
+  "running_says": "3 of 3 developer slots taken: 1 developing, 1 in review, 1 landing",
   "working": [
     {
       "agent": "product-manager",

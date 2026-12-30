@@ -323,9 +323,11 @@ is in the Blocked count), and its `entries`, each naming the problem in
 group, `decision` where the dashboard's decisions window decides it,
 `waits_on` on an entry waiting on other work, `not_woken` on an entry inside
 an open epic whose role nothing will wake, and `no_step` on an entry that
-names you and offers none. An entry in `needs_human` that names you and offers
+names you and offers none, and `on_item_row` on an entry of another group than
+yours about one unfinished work item. An entry in `needs_human` that names you and offers
 no step carries `no_step: true`. The dashboard draws the same groups from the
-same answer, and on an entry of your group that the decisions window decides
+same answer, but leaves each entry with `on_item_row` to that item's row and
+card, and on an entry of your group that the decisions window decides
 it puts that window's controls: **Approve**, **Decline**, and **Ask about it
 first**, each opening the window on that decision at that step, or only **Ask
 about it first** for a question a role asked you.
