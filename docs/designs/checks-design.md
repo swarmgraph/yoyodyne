@@ -17,22 +17,22 @@ covers:
     - internal/orchestrator/ciconflict.go
     - internal/orchestrator/heavychecks.go
     - internal/orchestrator/heavychecksqueued.go
-checked_at: bd36f0f472f0952089738ba4bec39991b6d22db3
+checked_at: d08a969a6cf7d130c3b97381614394c24f6b79d4
 built: partly built
 parent: checks
 status: active
-revision: 4
+revision: 5
 changed:
     action: amended
     by: architect
-    at: 2026-12-28T02:07:51.011637Z
-    reason: 'Lead Product Manager report ecf6aabd, for document tree piece 9 (yoyodyne-g80ci). Section 3 said the total across heavy checks is not built and that this repository''s counts must not be set before it is. Read at main 958923689: the total is built (internal/config/heavychecks.go, internal/runstate/heavycheck.go) and .yoyodyne/config.yaml sets it to three with two race and two test places. Also states how the order holds across the total and that no place is given while the hold on new work stands, both as the code does. The lists of what is built and owed are corrected in the next revision, one section at a time.'
+    at: 2026-12-30T18:46:14.398684Z
+    reason: 'Rules the case the reviewer of yoyodyne-y4xba reported (report-7393df97a473d89dbdfd7125e1e4e86d): a release waiting in line while heavy checks are held for low disk space had no time limit, and the supervisor does not move onto a new build until the release step ends. A release now leaves the line instead of waiting. Also states how a release takes its turn among heavy checks once yoyodyne-y4xba lands, and names the hold that stops places being given as the one for low disk space, as the code reads it. Read at commit 8d9068a88 and main d08a969a6.'
 approved:
     policy: approvals.designs
-    revision: 4
+    revision: 5
     by: harness
-    at: 2026-12-28T02:07:51.011637Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7431, for document-7431.1 under the automatic approval policy
+    at: 2026-12-30T18:46:14.398684Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 134, for document-134.1 under the automatic approval policy
 ---
 # Checks: what runs where, when a check waits, and when one may be narrowed or kept
 
@@ -173,7 +173,7 @@ Today the places are kept in one record per machine home under the state root, r
 
 Each entry records the check, the run and work item, its process group, its state, and when it entered each state: waiting, running, exited (the main process ended but other processes may remain), or released. A running or exited entry counts against the limits.
 
-- Only the runner in `internal/checks` asks for a place, just before it launches a heavy check.
+- Only the runner in `internal/checks` asks for a place, just before it launches a heavy check. The one exception is a release the harness cuts, described below.
 - The lock is held only to check a place is free and record it taken. No run holds it while waiting.
 - A run holds at most one place at a time, so no run waits on itself and no two runs each hold what the other needs.
 - A waiting run keeps the developer slot it holds and is shown as waiting for a place, with the time waited, never as idle.
@@ -181,9 +181,25 @@ Each entry records the check, the run and work item, its process group, its stat
 - Each place has a lock file opened at launch and inherited by every process the check starts. The place is released only when that file can be taken, which shows no process of the check is left, and the release is written in the same act. A check whose child outlives its main process keeps its place and is shown as a problem naming the check, the run and the process group. Success, failure and interruption are treated alike.
 - A waiting entry whose run has stopped asking for six hours is released.
 - A check's time limit starts when it launches with its place, never while it waits, and scaling for machine load still applies at launch.
-- While the product's hold on new work stands, none of its checks is given a place, a landing check included. The entry keeps its place in the order with the hold written on it, and keeps no other product's check waiting behind it.
+- While the product's hold on new work for low disk space stands, none of its checks is given a place, a landing check included. The entry keeps its place in the order with the hold written on it, and keeps no other product's check waiting behind it.
 
 Places are granted to landing and promotion checks first (including the merge queue's checks on a candidate), then to checks for a decided repair or a run again holding kept work, then to every other check, the scheduled check on main included. Within each group the order is the order of asking. The same order holds across the total: a place freed in it goes to the first in the order that can use it, and a check waiting only on its own count never holds up a check of another kind.
+
+**A release the harness cuts takes its turn too.** The release step of the maintenance pass runs some checks on this machine: the ones GitHub gave no result for, and the ones that always run here. The item that puts them in this line is yoyodyne-y4xba, and until it lands they take no place. The release step asks for each place itself, because it is not a developer run and does not go through the check runner. A command the project names as heavy takes a place under that name. Anything else takes one under the name `release`, which has one place for the whole machine. Both count in the total. A release asks in the last of the three groups, and once it has waited half an hour in line, over all its places, it waits with the landing checks. It is still given only a place that is free.
+
+A release in line is not like a run in line. The supervisor does not move onto a new build until the release step ends, so a release that waited without limit would also hold back a fix waiting in that build. Three rules prevent that. They were decided on December 30, 2026, after the reviewer of yoyodyne-y4xba reported the case, and they are not built yet:
+
+1. **No start while the disk is low.** Before it makes its checkout, the release step reads whether [the hold on new work for low disk space](low-disk-space.md#4-the-hold-on-new-work-below-the-lower-level) stands. If it does, the step ends for this pass and says so.
+2. **It leaves the line when the hold is placed.** A release waiting for a place reads the hold each time it looks for one. When it finds the hold standing, it releases its waiting entry, removes its checkout and ends for this pass. A check of the release that is already running is not stopped, because what it writes is already on the disk. The release step asks for no further place after it.
+3. **It waits at most two hours in line in all.** This is counted over every place one release asks for. After that it ends for this pass in the same way. The limit covers a place that is never given back, which no order in the line can help.
+
+In each case the release is not refused and nothing is written on its work item, because nothing about the release is wrong. The pass record gives the reason. A later maintenance pass starts it again from the beginning, so checks it had already finished here run again; what GitHub had passed is still accepted. A build that is waiting is taken up first, because the pass that records a finished release step starts no other release. A restart needs nothing extra: the waiting entry of a process that has gone is passed over as any other is, and the next pass starts the release again.
+
+Rejected: letting the supervisor move onto a new build while a release waits, because the release runs inside the supervisor's own process and the move would end it part-way without a record. Rejected: letting a release run its checks while the hold stands, because a release build and its tests write many gigabytes, which is what the hold exists to stop. Rejected: keeping the release's place in line across passes, because it would need a record of its own to save at most a repeated wait.
+
+This is one build piece, about 250 changed lines with its tests, in `internal/releasecut` and `internal/runstate/heavycheck.go`, after yoyodyne-y4xba lands. Its tests show that a release does not start while the hold stands; that one waiting in line leaves it when the hold is placed, with no waiting entry and no checkout left; that one stops waiting after two hours; that a run's check waiting beside it keeps waiting as today; that nothing is written on the release's work item in any of these; and that a waiting build is taken up before the release starts again.
+
+Two statements later in this design are about runs' checks and do not cover the release step: that the count covers only the heavy checks the runner launches, and that no code outside `internal/checks` takes a place.
 
 ### A place kept for a landing check
 
