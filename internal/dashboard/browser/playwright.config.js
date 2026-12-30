@@ -2,7 +2,7 @@
 // window, against the real page served by the sample data server
 // (internal/dashboard/fixtureserver). The "Browser tests" section of
 // docs/designs/dashboard-design.md is the design, and
-// docs/guides/developing-yoyo/running-the-checks.md says how to run them.
+// docs/guides/running-the-dashboards-browser-tests.md says how to run them.
 "use strict";
 
 const fs = require("fs");

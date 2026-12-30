@@ -216,6 +216,7 @@ var HarnessShippedDocumentation = []string{
 	"docs/guides/documents/document-identity.md",
 	"docs/operations.md",
 	"docs/guides/developing-yoyo/running-the-checks.md",
+	"docs/guides/running-the-dashboards-browser-tests.md",
 	"docs/guides/developing-yoyo/what-the-checks-hold.md",
 	"docs/guides/developing-yoyo/cutting-a-release.md",
 	"docs/guides/developing-yoyo/the-tracker-ci-pins.md",

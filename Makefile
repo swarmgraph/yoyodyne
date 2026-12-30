@@ -632,8 +632,8 @@ codex-resume: cachecheck
 # above zero there fails here. The reporter's last lines say how many tests ran
 # and how they ended, in all and on each sample, and every line is kept in the
 # run's event log as any check's output is.
-# docs/guides/developing-yoyo/running-the-checks.md says how to run them by
-# hand.
+# docs/guides/running-the-dashboards-browser-tests.md says how to run them
+# by hand.
 DASHBOARD_BROWSER ?= internal/dashboard/browser
 NODE ?= node
 DASHBOARD_BROWSER_INSTALL = npm install --no-package-lock --ignore-scripts && npx playwright install chromium
