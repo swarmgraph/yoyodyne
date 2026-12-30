@@ -107,7 +107,7 @@ func scheduleWork(ctx context.Context, args []string, stdout, stderr io.Writer) 
 		return 2
 	}
 
-	scheduler := keptScheduler(*configPath, stderr, newKeptStanding())
+	scheduler := keptScheduler(*configPath, stderr, newKeptStanding(stderr))
 	scheduler.Limit = *limit
 	scheduler.Watching = *watch
 	scheduler.Budget = *budget

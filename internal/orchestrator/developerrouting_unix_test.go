@@ -48,6 +48,35 @@ func exitedProcessGroup(t *testing.T) int {
 	return process.Process.Pid
 }
 
+// waitsBesideAnEndingLaunch answers with every wait clock is asked for except
+// those the run records as waiting for a launch's processes to stop. Whether
+// they have is read from the launch's hold, and a process another parallel test
+// is starting carries a copy of every open file until it becomes its program,
+// so a launch that has ended may read as running for a moment and be waited on
+// once. How long that is waited for says nothing about a usage limit.
+func waitsBesideAnEndingLaunch(t *testing.T, store *runstate.Store, clock *pausingClock) func() []time.Duration {
+	t.Helper()
+	var waits []time.Duration
+	clock.onSleep = func() {
+		states, err := store.Recorded()
+		if err != nil {
+			t.Errorf("read what the run is waiting for: %v", err)
+		}
+		for _, state := range states {
+			if state.Routing == nil {
+				continue
+			}
+			for _, operation := range state.Routing.Operations {
+				if operation.Reconciling != nil {
+					return
+				}
+			}
+		}
+		waits = append(waits, clock.slept[len(clock.slept)-1])
+	}
+	return func() []time.Duration { return waits }
+}
+
 // gatedBackend is a fake provider that registers through the launch gate
 // before it does any work, and counts the launches it was gated for.
 type gatedBackend struct {
@@ -342,6 +371,7 @@ func TestAUsageLimitOnThePrimaryMovesTheOperationToItsAlternateOnce(t *testing.T
 			pipeline := routedPipeline(t, repository, worktreeRoot, store, tracker, claude, codex, routedSlots(test.pair))
 			clock := &pausingClock{now: baseTime}
 			pipeline = waiting(pipeline, clock, 6*time.Hour, time.Minute)
+			waits := waitsBesideAnEndingLaunch(t, store, clock)
 
 			outcome, err := pipeline.Run(withDeveloperSlot(context.Background(), 1), tracker.Item.ID)
 			if err != nil {
@@ -350,8 +380,8 @@ func TestAUsageLimitOnThePrimaryMovesTheOperationToItsAlternateOnce(t *testing.T
 			if outcome.Integration == nil || !tracker.Closed || outcome.Paused {
 				t.Fatalf("the switched run did not complete: %#v", outcome)
 			}
-			if len(clock.slept) != 0 {
-				t.Fatalf("waits = %v, want the alternate to serve without waiting the limit out", clock.slept)
+			if waited := waits(); len(waited) != 0 {
+				t.Fatalf("waits = %v, want the alternate to serve without waiting the limit out", waited)
 			}
 			var all []backend.RunRequest
 			all = append(all, claude.developerRequests()...)
