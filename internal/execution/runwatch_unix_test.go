@@ -6,12 +6,15 @@ import (
 	"context"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
 	"testing"
 	"time"
+
+	"golang.org/x/sys/unix"
 )
 
 // These start real processes, on macOS and on Linux, each with a limit of a
@@ -24,7 +27,8 @@ const watchHelperVariable = "GO_WANT_WATCH_HELPER"
 // one after another, each through a launcher that ends at once, so that no
 // sleeper has a running parent of the run; "launch" is that launcher, and puts
 // its sleeper in a session of its own; "grouped" runs the shell command in CHAIN
-// in a process group of its own; "sleep" sleeps for a minute.
+// in a process group of its own; "host" is a harness that dies part way through
+// a stop; "sleep" sleeps for a minute.
 func TestRunWatchHelper(t *testing.T) {
 	again := func(mode string, attributes *syscall.SysProcAttr) *exec.Cmd {
 		command := exec.Command(os.Args[0], "-test.run=^TestRunWatchHelper$")
@@ -48,6 +52,17 @@ func TestRunWatchHelper(t *testing.T) {
 		command.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 		_ = command.Run()
 		os.Exit(0)
+	case "host":
+		watching := quickWatch()
+		watching.signal = func(pid int, signal syscall.Signal) error {
+			err := sendSignal(pid, signal)
+			time.Sleep(500 * time.Millisecond) // for the pause to take hold
+			os.Exit(0)
+			return err
+		}
+		_, _ = (OSProcessRunner{watch: watching}).Run(context.Background(),
+			watchedSession(`echo $$ > "$SESSION_PID"; ( `+growing(20)+` ) & wait $!; sleep 60`, 12), nil)
+		os.Exit(2)
 	case "sleep":
 		time.Sleep(time.Minute)
 		os.Exit(0)
@@ -154,12 +169,85 @@ func TestARunawayCommandIsStoppedAndItsSessionGoesOn(t *testing.T) {
 	}
 }
 
-// Each process of the chain is the child of the last. One that outlived the
+// The kernel sends SIGHUP to every process of a group it counts as orphaned
+// while one of them is paused, the session that ran the command included
+// (configureOwnSession). On macOS launchd taking over the command's processes
+// brings that about only for a harness in launchd's own login session, which a
+// test cannot put itself in. The harness ending while a process is paused
+// orphans the same group by the same rule, anywhere.
+func TestASessionOutlivesItsGroupLosingItsParentWhileACommandIsPaused(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "session")
+	host := exec.Command(os.Args[0], "-test.run=^TestRunWatchHelper$")
+	host.Env = append(os.Environ(), watchHelperVariable+"=host", "SESSION_PID="+file)
+	if err := host.Run(); err != nil {
+		t.Fatalf("the harness did not get as far as pausing a process: %v", err)
+	}
+	written, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	session, err := strconv.Atoi(strings.TrimSpace(string(written)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = syscall.Kill(-session, syscall.SIGKILL) })
+	for range 20 {
+		if !alive(session) {
+			t.Fatal("the session was ended while one of its command's processes was paused")
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+}
+
+// In a login session of its own, no process outside the group, launchd among
+// them, is counted for it.
+func TestAWatchedCommandLeadsALoginSessionOfItsOwn(t *testing.T) {
+	command := watchedSession("read -r line", 12)
+	input, hold, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer input.Close()
+	defer hold.Close()
+	command.Stdin = input
+	command.Started = func(started StartedProcess) {
+		defer hold.Close()
+		if login, err := unix.Getsid(started.PID); err != nil || login != started.PID || started.ProcessGroup != started.PID {
+			t.Errorf("process %d is in login session %d (%v) and group %d, want it to lead both", started.PID, login, err, started.ProcessGroup)
+		}
+	}
+	if _, err := (OSProcessRunner{watch: quickWatch()}).Run(context.Background(), command, nil); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// stillMarked is the running processes, other than except, that show mark in
+// what they were started with.
+func stillMarked(t *testing.T, mark string, except int) []string {
+	t.Helper()
+	entries, err := (systemProcessTable{}).list()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var found []string
+	for _, entry := range entries {
+		started := strings.Join(append((systemProcessTable{}).arguments(entry.PID), entry.Environment...), " ")
+		if entry.PID != except && !entry.Gone && strings.Contains(started, mark) {
+			found = append(found, strconv.Itoa(entry.PID)+" "+entry.Command)
+		}
+	}
+	return found
+}
+
+// Each process of the chain is the child of the last, and shows the chain's own
+// mark, so any the stop left is found while the session is still going, before
+// the runner ends the session's group. One that outlived the
 // stop would hold the session's output open for a minute and time it out. The
 // chain is tried a few times, because one part way through starting another as
 // it is paused is a matter of timing.
 func TestACommandThatCallsItselfIsStoppedWhole(t *testing.T) {
-	const chain = `export CHAIN='[ $1 -lt 60 ] && /bin/sh -c "$CHAIN" chain $(($1+1)); sleep 60'; `
+	mark := "60.0" + strconv.Itoa(os.Getpid())
+	chain := `export CHAIN='[ $1 -lt 60 ] && /bin/sh -c "$CHAIN" chain $(($1+1)); sleep ` + mark + `'; `
 	for name, start := range map[string]string{
 		"in its session's group": `/bin/sh -c "$CHAIN" chain 0`,
 		// As both providers run a command.
@@ -168,8 +256,17 @@ func TestACommandThatCallsItselfIsStoppedWhole(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			for range 4 {
 				script := "( " + chain + start + " ) & wait $!; echo the session went on"
-				result, err := (OSProcessRunner{watch: quickWatch()}).Run(context.Background(), watchedSession(script, 30), nil)
-				if err != nil || result.Status != ProcessSucceeded || len(result.Stops) == 0 || !strings.Contains(result.Stdout, "the session went on") {
+				command, session := watchedSession(script, 30), 0
+				command.Started = func(started StartedProcess) { session = started.PID }
+				seen := 0
+				command.Watch.Stopped = func(ProcessStop) {
+					seen++
+					if left := stillMarked(t, mark, session); len(left) != 0 {
+						t.Errorf("the command left running: %v", left)
+					}
+				}
+				result, err := (OSProcessRunner{watch: quickWatch()}).Run(context.Background(), command, nil)
+				if err != nil || seen == 0 || result.Status != ProcessSucceeded || len(result.Stops) == 0 || !strings.Contains(result.Stdout, "the session went on") {
 					t.Fatalf("result = %+v, %v, want the whole chain stopped and the session gone on", result, err)
 				}
 			}

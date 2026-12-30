@@ -176,6 +176,12 @@ func (c Command) providerCall() bool {
 	return c.Replied != nil && !c.LaunchCheck
 }
 
+// watched says the command's processes are counted for its run, and stopped if
+// the run holds more than it may (runwatch.go).
+func (c Command) watched() bool {
+	return c.Watch != nil && c.Watch.RunID != ""
+}
+
 type Output struct {
 	// Tail keeps the redacted end before the line or event prefix is cut.
 	Tail      string
@@ -387,6 +393,9 @@ func (r OSProcessRunner) Run(ctx context.Context, command Command, observer Outp
 
 	process := exec.CommandContext(processCtx, command.Name, command.Args...)
 	configureProcessTree(process)
+	if command.watched() {
+		configureOwnSession(process)
+	}
 	if command.StopGrace > 0 {
 		// Closed once Run has reaped the command, so a kill still waiting out the
 		// grace does not reach a group that is already gone.
