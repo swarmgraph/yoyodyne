@@ -61,3 +61,23 @@ func TestAPassRecordsOnlyTheEndingsAndQuickStartsThereAre(t *testing.T) {
 		}
 	}
 }
+
+// A pass that failed is not followed at once for the work it left, and two
+// steps waiting on the role still start the next one, under the same limits.
+func TestAFailedPassIsFollowedAtOnceOnlyForStepsWaiting(t *testing.T) {
+	t.Parallel()
+	failed := Sweep{Failed: true, Ended: PassEndTurnFailed, StartedAt: time.Date(2026, 9, 5, 9, 0, 0, 0, time.UTC),
+		Result: &sweep.Result{Status: sweep.StatusMore, Summary: "looked"}}
+	for steps := range 2 {
+		if quick, earns := failed.QuickStartAfter(steps); earns {
+			t.Errorf("with %d step(s) waiting a failed pass earned %+v, want the usual wait", steps, quick)
+		}
+	}
+	if quick, earns := failed.QuickStartAfter(2); !earns || quick.Reason != QuickStepsWaiting || quick.InARow != 1 {
+		t.Errorf("with two steps waiting = %+v, %t; want a start for them", quick, earns)
+	}
+	failed.QuickStart = &QuickStart{Reason: QuickStepsWaiting, After: failed.StartedAt, InARow: 1}
+	if quick, earns := failed.QuickStartAfter(2); earns {
+		t.Errorf("a quick pass that failed with nothing carried out earned %+v, want the usual wait", quick)
+	}
+}

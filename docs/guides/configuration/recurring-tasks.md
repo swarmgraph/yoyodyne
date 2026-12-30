@@ -416,7 +416,9 @@ to do, whether before its turn limit or at it. While epic mode is on it also
 does where two or more events wait on the role, and it needs at least one event
 waiting ([which epics the factory works
 on](../epic-mode/which-epics-the-factory-works-on.md)). A pass that failed is
-not followed this way. After three such starts in a row, or one such pass that
+not followed at once for having more to do, because what stopped it would meet
+the next one too; while epic mode is on, two or more waiting events still start
+the next pass within a minute after a failed one, under the same limits. After three such starts in a row, or one such pass that
 carried nothing out, the usual wait applies until a pass has started in the
 usual way. Such a start obeys everything an ordinary one does: a pause, the
 spending and provider limits, one pass of a role at a time, and which work may
@@ -448,10 +450,11 @@ undelivered, even if a turn's account says complete. A stoppage she decided to
 wait on, while its wait still stands, is listed where there is room but never
 counts as undelivered, so a docket whose remaining entries are all standing
 waits does not keep the pass going; once a wait runs out the stoppage counts
-again. A reply without an account
-must recover it through the one block-only request; otherwise the pass goes no
-further. It keeps the account an earlier turn gave, recorded as partial, or
-fails where no turn gave one. If the turn bound or a provider refusal ends the pass first, its
+again. A reply without its report is asked for it once
+in that turn, as on any pass. A first turn that still gives none fails the pass.
+After an earlier report, entries still undelivered are more to do, so the pass
+goes on with the next slice until two turns in a row give none; it then keeps
+the last account it was given, recorded as partial. If the turn bound or a provider refusal ends the pass first, its
 record counts the entries never delivered and names the oldest; the next pass
 puts them ahead of entries already shown.
 
@@ -468,9 +471,12 @@ one block is recorded exactly as before. Any other block the harness cannot
 read is refused on its own and named on the pass's record beside what the pass
 decided ([one bad block loses only itself](../conversation/the-conversation.md#one-bad-block-loses-only-itself)).
 
-**A firing that failed waits for its next cadence.** It is not retried at once:
-the next pass looks at everything this one would have, and retrying immediately
-would spend turns against whatever was already failing. What stopped it is
+**A firing that failed waits for its next cadence.** It is not retried at once
+for the work it left: the next pass looks at everything this one would have, and
+retrying immediately would spend turns against whatever was already failing. The
+one exception is while epic mode is on, where two or more events waiting on the
+role start its next pass within a minute whether or not the last one failed,
+under the same limits as any pass followed at once. What stopped it is
 recorded against the task, so a schedule that is running and producing nothing is
 something you can find.
 

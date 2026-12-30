@@ -188,7 +188,7 @@ about ten minutes after it ends, and it is not one of the two, so work done a
 document at a time, such as a header on every design or a part description each
 pass, keeps going until it is finished. A role's next pass starts sooner than any
 of this, within a minute, where two or more such things wait on it, or where one
-does and its last pass ended with more to do; it is told of everything waiting on
+does and its last pass ended with more to do and did not fail; it is told of everything waiting on
 it, and the pass counts toward the two like any other. That happens at most three
 times in a row, and not again after such a pass that carried nothing out, until a
 pass has started in the usual way. Work that moved up can
