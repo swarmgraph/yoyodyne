@@ -5,8 +5,10 @@
 // can be worked now and how much is held until epic mode ends, each with its
 // size; each branch counts what needs work under it and how much of that is
 // held, as the read model counts it; a held document says how it is
-// released; filters show only documents needing review, needing an update,
-// or either, and a switch shows only what can be worked now. Each line shows
+// released; filters show only documents needing review, found wrong,
+// or either, a switch shows only what can be worked now, and the filter the
+// tree beside a document has (document-filter.js) shows documents by their
+// labels, each parent of a match kept in quieter text. Each line shows
 // the document's labels first, in the read model's words, then its size against
 // its level's limit and, in words, where it stands against the code. Its name is a link to the dashboard's own page
 // for that document, opened in a tab of its own; nothing here listens for a
@@ -52,6 +54,13 @@
   // opened holds what the operator set each branch to, by id: true open,
   // false closed. A branch not in it takes its first look.
   var opened = {};
+  // openedFiltered is the same while anything narrows the tree, so clearing it
+  // puts back the branches as they were.
+  var openedFiltered = {};
+  var byLabel = documentFilter.make({
+    root: root, place: "yoyo-documents-list-filter", token: token,
+    changed: function () { narrowed(); }
+  });
 
   // The states a document's line can be in, in words: its standing against
   // the code ("needs update", "needs review", "current"), or, for one that
@@ -204,7 +213,7 @@
     var summary = due === 0
       ? "No document needs work"
       : plural(due, "document needs", "documents need") + " work: " +
-        reading.needs_update + " an update and " + reading.needs_review + " a review";
+        reading.needs_update + " found wrong and " + reading.needs_review + " to review";
     if (due > 0 && reading.epic_mode) {
       // Held documents are counted apart, each count with the size of the
       // documents in it (decision 16).
@@ -221,7 +230,7 @@
       " current. Read at commit " + String(reading.commit).slice(0, 12) + "." +
       (reading.contradicted > 0
         ? " " + plural(reading.contradicted, "document contradicts", "documents contradict") +
-          " another document, and needs an update; nothing is refused for it."
+          " another document; nothing is refused for it."
         : "") +
       (reading.uncovered_code > 0
         ? " " + plural(reading.uncovered_code, "code file has", "code files have") +
@@ -238,6 +247,7 @@
     empty(groups);
     drawHeld();
     drawTree();
+    byLabel.read();
   }
 
   // The documents epic mode keeps waiting because they serve none of the open
@@ -287,8 +297,11 @@
     return !!line.standing && !!line.standing.held_says;
   }
 
-  // matches is whether a document's line passes the filter and the switch.
+  // matches is whether a document's line passes the filters and the switch.
   function matches(line) {
+    if (!byLabel.holds(line.document.id)) {
+      return false;
+    }
     var state = stateOf(line);
     var due = state === "needs update" || state === "needs review";
     if (workable.checked && !(due && line.standing.workable_now)) {
@@ -305,7 +318,7 @@
   }
 
   function filtering() {
-    return filter.value !== "all" || workable.checked;
+    return filter.value !== "all" || workable.checked || byLabel.on();
   }
 
   // drawTree hangs every document from its parent, the overview at the top.
@@ -339,7 +352,8 @@
         return true;
       });
       line.children = under.map(grow);
-      line.kept = matches(line) || line.children.some(function (child) { return child.kept; });
+      line.matches = matches(line);
+      line.kept = line.matches || line.children.some(function (child) { return child.kept; });
       line.due = line.children.reduce(function (count, child) { return count + child.due; },
         stateOf(line) === "needs update" || stateOf(line) === "needs review" ? 1 : 0);
       // How many held documents sit here and below is the read model's.
@@ -389,17 +403,15 @@
   // otherwise open at the top and closed below level 1. While a filter or the
   // switch is chosen, every branch holding a match is open, so it is seen.
   function isOpen(id, depth) {
-    if (filtering()) {
-      return true;
+    var held = filtering() ? openedFiltered : opened;
+    if (Object.prototype.hasOwnProperty.call(held, id)) {
+      return held[id];
     }
-    if (Object.prototype.hasOwnProperty.call(opened, id)) {
-      return opened[id];
-    }
-    return depth === 0;
+    return filtering() || depth === 0;
   }
 
   function node(line, depth) {
-    var item = make("li", "tree-node");
+    var item = make("li", "tree-node" + (line.document && !line.matches ? " tree-quiet" : ""));
     var head = make("div", "tree-line");
     var kept = line.children.filter(function (child) { return child.kept; });
     var id = line.document ? line.document.id : line.id;
@@ -411,7 +423,7 @@
       caret.setAttribute("aria-label", (open ? "Close" : "Open") + " the documents under " +
         (line.document ? line.document.title || id : line.label));
       caret.addEventListener("click", function () {
-        opened[id] = !open;
+        (filtering() ? openedFiltered : opened)[id] = !open;
         drawTree();
       });
       head.appendChild(caret);
@@ -428,6 +440,9 @@
       count.appendChild(document.createTextNode((line.due > 0 ? "; " + line.due + " here and below " + (line.due === 1 ? "needs" : "need") + " work" +
           (line.held > 0 ? ", of which " + line.held + " " + (line.held === 1 ? "is" : "are") + " held until epic mode ends." : ".") : ".")));
       body.appendChild(count);
+    }
+    if (line.document && !line.matches) {
+      body.appendChild(make("p", "tree-count", "Here because a document below it matches; it does not match itself."));
     }
     head.appendChild(body);
     item.appendChild(head);
@@ -447,23 +462,33 @@
       " says \u201c" + there + "\u201d (read at " + String(commit).slice(0, 12) + ")." + more);
   }
 
-  // againstTheCode is where a document stands against its code in words, for a
-  // line of its own. One only planned says what it needs and whether the code it
-  // plans to change has moved, never that it is checked or behind.
+  // againstTheCode is a line of its own for where a document stands against its
+  // code in words, or null where there is nothing to say. One behind the code
+  // says what the check found under its label's own words; one only planned says
+  // what was found of the plan, never that it is checked or behind.
   function againstTheCode(line, isPlanned) {
     var standing = line.standing;
     var state = standing && standing.code_state;
-    if (isPlanned) {
-      var needs = { "needs update": "It needs an update. ", "needs review": "It needs a review. " }[state];
-      return needs ? needs + (standing.plan_finding || "") : "";
+    var says = make("p", "document-check");
+    if (state === "needs update") {
+      says.textContent = (isPlanned ? pageWords.wrongWithThePlan : pageWords.behindTheCode) + ": " +
+        (standing.found ? "" : (isPlanned ? standing.plan_finding : standing.code_finding + ".") || "");
+      if (standing.found) {
+        says.appendChild(pageWords.foundUntrue(standing.found, function (to) { return pageAddress.under(root, to); }));
+      }
+    } else if (isPlanned) {
+      if (state !== "needs review") {
+        return null;
+      }
+      says.textContent = "It needs a review. " + (standing.plan_finding || "");
+    } else if (!standing && line.document.covers) {
+      says.textContent = "Where it stands against the code is not known, because its header could not be read.";
+    } else if (!state) {
+      says.textContent = "It covers no code, so it is not checked against the code.";
+    } else {
+      says.textContent = "Checked against the code: " + state + ". Last check: " + standing.code_finding + ".";
     }
-    if (!standing && line.document.covers) {
-      return "Where it stands against the code is not known, because its header could not be read.";
-    }
-    if (!state) {
-      return "It covers no code, so it is not checked against the code.";
-    }
-    return "Checked against the code: " + state + ". Last check: " + standing.code_finding + ".";
+    return says;
   }
 
   // entry is one document's line: its labels first, its name as a link to its
@@ -475,10 +500,11 @@
     // The edge has the colour of the first state word, and is dotted while epic
     // mode holds the document.
     var tone = labels.length > 0 ? pageWords.labelTones[labels[0].state] : isHeld(line) ? "waiting" : "";
-    var item = make("div", "document-entry" + (tone ? " tone-" + tone : "") + (isHeld(line) ? " edge-waits" : ""));
+    var item = make("div", "document-entry" + (tone ? " tone-" + tone : "") + (isHeld(line) ? " edge-waits" : labels.length === 1 && pageWords.isYours(labels[0]) ? " edge-yours" : ""));
     var title = make("p");
     labels.forEach(function (label) {
-      title.appendChild(pageWords.label(label));
+      // A new version he has to approve opens the document's page where he does.
+      title.appendChild(pageWords.isYours(label) ? yours(each, label) : pageWords.label(label));
       title.appendChild(document.createTextNode(" "));
     });
     if (isHeld(line)) {
@@ -519,7 +545,7 @@
     });
     var stands = againstTheCode(line, isPlanned);
     if (stands) {
-      item.appendChild(make("p", "document-check", stands));
+      item.appendChild(stands);
     }
     var standing = line.standing;
     if (!standing) {
@@ -553,6 +579,15 @@
     return item;
   }
 
+  function yours(each, label) {
+    var to = make("a", "item-open");
+    to.setAttribute("href", pageAddress.under(root, each.address) + "?panel=waiting");
+    to.setAttribute("target", "_blank");
+    to.setAttribute("rel", "noopener");
+    to.appendChild(pageWords.label(label));
+    return to;
+  }
+
   // bytes is a size in words.
   function bytes(count) {
     return Number(count || 0).toLocaleString("en-US") + " bytes";
@@ -577,12 +612,18 @@
   }
 
   [filter, workable].forEach(function (control) {
-    control.addEventListener("change", function () {
-      if (reading) {
-        drawTree();
-      }
-    });
+    control.addEventListener("change", narrowed);
   });
+
+  // narrowed draws the tree again once what narrows it has changed, every branch
+  // holding a match open.
+  function narrowed() {
+    openedFiltered = {};
+    if (reading) {
+      drawTree();
+    }
+  }
+
   document.getElementById("documents-controls").addEventListener("submit", function (event) {
     event.preventDefault();
   });

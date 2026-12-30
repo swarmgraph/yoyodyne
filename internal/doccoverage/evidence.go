@@ -32,6 +32,9 @@ type CheckResult struct {
 	At     time.Time `json:"at"`
 	Answer Answer    `json:"answer"`
 	Reason string    `json:"reason"`
+	// Section is the heading of the section a check made section by section
+	// found untrue, empty where it recorded none.
+	Section string `json:"section,omitempty"`
 	// Scheduled says the scheduled document pass made the check, against the
 	// target branch as it then stood, rather than the quick check after one
 	// landing.

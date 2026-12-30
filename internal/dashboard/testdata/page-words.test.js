@@ -62,7 +62,7 @@ check("every value in the table of words has one of the five colours, and no oth
 
 check("every label on a document has one of the five colours, and no other has one", () => {
   assert.deepStrictEqual(Object.keys(words.labelTones).sort(), labels.slice().sort());
-  Object.values(words.labelTones).forEach((tone) => assert.ok(["waiting", "wrong", "landed", "plain"].includes(tone), tone));
+  Object.values(words.labelTones).forEach((tone) => assert.ok(["working", "waiting", "wrong", "landed", "plain"].includes(tone), tone));
 });
 
 check("a value with no words is said so, never shown as its code", () => {

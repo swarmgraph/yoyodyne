@@ -44,6 +44,9 @@ type Standing struct {
 	// CodeFinding speaks of code it does not describe yet. It is empty for any
 	// other document and for one that is current.
 	PlanFinding string `json:"plan_finding,omitempty"`
+	// Found is what the check, or the review of every design, that found the
+	// document untrue recorded, nil for a document neither found so.
+	Found *Found `json:"found,omitempty"`
 	// CheckedAt is the commit the document was last checked against: the
 	// header's checked_at, or a later quick check's landing. It is empty for a
 	// document never checked, and for one whose checks left it no starting
@@ -206,6 +209,9 @@ const standConcurrently = 8
 // it is built and whose header does not.
 const BuiltNotStated = "built not stated"
 
+// builtNotSaid is the finding for such a document, in words a person reads.
+const builtNotSaid = "its header does not say how much of it is built"
+
 // builtNotStated puts a document whose header does not say whether it is
 // built on the list as needs review, so the upkeep run fills it in, and says
 // so beside whatever else was found. It is due from when it was last revised
@@ -217,9 +223,9 @@ func builtNotStated(standing Standing, listed bool, document Document) Standing 
 	switch standing.State {
 	case "", StateCurrent:
 		standing.State, standing.DueSince, standing.BuiltOnly = StateNeedsReview, document.Revised, true
-		standing.Finding = BuiltNotStated + "; its header does not say whether the code does what it describes"
+		standing.Finding = builtNotSaid
 	default:
-		standing.Finding += "; " + BuiltNotStated
+		standing.Finding += "; " + builtNotSaid
 	}
 	return standing
 }
@@ -311,6 +317,7 @@ func standOne(ctx context.Context, git Git, document Document, head string, chec
 		standing.From = check.Commit + "^1"
 		standing.Finding = fmt.Sprintf("%s found it untrue: %s", check.by(), check.Reason)
 		standing.planned("This was found wrong with the plan by %s: %s", check.by(), check.Reason)
+		standing.Found = &Found{Says: check.Reason, At: check.At, Section: check.Section}
 	case checked && check.Answer == AnswerCannotTell:
 		standing.State, standing.CheckedAt, standing.DueSince = StateNeedsReview, check.Commit, check.At
 		// The change the check could not judge is handed again: from where it
@@ -329,6 +336,12 @@ func standOne(ctx context.Context, git Git, document Document, head string, chec
 			if found.state != StateCurrent {
 				standing.DueSince = reviewReadBy
 				standing.planned("%s", found.plan)
+			}
+			if found.state == StateNeedsUpdate {
+				standing.Found = &Found{Says: found.finding, At: reviewReadBy}
+				if Planned(document.Built) {
+					standing.Found.Says = found.plan
+				}
 			}
 			return standing, true, nil
 		}

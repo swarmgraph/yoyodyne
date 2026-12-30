@@ -136,11 +136,39 @@ var pageWords = (function () {
   // (doccoverage.LabelStates). The words are the read model's.
   var labelTones = {
     planned: "plain", "partly-built": "waiting", built: "landed", "not-stated": "plain", "not-read": "wrong",
-    disagrees: "waiting", behind: "wrong"
+    disagrees: "waiting", behind: "wrong", "new-version": "working", "new-version-yours": "wrong"
   };
 
   function label(each) {
     return stateWord(each.says, labelTones[each.state] || "plain");
+  }
+
+  // isYours says a label is of a new version that waits for the operator to
+  // approve it.
+  function isYours(each) {
+    return each.state === "new-version-yours";
+  }
+
+  // What a page says before what a check found of a document: of one that
+  // describes the code, the words of its label, and of a planned one, words
+  // about the plan.
+  var behindTheCode = "Behind the code";
+  var wrongWithThePlan = "Found wrong with the plan";
+
+  // foundUntrue is what the check that found a document untrue recorded
+  // (readmodel.FoundUntrue): the reason, the date, and a link to the section it
+  // is about where one is recorded. to turns an address into the page's own.
+  function foundUntrue(found, to) {
+    var all = document.createDocumentFragment();
+    all.appendChild(document.createTextNode(found.says + (found.at ? " Found " + moment(found.at) + "." : " No date was recorded.")));
+    if (found.address) {
+      var link = document.createElement("a");
+      link.setAttribute("href", to(found.address));
+      link.textContent = "Open the section it is about, “" + found.section + "”";
+      all.appendChild(document.createTextNode(" "));
+      all.appendChild(link);
+    }
+    return all;
   }
 
   // shortLabel is a label in one short word, for a tree, with the whole phrase
@@ -358,7 +386,7 @@ var pageWords = (function () {
   }
 
   return {
-    stored: stored, tones: tones, said: said, tone: tone, itemTones: itemTones, itemTone: itemTone, stateWord: stateWord, labelTones: labelTones, label: label, shortLabel: shortLabel, moment: moment, duration: duration,
+    stored: stored, tones: tones, said: said, tone: tone, itemTones: itemTones, itemTone: itemTone, stateWord: stateWord, labelTones: labelTones, label: label, shortLabel: shortLabel, isYours: isYours, behindTheCode: behindTheCode, wrongWithThePlan: wrongWithThePlan, foundUntrue: foundUntrue, moment: moment, duration: duration,
     underIt: underIt, shortCount: shortCount, stepLines: stepLines,
     actOutcome: actOutcome, decisionNotKnown: decisionNotKnown, questionNotKnown: questionNotKnown,
     turnOff: turnOff, turnOn: turnOn, isOff: isOff

@@ -84,13 +84,13 @@ func TestDocumentCommandsAnswerFromHeadersAndHistory(t *testing.T) {
 	gitIn(t, project, "commit", "-q", "-am", "change the queue")
 	stdout, _, code = runCLI(t, "document", "behind", "--config", configPath)
 	// The built value comes first on the line.
-	if code != 0 || !strings.Contains(stdout, "[partly built] queue: needs review") || !strings.Contains(stdout, "1 commit to the code it covers") {
+	if code != 0 || !strings.Contains(stdout, "Partly built · queue: needs review") || !strings.Contains(stdout, "1 commit to the code it covers") {
 		t.Fatalf("behind after a change code = %d, stdout = %q", code, stdout)
 	}
 	// The list of documents due names the same document with what was found of
 	// it, and the week's budget, and spends nothing.
 	stdout, stderr, code = runCLI(t, "document", "due", "--config", configPath)
-	if code != 0 || !strings.Contains(stdout, "queue: needs review") || !strings.Contains(stdout, "0 need an update and 1 need a review") ||
+	if code != 0 || !strings.Contains(stdout, "queue: needs review") || !strings.Contains(stdout, "0 found wrong and 1 need a review") ||
 		!strings.Contains(stdout, "document upkeep budget") || strings.Contains(stdout, "outside the open epics") {
 		t.Fatalf("due code = %d, stdout = %q, stderr = %q", code, stdout, stderr)
 	}
@@ -217,7 +217,7 @@ func TestDocumentDueTellsAHeldDocumentCoveringNoCodeWhatReleasesIt(t *testing.T)
 	}
 	said := stdout.String()
 	for _, want := range []string{
-		"notes: needs update",
+		"Partly built · notes: Behind the code",
 		"held until epic mode ends",
 		"released when the operator runs `yoyo document update notes`, or when its owner, writing it from their own conversation, names an open epic or a work item in one among what it answers; it covers no code, so naming or extending an epic does not release it",
 		"each is released when the operator runs `yoyo document update <name>` for it, or when its owner, writing it from their own conversation, names an open epic",
@@ -281,12 +281,26 @@ func TestDocumentDueTellsADisagreementFromBeingBehindTheCode(t *testing.T) {
 		t.Fatalf("listDocumentsDue() = %d, stderr = %q", code, stderr.String())
 	}
 	said := stdout.String()
+	// The three are listed, and no other, longest waiting first.
+	if first, second, third := strings.Index(said, "· behind:"), strings.Index(said, "· both:"), strings.Index(said, "· disagrees:"); first < 0 || second < first || third < second || strings.Count(said, "Built · ") != 3 {
+		t.Errorf("the documents due or their order changed:\n%s", said)
+	}
 	for id, want := range map[string][2]bool{"behind": {false, true}, "both": {true, true}, "disagrees": {true, false}} {
-		_, entry, found := strings.Cut(said, id+": needs update")
+		_, entry, found := strings.Cut(said, "Built · "+id+": ")
 		if !found {
-			t.Fatalf("%s is not listed as needs update:\n%s", id, said)
+			t.Fatalf("%s is not listed:\n%s", id, said)
 		}
-		entry, _, _ = strings.Cut(entry, ": needs update")
+		entry, _, _ = strings.Cut(entry, "Built · ")
+		// Each reason is a line of its own, after the path, and there is no other.
+		reasons := 0
+		for _, is := range want {
+			if is {
+				reasons++
+			}
+		}
+		if entry, _, _ = strings.Cut(entry, "\n\n"); strings.Count(entry, "\n  ") != 1+reasons || strings.Contains(entry, "nothing it covers has changed") {
+			t.Errorf("%s: gives something that is no reason:\n%s", id, entry)
+		}
 		if got := [2]bool{strings.Contains(entry, "\n  "+disagrees), strings.Contains(entry, "\n  "+behind)}; got != want {
 			t.Errorf("%s: disagrees and behind %v, want %v:\n%s", id, got, want, entry)
 		}
@@ -327,5 +341,48 @@ func TestDocumentDueSaysWhatTheRoundsOfChecksLeftOver(t *testing.T) {
 	}
 	if got := stdout.String(); !strings.Contains(got, `"missed_checks_line"`) || !strings.Contains(got, `"rounds":1`) {
 		t.Fatalf("the JSON listing carries no line on checks missed:\n%s", got)
+	}
+}
+
+// The two lists a person reads open each line with the words the document's
+// page has for how much of it is built, never the value its header stores.
+func TestDocumentDueAndBehindSayHowMuchIsBuiltInThePagesWords(t *testing.T) {
+	t.Parallel()
+
+	configPath := writeConfig(t, withOwnProduct(validConfig, "built-words"))
+	project := filepath.Dir(configPath)
+	gitIn(t, project, "init", "-q", "-b", "main")
+	want := map[string]string{"plan": "Planned, not built yet", "part": "Partly built", "whole": "Built", "silent": "Not stated"}
+	for id, header := range map[string]string{"plan": "built: proposed\n", "part": "built: partly built\n", "whole": "built: built\n", "silent": ""} {
+		writeArtifact(t, project, "docs/designs/"+id+".md",
+			strings.Replace(artifactDocument(id, "design", id, nil), "status: ", header+"status: ", 1)+"\nProse.\n")
+	}
+	gitIn(t, project, "add", "-A")
+	gitIn(t, project, "commit", "-q", "-m", "designs")
+	head := gitIn(t, project, "rev-parse", "HEAD")
+	loaded, err := loadDocumentMap(configPath)
+	if err != nil {
+		t.Fatalf("loadDocumentMap() error = %v", err)
+	}
+	untrue := doccoverage.CheckResult{Commit: head, At: time.Now(), Answer: doccoverage.AnswerUntrue, Reason: "the order moved"}
+	loaded.checks = map[string]doccoverage.CheckResult{"plan": untrue, "part": untrue, "whole": untrue, "silent": untrue}
+	var due, behind, stderr bytes.Buffer
+	if code := listDocumentsDue(context.Background(), loaded, maystart.Scope{}, "", false, &due, &stderr); code != 0 {
+		t.Fatalf("listDocumentsDue() = %d, stderr = %q", code, stderr.String())
+	}
+	if code := documentBehind(context.Background(), loaded, nil, false, &behind, &stderr); code != 0 {
+		t.Fatalf("documentBehind() = %d, stderr = %q", code, stderr.String())
+	}
+	for command, said := range map[string]string{"due": due.String(), "behind": behind.String()} {
+		for id, words := range want {
+			if !strings.Contains("\n"+said, "\n"+words+" · "+id+": ") {
+				t.Errorf("%s does not open %s with %q:\n%s", command, id, words, said)
+			}
+		}
+		for _, stored := range []string{"proposed", "partly built", "[", "built not stated", "needs update"} {
+			if strings.Contains(said, stored) {
+				t.Errorf("%s shows the stored value %q:\n%s", command, stored, said)
+			}
+		}
 	}
 }

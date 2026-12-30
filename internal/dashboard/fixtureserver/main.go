@@ -269,6 +269,14 @@ func (r fixtureReader) DesignDocuments(ctx context.Context) (readmodel.DesignDoc
 		}
 		return readmodel.DesignDocuments{}, err
 	}
+	// A revision this sample has waiting on the operator is his on the tree too.
+	for _, waiting := range r.standing.NeedsHuman {
+		for at := range answer.Tree {
+			if waiting.DocumentApproval != nil && waiting.Mover.IsOperator() && answer.Tree[at].ID == waiting.DocumentApproval.Document {
+				answer.Tree[at].Stage.Yours = true
+			}
+		}
+	}
 	answer.LabelTree()
 	return answer, nil
 }

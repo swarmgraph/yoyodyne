@@ -138,11 +138,12 @@ func TestAPlannedDocumentGivesItsOwnReasonForBeingDue(t *testing.T) {
 	first := repo.commit(day, map[string]string{"internal/queue/order.go": "one\n"})
 	head := repo.commit(day.Add(2*time.Hour), map[string]string{"internal/queue/order.go": "two\n"})
 	const moved = "The code it plans to change has moved since this was written."
-	const wrong = "This was found wrong with the plan by the check after the landing of "
+	const wrong = "Found wrong with the plan: it plans a queue that was dropped. Found "
 	untrue := func(commit string, at time.Time) CheckResult {
 		return CheckResult{Commit: commit, At: at, Answer: AnswerUntrue, Reason: "it plans a queue that was dropped"}
 	}
 	before, after := day.Add(time.Hour), day.Add(3*time.Hour)
+	foundAt := after.Local().Format("Jan 2, 2006 15:04 MST") + "."
 	for name, each := range map[string]struct {
 		revised   time.Time
 		checkedAt string
@@ -150,8 +151,8 @@ func TestAPlannedDocumentGivesItsOwnReasonForBeingDue(t *testing.T) {
 		state     State
 		want      []string
 	}{
-		"found untrue, code moved":     {before, "", untrue(head, after), StateNeedsUpdate, []string{wrong + short(head) + ": it plans a queue that was dropped.", moved}},
-		"found untrue, code not moved": {after, "", untrue(head, after), StateNeedsUpdate, []string{wrong + short(head) + ": it plans a queue that was dropped."}},
+		"found untrue, code moved":     {before, "", untrue(head, after), StateNeedsUpdate, []string{wrong + foundAt, moved}},
+		"found untrue, code not moved": {after, "", untrue(head, after), StateNeedsUpdate, []string{wrong + foundAt}},
 		"never checked":                {after, "", CheckResult{}, StateNeedsReview, []string{"The plan has not been reviewed yet."}},
 		"never checked, code moved":    {before, "", CheckResult{}, StateNeedsReview, []string{"The plan has not been reviewed yet.", moved}},
 		"could not tell": {after, "", CheckResult{Commit: head, At: after, Answer: AnswerCannotTell, Reason: "it is unclear"}, StateNeedsReview,

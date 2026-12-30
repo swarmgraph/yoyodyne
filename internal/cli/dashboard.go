@@ -708,6 +708,9 @@ func (r dashboardReader) DesignDocuments(ctx context.Context) (readmodel.DesignD
 			return store.Recorded()
 		}
 		sources.Landed = loaded.artifacts.Find
+		if repository, err := resolvePath(config.ProjectDirectory(resolved.Path), resolved.Config.Product.Repository); err == nil {
+			sources.Confirmations = documentConfirmations(repository, resolved.Config)
+		}
 	}
 	return readmodel.ReadDesignDocuments(ctx, sources)
 }

@@ -282,15 +282,16 @@ those are held until epic mode ends.
 
 Each line shows the document's labels first, in the words and colours its own
 page has under its title: how much of it is built, then **Disagrees with another
-document** and **Behind the code** where they are true ([what each label
+document**, **Behind the code** and **New version on its way** where they are true ([what each label
 means](reading-a-document-page.md#the-labels-under-the-title)). The line's left
 edge repeats the first one's colour. Under them, in words, is where the document
-stands against the code: **needs update**, where the last
-check found the document untrue; **needs review**, where the last check could
+stands against the code: **Behind the code**, where the last
+check found the document untrue, with what it found, when, and a link to the
+section it is about where one is recorded; **needs review**, where the last check could
 not tell, code it covers has changed since it was last checked, or it was never
 checked; **current**; or that it covers no code. A planned document is never
-said to be checked against the code: its line says only what it needs, and
-whether the code it plans to change has moved since it was written. While epic mode is on, a document due that no open epic
+said to be checked against the code: its line says what was found wrong with the
+plan or that it needs a review, and whether the code it plans to change has moved since it was written. While epic mode is on, a document due that no open epic
 covers, by the same test the scheduled document pass applies, also says **held
 until epic mode ends**, and a line under it says how it is released: you run
 `yoyo document update <name>`, or an epic covering its code is named or
@@ -327,12 +328,12 @@ with one that does not match, shows Raw, with the Formatted button turned off,
 and says the formatted view is not available.
 
 The summary at the top says how many documents need work, how many of those
-need an update and how many a review, and, while epic mode is on, how many of
+were found wrong and how many need a review, and, while epic mode is on, how many of
 them can be worked now and how many are held until epic mode ends, each with the
 bytes of text the documents in it hold, and how a held one is released. It also says how
 many code files no part description covers, which are due a part description
 and which `yoyo document uncovered` lists. A document found to contradict
-another document is at needs update, with each
+another document is counted among those found wrong, with each
 contradiction quoted under it, both passages and the commit they were read at,
 and the summary counts how many there are; the number beside the main page's
 link says how many of those due contradict another document
@@ -341,9 +342,12 @@ A contradiction between two product documents is quoted under both, says that
 neither is marked and that the Lead Product Manager moves it next, and is in
 neither count.
 Above the tree, a choice shows every
-document, only those needing review, only those needing an update, or those
-needing either, and a switch beside it shows only what can be worked now; while
-either is set, every branch holding a match is drawn open, and a branch with no
+document, only those needing review, only those found wrong, or both of
+those, and a switch beside it shows only what can be worked now. Under them is the
+same filter the tree beside a document has, by how much is built, by disagreement
+and by being behind the code
+([showing only some documents](reading-a-document-page.md#showing-only-some-documents)).
+A document has to pass all of them; while any is set, every branch holding a match is drawn open, and a branch with no
 match is not drawn.
 
 While epic mode is on, a group above the tree lists the documents kept

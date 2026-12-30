@@ -174,7 +174,12 @@ what it found:
   window at 1366 and at 390 pixels wide; that the Design Documents page has the
   same ones; the short word in the tree and the phrase behind it; and what the
   folded lines say of a planned document, a disagreement, being behind the code,
-  and a mark that cannot be read.
+  and a mark that cannot be read. It also holds the words for a document behind
+  the code to one wording, and a new version's label to each of its steps.
+- `tests/document-filter.spec.js`: on the same sample, in both windows, the
+  filter in the tree beside a document and on the Design Documents list: each
+  choice and two together, search with it, nothing matching, clearing, a reload,
+  a link, and the keyboard.
 - `tests/epics.spec.js`: on the `epics` sample, in both windows, the Open
   epics cards: an epic with work running shows its bar, its counts and the
   members running now by title; a finished epic is a short card whose history
