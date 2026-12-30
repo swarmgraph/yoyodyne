@@ -531,6 +531,16 @@ deployed build keeping its process, so every sink a deploy replaced stayed in
 the process table as an exited process, and every reading of which parts run
 counted it as a copy still running on its old build.
 
+**AI sessions and commands a part had going when it moved are cleared the same
+way.** A part that re-executes in place keeps every process it had started, and
+a move does not wait for all of them: the supervisor's check of the documents
+after a landing, for one, runs Claude Code sessions a move can overtake. So
+each `yoyo` process lists, as it starts, the processes it already has under it,
+and clears each from the process table within a few seconds of its ending. It
+stops none of them, and touches nothing the new build starts itself. The
+supervisor, the scheduler, the director's watch and its dashboard all have
+this, and a part also clears what earlier builds left under it.
+
 Every long-running part records itself as it starts, one record per process
 (the [records of which configuration keys each part reads](setting-up.md#checking-the-installation)), and those
 records are where every copy of a part shows, whoever started it. Every thirty
