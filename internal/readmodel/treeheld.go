@@ -25,10 +25,10 @@ func countHeldBelow(tree []TreeDocument, overview string, held map[string]bool) 
 	return unplaced
 }
 
-// countUnsettledBelow sets each tree line's UnsettledBelow: at each document,
-// one where it is due a review or an update, one for each problem with where it
-// sits in the tree, and one for each edit with no outcome yet, added up over it
-// and every document below it.
+// countUnsettledBelow sets each tree line's Unsettled: one where the document
+// is due a review or an update, one for each problem with where it sits in the
+// tree, and one for each edit with no outcome yet. UnsettledBelow is that added
+// up over it and every document below it.
 func countUnsettledBelow(tree []TreeDocument, overview string, due map[string]bool) {
 	at := map[string]int{}
 	for _, line := range tree {
@@ -39,7 +39,7 @@ func countUnsettledBelow(tree []TreeDocument, overview string, due map[string]bo
 	}
 	totals, _ := sumBelow(tree, overview, at)
 	for i, line := range tree {
-		tree[i].UnsettledBelow = totals[line.ID]
+		tree[i].Unsettled, tree[i].UnsettledBelow = at[line.ID], totals[line.ID]
 	}
 }
 

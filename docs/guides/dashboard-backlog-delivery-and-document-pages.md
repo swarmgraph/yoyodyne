@@ -235,7 +235,8 @@ tree yet", for every document that names no parent. Each branch opens and
 closes with a caret; at first the overview and the documents directly under it
 are shown and everything deeper is closed, and a branch you open or close stays
 so as the page reads again. A branch says how many documents sit directly under
-it, how many there and below need work, and, while epic mode is on, how many of
+it, such as "2 under it", with the whole sentence shown when the pointer rests on
+the count or the keyboard reaches it, how many there and below need work, and, while epic mode is on, how many of
 those are held until epic mode ends.
 
 Each line shows the document's built value first, in a grey box, then its

@@ -44,7 +44,8 @@ stylesheet or lay the page out. The browser tests under
 `internal/dashboard/browser` open the real page in Chromium, with no window, at
 two sizes: a desktop window 1440 by 900 pixels and a phone window 390 by 844
 pixels with a touch screen. `tests/document-page.spec.js`,
-`tests/document-threads.spec.js`, and the delivery panel's test in
+`tests/document-threads.spec.js`, `tests/document-highlight.spec.js`, and the
+delivery panel's test in
 `tests/state-words.spec.js`, set their own two sizes, as below.
 
 ## Installing what they need
@@ -216,6 +217,14 @@ what it found:
   message, said in its own passage's thread alone; a late answer; the
   quoted words that bring the passage into view; the count and links near the
   top; and the hidden sidebar, by click and by keyboard.
+- `tests/document-highlight.spec.js`: words highlighted in a document's text, at
+  the same two sizes and on the same long design: that a drag, a double click and
+  a triple click each open the actions menu once, when finished; that it covers
+  none of the words and moves no text; copying, closing and opening it again; a
+  second highlight; what Ask about this and Suggest an edit do with the words; a
+  heading and a code block; that highlighting changes neither the passage chosen
+  nor the thread; the button that a keyboard or a touch highlight gets; and a new
+  reading of the page.
 
 `lists.js` says how each test finds a list (its part of the page, its heading
 and its rows) and how many entries the long sample gives it, so a change that
@@ -254,8 +263,8 @@ The sidebars:
 
 - the tree, each name indented under its parent, in title order and wrapped
   under itself, and its hide button, which is remembered; the folding tree with
-  the read model's counts, as on the Design Documents page, and each problem
-  with who fixes it;
+  the read model's counts, in short with the whole sentence by pointer and by
+  keyboard, as on the Design Documents page, and each problem with who fixes it;
 - each sidebar's width, by drag and by keyboard, its limits and that it is
   remembered; that no sidebar's button lies over words;
 - the button that hides the conversation, and an answer said on it.
@@ -264,7 +273,7 @@ The conversation, the graph and editing:
 
 - the thread, the graph with its list form, and editing in place, each opened
   and closed by keyboard;
-- asking about highlighted words, by the button Tab reaches and from the menu;
+- asking about highlighted words, by the button Tab reaches and by a right click;
   a highlight over several passages sent whole about the passage it starts in;
 - passages marked Thread and opened by a click; that a click never drops or
   misdirects unsent words, and that they come back with their own passage;
