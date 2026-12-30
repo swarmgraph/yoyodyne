@@ -19,6 +19,9 @@ func TestMain(m *testing.M) {
 		ignoreTheStop()
 		return
 	}
+	if stage := os.Getenv(movingPartVariable); stage != "" {
+		os.Exit(movingPart(stage))
+	}
 	os.Exit(hometest.GuardLiveHomes(func() int {
 		root, err := os.MkdirTemp("", "yoyodyne-supervise-state-")
 		if err != nil {
