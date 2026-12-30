@@ -258,7 +258,8 @@ what it found:
   heading and a code block; that highlighting changes neither the passage chosen
   nor the thread; the button that a keyboard or a touch highlight gets; and a new
   reading of the page.
-- `tests/again.spec.js`: which tests are run a second time, as [the section on
+- `tests/again.spec.js`: which tests are run a second time, and what a browser
+  slow to close does to the check, as [the section on
   that](#a-test-that-ran-out-of-time-or-lost-its-page) says. It opens no
   dashboard page: it runs the tests in `again/`, written only to end in each of
   those ways, with this folder's own configuration, and reads what that run
@@ -392,8 +393,8 @@ or browser closing (`again.js`):
   again, for any reason, it does.
 - A wrong result is never run again, nor is a check that gave up looking for
   something the page never showed, nor a test with either beside a time limit.
-- At most three tests are run again. Where more than three ended this way, none
-  is, and the check fails saying how many there were.
+- At most 20 tests are run again. Where more than 20 ended this way, none is,
+  and the check fails saying how many there were.
 
 A test has 30 seconds in all, and one in `tests/document-page.spec.js`, whose
 tests are the longest, has 90.
@@ -406,6 +407,18 @@ run again: [phone] work-items.spec.js:236 <the test's name>, because it ended on
 ```
 
 The one-process run below runs nothing again.
+
+A browser that takes too long to close after its tests have finished does not
+fail the check by itself (`close.js`). It is killed, so none is left running, and
+the last lines say so:
+
+```
+slow to close: 1 browser took too long to close after the tests in it had finished, and was stopped; that alone does not fail the check
+```
+
+A test that failed still fails the check beside it, and so does every other error
+that belongs to no test, such as a setup that failed, a file that did not load,
+or a browser that never started.
 
 ## When they cannot run, or ran nothing
 

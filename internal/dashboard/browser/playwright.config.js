@@ -9,6 +9,9 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { defineConfig } = require("@playwright/test");
+const { watchClosing } = require("./close");
+
+watchClosing();
 
 // Nothing the tests write lands in the checkout. The harness names a folder of
 // its own for what a check writes, and anywhere else a new temporary folder is
