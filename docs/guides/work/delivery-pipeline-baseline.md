@@ -1,24 +1,31 @@
 ---
 id: delivery-pipeline-baseline
 kind: guide
-title: 'What the delivery pipeline actually guarantees'
+title: What the delivery pipeline actually guarantees
 covers:
     - internal/orchestrator/pipeline.go
     - internal/orchestrator/reconcile.go
     - internal/orchestrator/delivery.yaml
+checked_at: ee7f5486e19142ff45e91d9e1e223a22d654e412
 built: built
 parent: developer-runs
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-07T06:00:00Z
-    reason: 'Moved from docs/delivery-pipeline-baseline.md into the guides folder for the documents pass, under the developer-runs part description, with every link to it repointed; the text is otherwise unchanged.'
+    at: 2026-12-30T05:50:37.995864Z
+    reason: 'Brings the guide into line with the code at 2639bbe3 and with developer-runs: the target is fetched under the landing lease before the checkout is cut, an approved change may be admitted to the merge queue or land only through its pull request, and the checks, repair inputs and waits now match the code.'
+approved:
+    policy: approvals.designs
+    revision: 1
+    by: harness
+    at: 2026-12-30T05:50:37.995864Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 158, for document-158.1 under the automatic approval policy
 ---
 # What the delivery pipeline actually guarantees
 
-Part of: developer-runs
+Part of: overview > developer-runs
 
 *For someone changing the harness's execution path, and for whoever comes to
 re-express it. Part of [yoyo's documentation](../../../README.md#further-reading).*
@@ -100,7 +107,7 @@ naming the field in that gap list.
 
 | Entry point | What it is | Covered by a trace |
 | --- | --- | --- |
-| `Pipeline.Run` on an item with nothing in flight | A fresh run: claim, worktree, develop, gate, promote | yes |
+| `Pipeline.Run` on an item with nothing in flight | A fresh run: claim, worktree, develop, check and review, promote | yes |
 | `Pipeline.Run` on an item with a run in flight | Adopting that run under the same exclusive lease and continuing it from durable state | yes, for the usage-limit pause and the provider stopped on time |
 | `Reconciler.Reconcile` | Settling every run no live process owns | yes, for the completed and blocked settlements |
 | `yoyo triage repair` (`repaircontinue.go`) | Re-entering a stopped run's repair loop on a granted budget | **no** |
@@ -122,12 +129,13 @@ anything more has been spent.
    configuration that does not validate, a developer on a backend with no
    compiled adapter, an agent whose model selector is not pinned, a project with
    no configured checks, and — where integration is automatic — a review policy
-   that does not gate it, are each refused here. Nothing is claimed.
-2. **The operator's hold on all harness activity.** Read first among the durable
-   questions because it is the broadest answer: a held harness starts nothing,
-   claims nothing, and does not ask the provider whether it is installed. A run
-   already in flight is left in flight rather than resumed into a boundary that
-   would park it again.
+   that does not require a review before it, are each refused here. Nothing is
+   claimed.
+2. **The operator's pause (`yoyo pause`) on all harness activity.** Read first
+   among the durable questions because it is the broadest answer: a paused
+   harness starts nothing, claims nothing, and does not ask the provider whether
+   it is installed. A run already in flight is left in flight rather than resumed
+   into a boundary that would park it again.
 3. **Publishing.** Whether this run publishes is settled before anything is
    claimed. A project that asked for pull requests and cannot open one fails
    here; a project whose repository has no configured remote degrades to local
@@ -142,14 +150,16 @@ anything more has been spent.
    fresh reservation takes. It is continued only when its remaining work is
    fully described by durable state — a usage-limit or overload pause, a
    provider the harness stopped on time, a directive pause, a dependency pause,
-   an operator hold, or a resumable repair loop under automatic integration —
+   the operator's pause, or a resumable repair loop under automatic integration —
    and is otherwise refused as `ExistingRunError`.
 8. **The intake hold**, asked only here and only for work the harness chose for
    itself. What it holds is the choosing, so a run already under way carries on
    under it and an item the operator named is exempt.
-9. **A fresh run substituted for a repair somebody is owed.** An item whose last
-   run stopped owing a repair refuses a clean start unless triage claimed the
-   re-run.
+9. **The other refusals of a new start.** An item outside the epics the
+   operator named is not started, and neither is one held for a design unless
+   the operator chose it. An item whose last run stopped owing a repair refuses
+   a clean start unless triage claimed the re-run, and so does one whose last
+   run kept an approved change short of its promotion.
 10. **Item readiness**, the context bundle, the invariants, and the repository's
     readiness for an isolated worktree — which is where a primary checkout
     somebody left uncommitted is refused, by name, file by file.
@@ -165,40 +175,48 @@ anything more has been spent.
     this one first would answer a newcomer's uncommitted checkout with "Claude
     Code is not installed". Nothing has been reserved, claimed, or cut by the
     time it is asked, so deferring it spends nothing. A resumed run asks the same
-    two questions in the same order, and is charged for neither.
-12. **The integration target.** An automatic or publishing run fixes the branch
-    it will be promoted into before any work starts, and never infers it
+    two questions in the same order, and is charged for neither. Whether the
+    provider applies the developer's launch settings is asked straight after.
+12. **The target branch.** An automatic or publishing run fixes the branch it
+    will be promoted into before any work starts, and never infers it
     afterwards.
 13. **The run identifier and the provider account.** A pool with nothing left to
     spend refuses here, before a work item has been taken.
 14. **Reservation**, which enforces `execution.max_concurrent_developers`.
 15. **The claim**, then the item is re-validated against what was claimed and the
     context bundle is re-assembled from it.
-16. **The worktree**, cut from the target branch, and the run's state written as
-    `running` in the `developing` phase.
+16. **The worktree.** The target branch is first fetched from the remote while
+    the run holds that branch's promotion lease, which is given back as soon as
+    the fetch ends; a fetch that fails does not stop the run. The worktree is
+    then cut from the target branch and the starting target recorded as
+    `starting_target`. The scratch folder is prepared, the run's state is written
+    as `running` in the `developing` phase, and the project's declared install
+    steps run before the developer starts.
 
 **Nine of those sixteen steps have a trace; seven do not.** Traced are the
-operator's hold (2), loading the item (4), the directive and dependency
+operator's pause (2), loading the item (4), the directive and dependency
 questions (5, 6), continuing a run already in flight (7), the intake hold (8),
-fixing the integration target (12), the claim (15), and the worktree (16) — each
-by the scenario named for it, or by every scenario that reaches it.
+fixing the target branch (12), the claim (15), and the worktree (16) — each by
+the scenario named for it, or by every scenario that reaches it.
 
 Untraced are the refusals, and they are the half of this sequence a parity
 harness is most likely to under-measure, because a refusal that never fires
 looks exactly like a step that is not there. Nothing here holds: the wiring and
 configuration refusals (1) — a missing collaborator, a configuration that does
 not validate, a backend with no compiled adapter, an unpinned model selector, no
-configured checks, or a review policy that does not gate automatic integration;
-publishing settled before the claim (3), which belongs to the publishing half
-listed [among what no trace holds](delivery-pipeline-outcomes.md#what-this-baseline-does-not-yet-cover); provider availability (11); the `ExistingRunError` refusal of a run
-in flight whose remaining work durable state does not fully describe (7); the
-refusal of a clean start where a repair is owed (9); item readiness, the
-context bundle, the invariants, and the repository's readiness (10); an account
-pool with nothing left to spend (13); and the `execution.max_concurrent_developers`
-bound reservation enforces (14).
+configured checks, or a review policy that does not require a review before
+automatic integration; publishing settled before the claim (3), which belongs to
+the publishing half listed
+[among what no trace holds](delivery-pipeline-outcomes.md#what-this-baseline-does-not-yet-cover);
+provider availability (11); the `ExistingRunError` refusal of a run in flight
+whose remaining work durable state does not fully describe (7); the other
+refusals of a new start (9); item readiness, the context bundle, the invariants,
+and the repository's readiness (10); an account pool with nothing left to spend
+(13); and the `execution.max_concurrent_developers` bound reservation enforces
+(14).
 
 **The order is a guarantee no trace holds either.** Each refusal above is
-asserted somewhere in `internal/orchestrator`, but that a held harness refuses
+asserted somewhere in `internal/orchestrator`, but that a paused harness refuses
 before the provider is asked, and that every refusal answerable from this
 repository alone — the uncommitted checkout among them — is reported before the
 provider is asked at all, is a property of the sequence rather than of any one
@@ -212,9 +230,9 @@ harness.
 | Phase | What it does | What it writes |
 | --- | --- | --- |
 | `developing` | One developer invocation in the run's worktree, resuming the run's session on every attempt after the first, and a harness commit of whatever it left there; retains the latest completed account until a final reply replaces it, bound to the attempt and change content, and keeps the account each earlier attempt ended on | `provider_session_id`, `provider_model`, `provider_resolved_model`, `harness_commit`, `changes`, `last_sequence`, `verification`, `developer_summary`, `earlier_developer_summaries` |
-| `checking` | The protected-path gate first, then the execution-evidence gate, then every configured check in order | `path_refusal`, the `verification` record's `owed`, or `check_failure` while one is outstanding, and clears the others when a gate passes; `checks_passed` when every check passes, bound to the content of the change as the worktree holds it, the attempt, and the harness commit |
+| `checking` | In order: the protected-path refusal, the measure of whether the reviewer's copy can hold the change, the execution-evidence requirement, the pinned outside files, then the checks — the configured ones, narrowed where a check reads what the change touches, with any path checks the change calls for. A confirmed document runs the project's document checks instead where it declares any. With checks on CI, only the short local check runs here and the forge runs the rest on the pushed commit | `path_refusal`, the `verification` record's `owed`, or `check_failure` while one is outstanding, and clears the others when they pass; `checks_passed` when every check passes, bound to the content of the change as the worktree holds it, the attempt, and the harness commit |
 | `reviewing` | One independent review invocation, its own session, able to read the worktree and to change nothing, shown the branch's whole diff against the run's recorded base and the developer's latest bounded final account, with its recorded attempt and whether the content and base still match stated; unavailable accounts are stated as missing with a reason and any cut is visible | `review_session_id`, `review_model`, `review_resolved_model`, `review_base_commit`, `review_head_commit`, `review_decision`, `review_approves`, `review_summary`, `review_findings`, `review_finding_details`, `review_rounds` |
-| `integrating` | Reads the gate off the record first — `checks_passed` for exactly this attempt and commit, and for the content the worktree holds now, no `check_failure` or `path_refusal` standing, an approving verdict — and refuses without it, before the lease is taken; then, under the target branch's promotion lease: fast-forward the local target onto the branch tip the developer's attempts were committed at, and merge where the project publishes | `integration`, `pull_request`; `harness_commit` only when the promotion is replayed or a refused promotion committed something itself |
+| `integrating` | Reads off the record first — `checks_passed` for exactly this attempt and commit, and for the content the worktree holds now, not narrowed unless the whole check is left to the merge queue, no check failure or refusal standing, an approving verdict — and refuses without it, before any lease is taken. With `execution.merge_queue` on, the approved commit is then [admitted to the target's queue](#when-the-merge-queue-takes-the-change). Otherwise, under the target branch's promotion lease: wait while landing on the target is held, check where the remote target stands where the run publishes, and fast-forward the local target onto the change's commit, then merge the pull request where the project publishes. Where the forge protects the target, or cannot be asked whether it does, the local target is not moved first: the change lands by the forge merging its pull request | `integration`, `pull_request`; `harness_commit` only when the promotion is replayed, a refused promotion committed something itself, or admission to the queue committed what the worktree held |
 | `completing` | Record the outcome on the item, settle it — closed when the change discharges the item, back in the backlog parked or waiting on a named impediment when it does not — price it | the tracker's record and settlement |
 | `cleaning_up` | Remove the worktree and the branch, each recorded separately | `worktree_removed`, `branch_removed` |
 | `complete` | Nothing outstanding | `completed_at` |
@@ -227,32 +245,64 @@ outcome, leaves the approved change on its branch, and closes nothing.
 `harness_commit` is written by `developing`, and an ordinary promotion leaves
 it where `developing` put it: the commit promoted is that commit, which is why
 the traces of a promotion carry it equal to `integration`'s `source_commit`.
-`integrating` rewrites it in two cases only. A replay onto a moved target names
-the replayed commit, or clears it where nothing is left above the new base; and
-a promotion refused after it committed what the developer left in the worktree
-names that commit before it reports the refusal.
+`integrating` rewrites it in three cases only. A replay onto a moved target names
+the replayed commit, or clears it where nothing is left above the new base; a
+promotion refused after it committed what the developer left in the worktree
+names that commit before it reports the refusal; and admission to the merge
+queue names the commit it made of anything still uncommitted.
+
+### When the merge queue takes the change
+
+With `execution.merge_queue` on, a run does not promote its own approved change,
+except one landing in the companion intent repository. It commits the change,
+records the `integrating` phase, admits the commit to the target's queue, and
+ends without settling the item. The queue builds a candidate from the target as
+it then stands, checks and reviews it, and lands it, or hands the change back.
+The item is settled when the change lands. Where the queue cannot take the
+change, the run ends holding it approved and the item is blocked. A conflict
+resolution confined to the conflicting files can be admitted with no review of
+its own, on the approval of the head it resolves. No trace takes this path.
 
 ### The repair loop
 
-Under automatic integration the whole gate is a loop, and every round asks the
-directive and dependency questions again before it spends another developer
-invocation. Three different failures are repair input for the same developer,
-and all three draw on **one** budget, `execution.repair_attempts_before_replan`:
+Under automatic integration the whole of checking and review is a loop, and
+every round asks the directive and dependency questions again before it spends
+another developer invocation. Five different failures are repair input for the
+same developer, and all of them draw on **one** budget,
+`execution.repair_attempts_before_replan`:
 
 1. **A protected-path refusal**, decided before the checks run. Recording it
    clears any check failure and the review's verdict, because those describe a
-   change the gate has already moved past. The findings of a review the refused
+   change the run has already moved past. The findings of a review the refused
    change answered are kept on the refusal as `path_refusal.review_before`, with
    the commit the reviewer read, so the next attempt is shown them beside the
    refused paths and does not undo them; they stay with the run through a
    failing check after it until the checks pass.
-2. **A failing check**, decided before the reviewer is asked. Recording it clears
+2. **A change too large for the reviewer's copy**, also decided before the
+   checks. It goes back once; a second time, or with the budget spent, the run
+   ends. A copy too large because of what does not come from the change ends the
+   run at once and spends no attempt.
+3. **Missing verification**: nothing shows the developer ran the change.
+4. **A failing check**, decided before the reviewer is asked. Recording it clears
    the review's verdict for the same reason, and keeps the findings of the
-   review it came after as `check_failure.review_before`. A check that could not
-   run at all — timed out, cancelled, or infrastructure that failed — is not
-   repair input and ends the run.
-3. **A reviewer's repair verdict**, with its findings recorded in full because
+   review it came after as `check_failure.review_before`. An install step the
+   change broke, a push the forge refused for what the change carries, and a
+   developer session or check the harness stopped for holding too many processes
+   come back this way too.
+5. **A reviewer's repair verdict**, with its findings recorded in full because
    they are the next attempt's input.
+
+A reviewer's escalation ends the loop instead and hands nothing back. A check
+that could not run — timed out, cancelled, or infrastructure that failed — is
+not repair input and ends the run. One the machine failed because it could not
+start programs is first waited out and run again on the same commit; once the
+waits or reruns are spent, the run stops, nothing is charged, and the item is
+blocked.
+
+Checks narrowed to what a change touches do not promote it. After the approval
+the change is checked again over the whole module, and a failure is handed back
+with the approval cleared — unless the change is going to the harness's merge
+queue, which runs the whole check on its own candidate.
 
 Sharing one budget is what bounds the total developer invocations a run can
 make. The attempt is recorded before the developer is invoked, so an interrupted
@@ -272,7 +322,7 @@ promoting it.
 A promotion that loses its race for the target branch is re-prepared rather than
 failed. The change is replayed onto where the target went, the published branch
 is replaced from exactly the commit the harness put there, the approval is
-discarded, and the whole gate runs again — the checks against the replayed
+discarded, and checking and review run again — the checks against the replayed
 change and a fresh independent verdict on it. The replay spends an
 `integration_retries` and **no repair attempt**: it is the target branch that
 moved, not the change that failed. Its verdict is counted like any other, so
@@ -301,23 +351,27 @@ attempt.
 | Exhausted provider usage limit | Every developer and reviewer invocation | The deadline the provider named, or `yoyo resume` | `paused`, `pause_cause: usage_limit`, `usage_limit_resets_at`, `usage_limit_kind` |
 | Transient provider server overload | The same boundaries | The configured overload interval | `paused`, `pause_cause: server_overload` |
 | A provider invocation the harness stopped on time | After an invocation that stalled or exhausted its budget | Nothing; it is runnable immediately | `paused`, `provider_stop` |
-| An unresolved user directive | Before the claim, before a resume, and at every round of the gate including the promotion | Somebody settling the directive | `paused`, `paused_by_directive` |
+| An unresolved user directive | Before the claim, before a resume, and at every round of checking and review including the promotion | Somebody settling the directive | `paused`, `paused_by_directive` |
 | Unfinished work the item depends on | The same boundaries | That work closing, or the link being removed | `paused`, `paused_by_dependency` |
-| The operator's hold on harness activity | Every provider-call boundary | The operator lifting it | `paused`, `paused_by_operator`, `pause_cause: operator_hold` |
-| The operator's hold on intake | Only where a run would be started for a reason other than the operator naming the item | The operator lifting it | `paused`, `paused_by_intake`, and **no run at all** |
+| The operator's pause (`yoyo pause`) on harness activity | Every provider-call boundary | The operator lifting it | `paused`, `paused_by_operator`, `pause_cause: operator_hold` |
+| The operator's pause on intake | Only where a run would be started for a reason other than the operator naming the item | The operator lifting it | `paused`, `paused_by_intake`, and **no run at all** |
 
-The directive, the dependency, and both holds can also stop work before there is
-a run: nothing is claimed and no worktree exists, so the outcome names the work
-item and what stopped it and nothing else.
+These rows are not every wait. A run also waits for its epic, for the forge's
+checks where checks run on CI, and for GitHub to answer at a landing, and the
+table does not describe those.
+
+The directive, the dependency, and both of the operator's pauses can also stop
+work before there is a run: nothing is claimed and no worktree exists, so the
+outcome names the work item and what stopped it and nothing else.
 
 Two bounds govern waiting. `execution.usage_limit_in_process_pause` is how much
 of a wait this process will hold open — a longer one exits with the run still in
 flight, to be picked up later — and `execution.usage_limit_max_pause` bounds the
 waiting one run may commit to across every pause it takes, recorded in
 `usage_limit_paused_seconds` so a restart part-way through cannot buy a fresh
-budget. Time an operator hold accounts for is kept apart in
+budget. Time the operator's pause accounts for is kept apart in
 `operator_held_seconds` and is bounded by nothing: a maximum pause that stopped
-a held run would be the harness overriding the operator.
+a run the operator had paused would be the harness overriding the operator.
 
 Beside the deadline, the run's record keeps three things the deadline alone
 cannot say, because a park is read back as a refusal wherever the refusals
