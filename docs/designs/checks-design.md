@@ -17,22 +17,22 @@ covers:
     - internal/orchestrator/ciconflict.go
     - internal/orchestrator/heavychecks.go
     - internal/orchestrator/heavychecksqueued.go
-checked_at: bd36f0f472f0952089738ba4bec39991b6d22db3
+checked_at: 9ff2e71c266185dc339d84af0b391cfe816aad18
 built: partly built
 parent: checks
 status: active
-revision: 4
+revision: 5
 changed:
     action: amended
     by: architect
-    at: 2026-12-28T02:07:51.011637Z
-    reason: 'Lead Product Manager report ecf6aabd, for document tree piece 9 (yoyodyne-g80ci). Section 3 said the total across heavy checks is not built and that this repository''s counts must not be set before it is. Read at main 958923689: the total is built (internal/config/heavychecks.go, internal/runstate/heavycheck.go) and .yoyodyne/config.yaml sets it to three with two race and two test places. Also states how the order holds across the total and that no place is given while the hold on new work stands, both as the code does. The lists of what is built and owed are corrected in the next revision, one section at a time.'
+    at: 2026-12-30T18:56:44.618607Z
+    reason: 'Answers both findings on document-134.1. The new piece, a release leaving the line for heavy checks instead of holding back a new build, is now piece 3 under Build pieces still owed (the old piece 3, the total and this repository''s counts, is built and set) and is listed under Not built. The opening now says why a release''s checks fall outside guarantee 9 and the rule on one owner for each guarantee: they judge a commit that has already landed, prove nothing about a change or main, and share only the machine. The statements on what the count covers and what a reviewer checks are corrected to match. Also corrected from .yoyodyne/config.yaml at main d08a969a6: main''s race, test and vet results are read from GitHub, only make race-macos runs on main here, and the counts are set.'
 approved:
     policy: approvals.designs
-    revision: 4
+    revision: 5
     by: harness
-    at: 2026-12-28T02:07:51.011637Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7431, for document-7431.1 under the automatic approval policy
+    at: 2026-12-30T18:56:44.618607Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 136, for document-136.1 under the automatic approval policy
 ---
 # Checks: what runs where, when a check waits, and when one may be narrowed or kept
 
@@ -48,9 +48,13 @@ This design merges five designs, under merging the designs into one per subject 
 
 Three related documents are not merged:
 
-- [One owner for each guarantee](one-owner-for-each-guarantee.md) owns the checks as its guarantee 9: one plan decides whether each check runs whole, narrowed or not at all, and one runner in `internal/checks` launches what the plan names. Every decision this design describes is made there, by that component, and no execution path decides one for itself. That design covers every guarantee, not only checks, so it stays whole.
+- [One owner for each guarantee](one-owner-for-each-guarantee.md) owns the checks as its guarantee 9: one plan decides whether each check runs whole, narrowed or not at all, and one runner in `internal/checks` launches what the plan names. Every decision this design describes about the checks of a run, of a merge candidate and of main is made there, by that component, and no execution path decides one for itself. The checks of a release are outside it, as the next paragraphs say. That design covers every guarantee, not only checks, so it stays whole.
 - The merge queue's design, under [the merge queue part](../parts/merge-queue.md), owns what the queue runs on a candidate and when GitHub's required checks stand as the candidate's full check. This design states only what the queue's checks mean for the rules here.
 - [The document landing route](document-landing-route.md) runs only the declared document checks for a change confined to documents. Nothing here changes that.
+
+**A release's checks are not a change's checks.** Guarantee 9 decides what a change's checks are, and what their results prove about that change before it lands. A release is cut from a commit that has already landed. Its checks decide one thing, whether that commit is tagged, and no result of theirs counts towards a review, a merge or the standing of main. They are named by the repository's own release script and the list beside it, not by a run's plan, and the release step of the maintenance pass launches that script. So the part of [the rule on one owner for each guarantee](../decisions/invariants/each-guarantee-has-one-owner.md) that forbids launching a configured check outside `internal/checks` is not about them: a configured check there is one the project's configuration declares for a change or for main, launched to judge it. The release step may not use this to run a check for a run, a candidate or main, or to record a release's result as evidence about one.
+
+What a release does share with those checks is the machine. So it takes its places among heavy checks from the same record and by the same limits, as section 3 says.
 
 One design sits under this one:
 
@@ -69,7 +73,7 @@ execution:
     wait_limit: 60m
 ```
 
-That is this repository's setting at main fdb7c07c.
+That is this repository's setting at main d08a969a6.
 
 - `enabled` is false by default. False means no push before review, no wait, and the full declared checks on this machine before review. Turning it off at any time restores that.
 - `local` names the declared checks that make up the short local check, each written exactly as the project's `checks` list writes the command. An entry that matches no declared command is refused when the configuration is read.
@@ -123,7 +127,7 @@ The supervisor keeps a record of the checks on the head of the target branch. It
 
 ### Run on this machine
 
-The commands under `main_checks` run on the head of the branch every `execution.main_check_interval`, when the branch has moved. In this repository that is `make race`, every 24 hours, at main fdb7c07c.
+The commands under `main_checks` run on the head of the branch every `execution.main_check_interval`, when the branch has moved. In this repository that is `make race-macos`, the race check over the code built only on macOS, every 24 hours, at main d08a969a6.
 
 - The run never works in the operator's checkout and never moves a branch. It checks the head out, detached, in a worktree of its own under the product's state folder, and removes it afterwards however the run ended.
 - It reads the head from the remote and fetches it, falling back to the local branch and saying so where the remote cannot be read. A branch that has not moved since the last result runs nothing and records nothing.
@@ -133,7 +137,7 @@ The commands under `main_checks` run on the head of the branch every `execution.
 
 ### Read from the forge
 
-On November 24, 2026 the operator asked that the harness read GitHub's result for main instead of running the same work here, and on December 4 he decided again to stop running the whole race check on main here. This repository's configuration at main fdb7c07c still lists `make race` under `main_checks` and names no forge checks for main, so that decision is not yet applied; applying it is a configuration change through the reviewed path, and no build piece makes it.
+On November 24, 2026 the operator asked that the harness read GitHub's result for main instead of running the same work here, and on December 4 he decided again to stop running the whole race check on main here. This repository's configuration at main d08a969a6 applies that: GitHub's race, test and vet jobs are read for main, and only the race check over the code built only on macOS, which GitHub does not run, still runs here.
 
 ```yaml
 main_forge_checks: [race, test, vet]
@@ -165,7 +169,7 @@ Some declared checks take most of the machine for many minutes. When several run
 
 `execution.heavy_checks_total` is how many heavy checks of any kind may run at once. Unset, it is the sum of the counts. It must be at least one and no more than that sum, and it is refused where no heavy check is named, because it would limit nothing.
 
-This repository's settings, read at main 958923689, are two places for `make race`, two for `make test`, one for `make race-macos`, one for the browser suite (`make dashboard-browser`), and a total of three. The total is what makes the two race places and two test places safe: an ordinary race check does not wait hours behind one other, and the machine never runs four heavy checks at once. A project that raises its counts without a total allows the overload this section exists to prevent.
+This repository's settings, read at main d08a969a6, are two places for `make race`, two for `make test`, one for `make race-macos`, one for the browser suite (`make dashboard-browser`), and a total of three. The total is what makes the two race places and two test places safe: an ordinary race check does not wait hours behind one other, and the machine never runs four heavy checks at once. A project that raises its counts without a total allows the overload this section exists to prevent.
 
 ### Places, and how they are taken and given back
 
@@ -173,7 +177,7 @@ Today the places are kept in one record per machine home under the state root, r
 
 Each entry records the check, the run and work item, its process group, its state, and when it entered each state: waiting, running, exited (the main process ended but other processes may remain), or released. A running or exited entry counts against the limits.
 
-- Only the runner in `internal/checks` asks for a place, just before it launches a heavy check.
+- For the checks of a run, a merge candidate or main, only the runner in `internal/checks` asks for a place, just before it launches a heavy check. The one other thing that asks is a release the harness cuts, described under the next heading.
 - The lock is held only to check a place is free and record it taken. No run holds it while waiting.
 - A run holds at most one place at a time, so no run waits on itself and no two runs each hold what the other needs.
 - A waiting run keeps the developer slot it holds and is shown as waiting for a place, with the time waited, never as idle.
@@ -181,9 +185,23 @@ Each entry records the check, the run and work item, its process group, its stat
 - Each place has a lock file opened at launch and inherited by every process the check starts. The place is released only when that file can be taken, which shows no process of the check is left, and the release is written in the same act. A check whose child outlives its main process keeps its place and is shown as a problem naming the check, the run and the process group. Success, failure and interruption are treated alike.
 - A waiting entry whose run has stopped asking for six hours is released.
 - A check's time limit starts when it launches with its place, never while it waits, and scaling for machine load still applies at launch.
-- While the product's hold on new work stands, none of its checks is given a place, a landing check included. The entry keeps its place in the order with the hold written on it, and keeps no other product's check waiting behind it.
+- While the product's hold on new work for low disk space stands, none of its checks is given a place, a landing check included. The entry keeps its place in the order with the hold written on it, and keeps no other product's check waiting behind it.
 
 Places are granted to landing and promotion checks first (including the merge queue's checks on a candidate), then to checks for a decided repair or a run again holding kept work, then to every other check, the scheduled check on main included. Within each group the order is the order of asking. The same order holds across the total: a place freed in it goes to the first in the order that can use it, and a check waiting only on its own count never holds up a check of another kind.
+
+### A release the harness cuts takes its turn too
+
+The release step of the maintenance pass runs some of a release's checks on this machine: the ones GitHub gave no result for, and the ones that always run here. The item that puts them in this line is the release step taking GitHub's passing results for the exact commit (yoyodyne-y4xba), and until it lands they take no place.
+
+The release step asks for each place itself. It is not a run, and its checks are not a change's checks, for the reason given at the start of this design. A command the project names as heavy takes a place under that name. Anything else takes one under the name `release`, which has one place for the whole machine. Both count in the total. A release asks in the last of the three groups, and once it has waited half an hour in line, over all its places, it waits with the landing checks. It is still given only a place that is free.
+
+A release in line is not like a run in line. The supervisor does not move onto a new build until the release step ends, so a release that waited without limit would also hold back a fix waiting in that build. Three rules prevent that. They were decided on December 30, 2026, after the reviewer of the release step's item reported the case, and they are not built yet (piece 3 under "Build pieces still owed"):
+
+1. **No start while the disk is low.** Before it makes its checkout, the release step reads whether [the hold on new work for low disk space](low-disk-space.md#4-the-hold-on-new-work-below-the-lower-level) stands. If it does, the step ends for this pass and says so.
+2. **It leaves the line when the hold is placed.** A release waiting for a place reads the hold each time it looks for one. When it finds the hold standing, it releases its waiting entry, removes its checkout and ends for this pass. A check of the release that is already running is not stopped, because what it writes is already on the disk. The release step asks for no further place after it.
+3. **It waits at most two hours in line in all.** This is counted over every place one release asks for. After that it ends for this pass in the same way. The limit covers a place that is never given back, which no order in the line can help.
+
+In each case the release is not refused and nothing is written on its work item, because nothing about the release is wrong. The pass record gives the reason. A later maintenance pass starts it again from the beginning, so checks it had already finished here run again; what GitHub had passed is still accepted. A build that is waiting is taken up first, because the pass that records a finished release step starts no other release. A restart needs nothing extra: the waiting entry of a process that has gone is passed over as any other is, and the next pass starts the release again.
 
 ### A place kept for a landing check
 
@@ -193,7 +211,7 @@ Order helps only among checks already waiting, so one place is kept free ahead o
 
 At start the harness reads the places before granting anything. A running or exited entry with a process still alive is kept and its run reattached; one with none left is released, and its run recovered as stopped from outside the work, spending no repair attempt; waiting entries keep their place in the order. A restart never resets a count, grants a place twice, or loses a waiting run's place.
 
-The count covers only heavy checks the runner launches, because only those run in a process group the harness started. A full suite a developer runs in its own session is outside it. The full suite on CI takes no place; a fallback to local checks takes places like any local check.
+The count covers the heavy checks the runner launches and, once the release step's item (yoyodyne-y4xba) lands, what a release the harness cuts runs here, because only those are started by the harness with a place. A full suite a developer runs in its own session is outside it, and so is a release a person cuts by hand. The full suite on CI takes no place; a fallback to local checks takes places like any local check.
 
 ## 4. Narrowing a run's checks to what its change touches
 
@@ -234,7 +252,7 @@ Narrowing applies to a developer run's checks before review. Checks before promo
 Every other check before promotion runs whole on the candidate, the change combined with the current target branch. The full race check on the candidate depends on which of four cases holds at that landing:
 
 1. **No merge queue.** Every check before promotion runs whole here, the full race check included.
-2. **The harness's own queue**, as in this repository since November 8, 2026. The local full race check is left out only when all of these hold: the queue is on; the candidate's full check is shown, either by the queue's declared `merge_queue_checks` all passing whole on it, or by GitHub's required checks standing as its full check under the merge queue's conditions with the quick local checks passed; one race result is shown, either a race check GitHub requires that passed on the exact candidate commit, a passing full race result on the approved head, or the narrowed `merge_queue_race_check` passing on the candidate; and the commit checked is exactly the commit that lands. The run's record names, in `checks_passed.whole_by`, the run that verified the candidate and which race result it relied on. This repository requires `race` on GitHub, so its full race check does run on the combined change, there. Where the approved head's result or the narrowed check is relied on instead, a race that appears only when the change meets what landed after its head was checked is caught only by the scheduled check on main, after landing. That cost is accepted because a full race check on every candidate held the queue to about one landing an hour.
+2. **The harness's own queue**, as in this repository since November 8, 2026. The local full race check is left out only when all of these hold: the queue is on; the candidate's full check is shown, either by the queue's declared `merge_queue_checks` all passing whole on it, or by GitHub's required checks standing as its full check under the merge queue's conditions with the quick local checks passed; one race result is shown, either a race check GitHub requires that passed on the exact candidate commit, a passing full race result on the approved head, or the narrowed `merge_queue_race_check` passing on the candidate; and the commit checked is exactly the commit that lands. The run's record names, in `checks_passed.whole_by`, the run that verified the candidate and which race result it relied on. This repository requires `race` on GitHub, so its full race check does run on the combined change, there. Where the approved head's result or the narrowed check is relied on instead, a race that appears only when the change meets what landed after its head was checked is caught only by the race check on main, after landing. That cost is accepted because a full race check on every candidate held the queue to about one landing an hour.
 3. **The forge's own queue.** The local full race check is left out only when the forge's required check runs the full suite under the race detector, on the change combined with current main, through the forge's queue. The project declares both, because the forge's settings cannot say what a check runs, and the harness confirms both from the forge at that landing. Neither declaration is built, so this case cannot yet be shown.
 4. **A queue is on but its conditions are not shown.** Any condition of case 2 or 3 unmet, undeclared, shown false or unreadable; a GitHub result read for any commit other than the candidate; a required check missing, pending, failed or neutral; or a commit checked other than the one that lands. The local full race check runs, and the record says which condition could not be confirmed. Where the full local checks already ran because a required GitHub check never passed after one more request, that run meets this case.
 
@@ -264,7 +282,7 @@ A passed result may also be kept for a later commit, without running again, when
 | The merge queue's quick local checks on a candidate | macOS, here | the candidate on current main |
 | The required checks on the candidate's pull request | Ubuntu, GitHub | the candidate branch's head |
 | CI on the push to main | Ubuntu, GitHub | main after the landing |
-| The scheduled race check on main, every 24 hours | macOS, here | main |
+| The race check on main over the code built only on macOS, every 24 hours | macOS, here | main |
 
 Only one pair is a possible duplicate: the required checks on the candidate's pull request, and CI on the push to main, where main after the landing is the candidate's own commit under the same workflow digest and runner image. Where the landing makes a new commit, the two check different commits and are not duplicates. Which of the two happens in this repository has not been read. Every other pair differs in commit, platform or purpose; a developer's own probes are never counted as evidence, and macOS and Ubuntu runs are both required.
 
@@ -272,17 +290,21 @@ Only one pair is a possible duplicate: the required checks on the candidate's pu
 
 Not built. The push run on main is to be left out only when main after the landing is the very commit whose candidate pull request passed every required check, under the same workflow digest on the same runner image. For one week the push run still runs, and the harness records beside it whether it would have been left out and whether the results agreed. Only if every such case agreed is the removal switched on; a setting restores today's behaviour, and any later disagreement switches it off and is reported to the development manager. If the week finds no landing where main is the checked commit, the removal saves nothing and is dropped. It is not widened to comparing the files of two commits without a new decision recorded here first.
 
-The two rules of this kind that are built run a check again rather than leave one out, so they add evidence: a failure confined to tests the change does not touch runs once more on the same commit before any repair attempt is spent (`internal/checks/untouchedrerun.go`, described in [the runs configuration guide](../guides/configuration/runs.md#naming-a-failed-checks-failing-tests)), and the scheduled race check on main runs its failing tests once more. Neither is counted as leaving a run out.
+Two things now read the push run's results, and the removal has to give each of them the candidate's passing results in its place, or it is not switched on: the reading of main's checks from the forge in section 2, and, once the release step's item (yoyodyne-y4xba) lands, a release, which takes only the results of the push that left main at its commit.
+
+The two rules of this kind that are built run a check again rather than leave one out, so they add evidence: a failure confined to tests the change does not touch runs once more on the same commit before any repair attempt is spent (`internal/checks/untouchedrerun.go`, described in [the runs configuration guide](../guides/configuration/runs.md#naming-a-failed-checks-failing-tests)), and the checks on main that run here run their failing tests once more. Neither is counted as leaving a run out.
 
 Every decision to leave a run out falls back to running the check when anything is missing or different, and is recorded with the evidence it relied on. A required check always reaches a final state, and nothing merges on one left without one. Before and after the first removal, CPU time, wall time, coverage and landings a day are measured for representative changes; no claim of benefit is made before them.
 
 ## What is built and what is not
 
-The total across heavy checks was checked at main 4898111a by reading `internal/config/heavychecks.go` and `internal/runstate/heavycheck.go`. The rest was checked at main fdb7c07c by reading this repository's configuration and the forge reading's limits, and is otherwise carried from the five merged designs, each of which says which code it read.
+The total across heavy checks was checked at main 4898111a by reading `internal/config/heavychecks.go` and `internal/runstate/heavycheck.go`. This repository's configuration was read at main d08a969a6, and how a release takes its turn at commit 8d9068a88, the release step's work before it landed. The rest was checked at main fdb7c07c by reading the forge reading's limits, and is otherwise carried from the five merged designs, each of which says which code it read.
 
-Built: the switch for checks on CI with its refusals, the push, the draft pull request and reading results for a commit, the wait as a recorded state with the slot given back, the conflict check during the wait, a CI failure handed back with its output, an unreadable log handed back with a warning, the fallback and the later reading for the same commit, passing results recorded with their workflow digest, the queue stage with the narrowed race check where owed, this repository's settings for it; the run of main's checks here with its second run of failing tests; the forge reading of main's checks, its record fields and its status lines; places for heavy checks with their own record and lock, the release rule, the order of granting, the kept place for a landing check in each check's own count, limits measured from launch, recovery after a restart and the waiting state on surfaces; `execution.heavy_checks_total`, which is the sum of the counts when unset, is refused below one, above that sum, or when no heavy check is named, gives a place only while fewer than the total hold one, and keeps a place in the total free for a landing check while an entry in the merge queue still has a heavy check to pass; the Go narrowing and the path checks as separate filters; the merge candidate's cases 1, 2 and 4 and the `checks_passed.whole_by` record; and the second run of a failure in untouched tests.
+Built: the switch for checks on CI with its refusals, the push, the draft pull request and reading results for a commit, the wait as a recorded state with the slot given back, the conflict check during the wait, a CI failure handed back with its output, an unreadable log handed back with a warning, the fallback and the later reading for the same commit, passing results recorded with their workflow digest, the queue stage with the narrowed race check where owed, this repository's settings for it; the run of main's checks here with its second run of failing tests; the forge reading of main's checks, its record fields and its status lines, and this repository's settings for it; places for heavy checks with their own record and lock, the release rule, the order of granting, the kept place for a landing check in each check's own count, limits measured from launch, recovery after a restart and the waiting state on surfaces; `execution.heavy_checks_total`, which is the sum of the counts when unset, is refused below one, above that sum, or when no heavy check is named, gives a place only while fewer than the total hold one, and keeps a place in the total free for a landing check while an entry in the merge queue still has a heavy check to pass; this repository's counts and its total of three; the Go narrowing and the path checks as separate filters; the merge candidate's cases 1, 2 and 4 and the `checks_passed.whole_by` record; and the second run of a failure in untouched tests.
 
-Not built: the warning for a required check that never starts on three runs; whether integration outside the merge queue relies on the recorded CI evidence; the flow at the replay stage with the queue off; places held in the shared reservation store; listing a long wait for a place as a problem; this repository's counts of two, two and three, which the development manager may now set (yoyodyne-ifd.429.228) since the total they rely on is built; the one narrowing policy, the analyser interface, the path rule for `internal/runstate`, the record for each check, the rollout and its switch; case 3's declarations; keeping a result for a later commit; and the first removal. Main's checks from the forge are built but not applied in this repository's configuration.
+Being built, and not on main when this was written: a release taking its turn among heavy checks (yoyodyne-y4xba).
+
+Not built: the warning for a required check that never starts on three runs; whether integration outside the merge queue relies on the recorded CI evidence; the flow at the replay stage with the queue off; the three rules that stop a waiting release holding back a new build, which are no start while the disk is low, leaving the line when the hold is placed, and at most two hours in line; places held in the shared reservation store; listing a long wait for a place as a problem; the one narrowing policy, the analyser interface, the path rule for `internal/runstate`, the record for each check, the rollout and its switch; case 3's declarations; keeping a result for a later commit; and the first removal.
 
 ## Build pieces still owed
 
@@ -290,7 +312,7 @@ Each is sized to the operating rule on work item size, and the development manag
 
 1. The warning for a required check never started on three runs in a row, filed once for each check until it starts again. Expected under the range, so it goes with piece 2.
 2. The replay stage with the queue off: the short local check, the push and the wait before review, with nothing run again where the replayed commit is the one already reviewed on an unchanged base.
-3. The total across heavy checks (yoyodyne-ifd.429.227), with its default and refusals and the kept place in the total; then this repository's configuration (yoyodyne-ifd.429.228), set by the development manager through the reviewed path after it lands.
+3. **A release leaves the line for heavy checks instead of holding back a new build.** The three rules in section 3, in `internal/releasecut` and `internal/runstate/heavycheck.go`, built after the release step's item (yoyodyne-y4xba) lands. About 250 to 350 changed lines with its tests, which show that a release does not start while the hold for low disk space stands; that one waiting in line leaves it when the hold is placed, with no waiting entry and no checkout left; that one stops waiting after two hours; that a run's check waiting beside it keeps waiting as today; that nothing is written on the release's work item in any of these; and that a waiting build is taken up before the release starts again.
 4. Places taken through the shared reservation (the guarantees design's migration item 6), removing their own record and lock.
 5. Listing a wait for a place longer than the greater of one hour and the check's limit as a problem, with the runs holding the places.
 6. The narrowing policy and its records, taking in the path checks and the race skip script without changing what they select, with the `internal/runstate` path rule.
@@ -312,6 +334,7 @@ The measurement build for heavy checks (yoyodyne-ifd.429.48) proposes counts fro
 - **Treating an unreadable failed log as the forge being down**, which ran the full checks here for every such failure until November 22.
 - **Pairing each forge check on main with the local command it replaces**, because the harness cannot know two checks are the same; **reading a workflow by its file name**, because it builds one forge's layout into the harness; **writing down a wait for each head of main**, because the commit's own time already says how long it has waited; and **running a forge failure on main a second time**, because it delays the critical report to draw a line that matters only here.
 - **Counting heavy checks within developer slots**, because it ties two different limits together; **a count in one process's memory** or **an operating system semaphore**, because neither survives a restart with its holders known; **short names for checks**, because they need a second list that drifts; **raising the race count with no total**, because it allows the overload; **a place used only by landing checks at all times**, because it sits empty while the queue is empty; **stopping a running check for a landing check**, because it throws away work already paid for; and **reading the queue's record while holding the places lock**, because it puts one lock inside another.
+- **Launching a release's checks through the check runner**, because the runner launches what a plan names for a change and records the result as evidence about it, and a release has neither a change nor a plan; the release script has to stay one command a person can also run by hand. **Letting the supervisor move onto a new build while a release waits**, because the release runs inside the supervisor's own process and the move would end it part-way without a record. **Letting a release run its checks while the disk is low**, because a release build and its tests write many gigabytes, which is what the hold exists to stop. **Keeping a release's place in line across passes**, because it would need a record of its own to save at most a repeated wait.
 - **A filter for each surface**, because each drifts from the others; **removing today's filters before the policy is built**, because every run would widen with nothing more checked; and **extending the Go reading into the shared policy**, rejected on November 27, 2026, because it builds one language into the harness.
 - **Running the Go command to list packages**, because a listing over the whole module costs more than narrowing saves on a small change.
 - **Narrowing checks before promotion or in CI**, apart from case 2's race check; **counting GitHub results read for a pull request's head**, because that head is not the candidate; **a full race check on every candidate in the harness's queue**, rejected on November 17 because it held the queue to about one landing an hour; **the approved head's race result alone with no check on the candidate**; **leaving tests that guard other packages to the analyser**; **dropping the full race check before a merge queue is on**, rejected by the Lead Product Manager on October 25; **requiring the forge's queue where the harness's own queue checks the candidate**, rejected on November 8; and **switching narrowing on without the measured period**, because a miss lands an untested change.
@@ -326,9 +349,10 @@ The measurement build for heavy checks (yoyodyne-ifd.429.48) proposes counts fro
 - After a restart during the wait, no new commit is pushed and the wait continues.
 - With `main_forge_checks` empty, nothing is read from the forge; with it set, a commit is recorded only once every named check has ended, a recorded failure stands until a later commit passes the same source, and status shows one line for each source.
 - With a count of one for a heavy check, two runs reaching it run one after the other, and the second shows as waiting; a key matching no declared command is refused.
-- A place is released only once no process of the check is left; a check's limit is measured from its launch; a run never holds two places; no code outside `internal/checks` takes a place or launches a heavy check.
+- A place is released only once no process of the check is left; a check's limit is measured from its launch; a run never holds two places; no code outside `internal/checks` launches a heavy check of a run, a merge candidate or main, or takes a place for one. The release step takes places only for what a release runs, and records none of its results as evidence about a change or about main.
+- A release waiting in line ends its step, with nothing written on its work item, when the hold for low disk space is placed or after two hours in line.
 - With a count of two and a queue entry needing that check not yet started, an ordinary copy is not granted the second place; the queue's record is read before the places lock is taken.
-- No code outside the policy decides which checks run, and once built the policy holds no code that reads Go.
+- No code outside the policy decides which of a change's checks run, and once built the policy holds no code that reads Go.
 - Formatting and vet run on every change; checks before promotion and on CI are never narrowed, apart from case 2's race check.
 - On a merge candidate, the local full race check is left out only in case 2 or 3 with every condition shown, and the record names the case and what it relied on.
 - No run is left out without recorded evidence that all five things match, and any missing or different evidence makes the check run.
