@@ -71,7 +71,10 @@ type CheckResult struct {
 	// document's starting point: Stand takes From as the last check instead of
 	// Commit. TooLarge says it sent nothing because something was too large.
 	SentNothing bool `json:"sent_nothing,omitempty"`
-	TooLarge    bool `json:"too_large,omitempty"`
+	// SentBefore says, of a check that sent nothing, that an earlier check of
+	// the document did send something, so the document has been checked.
+	SentBefore bool `json:"sent_before,omitempty"`
+	TooLarge   bool `json:"too_large,omitempty"`
 	// TooLargeEvenInParts says neither the change from the starting point nor
 	// the covered files whole fit in the calls a round's later check may make,
 	// so the document should cover less code or be split.
@@ -215,11 +218,34 @@ func seedFor(seeds map[string]seed, document Document) (seed, bool) {
 	if seeds == nil || document.Kind != kindDesign || document.Revised.After(reviewReadBy) {
 		return seed{}, false
 	}
-	if found, ok := seeds[strings.TrimSuffix(path.Base(document.Path), ".md")]; ok {
+	if found, ok := seeds[seedName(document)]; ok {
 		return found, true
 	}
 	return seed{state: StateNeedsReview,
 		finding: "the review of every design against the code (yoyodyne-ifd.437.84) has no findings for it, and no check of it is recorded"}, true
+}
+
+// neverChecked says nothing has ever compared the document with the code it
+// covers: its header names no check, no recorded check of it sent anything,
+// and the review of every design did not read it. It is about whether any
+// check was made, not whether the last one still counts, so a document whose
+// check was of an older revision, or at a commit not on the target branch, was
+// checked. A document that covers no code has nothing to be checked against,
+// so it is not one never checked.
+func neverChecked(document Document, check CheckResult, seeds map[string]seed) bool {
+	if !document.DescribesCode() || document.CheckedAt != "" || check.SentBefore {
+		return false
+	}
+	if check.Answer != "" && !check.SentNothing {
+		return false
+	}
+	_, reviewed := seeds[seedName(document)]
+	return !reviewed || document.Kind != kindDesign
+}
+
+// seedName is the name the review of every design lists the document under.
+func seedName(document Document) string {
+	return strings.TrimSuffix(path.Base(document.Path), ".md")
 }
 
 // kindDesign is the kind of a design document.

@@ -131,8 +131,9 @@ async function clear(page, element) {
   })).toEqual({ over: 0, inside: true });
 }
 
-// places is where every block of the text stands on the page.
-const places = (page) => page.evaluate(() => Array.from(document.querySelectorAll("#document-formatted > :not(.highlight-actions), #document-formatted li"))
+// places is where every block of the text drawn stands on the page. The heading
+// that repeats the title is left out of the text, so it stands nowhere.
+const places = (page) => page.evaluate(() => Array.from(document.querySelectorAll("#document-formatted > :not(.highlight-actions, [hidden]), #document-formatted li"))
   .map((element) => { const box = element.getBoundingClientRect(); return [box.left + window.scrollX, box.top + window.scrollY, box.width, box.height].map(Math.round).join(); }));
 
 const sizes = [

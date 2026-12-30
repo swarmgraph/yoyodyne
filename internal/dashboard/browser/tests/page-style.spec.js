@@ -109,6 +109,7 @@ for (const scheme of ["light", "dark"]) {
     if (await page.locator("#tree-box").isHidden()) {
       await page.locator("#tree-switch").click();
     }
+    await page.locator("#about-switch").click();
     await page.locator("#search-words").fill("tree");
     for (const part of ["header", "#tree", "#search-results", "#document-about", "#document-formatted"]) {
       await linksIn(part);

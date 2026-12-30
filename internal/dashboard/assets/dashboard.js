@@ -2334,26 +2334,9 @@ var standingWarningAgeSeconds = 5 * 60;
   // operator opens or folds stays so across the page's rereading until the
   // page is reloaded, as every list does.
 
-  function stepLines(step) {
-    var lines = [];
-    if (!step.question) {
-      lines.push(step.command ? { command: step.command, says: step.does } : { says: "What you can do: " + step.does });
-      return lines;
-    }
-    lines.push({ says: "It asks: " + step.question });
-    (step.answers || []).forEach(function (answer) {
-      lines.push({
-        lead: answer.answer ? "To answer " + answer.answer + ", type" : "Type",
-        command: answer.command,
-        says: answer.causes || ""
-      });
-    });
-    return lines;
-  }
-
   function stepList(step) {
     var list = el("ul", "blocked-step");
-    stepLines(step).forEach(function (line) {
+    pageWords.stepLines(step).forEach(function (line) {
       var item = el("li", "held-reason");
       if (line.command) {
         item.appendChild(el("span", null, (line.lead || "Type") + " "));

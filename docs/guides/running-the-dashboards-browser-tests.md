@@ -284,6 +284,10 @@ Reading the document:
 
 - the text's size, line height, measure and contrast and its three heading
   sizes; the Agreed mark; the lines about the document set apart from its text;
+- the title shown once above the text and on the browser's tab, and the text
+  beginning no more than 320 pixels down at 1440 by 900; the one line about the
+  document, what it says folded, and that it opens and is remembered; each
+  unsettled thing with the way to its place;
 - that only the selected passage shows its small button and no passage is named
   by its address, with Tab and Enter selecting;
 - the menu of actions, by a right click and by that button, and where the
@@ -299,7 +303,8 @@ The sidebars:
 - the tree, each name indented under its parent, in title order and wrapped
   under itself, and its hide button, which is remembered; the folding tree with
   the read model's counts, in short with the whole sentence by pointer and by
-  keyboard, as on the Design Documents page, and each problem with who fixes it;
+  keyboard, as on the Design Documents page, and each problem as one line that
+  opens to the whole of it, with who fixes it;
 - each sidebar's width, by drag and by keyboard, its limits and that it is
   remembered; that no sidebar's button lies over words;
 - the button that hides the conversation, and an answer said on it.
@@ -376,6 +381,9 @@ or browser closing (`again.js`):
   something the page never showed, nor a test with either beside a time limit.
 - At most three tests are run again. Where more than three ended this way, none
   is, and the check fails saying how many there were.
+
+A test has 30 seconds in all, and one in `tests/document-page.spec.js`, whose
+tests are the longest, has 90.
 
 The other tests run whatever one of them does. The check's last lines name each
 such test, why, and how it ended the second time:
