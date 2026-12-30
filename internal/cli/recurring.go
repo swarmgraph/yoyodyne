@@ -202,6 +202,16 @@ func recurringTrigger(parts components, configPath string, stderr io.Writer) orc
 	// work finished that way read for the Lead Product Manager's heading
 	// (orchestrator/finishedwork.go).
 	trigger.FinishedWork = newFinishedWork(parts)
+	// The items that name a document not wholly built and do not say whether they
+	// build it, as `yoyo document builds` lists them.
+	trigger.UnansweredBuilds = func(ctx context.Context) (string, error) {
+		list, problem, err := unansweredBuilds(parts).Read(ctx)
+		section := readmodel.UnansweredBuildsSection(list)
+		if section != "" && problem != "" {
+			section += "\n" + problem + "\n"
+		}
+		return section, err
+	}
 	// The latest release tag, the open release items with what each waits on,
 	// and the open priority 0 work, so her pass is held to acting on each that
 	// has waited more than seven days (orchestrator/overdue.go).

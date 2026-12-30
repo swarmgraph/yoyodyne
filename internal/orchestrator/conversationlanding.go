@@ -28,7 +28,7 @@ package orchestrator
 // revision the item asked for. An item that names the documents it is to revise
 // — by path, "docs/designs/artifact-contract.md", by file name,
 // "artifact-contract.md", or by an identifier prose does not write,
-// "v1-harness-design" (see namesDocument) — closes only once every one of those documents the role
+// "v1-harness-design" (see artifact.Artifact.NamedIn) — closes only once every one of those documents the role
 // owns carries such a revision. A revision opening with its identifier in some
 // other document is written onto the item's notes as related and closes
 // nothing: the architect revising a third design under the item's identifier
@@ -64,8 +64,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	pathpkg "path"
-	"slices"
 	"strings"
 	"time"
 
@@ -410,7 +408,7 @@ func judgeLanding(set artifact.Set, entry backlog.Entry, item beads.WorkItem, af
 		if owner, placed := artifact.Owner(document.Kind); !placed || owner != role {
 			continue
 		}
-		if namesDocument(text, document) {
+		if document.NamedIn(text) {
 			named[document.Path] = true
 			judged.named = append(judged.named, document.Path)
 		}
@@ -499,69 +497,6 @@ func landedOn(entry backlog.Entry, revision LandingRevision, named []LandingRevi
 	}
 	landing.CloseReason = landingCloseReason(landing)
 	return landing
-}
-
-// namesDocument reports item text naming a document as a document, in a form
-// ordinary prose does not produce:
-//
-//   - its repository-relative path, "docs/designs/follow-ups.md";
-//   - its file name as a whole word, "follow-ups.md";
-//   - its identifier as a whole word, only where the identifier is three or
-//     more words joined by hyphens or carries a digit: "v1-harness-design",
-//     "portable-agent-configuration".
-//
-// An identifier of one word ("brief", "dashboard") or two ("follow-ups",
-// "epic-mode") is as often the ordinary word in a sentence as the document,
-// and an item counted as naming a document waits on a revision of it that may
-// never come, so those identifiers written alone name nothing. Identifiers
-// are matched as written, so "artifact-contract-notes" does not name
-// "artifact-contract".
-func namesDocument(text string, document artifact.Artifact) bool {
-	path := strings.TrimSpace(document.Path)
-	if path != "" && strings.Contains(text, path) {
-		return true
-	}
-	if name := pathpkg.Base(path); path != "" && strings.HasSuffix(name, ".md") && containsWord(text, name) {
-		return true
-	}
-	id := strings.TrimSpace(document.ID)
-	return unlikeProse(id) && containsWord(text, id)
-}
-
-// unlikeProse reports an identifier that ordinary prose does not write: three
-// or more words joined by hyphens, or two or more with a digit among them.
-func unlikeProse(id string) bool {
-	words := strings.Split(id, "-")
-	if len(words) < 2 || slices.Contains(words, "") {
-		return false
-	}
-	return len(words) >= 3 || strings.ContainsAny(id, "0123456789")
-}
-
-// containsWord reports word in text with no identifier byte either side of
-// it, so a match running into a longer identifier is not one.
-func containsWord(text, word string) bool {
-	if word == "" {
-		return false
-	}
-	for offset := 0; ; {
-		found := strings.Index(text[offset:], word)
-		if found < 0 {
-			return false
-		}
-		start := offset + found
-		end := start + len(word)
-		if (start == 0 || !artifactIDByte(text[start-1])) && (end == len(text) || !artifactIDByte(text[end])) {
-			return true
-		}
-		offset = start + 1
-	}
-}
-
-// artifactIDByte reports a byte that can continue an artifact identifier, so a
-// match running into one is part of a longer word.
-func artifactIDByte(b byte) bool {
-	return b == '-' || b == '_' || (b >= '0' && b <= '9') || (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z')
 }
 
 // relatedNote is the note written onto an item for the related revisions it

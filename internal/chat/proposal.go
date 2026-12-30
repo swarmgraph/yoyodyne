@@ -327,7 +327,7 @@ func (p Proposal) Validate() error {
 	}
 	problems = append(problems, goal.ValidateRelevant(p.RelevantGoals))
 	problems = append(problems, validateProposalText("description", p.Description))
-	problems = append(problems, validateProposalText("rationale", p.Rationale))
+	problems = append(problems, validateProposalText("rationale", p.Rationale), writtenLineProblem(p.Rationale))
 	switch named := strings.TrimSpace(p.Goal); {
 	case named == "":
 		problems = append(problems, errors.New("goal is required; work that serves no goal is raised as a concern rather than proposed"))
