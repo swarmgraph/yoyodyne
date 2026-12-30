@@ -262,7 +262,7 @@ func TestTheDevelopmentManagerRetiresAStoppedHeaderLanding(t *testing.T) {
 	tracker := &fakeTracker{items: map[string]beads.WorkItem{}}
 	// A retirement names the run alone, as a document publication's does: it
 	// answers the run rather than one stop.
-	retire := `{"action":"triage","id":"` + run.state.RunID + `","run":"` + run.state.RunID + `","decision":"retire","reason":"a header landing is never run again within its week"}`
+	retire := `{"action":"triage","id":"` + run.state.RunID + `","run":"` + run.state.RunID + `","decision":"retire","reason":"a header landing is never run again"}`
 	options := run.options(t, tracker, trackerReply("Retire it.", retire))
 	publications := &fakePublications{documents: map[string]bool{}}
 	options.Publications = publications

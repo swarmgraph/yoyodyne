@@ -55,7 +55,7 @@ func TestConvergeClosesTheRequestOfAHeaderLandingThatEnded(t *testing.T) {
 	if !result.Closed || result.Failure != "" || !result.BranchDeleted || result.ItemProblem != "" {
 		t.Fatalf("result = %#v, want #5711 closed, its branch deleted, and no item to tell", result)
 	}
-	for _, said := range []string{"week of December 21, 2026", "never run again within its week", "stays as it was"} {
+	for _, said := range []string{"week of December 21, 2026", "never run again", "stays as it was"} {
 		if !strings.Contains(result.Why, said) {
 			t.Errorf("why = %q, want it to say %q", result.Why, said)
 		}

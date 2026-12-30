@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"strings"
 	"time"
 
@@ -74,9 +75,14 @@ func (p *product) documentUpkeep(log func(format string, args ...any)) (*docchec
 	if err != nil {
 		return nil, false
 	}
+	runs, err := runstate.NewStore(p.stateRoot, p.resolved.Config.Product.ID)
+	if err != nil {
+		return nil, false
+	}
 	return &doccheck.PassWatch{
 		Record: record,
 		Moving: moving,
+		Runs:   runs.Read,
 		Pass:   func() (doccheck.UpkeepPass, error) { return documentUpkeepPass(configPath) },
 		Log:    log,
 	}, true
@@ -122,7 +128,7 @@ func documentUpkeepPass(configPath string) (doccheck.UpkeepPass, error) {
 		Budget:    upkeepBudget(parts.spend, cfg.Documents),
 		MayStart:  documentCheckMayStart(parts),
 		Scope:     documentCheckScope(parts),
-		Headers:   headerLander{pipeline: pipelineFrom(parts), runs: parts.store, decider: documentDecider(parts), moving: movingFrom(parts.moving)},
+		Headers:   headerLander{pipeline: pipelineFrom(parts), runs: headerHandbacks(parts), decider: documentDecider(parts), moving: movingFrom(parts.moving)},
 		ReportRefused: func(refused doccheck.RefusedWrite) error {
 			if parts.reports == nil {
 				return errors.New("no record of reports is open")
@@ -563,8 +569,8 @@ func documentUpdate(ctx context.Context, configPath, name string, stdout, stderr
 // the pipeline lands it, and the run store reads back how its run ended.
 type headerLander struct {
 	pipeline orchestrator.Pipeline
-	runs     *runstate.Store
-	// decider retires an earlier week's stopped landing through the same steps
+	runs     orchestrator.HeaderHandbacks
+	// decider retires a stopped landing through the same steps
 	// as the development manager's retirement.
 	decider orchestrator.DocumentDecider
 	// moving is read before the landing's run is started or continued, because
@@ -587,11 +593,27 @@ func (l headerLander) LandDocumentHeaders(ctx context.Context, landing runstate.
 
 func (l headerLander) HeaderLandingNotMade() string { return l.pipeline.HeaderLandingNotMade() }
 
-func (l headerLander) Load(runID string) (runstate.State, error) { return l.runs.Load(runID) }
+func (l headerLander) HeaderRun(ctx context.Context, runID string) (runstate.State, error) {
+	if l.runs.Runs == nil {
+		return runstate.State{}, fs.ErrNotExist
+	}
+	return l.runs.Read(ctx, runID)
+}
+
+// headerHandbacks reads a landing's run as the merge queue left it. A project
+// with no queue record is kept as no reader rather than as an interface
+// holding nil.
+func headerHandbacks(parts components) orchestrator.HeaderHandbacks {
+	handbacks := orchestrator.HeaderHandbacks{Runs: parts.store}
+	if parts.mergeQueues != nil {
+		handbacks.Queue = parts.mergeQueues
+	}
+	return handbacks
+}
 
 func (l headerLander) RetireHeaderLanding(ctx context.Context, runID string, week time.Time) (string, error) {
 	return l.decider.RetireDocument(ctx, runID, runstate.DocumentDecision{
-		Reason:    fmt.Sprintf("a weekly header landing is never run again within its week, and the landing for the week of %s works its header moves out afresh", week.Format("January 2, 2006")),
-		DecidedBy: fmt.Sprintf("the harness, as the weekly header landing for the week of %s was worked out", week.Format("January 2, 2006")),
+		Reason:    fmt.Sprintf("a weekly header landing's run is never run again, and the next landing, for the week of %s, works its header moves out afresh", week.Format("January 2, 2006")),
+		DecidedBy: fmt.Sprintf("the harness, as the next header landing, for the week of %s, was worked out", week.Format("January 2, 2006")),
 	})
 }

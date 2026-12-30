@@ -106,6 +106,9 @@ type UpkeepPass struct {
 	// Headers lands the week's header moves (headers.go). Nil makes no
 	// weekly header landing.
 	Headers HeaderLander
+	// headerStep, where set, is held while the weekly step is made, so the
+	// daily pass and the look between passes never make it at once.
+	headerStep *sync.Mutex
 	// ReportRefused files the report to the architect for a writing turn the
 	// pass started whose revision epic mode still refused: the pass chose the
 	// document as inside an open epic, by the test the refusal applies, so a
@@ -365,16 +368,7 @@ func (p UpkeepPass) Run(ctx context.Context) (PassResult, error) {
 		// The weekly step works from what the record says before this pass
 		// adds to it, and spends nothing of the budget: its run is a document
 		// landing, not a provider call made for document upkeep.
-		// The header of every document checked is moved, inside the open
-		// epics or outside them: it records a check and changes nothing a
-		// document says.
-		var inScope []doccoverage.Document
-		for _, document := range documents {
-			if mayCheckDocument(document) {
-				inScope = append(inScope, document)
-			}
-		}
-		if result.Headers, err = p.landHeaders(ctx, result.Budget.WeekStart, head, inScope, documents, latest); err != nil {
+		if result.Headers, err = p.weeklyHeaders(ctx, result.Budget.WeekStart, head, documents, latest); err != nil {
 			if ctx.Err() != nil {
 				return result, ctx.Err()
 			}
@@ -1289,7 +1283,10 @@ type PassWatch struct {
 	// being moved to the new home, or whether it is cannot be read, no pass
 	// starts, and the one due stays due until the move has ended.
 	Moving runstate.MovingReader
-	Log    func(format string, args ...any)
+	// Runs reads one run's record, by which the watch knows between passes
+	// whether the week's header landing is to be made again. Nil never looks.
+	Runs func(runID string) (runstate.State, error)
+	Log  func(format string, args ...any)
 
 	held    runstate.MovingHold
 	mu      sync.Mutex
@@ -1300,6 +1297,12 @@ type PassWatch struct {
 	// zero where none was, and taken what the day's passes had taken by then.
 	retryAt time.Time
 	taken   PassTaken
+
+	// headerStep, headersAt and headersSaid are the look for a weekly header
+	// landing to make again (headerwatch.go).
+	headerStep  sync.Mutex
+	headersAt   time.Time
+	headersSaid string
 }
 
 func (w *PassWatch) Name() string { return PassName }
@@ -1323,6 +1326,7 @@ func (w *PassWatch) Look(ctx context.Context, now time.Time) {
 			}
 		}
 	}
+	w.lookAtHeaders(ctx, now)
 	if w.running {
 		return
 	}
@@ -1347,7 +1351,7 @@ func (w *PassWatch) Look(ctx context.Context, now time.Time) {
 		w.recordStart(now, err, nil)
 		return
 	}
-	pass.Taken = w.taken
+	pass.Taken, pass.headerStep = w.taken, &w.headerStep
 	w.running = true
 	go func() {
 		defer func() {
@@ -1403,12 +1407,7 @@ func (w *PassWatch) Look(ctx context.Context, now time.Time) {
 		if result.Headers.NotMade != "" {
 			w.log("the weekly header landing is not made here: %s", result.Headers.NotMade)
 		}
-		if result.Headers.Started {
-			w.log("the weekly header landing brings %d document header(s) up to date", len(result.Headers.Moves))
-		}
-		for _, settled := range result.Headers.Settled {
-			w.log("the weekly header landing of run %s %s", settled.RunID, settled.Outcome)
-		}
+		w.logHeaders(result.Headers)
 	}()
 }
 

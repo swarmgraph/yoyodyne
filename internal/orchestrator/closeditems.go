@@ -69,8 +69,8 @@ package orchestrator
 // record holds its own run identifier where an item belongs, and the tracker
 // holds no such item, so nothing here looks one up or notes one under the
 // run's name (publicationItem). Once such a run has ended without landing,
-// nothing can land it, because a header landing is never run again within its
-// week (docs/designs/design-document-upkeep.md, section 5). So its request is
+// nothing can land it, because its run is never run again: a landing made again
+// the same week is a run of its own (runstate/headerweek.go). So its request is
 // closed at the first sweep after it ended, with a comment saying the landing
 // ended and every header stays as it was, its branch is deleted, its checkout
 // removed, and the close recorded on the run (endedHeaderLanding). That holds
@@ -465,8 +465,8 @@ func decideClosedItemPublication(state runstate.State, item *beads.WorkItem, lan
 }
 
 // endedHeaderLanding decides the request of a weekly header landing that has
-// ended: closed, with its branch and checkout let go, since a header landing is
-// never run again within its week and nothing can land this one (see the top
+// ended: closed, with its branch and checkout let go, since its run is never
+// run again and nothing can land this one (see the top
 // of this file). One that succeeded has landed its moves or is waiting for
 // their merge, and is left alone.
 func endedHeaderLanding(state runstate.State) requestDecision {
@@ -482,9 +482,9 @@ func endedHeaderLanding(state runstate.State) requestDecision {
 	}
 	return requestDecision{
 		action: closeRequest,
-		why: fmt.Sprintf("the weekly header landing for the week of %s %s, and a header landing is never run again within its week, so this pull request will not be merged; every header on %s stays as it was, and the next week's landing works the header moves out afresh",
+		why: fmt.Sprintf("the weekly header landing for the week of %s %s, and its run is never run again, so this pull request will not be merged; every header on %s stays as it was, and the next header landing works the header moves out afresh",
 			week, ended, state.TargetBranch),
-		vehicle: fmt.Sprintf("nothing: the weekly header landing for the week of %s ended, and a header landing is never run again within its week", week),
+		vehicle: fmt.Sprintf("nothing: the weekly header landing for the week of %s ended, and its run is never run again", week),
 		release: true,
 	}
 }

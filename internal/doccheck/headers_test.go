@@ -2,9 +2,11 @@ package doccheck
 
 import (
 	"context"
+	"io/fs"
 	"reflect"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -23,11 +25,17 @@ type lander struct {
 	calls []string
 	// notMade is why the project's settings mean no landing is made.
 	notMade string
+	// now is when each run asked for starts and, where it ended, ended.
+	now time.Time
+	// mu guards all of it where a watch reaches it beside the test.
+	mu sync.Mutex
 }
 
 func (l *lander) HeaderLandingNotMade() string { return l.notMade }
 
 func (l *lander) LandDocumentHeaders(_ context.Context, landing runstate.HeaderLanding) (runstate.State, bool, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
 	l.asked = append(l.asked, landing)
 	l.calls = append(l.calls, "land "+landing.RunID())
 	if l.wait {
@@ -35,6 +43,7 @@ func (l *lander) LandDocumentHeaders(_ context.Context, landing runstate.HeaderL
 	}
 	state := l.ending
 	state.RunID, state.Headers = landing.RunID(), &landing
+	state.StartedAt, state.UpdatedAt = l.now, l.now
 	if l.runs == nil {
 		l.runs = map[string]runstate.State{}
 	}
@@ -42,16 +51,26 @@ func (l *lander) LandDocumentHeaders(_ context.Context, landing runstate.HeaderL
 	return state, true, nil
 }
 
-func (l *lander) Load(runID string) (runstate.State, error) { return l.runs[runID], nil }
+func (l *lander) HeaderRun(_ context.Context, runID string) (runstate.State, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	state, found := l.runs[runID]
+	if !found {
+		return runstate.State{}, fs.ErrNotExist
+	}
+	return state, nil
+}
 
 // RetireHeaderLanding ends the run and records the retirement on it, as the
 // development manager's retirement does.
 func (l *lander) RetireHeaderLanding(_ context.Context, runID string, week time.Time) (string, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
 	l.calls = append(l.calls, "retire "+runID)
 	state := l.runs[runID]
 	state.Status = runstate.StatusCancelled
 	state.DocumentDecision = &runstate.DocumentDecision{Decision: runstate.DocumentDecisionRetire, DecidedAt: week,
-		DecidedBy: "the harness", Reason: "a weekly header landing is never run again within its week"}
+		DecidedBy: "the harness", Reason: "a weekly header landing's run is never run again"}
 	l.runs[runID] = state
 	return "retired " + runID, nil
 }
@@ -62,7 +81,8 @@ func (l *lander) RetireHeaderLanding(_ context.Context, runID string, week time.
 func headerFixture(t *testing.T) (repository, []doccoverage.Document, string, string, *Record) {
 	t.Helper()
 	repo := newRepository(t)
-	first := repo.commit(map[string]string{"internal/queue/order.go": "one\n", "internal/slots/slots.go": "one\n"})
+	first := repo.commit(map[string]string{"internal/queue/order.go": "one\n", "internal/slots/slots.go": "one\n",
+		"docs/designs/queue.md": "# The queue\n", "docs/designs/slots.md": "# Slots\n", "docs/designs/never.md": "# Never\n"})
 	second := repo.commit(map[string]string{"internal/queue/order.go": "two\n", "internal/slots/slots.go": "two\n"})
 	documents := []doccoverage.Document{
 		{ID: "queue", Title: "The queue", Path: "docs/designs/queue.md", Covers: []string{"internal/queue"}, CheckedAt: first},
@@ -140,11 +160,12 @@ func TestTheFirstPassOfTheWeekLandsTheHeaderMovesAndRecordsThem(t *testing.T) {
 	}
 }
 
-// A landing handed back is recorded as handed back, with nothing moved; the
-// next week's first pass makes a fresh landing of the same moves. A landing
+// A landing its review refused is recorded as handed back, with nothing moved,
+// and is not made again that week; the next week's first pass makes a fresh
+// landing of the same moves. A landing
 // that waits for a free document landing records nothing, so the next pass of
 // the same week tries again.
-func TestALandingHandedBackIsTriedAgainTheNextWeek(t *testing.T) {
+func TestALandingItsReviewRefusedIsTriedAgainTheNextWeek(t *testing.T) {
 	t.Parallel()
 
 	repo, documents, _, second, record := headerFixture(t)
