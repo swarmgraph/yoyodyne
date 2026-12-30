@@ -30,6 +30,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"time"
 
@@ -740,7 +741,7 @@ func (s *Session) recordWritesWithoutToolAudit(writes []artifact.Write) ([]Pendi
 			write.MadeAt = now
 		}
 		record := &writeRecord{unanswered: true, pending: PendingWrite{
-			ID:             fmt.Sprintf("document-%d.%d", s.state.Turns, index+1),
+			ID:             unusedID("document-", s.state.Turns, index+1, s.holdsWrite),
 			ConversationID: s.state.ConversationID,
 			Turn:           s.state.Turns,
 			WrittenAt:      now,
@@ -1138,9 +1139,9 @@ func (s *Session) DecideWrites(answer string) ([]WriteOutcome, bool, error) {
 
 // ShownWrite is a waiting document as a surface showed it to the operator: the
 // conversation it was written in, its write number, and the digest of the text
-// shown (runstate.PendingWrite.ShownDigest). Write numbers are counted per
-// conversation, so the number alone can name a different document once the
-// conversation has been replaced.
+// shown (runstate.PendingWrite.ShownDigest). Write numbers are unique only
+// among the documents one conversation holds, so the number alone can name a
+// different document once the conversation has been replaced.
 type ShownWrite struct {
 	ConversationID string
 	WriteID        string
@@ -1154,18 +1155,26 @@ var ErrShownWriteChanged = errors.New("the document waiting now is not the one y
 // DecideShownWrite approves or declines the document the operator was shown,
 // and only that one. The caller holds the conversation, so the write checked
 // here is the write decided. It refuses, writing nothing and sending nothing
-// for publication, where this conversation is not the one the document was
-// shown from, or the document waiting under that number differs from the text
+// for publication, where the document was written in neither this conversation
+// nor one it took the document over from, or the document waiting under that number differs from the text
 // shown. It reports false where no document waits under that number at all.
 func (s *Session) DecideShownWrite(shown ShownWrite, approve bool, reason string) (WriteOutcome, bool, error) {
 	look := "Nothing was decided and nothing was written; look at the waiting document again before deciding it"
-	if conversation := strings.TrimSpace(shown.ConversationID); conversation != s.state.ConversationID {
+	conversation := strings.TrimSpace(shown.ConversationID)
+	writtenThere := func(r *writeRecord) bool {
+		return r.pending.ID == strings.TrimSpace(shown.WriteID) && r.pending.ConversationID == conversation
+	}
+	// A document taken over is still named by the conversation it was written in.
+	if conversation != s.state.ConversationID && !slices.ContainsFunc(s.writes, writtenThere) {
 		return WriteOutcome{WriteID: shown.WriteID}, true, fmt.Errorf("%w: it was written in conversation %s, and the %s's conversation is now %s. %s",
 			ErrShownWriteChanged, conversation, RoleTitle(s.state.Role), s.state.ConversationID, look)
 	}
 	record, err := s.awaitingWriteDecision(shown.WriteID)
 	if err != nil {
 		return WriteOutcome{WriteID: shown.WriteID}, false, err
+	}
+	if !writtenThere(record) {
+		return WriteOutcome{WriteID: shown.WriteID}, false, fmt.Errorf("no document %q written in conversation %s is awaiting a decision", shown.WriteID, conversation)
 	}
 	if digest := record.pending.recorded().ShownDigest(); digest != strings.TrimSpace(shown.Digest) {
 		return WriteOutcome{WriteID: record.pending.ID, Artifact: strings.TrimSpace(record.pending.Write.ID)}, true,
@@ -1538,7 +1547,7 @@ func (s *Session) recordableWrites() ([]runstate.PendingWrite, []*writeRecord) {
 		if record.decided {
 			continue
 		}
-		recorded := record.pending.recorded()
+		recorded := s.recordedWrite(record.pending)
 		recorded.Unanswered = record.unanswered
 		if recorded.Held() {
 			held++

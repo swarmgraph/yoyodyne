@@ -375,11 +375,17 @@ type Conversation struct {
 	// beside them are: the process that watched the operator act is usually not
 	// the one that asks the next question, and an agent that never learns the
 	// operator approved its own proposal will describe the queue wrongly.
-	PendingNotices        []string  `json:"pending_notices,omitempty"`
-	PendingNoticesDropped bool      `json:"pending_notices_dropped,omitempty"`
-	LastSequence          uint64    `json:"last_sequence"`
-	StartedAt             time.Time `json:"started_at"`
-	UpdatedAt             time.Time `json:"updated_at"`
+	PendingNotices        []string `json:"pending_notices,omitempty"`
+	PendingNoticesDropped bool     `json:"pending_notices_dropped,omitempty"`
+	// Replaced are the conversations this one took over from, oldest first, at
+	// most MaxReplacedConversations: a decision or a run's result addressed to
+	// one of them is this conversation's. TakeoverUntold says the role has not
+	// yet been told what it took over, which its first turn does. See TakeOver.
+	Replaced       []string  `json:"replaced_conversations,omitempty"`
+	TakeoverUntold bool      `json:"takeover_untold,omitempty"`
+	LastSequence   uint64    `json:"last_sequence"`
+	StartedAt      time.Time `json:"started_at"`
+	UpdatedAt      time.Time `json:"updated_at"`
 }
 
 // TrackerRefusal is one refused tracker block as the record keeps it, and what
@@ -535,12 +541,15 @@ type PendingProposal struct {
 	// were speaking in, or the role's own pass. It is absent from a proposal
 	// recorded before origins were, whose item then records none.
 	Asker string `json:"asker,omitempty"`
+	// WrittenIn is the conversation this was taken over from, and empty where it
+	// was written in the one whose record holds it; see takeover.go.
+	WrittenIn string `json:"written_in,omitempty"`
 }
 
 // PendingWrite is one document an owning role wrote, as the record keeps it:
 // what would be done to which document, the document itself, and which turn
-// wrote it. The conversation it belongs to is the record it sits in, so it is
-// not repeated here.
+// wrote it. The conversation it belongs to is the record it sits in, unless
+// WrittenIn names the one it was taken over from.
 //
 // It is declared in this package rather than shared with the conversation code
 // that builds it, for the reason the pending proposal beside it is: that code
@@ -675,6 +684,9 @@ type PendingWrite struct {
 	// for what each changes about the limit.
 	InMergeQueue bool `json:"in_merge_queue,omitempty"`
 	OnEpicMode   bool `json:"on_epic_mode,omitempty"`
+	// WrittenIn is the conversation this was taken over from, and empty where it
+	// was written in the one whose record holds it; see takeover.go.
+	WrittenIn string `json:"written_in,omitempty"`
 }
 
 // WaitsOnlyInMergeQueue reports a confirmed document whose change has passed
@@ -749,6 +761,9 @@ type HandedBackDocument struct {
 	// so a document that answered a member of a named epic wakes the architect
 	// while it is handed back.
 	Answers []string `json:"answers,omitempty"`
+	// WrittenIn is the conversation this was taken over from, and empty where it
+	// was written in the one whose record holds it; see takeover.go.
+	WrittenIn string `json:"written_in,omitempty"`
 }
 
 // AsWrite is the handed-back revision as the unpublished document it still is,
@@ -756,7 +771,7 @@ type HandedBackDocument struct {
 // against open work.
 func (h HandedBackDocument) AsWrite() PendingWrite {
 	return PendingWrite{ID: h.ID, Artifact: h.Artifact, Turn: h.Turn, WrittenAt: h.Written,
-		Action: h.Action, Body: h.Body, Names: h.Names, Revises: h.Revises}
+		Action: h.Action, Body: h.Body, Names: h.Names, Revises: h.Revises, WrittenIn: h.WrittenIn}
 }
 
 // UnpublishedWrites is every document revision the conversations hold that is
@@ -872,6 +887,7 @@ func HandedBackFrom(write PendingWrite, runID, reason string, at time.Time) Hand
 		RunID: runID, Reason: reason, At: at,
 		Action: write.Action, Body: FitText(write.Body, MaxHandedBackBodyBytes, ""),
 		Names: write.Names, Revises: write.Revises, Answers: slices.Clone(write.Answers),
+		WrittenIn: write.WrittenIn,
 	}
 }
 
@@ -1169,6 +1185,9 @@ type PendingConcern struct {
 	// enumerated any. They are kept because an answer sent from the command line
 	// may pick one by its number, exactly as the prompt lets it.
 	Options []string `json:"options,omitempty"`
+	// WrittenIn is the conversation this was taken over from, and empty where it
+	// was written in the one whose record holds it; see takeover.go.
+	WrittenIn string `json:"written_in,omitempty"`
 }
 
 // MaxPendingConcerns bounds the unanswered concerns one conversation carries.
@@ -1337,10 +1356,14 @@ type UnansweredMessage struct {
 	RecordedAt time.Time `json:"recorded_at"`
 	// MessageSince says another message to the role was recorded after it.
 	MessageSince bool `json:"message_since,omitempty"`
+	// WrittenIn is the conversation this was taken over from, and empty where it
+	// was written in the one whose record holds it; see takeover.go.
+	WrittenIn string `json:"written_in,omitempty"`
 }
 
 func (m UnansweredMessage) validate(lastSequence uint64) error {
-	if m.Sequence == 0 || m.Sequence > lastSequence || m.AfterTurn < 0 || len(m.Digest) != 64 || m.RecordedAt.IsZero() {
+	// One taken over is numbered on its own conversation's log.
+	if m.Sequence == 0 || m.WrittenIn == "" && m.Sequence > lastSequence || m.AfterTurn < 0 || len(m.Digest) != 64 || m.RecordedAt.IsZero() {
 		return errors.New("unanswered_messages does not name a recorded message")
 	}
 	return nil
@@ -1348,8 +1371,17 @@ func (m UnansweredMessage) validate(lastSequence uint64) error {
 
 func (c Conversation) Validate() error {
 	var problems []error
-	if len(c.UnansweredMessages) > MaxUnansweredMessages {
-		problems = append(problems, fmt.Errorf("unanswered_messages names %d messages, limit is %d", len(c.UnansweredMessages), MaxUnansweredMessages))
+	takenOver := 0
+	for _, message := range c.UnansweredMessages {
+		if message.WrittenIn != "" {
+			takenOver++
+		}
+	}
+	if own := len(c.UnansweredMessages) - takenOver; own > MaxUnansweredMessages || takenOver > MaxTakenOverMessages {
+		problems = append(problems, fmt.Errorf("unanswered_messages names %d messages and %d taken over, limits are %d and %d", own, takenOver, MaxUnansweredMessages, MaxTakenOverMessages))
+	}
+	if err := c.validateTakeover(); err != nil {
+		problems = append(problems, err)
 	}
 	for _, message := range c.UnansweredMessages {
 		if err := message.validate(c.LastSequence); err != nil {
@@ -1485,7 +1517,7 @@ func (c Conversation) Validate() error {
 			if err := write.Publication.Validate(); err != nil {
 				problems = append(problems, fmt.Errorf("pending_writes[%d]: %w", i, err))
 			}
-			if write.Publication.WriteID != write.ID || write.Publication.ConversationID != c.ConversationID || write.Publication.Owner != c.Role || write.Publication.Candidate.Artifact.ID != write.Artifact || write.Publication.Turn != write.Turn {
+			if write.Publication.WriteID != write.ID || write.Publication.ConversationID != write.WrittenInConversation(c.ConversationID) || write.Publication.Owner != c.Role || write.Publication.Candidate.Artifact.ID != write.Artifact || write.Publication.Turn != write.Turn {
 				problems = append(problems, fmt.Errorf("pending_writes[%d] publication belongs to another document or conversation", i))
 			}
 		}
@@ -2686,16 +2718,16 @@ func (s *ConversationStore) deliveredPictureFile(identity ConversationIdentity) 
 // as a retry the development manager decided. The conversation is taken for the
 // write like any other turn, and ErrConversationHeld is returned while somebody
 // is mid-turn, so the caller keeps the message and tries again. When the text
-// would pass what a conversation carries forward, the oldest part is dropped.
+// would pass what a conversation carries forward, the oldest part is dropped. A
+// conversation that has been replaced is told through the one that took over
+// from it.
 func (s *ConversationStore) TellDocumentAuthor(conversationID, text string) error {
 	conversations, err := s.Recorded()
 	if err != nil {
 		return err
 	}
-	for _, found := range conversations {
-		if found.ConversationID == conversationID {
-			return s.tell(found.Identity(), text)
-		}
+	if found, ok := Holder(conversations, conversationID); ok {
+		return s.tell(found.Identity(), text)
 	}
 	return fmt.Errorf("no recorded conversation %s to tell about its document", conversationID)
 }

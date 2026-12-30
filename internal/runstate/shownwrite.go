@@ -15,9 +15,8 @@ import (
 // the conversation refuses it when the document waiting under that write
 // number has a different one (chat.Session.DecideShownWrite).
 //
-// Write numbers are counted per conversation, so a replaced conversation
-// starts again at document-1.1, and the number alone can name a document the
-// operator never saw. The write number, the turn and the conversation are
+// Write numbers are unique only among the documents one conversation holds, so
+// the number alone can name a document the operator never saw. The write number, the turn and the conversation are
 // checked beside the digest rather than inside it, and nothing the harness
 // changes about a write while it waits (whether it was answered, what it waits
 // behind, a hold for returned runs) is in it, so the digest of one write stays

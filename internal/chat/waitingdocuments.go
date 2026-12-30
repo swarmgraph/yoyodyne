@@ -213,7 +213,7 @@ func (s *Session) keepHandedBack(record *writeRecord, delivery runstate.Document
 		reason = "its run ended without landing it and recorded no reason"
 	}
 	kept := s.forgetHandedBack(artifactID)
-	kept = append(kept, runstate.HandedBackFrom(record.pending.recorded(), delivery.RunID, reason, s.options.clock().Now().UTC()))
+	kept = append(kept, runstate.HandedBackFrom(s.recordedWrite(record.pending), delivery.RunID, reason, s.options.clock().Now().UTC()))
 	for len(kept) > runstate.MaxHandedBackDocuments {
 		kept = slices.Delete(kept, 0, 1)
 	}
@@ -316,7 +316,7 @@ func (s *Session) answerUnanswered() error {
 // that it could not report it in the role's next turn.
 func (s *Session) fileUnansweredDefect(record *writeRecord) {
 	message := fmt.Sprintf("Harness defect: document %s (%s), written by the %s at turn %d of conversation %s, was recorded and its author was never told where it stands, so the write went unanswered past the author's next turn. It has been answered now; the cause is in that conversation's event log around its recording.",
-		record.pending.ID, strings.TrimSpace(record.pending.Write.ID), RoleTitle(s.state.Role), record.pending.Turn, s.state.ConversationID)
+		record.pending.ID, strings.TrimSpace(record.pending.Write.ID), RoleTitle(s.state.Role), record.pending.Turn, record.pending.ConversationID)
 	if s.options.Reports == nil {
 		s.notice("the harness could not report that document %s went unanswered, because this conversation has no reports pile", record.pending.ID)
 		return
@@ -543,7 +543,7 @@ func (s *Session) Turns() int { return s.state.Turns }
 func (s *Session) WrittenAfter(turn int) []PendingWrite {
 	var written []PendingWrite
 	for _, record := range s.writes {
-		if record.pending.Turn > turn {
+		if record.pending.Turn > turn && record.pending.ConversationID == s.state.ConversationID {
 			written = append(written, record.pending)
 		}
 	}

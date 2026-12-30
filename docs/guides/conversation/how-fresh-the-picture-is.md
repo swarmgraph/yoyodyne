@@ -319,5 +319,29 @@ conversation and a new one end up equally current; they differ in what they
 remember, and that difference is the point. Start a new one when the history
 itself is the problem — an unrelated topic where its memory of the last one is
 not worth carrying — and refresh when the ground has moved under a discussion
-worth keeping. `--new` replaces the recorded conversation: there is one per
-product, so the previous discussion is not kept alongside it.
+worth keeping. `--new` replaces the recorded conversation: there is one for
+each agent, so the previous discussion is not kept alongside it.
+
+**A new conversation takes over what the old one had not finished.** What was
+said, the provider session and the old picture are left behind, except that the
+next recurring turn still opens with the last recurring turn's reply. Everything
+still owed by the role or to it is taken over, whether you started the new
+conversation or [a run of recurring passes did](../reading-what-the-recurring-tasks-found.md):
+
+- every document written and not landed, with everything it was written with,
+  sent, decided or settled as it would have been, and nobody writes it again;
+- the runs that returned each document and what each one said, so the count
+  that stops its publication goes on from where it was;
+- documents handed back to the role;
+- proposals nobody has decided, questions nobody has answered, and messages
+  that were never answered;
+- blocks sent as tool calls and not settled, and results the role had not yet
+  been told.
+
+Each keeps the name it had, and new ones are given names nothing already holds,
+so a decision or a publishing result addressed to the old conversation still
+reaches the document it was about. The role is told what it took over, by title,
+on its first turn. You are told in two lines as the conversation opens, and told
+nothing where there was nothing to take over. Where the old record cannot be
+read, no new conversation is started and the record is left as it is, with the
+reason.

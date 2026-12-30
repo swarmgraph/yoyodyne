@@ -38,7 +38,7 @@ func concernWaitID(conversationID, concernID string) string {
 
 func concernWait(conversation runstate.Conversation, agent string, concern runstate.PendingConcern) ConcernWait {
 	return ConcernWait{
-		ConcernID: concern.ID, ConversationID: conversation.ConversationID, Agent: agent, Role: conversation.Role,
+		ConcernID: concern.ID, ConversationID: concern.WrittenInConversation(conversation.ConversationID), Agent: agent, Role: conversation.Role,
 		Kind: strings.TrimSpace(concern.Kind), Subject: strings.TrimSpace(concern.Subject), Goal: strings.TrimSpace(concern.Goal),
 		Detail: strings.TrimSpace(concern.Detail), Question: strings.TrimSpace(concern.Question), Options: concern.Options,
 		Turn: concern.Turn,

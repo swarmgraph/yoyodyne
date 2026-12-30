@@ -418,7 +418,7 @@ func TestADocumentIsDecidedOnlyAsThePageShowedIt(t *testing.T) {
 	}{
 		{"no conversation", `{"kind":"document","agent":"product-manager","id":"document-41.1","digest":"sha256:41","verdict":"approve"}`, "names the conversation it was shown from", http.StatusBadRequest},
 		{"no digest", `{"kind":"document","agent":"product-manager","id":"document-41.1","conversation_id":"chat-41","verdict":"decline"}`, "digest of the text shown", http.StatusBadRequest},
-		{"a replaced conversation", `{"kind":"document","agent":"product-manager","id":"document-41.1","conversation_id":"chat-40","digest":"sha256:41","verdict":"approve"}`, "conversation was replaced", http.StatusConflict},
+		{"a replaced conversation", `{"kind":"document","agent":"product-manager","id":"document-41.1","conversation_id":"chat-40","digest":"sha256:41","verdict":"approve"}`, "a later revision took its place", http.StatusConflict},
 		{"changed text", `{"kind":"document","agent":"product-manager","id":"document-41.1","conversation_id":"chat-41","digest":"sha256:40","verdict":"approve"}`, "reads differently", http.StatusConflict},
 	} {
 		response, body := w.act(decidePath, each.body, bearer(ownerToken))

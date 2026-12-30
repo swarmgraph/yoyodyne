@@ -6,6 +6,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -131,6 +132,9 @@ func newReportRecoveryPassWithOptions(t *testing.T, configure func(*chat.Options
 			hold.Release()
 			return nil, nil, nil, err
 		}
+		if replacement != nil {
+			replacement.TookOver = session.TookOver()
+		}
 		return session, hold, replacement, nil
 	}
 	trigger := orchestrator.Trigger{
@@ -197,7 +201,10 @@ func TestMissingRecurringReportTwiceFailsThePass(t *testing.T) {
 
 func TestThreeMissingRecurringReportsOpenAFreshConversationWithMemory(t *testing.T) {
 	t.Parallel()
-	p := newReportRecoveryPass(t, rememberedRuling, "No block.", "Prose.", "No block.", "Prose.", "No block.", recoveredReport, recoveredReport)
+	// The first pass saves a memory, which starts the count from none, so the
+	// three that replace the conversation are the ones after it.
+	p := newReportRecoveryPass(t, rememberedRuling, "No block.", "Prose.", "No block.", "Prose.", "No block.", "Prose.", "No block.", recoveredReport, recoveredReport)
+	p.fire(t)
 	var old string
 	for i := 0; i < 3; i++ {
 		pass := p.fire(t)
@@ -217,9 +224,9 @@ func TestThreeMissingRecurringReportsOpenAFreshConversationWithMemory(t *testing
 	}
 	pass := p.fire(t)
 	if pass.Failed || pass.ConversationID == old || pass.ConversationReplacement == nil || pass.ConversationReplacement.Previous != old || !strings.Contains(pass.ConversationReplacement.Reason, "3 consecutive passes") {
-		t.Fatalf("fourth pass = %+v, want recorded replacement", pass)
+		t.Fatalf("the pass after three = %+v, want recorded replacement", pass)
 	}
-	fresh := p.backend.requests[6]
+	fresh := p.backend.requests[8]
 	if fresh.SessionID != "" || !strings.Contains(fresh.Prompt, "A fresh briefing") || !strings.Contains(fresh.Prompt, "- review-wait: What review-wait holds [") {
 		t.Fatalf("fresh conversation lacks briefing or memory: %+v", fresh)
 	}
@@ -231,6 +238,93 @@ func TestThreeMissingRecurringReportsOpenAFreshConversationWithMemory(t *testing
 	}
 	if handled, err := p.reports.Handlings(); err != nil || len(handled) != 1 {
 		t.Fatalf("success did not clear failure finding: %+v, %v", handled, err)
+	}
+}
+
+// What a pass kept decides whether it counts toward replacing its conversation:
+// a valid closing report on an earlier turn, or anything published or recorded,
+// keeps it out of the count and starts the count again from none.
+func TestAPassThatKeptItsWorkStartsTheCountTowardReplacementAgain(t *testing.T) {
+	t.Parallel()
+	more := "```yoyodyne-sweep\n" + `{"status":"more","summary":"one ruling recorded"}` + "\n```"
+	filed := "Filed it.\n```yoyodyne-report\n" + `{"reports":[{"severity":"note","message":"The design is ready. Its submission is waiting."}]}` + "\n```"
+	for name, kept := range map[string][]string{
+		"a report on an earlier turn and none on the last": {more, "Prose.", "No block."},
+		"no report but a memory saved":                     {rememberedRuling, "No block."},
+		"no report but a report filed for another role":    {filed, "No block."},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			empty := []string{"Prose.", "No block."}
+			replies := slices.Concat(empty, empty, kept, empty, empty, empty, []string{recoveredReport})
+			p := newReportRecoveryPass(t, replies...)
+			task := p.trigger.Tasks["architect-pass"]
+			task.MaxTurns = 2
+			p.trigger.Tasks["architect-pass"] = task
+			var old string
+			// Two passes that kept nothing, the one that kept something, then three
+			// that kept nothing: the first five stay well under the bound between
+			// them, and only the last three together reach it.
+			for i := range 6 {
+				pass := p.fire(t)
+				if i == 0 {
+					old = pass.ConversationID
+				}
+				if pass.ConversationID != old || pass.ConversationReplacement != nil {
+					t.Fatalf("pass %d replaced the conversation: %+v", i+1, pass)
+				}
+				if kept := i == 2; pass.KeptItsWork() != kept || !pass.MissingReport {
+					t.Fatalf("pass %d: kept its work = %v, missing its last report = %v: %+v", i+1, pass.KeptItsWork(), pass.MissingReport, pass)
+				}
+			}
+			if next := p.fire(t); next.ConversationReplacement == nil || next.ConversationReplacement.Previous != old {
+				t.Fatalf("three passes in a row that kept nothing did not replace the conversation: %+v", next)
+			}
+		})
+	}
+}
+
+// A pass that replaces its conversation records what the new one took over, and
+// the listing says it under the replacement; one with nothing to take over adds
+// nothing.
+func TestTheListingSaysWhatAReplacedConversationHandedOn(t *testing.T) {
+	t.Parallel()
+	for name, holds := range map[string]bool{"a question unanswered": true, "nothing unfinished": false} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			p := newReportRecoveryPass(t, "Prose.", "No block.", recoveredReport)
+			p.trigger.MissingReportLimit = 1
+			p.fire(t)
+			identity := runstate.ConversationIdentity{Agent: "architect", Role: domain.RoleArchitect}
+			if holds {
+				hold, err := p.conversations.Claim(context.Background(), identity)
+				if err != nil {
+					t.Fatal(err)
+				}
+				held, err := p.conversations.Load(identity)
+				if err != nil {
+					t.Fatal(err)
+				}
+				held.PendingConcerns = append(held.PendingConcerns, runstate.PendingConcern{ID: "c1.1", Turn: 1, Kind: "gap", Subject: "Which exporter comes first", Detail: "Two are wanted.", Question: "Which comes first?"})
+				if err := p.conversations.Save(held); err != nil {
+					t.Fatal(err)
+				}
+				if err := hold.Release(); err != nil {
+					t.Fatal(err)
+				}
+			}
+			pass := p.fire(t)
+			if pass.ConversationReplacement == nil {
+				t.Fatalf("pass = %+v, want its conversation replaced", pass)
+			}
+			said := renderSweep(pass)
+			if got := pass.ConversationReplacement.TookOver != "" && strings.Contains(said, "1 question waiting for an answer (Which exporter comes first)"); got != holds {
+				t.Fatalf("told %q in:\n%s\nwant what was taken over said: %v", pass.ConversationReplacement.TookOver, said, holds)
+			}
+			if !holds && pass.ConversationReplacement.TookOver != "" {
+				t.Fatalf("said %q where nothing was taken over", pass.ConversationReplacement.TookOver)
+			}
+		})
 	}
 }
 
@@ -298,42 +392,46 @@ func TestTwoTurnsInARowWithoutAReportEndThePassWithTheLastAccountKept(t *testing
 }
 
 // The next pass starts at once and opens with why the last one ended, what was
-// carried out for it, and the last reply it gave, in a conversation that
-// replaced the last one's too.
+// carried out for it, and the last reply it gave.
 func TestTheNextPassOpensWithTheLastOnesWorkReplyAndEnding(t *testing.T) {
 	t.Parallel()
-	for _, replaced := range []bool{false, true} {
-		replies := []string{rememberedRuling + "\n" + moreToDo, recoveredReport}
-		if replaced {
-			replies = []string{moreToDo, rememberedRuling, "No block.", "Recorded the ruling.", "No block.", recoveredReport}
+	p := newReportRecoveryPass(t, rememberedRuling+"\n"+moreToDo, recoveredReport)
+	p.fire(t)
+	p.clock.at = p.clock.at.Add(-59 * time.Minute)
+	next := p.fire(t)
+	if next.QuickStart == nil || next.ConversationReplacement != nil {
+		t.Fatalf("next pass = %+v, want it started a minute later, in the same conversation", next)
+	}
+	opening := p.backend.requests[len(p.backend.requests)-1].Prompt
+	for _, want := range []string{"# Your last pass", "This pass started without the usual wait because", "It ended because " + runstate.PassEndTurnLimit.Describe(), "saved: ", "review-wait", "What your previous recurring turn said", "Recorded the ruling."} {
+		if !strings.Contains(opening, want) {
+			t.Errorf("the next pass does not open with %q:\n%s", want, opening)
 		}
-		p := newReportRecoveryPass(t, replies...)
-		if replaced {
-			p.trigger.MissingReportLimit = 1
-			p.turnsOf(3)
-		}
-		p.fire(t)
-		p.clock.at = p.clock.at.Add(-59 * time.Minute)
-		next := p.fire(t)
-		if next.QuickStart == nil || (next.ConversationReplacement != nil) != replaced {
-			t.Fatalf("next pass = %+v, want it started a minute later, in a new conversation: %v", next, replaced)
-		}
-		opening := p.backend.requests[len(p.backend.requests)-1].Prompt
-		ended := runstate.PassEndTurnLimit
-		if replaced {
-			ended = runstate.PassEndTwoUnreported
-		}
-		for _, want := range []string{"# Your last pass", "This pass started without the usual wait because", "It ended because " + ended.Describe(), "saved: ", "review-wait", "What your previous recurring turn said", "Recorded the ruling."} {
-			if !strings.Contains(opening, want) {
-				t.Errorf("the next pass (new conversation: %v) does not open with %q:\n%s", replaced, want, opening)
-			}
-		}
-		passes, _, err := p.sweeps.List()
-		if err != nil || len(passes) != 2 || passes[0].NextStartedQuickly == nil {
-			t.Fatalf("List() = %+v, %v; want the first pass to say the next started quickly", passes, err)
-		}
-		if first, second := renderSweep(passes[0]), renderSweep(passes[1]); !strings.Contains(first, "the role's next pass started without the usual wait, at ") || !strings.Contains(second, "started without the usual wait, because ") || !strings.Contains(second, "(1 of at most 3 in a row)") {
-			t.Fatalf("the listing hides the quick start:\n%s\n%s", second, first)
+	}
+	passes, _, err := p.sweeps.List()
+	if err != nil || len(passes) != 2 || passes[0].NextStartedQuickly == nil {
+		t.Fatalf("List() = %+v, %v; want the first pass to say the next started quickly", passes, err)
+	}
+	if first, second := renderSweep(passes[0]), renderSweep(passes[1]); !strings.Contains(first, "the role's next pass started without the usual wait, at ") || !strings.Contains(second, "started without the usual wait, because ") || !strings.Contains(second, "(1 of at most 3 in a row)") {
+		t.Fatalf("the listing hides the quick start:\n%s\n%s", second, first)
+	}
+}
+
+// A pass in a conversation that replaced the last one's opens with why the last
+// pass ended and the last reply it gave too.
+func TestAPassInAReplacedConversationOpensWithTheLastReplyAndEnding(t *testing.T) {
+	t.Parallel()
+	p := newReportRecoveryPass(t, "Looked at the ruling.", "No block.", recoveredReport)
+	p.trigger.MissingReportLimit = 1
+	p.fire(t)
+	next := p.fire(t)
+	if next.ConversationReplacement == nil {
+		t.Fatalf("next pass = %+v, want a new conversation", next)
+	}
+	opening := p.backend.requests[len(p.backend.requests)-1].Prompt
+	for _, want := range []string{"# Your last pass", "It ended because " + runstate.PassEndNoReport.Describe(), "What your previous recurring turn said", "No block."} {
+		if !strings.Contains(opening, want) {
+			t.Errorf("the first pass in a new conversation does not open with %q:\n%s", want, opening)
 		}
 	}
 }
@@ -404,7 +502,7 @@ func TestReportRequestFailureKeepsTheDocketDeliveredByTheFirstReply(t *testing.T
 
 func TestAProgramManagerMissingItsReportUsesTheSameRecoveryAndFreshConversation(t *testing.T) {
 	t.Parallel()
-	p := newReportRecoveryPass(t, rememberedRuling, "No report.", recoveredReport)
+	p := newReportRecoveryPass(t, "Prose.", "No report.", recoveredReport)
 	p.trigger.Tasks = nil
 	p.trigger.Instances = map[string]config.AgentConfig{"factory-watch": {Role: domain.RoleProgramManager, Triggers: config.Triggers{Every: config.Duration(time.Hour)}}}
 	p.trigger.MissingReportLimit = 1

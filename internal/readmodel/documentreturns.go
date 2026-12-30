@@ -80,7 +80,7 @@ func HeldDocuments(conversations []runstate.Conversation, kept []runstate.KeptDo
 			if !write.AwaitsDevelopmentManager() {
 				continue
 			}
-			if _, kept := runstate.KeptDecisionOn(kept, conversation.ConversationID, write.ID); kept {
+			if _, kept := runstate.KeptDecisionOn(kept, write.WrittenInConversation(conversation.ConversationID), write.ID); kept {
 				continue
 			}
 			var items []string
@@ -91,7 +91,7 @@ func HeldDocuments(conversations []runstate.Conversation, kept []runstate.KeptDo
 			}
 			keptIn := fmt.Sprintf("conversation %s keeps all of it as %s", conversation.ConversationID, write.ID)
 			wait := DocumentReturnsWait{
-				Reference: documentApprovalID(conversation.ConversationID, write.ID),
+				Reference: documentApprovalID(write.WrittenInConversation(conversation.ConversationID), write.ID),
 				Document:  strings.TrimSpace(write.Artifact), Title: strings.TrimSpace(write.Title), Owner: conversation.Role,
 				Why: write.ReturnsHold.Why, LastRun: write.ReturnsHold.LastRun, Since: write.ReturnsHold.HeldAt,
 				Findings: write.ReturnedFindings, Runs: slices.Clone(write.ReturnedRuns), Reason: strings.TrimSpace(write.Reason), Section: strings.TrimSpace(write.Section),

@@ -121,7 +121,7 @@ func (s *Session) undecidedHeldRevisions() []*writeRecord {
 // loop that settles held revisions then carries it out as any other.
 func (s *Session) adoptKeptDecisions(held []*writeRecord, kept []runstate.KeptDocumentDecision) {
 	for _, record := range held {
-		found, ok := runstate.KeptDecisionOn(kept, s.state.ConversationID, record.pending.ID)
+		found, ok := runstate.KeptDecisionOn(kept, record.pending.ConversationID, record.pending.ID)
 		if !ok {
 			continue
 		}
@@ -164,17 +164,12 @@ func keptDecisionOutcome(kept runstate.KeptDocumentDecision, recorded []runstate
 		verb = "decline"
 	}
 	named := fmt.Sprintf("Your decision to %s document %s (%s) in conversation %s", verb, kept.Write, kept.Artifact, kept.Conversation)
-	var writer *runstate.Conversation
-	for i := range recorded {
-		if recorded[i].ConversationID == kept.Conversation {
-			writer = &recorded[i]
-		}
-	}
-	if writer == nil {
+	writer, found := runstate.Holder(recorded, kept.Conversation)
+	if !found {
 		return named + " was not carried out: that conversation has been replaced, so the revision you decided is no longer waiting anywhere and nothing is asked of you for it.", false
 	}
 	for _, write := range writer.PendingWrites {
-		if write.ID != kept.Write {
+		if write.ID != kept.Write || write.WrittenInConversation(writer.ConversationID) != kept.Conversation {
 			continue
 		}
 		if write.AwaitsDevelopmentManager() {
@@ -190,7 +185,7 @@ func keptDecisionOutcome(kept runstate.KeptDocumentDecision, recorded []runstate
 		return named + " was not carried out: the revision is no longer held for your decision, so nothing is asked of you for it.", false
 	}
 	for _, back := range writer.HandedBack {
-		if back.ID == kept.Write {
+		if back.ID == kept.Write && back.WrittenInConversation(writer.ConversationID) == kept.Conversation {
 			return fmt.Sprintf("%s was carried out, and the revision has since ended without landing, at %s.", named, localTime(back.At)), false
 		}
 	}

@@ -534,6 +534,14 @@ type Sweep struct {
 	// and work admitted. Each is absent on a pass that made none of that kind.
 	ReportsFiled int      `json:"reports_filed,omitempty"`
 	Admitted     []string `json:"admitted,omitempty"`
+	// Reported says the role gave a valid closing report on some turn of the
+	// pass, which Result alone does not: the harness writes findings of its own
+	// there. Raised is how many proposals and questions to the operator its turns
+	// put on the record, which CarriedOut leaves out because they wait on an
+	// answer. KeptItsWork reads both. They are absent on every record written
+	// before they existed.
+	Reported bool `json:"reported,omitempty"`
+	Raised   int  `json:"raised,omitempty"`
 	// Untraced marks a pass whose account reported findings of the role's own
 	// and whose turns left none of those traces. A finding that lives only in
 	// the account and the conversation is lost to the role at the conversation's
@@ -892,6 +900,19 @@ func (s Sweep) Waited() (time.Duration, bool) {
 type SweepConversationReplacement struct {
 	Previous string `json:"previous"`
 	Reason   string `json:"reason"`
+	// TookOver is what the new conversation took over from the old one, in the
+	// words whoever starts a conversation is told, and empty where there was
+	// nothing.
+	TookOver string `json:"took_over,omitempty"`
+}
+
+// KeptItsWork reports a pass whose work is not lost with its conversation: one
+// that gave a valid closing report on any turn, or that published or recorded
+// something.
+func (s Sweep) KeptItsWork() bool {
+	// A pass that did not fail and has an account was given it by the role, which
+	// is how a record written before Reported existed is read.
+	return s.Reported || s.Result != nil && !s.Failed && s.Missed == nil || s.Raised > 0 || len(s.CarriedOut()) > 0
 }
 
 // LeftATrace reports a pass whose turns left at least one trace outside its
@@ -1268,8 +1289,8 @@ func (s Sweep) Validate() error {
 		problems = append(problems, errors.New("a pass missing its closing report, with no earlier account kept, must be failed"))
 	}
 	if r := s.ConversationReplacement; r != nil {
-		if strings.TrimSpace(r.Previous) == "" || strings.TrimSpace(r.Reason) == "" || s.ConversationID == "" || r.Previous == s.ConversationID || len(r.Reason) > MaxSweepTextBytes {
-			problems = append(problems, errors.New("a conversation replacement must name distinct previous and current conversations and a bounded reason"))
+		if strings.TrimSpace(r.Previous) == "" || strings.TrimSpace(r.Reason) == "" || s.ConversationID == "" || r.Previous == s.ConversationID || len(r.Reason) > MaxSweepTextBytes || len(r.TookOver) > MaxSweepTextBytes {
+			problems = append(problems, errors.New("a conversation replacement must name distinct previous and current conversations, a bounded reason and a bounded account of what was taken over"))
 		}
 	}
 	// A pass that produced neither an account nor a problem would be a firing the

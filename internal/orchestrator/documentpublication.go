@@ -367,27 +367,38 @@ func (p Pipeline) tellAuthorLinksRevised(ctx context.Context, document runstate.
 	return runstate.DocumentDelivery{Detail: told.String()}, nil
 }
 
-// ResumableDocuments reads one conversation's document runs from the run store
-// and answers two things about them. Judged is, for each document, how many of
+// ResumableDocuments reads from the run store the document runs of one
+// conversation and of the ones it took over from, named oldest first, and
+// answers two things about them. Judged is, for each document, how many of
 // its handoffs ended on a run that judged it, which is the only kind of return
 // MaxDocumentReturns counts. Resumable is, for each document, its latest handoff
 // where that handoff's last run stopped without judging it and was not handed
 // to the development manager: a document a build that returned every stop to
 // its owner may have stopped publishing over nothing, and which PublishDocument
 // continues from its stored text.
-func (p Pipeline) ResumableDocuments(conversationID string) ([]runstate.DocumentPublication, map[string]int, map[string]string, error) {
+func (p Pipeline) ResumableDocuments(conversationIDs ...string) ([]runstate.DocumentPublication, map[string]int, map[string]string, error) {
 	recorded, err := p.Store.Recorded()
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	last := documentHandoffEnds(recorded, func(state runstate.State) bool { return state.Document.ConversationID == conversationID })
+	last := documentHandoffEnds(recorded, func(state runstate.State) bool {
+		return slices.Contains(conversationIDs, state.Document.ConversationID)
+	})
+	// Turns count from the start again in each conversation, so the later
+	// conversation decides which run is the later one before the turn does.
+	later := func(a, b runstate.State) bool {
+		if x, y := slices.Index(conversationIDs, a.Document.ConversationID), slices.Index(conversationIDs, b.Document.ConversationID); x != y {
+			return x > y
+		}
+		return a.Document.Turn > b.Document.Turn || a.Document.Turn == b.Document.Turn && a.Document.WriteID > b.Document.WriteID
+	}
 	judged := map[string]int{}
 	latestJudged := map[string]runstate.State{}
 	for _, state := range last {
 		if state.Status.Terminal() && state.Status != runstate.StatusSucceeded && state.DocumentJudged() {
 			id := state.Document.Candidate.Artifact.ID
 			judged[id]++
-			if seen, ok := latestJudged[id]; !ok || state.Document.Turn > seen.Document.Turn || (state.Document.Turn == seen.Document.Turn && state.Document.WriteID > seen.Document.WriteID) {
+			if seen, ok := latestJudged[id]; !ok || later(state, seen) {
 				latestJudged[id] = state
 			}
 		}
@@ -396,8 +407,15 @@ func (p Pipeline) ResumableDocuments(conversationID string) ([]runstate.Document
 	for id, state := range latestJudged {
 		lastReturn[id] = state.RunID
 	}
-	var resumable []runstate.DocumentPublication
+	latest := map[string]runstate.State{}
 	for _, state := range latestDocumentHandoffs(last) {
+		id := state.Document.Candidate.Artifact.ID
+		if seen, ok := latest[id]; !ok || later(state, seen) {
+			latest[id] = state
+		}
+	}
+	var resumable []runstate.DocumentPublication
+	for _, state := range latest {
 		// A run the development manager decided is hers: a retry already put the
 		// same text into a handoff of its own, and a retirement withdrew it.
 		if retryable(state) && !documentHandedOver(state) && state.DocumentDecision == nil {

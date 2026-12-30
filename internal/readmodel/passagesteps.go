@@ -95,7 +95,7 @@ func (l *pageMessageLog) stepOf(of passageExchange) PassageStep {
 // as one whose answer is not finished.
 func (l *pageMessageLog) namesUnanswered(message uint64) bool {
 	for _, unanswered := range l.conversation.UnansweredMessages {
-		if unanswered.Sequence == message {
+		if unanswered.WrittenIn == "" && unanswered.Sequence == message {
 			return true
 		}
 	}
