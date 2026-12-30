@@ -65,14 +65,26 @@ rest. `--json` is never bounded and always carries the whole log.
 It is read-only. A sweep is written once and never revised, and nothing here
 fires one, retires one, or decides anything about what a pass found.
 
-**A reply without its closing report is asked once for the block alone.** The
-harness quotes the block's shape in the same conversation and on the same pass,
-without asking the role to repeat its work. A valid second reply records one
-ordinary pass with its findings. Both replies' costs and every action and write
-already recorded remain part of that pass; the request spends no work-item
-budget and is outside the pass's work-turn bound. A reply that already carries
-the block is never asked again, and a pass gets at most one such request, even
-when it takes several work turns.
+**A reply without its closing report is asked for the block alone, once in each
+turn that leaves it out.** The harness quotes the block's shape in the same
+conversation, without asking the role to repeat its work. A valid second reply
+is that turn's account. Both replies' costs and every action and write already
+recorded remain part of the pass; the request spends no work-item budget and is
+not one of the pass's turns. A reply that already carries the block is never
+asked again.
+
+**A pass says how it ended.** Under its header the listing says how many times
+it was asked for a missing report, why it ended — its last report said the work
+was done, it used all its turns, two turns in a row gave no report even when
+asked, the harness was restarting onto a new version, the AI provider failed,
+and so on — and whether the role's next pass was started without the usual
+wait. A pass that was itself started that way says why, and how many there have
+been in a row ([when a pass is followed at
+once](configuration/recurring-tasks.md)). `--json` carries
+these as `report_requests`, `ended`, `next_started_quickly` and `quick_start`,
+beside `turns`, and what the pass carried out as `acted_on`, `documents` and
+`other_actions`. A pass recorded before passes carried them says none of it,
+and its `turns` counted a request for a missing report as one.
 
 **A closing report the harness refuses is handed back once to be corrected.**
 Where the block is there but the harness cannot accept it — a required field is
@@ -81,15 +93,17 @@ the harness tells the role, in the same conversation and on the same pass, the
 reason it refused the block, and asks for the corrected block alone, without
 repeating any work. A corrected block it accepts is the pass's account, and the
 record says the first one was refused and why. A corrected block that is still
-refused fails the pass, and the record gives both reasons. A pass gets at most
-one such request however many turns it takes, separate from the one request for
+refused is a turn without a report, which fails the pass where no turn gave one,
+and the record gives both reasons. A pass gets at most
+one such request however many turns it takes, separate from the requests for
 a missing report, and it is outside the pass's work-turn bound.
 
 Every turn after a pass's first is told again what its closing report must
-hold, whatever sends the pass on. If a later turn still gives no report, and an
-earlier turn of the same pass gave a valid one, the pass keeps the account its
-earlier turns gave: it is marked as having more to do and recorded as partial
-rather than failed, what the later turn found is only in the conversation, and
+hold, whatever sends the pass on. Where the last report given said there is more
+to do, one later turn without a report does not end the pass: the next turn is
+told to report what that one found. If two in a row give none, the pass ends and
+keeps the account its earlier turns gave: it is marked as having more to do and recorded as partial
+rather than failed, what those turns found is only in the conversation, and
 every write, report and admission stands. The listing says the pass kept the
 account its earlier turns gave. The same holds where a later turn, or its
 request for the missing report, fails at the provider or is cut off rather
@@ -107,8 +121,8 @@ resolved by the development manager, or by another role where the failing pass
 is her own (see [the maintenance pass](supervisor-passes.md#the-supervisors-maintenance-pass)). A program manager's failed pass also keeps
 its event cursor where it was. After
 `execution.missing_reports_before_fresh_conversation` consecutive passes still
-omit the block on some turn, failed or kept — three by default — the next pass opens a fresh conversation
-for that role or program manager instance, with its normal memory and briefing.
+end without the block, failed or kept — three by default — the next pass opens a fresh conversation
+for that role or program manager instance, with its normal memory and briefing, and the last reply given.
 The pass records the previous and new conversation and the reason for replacing
 it, and the listing says so. The earlier conversation's durable records remain
 available. A recovered report ends the count; a conversation already replaced
@@ -432,7 +446,7 @@ These outcomes look similar in a listing and are not the same thing:
   things is itself a signal about the harness rather than about the sweep.
 - **A pass that produced no account** says so and names what stopped it — a
   turn the provider failed, or a role that still omitted the closing block after
-  the harness's one request for it. It is recorded as failed and never shown as
+  the harness's request for it. It is recorded as failed and never shown as
   a quiet or completed pass.
 - **A missed firing** is shown the same way: a pass that took no turn, starting
   when the task fell due and ending when the miss was noticed, and naming what

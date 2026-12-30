@@ -198,7 +198,7 @@ has stalled the factory ([reading where things stand](../reading-where-things-st
 | `every` | the cadence, measured from the last firing rather than against a wall-clock grid. The shortest accepted is `5m`, which is what keeps `1m` written where `1h` was meant from becoming sixty times the spend. |
 | `enabled` | the switch. It is explicit so a task can be turned off for a week without deleting its prompt and cadence. |
 | `prompt` | what the role is told. It is the task, not a personality. |
-| `max_turns` | how many work turns one firing may take, defaulting to 3 and capped at 10. Three turns are outside this bound: one request for a missing closing report, one request to correct a closing report the harness refused, and one turn sending the pass back to decide or ask about an item its passes keep leaving ([reading where things stand](../reading-where-things-stand.md#recurring-passes-over-conversation-work)). |
+| `max_turns` | how many work turns one firing may take, defaulting to 3 and capped at 10. Three things are outside this bound: a request for a missing closing report, made once in each turn that leaves it out, one request to correct a closing report the harness refused, and one turn sending the pass back to decide or ask about an item its passes keep leaving ([reading where things stand](../reading-where-things-stand.md#recurring-passes-over-conversation-work)). |
 | `model` | the model this task's turns ask for. Optional: leave it out and the turns ask for the role's own configured `model`, which is what every task did before the key existed. See [a task's own model](#a-tasks-own-model). |
 | `skip_when_unchanged` | whether a scheduled firing is skipped when nothing its role would be handed has changed since the task's last completed pass. Optional, and on when left out. See [skipping a pass with nothing new](#skipping-a-pass-with-nothing-new). |
 | `full_pass_every` | the longest the role goes without a full pass while passes with nothing new are skipped. Optional, defaulting to `4h`; anything under `1h` or over `12h` is refused when the configuration loads. |
@@ -390,23 +390,43 @@ role holding it. A pass that still had more to do when the bound ran out is
 recorded as partial, so a truncated pass and a finished one are never the same
 short report.
 
-**A missing closing report is requested once on the same pass.** The request
-quotes the report's shape and asks for the block alone, without repeating any
-action. Every turn after a pass's first is told again what its report must
-hold. If a later turn still gives none and an earlier turn of the same pass gave
-a valid one, the pass keeps the earlier turns' account, marked as having more to
-do and recorded as partial rather than failed; only that turn's findings are
-left unrecorded. A later turn, or its request for the report, that fails at the
-provider or is cut off keeps the earlier account the same way. If no turn gave a valid report, the pass fails with its
-findings unrecorded. Either way earlier writes and every reply's cost stand.
-This extra request spends no work-item budget and does not consume a work turn
-under `max_turns`. A report the harness refuses for its shape, such as a
-decision under `settled` with no assumptions, is handed back once a pass with
-the reason it was refused, and the corrected report is recorded; one still
-refused fails the pass with both reasons on its record. That request is outside
-`max_turns` too. After consecutive passes still omit the report on some turn,
-whether they failed or kept an earlier account, the next opens a fresh
-conversation with the role's memory and briefing. This bound covers all recurring roles,
+**A missing closing report is asked for once in each turn that leaves it out.**
+The request quotes the report's shape and asks for the block alone, without
+repeating any action. It is not one of the pass's turns, and it spends no
+work-item budget. Every turn after a pass's first is told again what its report
+must hold. Where the last report given said there is more to do, a turn that
+gives none even when asked does not end the pass: the next turn is told to
+report what that one found, and the pass goes on to `max_turns`. Two such turns
+in a row end it, and it keeps the last account it was given, marked as having
+more to do and recorded as partial rather than failed. A later turn, or its
+request for the report, that fails at the provider or is cut off keeps the
+earlier account the same way. If no turn gave a valid report, the pass fails
+with its findings unrecorded. Either way earlier writes and every reply's cost
+stand.
+
+A report the harness refuses for its shape, such as a decision under `settled`
+with no assumptions, is handed back once a pass with the reason it was refused,
+and the corrected report is recorded; one still refused on the pass's only turn
+fails the pass with both reasons on its record. That request is outside
+`max_turns` too.
+
+**A pass with work left is followed at once.** The role's next pass starts
+within a minute, in place of the usual wait, where the last one ended with more
+to do, whether before its turn limit or at it. While epic mode is on it also
+does where two or more events wait on the role, and it needs at least one event
+waiting ([which epics the factory works
+on](../epic-mode/which-epics-the-factory-works-on.md)). A pass that failed is
+not followed this way. After three such starts in a row, or one such pass that
+carried nothing out, the usual wait applies until a pass has started in the
+usual way. Such a start obeys everything an ordinary one does: a pause, the
+spending and provider limits, one pass of a role at a time, and which work may
+start a pass while only named epics are worked. The limits are the harness's
+and are not configured. Every pass opens with what the role's last one had
+carried out, its last reply, and why it ended.
+
+After consecutive passes end without their report, whether they failed or kept
+an earlier account, the next opens a fresh conversation with the role's memory
+and briefing, and the last reply given. This bound covers all recurring roles,
 including program manager instances:
 
 ```yaml

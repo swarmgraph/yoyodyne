@@ -45,6 +45,7 @@ func (r *countedRole) Wake(_ context.Context, role domain.AgentRole, _, _, _, me
 // are whatever the test says.
 type wakeSource struct {
 	store *epicwake.Store
+	root  string
 	owed  []epicwake.Event
 	off   bool
 	// held is the development manager's list of revisions held for her.
@@ -56,7 +57,11 @@ func (w *wakeSource) Owed(context.Context) (EpicWakeDue, error) {
 		return EpicWakeDue{}, nil
 	}
 	due, err := w.store.Owed(w.owed)
-	return EpicWakeDue{On: true, Due: due, HeldForDevelopmentManager: w.held}, err
+	if err != nil {
+		return EpicWakeDue{On: true}, err
+	}
+	record, err := epicwake.Read(w.root, "yoyodyne")
+	return EpicWakeDue{On: true, Due: due, Waiting: record.Waiting(), HeldForDevelopmentManager: w.held}, err
 }
 
 func (w *wakeSource) Woken(role domain.AgentRole, pass string, events []epicwake.Kept) error {
@@ -89,7 +94,7 @@ func newWakeBench(t *testing.T) *wakeBench {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b.source = &wakeSource{store: store}
+	b.source = &wakeSource{store: store, root: b.root}
 	tasks := map[string]config.RecurringTask{}
 	for _, role := range epicwake.Roles {
 		tasks[string(role)] = config.RecurringTask{Role: role, Every: config.Duration(time.Hour), Enabled: true, Prompt: "look", MaxTurns: 1}
@@ -289,8 +294,9 @@ func TestADayWaitingOnTheOperatorStartsNothingUntilSomethingIsOwed(t *testing.T)
 	}
 	// His answer leaves her a step, which is an event.
 	b.owe(event("the operator answered: a step of hers", domain.RoleProductManager))
-	b.pull(at.Add(time.Minute))
-	if woken := b.pull(at.Add(time.Minute + epicwake.Gather)); !slices.Equal(woken, []domain.AgentRole{domain.RoleProductManager}) {
+	// Her last pass left the critical report unhandled, which is more to do, so
+	// the pass for it starts without the ten minutes of gathering.
+	if woken := b.pull(at.Add(time.Minute)); !slices.Equal(woken, []domain.AgentRole{domain.RoleProductManager}) {
 		t.Fatalf("the answer woke %v, want the Lead Product Manager", woken)
 	}
 }

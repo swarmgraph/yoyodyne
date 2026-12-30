@@ -164,14 +164,14 @@ func TestADocketStopsAfterAnAnswerWithoutAnAccountAndTheNextPassResumesUnreadEnt
 		kept bool
 	}{
 		{"first turn", map[int]bool{1: true}, 4, 1, false},
-		{"later turn", map[int]bool{2: true}, 4, 2, true},
+		{"two later turns", map[int]bool{2: true, 3: true}, 4, 3, true},
 		{"every turn", map[int]bool{1: true, 2: true, 3: true, 4: true}, 4, 1, false},
 		{"turn bound", map[int]bool{1: true}, 1, 1, false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 			role := &docketPassRole{withoutAccount: test.missing}
-			trigger, _, _, clock := docketPassFixture(t, 82, test.turns, role)
+			trigger, _, _, clock := docketPassFixture(t, 100, test.turns, role)
 			result, err := trigger.Fire(context.Background())
 			if err != nil {
 				t.Fatal(err)
@@ -186,7 +186,7 @@ func TestADocketStopsAfterAnAnswerWithoutAnAccountAndTheNextPassResumesUnreadEnt
 				t.Fatalf("List() = %v, %v, %v", recorded, unreadable, err)
 			}
 			delivery := recorded[0].Docket
-			if recorded[0].Failed == test.kept || delivery == nil || delivery.Delivered != count || len(delivery.Undelivered) != 82-count || delivery.Oldest == nil || delivery.Oldest.WorkItemID != fmt.Sprintf("yoyodyne-ifd.430.40.%d", count+1) {
+			if recorded[0].Failed == test.kept || delivery == nil || delivery.Delivered != count || len(delivery.Undelivered) != 100-count || delivery.Oldest == nil || delivery.Oldest.WorkItemID != fmt.Sprintf("yoyodyne-ifd.430.40.%d", count+1) {
 				t.Fatalf("failed pass lost its unread docket: %+v", recorded[0])
 			}
 			said := fmt.Sprintf("turn %d of the recurring task development-manager-sweep produced no account", test.answered)
@@ -205,9 +205,9 @@ func TestADocketStopsAfterAnAnswerWithoutAnAccountAndTheNextPassResumesUnreadEnt
 				t.Fatal(err)
 			}
 			// The first slice after the failure starts at the oldest unread entry.
-			assertDocketItems(t, role.messages[test.answered:test.answered+1], docketItemRange(count+1, min(count+25, 82)))
+			assertDocketItems(t, role.messages[test.answered:test.answered+1], docketItemRange(count+1, min(count+25, 100)))
 			recorded, _, err = trigger.Reports.List()
-			if err != nil || len(recorded) != 2 || recorded[1].Failed || recorded[1].Docket.Delivered != 82 || len(recorded[1].Docket.Undelivered) != 0 {
+			if err != nil || len(recorded) != 2 || recorded[1].Failed || recorded[1].Docket.Delivered != 100 || len(recorded[1].Docket.Undelivered) != 0 {
 				t.Fatalf("next pass did not finish the docket: %+v, %v", recorded, err)
 			}
 		})

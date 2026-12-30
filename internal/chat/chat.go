@@ -1662,7 +1662,7 @@ func (r Reply) OtherActions() int {
 	count := 0
 	for _, outcome := range r.Actions {
 		switch outcome.Action.Action {
-		case actionRead, actionSurvey, actionCreate, actionInFlight:
+		case actionRead, actionSurvey, actionCreate:
 			continue
 		}
 		if outcome.Applied && strings.TrimSpace(outcome.WorkItemID) == "" {

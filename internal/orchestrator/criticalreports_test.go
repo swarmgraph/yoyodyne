@@ -157,7 +157,8 @@ func TestACriticalReportIsDeliveredAtOnceAndThePassCannotEndCompleteOverIt(t *te
 }
 
 // A pass that never handles a critical it was shown ends partial when its turns
-// run out, and the critical is not delivered as its own turn a second time.
+// run out, and the critical is not delivered as its own turn a second time: the
+// pass that follows at once is an ordinary one, for the work left.
 func TestAPassThatNeverHandlesTheCriticalEndsPartial(t *testing.T) {
 	t.Parallel()
 
@@ -183,7 +184,7 @@ func TestAPassThatNeverHandlesTheCriticalEndsPartial(t *testing.T) {
 	if recorded[0].Result.Status != sweep.StatusMore || !strings.Contains(recorded[0].Problem, "recorded as partial") {
 		t.Fatalf("pass = %+v, want it recorded as partial over the standing critical", recorded[0])
 	}
-	if again, err := trigger.Fire(context.Background()); err != nil || len(again.Fired) != 0 {
+	if again, err := trigger.Fire(context.Background()); err != nil || len(again.Fired) != 1 || again.Fired[0].Summoned != "" {
 		t.Fatalf("second Fire() = %+v (%v), want no second delivery", again, err)
 	}
 }

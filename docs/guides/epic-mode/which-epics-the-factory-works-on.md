@@ -186,7 +186,12 @@ or recorded at least one document moved its work forward instead, whether it use
 all its turns or finished with some left: the next pass for that work starts
 about ten minutes after it ends, and it is not one of the two, so work done a
 document at a time, such as a header on every design or a part description each
-pass, keeps going until it is finished. Work that moved up can
+pass, keeps going until it is finished. A role's next pass starts sooner than any
+of this, within a minute, where two or more such things wait on it, or where one
+does and its last pass ended with more to do; it is told of everything waiting on
+it, and the pass counts toward the two like any other. That happens at most three
+times in a row, and not again after such a pass that carried nothing out, until a
+pass has started in the usual way. Work that moved up can
 be sent back to the role it moved up from: by the Lead Product Manager from her
 pass, with the `send-back` action naming the item, or by you with
 `yoyo epic send-back <item> --reason <why>`, which status names beside each such

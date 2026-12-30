@@ -160,7 +160,7 @@ func TestMissingRecurringReportIsRecoveredWithoutRepeatingTheWork(t *testing.T) 
 	t.Parallel()
 	p := newReportRecoveryPass(t, rememberedRuling, recoveredReport)
 	pass := p.fire(t)
-	if pass.Failed || pass.MissingReport || !pass.ReportRetried || pass.Turns != 2 || pass.Result == nil || len(pass.Result.Findings) != 1 || pass.Untraced {
+	if pass.Failed || pass.MissingReport || !pass.ReportRetried || pass.ReportRequests != 1 || pass.Turns != 1 || pass.Result == nil || len(pass.Result.Findings) != 1 || pass.Untraced {
 		t.Fatalf("pass = %+v, want one completed pass with its finding and trace", pass)
 	}
 	if math.Abs(pass.CostUSD-0.24) > 1e-9 || len(pass.Saved) != 1 || pass.Saved[0].Revision != 1 {
@@ -184,7 +184,7 @@ func TestMissingRecurringReportTwiceFailsThePass(t *testing.T) {
 	t.Parallel()
 	p := newReportRecoveryPass(t, rememberedRuling, "Still prose.")
 	pass := p.fire(t)
-	if !pass.Failed || !pass.MissingReport || !pass.ReportRetried || !pass.Unfinished() || pass.Result != nil || len(p.backend.requests) != 2 || pass.Turns != 2 {
+	if !pass.Failed || !pass.MissingReport || !pass.ReportRetried || !pass.Unfinished() || pass.Result != nil || len(p.backend.requests) != 2 || pass.Turns != 1 || pass.Ended != runstate.PassEndNoReport {
 		t.Fatalf("pass = %+v, want failed with unrecorded findings after exactly one request", pass)
 	}
 	if !strings.Contains(renderSweep(pass), "FAILED PASS") || !strings.Contains(renderSweep(pass), "findings remain unrecorded") {
@@ -243,49 +243,98 @@ func TestRecurringReportAlreadyPresentIsNeverRequestedAgain(t *testing.T) {
 	}
 }
 
-func TestARecurringPassRequestsItsReportAtMostOnceAcrossWorkTurns(t *testing.T) {
-	t.Parallel()
-	more := "```yoyodyne-sweep\n" + `{"status":"more","summary":"one ruling recorded"}` + "\n```"
-	p := newReportRecoveryPass(t, "Prose.", more, "More prose.")
+const moreToDo = "```yoyodyne-sweep\n" + `{"status":"more","summary":"one finding kept","findings":[{"issue":"an import against the boundary","disposition":"left","detail":"kept in the lane report"}]}` + "\n```"
+
+// turnsOf sets how many turns the pass may take.
+func (p *reportRecoveryPass) turnsOf(turns int) {
 	task := p.trigger.Tasks["architect-pass"]
-	task.MaxTurns = 3
+	task.MaxTurns = turns
 	p.trigger.Tasks["architect-pass"] = task
+}
+
+// A turn that leaves its report out is asked for it once, each time one does,
+// and a pass with more to do goes on to its turn limit; the asking is none of
+// its turns.
+func TestAPassAskedForItsReportInTwoTurnsGoesOnToItsTenth(t *testing.T) {
+	t.Parallel()
+	p := newReportRecoveryPass(t, moreToDo, "Prose.", moreToDo, moreToDo, moreToDo, "More prose.", moreToDo, moreToDo, moreToDo, moreToDo, moreToDo, moreToDo)
+	p.turnsOf(10)
 	pass := p.fire(t)
-	if !pass.ReportRetried || !pass.MissingReport || len(p.backend.requests) != 3 {
-		t.Fatalf("pass = %+v, requests = %d; asked twice", pass, len(p.backend.requests))
+	if len(p.backend.requests) != 12 || pass.Turns != 10 || pass.ReportRequests != 2 || pass.MissingReport || pass.Failed || pass.Ended != runstate.PassEndTurnLimit {
+		t.Fatalf("requests = %d, pass = %+v; want ten turns and two requests for a report", len(p.backend.requests), pass)
 	}
-	// The account the retry recovered is kept over the later turn that gave none.
-	if pass.Failed || pass.Result == nil || pass.Result.Summary != "one ruling recorded" || !strings.Contains(pass.Problem, "had already been spent") {
-		t.Fatalf("pass = %+v, want the recovered account kept", pass)
+	said := renderSweep(pass)
+	for _, want := range []string{"10 turn(s)", "asked for a missing closing report 2 time(s)", "ended because it had used all its turns and still had more to do"} {
+		if !strings.Contains(said, want) {
+			t.Errorf("the listing does not say %q:\n%s", want, said)
+		}
 	}
 }
 
-// A follow-up turn is told again what its closing account must hold, and one
-// that gives none even after the request for it leaves the pass with the
-// account its first turn gave rather than failed with nothing.
-func TestAFollowUpTurnWithoutItsReportKeepsTheEarlierAccount(t *testing.T) {
+// One turn without its report, even when asked, does not end a pass whose last
+// report said there was more to do, and the turn after is told to report what
+// it found; two in a row end it with the last account kept.
+func TestTwoTurnsInARowWithoutAReportEndThePassWithTheLastAccountKept(t *testing.T) {
 	t.Parallel()
-	more := "```yoyodyne-sweep\n" + `{"status":"more","summary":"one finding kept","findings":[{"issue":"an import against the boundary","disposition":"left","detail":"kept in the lane report"}]}` + "\n```"
-	p := newReportRecoveryPass(t, more, "Prose about the rest.", "Still prose.")
-	task := p.trigger.Tasks["architect-pass"]
-	task.MaxTurns = 3
-	p.trigger.Tasks["architect-pass"] = task
+	p := newReportRecoveryPass(t, moreToDo, "Prose.", "Still prose.", moreToDo, "Prose.", "Still prose.", "Prose again.", "And again.", moreToDo)
+	p.turnsOf(10)
 	pass := p.fire(t)
 	requests := p.backend.requests
-	if len(requests) != 3 {
-		t.Fatalf("requests = %d, want the first turn, the follow-up, and its one retry", len(requests))
+	if len(requests) != 8 || pass.Turns != 5 || pass.ReportRequests != 3 || pass.Ended != runstate.PassEndTwoUnreported {
+		t.Fatalf("requests = %d, pass = %+v; want it ended at its fifth turn, asked three times", len(requests), pass)
 	}
 	if follow := requests[1].Prompt; !strings.Contains(follow, "End this turn with its closing account") || !strings.Contains(follow, "```yoyodyne-sweep") {
 		t.Fatalf("the follow-up turn was not told its closing account again: %s", follow)
 	}
-	if pass.Failed || !pass.MissingReport || !pass.ReportRetried || pass.Unfinished() {
-		t.Fatalf("pass = %+v, want kept rather than failed", pass)
+	if !strings.Contains(requests[3].Prompt, "Your last turn gave no closing report, even when asked") {
+		t.Fatalf("the turn after the omission was not told of it: %s", requests[3].Prompt)
 	}
-	if pass.Result == nil || pass.Result.Summary != "one finding kept" || len(pass.Result.Findings) != 1 || pass.Result.Status != sweep.StatusMore {
-		t.Fatalf("result = %+v, want the first turn's account, partial", pass.Result)
+	if pass.Failed || !pass.MissingReport || pass.Unfinished() || pass.Result == nil || pass.Result.Summary != "one finding kept" || pass.Result.Status != sweep.StatusMore {
+		t.Fatalf("pass = %+v, want the last account kept, partial", pass)
 	}
 	if !strings.Contains(pass.Problem, "keeps the account its earlier turns gave") || !strings.Contains(renderSweep(pass), "kept the account its earlier turns gave") {
 		t.Fatalf("the record hides the omitted account: %s", renderSweep(pass))
+	}
+}
+
+// The next pass starts at once and opens with why the last one ended, what was
+// carried out for it, and the last reply it gave, in a conversation that
+// replaced the last one's too.
+func TestTheNextPassOpensWithTheLastOnesWorkReplyAndEnding(t *testing.T) {
+	t.Parallel()
+	for _, replaced := range []bool{false, true} {
+		replies := []string{rememberedRuling + "\n" + moreToDo, recoveredReport}
+		if replaced {
+			replies = []string{moreToDo, rememberedRuling, "No block.", "Recorded the ruling.", "No block.", recoveredReport}
+		}
+		p := newReportRecoveryPass(t, replies...)
+		if replaced {
+			p.trigger.MissingReportLimit = 1
+			p.turnsOf(3)
+		}
+		p.fire(t)
+		p.clock.at = p.clock.at.Add(-59 * time.Minute)
+		next := p.fire(t)
+		if next.QuickStart == nil || (next.ConversationReplacement != nil) != replaced {
+			t.Fatalf("next pass = %+v, want it started a minute later, in a new conversation: %v", next, replaced)
+		}
+		opening := p.backend.requests[len(p.backend.requests)-1].Prompt
+		ended := runstate.PassEndTurnLimit
+		if replaced {
+			ended = runstate.PassEndTwoUnreported
+		}
+		for _, want := range []string{"# Your last pass", "This pass started without the usual wait because", "It ended because " + ended.Describe(), "saved: ", "review-wait", "What your previous recurring turn said", "Recorded the ruling."} {
+			if !strings.Contains(opening, want) {
+				t.Errorf("the next pass (new conversation: %v) does not open with %q:\n%s", replaced, want, opening)
+			}
+		}
+		passes, _, err := p.sweeps.List()
+		if err != nil || len(passes) != 2 || passes[0].NextStartedQuickly == nil {
+			t.Fatalf("List() = %+v, %v; want the first pass to say the next started quickly", passes, err)
+		}
+		if first, second := renderSweep(passes[0]), renderSweep(passes[1]); !strings.Contains(first, "the role's next pass started without the usual wait, at ") || !strings.Contains(second, "started without the usual wait, because ") || !strings.Contains(second, "(1 of at most 3 in a row)") {
+			t.Fatalf("the listing hides the quick start:\n%s\n%s", second, first)
+		}
 	}
 }
 
@@ -697,13 +746,13 @@ func TestARecurringPassAsksForACorrectionAtMostOnceAcrossWorkTurns(t *testing.T)
 	t.Parallel()
 	more := "```yoyodyne-sweep\n" + `{"status":"more","summary":"one ruling recorded"}` + "\n```"
 	refused := strings.Replace(settledWithoutAssumptions, `"complete"`, `"more"`, 1)
-	p := newReportRecoveryPass(t, refused, more, settledWithoutAssumptions)
+	p := newReportRecoveryPass(t, refused, more, settledWithoutAssumptions, more)
 	task := p.trigger.Tasks["architect-pass"]
 	task.MaxTurns = 3
 	p.trigger.Tasks["architect-pass"] = task
 	pass := p.fire(t)
-	if len(p.backend.requests) != 3 {
-		t.Fatalf("requests = %d, want two work turns and one correction", len(p.backend.requests))
+	if len(p.backend.requests) != 4 {
+		t.Fatalf("requests = %d, want three work turns and one correction", len(p.backend.requests))
 	}
 	if pass.Failed || pass.Result == nil || pass.Result.Summary != "one ruling recorded" {
 		t.Fatalf("pass = %+v, want the corrected account kept as partial", pass)
