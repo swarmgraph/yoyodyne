@@ -1971,6 +1971,7 @@ for (const size of sizes) {
     });
 
     test("a document with nothing unsettled of its own and something below says both, and the sentence behind a count shows by pointer and by keyboard", async ({ page }) => {
+      await changedReading(page, "overview", { change: (body) => ({ ...body, conflicts: [] }) });
       await openDocument(page, "overview");
       await expect(page.locator("#document-unsettled")).toHaveText("Unsettled in this document: nothing.");
       if (size.width < 900) {
