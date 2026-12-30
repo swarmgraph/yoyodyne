@@ -150,14 +150,15 @@ type Record struct {
 	HeaderLandingRefused bool
 
 	// Held work: awaiting the harness carrying out a recorded decision, or
-	// admitted work the development manager decided to wait on, and otherwise
-	// her decision. The groups of not-startable work add what else an item can be
+	// admitted work or a time the development manager decided to wait for, and
+	// otherwise her decision. The groups of not-startable work add what else an item can be
 	// held behind: a parking, the needs-design label, other work landing, a
 	// reason nothing could read, the epics the operator named keeping ready
 	// work outside them out while nothing in them may start, or a named epic's
 	// budget, which the operator set, refusing its ready members.
 	AwaitingCarryOut  bool
 	AwaitingWork      bool
+	AwaitingTime      bool
 	Parked            bool
 	NeedsDesign       bool
 	WaitsOnWork       bool
@@ -177,6 +178,9 @@ type Record struct {
 	// harness continues by itself.
 	IntegrationResumable bool
 	HarnessContinues     bool
+	// NeverRan is an item marked in progress that the harness has no run of, so
+	// nothing stopped and nobody owes a decision.
+	NeverRan bool
 	// DocumentRun is a stopped run that was writing a document; Role is the
 	// document's owner.
 	DocumentRun bool
@@ -640,6 +644,8 @@ func heldWorkRule(r Record) (Answer, bool) {
 		return owned(MoverHarness, "carry out the decision already recorded", "watch session")
 	case r.AwaitingWork:
 		return owned(MoverHarness, "put the stoppage back on the development manager's docket once the work it waits on closes", "watch session")
+	case r.AwaitingTime:
+		return owned(MoverHarness, "put the stoppage back on the development manager's docket once the time they set has come", "watch session")
 	case r.Parked:
 		return owned(MoverProductManager, "release each item once what it was parked for is settled", "tracker")
 	case r.NeedsDesign:
@@ -665,6 +671,8 @@ func heldWorkRule(r Record) (Answer, bool) {
 
 func stoppageRule(r Record) (Answer, bool) {
 	switch {
+	case r.NeverRan:
+		return owned(MoverNobody, "nothing: the mark clears when the item is closed or put back to open, or when a run takes it", "")
 	case r.DocumentRun:
 		return roleOwned(r.Role, "decide what becomes of the document run", "conversation")
 	case r.IntegrationResumable, r.AwaitingCarryOut, r.HarnessContinues:

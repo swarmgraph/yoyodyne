@@ -319,7 +319,8 @@ served one item at a time, at `/api/items/<work-item-id>`: the work item whole
 each attempt's endpoint asked for and served, every switch and wait, and what
 each attempt cost, as
 [seeing which endpoint served a run](configuration/run-models.md#seeing-which-endpoint-served-a-run)
-describes) — which is what the page's
+describes), with the state the last standing placed it in under `placed` and
+what it asks, where it needs a decision, under `decision` — which is what the page's
 [card on an item](reading-the-dashboard-page.md#opening-a-work-item) reads. It costs a tracker command, so
 the page asks for it when a card is opened and not before, and never reads the
 tracker itself. An id the tracker holds nothing under is refused as not found,

@@ -103,6 +103,12 @@ type Hold struct {
 	// stoppages awaiting a decision for as long as that work is unfinished: she
 	// has decided, and what moves next is that work landing.
 	WaitsOn string
+	// WaitsUntil is when the development manager's decision to wait runs out,
+	// where the decision named a time rather than a work item, and WaitDecidedAt
+	// when it was made. Until then nobody owes a decision; after it the stoppage
+	// is theirs to decide again, and a hold read then carries neither.
+	WaitsUntil    time.Time
+	WaitDecidedAt time.Time
 	// MergeQueued reports a hold that is the run's approved change still waiting
 	// in a merge queue, which no stoppage and no decision is behind: the harness
 	// moves next, by landing the change or recording its hand-back on the run.
@@ -447,6 +453,9 @@ type Entry struct {
 	// that work is still unfinished is the reader's to ask, since this queue holds
 	// only the admitted items and not the ones a run is carrying.
 	AwaitingWork string `json:"awaiting_work,omitempty"`
+	// AwaitingUntil is when the development manager's decision to wait runs out
+	// (Hold.WaitsUntil), and nil where no such wait stands.
+	AwaitingUntil *time.Time `json:"awaiting_until,omitempty"`
 	// AwaitingSince is when the hold Awaiting names began, from the record that
 	// holds the item, and is nil where nothing is holding it or that record names
 	// no moment. Like AwaitingCarryOut it is a fact about the wait.
@@ -654,6 +663,7 @@ func Order(items []beads.WorkItem, ready []string, held Holds, discharged map[st
 			AwaitingNamedEpics:   awaiting != "" && holding.Decided && holding.WaitsOnNamedEpics && !landing,
 			AwaitingUnparking:    awaiting != "" && unparking && !landing,
 			AwaitingWork:         awaitingWork(awaiting, holding, landing),
+			AwaitingUntil:        awaitingUntil(awaiting, holding, landing),
 			AwaitingLanding:      landing,
 			AwaitingSince:        since,
 			AwaitingRun:          awaitingRun(awaiting, holding, landing),
@@ -695,6 +705,16 @@ func awaitingWork(awaiting string, holding Hold, landing bool) string {
 		return ""
 	}
 	return strings.TrimSpace(holding.WaitsOn)
+}
+
+// awaitingUntil is when a decision to wait runs out, and nil where the hold on
+// the item is not one.
+func awaitingUntil(awaiting string, holding Hold, landing bool) *time.Time {
+	if awaiting == "" || landing || holding.Decided || holding.WaitsUntil.IsZero() {
+		return nil
+	}
+	until := holding.WaitsUntil
+	return &until
 }
 
 // startable reports nothing unfinished standing between this item and a run.

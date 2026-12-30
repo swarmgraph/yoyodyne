@@ -1736,6 +1736,9 @@ var standingWarningAgeSeconds = 5 * 60;
     if (standing.awaiting_work) {
       parts.push("waiting on admitted work: " + standing.awaiting_work);
     }
+    if (standing.awaiting_time) {
+      parts.push("waiting until a set time: " + standing.awaiting_time);
+    }
     (standing.documents_waiting_for_slot || []).forEach(function (wait) {
       parts.push(wait.says);
     });
@@ -2839,7 +2842,7 @@ var standingWarningAgeSeconds = 5 * 60;
     var queuedDetail = function (item) {
       return [item.placed_first || "", item.wait_reason || ""].filter(function (part) { return part !== ""; }).join("; ");
     };
-    var withReason = function (item) { return { id: item.work_item_id, title: item.title, detail: heldSince(item, standing) + item.reason }; };
+    var withReason = function (item) { return { id: item.work_item_id, title: item.title, detail: heldSince(item, standing) + item.reason + (item.asks ? ". " + item.asks : "") }; };
     switch (kind) {
       case "admitted":
         return listing("Admitted", "every admitted item, in the Lead Product Manager's order", standing.not_startable_problem, whatToDoAboutTheQueue(), "No work item is admitted.",
@@ -3259,6 +3262,23 @@ var standingWarningAgeSeconds = 5 * 60;
     return row;
   }
 
+  // itemDecisionFields is what an item that needs a decision asks, in the read
+  // model's own words: who decides and the question, what raised it, each choice
+  // with what follows from it, and since when. It offers no act.
+  function itemDecisionFields(fields, decision) {
+    fields.appendChild(field("Decision", decision.decider + ": " + decision.asks));
+    fields.appendChild(field("What happened", decision.happened, "card-field-prose"));
+    var choices = el("ul", "card-choices");
+    (decision.choices || []).forEach(function (choice) {
+      var line = el("li");
+      line.appendChild(el("strong", null, choice.name));
+      line.appendChild(document.createTextNode(": " + choice.follows));
+      choices.appendChild(line);
+    });
+    fields.appendChild(field("Choices", decision.choices ? choices : decision.choices_say));
+    fields.appendChild(field("Waiting since", decision.since ? moment(decision.since) : "The time is not recorded."));
+  }
+
   function renderCard(item) {
     document.getElementById("card-heading").textContent = item.named || item.title || item.id;
     document.getElementById("card-note").textContent = item.id + " · read " + moment(item.observed_at);
@@ -3266,7 +3286,21 @@ var standingWarningAgeSeconds = 5 * 60;
     clear(fields);
     fields.appendChild(field("Id", item.id, "card-field-id"));
     fields.appendChild(field("Title", item.title));
-    fields.appendChild(field("Status", item.status ? pageWords.stateWord(pageWords.said("status", item.status), pageWords.tone("status", item.status)) : ""));
+    // The state the work items page puts the item in, where a reading placed it:
+    // the tracker calls an item in progress whether or not anything is working
+    // on it.
+    if (item.placed) {
+      fields.appendChild(field("State", pageWords.stateWord(item.placed.state_name, pageWords.itemTone(item.placed.state, item.placed.detail))));
+      fields.appendChild(field("In that state", item.placed.detail_name));
+      if (item.placed.says) {
+        fields.appendChild(field("Reason", item.placed.says, "card-field-prose"));
+      }
+    } else {
+      fields.appendChild(field("Status", item.status ? pageWords.stateWord(pageWords.said("status", item.status), pageWords.tone("status", item.status)) : ""));
+    }
+    if (item.decision) {
+      itemDecisionFields(fields, item.decision);
+    }
     // Who holds the item now, in the read model's own words.
     fields.appendChild(field("Held by", item.held_by ? item.held_by.says : ""));
     fields.appendChild(field("Priority", item.priority === undefined || item.priority === null ? "" : "P" + item.priority + " (0 is the most urgent, 4 the least)"));

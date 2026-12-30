@@ -185,7 +185,7 @@ func groupOrder(groups []WaitGroup) []string {
 func TestHeldGroupsAreOrderedByTheirWait(t *testing.T) {
 	t.Parallel()
 
-	waits := []HeldWait{HeldAwaitingNamedEpics, HeldAwaitingWork, HeldAwaitingCarryOut, HeldAwaitingDecision}
+	waits := []HeldWait{HeldAwaitingNamedEpics, HeldAwaitingTime, HeldAwaitingWork, HeldAwaitingCarryOut, HeldAwaitingDecision}
 	for attempt := 0; attempt < 20; attempt++ {
 		gathered := newWaitGroups(Stall{}, switches{})
 		for _, wait := range waits {
@@ -197,7 +197,7 @@ func TestHeldGroupsAreOrderedByTheirWait(t *testing.T) {
 		for _, group := range gathered.list() {
 			got = append(got, group.Awaiting)
 		}
-		want := []HeldWait{HeldAwaitingDecision, HeldAwaitingCarryOut, HeldAwaitingWork, HeldAwaitingNamedEpics, ""}
+		want := []HeldWait{HeldAwaitingDecision, HeldAwaitingCarryOut, HeldAwaitingWork, HeldAwaitingTime, HeldAwaitingNamedEpics, ""}
 		if !reflect.DeepEqual(got, want) {
 			t.Fatalf("groups came out as %v, want %v", got, want)
 		}

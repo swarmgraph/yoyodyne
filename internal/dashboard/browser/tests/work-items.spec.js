@@ -37,15 +37,15 @@ test("the main page's header opens the work items, and a row opens its card", as
   const id = (await opener.getAttribute("href")).split("=")[1];
   await opener.click();
   await expect(page.locator("#card")).toBeVisible();
-  await expect(page.locator("#card-heading")).toContainText(id);
+  await expect(page.locator("#card-note")).toContainText(id);
   expect(new URL(page.url()).hash, "the card is not opened again by a reload").toBe("");
 });
 
 test("the first setting hides not started, merged and closed work, and says so", async ({ page }) => {
   await openItems(page);
-  // 8 being worked on, 5 stopped, 3 approved, and the one that cannot be read.
-  await expect(rows(page)).toHaveCount(17);
-  await expect(says(page)).toHaveText("17 items of 191. The filter hides 174: held back, ready, merged and closed.");
+  // 9 being worked on, 5 stopped, 3 approved, and the one that cannot be read.
+  await expect(rows(page)).toHaveCount(18);
+  await expect(says(page)).toHaveText("18 items of 192. The filter hides 174: held back, ready, merged and closed.");
   await expect(row(page, "Cannot be read")).toContainText("the record of its latest run is not JSON");
   await noSidewaysScroll(page);
 });
@@ -59,12 +59,12 @@ test("each row says its state, step, since when and what moves it, and no state'
   while (await page.locator("#work-items-next").isVisible()) {
     await page.locator("#work-items-next").click();
   }
-  await expect(rows(page)).toHaveCount(191);
+  await expect(rows(page)).toHaveCount(192);
 
   const steps = [
     ["Example item 1, Parked", 1, "Step 1 of 5"], ["Same files".toLowerCase(), 2, "Step 2 of 5"], [", In review", 3, "Step 3 of 5"],
     [", In the merge queue", 4, "Step 4 of 5"], [", Merged, with", 5, "Step 5 of 5"], [", Cannot be met", 3, "Stopped at step 3 of 5"],
-    [", Decided", 4, "Stopped at step 4 of 5"], [", Covered", 3, "Held at step 3 of 5"], [", Needs a decision", 0, "Stopped, step not known"],
+    [", Decided", 4, "Stopped at step 4 of 5"], [", Covered", 3, "Held at step 3 of 5"], [", Needs a decision", 3, "Stopped at step 3 of 5"], [", Marked as taken by hand", 0, "Step not known"],
     [", Cannot be read", 0, "Step not known"],
   ];
   for (const [words, filled, step] of steps) {
@@ -95,15 +95,40 @@ test("each row says its state, step, since when and what moves it, and no state'
   await noSidewaysScroll(page);
 });
 
+test("an item that needs a decision says who decides and the question, and its card the rest", async ({ page }) => {
+  await openItems(page);
+  const asks = "The reviewer did not approve the change. Should the developer answer the findings, or should the item start over?";
+  const one = row(page, ", Needs a decision");
+  await expect(one.locator(".work-item-next p").first()).toHaveText("The development manager decides");
+  await expect(one.getByText(asks, { exact: true })).toBeVisible();
+  const hand = row(page, ", Marked as taken by hand");
+  await expect(hand).toContainText("marked in progress under the name Ada");
+  await expect(hand).not.toContainText(/stopped/i);
+  await noSidewaysScroll(page);
+
+  await one.getByRole("link").first().click();
+  const card = page.locator("#card-fields");
+  const value = (label) => card.locator(".card-field").filter({ has: page.locator("dt", { hasText: new RegExp("^" + label + "$") }) }).locator("dd");
+  await expect(value("State")).toHaveText("Stopped");
+  await expect(value("In that state")).toHaveText("Needs a decision");
+  await expect(value("Decision")).toHaveText("The development manager decides: " + asks);
+  await expect(value("What happened")).toContainText("the list loses its order when it is read again");
+  await expect(value("Choices").getByRole("listitem")).toHaveText([
+    "Carry on with the same run: The developer goes on from the change the run kept.", "Run the item again: A new run starts the item."]);
+  await expect(value("Waiting since")).toHaveText(/P[SD]T$/);
+  await expect(card.getByRole("button"), "a role's decision offers no act").toHaveCount(0);
+  await noSidewaysScroll(page);
+});
+
 test("a hundred rows are drawn at a time, in priority order", async ({ page }) => {
   await openItems(page);
   await page.locator("#work-items-filter").click();
   await page.locator("#show-ready").check();
   await expect(rows(page)).toHaveCount(100);
-  await expect(page.locator("#work-items-next")).toHaveText("Show 41 more of 41");
+  await expect(page.locator("#work-items-next")).toHaveText("Show 42 more of 42");
   await page.keyboard.press("Escape");
   await page.locator("#work-items-next").click();
-  await expect(rows(page)).toHaveCount(141);
+  await expect(rows(page)).toHaveCount(142);
   await expect(rows(page).nth(100).getByRole("link").first()).toBeFocused();
   const priorities = await page.locator(".work-item-title").evaluateAll((all) => all.map((each) => Number(each.textContent[1])));
   expect(priorities).toEqual([...priorities].sort());
@@ -116,7 +141,7 @@ test("the filter works by keyboard, counts add up, and the browser keeps the cho
   const drawn = await page.locator("#work-items-menu").boundingBox();
   expect(drawn.x, "the menu starts inside the window").toBeGreaterThanOrEqual(0);
   const counts = await page.locator(".work-items-choice .work-items-count").allTextContents();
-  expect(counts.reduce((sum, count) => sum + Number(count), 0)).toBe(191);
+  expect(counts.reduce((sum, count) => sum + Number(count), 0)).toBe(192);
 
   // The next control after the button is the menu's first checkbox.
   await page.keyboard.press("Tab");
@@ -124,13 +149,13 @@ test("the filter works by keyboard, counts add up, and the browser keeps the cho
   await press(page, "#show-stopped", "Space");
   await expect(page.locator("#show-stopped")).toBeFocused();
   await expect(page.locator("#show-stopped")).not.toBeChecked();
-  await expect(rows(page)).toHaveCount(12);
+  await expect(rows(page)).toHaveCount(13);
   await expect(says(page)).toContainText("held back, ready, stopped, merged and closed");
 
   await press(page, "#details-worked-on", "Enter");
   await expect(page.locator("#details-worked-on")).toHaveAttribute("aria-expanded", "true");
   await press(page, "#show-worked-on-paused", "Space");
-  await expect(rows(page)).toHaveCount(11);
+  await expect(rows(page)).toHaveCount(12);
   await press(page, "#show-p0", "Space");
   await expect(says(page)).toContainText("with everything at P0");
   await expect(rows(page).filter({ hasText: /^P0/ })).toHaveCount(0);
@@ -145,7 +170,7 @@ test("the filter works by keyboard, counts add up, and the browser keeps the cho
   await press(page, "#work-items-filter", "Enter");
   await expect(page.locator("#show-stopped")).not.toBeChecked();
   await press(page, "#filter-first", "Enter");
-  await expect(rows(page)).toHaveCount(17);
+  await expect(rows(page)).toHaveCount(18);
   await expect(page.locator("#work-items-filter")).toHaveText("Filter");
 });
 
@@ -162,7 +187,7 @@ test("a search that matches only hidden items says so and offers to show them", 
   await expect(page.locator("#work-items-empty")).toHaveText("No work item matches.");
   // The offer lasts as long as the search, and changes no choice.
   await page.locator("#work-items-search").fill("");
-  await expect(rows(page)).toHaveCount(17);
+  await expect(rows(page)).toHaveCount(18);
   await expect(page.locator("#work-items-filter")).toHaveText("Filter");
 });
 
@@ -253,7 +278,7 @@ test("state order follows the page's list of states, and each heading counts eve
 
   await page.locator("#work-items-next").click();
   await expect(items(page).nth(100).getByRole("link").first()).toBeFocused();
-  await expect(items(page)).toHaveCount(191);
+  await expect(items(page)).toHaveCount(192);
   await expect(headings(page)).toHaveText(listed);
   // The rows under each heading are its own, by priority.
   const groups = await page.locator("#work-items-rows").evaluate((body) => {
@@ -307,13 +332,13 @@ test("the order works by keyboard and is kept, and one the page does not know is
   await expect(order(page)).toHaveText("In order of state, and by priority within each.");
   await page.reload();
   await expect(sort(page)).toHaveValue("state");
-  await expect(headings(page).nth(1)).toHaveText("Being worked on: 8 items");
+  await expect(headings(page).nth(1)).toHaveText("Being worked on: 9 items");
   await expect(order(page)).toHaveText("In order of state, and by priority within each.");
 
   for (const unknown of ["constructor", "scheduler"]) {
     await page.evaluate((value) => window.localStorage.setItem("yoyo-work-items-sort", value), unknown);
     await page.reload();
-    await expect(items(page)).toHaveCount(17);
+    await expect(items(page)).toHaveCount(18);
     await expect(sort(page)).toHaveValue("priority");
     await expect(order(page)).toHaveText("In priority order.");
     await expect(headings(page)).toHaveCount(0);
@@ -336,7 +361,7 @@ test("a heading says its merged rows are still being read, or could not be", asy
   await page.locator("#work-items-filter").click();
   await page.locator("#show-merged").check();
   await expect(headings(page).last()).toHaveText("Merged: still being read");
-  await expect(headings(page).nth(1)).toHaveText("Being worked on: 8 items");
+  await expect(headings(page).nth(1)).toHaveText("Being worked on: 9 items");
   await sort(page).selectOption("time");
   await expect(headings(page)).toHaveText(["Time in state not recorded: the merged and closed items are still being read"]);
   await sort(page).selectOption("state");
@@ -387,9 +412,9 @@ test("merged rows read once and then not again say so, until they are read again
   failing = true;
   await page.clock.runFor(5 * 60000 + 31000);
   await expect(headings(page).last()).toHaveText("Merged: newer ones could not be read");
-  await expect(headings(page).nth(1), "a state whose rows were read keeps its number").toHaveText("Being worked on: 8 items");
+  await expect(headings(page).nth(1), "a state whose rows were read keeps its number").toHaveText("Being worked on: 9 items");
   await expect(says(page)).toContainText(/The merged and closed items are as they were read at .* P[SD]T, because newer ones could not be read: the tracker is locked\./);
-  await expect(items(page), "the rows already read stay").toHaveCount(57);
+  await expect(items(page), "the rows already read stay").toHaveCount(58);
   await sort(page).selectOption("time");
   await expect(headings(page)).toHaveText(["Time in state not recorded: newer merged and closed items could not be read"]);
   await sort(page).selectOption("state");
@@ -409,7 +434,7 @@ test("a reading that moves rows leaves the row at the top and the focus where th
   await page.locator("#show-ready").check();
   await page.keyboard.press("Escape");
   await page.locator("#work-items-next").click();
-  await expect(items(page)).toHaveCount(141);
+  await expect(items(page)).toHaveCount(142);
 
   // topRow is the first row any of which is in the window, and where it is.
   const topRow = () => items(page).evaluateAll((all) => {
@@ -514,7 +539,7 @@ test("the finished items are asked for only when wanted, and once", async ({ pag
 
 test("a list the tracker has not renewed stays, marked out of date with its time", async ({ page }) => {
   await openItems(page, "work-items-old");
-  await expect(rows(page)).toHaveCount(17);
+  await expect(rows(page)).toHaveCount(18);
   await expect(page.locator("#work-items-stale")).toBeVisible();
   await expect(page.locator("#work-items-stale")).toContainText(/Out of date: this is the list as it was read at .* P[SD]T, .* ago\. No newer one could be read: the tracker is locked/);
 });
@@ -526,7 +551,7 @@ test("a dashboard that stops answering leaves the list, marked out of date", asy
   await page.route("**/api/work-items*", (route) => route.abort());
   await page.clock.runFor(31000);
   await expect(page.locator("#work-items-stale")).toContainText("the dashboard could not be reached");
-  await expect(rows(page)).toHaveCount(17);
+  await expect(rows(page)).toHaveCount(18);
 });
 
 test("what the states mean is one press away, with the five steps", async ({ page }) => {
@@ -538,7 +563,7 @@ test("what the states mean is one press away, with the five steps", async ({ pag
   for (const step of ["Step 1: Held back", "Step 2: Ready", "Step 3: Being worked on", "Step 4: Approved", "Step 5: Merged"]) {
     await expect(states.getByText(step, { exact: true })).toHaveCount(1);
   }
-  await expect(states.locator("dd")).toHaveCount(5 + 33);
+  await expect(states.locator("dd")).toHaveCount(5 + 34);
   await page.keyboard.press("Escape");
   await expect(states).toBeHidden();
   await expect(page.locator("#explain")).toBeFocused();

@@ -14,8 +14,12 @@ package readmodel
 // (orchestrator.AssigneeCleanup).
 
 import (
+	"context"
+	"errors"
 	"strings"
+	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/backlog"
 	"github.com/mason-bryant/yoyodyne/internal/beads"
 )
 
@@ -58,7 +62,8 @@ type HolderRuns struct {
 	Claimed bool
 }
 
-// ItemHolder says who holds an item.
+// ItemHolder says who holds an item, from the item and the run records. An item
+// marked in progress that no run ever claimed needs more than those: markedHolder.
 func ItemHolder(item beads.WorkItem, runs HolderRuns) Holder {
 	assignee := strings.TrimSpace(item.Assignee)
 	switch {
@@ -83,4 +88,44 @@ func ItemHolder(item beads.WorkItem, runs HolderRuns) Holder {
 		says = "nobody; the assignee " + assignee + " was most likely left by an earlier run's claim, since a run has claimed this item before and nothing records a person setting it"
 	}
 	return Holder{Kind: HeldByNobody, Says: says}
+}
+
+// markedHolder is who holds an item marked in progress that never had a run,
+// placed by the work items list's own rules so that this line says what the
+// item's row says: what holds it and who moves it. The mark is said only where
+// nothing else holds the item.
+func markedHolder(ctx context.Context, sources WorkItemSources, item beads.WorkItem, now time.Time) Holder {
+	p := &workItemPlacer{now: now, gates: sources.Gates, items: map[string]beads.WorkItem{}, pieces: map[string][]string{}}
+	at, held := p.heldWhileMarked(item)
+	if !held {
+		listed, err := listWorkItems(ctx, sources)
+		if err != nil {
+			return Holder{Kind: HeldByNobody, Says: "nobody the harness knows of; the item is marked in progress and the harness has no run of it, " +
+				"and whether smaller pieces of it are still open could not be read: " + err.Error()}
+		}
+		p.know(listed)
+		at = p.placeNeverRun(item)
+	}
+	row, _ := p.row(item, at)
+	if row.Detail == DetailByHand {
+		return Holder{Kind: HeldByNobody, Says: "nobody the harness knows of; " + row.Says}
+	}
+	return Holder{Kind: HeldByNobody, Says: "nobody. " + WorkItemList{States: WorkItemStates()}.stateSays(row)}
+}
+
+// listWorkItems is every item the tracker holds, closed ones included, since an
+// open piece can be under a closed one.
+func listWorkItems(ctx context.Context, sources WorkItemSources) ([]beads.WorkItem, error) {
+	if sources.Items == nil {
+		return nil, errors.New("nothing was wired to list the work items")
+	}
+	bounded, cancel := sources.bounded(ctx)
+	defer cancel()
+	return sources.Items.List(bounded, "")
+}
+
+// neverRun is an item the tracker marks in progress whose run records were read
+// and hold no run of it.
+func neverRun(item beads.WorkItem, runs HolderRuns) bool {
+	return runs.Read && !runs.Claimed && item.Status == backlog.StatusClaimed
 }

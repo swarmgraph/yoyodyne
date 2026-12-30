@@ -155,6 +155,13 @@ func (r fixtureReader) WorkItem(ctx context.Context, id string) (readmodel.WorkI
 	}
 	if err := load(r.dir, "item-"+id, &item); err != nil {
 		if errors.Is(err, os.ErrNotExist) {
+			if r.standing.WorkItems != nil {
+				for _, row := range r.standing.WorkItems.Items {
+					if row.ID == id {
+						return readmodel.WorkItem{ObservedAt: r.standing.ObservedAt, ID: id, Title: row.Title, Status: "in_progress", Priority: row.Priority}, nil
+					}
+				}
+			}
 			return readmodel.WorkItem{}, fmt.Errorf("%w: no fixture item-%s.json", readmodel.ErrNoSuchWorkItem, id)
 		}
 		return readmodel.WorkItem{}, err

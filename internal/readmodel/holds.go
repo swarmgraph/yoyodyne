@@ -260,6 +260,11 @@ type QueueLandings interface {
 // its run is left as the harness's: the queue has still to write it there, and
 // the run is a stoppage once it has. A record that could not be read leaves the
 // hold standing and says so, rather than saying whose move it is.
+//
+// A decision to try the change again has already replaced the queued hold with
+// one worded for a run that stopped (holdDecisions), which is corrected the same
+// way. One that says the decision's own run could not be reconciled keeps its
+// words, and is only marked as handed back.
 func holdHandedBack(stoppages Stoppages, reasons map[string]backlog.Hold, runs []runstate.State, decided standing) {
 	source, ok := stoppages.(QueueLandings)
 	if !ok {
@@ -267,22 +272,26 @@ func holdHandedBack(stoppages Stoppages, reasons map[string]backlog.Hold, runs [
 	}
 	for workItemID, run := range latestPerItem(runs, func(run runstate.State) bool { return run.WorkItemID != "" }) {
 		hold, held := reasons[workItemID]
-		if !held || !hold.MergeQueued || hold.RunID != run.RunID || run.MergeQueue == nil {
+		if !held || !awaitingMergeQueue(run) || hold.RunID != run.RunID {
 			continue
 		}
 		landing, found, err := source.MergeQueueLanding(*run.MergeQueue)
 		switch {
 		case err != nil:
-			hold.Reason = unreadQueuedChange(run, err)
-			reasons[workItemID] = hold
+			if hold.MergeQueued {
+				hold.Reason = unreadQueuedChange(run, err)
+				reasons[workItemID] = hold
+			}
 		case found && landing.Completion == nil && landing.Handback != nil && landing.Handback.AwaitsDevelopmentManager():
 			handback := *landing.Handback
 			since := handback.At
 			if handback.IsSetAside() {
 				since = *handback.SetAsideAt
 			}
-			hold = heldFor(run.RunID, handedBackChange(run, handback), decided.of(workItemID, run), since)
-			hold.MergeQueueHandedBack = true
+			if reading := decided.of(workItemID, run); hold.MergeQueued || hold.Decided || reading.refused != nil {
+				hold = heldFor(run.RunID, handedBackChange(run, handback), reading, since)
+			}
+			hold.MergeQueueHandedBack, hold.Since = true, since
 			reasons[workItemID] = hold
 		}
 	}
@@ -328,23 +337,29 @@ func (read standing) of(workItemID string, run runstate.State) decidedStanding {
 	}
 	// The docket asks the same shared rule of the same run, through the one
 	// reading of decisions: the run's own record first, then the item's.
-	decision, found := runstate.StandingAboutRunIn(run, counters, time.Now())
-	standing := decision.Rule
+	standingDecision, found := runstate.StandingAboutRunIn(run, counters, time.Now())
+	standing := standingDecision.Rule
 	reading := decidedStanding{carryOut: triage.AwaitingCarryOut(standing), parked: triage.WaitingOnParking(standing), namedEpics: triage.WaitingOnNamedEpics(standing), decided: standing.Decided, carriedOut: standing.CarriedOut, problem: problem}
 	// A refusal of a repair since carried out is about a decision that no
 	// longer stands over the run, so it does not hold the later stop.
 	// The refusal is judged against the decision the one reading found, so one
 	// recorded about a decision since replaced on either record does not stand.
-	if refused, refusedFound := counters.RefusedCarryOutAbout(run.RunID, decision.TriageDecision(), found); refusedFound && !standing.CarriedOut {
+	if refused, refusedFound := counters.RefusedCarryOutAbout(run.RunID, standingDecision.TriageDecision(), found); refusedFound && !standing.CarriedOut {
 		reading.refused = &refused
 	}
-	if decision := decision.TriageDecision(); found && problem == "" {
+	if decision := standingDecision.TriageDecision(); found && problem == "" {
 		reading.rerun = decision.Decision == runstate.TriageDecisionRerun
 		reading.decidedAt = decision.DecidedAt
 		reading.waits = decision.Decision == runstate.TriageDecisionWait
 		reading.awaitsLead = standing.Decided && decision.EscalatesToLeadProductManager()
+		if standing.Decided && decision.Decision == runstate.TriageDecisionEscalate && decision.EscalatedTo.Valid() && !reading.awaitsLead {
+			reading.passedTo = decision.EscalatedTo.Title()
+		}
 		if decision.Decision == runstate.TriageDecisionWait {
 			reading.waitsOn = strings.TrimSpace(decision.WaitsOn)
+			if until := standingDecision.Decision.RevisitAfter; standing.Decided && reading.waitsOn == "" {
+				reading.waitsUntil = until
+			}
 		}
 	}
 	return reading
@@ -382,13 +397,20 @@ type decidedStanding struct {
 	waits bool
 	// waitsOn is the work item a wait standing about the run names.
 	waitsOn string
+	// waitsUntil is when a wait naming no work item runs out, while it stands. A
+	// wait kept only on the item's triage record carries no such time and is left
+	// out: nothing would ever end it, so the question is still asked.
+	waitsUntil time.Time
 	// awaitsLead is an escalation to the Lead Product Manager standing about the
 	// run, which nothing has yet handed back to the development manager. It
 	// holds the item whatever the run kept: a fresh run started while she has
 	// not answered decides the question before she does, and ends the way the
 	// escalated one did.
 	awaitsLead bool
-	problem    string
+	// passedTo is another role an escalation standing about the run was handed
+	// to, by its title, so the hold does not say the decision is still hers.
+	passedTo string
+	problem  string
 }
 
 // carriedOutBy reads a re-run decided about run as carried out where the item's
@@ -506,7 +528,8 @@ func heldFor(runID, account string, reading decidedStanding, since time.Time) ba
 	case reading.refused != nil:
 		return backlog.Hold{Reason: account + "; " + refusedCarryOut(*reading.refused), Since: since, RunID: runID}
 	case reading.rerunBy != nil:
-		return backlog.Hold{Reason: account + "; " + rerunCarriedOut(*reading.rerunBy, reading.waitsOn), Since: since, RunID: runID, WaitsOn: reading.waitsOn}
+		return backlog.Hold{Reason: account + "; " + rerunCarriedOut(*reading.rerunBy, reading), Since: since, RunID: runID, WaitsOn: reading.waitsOn,
+			WaitsUntil: reading.waitsUntil, WaitDecidedAt: reading.waitDecidedAt()}
 	case reading.parked:
 		return backlog.Hold{Reason: account + "; " + awaitingUnparkingClause, Decided: true, WaitsOnParking: true, Since: since, RunID: runID}
 	case reading.carryOut && reading.namedEpics:
@@ -515,8 +538,13 @@ func heldFor(runID, account string, reading decidedStanding, since time.Time) ba
 		return backlog.Hold{Reason: account + "; " + awaitingCarryOutClause, Decided: true, Since: since, RunID: runID}
 	case reading.waitsOn != "":
 		return backlog.Hold{Reason: account + "; " + waitStands(reading.waitsOn), Since: since, RunID: runID, WaitsOn: reading.waitsOn}
+	case !reading.waitsUntil.IsZero():
+		return backlog.Hold{Reason: account + "; " + waitsUntilSays(reading.decidedAt, reading.waitsUntil), Since: since, RunID: runID,
+			WaitsUntil: reading.waitsUntil, WaitDecidedAt: reading.waitDecidedAt()}
 	case reading.awaitsLead:
 		return backlog.Hold{Reason: account + "; " + awaitingLeadClause, Since: since, RunID: runID}
+	case reading.passedTo != "":
+		return backlog.Hold{Reason: account + "; the development manager passed the question on to the " + reading.passedTo + ", who answers it", Since: since, RunID: runID}
 	case reading.carriedOut:
 		return backlog.Hold{Reason: account + "; " + carriedOutRepairClause + awaitingDecisionClause, Since: since, RunID: runID}
 	default:
@@ -536,6 +564,21 @@ func refusedCarryOut(refused runstate.TriageCarryOut) string {
 // work stands over its stoppage.
 func waitStands(waitsOn string) string {
 	return fmt.Sprintf(awaitingWorkClause, waitsOn)
+}
+
+// waitsUntilSays is a decision to wait until a set time, while it stands.
+func waitsUntilSays(decidedAt, until time.Time) string {
+	return fmt.Sprintf("the development manager decided at %s to wait until %s, so no decision is owed now; once that time comes the question is asked again",
+		localMoment(decidedAt), localMoment(until))
+}
+
+// waitDecidedAt is when a standing wait until a set time was decided, and zero
+// where none stands.
+func (reading decidedStanding) waitDecidedAt() time.Time {
+	if reading.waitsUntil.IsZero() {
+		return time.Time{}
+	}
+	return reading.decidedAt
 }
 
 // rerunWaitStands is the same clause where the wait was decided about the later
@@ -678,11 +721,13 @@ func endWaits(ctx context.Context, held map[string]backlog.Hold, waited WaitedOn
 // rerunCarriedOut closes a hold whose re-run decision a later run has already
 // carried out: which run, when it started, how it ended, and that what follows
 // is the development manager's rather than the harness's — her decision still to
-// make, or the work she decided to wait on about that run, where waitsOn names it.
-func rerunCarriedOut(later runstate.State, waitsOn string) string {
+// make, or the wait she decided on about that run, where reading holds one.
+func rerunCarriedOut(later runstate.State, reading decidedStanding) string {
 	next := "its stoppage is on her docket and she decides what happens next, and nothing pulls the item until she has"
-	if waitsOn != "" {
-		next = rerunWaitStands(waitsOn)
+	if reading.waitsOn != "" {
+		next = rerunWaitStands(reading.waitsOn)
+	} else if !reading.waitsUntil.IsZero() {
+		next = waitsUntilSays(reading.decidedAt, reading.waitsUntil)
 	}
 	return fmt.Sprintf("the re-run the development manager decided about it has been carried out: run %s started %s and %s, so the harness has nothing left to carry out and %s",
 		later.RunID, localMoment(later.StartedAt), howRunEnded(later), next)
@@ -954,8 +999,12 @@ func stoppageHold(run, latest runstate.State, decided standing, found triage.Fou
 	reading := decided.of(run.WorkItemID, run).carriedOutBy(run, latest)
 	if reading.rerunBy != nil {
 		// What she decided about the run that carried the re-run out is what
-		// follows it, where that was a wait on named work.
-		reading.waitsOn = decided.of(run.WorkItemID, *reading.rerunBy).waitsOn
+		// follows it, where that was a wait.
+		later := decided.of(run.WorkItemID, *reading.rerunBy)
+		reading.waitsOn, reading.waitsUntil = later.waitsOn, later.waitsUntil
+		if !later.waitsUntil.IsZero() {
+			reading.decidedAt = later.decidedAt
+		}
 	}
 	if run.IntegrationStop != nil {
 		return heldFor(run.RunID, triage.IntegrationGoneSays(run.RunID, found.Describe()), reading, stoppedAt(run))

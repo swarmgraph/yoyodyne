@@ -1001,6 +1001,9 @@ type Refused struct {
 	// waits for the epics the operator named to let the item start
 	// (backlog.Hold.WaitsOnNamedEpics).
 	AwaitingNamedEpics bool `json:"awaiting_named_epics,omitempty"`
+	// Asks is who decides and the question, in the words of the item's row, for
+	// an item held for a person that needs a decision (workitemdecisions.go).
+	Asks string `json:"asks,omitempty"`
 }
 
 // WorkItemRef names one admitted work item, by id and title, for a surface that
@@ -1363,6 +1366,9 @@ type Standing struct {
 	// AwaitingDecision; what moves next is that work landing, after which each is
 	// back on her docket and counted as awaiting a decision again.
 	AwaitingWork int `json:"awaiting_work"`
+	// AwaitingTime is the held stoppages the development manager decided to leave
+	// until a set time that has not come. They are not in AwaitingDecision.
+	AwaitingTime int `json:"awaiting_time,omitempty"`
 	// AwaitingNamedEpics is the held stoppages with a decision recorded whose
 	// item the epics the operator named do not let start. They are not in
 	// AwaitingCarryOut: nothing pulls them until the item may start.
@@ -1620,6 +1626,7 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	standing.AwaitingDecision = waits.awaitingDecision
 	standing.AwaitingCarryOut = waits.awaitingCarryOut
 	standing.AwaitingWork = waits.awaitingWork
+	standing.AwaitingTime = waits.awaitingTime
 	workWaits := waits.onWork
 	standing.AwaitingNamedEpics = waits.awaitingNamedEpics
 	standing.CarryOutsRefused = waits.carryOutsRefused
@@ -2226,6 +2233,7 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	}
 	Step(ctx, "working out the state each work item is in")
 	standing.WorkItems = readWorkItemList(ctx, sources, &standing, waits.places, scope, listed, listedErr)
+	standing.sayWorkItemPlaces()
 	standing.NameServedPassages(listed)
 	standing.TrackerListing = shared.listingAge()
 	standing.TrackerReach = reach
@@ -3016,6 +3024,7 @@ type heldWork struct {
 	awaitingDecision int
 	awaitingCarryOut int
 	awaitingWork     int
+	awaitingTime     int
 	// awaitingNamedEpics is Standing.AwaitingNamedEpics.
 	awaitingNamedEpics int
 	// unfinished is the work items a decision to wait may still be waiting on.
@@ -3104,6 +3113,8 @@ func (h *heldWork) count(entry backlog.Entry) {
 	case waitingOnWork(entry, h.unfinished):
 		h.awaitingWork++
 		h.onWork = append(h.onWork, workWaitAttention(entry))
+	case entry.AwaitingUntil != nil:
+		h.awaitingTime++
 	default:
 		h.awaitingDecision++
 	}
@@ -3400,7 +3411,8 @@ func readAlsoHeld(ctx context.Context, sources Sources, holds backlog.Holds, ref
 // its item to be unparked, which the harness carries out once it is released —
 // unless it waits on the epics the operator named; an undecided stoppage the
 // development manager decided to wait on unfinished work for is counted as
-// waiting on that work; anything else awaits her decision.
+// waiting on that work, and one left until a set time as waiting for that time;
+// anything else awaits her decision.
 func (h *heldWork) countAlsoHeld(holds backlog.Holds, also []Refused) {
 	for _, item := range also {
 		hold, held := holds.Holding(item.WorkItemID)
@@ -3417,6 +3429,8 @@ func (h *heldWork) countAlsoHeld(holds backlog.Holds, also []Refused) {
 			h.awaitingWork++
 			h.onWork = append(h.onWork, resolved(Attention{Kind: AttentionHeldWork, ID: item.WorkItemID, WorkItemID: item.WorkItemID,
 				HeldWork: &HeldWork{Awaiting: HeldAwaitingWork, Count: 1, WaitsOn: waitsOn}}))
+		case !hold.WaitsUntil.IsZero():
+			h.awaitingTime++
 		default:
 			h.awaitingDecision++
 		}

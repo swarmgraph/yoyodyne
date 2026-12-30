@@ -59,6 +59,7 @@ func fixtureRecords() []Record {
 		func(r *Record) { r.HeaderLandingRefused = true },
 		func(r *Record) { r.AwaitingCarryOut = true },
 		func(r *Record) { r.AwaitingWork = true },
+		func(r *Record) { r.AwaitingTime = true },
 		func(r *Record) { r.Parked = true },
 		func(r *Record) { r.WaitsOnWork = true },
 		func(r *Record) { r.Unread = true },

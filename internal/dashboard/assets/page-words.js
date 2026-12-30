@@ -115,7 +115,7 @@ var pageWords = (function () {
   // is here.
   var itemTones = {
     "worked-on": "working", approved: "working", stopped: "wrong", merged: "landed",
-    paused: "waiting", "handed-back": "waiting",
+    paused: "waiting", "by-hand": "waiting", "handed-back": "waiting",
     "checks-answered": "wrong", unreadable: "wrong", "person-step": "wrong"
   };
 
