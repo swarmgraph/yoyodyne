@@ -76,8 +76,8 @@ An idle session costs one local tracker read per `work_poll` and asks no provide
 anything, so a queue that is empty overnight spends nothing — unless it has a
 stopped run to [deliver](../work/decisions-and-watching.md#delivering-stopped-work-to-the-development-manager), or a
 [recurring task](recurring-tasks.md) that has come due. Each of those is a turn and
-is charged as one, so a project with an hourly task and an empty queue spends a
-turn an hour rather than nothing.
+is charged as one, so a project with an hourly task and an empty queue spends at
+least a turn an hour rather than nothing.
 
 **The intake hold is the remote brake.** It does not stop a watching session; it
 brakes it in place — the session keeps polling, chooses nothing, and resumes
@@ -403,7 +403,7 @@ is a command you are waiting on the return of.
 **`--budget <usd>`** caps what one session spends, and everything it spends
 counts against it: the runs it starts, priced from the same recorded run evidence
 `yoyo cost` prices items from; the turns it takes delivering stopped work; and
-the turns a [recurring task](recurring-tasks.md) takes when its cadence comes due.
+the turns a [recurring task](recurring-tasks.md) takes.
 The last two are turns the session takes rather than runs it started, and they
 are counted for exactly that reason — a bound that quietly excluded what a quiet
 session spends would be the cap disappearing on the nights it matters most. It is

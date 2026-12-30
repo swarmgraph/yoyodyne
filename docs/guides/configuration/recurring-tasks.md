@@ -195,10 +195,10 @@ has stalled the factory ([reading where things stand](../reading-where-things-st
 | Key | What it says |
 | --- | --- |
 | `role` | which role is woken. It must be a role this project configures an agent for; a task naming a role nobody fills is refused rather than discovered as silence. |
-| `every` | the cadence, measured from the last firing rather than against a wall-clock grid. The shortest accepted is `5m`, which is what keeps `1m` written where `1h` was meant from becoming sixty times the spend. |
+| `every` | the cadence, measured from the last firing rather than against a wall-clock grid. The shortest accepted is `5m`, which is what keeps `1m` written where `1h` was meant from becoming sixty times the spend. A pass that ended with more to do is followed sooner than this, within the limits below. |
 | `enabled` | the switch. It is explicit so a task can be turned off for a week without deleting its prompt and cadence. |
 | `prompt` | what the role is told. It is the task, not a personality. |
-| `max_turns` | how many work turns one firing may take, defaulting to 3 and capped at 10. Three turns are outside this bound: one request for a missing closing report, one request to correct a closing report the harness refused, and one turn sending the pass back to decide or ask about an item its passes keep leaving ([reading where things stand](../reading-where-things-stand.md#recurring-passes-over-conversation-work)). |
+| `max_turns` | how many work turns one firing may take, defaulting to 3 and capped at 10. Three things are outside this bound: a request for a missing closing report, made once in each turn that leaves it out, one request to correct a closing report the harness refused, and one turn sending the pass back to decide or ask about an item its passes keep leaving ([reading where things stand](../reading-where-things-stand.md#recurring-passes-over-conversation-work)). |
 | `model` | the model this task's turns ask for. Optional: leave it out and the turns ask for the role's own configured `model`, which is what every task did before the key existed. See [a task's own model](#a-tasks-own-model). |
 | `skip_when_unchanged` | whether a scheduled firing is skipped when nothing its role would be handed has changed since the task's last completed pass. Optional, and on when left out. See [skipping a pass with nothing new](#skipping-a-pass-with-nothing-new). |
 | `full_pass_every` | the longest the role goes without a full pass while passes with nothing new are skipped. Optional, defaulting to `4h`; anything under `1h` or over `12h` is refused when the configuration loads. |
@@ -244,7 +244,7 @@ What the check reads is fixed in the harness for each role and is not
 configurable: a list a project could edit could hide a change from the role that
 has to act on it. Passes started by anything other than the schedule (a program
 manager's events, the intake brake's summons, a request for a pass, a critical
-report) are never skipped. A program manager instance takes the same two keys
+report, work the last pass left) are never skipped. A program manager instance takes the same two keys
 under its `triggers` block, applied to its scheduled pass:
 
 ```yaml
@@ -363,7 +363,8 @@ three and a half hours.
 [`--budget`](watching-and-waiting.md#watching-instead-of-draining)**, which counts a firing's turns
 exactly as it counts a run it started or a stopped run it delivered — so a
 session given a budget stops on it rather than sweeping past it, and a session
-given none is bounded by the cadence and nothing else.
+given none is bounded by the cadence, and by the limit on passes that start
+without waiting for it because work was left.
 
 **`yoyo pause` is the switch that stops firings**, exactly as it stops runs and
 conversation turns. The pause is read at the start of a pass, before anything is
@@ -390,23 +391,45 @@ role holding it. A pass that still had more to do when the bound ran out is
 recorded as partial, so a truncated pass and a finished one are never the same
 short report.
 
-**A missing closing report is requested once on the same pass.** The request
-quotes the report's shape and asks for the block alone, without repeating any
-action. Every turn after a pass's first is told again what its report must
-hold. If a later turn still gives none and an earlier turn of the same pass gave
-a valid one, the pass keeps the earlier turns' account, marked as having more to
-do and recorded as partial rather than failed; only that turn's findings are
-left unrecorded. A later turn, or its request for the report, that fails at the
-provider or is cut off keeps the earlier account the same way. If no turn gave a valid report, the pass fails with its
-findings unrecorded. Either way earlier writes and every reply's cost stand.
-This extra request spends no work-item budget and does not consume a work turn
-under `max_turns`. A report the harness refuses for its shape, such as a
-decision under `settled` with no assumptions, is handed back once a pass with
-the reason it was refused, and the corrected report is recorded; one still
-refused fails the pass with both reasons on its record. That request is outside
-`max_turns` too. After consecutive passes still omit the report on some turn,
-whether they failed or kept an earlier account, the next opens a fresh
-conversation with the role's memory and briefing. This bound covers all recurring roles,
+**A missing closing report is asked for once in each turn that leaves it out.**
+The request quotes the report's shape and asks for the block alone, without
+repeating any action. It is not one of the pass's turns, and it spends no
+work-item budget. Every turn after a pass's first is told again what its report
+must hold. Where the last report given said there is more to do, a turn that
+gives none even when asked does not end the pass: the next turn is told to
+report what that one found, and the pass goes on to `max_turns`. Two such turns
+in a row end it, and it keeps the last account it was given, marked as having
+more to do and recorded as partial rather than failed. A later turn, or its
+request for the report, that fails at the provider or is cut off keeps the
+earlier account the same way. If no turn gave a valid report, the pass fails
+with its findings unrecorded. Either way earlier writes and every reply's cost
+stand.
+
+A report the harness refuses for its shape, such as a decision under `settled`
+with no assumptions, is handed back once a pass with the reason it was refused,
+and the corrected report is recorded; one still refused on the pass's only turn
+fails the pass with both reasons on its record. That request is outside
+`max_turns` too.
+
+**A pass with work left is followed at once.** The role's next pass starts
+within a minute, in place of the usual wait, where the last one ended with more
+to do, whether before its turn limit or at it. While epic mode is on it also
+does where two or more events wait on the role, and it needs at least one event
+waiting ([which epics the factory works
+on](../epic-mode/which-epics-the-factory-works-on.md)). A pass that failed is
+not followed at once for having more to do, because what stopped it would meet
+the next one too; while epic mode is on, two or more waiting events still start
+the next pass within a minute after a failed one, under the same limits. After three such starts in a row, or one such pass that
+carried nothing out, the usual wait applies until a pass has started in the
+usual way. Such a start obeys everything an ordinary one does: a pause, the
+spending and provider limits, one pass of a role at a time, and which work may
+start a pass while only named epics are worked. The limits are the harness's
+and are not configured. Every pass opens with what the role's last one had
+carried out, its last reply, and why it ended.
+
+After consecutive passes end without their report, whether they failed or kept
+an earlier account, the next opens a fresh conversation with the role's memory
+and briefing, and the last reply given. This bound covers all recurring roles,
 including program manager instances:
 
 ```yaml
@@ -428,10 +451,11 @@ undelivered, even if a turn's account says complete. A stoppage she decided to
 wait on, while its wait still stands, is listed where there is room but never
 counts as undelivered, so a docket whose remaining entries are all standing
 waits does not keep the pass going; once a wait runs out the stoppage counts
-again. A reply without an account
-must recover it through the one block-only request; otherwise the pass goes no
-further. It keeps the account an earlier turn gave, recorded as partial, or
-fails where no turn gave one. If the turn bound or a provider refusal ends the pass first, its
+again. A reply without its report is asked for it once
+in that turn, as on any pass. A first turn that still gives none fails the pass.
+After an earlier report, entries still undelivered are more to do, so the pass
+goes on with the next slice until two turns in a row give none; it then keeps
+the last account it was given, recorded as partial. If the turn bound or a provider refusal ends the pass first, its
 record counts the entries never delivered and names the oldest; the next pass
 puts them ahead of entries already shown.
 
@@ -448,9 +472,12 @@ one block is recorded exactly as before. Any other block the harness cannot
 read is refused on its own and named on the pass's record beside what the pass
 decided ([one bad block loses only itself](../conversation/the-conversation.md#one-bad-block-loses-only-itself)).
 
-**A firing that failed waits for its next cadence.** It is not retried at once:
-the next pass looks at everything this one would have, and retrying immediately
-would spend turns against whatever was already failing. What stopped it is
+**A firing that failed waits for its next cadence.** It is not retried at once
+for the work it left: the next pass looks at everything this one would have, and
+retrying immediately would spend turns against whatever was already failing. The
+one exception is while epic mode is on, where two or more events waiting on the
+role start its next pass within a minute whether or not the last one failed,
+under the same limits as any pass followed at once. What stopped it is
 recorded against the task, so a schedule that is running and producing nothing is
 something you can find.
 

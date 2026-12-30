@@ -61,6 +61,9 @@ type MCPCall struct {
 	Bytes   int    `json:"bytes,omitempty"`
 	Cut     bool   `json:"cut,omitempty"`
 	Repeat  bool   `json:"repeat,omitempty"`
+	// acted says the call was made now, succeeded, and is of a tool the project
+	// lists as one that changes something; see carriedout.go.
+	acted bool
 }
 
 // MCPRound is one reply's calls.
@@ -250,7 +253,8 @@ func (s *Session) performMCPCalls(ctx context.Context, requests []mcpcall.Reques
 			problem := "tool outcome audit failed; nothing was handed back: " + err.Error()
 			return MCPRound{Calls: round.Calls, Problem: problem}, "# MCP calls\n\nNothing is handed back: " + problem + "\n\n"
 		}
-		round.Calls = append(round.Calls, MCPCall{Tool: answer.Tool, ID: answer.ID, Outcome: string(answer.Outcome), Refusal: string(answer.Refusal), Bytes: len(answer.Result), Cut: answer.Cut, Repeat: answer.Repeat})
+		round.Calls = append(round.Calls, MCPCall{Tool: answer.Tool, ID: answer.ID, Outcome: string(answer.Outcome), Refusal: string(answer.Refusal), Bytes: len(answer.Result), Cut: answer.Cut, Repeat: answer.Repeat,
+			acted: held[answer.Tool] == config.MCPAct && answer.Outcome == mcpcall.OutcomePerformed && !answer.Repeat && !answer.ToolError})
 		evidence.WriteString(answer.Evidence())
 		evidence.WriteString("\n")
 	}

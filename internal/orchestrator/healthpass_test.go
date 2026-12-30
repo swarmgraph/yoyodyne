@@ -80,7 +80,7 @@ func TestEveryManagerPassCarriesAFreshHealthObservationWithNoEventsPastItsCursor
 	}
 	for _, agent := range []string{"", "flow-watcher"} {
 		message := carried[agent]
-		if !strings.HasPrefix(message, "## Factory health, observed for this pass") || !strings.Contains(message, "workerless: run-dead, run-later") {
+		if !strings.Contains(message, "## Factory health, observed for this pass") || !strings.Contains(message, "workerless: run-dead, run-later") {
 			t.Fatalf("the pass of %q was not handed the factory as it stands now:\n%s", agent, message)
 		}
 	}

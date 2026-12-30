@@ -1603,7 +1603,11 @@ type Reply struct {
 	// Observed is the hand step this reply wrote down as taken outside the
 	// harness, as recorded or refused.
 	Observed *ObservedOutcome `json:"observed,omitempty"`
-	Evidence Evidence         `json:"evidence"`
+	// CarriedOut is what the reply's own request blocks had carried out, a line
+	// each, for a pass's record; see carriedout.go. Each outcome above is what a
+	// reader of the reply is shown, so it is left out of the reply's JSON.
+	CarriedOut []string `json:"-"`
+	Evidence   Evidence `json:"evidence"`
 }
 
 // AdmittedWork is every work item this reply put in the queue, by identifier,
@@ -1654,6 +1658,24 @@ func (r Reply) ActedOnWork() []string {
 	return acted
 }
 
+// OtherActions is how many tracker actions this reply had carried out that name
+// no work item, such as handling a report or deciding a proposed change. With
+// ActedOnWork and AdmittedWork it counts every tracker action but the ones that
+// only read; what the reply's other blocks had carried out is CarriedOut.
+func (r Reply) OtherActions() int {
+	count := 0
+	for _, outcome := range r.Actions {
+		switch outcome.Action.Action {
+		case actionRead, actionSurvey, actionCreate:
+			continue
+		}
+		if outcome.Applied && strings.TrimSpace(outcome.WorkItemID) == "" {
+			count++
+		}
+	}
+	return count
+}
+
 // Open loads or starts a role's conversation. A recorded conversation is
 // continued even when its provider holds no session: later turns rebuild from
 // the durable record. Only Fresh or an absent record starts a new conversation.
@@ -1702,13 +1724,17 @@ func Open(options Options) (*Session, error) {
 		Backend:        options.Provider,
 		StartedAt:      now,
 		UpdatedAt:      now,
+		// The next recurring turn opens with what the last one said, whichever
+		// conversation it said it in.
+		PassCarriedForward:     existing.PassCarriedForward,
+		PassCarriedForwardFrom: existing.PassCarriedForwardFrom,
 	}
 	// The record exists before the first turn, so an interrupted first turn
 	// still leaves a conversation an operator can find rather than nothing.
 	if err := options.Store.Save(session.state); err != nil {
 		return nil, fmt.Errorf("record new conversation: %w", err)
 	}
-	// A new conversation inherits nothing from the one it replaces, and an
+	// A new conversation inherits nothing else from the one it replaces, and an
 	// undelivered picture is the one piece of that kept outside the record: the
 	// new record names none, so the text beside it goes rather than sitting there
 	// until some later refresh happens to overwrite it.
@@ -2732,6 +2758,7 @@ func (s *Session) gatherRoundEvidence(ctx context.Context, m *messageRounds, r *
 		wasSpent := r.parsed.MCPProblem == nil && limit > 0 && roundsBefore >= limit
 		round, evidence := s.performMCPCalls(ctx, r.parsed.MCPCalls, r.parsed.MCPProblem)
 		reply.MCPCalls = append(reply.MCPCalls, round)
+		reply.noteMCPCalls(round)
 		roundsAfter, limit := s.mcpRoundsSpent()
 		if limit > 0 {
 			noteToolLimit(&m.spent, toolMCP, roundsAfter, limit)
@@ -2787,6 +2814,7 @@ func (s *Session) performRoundRunTools(ctx context.Context, m *messageRounds, r 
 		wasSpent := m.recoveryRounds >= runrecover.MaxRoundsPerMessage
 		round := s.performRecoveries(ctx, r.parsed.Recoveries, &m.recoveryRounds)
 		reply.Recoveries = append(reply.Recoveries, round)
+		reply.noteRecoveries(round)
 		noteToolLimit(&m.spent, toolRecovery, m.recoveryRounds, runrecover.MaxRoundsPerMessage)
 		if round.Problem != "" {
 			r.refusedPastLimit = r.refusedPastLimit || wasSpent
@@ -2826,6 +2854,7 @@ func (s *Session) recordRoundEvaluation(r *replyRound, reply *Reply) {
 		reply.EvaluationProblem = appendProblem(reply.EvaluationProblem, singleLine(err.Error(), maxTrackerFailureBytes))
 	} else {
 		reply.Evaluation = recorded
+		reply.noteCarriedOut("evaluation %s recorded", recorded.ID)
 	}
 }
 
@@ -2907,6 +2936,7 @@ func (s *Session) recordRoundRequests(ctx context.Context, m *messageRounds, r *
 	if r.parsed.Restart != nil {
 		outcome := s.performRestartRequest(*r.parsed.Restart)
 		reply.Restart = &outcome
+		reply.noteRestart(outcome)
 		if err := s.handBackOrCarry(r, renderRestartResult(outcome)); err != nil {
 			return err
 		}
@@ -2915,6 +2945,7 @@ func (s *Session) recordRoundRequests(ctx context.Context, m *messageRounds, r *
 	if r.parsed.LandedDefect != nil {
 		outcome := s.performLandedDefect(ctx, *r.parsed.LandedDefect)
 		reply.LandedDefect = &outcome
+		reply.noteLandedDefect(outcome)
 		if err := s.handBackOrCarry(r, renderLandedDefectResult(outcome)); err != nil {
 			return err
 		}
@@ -2925,6 +2956,7 @@ func (s *Session) recordRoundRequests(ctx context.Context, m *messageRounds, r *
 	if r.parsed.ConfigWrite != nil {
 		outcome := s.performConfigWrite(ctx, *r.parsed.ConfigWrite)
 		reply.ConfigWrites = append(reply.ConfigWrites, outcome)
+		reply.noteConfigWrite(outcome)
 		m.configWriteRounds++
 		if m.configWriteRounds <= maxConfigWriteRounds {
 			r.undelivered += renderConfigWriteResult(outcome)
@@ -2937,6 +2969,7 @@ func (s *Session) recordRoundRequests(ctx context.Context, m *messageRounds, r *
 	if r.parsed.StopCauses != nil {
 		outcome := s.performStopCauses(ctx, *r.parsed.StopCauses)
 		reply.StopCauses = &outcome
+		reply.noteStopCauses(outcome)
 		reply.Reports = append(reply.Reports, outcome.reports...)
 		if err := s.handBackOrCarry(r, renderStopCauseResult(outcome)); err != nil {
 			return err
@@ -2947,6 +2980,7 @@ func (s *Session) recordRoundRequests(ctx context.Context, m *messageRounds, r *
 	if r.parsed.PassRequest != nil {
 		outcome := s.performPassRequest(*r.parsed.PassRequest)
 		reply.PassRequest = &outcome
+		reply.notePassRequest(outcome)
 		if err := s.handBackOrCarry(r, renderPassRequestResult(outcome)); err != nil {
 			return err
 		}
@@ -2955,6 +2989,7 @@ func (s *Session) recordRoundRequests(ctx context.Context, m *messageRounds, r *
 	if r.parsed.Observed != nil {
 		outcome := s.performObserved(*r.parsed.Observed)
 		reply.Observed = &outcome
+		reply.noteObserved(outcome)
 		if err := s.handBackOrCarry(r, renderObservedResult(outcome)); err != nil {
 			return err
 		}

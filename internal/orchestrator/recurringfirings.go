@@ -343,6 +343,16 @@ func (t Trigger) candidates(ctx context.Context, outage runstate.ProviderOutage,
 	if err != nil {
 		problems = append(problems, err)
 	}
+	// A role whose last pass left more to do takes its next at once
+	// (quickstart.go).
+	latest, err := t.latestPasses()
+	if err != nil {
+		problems = append(problems, err)
+	}
+	quickTasks, err := t.quickTasks(latest, epicMode)
+	if err != nil {
+		problems = append(problems, err)
+	}
 	// A critical report nobody has put in front of the Lead Product Manager is
 	// delivered as a firing of her task, in place of her task's own firing: the
 	// delivery is her pass, and it moves her cadence as one. A provider answering
@@ -423,6 +433,14 @@ func (t Trigger) candidates(ctx context.Context, outage runstate.ProviderOutage,
 		}
 		name, task := name, task
 		due := dues[name]
+		if quick := quickTasks[name]; quick != nil && known[name] && due.After(now) {
+			candidates = append(candidates, candidate{
+				name: name, role: task.Role, conversation: roleConversationKey(task.Role), kind: firingTask,
+				due: quick.due, known: true,
+				find: func(context.Context) (passDue, error) { return t.quickTask(name, task, quick, away), nil },
+			})
+			continue
+		}
 		candidates = append(candidates, candidate{
 			name: name, role: task.Role, conversation: roleConversationKey(task.Role), kind: firingTask,
 			due: due, known: known[name], owed: owed[name],
@@ -515,11 +533,21 @@ func (t Trigger) candidates(ctx context.Context, outage runstate.ProviderOutage,
 	for _, agent := range t.instanceNames() {
 		agent, instance := agent, t.Instances[agent]
 		due := dues[agent]
+		dueKnown := known[agent]
+		var quick *quickStart
+		if last, passed := latest[passConversation{domain.RoleProgramManager, agent}]; passed && !away && (!dueKnown || due.After(now)) {
+			if quick, err = t.quickAfter(last, agent, 0); err != nil {
+				problems = append(problems, err)
+			}
+			if quick != nil {
+				due, dueKnown = quick.due, true
+			}
+		}
 		candidates = append(candidates, candidate{
 			name: agent, role: domain.RoleProgramManager, conversation: instanceConversationKey(agent), kind: firingInstance,
-			due: due, known: known[agent], owed: owed[agent],
+			due: due, known: dueKnown, owed: owed[agent],
 			find: func(ctx context.Context) (passDue, error) {
-				return t.pass(ctx, agent, instance, outage, away, due)
+				return t.pass(ctx, agent, instance, outage, away, due, quick)
 			},
 		})
 	}
@@ -587,17 +615,22 @@ func (t Trigger) claimTask(ctx context.Context, name string, task config.Recurri
 		if decided := t.unchanged(ctx, name, task, t.passScope(task.Role, ""), task.Skipping(), 0); decided.skip {
 			return t.recordSkip(ctx, name, task, "", due, decided)
 		}
-		batch := t.amendmentBatch(task)
-		// Filed before the message is composed, so the pass is put the reports
-		// with the rest of the pile it is shown.
-		missing := t.reportMissingCapabilities(ctx, task.Role)
-		addressed := t.addressedTo(task)
-		return t.run(ctx, firing{
-			name: name, pass: passName(claimed), task: task, trigger: runstate.PassTriggerSchedule,
-			message: wakeMessage(name, task, "", t.overdueFor(task), addressed, batch) + missingCapabilitySection(missing), batch: batch, due: due,
-			addressed: addressed,
-		})
+		return t.runTask(ctx, name, task, claimed, due, nil)
 	}}, true, nil
+}
+
+// runTask takes the turns of a recurring task's own pass, once claimed.
+func (t Trigger) runTask(ctx context.Context, name string, task config.RecurringTask, claimed runstate.SweepClaim, due time.Time, quick *quickStart) Fired {
+	batch := t.amendmentBatch(task)
+	// Filed before the message is composed, so the pass is put the reports
+	// with the rest of the pile it is shown.
+	missing := t.reportMissingCapabilities(ctx, task.Role)
+	addressed := t.addressedTo(task)
+	return t.run(ctx, firing{
+		name: name, pass: passName(claimed), task: task, trigger: runstate.PassTriggerSchedule,
+		message: wakeMessage(name, task, "", t.overdueFor(task), addressed, batch) + missingCapabilitySection(missing), batch: batch, due: due,
+		addressed: addressed, quick: quick,
+	})
 }
 
 // firingDone is one firing whose turns are over, carried back to the session

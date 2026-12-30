@@ -557,8 +557,8 @@ func TestAnAnswerWithoutAnAccountIsSaidOutLoud(t *testing.T) {
 	}
 }
 
-// A follow-up turn that gives no account, even after the request for it, leaves
-// the pass with the account its earlier turn gave: not failed, recorded as
+// Two follow-up turns in a row that give no account, even after the request for
+// it, leave the pass with the account its earlier turn gave: not failed, recorded as
 // partial and as missing a report, with the earlier turn's writes standing. The
 // follow-up was told again what its account must hold.
 func TestAFollowUpWithoutAnAccountKeepsTheEarlierOne(t *testing.T) {
@@ -568,7 +568,7 @@ func TestAFollowUpWithoutAnAccountKeepsTheEarlierOne(t *testing.T) {
 	saved := runstate.SavedWrite{Kind: runstate.SavedLaneReport, Revision: 3}
 	role := &wokenRole{answers: []scriptedTurn{
 		{result: &sweep.Result{Status: sweep.StatusMore, Summary: "one finding", Findings: []sweep.Finding{{Issue: "an import", Disposition: sweep.DispositionLeft, Detail: "in the lane report"}}}, saved: []runstate.SavedWrite{saved}},
-		{missing: true},
+		{missing: true}, {missing: true}, {result: complete("never reached")},
 	}}
 	trigger := Trigger{Tasks: hourlyTask("sweep"), Claims: store, Reports: store, Roles: role, Clock: recurringClock{}}
 
@@ -576,7 +576,7 @@ func TestAFollowUpWithoutAnAccountKeepsTheEarlierOne(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Fire() error = %v", err)
 	}
-	if len(role.messages) != 2 || !strings.Contains(role.messages[1], "End this turn with its closing account") || !strings.Contains(role.messages[1], sweep.Fence) {
+	if len(role.messages) != 3 || !strings.Contains(role.messages[1], "End this turn with its closing account") || !strings.Contains(role.messages[1], sweep.Fence) {
 		t.Fatalf("messages = %q, want the follow-up told its closing account again", role.messages)
 	}
 	if !fired.Fired[0].Truncated || fired.Fired[0].Findings != 1 {
@@ -590,8 +590,8 @@ func TestAFollowUpWithoutAnAccountKeepsTheEarlierOne(t *testing.T) {
 	if pass.Failed || !pass.MissingReport || pass.Result == nil || pass.Result.Summary != "one finding" || pass.Result.Status != sweep.StatusMore || len(pass.Saved) != 1 {
 		t.Fatalf("recorded = %+v, want the earlier account kept and the omission recorded", pass)
 	}
-	if !strings.Contains(pass.Problem, "turn 2") || !strings.Contains(pass.Problem, "even after the one request for it") {
-		t.Errorf("problem = %q, want it to say turn 2 gave no account", pass.Problem)
+	if !strings.Contains(pass.Problem, "turn 3") || !strings.Contains(pass.Problem, "even after the request for it, the second turn in a row") || pass.Ended != runstate.PassEndTwoUnreported || pass.ReportRequests != 2 {
+		t.Errorf("pass = %+v, want it to say turns 2 and 3 gave no account and that ended it", pass)
 	}
 }
 

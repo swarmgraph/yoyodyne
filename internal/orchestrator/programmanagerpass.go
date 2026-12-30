@@ -45,7 +45,8 @@ package orchestrator
 // which also paces the retry of a pass that failed. And a provider answering
 // nobody leaves it armed and untaken, since a wake made into the outage asks
 // nothing and would be recorded once a pull; the schedule, which the claim
-// paces, is what records the wait.
+// paces, is what records the wait. Neither the settle window nor the minimum
+// holds a pass that follows one which left more to do (quickstart.go).
 //
 // # A pass may be asked for
 //
@@ -193,6 +194,9 @@ type passWake struct {
 	carried map[string]map[string]time.Time
 	// problems are the streams that could not be read.
 	problems []string
+	// quick is why the pass starts without the usual wait, and nil where it does
+	// not (quickstart.go).
+	quick *quickStart
 }
 
 func (w passWake) armed() bool { return len(w.events) > 0 }
@@ -236,8 +240,10 @@ func (t Trigger) instanceNames() []string {
 // returns claims the pass, once it may start. An error is something
 // that stopped the instance being considered at all, said beside the pull rather
 // than recorded as a pass. The due time is when the pass fell due, where the
-// caller knows, and it rides the pass's record.
-func (t Trigger) pass(ctx context.Context, agent string, instance config.AgentConfig, outage runstate.ProviderOutage, away bool, dueAt time.Time) (passDue, error) {
+// caller knows, and it rides the pass's record. quick is the start without the
+// usual wait its last pass earned, and is taken only where the schedule is not
+// due.
+func (t Trigger) pass(ctx context.Context, agent string, instance config.AgentConfig, outage runstate.ProviderOutage, away bool, dueAt time.Time, quick *quickStart) (passDue, error) {
 	triggers := instance.Triggers
 	request, requested, requestProblem := t.openRequest(agent)
 	if !triggers.Defined() && !requested {
@@ -268,7 +274,10 @@ func (t Trigger) pass(ctx context.Context, agent string, instance config.AgentCo
 		}
 		due, start = owed, start.Due(scheduleSource(agent), fell)
 	}
-	if !due {
+	if !due && quick != nil {
+		wake.quick = quick
+		start = start.Due(scheduleSource(agent), quick.due.UTC().Format(time.RFC3339Nano))
+	} else if !due {
 		if !wake.armed() || !wake.settled(now) || away {
 			return passDue{}, readProblem
 		}
@@ -324,7 +333,7 @@ func (t Trigger) claimPass(ctx context.Context, agent string, instance config.Ag
 		return claimedFiring{settled: &fired}, true, nil
 	}
 	trigger := runstate.PassTriggerSchedule
-	if !due {
+	if !due && wake.quick == nil {
 		trigger = runstate.PassTriggerEvents
 	}
 	return claimedFiring{take: func(ctx context.Context) Fired {
@@ -355,6 +364,7 @@ func (t Trigger) claimPass(ctx context.Context, agent string, instance config.Ag
 			events:    wake.counts(),
 			stops:     wake.stops(),
 			due:       dueAt,
+			quick:     wake.quick,
 			finish: func(answered bool) string {
 				problems := append([]string(nil), wake.problems...)
 				problems = append(problems, t.advance(ctx, agent, wake, answered, now))
@@ -703,6 +713,8 @@ func instanceMessage(agent string, instance config.AgentConfig, due bool, reques
 		why = fmt.Sprintf(": %s asked for this pass, as the pass request %s, at %s.", request.AskedBy.Describe(), request.ID, request.RequestedAt.UTC().Format(time.RFC3339))
 	case due:
 		why = fmt.Sprintf(": your schedule is due, and you pass every %s.", instance.Triggers.Every)
+	case wake.quick != nil:
+		why = fmt.Sprintf(": %s.", wake.quick.Reason.Describe())
 	case wake.armed():
 		why = fmt.Sprintf(": events you watch arrived, and the streams have been quiet for %s since.", PassSettleWindow)
 	}

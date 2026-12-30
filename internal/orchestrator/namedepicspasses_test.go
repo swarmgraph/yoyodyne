@@ -263,7 +263,15 @@ func TestARefusedPassIsCountedOnceAndLosesNothing(t *testing.T) {
 			e := newPassEpics(t)
 			e.end()
 			root := t.TempDir()
-			role := &wokenRole{answers: []scriptedTurn{{result: complete("looked")}, {result: complete("looked")}}}
+			var trigger Trigger
+			role := &handlingRole{wokenRole: wokenRole{answers: []scriptedTurn{{result: complete("looked")}, {result: complete("looked")}}}}
+			// The pass decides the critical report it is shown. Left standing, it
+			// would be more to do, which starts the next pass at once.
+			role.during = func(int) {
+				if pile, shown := trigger.Pile.(*memoryPile); shown {
+					pile.handle("report-1")
+				}
+			}
 			build := func() Trigger {
 				trigger := test.build(t, root)
 				store, err := runstate.NewSweepStore(root, "example")
@@ -282,7 +290,7 @@ func TestARefusedPassIsCountedOnceAndLosesNothing(t *testing.T) {
 				}
 				return len(fired.Fired)
 			}
-			trigger := build()
+			trigger = build()
 			before := snapshot(t, root)
 			for pull := range 10 {
 				if pull == 5 {

@@ -943,7 +943,7 @@ type roleConversation struct {
 // not signed in, no agent fills the role — are all of that kind.
 //
 // An answer with no sweep block is asked once for the block alone, under the
-// same conversation hold. An answer whose block the harness refused, for a
+// same conversation hold, on every turn that leaves it out. An answer whose block the harness refused, for a
 // missing field or any other part of its shape, is handed the refusal's reason
 // and asked once a pass for the corrected block alone, under the same hold, and
 // the corrected block is the turn's account. An unrecovered account fails the pass unless an
@@ -1037,6 +1037,8 @@ func (r roleConversation) Wake(ctx context.Context, role domain.AgentRole, agent
 		ReportsFiled: len(reply.Reports),
 		Admitted:     reply.AdmittedWork(),
 		ActedOn:      reply.ActedOnWork(),
+		OtherActions: reply.OtherActions(),
+		CarriedOut:   reply.CarriedOut,
 		// And the items whose finished documents the conversation keeps held
 		// for sending, which the pass's record says apart from items ruled.
 		HeldForSending: heldForSending(session),
@@ -1067,29 +1069,26 @@ func (r roleConversation) Wake(ctx context.Context, role domain.AgentRole, agent
 		}
 	}
 	if result == nil && extractErr == nil {
-		turn.MissingReport = true
-		if options.RetryReport {
-			// Keep the session and hold: another turn must not intervene between
-			// the work and the request for its account.
-			turn.ReportRetried = true
-			recovered, recoveryErr := session.Send(ctx, sweep.ReportRequest())
-			absorbFollowUp(&turn, session, recovered)
-			if recoveryErr != nil {
-				turn.FailureOutput = session.FailureOutput()
-				turn.ProviderFailed = session.ProviderFailed()
-				return turn, fmt.Errorf("the request for the missing closing report failed; the preceding reply's findings remain unrecorded: %w", recoveryErr)
-			}
-			turn.Turns++
-			latest = recovered.Text
-			turn.Result, turn.ResultProblem = readSweep(role, recovered.Text)
-			turn.MissingReport = turn.Result == nil
-			if turn.MissingReport {
-				turn.ResultProblem = appendProblem(turn.ResultProblem, "the closing report is still missing after the pass's one request for it, so this turn's findings remain unrecorded")
-			}
-			turn.ResultProblem = appendProblem(turn.ResultProblem, recovered.LaneReport.Refusal())
-			for _, refused := range recovered.RefusedBlocks {
-				turn.ResultProblem = appendProblem(turn.ResultProblem, refused)
-			}
+		// Keep the session and hold: another turn must not intervene between the
+		// work and the request for its account, which is not one of the pass's
+		// turns.
+		turn.MissingReport, turn.ReportRetried = true, true
+		recovered, recoveryErr := session.Send(ctx, sweep.ReportRequest())
+		absorbFollowUp(&turn, session, recovered)
+		if recoveryErr != nil {
+			turn.FailureOutput = session.FailureOutput()
+			turn.ProviderFailed = session.ProviderFailed()
+			return turn, fmt.Errorf("the request for the missing closing report failed; the preceding reply's findings remain unrecorded: %w", recoveryErr)
+		}
+		latest = recovered.Text
+		turn.Result, turn.ResultProblem = readSweep(role, recovered.Text)
+		turn.MissingReport = turn.Result == nil
+		if turn.MissingReport {
+			turn.ResultProblem = appendProblem(turn.ResultProblem, "the closing report is still missing after the request for it, so this turn's findings remain unrecorded")
+		}
+		turn.ResultProblem = appendProblem(turn.ResultProblem, recovered.LaneReport.Refusal())
+		for _, refused := range recovered.RefusedBlocks {
+			turn.ResultProblem = appendProblem(turn.ResultProblem, refused)
 		}
 	}
 	// An account refused for its shape is handed back with the refusal's own
@@ -1151,6 +1150,8 @@ func absorbFollowUp(turn *orchestrator.Turn, session *chat.Session, followUp cha
 	turn.ReportsFiled += len(followUp.Reports)
 	turn.Admitted = append(turn.Admitted, followUp.AdmittedWork()...)
 	turn.ActedOn = append(turn.ActedOn, followUp.ActedOnWork()...)
+	turn.OtherActions += followUp.OtherActions()
+	turn.CarriedOut = append(turn.CarriedOut, followUp.CarriedOut...)
 	turn.HeldForSending = heldForSending(session)
 	turn.DocumentsWritten += followUp.DocumentsWritten
 	turn.CriticalReports = append(turn.CriticalReports, session.CriticalReportsShown()...)
@@ -1602,11 +1603,22 @@ func renderSweep(recorded runstate.Sweep) string {
 	if recorded.Failed && recorded.NotStarted == "" {
 		rendered.WriteString("  FAILED PASS: it did not complete\n")
 	}
-	if recorded.ReportRetried {
-		rendered.WriteString("  requested the missing closing report once on this pass\n")
+	if quick := recorded.QuickStart; quick != nil {
+		fmt.Fprintf(&rendered, "  started without the usual wait, because %s (%d of at most %d in a row)\n", quick.Reason.Describe(), quick.InARow, runstate.MaxQuickStarts)
+	}
+	if recorded.ReportRequests > 0 {
+		fmt.Fprintf(&rendered, "  asked for a missing closing report %d time(s)\n", recorded.ReportRequests)
+	} else if recorded.ReportRetried {
+		rendered.WriteString("  asked for a missing closing report on this pass\n")
+	}
+	if recorded.Ended != "" {
+		fmt.Fprintf(&rendered, "  ended because %s\n", recorded.Ended.Describe())
+	}
+	if next := recorded.NextStartedQuickly; next != nil {
+		fmt.Fprintf(&rendered, "  the role's next pass started without the usual wait, at %s\n", next.UTC().Format(time.RFC3339))
 	}
 	if recorded.MissingReport && !recorded.Failed && recorded.Result != nil && !recorded.StoppedForRestart {
-		rendered.WriteString("  a later turn gave no closing report, so the pass kept the account its earlier turns gave\n")
+		rendered.WriteString("  its last turn gave no closing report, so the pass kept the account its earlier turns gave\n")
 	}
 	if recorded.StoppedForRestart {
 		if recorded.Result != nil {

@@ -63,7 +63,8 @@ func (e TriggerEvent) Valid() bool {
 type Triggers struct {
 	// Every is the cadence of the scheduled pass, floored at the recurring-task
 	// minimum for the reason a recurring task is: every pass is a conversation
-	// turn. Zero is no scheduled pass, which leaves the events alone to wake it.
+	// turn. Zero is no scheduled pass: the events wake it, and work its last pass
+	// left.
 	Every Duration `yaml:"every,omitempty" json:"every,omitempty"`
 	// On is the events that wake the instance between scheduled passes.
 	On []TriggerEvent `yaml:"on,omitempty" json:"on,omitempty"`
