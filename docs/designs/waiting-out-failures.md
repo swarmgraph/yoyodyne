@@ -7,22 +7,22 @@ supports:
 covers:
     - internal/recovery
     - internal/orchestrator/forgewait.go
-checked_at: 0a319aa294c7609306f408be0ad1da99161849b8
+checked_at: db32fff3b8328e46fbe748d20ae578d350b370c5
 built: partly built
 parent: stopped-runs-design
 status: active
-revision: 5
+revision: 6
 changed:
     action: amended
     by: architect
-    at: 2026-12-29T04:38:42.174896Z
-    reason: 'Writes two approved proposed changes from the work on a check that failed because the machine could not start a program (yoyodyne-6878g), read in its change at 17495eb7c: the rule is built; a check whose own shell could not be started is included; the merge queue''s hold belongs to the whole queue; nothing is checked ahead while a candidate waits; and which checks are not covered. It also names the exception that the design for one run using up the machine''s processes (yoyodyne-2hhyz) left for this document, and drops the account of a revision that has since landed. It replaces document-7639.1.'
+    at: 2026-12-30T23:02:06.091839Z
+    reason: 'The work on out-of-date built marks (yoyodyne-hczrn): this design said in three places that a check the harness stopped, because its run held too many processes, was not yet treated as the change''s failure. The first piece of that work (yoyodyne-2hhyz) is on main and does so, read at db32fff3b. The three places now say it is built, name where, and say that only a run''s checks are watched. No rule changes.'
 approved:
     policy: approvals.designs
-    revision: 5
+    revision: 6
     by: harness
-    at: 2026-12-29T04:38:42.174896Z
-    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 10, for document-10.1 under the automatic approval policy
+    at: 2026-12-30T23:02:06.091839Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 197, for document-197.1 under the automatic approval policy
 ---
 # What is waited out, and the rerun of untouched tests
 
@@ -34,7 +34,7 @@ It serves the autonomy goal, and the operator's standing rules that the harness 
 
 ## What is built and what is not
 
-Read at main 958923689 on December 27, 2026, except the entry on a machine that could not start a program, read on December 28, 2026 in the change that builds it, at commit 17495eb7c.
+Read at main 958923689 on December 27, 2026, except two entries: the one on a machine that could not start a program, read on December 28, 2026 in the change that builds it, at commit 17495eb7c, and the one on a check the harness stopped, read at main db32fff3b on December 30, 2026.
 
 Built:
 
@@ -47,10 +47,10 @@ Built:
 - At the merge step, asking the forge once to run failing jobs again when they failed only in tests the change does not touch, in `internal/orchestrator/forgererun.go` (yoyodyne-ifd.429.87.7).
 - The shared description of how a command ended, in `internal/execution/ending.go` (yoyodyne-4ia).
 - Running a check again when it failed because [the machine could not start a program](#a-check-that-failed-because-the-machine-could-not-start-a-program), for a run's checks and the merge queue's (yoyodyne-6878g). The machine is read in `internal/execution/machineroom.go`, the failure is recognised in `internal/checks/machineshort.go`, and the waits and reruns are in `internal/orchestrator/machineshort.go` and `internal/orchestrator/mergequeuemachine.go`.
+- The exception to that rule for a check the harness itself stopped because its run held too many processes (yoyodyne-2hhyz). The check is stopped in `internal/execution/runwatch.go`, and judged the change's failure in `internal/checks/runner.go`.
 
 Not built:
 
-- The exception to that rule for a check the harness itself stopped because its run held too many processes (yoyodyne-2hhyz).
 - Recognising how a forge or remote command ended by a typed value rather than by its words (yoyodyne-of9si). Until it is built, those endings are waited out because the shared description's exact words are on the list of recoverable phrases. Section 1 says how long that stands.
 - The same rerun of untouched tests for a check that fails on CI before review.
 
@@ -146,7 +146,7 @@ The harness reads both from the operating system's own records and starts no pro
 **Unless the change filled the machine.** There are two exceptions, and in both the failure is the change's:
 
 - **The check held most of the processes.** The machine was short of processes, and more than half of the user's processes at that reading belonged to the check. It goes to the developer as an ordinary failed check, with the number of processes the check held and the machine's limit. A check's processes are those in its process group and those they started. For a run's check, they also include every process carrying the run's identifier, as [stopping every process a run started](stopping-what-a-run-started.md) describes. A shortage of memory is never judged the change's by this rule: the harness does not measure what memory each process holds.
-- **The harness stopped the check because its run held too many processes,** as [the design for one run using up the machine's processes](stopping-a-runaway-command.md) says. That holds whatever the output says, whatever the machine's reading was, and however small a share of the processes the check held, because the harness knows why the check failed. This exception is not built until yoyodyne-2hhyz is.
+- **The harness stopped the check because its run held too many processes,** as [the design for one run using up the machine's processes](stopping-a-runaway-command.md) says. That holds whatever the output says, whatever the machine's reading was, and however small a share of the processes the check held, because the harness knows why the check failed. It is built (yoyodyne-2hhyz). Only a run's checks can be stopped this way: the merge queue's checks belong to no run, and nothing counts their processes against a limit.
 
 **What the harness does.**
 
@@ -175,8 +175,6 @@ Each piece carries a test that walks its step from the failure to the checked ou
 1. **How a forge or remote command ended, read by type** (yoyodyne-of9si, which earlier revisions called piece 2). The shared description of how a command ended returns a value `internal/recovery` reads with `errors.As`; the forge and remote callers in `internal/publish` and `internal/gitworktree` carry it on the errors they return; `recovery.Recoverable` answers from it as the table in section 1 says; and the shared description's words leave the list of recoverable phrases. Tests: a `gh` command and a remote Git command, each killed and each stopped by its time limit, are waited out and land once the next try succeeds; a cancelled one stops waiting when the run's context ends; one that could not start is held for the development manager with nothing charged; a check stopped by its time limit is unaffected. Expected 150 to 300 changed lines. It stands alone, because the change it was to be combined with (yoyodyne-4ia) has landed.
 2. **The rerun for a check that fails on CI before review,** through the forge adapter, once for each candidate commit and recorded before it is asked for. Expected about 300 changed lines.
 
-The exception for a check the harness stopped is part of the first build piece of [the design for one run using up the machine's processes](stopping-a-runaway-command.md) (yoyodyne-2hhyz), and is sized there.
-
 ## Rejected
 
 - Running every failed check whole again, rerunning touched tests, more than one rerun of a failure confined to untouched tests, or a list of tests to skip.
@@ -193,5 +191,6 @@ The exception for a check the harness stopped is part of the first build piece o
 - Once the typed value is built, a killed, timed-out, unreadable or cancelled forge or remote command is waited out by its typed ending, not by its words, and the shared description's words are gone from the list; one that could not start is held for the development manager; a check's or a provider's ending is not read this way.
 - A failure confined to untouched tests is rerun once, on the same commit, recorded before it starts; a restart never grants a second.
 - A check of a run or of the merge queue is judged the machine's failure only on both signs, the words and the harness's own reading; it is run again at most three times with at most fifteen minutes of waiting, across restarts; no repair attempt is spent; the change never goes to review on it; and a check that held more than half of the user's processes is handed back as the change's failure.
+- A check the harness stopped because its run held too many processes is handed back as the change's failure, with no wait and no rerun, even on a machine read as short.
 - While a merge queue candidate waits for the machine, nothing is checked ahead. While the queue is held for the machine, no candidate is built, checked or reviewed, even after the target branch moves or another entry comes first, and one report is filed.
 - The merge candidate is still checked in full before it lands.
