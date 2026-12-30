@@ -11,22 +11,22 @@ covers:
     - internal/readmodel
     - internal/dashboard
     - internal/cli/document.go
-checked_at: 2d31751e39374b34bcfa36c34eeb06c5315b9658
+checked_at: 6f03b55c5c4d774496b5d86b17c8732b12673205
 built: built
 parent: documents-pass
 status: active
-revision: 6
+revision: 7
 changed:
     action: amended
     by: architect
-    at: 2026-12-27T10:25:16.306892Z
-    reason: 'Carries the approved change from the first page piece: the page for one document now follows section 7 of the owner document page design, with stage, check against the code and what is unsettled above the text, and the header and commit under a Technical details fold.'
+    at: 2026-12-30T20:56:03.499704Z
+    reason: 'Carries the approved change amendment-d05bded54f249255a59ffaa13916004b from the label work (yoyodyne-pilry): the tree line and the page for one document show labels, how much is built first, in place of the stored built value and the state box. Written from the finished change at commit c42050f77. Nothing else in decision 17 changes.'
 approved:
     policy: approvals.designs
-    revision: 6
+    revision: 7
     by: harness
-    at: 2026-12-27T10:25:16.306892Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7324, for document-7324.1 under the automatic approval policy
+    at: 2026-12-30T20:56:03.499704Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 135, for document-135.1 under the automatic approval policy
 ---
 # Documents pass, what is shown: contradictions counted, documents held until epic mode ends, and the tree page
 
@@ -78,11 +78,13 @@ Held documents are counted apart: the page summary says how many need work, how 
 
 ### 17. The tree page
 
-The Design Documents page shows the tree. Every branch opens and closes with a caret, closed below level 1 at first. A summary at the top says at a glance how much needs work, split as in decision 16. Filters show only documents needing review, only those needing update, or either, and a switch beside them shows only what can be worked now. Each line shows the document's built value first, then its state, its size against its limit and its contradictions. The page reads the open epics' scope for the inside test of decision 16 from the same read model status uses.
+The Design Documents page shows the tree. Every branch opens and closes with a caret, closed below level 1 at first. A summary at the top says at a glance how much needs work, split as in decision 16. Filters show only documents needing review, only those needing update, or either, and a switch beside them shows only what can be worked now. Each line shows the document's labels first, as the next paragraph says, then in words where it stands against the code, its size against its limit and its contradictions. The page reads the open epics' scope for the inside test of decision 16 from the same read model status uses.
+
+**The labels (yoyodyne-pilry).** How much of the document is built comes first: Planned, not built yet; Partly built; Built; Not stated; or How much is built could not be read. Beside it stand up to two more, each only where it is true: Disagrees with another document, and Behind the code. A document that only needs review gets no label for it; the words on its line say so. The brief, goals, non-goals and rules have no labels, because they say what is wanted rather than describe what is built. A planned document is never said to be checked against the code or behind it, because it does not describe the code yet. Where the code it plans to change has changed since its latest revision, it says that instead. The words come from `internal/doccoverage/labels.go` through the read model, so the two pages always say the same.
 
 **Where the tree's shape and counts are worked out.** The read model works out the tree, and the page only shows it. That covers which documents are children of which, the branch of documents not placed yet, and every count shown on a branch: how many need work, how many contradict another document, and how many are held until epic mode ends. It reads parents the same way the tree check does, through `internal/doctree`. The Design Documents page, `yoyo status` and `yoyo document tree` all show what the read model hands them, so the three can never disagree about a count. On main at 55470d45 the page still built the tree and its counts in its own script (`internal/dashboard/assets/documents.js`), from the flat list of documents. Each piece that touches these counts moves its part into the read model: piece 9 moves the tree's shape and the branch not placed yet, piece 8 the count of contradictions, and piece 10 the held counts. None of them adds counting to the script. Rejected: leaving the counting in the script, because then `yoyo status` and `yoyo document tree` would each need a second copy of the same rules, and the copies would drift apart.
 
-**Where a line's name leads (yoyodyne-e749).** A document's name on a tree line is a link that opens, in a tab of its own, the dashboard's own page for that one document: `/documents/<id>`, where the id is the document's file name without its extension. That page shows the document as the target branch holds it, at the same commit the tree page's reading was taken at and names, so the two never disagree. It reads the file through the same Git read the tree page's reading already uses, never from the project's checkout. Above the text it shows the document's stage, where it stands against the code, and one line saying what is unsettled in it; then the text, in one of the two views below. The header fields and that commit are under a Technical details fold that opens only on request, as section 7 of [the owner document page design](document-tree-as-the-specification.md) sets. The page itself is served without the token, as `/documents` is today, and its content is read from `/api/documents/<id>`, which the token guards like every other reading. Because the token is kept in the browser's local storage, a new tab already has it. An id that names no active document gets the same answer the dashboard gives for any path it does not serve. The editor link (Open) and the comparison link (Compare) the line has today stay beside the name, unchanged.
+**Where a line's name leads (yoyodyne-e749).** A document's name on a tree line is a link that opens, in a tab of its own, the dashboard's own page for that one document: `/documents/<id>`, where the id is the document's file name without its extension. That page shows the document as the target branch holds it, at the same commit the tree page's reading was taken at and names, so the two never disagree. It reads the file through the same Git read the tree page's reading already uses, never from the project's checkout. The labels its tree line shows stand directly under its title, on a line of their own that is always seen, whether the line below them is open or folded. Above the text the page also shows the document's stage, where it stands against the code unless it is only planned, and one line saying what is unsettled in it; then the text, in one of the two views below. The header fields and that commit are under a Technical details fold that opens only on request, as section 7 of [the owner document page design](document-tree-as-the-specification.md) sets. The page itself is served without the token, as `/documents` is today, and its content is read from `/api/documents/<id>`, which the token guards like every other reading. Because the token is kept in the browser's local storage, a new tab already has it. An id that names no active document gets the same answer the dashboard gives for any path it does not serve. The editor link (Open) and the comparison link (Compare) the line has today stay beside the name, unchanged.
 
 Rejected: linking the name to GitHub's view of the file, because a project with no GitHub remote, or one that lands work on a local branch, would get a dead link, and it needs the network. Rejected: leaving the editor link as the only way in, because it depends on an editor being set up on the machine reading the page.
 
