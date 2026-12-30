@@ -38,14 +38,23 @@ type ClaimedNoRun struct {
 	Says string `json:"says"`
 	// Owner is who moves it next and the act that ends it, as the ownership
 	// registry answers for a stopped run (ownership.KindStoppage): the
-	// development manager, who decides what becomes of a claim with no run
-	// working on it.
+	// development manager, who decides what becomes of a claim whose run ended,
+	// and nobody for an item that never had one, since nothing stopped.
 	Owner ownership.Answer `json:"owner"`
+	// State is the state the item was placed in, in the words of its row, for an
+	// item that needs no decision, and Asks who decides and the question for one
+	// that does. Both are empty where the items were not placed.
+	State string `json:"state,omitempty"`
+	Asks  string `json:"asks,omitempty"`
 }
 
 // Moves is who moves the claim next and what they do, as the clause a line
-// ends on.
+// ends on. For a claim that never had a run it is empty: what clears the mark
+// is in Says.
 func (c ClaimedNoRun) Moves() string {
+	if c.RunID == "" {
+		return ""
+	}
 	return c.Owner.Owner.Possessive() + " to " + c.Owner.Remedy
 }
 
@@ -89,11 +98,8 @@ func ClaimsWithNoRun(claimed []beads.WorkItem, carried map[string]bool, runs Lat
 		}
 		switch {
 		case !ran:
-			holder := "nobody named"
-			if assignee := strings.TrimSpace(item.Assignee); assignee != "" {
-				holder = assignee
-			}
-			entry.Says = fmt.Sprintf("claimed in the tracker by %s, and this harness has no run of it, so a person or an agent working by hand holds it", holder)
+			entry.Owner = ownership.Resolve(ownership.KindStoppage, ownership.Record{NeverRan: true})
+			entry.Says = markedByHandSays(item.Assignee, item.StartedAt)
 		case !run.Status.Terminal():
 			// A run in flight that no listing above carries, such as one whose
 			// record the reading could not place: named rather than dropped.
@@ -129,23 +135,102 @@ type LatestRun interface {
 	Latest(workItemID string) (runstate.State, error)
 }
 
-// renderClaimedNoRun is the line for claimed items no run is working on, and
-// nothing where there are none.
+// renderClaimedNoRun is the lines for claimed items no run is working on, and
+// nothing where there are none. An item whose run ended is listed apart from one
+// that never had a run: a decision may be owed on the first and none is on the
+// second.
 func (s Standing) renderClaimedNoRun() string {
-	if len(s.ClaimedNoRun) == 0 && s.ClaimedNoRunProblem == "" {
-		return ""
+	var ran, never []ClaimedNoRun
+	for _, item := range s.ClaimedNoRun {
+		if item.RunID != "" {
+			ran = append(ran, item)
+		} else {
+			never = append(never, item)
+		}
 	}
 	var rendered strings.Builder
-	fmt.Fprintf(&rendered, "Claimed, with no run working on it (%s):\n", count(len(s.ClaimedNoRun), "item"))
-	listed, further := bound(len(s.ClaimedNoRun))
-	for _, item := range s.ClaimedNoRun[:listed] {
-		fmt.Fprintf(&rendered, "  %s — %s; %s\n", s.named(item.WorkItemID, item.Title), item.Says, item.Moves())
+	list := func(head string, items []ClaimedNoRun, line func(ClaimedNoRun) string) {
+		if len(items) == 0 {
+			return
+		}
+		fmt.Fprintf(&rendered, "%s (%s):\n", head, count(len(items), "item"))
+		listed, further := bound(len(items))
+		for _, item := range items[:listed] {
+			fmt.Fprintf(&rendered, "  %s — %s\n", s.named(item.WorkItemID, item.Title), line(item))
+		}
+		if further > 0 {
+			fmt.Fprintf(&rendered, "  and %d more\n", further)
+		}
 	}
-	if further > 0 {
-		fmt.Fprintf(&rendered, "  and %d more\n", further)
-	}
+	list("Claimed, with no run working on it", ran, func(item ClaimedNoRun) string {
+		switch {
+		case item.Asks != "":
+			return item.Says + ". " + item.Asks
+		case item.State != "":
+			return item.State
+		}
+		return item.Says + "; " + item.Moves()
+	})
+	list("Marked in progress, with no run on record", never, func(item ClaimedNoRun) string {
+		if item.State != "" {
+			return item.State
+		}
+		return item.Says
+	})
 	if s.ClaimedNoRunProblem != "" {
 		fmt.Fprintf(&rendered, "%s%s\n", partialRead, s.ClaimedNoRunProblem)
 	}
 	return rendered.String()
+}
+
+// sayWorkItemPlaces puts the words each item's row was given onto the lists
+// that name the same item, so that a list says what the row says.
+func (s *Standing) sayWorkItemPlaces() {
+	if s.WorkItems == nil || s.WorkItems.Problem != "" {
+		return
+	}
+	asks := func(id string) string {
+		if decision, needed := s.WorkItems.Decisions[id]; needed {
+			return decision.Says()
+		}
+		return ""
+	}
+	for _, refused := range [][]Refused{s.NotStartable, s.AlsoHeld} {
+		for at := range refused {
+			if refused[at].Kind == backlog.HeldForAPerson {
+				refused[at].Asks = asks(refused[at].WorkItemID)
+			}
+		}
+	}
+	if len(s.ClaimedNoRun) == 0 {
+		return
+	}
+	rows := make(map[string]WorkItemRow, len(s.ClaimedNoRun))
+	for _, row := range s.WorkItems.Items {
+		rows[row.ID] = row
+	}
+	for at := range s.ClaimedNoRun {
+		item := &s.ClaimedNoRun[at]
+		if item.Asks = asks(item.WorkItemID); item.Asks != "" {
+			continue
+		}
+		if row, placed := rows[item.WorkItemID]; placed {
+			item.State = s.WorkItems.stateSays(row)
+		}
+	}
+}
+
+// stateSays is a row in one line: its state, its detail, and what it says.
+func (l WorkItemList) stateSays(row WorkItemRow) string {
+	place := l.place(row)
+	says := place.StateName + ". " + place.DetailName
+	if row.Says != "" {
+		says += ": " + row.Says
+	}
+	if row.After != nil {
+		says += ". " + row.After.Says + ": " + row.After.Title + " (" + row.After.ID + ")"
+	} else if row.Detail != DetailByHand {
+		says += ". What moves it next: " + row.Mover
+	}
+	return says
 }

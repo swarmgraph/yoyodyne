@@ -1389,7 +1389,11 @@ func (s *Server) serveWorkItem(writer http.ResponseWriter, request *http.Request
 		refuse(writer, request, http.StatusNotFound, "nothing is served at that path")
 		return
 	}
-	s.serveReading(writer, request, func(ctx context.Context) (any, error) { return s.reader.WorkItem(ctx, id) })
+	s.serveReading(writer, request, func(ctx context.Context) (any, error) {
+		item, err := s.reader.WorkItem(ctx, id)
+		s.placed.onCard(&item)
+		return item, err
+	})
 }
 
 // serveProgramManager is one program manager instance's lane report as JSON,

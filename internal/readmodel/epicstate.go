@@ -1337,6 +1337,8 @@ func (s *epicStandings) member(epic epicscope.Epic, entry epicprogress.Entry, id
 			return stopped(group.Mover)
 		case group.Kind == backlog.HeldForAPerson && group.Awaiting == HeldAwaitingWork:
 			return waits(MoverNobody, "waits for work the development manager decided to wait for")
+		case group.Kind == backlog.HeldForAPerson && group.Awaiting == HeldAwaitingTime:
+			return waits(MoverNobody, "waits until a time the development manager set")
 		case group.Kind == backlog.HeldWaitingOn || group.Kind == backlog.HeldInherited || group.Kind == backlog.HeldCovered:
 			return s.waitsOnItems(epic, id), nil
 		case group.Kind == backlog.HeldByConversation:

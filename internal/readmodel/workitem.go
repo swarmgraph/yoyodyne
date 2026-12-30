@@ -45,6 +45,12 @@ type ItemTracker interface {
 	Show(ctx context.Context, id string) (beads.WorkItem, error)
 }
 
+// ItemLister lists the work items with one status, or all of them where none is
+// named. It is satisfied by beads.Client.
+type ItemLister interface {
+	List(ctx context.Context, status string) ([]beads.WorkItem, error)
+}
+
 // Histories reads what became of the runs recorded for one work item, priced
 // and summarized as `yoyo status` lists them. It is satisfied by
 // *runstate.Store.
@@ -57,6 +63,12 @@ type Histories interface {
 // directory.
 type WorkItemSources struct {
 	Tracker ItemTracker
+	// Items lists every work item, and Gates says which steps only a person can
+	// take have been taken. Both are read only for an item marked in progress
+	// that never had a run, to say what holds it. Nil Items says the open pieces
+	// could not be read, and nil Gates holds an item at every step it declares.
+	Items ItemLister
+	Gates Gates
 	// Runs is the run records, read for the item's latest run. It is optional,
 	// and a reading without one says so in the answer rather than reporting that
 	// nothing ever ran: RunsProblem is why there is none — a state root that
@@ -110,6 +122,13 @@ type WorkItem struct {
 	// HeldBy is who holds the item now: a running run, a person, or nobody, read
 	// from the tracker's assignee and the run beside it (ItemHolder).
 	HeldBy Holder `json:"held_by"`
+	// Decision is what the item asks where it needs a decision, and nil where it
+	// needs none. It comes from the reading that placed every item, so whoever
+	// serves the card adds it; ReadWorkItem reads one item and places none.
+	Decision *WorkItemDecision `json:"decision,omitempty"`
+	// Placed is the state the same reading placed the item in, as its row says
+	// it, and nil where nothing placed it.
+	Placed *WorkItemPlace `json:"placed,omitempty"`
 
 	// Run is the run the harness last made for this item — the one in flight
 	// on it, or the one whose change is preserved on it, or simply the latest —
@@ -220,6 +239,9 @@ func ReadWorkItem(ctx context.Context, sources WorkItemSources, id string) (Work
 		runs.Running = item.Run.RunID
 	}
 	item.HeldBy = ItemHolder(found, runs)
+	if neverRun(found, runs) {
+		item.HeldBy = markedHolder(ctx, sources, found, now)
+	}
 	item.LastConsidered, item.ConsideredProblem = ReadLastConsidered(sources.Passes, found.ID)
 	return item, nil
 }

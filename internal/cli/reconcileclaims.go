@@ -50,7 +50,11 @@ func printClaimsLeftAlone(stdout, stderr io.Writer, left []readmodel.ClaimedNoRu
 		if claim.Title != "" {
 			named += " (" + claim.Title + ")"
 		}
-		fmt.Fprintf(stdout, "left as it is: %s — %s; this sweep settles runs that still owe a step, and no run of this item owes one; %s\n", named, claim.Says, claim.Moves())
+		moves := claim.Moves()
+		if moves != "" {
+			moves = "; " + moves
+		}
+		fmt.Fprintf(stdout, "left as it is: %s — %s; this sweep settles runs that still owe a step, and no run of this item owes one%s\n", named, claim.Says, moves)
 	}
 	if problem != "" {
 		fmt.Fprintf(stderr, "%s\n", problem)

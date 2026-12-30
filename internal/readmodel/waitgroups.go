@@ -221,6 +221,12 @@ func (w *waitGroups) shape(entry backlog.Entry, kind backlog.HoldKind) WaitGroup
 				Next:    "once the work each waits on is closed, the harness puts the stoppage back on her docket for a decision"},
 				ownership.KindHeldWork, ownership.Record{AwaitingWork: true})
 		}
+		if entry.AwaitingUntil != nil {
+			return ownedGroup(WaitGroup{Kind: kind, Awaiting: HeldAwaitingTime,
+				WaitsOn: "wait until a time the development manager set",
+				Next:    "once the time set for each has come, the stoppage is back on the development manager's docket for a decision"},
+				ownership.KindHeldWork, ownership.Record{AwaitingTime: true})
+		}
 		return ownedGroup(WaitGroup{Kind: kind, Awaiting: HeldAwaitingDecision,
 			WaitsOn: "wait on the development manager's decision about a stopped run",
 			Next:    "she decides what becomes of each stopped run: a repair, a re-run, a wait, a re-scope, or an escalation"},
@@ -309,12 +315,13 @@ func inheritedWaits(block beads.InheritedBlock) string {
 
 // heldWaitRank is the order the held pile's groups are listed in: the
 // development manager's decisions first, then what the harness carries out,
-// then what waits on other work or on the named epics.
+// then what waits on other work, on a set time or on the named epics.
 var heldWaitRank = map[HeldWait]int{
 	HeldAwaitingDecision:   0,
 	HeldAwaitingCarryOut:   1,
 	HeldAwaitingWork:       2,
-	HeldAwaitingNamedEpics: 3,
+	HeldAwaitingTime:       3,
+	HeldAwaitingNamedEpics: 4,
 }
 
 // list is the groups in the order a reader acts on them, empty rather than nil.

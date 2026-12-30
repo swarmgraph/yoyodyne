@@ -236,7 +236,7 @@ func everyState() (Sources, map[string]WorkItemRow) {
 		"ex-stopped-approved": row(WorkItemStopped, DetailNeedsDecision, 4, "Stopped at step 4 of 5"),
 		"ex-decided":          row(WorkItemStopped, DetailDecided, 3, "Stopped at step 3 of 5"),
 		"ex-waits":            row(WorkItemStopped, DetailWaitsDecided, 3, "Stopped at step 3 of 5"),
-		"ex-nobody":           row(WorkItemStopped, DetailNeedsDecision, 0, "Stopped, step not known"),
+		"ex-nobody":           row(WorkItemWorkedOn, DetailByHand, 0, "Step not known"),
 		"ex-merged":           row(WorkItemMerged, DetailMerged, 5, "Step 5 of 5"),
 		"ex-retired":          row(WorkItemNotMerged, DetailNotMerged, 0, ""),
 	}
@@ -337,7 +337,7 @@ func TestARowSaysWhySinceWhenAndWhoMovesIt(t *testing.T) {
 		"ex-ready":   {Mover: "The harness", Says: noReasonOnRecord},
 		"ex-parked":  {Mover: "The Lead Product Manager", Says: "until the new year"},
 		"ex-design":  {Mover: "The architect"},
-		"ex-stopped": {Mover: "The development manager"},
+		"ex-stopped": {Mover: "The development manager decides", Says: wordsByKind[runstate.StopUnknown].asks},
 		"ex-merged":  {Mover: "Nobody"},
 	} {
 		row := rows[id]

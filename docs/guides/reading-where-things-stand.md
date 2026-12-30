@@ -584,10 +584,9 @@ has the rule.
   admitted work the development manager decided to wait for, where her `wait`
   [named the item it waits on](conversation/deciding-stopped-work.md#deciding-what-becomes-of-stopped-work)
   and that item is unfinished (the harness's: once the work is closed the
-  stoppage is counted as awaiting her decision again, and her docket and the
-  item's hold say which item closed and when, without waiting for a sweep to
-  record it) — counted in the heading as well, apart
-  from the stoppages awaiting her decision; an
+  stoppage awaits her decision again, and her docket and the
+  item's hold say which item closed and when) — counted in the heading as well,
+  apart from those awaiting her decision, as is one she left until a set time; an
   unresolved directive (the Lead Product Manager's: she ends it, or carries it
   into a document or an item and
   [resolves it into that](conversation/steering-the-work.md#directives-and-the-work-they-pause)

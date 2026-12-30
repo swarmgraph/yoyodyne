@@ -796,7 +796,11 @@ func (s Standing) renderNotStartable() string {
 	if len(s.NotStartable) > 0 {
 		listed, further := bound(len(s.NotStartable))
 		for _, refused := range s.NotStartable[:listed] {
-			fmt.Fprintf(&rendered, "  %s — %s%s\n", s.named(refused.WorkItemID, ""), heldSince(refused.HeldSince, s.ObservedAt), refused.Reason)
+			fmt.Fprintf(&rendered, "  %s — %s%s", s.named(refused.WorkItemID, ""), heldSince(refused.HeldSince, s.ObservedAt), refused.Reason)
+			if refused.Asks != "" {
+				rendered.WriteString(". " + refused.Asks)
+			}
+			rendered.WriteString("\n")
 		}
 		rendered.WriteString(remainder(further, "refused item"))
 	}
@@ -1116,6 +1120,9 @@ func (s Standing) heldSplit() string {
 	// anything to do about them until that work lands.
 	if s.AwaitingWork > 0 {
 		split += fmt.Sprintf("; %d %s admitted work the development manager decided to wait for", s.AwaitingWork, awaits(s.AwaitingWork))
+	}
+	if s.AwaitingTime > 0 {
+		split += fmt.Sprintf("; %d %s a time the development manager set", s.AwaitingTime, awaits(s.AwaitingTime))
 	}
 	if s.AwaitingNamedEpics > 0 {
 		split += fmt.Sprintf("; %d %s the epics the operator named letting the item start, with the decision already recorded", s.AwaitingNamedEpics, awaits(s.AwaitingNamedEpics))

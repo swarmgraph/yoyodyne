@@ -9,7 +9,8 @@ package readmodel
 // its own. The
 // tests are asked in the design's order and the first that holds decides:
 // closed; carried by a run in flight or an approved change in a merge queue;
-// held after a run that stopped; held for any other reason; otherwise ready. An
+// held after a run that stopped; marked in progress with no run ever recorded;
+// held for any other reason; otherwise ready. An
 // item no test can place because a record could not be read is shown as one that
 // cannot be read, never left out.
 
@@ -26,6 +27,8 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/backlog"
 	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/directive"
+	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/humangate"
 	"github.com/mason-bryant/yoyodyne/internal/ownership"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
@@ -103,13 +106,14 @@ type workItemPlacer struct {
 	unowned  map[string]ClaimedNoRun
 	refused  map[string]Refused
 	landed   map[string]workLanding
+	gates    Gates
 }
 
 // readWorkItemList places every item in listed, the listing the standing
 // was answered from.
 func readWorkItemList(ctx context.Context, sources Sources, standing *Standing, places *queuePlaces, scope EpicScope, listed []beads.WorkItem, listedErr error) *WorkItemList {
 	list := &WorkItemList{ObservedAt: standing.ObservedAt, States: WorkItemStates(), Steps: WorkItemSteps(), StepsSay: WorkItemStepsSay,
-		Items: []WorkItemRow{}, Priorities: []WorkItemPriorityCount{}, WithFinished: true}
+		Items: []WorkItemRow{}, Priorities: []WorkItemPriorityCount{}, WithFinished: true, Decisions: map[string]WorkItemDecision{}}
 	switch {
 	case sources.Tracker == nil:
 		list.Problem = "nothing was wired to read the work items"
@@ -143,7 +147,10 @@ func readWorkItemList(ctx context.Context, sources Sources, standing *Standing, 
 			continue
 		}
 		seen[item.ID] = true
-		row := placer.place(item)
+		row, decision := placer.place(item)
+		if decision != nil {
+			list.Decisions[row.ID] = *decision
+		}
 		row.Order = len(list.Items)
 		list.Items = append(list.Items, row)
 		counts[row.Detail]++
@@ -170,13 +177,8 @@ func newWorkItemPlacer(ctx context.Context, sources Sources, standing *Standing,
 		records: records, read: map[string]runRead{},
 		outlines: make(map[string]runstate.RunOutline, len(outlines)), latest: map[string]runstate.RunOutline{},
 		carrying: map[string]RunningRun{}, starting: map[string]DispatchWait{}, queued: map[string]QueueEntryStanding{},
-		unowned: map[string]ClaimedNoRun{}, refused: map[string]Refused{}, landed: map[string]workLanding{}}
-	for _, item := range listed {
-		p.items[item.ID] = item
-		if parent := item.DecomposedFrom(); parent != "" {
-			p.pieces[parent] = append(p.pieces[parent], item.ID)
-		}
-	}
+		unowned: map[string]ClaimedNoRun{}, refused: map[string]Refused{}, landed: map[string]workLanding{}, gates: sources.Gates}
+	p.know(listed)
 	for _, run := range outlines {
 		p.outlines[run.RunID] = run
 		if _, newer := p.latest[run.WorkItemID]; !newer && run.WorkItemID != "" {
@@ -292,10 +294,20 @@ type placed struct {
 	after     *WorkItemAfter
 	step      int
 	afterStop bool
+	// decision is what the item asks, where it needs a decision. Its question
+	// and who decides are what the row says and names as the mover.
+	decision *WorkItemDecision
 }
 
-func (p *workItemPlacer) place(item beads.WorkItem) WorkItemRow {
-	at := p.placeOf(item)
+func (p *workItemPlacer) place(item beads.WorkItem) (WorkItemRow, *WorkItemDecision) {
+	return p.row(item, p.placeOf(item))
+}
+
+// row is an item's row for the place it was given.
+func (p *workItemPlacer) row(item beads.WorkItem, at placed) (WorkItemRow, *WorkItemDecision) {
+	if at.decision != nil {
+		at.mover, at.says = at.decision.Decider, at.decision.Asks
+	}
 	row := WorkItemRow{ID: item.ID, Title: item.Title, Priority: item.Priority, State: at.state, Detail: at.detail,
 		Says: singleLine(at.says, maxRowSaysBytes), Mover: at.mover, After: at.after,
 		Step: at.step, StepSays: stepSays(at.state, at.detail, at.step, at.afterStop)}
@@ -310,7 +322,7 @@ func (p *workItemPlacer) place(item beads.WorkItem) WorkItemRow {
 	if item.PlacedFirst() != nil && item.Status != trackerClosed {
 		row.PlacedFirst = "placed first among P" + fmt.Sprint(item.Priority)
 	}
-	return row
+	return row, at.decision
 }
 
 func (p *workItemPlacer) placeOf(item beads.WorkItem) placed {
@@ -338,7 +350,7 @@ func (p *workItemPlacer) placeOf(item beads.WorkItem) placed {
 		}
 	}
 	if ran && latest.AwaitingMergeQueue() || held && (hold.MergeQueued || hold.MergeQueueHandedBack) {
-		return p.placeQueued(latest, hold)
+		return p.placeQueued(item, latest, hold)
 	}
 	entry, admitted := p.queue.entries[item.ID]
 	if p.queue.err != nil {
@@ -347,14 +359,16 @@ func (p *workItemPlacer) placeOf(item beads.WorkItem) placed {
 	// 3. Held after a run that stopped.
 	if runID, raised := runstate.RaisedBy(item.Parking.Reason()); raised {
 		run, known := p.run(runID)
-		at := placed{state: WorkItemStopped, detail: DetailCannotBeMet, mover: moverName(ownership.MoverDevelopmentManager), step: p.stepOf(runID)}
+		at := placed{state: WorkItemStopped, detail: DetailCannotBeMet, step: p.stepOf(runID)}
+		recorded := item.Parking.Reason()
 		if known {
-			at.says, at.since = run.EscalationReason(), stoppedAt(run)
+			recorded, at.since = run.EscalationReason(), stoppedAt(run)
 		}
+		at.decision = decisionOf(runstate.StopEscalated, ownership.Resolve(ownership.KindStoppage, ownership.Record{}).Owner, recorded, at.since)
 		return at
 	}
 	if item.Parking.Parked() {
-		return p.heldBack(DetailParked, item.Parking.Reason(), item.ParkedAt, ownership.Record{Parked: true}, hold, held)
+		return p.parked(item, hold, held)
 	}
 	if admitted && entry.NeedsDesign && ran && latest.RaisedForDesign() {
 		return placed{state: WorkItemStopped, detail: DetailDesignFirst, says: latest.LandingReason, since: stoppedAt(latest),
@@ -443,11 +457,11 @@ func (p *workItemPlacer) runWaitMover(state runstate.State, run RunningRun) stri
 
 // placeQueued is an item whose approved change is in a merge queue, or was
 // handed back by one.
-func (p *workItemPlacer) placeQueued(run runstate.State, hold backlog.Hold) placed {
+func (p *workItemPlacer) placeQueued(item beads.WorkItem, run runstate.State, hold backlog.Hold) placed {
 	at := placed{state: WorkItemApproved, detail: DetailInQueue, mover: moverName(ownership.MoverHarness), step: stepApproved}
 	if hold.MergeQueueHandedBack {
-		at.detail, at.says, at.since, at.mover = DetailHandedBack, hold.Reason, hold.Since, moverName(ownership.MoverDevelopmentManager)
-		return at
+		at.detail, at.since = DetailHandedBack, hold.Since
+		return p.placeHandedBack(item, hold, at)
 	}
 	if run.MergeQueue != nil {
 		at.since = run.MergeQueue.AdmittedAt
@@ -466,22 +480,78 @@ func (p *workItemPlacer) placeQueued(run runstate.State, hold backlog.Hold) plac
 	return at
 }
 
+// placeHandedBack is who moves a change the merge queue gave the development
+// manager, and why. The question is asked only while no decision about the run
+// stands: one already made says what it waits for instead.
+func (p *workItemPlacer) placeHandedBack(item beads.WorkItem, hold backlog.Hold, at placed) placed {
+	decision, decided := p.decisionAbout(item.ID, hold.RunID)
+	if open := p.replacedBy(item.ID, decision, decided); len(open) > 0 {
+		return p.covered(open, decision.DecidedAt, at.step)
+	}
+	if waits := strings.TrimSpace(hold.WaitsOn); waits != "" && p.unfinished(waits) {
+		at.says, at.mover, at.after = "the development manager decided to wait for another item", "", p.afterItem("Waits on", waits)
+		return at
+	}
+	if p.waitsUntil(hold, &at) {
+		return at
+	}
+	if !hold.Decided {
+		at.decision = p.decisionAboutHold(item.ID, hold, decision, decided)
+		return at
+	}
+	// The hold's reason opens with the queue's account, which can fill the row
+	// before it reaches the decision, so the row says the decision alone.
+	at.says = awaitingCarryOutClause
+	record := ownership.Record{AwaitingCarryOut: true}
+	switch {
+	case hold.WaitsOnParking && item.Parking.Parked():
+		at.says, record = awaitingUnparkingClause, ownership.Record{Parked: true}
+	case hold.WaitsOnNamedEpics:
+		at.says = awaitingNamedEpicsClause
+	}
+	at.mover = moverName(ownership.Resolve(ownership.KindHeldWork, record).Owner)
+	return at
+}
+
+// waitsUntil says a decision to wait until a set time and who ends the wait, and
+// is false where no such wait stands. The hold alone says whether it does, so
+// that the row and the not-startable line never disagree about the time.
+func (p *workItemPlacer) waitsUntil(hold backlog.Hold, at *placed) bool {
+	if hold.WaitsUntil.IsZero() {
+		return false
+	}
+	at.says = waitsUntilSays(hold.WaitDecidedAt, hold.WaitsUntil)
+	at.mover = moverName(ownership.Resolve(ownership.KindHeldWork, ownership.Record{AwaitingTime: true}).Owner)
+	return true
+}
+
+// replacedBy is the open pieces an item was split into by the decision about
+// its run, and none where that is not what was decided.
+func (p *workItemPlacer) replacedBy(item string, decision runstate.TriageDecision, decided bool) []string {
+	if !decided || decision.Decision != runstate.TriageDecisionRescope {
+		return nil
+	}
+	return p.openPieces(item)
+}
+
 // placeHeld is an item held after a run that stopped.
 func (p *workItemPlacer) placeHeld(item beads.WorkItem, hold backlog.Hold) placed {
 	at := placed{state: WorkItemStopped, detail: DetailNeedsDecision, says: hold.Reason, since: hold.Since,
 		mover: moverName(ownership.Resolve(ownership.KindHeldWork, ownership.Record{}).Owner), step: p.stepOf(hold.RunID)}
 	decision, decided := p.decisionAbout(item.ID, hold.RunID)
-	if decided && decision.Decision == runstate.TriageDecisionRescope {
-		if open := p.openPieces(item.ID); len(open) > 0 {
-			return p.covered(open, decision.DecidedAt, at.step)
-		}
+	if open := p.replacedBy(item.ID, decision, decided); len(open) > 0 {
+		return p.covered(open, decision.DecidedAt, at.step)
 	}
 	if waits := strings.TrimSpace(hold.WaitsOn); waits != "" && p.unfinished(waits) {
 		at.detail, at.mover, at.after = DetailWaitsDecided, "", p.afterItem("Waits on", waits)
+	} else if p.waitsUntil(hold, &at) {
+		at.detail, at.since = DetailWaitsDecided, hold.WaitDecidedAt
+		return at
 	} else if hold.Decided {
 		at.detail = DetailDecided
 		at.mover = moverName(ownership.Resolve(ownership.KindHeldWork, ownership.Record{AwaitingCarryOut: true}).Owner)
 	} else {
+		at.decision = p.decisionAboutHold(item.ID, hold, decision, decided)
 		return at
 	}
 	if decided {
@@ -490,7 +560,9 @@ func (p *workItemPlacer) placeHeld(item beads.WorkItem, hold backlog.Hold) place
 	return at
 }
 
-// decisionAbout is the decision standing about the stopped run a hold names.
+// decisionAbout is the decision standing about the run a hold names, and false
+// where none does: a repair carried out since, or a wait that ran out, decides
+// nothing about what holds the item now.
 func (p *workItemPlacer) decisionAbout(workItemID, runID string) (runstate.TriageDecision, bool) {
 	run, known := p.run(runID)
 	if !known {
@@ -501,21 +573,30 @@ func (p *workItemPlacer) decisionAbout(workItemID, runID string) (runstate.Triag
 		return runstate.TriageDecision{}, false
 	}
 	standing, found := runstate.StandingAboutRunIn(run, counters, p.now)
-	return standing.TriageDecision(), found
+	return standing.TriageDecision(), found && standing.Rule.Decided
 }
 
 // placeClaimed is an item the tracker marks in progress that no run in flight
 // carries.
 func (p *workItemPlacer) placeClaimed(item beads.WorkItem, latest runstate.State, ran bool) placed {
+	if !ran && item.Status == backlog.StatusClaimed {
+		return p.placeNeverRun(item)
+	}
+	if ran && latest.Status == runstate.StatusSucceeded {
+		if at, held := p.heldWhileMarked(item); held {
+			return at
+		}
+	}
 	if claim, unowned := p.unowned[item.ID]; unowned {
-		at := placed{state: WorkItemStopped, detail: DetailNeedsDecision, says: "no run is carrying it: " + claim.Says, mover: moverName(claim.Owner.Owner)}
-		if claim.RunID != "" {
-			at.step = p.stepOf(claim.RunID)
-			if run, known := p.run(claim.RunID); known {
-				at.since = stoppedAt(run)
+		kind, since, recorded := runstate.StopUnknown, time.Time{}, claim.Says
+		if run, known := p.run(claim.RunID); known {
+			kind, since = stopKind(run), stoppedAt(run)
+			if words := stopRecorded(run); words != "" {
+				recorded = words
 			}
 		}
-		return at
+		return placed{state: WorkItemStopped, detail: DetailNeedsDecision, since: since, step: p.stepOf(claim.RunID),
+			decision: decisionOf(kind, claim.Owner.Owner, recorded, since)}
 	}
 	if ran && latest.Status.Terminal() {
 		at := placed{state: WorkItemApproved, detail: DetailLanding, step: stepApproved, mover: moverName(ownership.MoverHarness)}
@@ -548,6 +629,70 @@ func (p *workItemPlacer) placeClaimed(item beads.WorkItem, latest runstate.State
 	return p.unreadable(why)
 }
 
+// know takes in the items listed, and which is a piece of which.
+func (p *workItemPlacer) know(listed []beads.WorkItem) {
+	for _, item := range listed {
+		p.items[item.ID] = item
+		if parent := item.DecomposedFrom(); parent != "" {
+			p.pieces[parent] = append(p.pieces[parent], item.ID)
+		}
+	}
+}
+
+// placeNeverRun is an item marked in progress that never had a run. Nothing
+// stopped, so nobody owes a decision on it: what holds it is said, then its open
+// pieces, and otherwise the mark itself.
+func (p *workItemPlacer) placeNeverRun(item beads.WorkItem) placed {
+	if at, held := p.heldWhileMarked(item); held {
+		return at
+	}
+	if open := p.openPieces(item.ID); len(open) > 0 {
+		return p.covered(open, time.Time{}, stepUnknown)
+	}
+	return placed{state: WorkItemWorkedOn, detail: DetailByHand, says: markedByHandSays(item.Assignee, item.StartedAt), since: item.StartedAt,
+		mover: moverName(ownership.Resolve(ownership.KindStoppage, ownership.Record{NeverRan: true}).Owner)}
+}
+
+// heldWhileMarked is an item marked in progress that something else holds: a
+// role's conversation does it, it is parked, it needs a design, or it needs a
+// step only a person can take. The backlog leaves an item so marked out of its
+// order, so the holds are read from the item itself. The list has already placed
+// a parked one (placeOf); the holder line asks here first.
+func (p *workItemPlacer) heldWhileMarked(item beads.WorkItem) (placed, bool) {
+	if item.Parking.Parked() {
+		return p.parked(item, backlog.Hold{}, false), true
+	}
+	entry := backlog.Entry{ID: item.ID, Executor: item.Executor, NeedsDesign: domain.NeedsDesign(item.Labels)}
+	if declared := humangate.Of(item); declared.Pending(nil).Holds() {
+		var discharged map[string][]string
+		if p.gates != nil {
+			// Gates that cannot be read hold, as they do for the queue.
+			discharged, _ = p.gates.DischargedGates()
+		}
+		entry.HumanGates = declared.Pending(discharged[item.ID])
+	}
+	if entry.Executor.DeveloperRun() && !entry.NeedsDesign && !entry.HumanGates.Holds() {
+		return placed{}, false
+	}
+	return p.placeHeldBack(item, entry)
+}
+
+// markedByHandSays is what is known of a mark no run of the harness is behind.
+// The harness writes its own claims under a person's name too, so the mark is
+// said to be under the name and never that the person is working on it.
+func markedByHandSays(assignee string, since time.Time) string {
+	under := "under no name"
+	if name := strings.TrimSpace(assignee); name != "" {
+		under = "under the name " + name
+	}
+	when := "since when is not recorded"
+	if !since.IsZero() {
+		when = "since " + localMoment(since)
+	}
+	return "marked in progress " + under + ", " + when + "; the harness has no run of it; " +
+		"the mark clears when the item is closed or put back to open, or when a run takes it"
+}
+
 // unreadable is an item a record that could not be read leaves unplaced.
 func (p *workItemPlacer) unreadable(why string) placed {
 	return placed{state: WorkItemHeldBack, detail: DetailUnreadable, mover: moverName(ownership.MoverHarness),
@@ -563,6 +708,10 @@ func (p *workItemPlacer) heldBack(detail WorkItemDetailKey, says string, since t
 		at.step, at.afterStop = p.stepOf(hold.RunID), true
 	}
 	return at
+}
+
+func (p *workItemPlacer) parked(item beads.WorkItem, hold backlog.Hold, afterStop bool) placed {
+	return p.heldBack(DetailParked, item.Parking.Reason(), item.ParkedAt, ownership.Record{Parked: true}, hold, afterStop)
 }
 
 func (p *workItemPlacer) covered(open []string, since time.Time, stoppedStep int) placed {

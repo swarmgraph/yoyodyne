@@ -1298,6 +1298,13 @@ textarea:focus-visible {
   font-size: var(--size-14);
 }
 
+.card-choices {
+  margin: 0;
+  padding-left: var(--gap-16);
+  display: grid;
+  gap: var(--gap-4);
+}
+
 .card-none {
   color: var(--muted);
   font-style: italic;

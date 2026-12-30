@@ -140,7 +140,7 @@ test("the front page's link opens every work item through the one dashboard", as
   expect((await request.response()).status()).toBe(200);
 
   await expect(page.locator("#page")).toHaveAttribute("data-state", "ready");
-  await expect(page.locator("#work-items-rows > tr")).toHaveCount(17);
-  await expect(page.locator("#work-items-says")).toContainText("17 items of 191.");
+  await expect(page.locator("#work-items-rows > tr")).toHaveCount(18);
+  await expect(page.locator("#work-items-says")).toContainText("18 items of 192.");
   await expect(page.getByRole("navigation", { name: "Factories" })).toContainText("This page: yoyodyne");
 });
