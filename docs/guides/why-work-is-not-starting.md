@@ -52,7 +52,8 @@ first of these on record:
 4. The scheduler's account of the slots its latest look left empty, where it
    names a cause, such as the limit on open pull requests with the count and the
    limit.
-5. Every developer slot being taken.
+5. Every developer slot being taken. A document being landed and a run whose
+   process is gone hold no slot, so neither counts.
 
 The second and fourth count only while the scheduler is still looking: once its
 latest look began more than ten minutes ago, it has hung, and what it said

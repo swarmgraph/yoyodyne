@@ -259,8 +259,8 @@ func laterOf(a, b time.Time) time.Time {
 // item no reason explains although the session reads as choosing work, or where
 // the session's latest look began too long ago to answer for anything. Any
 // other answer is returned as it is.
-func (r StartReasons) unstarted(stopped Stall, sources Sources, running int, now time.Time, ready []backlog.Entry) Stall {
-	if stopped.Problem != "" || (stopped.Reason != "" && stopped.Reason != ReasonSessionIdle) || r.pulled.IsZero() || sources.Capacity <= running || !r.stood(sources, now) {
+func (r StartReasons) unstarted(stopped Stall, sources Sources, taken int, now time.Time, ready []backlog.Entry) Stall {
+	if stopped.Problem != "" || (stopped.Reason != "" && stopped.Reason != ReasonSessionIdle) || r.pulled.IsZero() || sources.Capacity <= taken || !r.stood(sources, now) {
 		return stopped
 	}
 	if stopped.Reason == ReasonSessionIdle && r.looked {

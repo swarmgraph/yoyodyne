@@ -497,9 +497,13 @@ unused filter definitions do not refuse restoration.
 The last reading the sweep takes — after every settlement above and before the
 runs it continues, below — is whether anything is happening at all. When
 no developer run has started or ended for `--stall-after` — ten minutes by
-default — the tracker reports work ready, the scheduler's own records show it
-waiting that long too, and no hold, no still-moving run, no provider usage window
-and no move onto a new build within its limit accounts for it, that is recorded against the product as a stall and said here.
+default — some ready item has [no reason on
+record](why-work-is-not-starting.md#why-each-ready-item-has-not-started) for not
+having started, the scheduler's own records show work waiting that long too, and
+no hold, no still-moving run, no provider usage window and no move onto a new
+build within its limit accounts for it, that is recorded
+against the product as a stall and said here. It counts only the items with no
+reason, so a queue whose every ready item has one records no stall.
 The stall is counted from the later of the last run start or end and when the
 scheduler's records date the wait, so work that has just become ready after an
 idle spell, or that a just-restarted scheduler has not yet pulled, is not a

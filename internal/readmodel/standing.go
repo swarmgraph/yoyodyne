@@ -2507,7 +2507,8 @@ func readSlots(sources Sources, running []RunningRun) []DeveloperSlotStanding {
 // rule readSlots places them by: a document's landing is counted on its own,
 // and a run whose worker is gone holds none. It is what the capacity line says
 // is in the slots, so that line and the health check's slot holders count the
-// same runs.
+// same runs, and what decides that every slot is taken, so that is never said
+// beside a slot counted free.
 func holdingSlots(running []RunningRun) int {
 	holding := 0
 	for _, run := range running {
@@ -2832,9 +2833,10 @@ func readNotStartable(ctx context.Context, sources Sources, held switches, runni
 	// other surface reads. It names no reason when the harness would start the next
 	// pullable item, which is what makes a pullable item's absence from this line
 	// mean something.
-	stopped := whyNothingStarts(sources, held, len(running), now)
+	taken := holdingSlots(running)
+	stopped := whyNothingStarts(sources, held, taken, now)
 	reasons := startReasonsOf(sources, stopped, held, now)
-	stopped = reasons.unstarted(stopped, sources, len(running), now, slices.DeleteFunc(slices.Clone(queue.Entries), func(entry backlog.Entry) bool {
+	stopped = reasons.unstarted(stopped, sources, taken, now, slices.DeleteFunc(slices.Clone(queue.Entries), func(entry backlog.Entry) bool {
 		_, carried := inFlight[entry.ID]
 		return carried || !entry.Ready || len(coverage.Covering(entry.ID)) > 0 || pausedBy(held.pausing, entry.ID) != nil
 	}))

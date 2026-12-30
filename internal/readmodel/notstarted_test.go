@@ -200,6 +200,68 @@ func TestAReadyItemWithNoReasonBesideAFreeSlotIsStillAStall(t *testing.T) {
 	surfacesAgree(t, sources, ready, "item-a")
 }
 
+// slotlessRuns is outlinedRuns that also says which runs in flight the
+// scheduler counts as holding no developer slot.
+type slotlessRuns struct {
+	*outlinedRuns
+	slotless string
+}
+
+func (f slotlessRuns) HoldsDeveloperSlotNow(state runstate.State, _ time.Time) bool {
+	return state.HoldsDeveloperSlot() && state.RunID != f.slotless
+}
+
+// A run in flight that holds no developer slot does not make the slots full: a
+// document being landed, or a run whose worker is gone, beside a slot that is
+// free leaves an item with no reason a stall and the empty slot a problem.
+func TestARunHoldingNoSlotIsNoReasonAReadyItemHasNotStarted(t *testing.T) {
+	t.Parallel()
+	developing := placedRun(1, "work-one", runstate.StatusRunning, runstate.PhaseDeveloping)
+	other := placedRun(2, "work-two", runstate.StatusRunning, runstate.PhaseDeveloping)
+	landing := other
+	landing.Document = &runstate.DocumentPublication{}
+	notKnown := &runstate.EmptySlots{Cause: ownership.EmptySlotNotKnown, Reason: "the scheduler could not name why", Slots: []int{2}, Ready: 1}
+	for name, test := range map[string]struct {
+		second   runstate.State
+		slotless string
+		account  *runstate.EmptySlots
+	}{
+		"a document landing":                    {second: landing, account: notKnown},
+		"a document landing, nothing reported":  {second: landing},
+		"a run whose slot is freed":             {second: other, slotless: other.RunID, account: notKnown},
+		"a run with its slot freed, unreported": {second: other, slotless: other.RunID},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			sources, ready := notStartedReading(time.Minute, test.account, readyItem("item-a", nil))
+			// The latest look began too long ago to have left a reason.
+			if test.account == nil {
+				pulled := moment.Add(-11 * time.Minute)
+				sources.WatchPulls = fakePulls{session: "watch-1", at: &pulled}
+			}
+			runs := sources.Runs.(*outlinedRuns)
+			runs.incomplete = []runstate.State{developing, test.second}
+			runs.recorded = runs.incomplete
+			sources.Runs, sources.Capacity = slotlessRuns{runs, test.slotless}, 2
+			standing, said := surfacesAgree(t, sources, ready, "item-a")
+			for surface, words := range said {
+				if strings.Contains(words, "every developer slot is taken") {
+					t.Errorf("%s says the slots are full beside a free one:\n%s", surface, words)
+				}
+			}
+			if standing.FreeSlots != nil || (test.account != nil && standing.EmptySlots == nil) {
+				t.Errorf("free slots = %+v, empty slots = %+v; want the problem kept", standing.FreeSlots, standing.EmptySlots)
+			}
+			// With both slots held, that is the reason, and it is no stall.
+			runs.incomplete = []runstate.State{developing, other}
+			sources.Runs = slotlessRuns{outlinedRuns: runs}
+			if full := ReadStanding(context.Background(), sources); full.WaitingForSlot == nil || full.FreeSlots != nil {
+				t.Errorf("with every slot held, waiting for a slot = %+v and free slots = %+v", full.WaitingForSlot, full.FreeSlots)
+			}
+		})
+	}
+}
+
 // Before the item and the slot have stood ten minutes the item is ready, with
 // nothing said against it.
 func TestAReadyItemWithNoReasonIsNotAStallBeforeTenMinutes(t *testing.T) {
