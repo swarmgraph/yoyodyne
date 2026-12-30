@@ -12,22 +12,22 @@ covers:
     - internal/cli/dashboardacts.go
     - internal/cli/dashboardchild.go
     - internal/maystart/inside.go
-checked_at: 3eeac684feccf493de2032b66937220186a4e524
+checked_at: 779c822a2dc4322b09c93b00471f7f17eb506893
 built: partly built
 parent: dashboard
 status: active
-revision: 9
+revision: 10
 changed:
     action: amended
     by: architect
-    at: 2026-12-29T13:29:22.085968Z
-    reason: 'yoyodyne-46bsa: how to run the dashboard''s browser tests now has a guide of its own, on main at 3eeac684f. The link under A developer''s own run opens that guide instead of the old section of the guide on running the checks. Nothing else changes.'
+    at: 2026-12-30T04:47:58.585932Z
+    reason: 'yoyodyne-x3ma4: on December 29, 2026 the operator asked to answer their own decisions on the work item they are about, and this design ruled that out. It now names each new act, the code that carries it out, the grant it needs and the record it writes. It answers the three points the reviewer raised on document-212.1: it says the acts about epics change rule 2 of the epic mode part and section 1 of the epic mode design, and that build piece 8 waits until both allow them; the list of what is not built names the new decisions, and says the view of every work item is on a page of its own; and sending waits until the design it links to, with pieces 7a, 7b and 8, is on main. No command''s refusal is widened, and merging a pull request stays on GitHub.'
 approved:
     policy: approvals.designs
-    revision: 9
+    revision: 10
     by: harness
-    at: 2026-12-29T13:29:22.085968Z
-    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 76, for document-76.1 under the automatic approval policy
+    at: 2026-12-30T04:47:58.585932Z
+    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 217, for document-217.1 under the automatic approval policy
 ---
 # The dashboard
 
@@ -51,9 +51,15 @@ On December 16, 2026 this design replaced four designs, under the documents pass
 
 ## What is built and what is not
 
-Built, as the part description says: the read model and every query below; the main page in the order below, with its rules on figures, folding, labels and times; the Blocked list in groups and the separate list of reports not yet handled; the summary; usage limits; the team at work; what the spend accomplished; the backlog, delivery and Design Documents pages and the page for one document; the security rules; approve, decline and ask about it first; the supervisor's handling of the dashboard and its generated token; and the browser tests, with the machine set up for them.
+Built, as the part description says: the read model and every query below; the main page in the order below, with its rules on figures, folding, labels and times; the Blocked list in groups and the separate list of reports not yet handled; the summary; usage limits; the team at work; what the spend accomplished; the work items page, which shows every work item and its state; the backlog, delivery and Design Documents pages and the page for one document, with the acts that page takes; the security rules; approve, decline and ask about it first; the supervisor's handling of the dashboard and its generated token; and the browser tests, with the machine set up for them.
 
-Not built: the view of every work item, which [its own design](every-work-item-and-its-state.md) describes; and the two acts on an item's card, starting a run and releasing a hold, described under acting from the dashboard. Everything under Deferred is left out on purpose.
+Not built:
+
+- the view of every work item on the main page. It is on a page of its own today, and [its design](every-work-item-and-its-state.md) says which of its build pieces are built;
+- the operator's decisions on a work item: answering one on the item's row or card, answering a role's question on the page, recording a step only a person can take, the acts about open epics and their budgets, and the link to a pull request a person merges. Acting from the dashboard, below, sets each of them;
+- the two acts on an item's card, starting a run and releasing a hold, also described there.
+
+Everything under Deferred is left out on purpose.
 
 The rules every page follows are in [Dashboard styles](../parts/dashboard-styles.md), and that document keeps the one list of which of them are not built yet. The change that builds a rule takes it off that list. Where this design describes something one of those rules sets, such as the one line that sections with nothing in them share, it describes the page with the rule built, and that list says whether it is.
 
@@ -100,7 +106,7 @@ On December 3, 2026, at about 18:40 PST, the operator wrote that the dashboard w
 
 `internal/dashboard/browser/sections.json` records this order, and the browser tests hold the page to it.
 
-1. **Waiting on you.** Group 1 of the Blocked list, open when the page loads. Each entry shows its step and, where the page can take the decision, Approve, Decline and Ask about it first. The heading carries the count. When the list is empty it says `Nothing waits on you` on one line.
+1. **Waiting on you.** Group 1 of the Blocked list, open when the page loads. Each entry shows its step and, where the page can take the decision, the controls for that kind of decision, which acting from the dashboard sets. Today those are Approve, Decline and Ask about it first. The heading carries the count. When the list is empty it says `Nothing waits on you` on one line.
 2. **Open epics,** only while epic mode is on: one card for each open epic, in the order the read model lists them, as the rules on epic cards below say. While no epic is open, the section is named in the one line at the foot of the page that sections with nothing in them share, as rule 17 of [Dashboard styles](../parts/dashboard-styles.md#rules-that-must-hold) says. In goal mode the section is neither shown nor named.
 3. **Summary,** for today or the last 7 days, without its fourth answer, because section 1 is that answer.
 4. **Running now:** the team at work. Directly below it, under its own heading **Waiting**, comes each run in flight that nothing is working on now, with what it waits on and since when. It is part of section 4 for the numbering in this design, because both list runs in progress; the page shows it as a heading of its own, and `sections.json` lists it as one.
@@ -117,11 +123,11 @@ On December 3, 2026, at about 18:40 PST, the operator wrote that the dashboard w
 15. **MCP calls,** only where the product has made some.
 16. **Intake messages,** only once a scheduled intake query has run: how many messages the intake has read, counted by how each ended, read through the read model and never showing a message's text, as [scheduled message intake](scheduled-message-intake.md) says.
 
-**This order is due to change.** On December 27, 2026 the operator asked for one view of every work item with its state. [Every work item and its state](every-work-item-and-its-state.md) designs it and says what becomes of each section above. The view replaces sections 4 and 5, and section 6 keeps only entries about no single work item. The view is built first on a page of its own, and the order above stays true until the view takes its place on the main page.
+**This order is due to change.** On December 27, 2026 the operator asked for one view of every work item with its state. [Every work item and its state](every-work-item-and-its-state.md) designs it and says what becomes of each section above. The view replaces sections 4 and 5, and section 6 keeps only entries about no single work item. The view is on a page of its own first, and the order above stays true until the view takes its place on the main page.
 
-The page header holds the product name, when the page last read the harness, one link reading `Waiting on you: N` that goes to section 1, and links to the backlog, delivery and Design Documents pages. It also holds the one sentence saying which mode the factory is in, in the words the read model gives. The epics themselves are in section 2, not in the header. There is no band of figures at the top.
+The page header holds the product name, when the page last read the harness, one link reading `Waiting on you: N` that goes to section 1, and links to the work items, backlog, delivery and Design Documents pages. It also holds the one sentence saying which mode the factory is in, in the words the read model gives. The epics themselves are in section 2, not in the header. There is no band of figures at the top.
 
-Further pages sit beside the main page: the backlog page, the delivery page, the Design Documents page that [design document upkeep](design-document-upkeep.md) describes, a page for each document, and, once it is built and until the view moves to the main page, the page showing every work item. Each page is linked from the header and links back. They are separate pages so the main page stays one screen of what is happening now.
+Further pages sit beside the main page: the work items page, until the view it shows moves to the main page; the backlog page; the delivery page; the Design Documents page that [design document upkeep](design-document-upkeep.md) describes; and a page for each document. Each is linked from the header, except a document's page, which the Design Documents page links to, and each links back. They are separate pages so the main page stays one screen of what is happening now.
 
 ### Rules for the page
 
@@ -129,7 +135,7 @@ The rules every dashboard page follows are in [Dashboard styles](../parts/dashbo
 
 - **Each figure has one home.** What waits on the operator is in section 1 and the header link; each epic's own counts on its card in section 2; runs in progress in section 4; held work in section 5 by what it waits on and in section 6 by entry; landed work in section 11; cost in section 10. The summary may state a figure once as the headline for its period, and that figure must equal the figure in the section that is its home. A section that needs to refer to another figure links to it rather than repeating the count. An epic card's counts are that epic's members only, so they are not a second home for the product-wide figures.
 - **Folding.** Lists fold one way because, on the page this design replaced, some lists could be folded and others could not. The button that folds a list carries `aria-expanded` and opens nothing else. Lists open when the page loads, except the groups this design says open closed, Cleanup after finished work, and each epic card's history. The window listing the items behind a figure opens only from a link worded `List the N items`. The item card and the decisions window stay as windows. A folded or expanded list stays as the operator left it when the page rereads the harness, until the page is reloaded.
-- **One list shows more than 10 rows on load.** The view of every work item, once built, shows 100 rows at a time with a button for the next 100, on its own page and later on the main page. Its filter, not a short first list, is what keeps it readable. Every other list keeps to the 10 rows that rule 3 of Dashboard styles sets.
+- **One list shows more than 10 rows on load.** The view of every work item shows 100 rows at a time with a button for the next 100, on its own page and later on the main page. Its filter, not a short first list, is what keeps it readable. Every other list keeps to the 10 rows that rule 3 of Dashboard styles sets.
 - **A merge queue entry leaves the list once handed back.** The read model counts an entry that was handed back as finished, alongside entries that landed, were released or were set aside. A queue shows its waiting entries, then at most the 3 that left most recently, each saying how it left, under the heading `N waiting to land; M left the queue`. The queue's own record is not changed.
 - **Labels use ordinary words.** The problem kinds read: `Not working: a part of the harness is down, a task keeps failing, or a record cannot be read`; `Stalled: work that should be moving and is not`; `Slowed: work running slower or limited, including work held until the AI provider has capacity`; `Cleanup after finished work: on closed items, or cleanups handed to the development manager; none of it counts as stalled`. Where a reading is out of date, the header says `this reading is out of date` and why. No stored value is shown as it is stored. Run stages, problem kinds, entry kinds, epic states, queue modes and states go through one table of words in `page-words.js`, and a Node test checks that table against the read model's lists, so a new value with no words fails.
 - **Times.** One way of writing a moment lets the operator compare two of them without working anything out: `14:05 PST` for today, `Dec 2, 14:05 PST` for an earlier day. Durations are written in words, such as `2 hours 5 minutes`. A Go test renders the standing for every saved sample and fails on any moment the read model writes in UTC or without its zone.
@@ -266,30 +272,59 @@ The shared token reads everything and belongs to nobody, so every act it asks fo
 
 ### What the operator may decide from the page
 
-The page lists every entry in Waiting on you that is a decision: documents waiting for his approval, proposed changes waiting on him, and the other decisions the resolver names him for. Each shows what it is, which role put it there, what approving and declining would each do, and the item it serves. It offers three controls. Approve and Decline are one click each and take the command line's own act. Ask about it first asks the role a question about that entry and takes no act.
+The page lists every entry in Waiting on you that is a decision: documents waiting for the operator's approval, proposed changes waiting on them, and the other decisions the resolver names them for. Each shows what it is, which role put it there, what each choice would do, and the item it serves.
 
-Each act needs a grant the person holds, never the token: owning intent for a document, proposed work or a concern; deciding amendments for a proposed change, with owning intent beside it where the document is the Lead Product Manager's; and directing work for settling an owed step. Asking needs the same grant as deciding. An act arrives as one JSON object of at most 16 KiB with no unknown fields. The decision is read fresh from the durable records before anything is done, and one decided since the page last read is refused.
+A document, a proposed change and proposed work have three controls. Approve and Decline are one click each and take the command line's own act. Ask about it first asks the role a question about that entry and takes no act. The other kinds of decision have controls of their own, in the table under the operator's decisions on a work item.
 
-**A document decision names what was shown.** Approving or declining a document names the conversation the page showed it from and a digest of the text shown. If either one is missing the act is refused, and if either differs from the waiting document the act is refused and nothing is done. This makes sure the operator decides exactly the text he read. The read model carries the conversation and the digest with each waiting document.
+Each act needs a grant the person holds, never the token: owning intent (`own-intent`) for a document, proposed work or a concern; deciding amendments (`decide-amendments`) for a proposed change, with owning intent beside it where the document is the Lead Product Manager's; and directing work (`direct-work`) for settling an owed step. Asking needs the same grant as deciding. An act arrives as one JSON object of at most 16 KiB with no unknown fields. The decision is read fresh from the durable records before anything is done, and one decided since the page last read is refused.
+
+**A document decision names what was shown.** Approving or declining a document names the conversation the page showed it from and a digest of the text shown. If either one is missing the act is refused, and if either differs from the waiting document the act is refused and nothing is done. This makes sure the operator decides exactly the text they read. The read model carries the conversation and the digest with each waiting document.
+
+**The page for one document takes acts of its own:** asking about a passage, sending an edit to it, and saying whether an agreed passage holds where that is a matter of judgment. [The document tree as the specification](document-tree-as-the-specification.md) describes them. Judging needs the grant to own intent, and is recorded as `yoyo document judge` records it.
 
 Any further act the command line offers comes by a revision of this design that names the act, the grant it needs and the record it writes. Until then the page refuses it.
 
+### The operator's decisions on a work item, not yet built
+
+On December 29, 2026 the operator asked to answer their own decisions on the work item they are about (yoyodyne-x3ma4). Until then this design allowed only two acts on an item's card, starting a run and releasing a hold, and only three controls on any decision. This section replaces both limits.
+
+A decision tied to a work item may be answered in three places: under Waiting on you, on the item's row in the view of every work item, and on the item's card. It is one decision wherever it is shown. It is counted once, and an answer in one place clears it from all of them. [The design of that view](every-work-item-and-its-state.md) says how a decision is tied to its item, what the row and the card show, and what happens when a decision is answered elsewhere, changes while it is open, or fails to send. This section says which acts are allowed:
+
+| The decision | The act | What carries it out | The grant it needs | The record it writes |
+|---|---|---|---|---|
+| A document or a proposed change | Approve, Decline, Ask first, as above | as above | as above | as above |
+| A question from a role | one of the answers it offers, the operator's own words, or Ask first | the answer the conversation takes, as `yoyo chat` or `yoyo agent chat` gives it | `own-intent` | the answer, in that role's conversation |
+| A step only a person can take | what they did, recorded as done | the code of `yoyo gate record` | `direct-work` | the record of that step on the item that declares it |
+| An item outside the open epics | add it to an open epic, or keep it out where the harness has asked, with their words | the code of `yoyo epic add` and `yoyo epic remove` | `own-intent` | the record of named epics |
+| An epic's budget | a new limit | the code of `yoyo epic budget` | `own-intent` | the record of named epics |
+| A pull request a person merges | none; a link opens it on GitHub | the operator, on GitHub | none | GitHub's own |
+
+- **Every one of these acts names what was shown.** It carries the decision's identifier, the conversation where the decision is kept in one, and a digest of the text shown. The harness reads the decision fresh, and does nothing where it is no longer waiting or its text differs.
+- **The person's own token shows that a person is acting.** Some of these commands refuse a process the harness started, and a dashboard run by the supervisor can be one. The commands keep what they refuse today. The page calls the function under the command, and only for a request that carries a person's own token with the grant in the table.
+- **An act that is hard to undo asks once more,** naming the item or the epic by its title: recording a step, adding to an epic, keeping out of one, and changing a budget. Any other answer is sent by one press.
+- **A decision a role owes offers no act.** It is shown with who decides it.
+- **There is no button that merges a pull request.** The command line has no such act. It would merge with the harness's account, so the record would show the harness where a person was required.
+
+**The acts about epics change a rule, and wait for it.** Rule 2 of [the epic mode part](../parts/epic-mode.md#rules-that-must-hold) says the record of named epics is written only through the operator's acts, which only a command the operator runs may open, and that a test holds the folder to the list of files that do. Adding to an epic, keeping out of one and changing a budget from the page write that record without such a command, so today that rule forbids them. What the rule protects does not change: only the operator's own act writes the record, and no role and no scheduler can. What changes is that a request carrying a person's own token, with the grant to own intent, counts as the operator's own act beside a command they run. Build piece 8 does not start until rule 2 of that part and section 1 of [the epic mode design](epic-mode-design.md) both allow this. The architect makes both revisions. Naming an epic, ending one, and turning epic mode on or off stay at the command line.
+
+The pieces that build this are 7a, 7b and 8 in the design of the view. 7a answers a role's question under Waiting on you, 7b puts the first two kinds of decision in the table on the row and the card, and 8 is the rest of the table. Each lands with tests that its acts write the command's own record, that the shared token and a person without the grant are refused, and that a decision whose text changed is refused with nothing done.
+
 ### Two acts on an item's card, not yet built
 
-On August 20 the operator asked to watch the work queue next to his conversation with the Lead Product Manager (yoyodyne-ifd.432.56). This design first planned a page of its own for that, with two acts on it. That page will not be built. The view of every work item, put in the order the scheduler pulls work, shows the same queue, and [its design](every-work-item-and-its-state.md) says what the view shows and names its build pieces.
+On August 20 the operator asked to watch the work queue next to their conversation with the Lead Product Manager (yoyodyne-ifd.432.56). This design first planned a page of its own for that, with two acts on it. That page will not be built. The view of every work item, put in the order the scheduler pulls work, shows the same queue, and [its design](every-work-item-and-its-state.md) says what the view shows and names its build pieces.
 
-The two acts move to the item's card, which opens from the item's row. They are the only acts the card offers:
+The two acts move to the item's card, which opens from the item's row, beside the answers above:
 
 - **start a run on this item,** which is `yoyo run <item>` through the same code and checks;
 - **release a hold the operator placed,** through the command line's own command for that hold.
 
-Each needs the grant to direct work, asks once to confirm and names the item by its title, because starting a run spends money. Neither the view nor the card reorders, changes priority, places first, parks or admits work, because those are the Lead Product Manager's decisions.
+Each needs the grant to direct work, asks once to confirm and names the item by its title, because starting a run spends money. Each writes the record its command writes. The card offers these two and the answers above, and nothing else. Neither the view nor the card reorders, changes priority, places first, parks or admits work, because those are the Lead Product Manager's decisions.
 
-The acts are the last build piece in that design. It lands with tests for the records the acts write, for what is refused and for the shared token, and it takes the exact release command for each kind of hold from the command help.
+The two acts are piece 6 in that design. It lands with tests for the records the acts write, for what is refused and for the shared token, and it takes the exact release command for each kind of hold from the command help.
 
 ### What an act records
 
-An act records the person who took it (their name, the `dashboard` namespace and the start of a digest of their token) on the same record the command line writes, so the two differ only in who took the act and where. A session may never direct work beyond the acts named here, never reach anything an agent could reach, and never write anything but the records of those acts.
+An act records the person who took it (their name, the `dashboard` namespace and the start of a digest of their token) on the same record the command line writes, so the two differ only in who took the act and where. The record of named epics and the record of a step have no place for all of that today, so piece 8 adds one optional field to each. A session may never direct work beyond the acts named here, never reach anything an agent could reach, and never write anything but the records of those acts.
 
 ## How it runs
 
@@ -313,7 +348,7 @@ The page's own script is tested under Node against saved drawings, which cannot 
 
 **What the tests run against.** `internal/dashboard/fixtureserver` serves the real dashboard over saved samples, with `-json` and `-scenario`. Each test puts the sample's token in local storage before the page loads. The `long` sample, built in Go at start, holds at least 50 entries in every list, 60 in the merge queue with a third of them handed back, titles of up to 240 characters, an 80 character run with no space, and times on two days. A Go test fails if any list in it holds fewer than 50 entries. Every check runs at 1440 by 900 and at 390 by 844 with a touch screen. Nothing the tests write lands in the checkout.
 
-**The checks.** The page is ready (also `make dashboard-browser-ready`); the sections are in the order `sections.json` records; every list folds by its one control; no list shows more than 10 rows on load, except the view of every work item once it is built; nothing runs off the page sideways.
+**The checks.** The page is ready (also `make dashboard-browser-ready`); the sections are in the order `sections.json` records; every list folds by its one control; no list shows more than 10 rows on load, except the view of every work item; nothing runs off the page sideways.
 
 **No test is marked as expected to fail on main.** `internal/dashboard/browsermarks_test.go` fails `make test` on any such mark. A new check the page fails lands together with its fix, or is reported so that both can be admitted together. A check is never skipped or deleted to make the suite pass.
 
@@ -326,6 +361,7 @@ Each of these arrives only by a revision of this design that names it: pages tha
 - **Each surface working out its own answer,** which lets the page and `yoyo status` disagree about the same records. This applies to the summary, the groups and the order the scheduler pulls work alike.
 - **A band of figures at the top,** which caused most of the double counting, and **the summary first on the page,** because the summary covers a period while Waiting on you is what only the operator can move now.
 - **A work queue page beside the view of every work item,** which would list the same items in the same order in two places.
+- **Leaving the acts about epics at the command line for good,** which would keep rule 2 of the epic mode part as it is. The operator asked to answer a decision where they meet it, and the row of an item the harness has asked about is where they meet that one.
 - **Native `details` elements for folding,** which cannot carry the count and `Show all` the same way in every browser.
 - **Counting work outside the open epics as blocked,** which buried the entries that really were blocked, and **reports in the Blocked list,** which the operator ruled out.
 - **A second copy of the rule for inside or outside an epic, or for whose pass will start,** which would drift away from the code that decides what starts.
@@ -338,10 +374,12 @@ Each of these arrives only by a revision of this design that names it: pages tha
 - Every figure has one home section. The summary's figures equal the figures there. The page and `yoyo status` give the same figures for the same answer. Code changes and document publications are counted apart.
 - No total adds two kinds of cost, and unknown is never shown as zero.
 - The main page's sections are in the order above, and Waiting on you shows even when it is empty.
-- Every list folds by one control, shows at most 10 rows on load, and reads down the page. The view of every work item, once built, is the one exception to the 10 rows and shows 100 at a time.
+- Every list folds by one control, shows at most 10 rows on load, and reads down the page. The view of every work item is the one exception to the 10 rows and shows 100 at a time.
 - No moment on the page is in UTC, lacks its zone, or shows seconds. No stored value is shown as it is stored.
 - Every entry is in exactly one group. A document waiting only on the operator's approval is in group 1 with its step. Any other decision needing his hand is in its owner's group and counted. Group 8 and the reports' last group are in no count.
 - An act with only the shared token is refused. A document decision whose conversation or digest differs is refused and does nothing. An act's record matches the command line's own, except for who took it and where.
+- Once the operator's decisions on a work item are built: a decision shown in more than one place is counted once, and one answer clears it from all of them; an answer to a text that changed does nothing; a decision a role owes has no button; and nothing on any page merges a pull request.
+- Once the acts about epics are built, rule 2 of the epic mode part allows them, and the epic commands still refuse every process they refused before.
 - A configured address that is not loopback is refused both when the configuration is loaded and where the listener opens, and a token in a web address or a cookie is ignored.
 - The token value appears in no log, status output, run record, conversation, channel post or web address.
 - `make dashboard-browser` passes on the `busy` and `long` samples at both window sizes, and no test on main is marked as expected to fail.
