@@ -459,6 +459,7 @@ func TestWhetherAPassageHasBeenCheckedIsReadBehindTheToken(t *testing.T) {
 	for asked, expected := range map[string]string{
 		address + "?passage=p1.1":                              verified,
 		address + "?passage=decision/1":                        verified,
+		"/api/documents/merge-queue/standings":                 "Of 1 agreed passage here: 0 have evidence that failed, 1 verified, 0 not checked.",
 		"/api/documents/merge-queue/delivery?passage=p1.1":     `"checks":{"state":"Verified"`,
 		"/api/documents/merge-queue/impact?passage=decision/1": "As it reads now, this passage is verified.",
 	} {
@@ -473,7 +474,7 @@ func TestWhetherAPassageHasBeenCheckedIsReadBehindTheToken(t *testing.T) {
 		}
 	}
 	for asked, want := range map[string]int{
-		"/api/documents/nobody/verification?passage=p1.1": http.StatusNotFound, address + "?passage=p9.9": http.StatusNotFound,
+		"/api/documents/nobody/standings": http.StatusNotFound, "/api/documents/nobody/verification?passage=p1.1": http.StatusNotFound, address + "?passage=p9.9": http.StatusNotFound,
 		address: http.StatusBadRequest, address + "?passage=x": http.StatusBadRequest,
 	} {
 		if response, body := w.get(asked, bearer(w.server.Token())); response.StatusCode != want {
@@ -541,7 +542,7 @@ func TestThePageForOneDocumentLoadsNothingFromAnywhereElse(t *testing.T) {
 		}
 	}
 	for _, read := range regexp.MustCompile(`readOf\("([^"]*)"`).FindAllStringSubmatch(script, -1) {
-		if !slices.Contains([]string{"/impact?passage=", "/outcomes?passage=", "/delivery?passage=", "/delivery", "/verification?passage="}, read[1]) {
+		if !slices.Contains([]string{"/impact?passage=", "/outcomes?passage=", "/delivery?passage=", "/delivery", "/verification?passage=", "/standings"}, read[1]) {
 			t.Fatalf("document.js reads %s of the document", read[1])
 		}
 	}

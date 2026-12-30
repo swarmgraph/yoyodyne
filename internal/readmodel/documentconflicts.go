@@ -4,8 +4,10 @@ package readmodel
 // (docs/designs/document-tree-as-the-specification.md, sections 6 and 7): each
 // one the document checks recorded that this document is on either side of,
 // with both passages, when it was found, what is still not known, and who moves
-// it next. The view's other kinds of conflict have no record to be read from
-// yet, and the page says so itself.
+// it next. The view's other kinds are read apart from this: the agreed passages
+// the product breaks and the ones not checked, with the state of each side of a
+// contradiction, in documentstandings.go, and work based on an older revision
+// in passagedelivery.go.
 
 import (
 	"context"
@@ -50,6 +52,7 @@ type DocumentConflict struct {
 	// Evidence is each side whose passage has evidence named for it, for the
 	// page to link to how it is checked. The side with none is said in Unknown.
 	Evidence []ConflictEvidence `json:"evidence,omitempty"`
+	sides    []conflictSide
 	// Unknown is what is still not known, and Next who moves it next, in words.
 	Unknown []string `json:"unknown"`
 	Next    string   `json:"next"`
@@ -62,6 +65,14 @@ type ConflictEvidence struct {
 	Says    string `json:"says"`
 	Passage string `json:"passage,omitempty"`
 	Address string `json:"address,omitempty"`
+}
+
+// conflictSide is the document and passage one of those is, by the key
+// ReadDocumentStandings gives its state under: the identity of this document's
+// own passage, or the address of the other's.
+type conflictSide struct {
+	key, identity string
+	line          TreeDocument
 }
 
 // evidencedPassage is a document's header as read at the reading's commit, asked
@@ -98,6 +109,7 @@ func (c *DocumentConflict) evidenceNamed(ctx context.Context, reading DesignDocu
 			without = append(without, title)
 		default:
 			named := link(identity)
+			c.sides = append(c.sides, conflictSide{key: named.Passage + named.Address, identity: identity, line: of})
 			named.Says = fmt.Sprintf("Evidence is named for the passage in %s.", title)
 			c.Evidence = append(c.Evidence, named)
 		}

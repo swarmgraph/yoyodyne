@@ -7,8 +7,8 @@
 // screen, and the conversation and the ask act are answered here.
 "use strict";
 
-const { test, expect } = require("@playwright/test");
-const { openSample } = require("../samples");
+const { expect } = require("@playwright/test");
+const { test, openSample } = require("../samples");
 
 const sizes = [
   { name: "wide", width: 1366, height: 850 },

@@ -6,8 +6,8 @@
 // the reader's place when a reading moves rows, and a list that is out of date. work-items-old is the same list from a listing that has since failed.
 "use strict";
 
-const { test, expect } = require("@playwright/test");
-const { openSample, openLoaded } = require("../samples");
+const { expect } = require("@playwright/test");
+const { test, openSample, openLoaded } = require("../samples");
 
 const says = (page) => page.locator("#work-items-says");
 const rows = (page) => page.locator("#work-items-rows > tr");

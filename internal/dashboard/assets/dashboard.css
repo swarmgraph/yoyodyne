@@ -2130,6 +2130,10 @@ span.tree-caret {
   overflow-wrap: anywhere;
 }
 
+.reader[data-panel="closed"] .side-head {
+  justify-content: flex-end;
+}
+
 .reader[data-panel="closed"] .side-head h2 {
   display: none;
 }
@@ -2168,6 +2172,30 @@ span.tree-caret {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* What came of an edit whose editor is no longer open, under the sidebar's
+   button, with a way to its passage. */
+.side-edits {
+  flex: none;
+}
+
+.reader[data-panel="closed"] .side-edits {
+  max-width: min(18rem, 100%);
+}
+
+.side-edit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-8);
+  margin: var(--gap-8) 0;
+  font-size: var(--size-16);
+}
+
+.side-edit-says {
+  flex: 1 1 100%;
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 
 /* The button that hides the tree and its search: an outlined window with a
@@ -2456,6 +2484,37 @@ span.tree-caret {
 
   .passage[data-marker-lines="5"] {
     min-height: 6.375rem;
+  }
+
+  /* The mark of an edit not submitted stands under the marker, whose height is
+     by its lines, and the passage is kept as tall as both. */
+  .passage.passage-edited {
+    --marks-above: 0rem;
+    min-height: calc(var(--marks-above) + 3rem);
+  }
+
+  .passage.passage-edited[data-marker-lines="1"] {
+    --marks-above: 2.125rem;
+  }
+
+  .passage.passage-edited[data-marker-lines="2"] {
+    --marks-above: 3.25rem;
+  }
+
+  .passage.passage-edited[data-marker-lines="3"] {
+    --marks-above: 4.375rem;
+  }
+
+  .passage.passage-edited[data-marker-lines="4"] {
+    --marks-above: 5.5rem;
+  }
+
+  .passage.passage-edited[data-marker-lines="5"] {
+    --marks-above: 6.625rem;
+  }
+
+  .passage-edit-mark {
+    top: var(--marks-above);
   }
 }
 

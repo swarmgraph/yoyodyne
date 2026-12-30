@@ -5,8 +5,8 @@
 // docs/overview.md. The conversation is answered here.
 "use strict";
 
-const { test, expect } = require("@playwright/test");
-const { openSample } = require("../samples");
+const { expect } = require("@playwright/test");
+const { test, openSample } = require("../samples");
 
 const actionNames = ["Ask about this", "Suggest an edit", "What it connects to",
   "What an edit would affect", "What became of its edits", "Its delivery", "How it is checked", "Copy link"];
@@ -344,6 +344,17 @@ for (const size of sizes) {
       await drag(page, "Every branch", "a caret");
       await items(page).nth(1).click();
       await expect(editor).toHaveValue("The page shows the tree. Every branch folds.");
+
+      // The mark of the edit stands among the words and is none of them.
+      await editor.press("Escape");
+      await expect(passageAt(page, caret).locator(".passage-edit-mark")).toHaveText("Your edit: not submitted");
+      await byScript(page, "Every branch", "After the tree");
+      await button(page).click();
+      await items(page).first().click();
+      const quoted = page.locator("#thread-highlight-words");
+      await expect(quoted).toContainText("Every branch");
+      await expect(quoted).toContainText("After the tree");
+      await expect(quoted).not.toContainText("Your edit:");
     });
 
     test("in a heading and in a code block only Ask about this is offered, and it asks beside the passage above", async ({ page }) => {

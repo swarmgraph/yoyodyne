@@ -933,6 +933,10 @@ func (s *Server) serveDocument(writer http.ResponseWriter, request *http.Request
 		s.serveDocumentDelivery(writer, request, document)
 		return
 	}
+	if document, isStandings := strings.CutSuffix(id, documentStandingsSuffix); isStandings {
+		s.serveDocumentStandings(writer, request, document)
+		return
+	}
 	if document, isVerification := strings.CutSuffix(id, documentVerificationSuffix); isVerification {
 		s.serveDocumentVerification(writer, request, document)
 		return
@@ -1206,6 +1210,33 @@ func (s *Server) serveDocumentVerification(writer http.ResponseWriter, request *
 		return
 	}
 	s.serveReading(writer, request, func(context.Context) (any, error) { return verification, err })
+}
+
+// documentStandingsSuffix is where the Conflicts view on the page for one
+// document reads how each of its agreed passages stands, after the document's
+// own address. It is cut as documentDeliverySuffix is.
+const documentStandingsSuffix = "/standings"
+
+// serveDocumentStandings is the document's agreed passages the product breaks
+// and the ones not checked, at the commit of the latest documents reading
+// (readmodel.ReadDocumentStandings).
+func (s *Server) serveDocumentStandings(writer http.ResponseWriter, request *http.Request, id string) {
+	if !readmodel.ValidDocumentID(id) {
+		refuse(writer, request, http.StatusNotFound, "nothing is served at that path")
+		return
+	}
+	latest, err := s.documents.latest(request.Context())
+	if err != nil {
+		refuseReading(writer, request, err)
+		return
+	}
+	reading, _ := latest.(readmodel.DesignDocuments)
+	standings, err := readmodel.ReadDocumentStandings(request.Context(), reading, id, s.reader.DocumentLandings, s.reader.DocumentText, s.reader.VerificationRecords())
+	if errors.Is(err, readmodel.ErrNoSuchDocument) {
+		refuse(writer, request, http.StatusNotFound, "nothing is served at that path")
+		return
+	}
+	s.serveReading(writer, request, func(context.Context) (any, error) { return standings, err })
 }
 
 // passageThreadPath is where the page for one document reads the thread

@@ -53,6 +53,11 @@ func (p *product) documentCheck(repository string, log func(format string, args 
 		Moving:  moving,
 		Log:     log,
 	}
+	if reports, err := runstate.NewReportStore(p.stateRoot, p.resolved.Config.Product.ID); err == nil {
+		watch.After = missedPassageReports(configPath, reports, p.resolved.Config.Product, log)
+	} else if log != nil {
+		log("%s: reports no missed passage: %v", doccheck.Name, err)
+	}
 	// The last landing checked is kept in the record of document checks, so a
 	// restart onto a new build carries on from it. A record that cannot be
 	// opened leaves it in memory, as before.

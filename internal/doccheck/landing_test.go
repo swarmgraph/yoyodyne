@@ -2,6 +2,7 @@ package doccheck
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -117,5 +118,29 @@ func TestALineSayingALandingWasCheckedIsNotACheck(t *testing.T) {
 	}
 	if kept, found, err := record.LastLanding(); err != nil || !found || kept != "bbbb" {
 		t.Fatalf("LastLanding() = %q, %v, %v; want the later line", kept, found, err)
+	}
+}
+
+// What else a round does is done at the commit it was made at, after its
+// checks, and also where no check could be made.
+func TestARoundDoesItsOtherWorkWhetherOrNotChecksCouldBeMade(t *testing.T) {
+	t.Parallel()
+
+	repo := newRepository(t)
+	head := repo.commit(map[string]string{"internal/a.go": "one\n", "docs/designs/a.md": "# A\n"})
+	c := checker(t, repo, &asker{reply: `{"answer": "still true", "why": "fine"}`}, []doccoverage.Document{{ID: "a", Path: "docs/designs/a.md", Covers: []string{"internal"}}})
+	for _, refused := range []error{nil, errors.New("no lightest model")} {
+		var done []string
+		watch := &Watch{Git: repo.reader(), Every: time.Nanosecond, Checker: func() (Checker, error) { return c, refused },
+			After: func(_ context.Context, commit string) { done = append(done, commit) }}
+		watch.Look(context.Background(), at)
+		waitForChecks(t, watch)
+		watch.Look(context.Background(), at.Add(time.Minute))
+		waitForChecks(t, watch)
+		watch.Look(context.Background(), at.Add(2*time.Hour))
+		waitForChecks(t, watch)
+		if len(done) != 2 || done[0] != head || done[1] != head {
+			t.Errorf("with %v it was done at %q; want once for each of the two rounds, at %s", refused, done, head)
+		}
 	}
 }

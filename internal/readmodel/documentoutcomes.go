@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"time"
 
@@ -78,6 +79,9 @@ type PassageEdit struct {
 	State   string           `json:"state"`
 	Outcome artifact.Outcome `json:"outcome,omitempty"`
 	Names   string           `json:"names,omitempty"`
+	// Evidence is each evidence entry of the passage an already-true outcome
+	// names, and empty where it was recorded in words, which nothing checked.
+	Evidence []OutcomeEvidence `json:"evidence,omitempty"`
 	// SettledIn is the revision that recorded the outcome of an edit that was
 	// open until then, and nil for one recorded with the edit.
 	SettledIn *int `json:"settled_in,omitempty"`
@@ -90,6 +94,13 @@ type PassageEdit struct {
 	ImpactState string         `json:"impact_state,omitempty"`
 	Impact      *ImpactAccount `json:"impact,omitempty"`
 	account     *artifact.Impact
+}
+
+// OutcomeEvidence is one evidence entry an already-true outcome names. Gone
+// says the document's header no longer holds it for the passage.
+type OutcomeEvidence struct {
+	Name string `json:"name"`
+	Gone bool   `json:"gone,omitempty"`
 }
 
 // openPassageEdits is a header's open edits with their roles in words.
@@ -164,28 +175,12 @@ func ReadPassageOutcomes(ctx context.Context, reading DesignDocuments, id, passa
 	if !outcomes.Agreed {
 		return outcomes, nil
 	}
-	// Listing the commits is one question to Git however many there are, so
-	// all are listed to count the ones not read.
-	commits, err := landings(ctx, reading.Commit, line.Path, math.MaxInt32)
+	history, err := readHistory(ctx, reading.Commit, line, newest, landings, read)
 	if err != nil {
-		return PassageOutcomes{}, fmt.Errorf("read the history of %s at %s: %w", line.Path, shortCommit(reading.Commit), err)
+		return PassageOutcomes{}, err
 	}
-	outcomes.NotRead = max(0, len(commits)-MaxOutcomeCommits)
-	history := passageHistory{identity: newest.passages[at].ID, open: newest.header.OpenEdits, whole: outcomes.NotRead == 0}
-	for _, commit := range commits[:len(commits)-outcomes.NotRead] {
-		version := readVersion(ctx, commit.ID, line, read)
-		switch {
-		case ctx.Err() != nil:
-			return PassageOutcomes{}, ctx.Err()
-		case version.problem != "":
-			outcomes.Unread = append(outcomes.Unread, fmt.Sprintf("the document as the change at %s left it: %s", shortCommit(commit.ID), version.problem))
-			continue
-		case version.headerProblem != "":
-			outcomes.Unread = append(outcomes.Unread, fmt.Sprintf("the document's header as the change at %s left it: %s", shortCommit(commit.ID), version.headerProblem))
-		}
-		history.versions = append(history.versions, version)
-		history.commits = append(history.commits, commit)
-	}
+	outcomes.NotRead, outcomes.Unread = history.notRead, history.unread
+	history.identity = newest.passages[at].ID
 	outcomes.Edits = history.edits(at)
 	names := &impactNames{reading: reading, read: read, titles: titles}
 	for i := range outcomes.Edits {
@@ -199,14 +194,48 @@ func ReadPassageOutcomes(ctx context.Context, reading DesignDocuments, id, passa
 }
 
 // passageHistory is the versions of a document that could be read, newest
-// first, each with the change that landed it, for one passage. whole says no
-// older change was left unread.
+// first, each with the change that landed it, for one passage. newest is the
+// document at the reading's commit, notRead how many older changes were not
+// read, and unread each change whose text or header could not be, in words.
+// textUnread says the text of one could not be.
 type passageHistory struct {
-	identity string
-	open     []artifact.OpenEdit
-	whole    bool
-	versions []*documentVersion
-	commits  []doccoverage.Commit
+	identity   string
+	newest     *documentVersion
+	versions   []*documentVersion
+	commits    []doccoverage.Commit
+	notRead    int
+	unread     []string
+	textUnread bool
+}
+
+// readHistory is the history of the document line names up to commit, for
+// whichever of its passages the caller then gives the identity of.
+func readHistory(ctx context.Context, commit string, line TreeDocument, newest *documentVersion,
+	landings func(ctx context.Context, commit, path string, limit int) ([]doccoverage.Commit, error),
+	read func(ctx context.Context, commit, path string) ([]byte, error)) (passageHistory, error) {
+	// Listing the commits is one question to Git however many there are, so
+	// all are listed to count the ones not read.
+	commits, err := landings(ctx, commit, line.Path, math.MaxInt32)
+	if err != nil {
+		return passageHistory{}, fmt.Errorf("read the history of %s at %s: %w", line.Path, shortCommit(commit), err)
+	}
+	history := passageHistory{newest: newest, notRead: max(0, len(commits)-MaxOutcomeCommits)}
+	for _, landed := range commits[:len(commits)-history.notRead] {
+		version := readVersion(ctx, landed.ID, line, read)
+		switch {
+		case ctx.Err() != nil:
+			return passageHistory{}, ctx.Err()
+		case version.problem != "":
+			history.textUnread = true
+			history.unread = append(history.unread, fmt.Sprintf("the document as the change at %s left it: %s", shortCommit(landed.ID), version.problem))
+			continue
+		case version.headerProblem != "":
+			history.unread = append(history.unread, fmt.Sprintf("the document's header as the change at %s left it: %s", shortCommit(landed.ID), version.headerProblem))
+		}
+		history.versions = append(history.versions, version)
+		history.commits = append(history.commits, landed)
+	}
+	return history, nil
 }
 
 // edits is each edit to the passage that stands at index at of the newest
@@ -242,6 +271,7 @@ func (h passageHistory) edits(at int) []PassageEdit {
 		switch {
 		case recorded && revised:
 			edit.State, edit.Outcome, edit.Names = EditRecorded, entry.Outcome, entry.Names
+			edit.Evidence = h.evidenceNamed(version, entry.Outcome, entry.Names)
 			switch {
 			case entry.Outcome == artifact.OutcomeWordingOnly:
 				edit.ImpactState = ImpactNotNeeded
@@ -292,6 +322,28 @@ func (h passageHistory) broughtItsChangedLine(i int) bool {
 	return true
 }
 
+// evidenceNamed is the evidence entries an outcome recorded in version names. A
+// write is refused unless every name is an entry of the passage, so an outcome
+// none of whose names is one was recorded in words, before entries could be
+// named.
+func (h passageHistory) evidenceNamed(version *documentVersion, outcome artifact.Outcome, names string) []OutcomeEvidence {
+	if outcome != artifact.OutcomeAlreadyTrue {
+		return nil
+	}
+	holds := func(in *documentVersion, name string) bool {
+		return slices.ContainsFunc(in.header.EvidenceFor(h.identity), func(entry artifact.EvidenceEntry) bool { return entry.Name == name })
+	}
+	named := artifact.EvidenceNamed(names)
+	if !slices.ContainsFunc(named, func(name string) bool { return holds(version, name) }) {
+		return nil
+	}
+	var evidence []OutcomeEvidence
+	for _, name := range named {
+		evidence = append(evidence, OutcomeEvidence{Name: name, Gone: h.newest.headerProblem == "" && !holds(h.newest, name)})
+	}
+	return evidence
+}
+
 func (h passageHistory) entryIn(version *documentVersion) (artifact.PassageOutcome, bool) {
 	for _, entry := range version.changed.Outcomes {
 		if h.identity != "" && entry.Passage == h.identity {
@@ -326,15 +378,16 @@ func (h passageHistory) withSettled(edits []PassageEdit) []PassageEdit {
 			settled[entry.Revision] = true
 			edit := editOf(entry.Revision)
 			edit.Outcome, edit.Names = entry.Outcome, entry.Names
+			edit.Evidence = h.evidenceNamed(h.versions[i], entry.Outcome, entry.Names)
 			// The oldest version read may have carried it for some time.
-			if i < len(h.versions)-1 || h.whole {
+			if i < len(h.versions)-1 || h.notRead == 0 {
 				in := h.versions[i].revision
 				edit.SettledIn = &in
 			}
 		}
 	}
 	open := map[int]bool{}
-	for _, entry := range h.open {
+	for _, entry := range h.newest.header.OpenEdits {
 		if entry.Passage == h.identity {
 			open[entry.Revision] = true
 			edit := editOf(entry.Revision)

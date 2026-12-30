@@ -6,8 +6,8 @@
 // document-page.spec.js.
 "use strict";
 
-const { test, expect } = require("@playwright/test");
-const { openLoaded } = require("../samples");
+const { expect } = require("@playwright/test");
+const { test, openLoaded } = require("../samples");
 const { lostAnswers } = require("../lost-answers");
 
 for (const lost of lostAnswers) {

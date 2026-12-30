@@ -128,6 +128,33 @@ const places = [
     await page.locator("#open-changes").click();
     await expect(page.locator("#changes")).toHaveAttribute("data-state", "ready");
   } },
+  { name: "the conflicts view", solid: 0, open: async (page) => {
+    const standing = { passage: "p1.1", heading: "Goals", opens: goal, says: "Made up.", evidence: [], unknown: ["Made up."], next: "The architect." };
+    await page.route("**/api/documents/sample-goals/standings", (route) => route.fulfill({ json: { commit: "a".repeat(40), says: "Made up.",
+      broken: [{ ...standing, state: "Not met" }], not_checked: [{ ...standing, state: "Not checked" }], contradicted: {} } }));
+    await ready(page, "documents", "/documents/sample-goals");
+    await page.locator("#open-conflicts").click();
+    await page.getByRole("button", { name: /Passages not checked: 1$/ }).click();
+    await expect(page.locator("#conflicts-unchecked").getByRole("button", { name: /^Open the passage/ })).toBeVisible();
+  } },
+  { name: "what came of an edit left behind", solid: 0, open: async (page) => {
+    // The refusal is held until the editor has closed: one that came sooner
+    // would be said in the editor instead.
+    let refuse;
+    const left = new Promise((done) => { refuse = done; });
+    await page.route("**/api/acts/ask", async (route) => {
+      await left;
+      await route.fulfill({ status: 403, json: { error: "a made-up refusal" } });
+    });
+    await beside(page, "Suggest an edit", ".passage-editor");
+    await page.locator(".passage-editor textarea").first().fill("Another way to say it.");
+    await page.getByRole("button", { name: "Submit the edit" }).click();
+    await page.locator(".passage-editor textarea").first().press("Escape");
+    await expect(page.locator(".passage-editor")).toHaveCount(0);
+    refuse();
+    await expect(page.locator("#side-edits .side-edit")).toBeVisible();
+    await expect(page.locator(".passage-edit-mark")).toBeVisible();
+  } },
   { name: "what waits on you", solid: 1, open: openList },
 ];
 
