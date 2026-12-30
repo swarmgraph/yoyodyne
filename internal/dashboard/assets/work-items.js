@@ -655,7 +655,7 @@
   }
 
   function button(id, words, press) {
-    var made = make("button", "decide-quiet", words);
+    var made = make("button", "", words);
     made.setAttribute("type", "button");
     made.setAttribute("id", id);
     made.addEventListener("click", function () {

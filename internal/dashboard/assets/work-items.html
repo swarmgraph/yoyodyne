@@ -23,7 +23,7 @@
     <form id="signin">
       <label for="token">Token</label>
       <input id="token" name="token" type="password" autocomplete="off" required>
-      <button type="submit">Open the work items</button>
+      <button type="submit" class="main-button">Open the work items</button>
     </form>
   </section>
   <section class="state state-loading" aria-live="polite">
@@ -50,7 +50,7 @@
             <option value="time">Time in state</option>
           </select>
         </label>
-        <button type="button" id="work-items-filter" class="decide-quiet" aria-expanded="false" aria-controls="work-items-menu">Filter</button>
+        <button type="button" id="work-items-filter" aria-expanded="false" aria-controls="work-items-menu">Filter</button>
         <div id="work-items-menu" class="work-items-menu" role="group" aria-label="Which work items to show" hidden></div>
       </div>
       <p id="work-items-says" class="work-items-says" role="status"></p>
@@ -59,14 +59,14 @@
         <tbody id="work-items-rows" role="rowgroup"></tbody>
       </table>
       <p id="work-items-empty" class="empty" hidden></p>
-      <p><button type="button" id="work-items-next" class="decide-quiet" hidden></button></p>
+      <p><button type="button" id="work-items-next" hidden></button></p>
     </section>
   </div>
 </main>
 <dialog id="states" class="states-dialog" aria-labelledby="states-heading">
   <div class="popup-head">
     <h2 id="states-heading">What the states mean</h2>
-    <button type="button" id="states-close" class="decide-quiet">Close</button>
+    <button type="button" id="states-close">Close</button>
   </div>
   <div id="states-list"><p>The list of states appears once the work items have been read.</p></div>
 </dialog>

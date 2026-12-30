@@ -3266,6 +3266,13 @@
   // has given way to another and is opened again.
   var halfWritten = {};
 
+  // sendingActs is the words of the button pressed for each act on a decision
+  // that is being sent, and actSaid why the last one on it was not taken, or
+  // that it is not known. Both are by the decision's version, so a decision
+  // drawn again says the same.
+  var sendingActs = {};
+  var actSaid = {};
+
   function decisionKey(decision) {
     return decision.kind + ":" + (decision.agent || "") + ":" + decision.id;
   }
@@ -3441,13 +3448,14 @@
 
   // itemCard is a button that opens, under the entry, the work item the
   // entry names, read from /api/items/<id> when it is first opened, as the
-  // main page's card on an item is. title, where given, names it on the button,
+  // main page's card on an item is. It is text that opens something, as an
+  // item's title is on every page. title, where given, names it on the button,
   // with its number after it.
   function itemCard(item, title) {
     var box = document.createDocumentFragment();
     var button = document.createElement("button");
     button.type = "button";
-    button.className = "view-open waiting-item-open";
+    button.className = "item-open waiting-item-open";
     button.setAttribute("aria-expanded", "false");
     button.setAttribute("data-item", item);
     button.textContent = title ? title + " " : "Its work item, " + item;
@@ -3507,10 +3515,18 @@
   // sendAct posts one act, decide or ask, to the dashboard as the main page
   // does, and says what came of it at the top of the list. decision is what it
   // decides or asks about, and passage is set where it asks about that instead.
-  // An act that was not taken leaves what was written in place. The impact panel
-  // says it too, only where the act was taken from it and it is still about the
-  // same passage.
-  function sendAct(act, body, decision, passage) {
+  // An act that was not taken leaves what was written in place, and says why
+  // beside its buttons too. The impact panel says it too, only where the act was
+  // taken from it and it is still about the same passage. pressed is the words of
+  // the button. One act on a decision is sent at a time.
+  function sendAct(act, body, decision, pressed, passage) {
+    var version = decisionVersion(decision);
+    if (sendingActs[version]) {
+      return;
+    }
+    sendingActs[version] = pressed;
+    delete actSaid[version];
+    settleControls(version);
     var from = panelKind === "impact" ? panelFor : null;
     function say(words) {
       waitingOutcome = words;
@@ -3518,6 +3534,14 @@
       if (from && panelKind === "impact" && panelFor === from) {
         text("impact-kept", words);
       }
+      placeOutcome();
+    }
+    // notTaken says it beside the buttons as well, and brings them back.
+    function notTaken(words) {
+      actSaid[version] = words;
+      delete sendingActs[version];
+      settleControls(version);
+      say(words);
     }
     say("Sending…");
     pageWords.actOutcome(fetch(root + "api/acts/" + act, {
@@ -3528,20 +3552,52 @@
     })).then(function (outcome) {
       var answer = outcome.taken;
       if (answer) {
-        delete halfWritten[decisionVersion(decision)];
+        delete halfWritten[version];
         if (act === "decide") {
-          decidedHere[decisionVersion(decision)] = true;
+          // Its buttons stay off until the list, read again, no longer holds it.
+          decidedHere[version] = true;
+        } else {
+          delete sendingActs[version];
+          settleControls(version, true);
         }
         say((answer.decided ? "Done as " + answer.person + ": " : "Asked as " + answer.person + ": ") + answer.done);
       } else if (outcome.refused) {
-        say("Refused, so nothing was done: " + outcome.refused);
+        notTaken("Refused, so nothing was done: " + outcome.refused);
       } else if (passage) {
-        say(notKnownIfSent("This passage's thread, which Ask about this opens,") + " What you wrote is kept here.");
+        notTaken(notKnownIfSent("This passage's thread, which Ask about this opens,") + " What you wrote is kept here.");
         readMarks(passage);
       } else {
-        say(act === "decide" ? pageWords.decisionNotKnown(decision, outcome.notKnown) : pageWords.questionNotKnown(decision, outcome.notKnown));
+        notTaken(act === "decide" ? pageWords.decisionNotKnown(decision, outcome.notKnown) : pageWords.questionNotKnown(decision, outcome.notKnown));
       }
-      readWaiting(waitingToken, !answer);
+      readWaiting(waitingToken, !answer).then(function () {
+        if (answer && act === "decide") {
+          delete sendingActs[version];
+        }
+      });
+    });
+  }
+
+  // settleControls draws the buttons of one decision, wherever they stand, as
+  // the act on it now is. asked is set where a question was just taken.
+  function settleControls(version, asked) {
+    document.querySelectorAll(".waiting-decide[data-decides]").forEach(function (box) {
+      if (box.getAttribute("data-decides") === version) {
+        box.settle(asked);
+      }
+    });
+  }
+
+  // placeOutcome keeps what came of the last act from being shown twice: where
+  // the same words stand beside its buttons, the line at the top of that panel
+  // is only read out. So is "Sending…", which the button pressed says itself: a
+  // line appearing above it would move it from under a double click.
+  function placeOutcome() {
+    [["waiting-outcome", "waiting"], ["impact-kept", "impact"]].forEach(function (each) {
+      var line = document.getElementById(each[0]);
+      var beside = line.textContent === "Sending…" || Array.prototype.some.call(document.getElementById(each[1]).querySelectorAll(".waiting-decide .decide-outcome"), function (said) {
+        return !said.hidden && said.textContent === line.textContent;
+      });
+      line.classList.toggle("side-heard", beside);
     });
   }
 
@@ -3564,9 +3620,21 @@
     box.className = "waiting-decide";
     box.setAttribute("role", "group");
     box.setAttribute("aria-label", "Decide " + (decision.subject || decision.id));
+    var version = decisionVersion(decision);
+    box.setAttribute("data-decides", version);
     var form = document.createElement("div");
     form.className = "waiting-form";
     form.hidden = true;
+    var said = paragraph("decide-outcome decide-refused", "");
+    // press is a button of these acts, which does nothing while one is sent.
+    function press(words, then) {
+      var button = actionButton(words, function () {
+        if (!pageWords.isOff(button)) {
+          then();
+        }
+      });
+      return button;
+    }
     var body = { kind: decision.kind, agent: decision.agent || "", id: decision.id };
     function copy(extra) {
       var each = { kind: body.kind, agent: body.agent, id: body.id };
@@ -3583,10 +3651,9 @@
       var area = document.createElement("textarea");
       area.id = field;
       area.rows = 2;
-      var send = document.createElement("button");
-      send.type = "button";
-      send.textContent = sendWords;
-      send.addEventListener("click", function () { then(area.value.trim()); });
+      var send = press(sendWords, function () { then(area.value.trim()); });
+      // A question to answer elsewhere has no Approve, so asking is its act.
+      send.className = decision.kind === "concern" ? "main-button" : "";
       form.appendChild(label);
       form.appendChild(area);
       form.appendChild(send);
@@ -3602,35 +3669,60 @@
       }
     }
     var acts = decision.kind === "concern" ? [] : [
-      ["Approve", function () { sendAct("decide", shownAs(decision, copy({ verdict: "approve" })), decision); }],
+      ["Approve", function () { sendAct("decide", shownAs(decision, copy({ verdict: "approve" })), decision, "Approve"); }],
       ["Decline", function () {
         ask(decision.decline_needs_reason ? "Why you decline it (needed: a decline is refused without one)" : "Why you decline it (you may leave this empty)",
           "Decline it", function (reason) {
-            sendAct("decide", shownAs(decision, copy({ verdict: "decline", reason: reason })), decision);
+            sendAct("decide", shownAs(decision, copy({ verdict: "decline", reason: reason })), decision, "Decline it");
           });
       }]
     ];
     acts.push(passage ? ["Talk it through first", function () {
       ask("Your question, sent to the Lead Product Manager with this passage; it decides nothing", "Send the question", function (question) {
-        sendAct("ask", { passage: passageOfAct(passage), question: question }, decision, passage);
+        sendAct("ask", { passage: passageOfAct(passage), question: question }, decision, "Send the question", passage);
       });
     }] : ["Ask about it first", function () {
       ask("Your question, sent to the " + (decision.ask_role || "role") + " that raised it; it decides nothing", "Send the question", function (question) {
-        sendAct("ask", copy({ question: question }), decision);
+        sendAct("ask", copy({ question: question }), decision, "Send the question");
       });
     }]);
     acts.forEach(function (pair) {
-      var button = document.createElement("button");
-      button.type = "button";
-      button.textContent = pair[0];
-      button.addEventListener("click", pair[1]);
-      box.appendChild(button);
+      var button = box.appendChild(press(pair[0], pair[1]));
+      if (pair[0] === "Approve") {
+        button.className = "main-button";
+      }
     });
     box.appendChild(form);
+    box.appendChild(said);
+    // settle draws the buttons as the act on this decision now is: off while one
+    // is being sent, with the one pressed saying so and what is written held as
+    // it was sent, and back after, with why it was not taken. A question that was
+    // taken closes its box, and the focus goes to the button that opened it.
+    box.settle = function (asked) {
+      var sending = sendingActs[version];
+      if (asked) {
+        var focused = form.contains(document.activeElement);
+        clear(form);
+        form.hidden = true;
+        if (focused) {
+          form.previousSibling.focus({ preventScroll: true });
+        }
+      }
+      box.querySelectorAll("button").forEach(function (button) {
+        pageWords.turnOn(button);
+        if (sending) {
+          pageWords.turnOff(button, button.textContent === sending ? "sending" : "");
+        }
+      });
+      box.querySelectorAll("textarea").forEach(function (area) { area.readOnly = Boolean(sending); });
+      said.textContent = actSaid[version] || "";
+      said.hidden = said.textContent === "";
+    };
     var begun = halfWritten[decisionVersion(decision)];
     if (begun && begun.words.trim() !== "") {
       acts[begun.from === "Decline it" ? 1 : acts.length - 1][1]();
     }
+    box.settle();
     return box;
   }
 
@@ -3654,6 +3746,7 @@
       "), so this is the list as it was last read; the page asks again by itself." : "";
     area.setAttribute("data-state", waiting.state);
     text("waiting-outcome", waitingOutcome);
+    placeOutcome();
     if (waiting.state === "loading") {
       text("waiting-says", "Reading what waits on you…");
       return;
@@ -3728,6 +3821,7 @@
         into.insertBefore(item, into.children[at] || null);
       }
     });
+    placeOutcome();
   }
 
   // ---- what became of a passage's edits, from real records -----------------
@@ -3882,7 +3976,10 @@
     var said = paragraph("view-line", "");
     said.setAttribute("role", "status");
     var button = actionButton("Ask the " + edit.moves + " for news of this edit", function () {
-      button.disabled = true;
+      if (pageWords.isOff(button)) {
+        return;
+      }
+      pageWords.turnOff(button, "sending");
       said.textContent = "Sending.";
       var about = passageOfAct(passage);
       about.news_of = edit.revision;
@@ -3891,7 +3988,10 @@
         about.replaces = newsAgain.message.id;
       }
       postAsk({ passage: about }).then(function (answer) {
-        button.disabled = answer.sent;
+        pageWords.turnOn(button);
+        if (answer.sent) {
+          pageWords.turnOff(button);
+        }
         said.textContent = answer.said || notKnownIfSent("This passage's thread, which Ask about this opens,");
         if (!answer.refused) {
           readLater(waitingToken);
@@ -4147,6 +4247,7 @@
         return;
       }
       into.setAttribute("data-holds", holds);
+      var focused = into.contains(document.activeElement);
       clear(into);
       if (listed) {
         into.appendChild(decideControls(listed.decision, panelFor));
@@ -4154,7 +4255,12 @@
         into.appendChild(paragraph("view-line", waiting.state === "loading" ? "Reading whether it still waits on you." :
           waiting.state === "error" ? "Whether it still waits on you could not be read: " + waiting.problem + "." : "It is not on the list of what waits on you now, so there is nothing to answer here."));
       }
+      if (focused) {
+        // What came of the act is said there, and Escape still closes the panel.
+        document.getElementById("impact-kept").focus({ preventScroll: true });
+      }
     });
+    placeOutcome();
   }
 
   function listEarlierAccounts(reading) {
@@ -4544,14 +4650,28 @@
     var key = "judge " + entry.name;
     var holds = true;
     words.addEventListener("input", function () { halfWritten[key] = { holds: holds, words: words.value }; });
+    var said = paragraph("decide-outcome decide-refused", "");
+    said.hidden = true;
     var send = actionButton("Record the judgment", function () {
+      if (pageWords.isOff(send)) {
+        return;
+      }
       if (words.value.trim() === "") {
+        said.hidden = true;
+        document.getElementById("verification-kept").classList.remove("side-heard");
         text("verification-kept", "Nothing was recorded: say in your own words what you found.");
         words.focus();
         return;
       }
-      send.disabled = true;
-      sendJudgment({ document: id, entry: entry.name, changed: changed, holds: holds, words: words.value.trim() }, panelFor, key, function () { send.disabled = false; });
+      box.querySelectorAll("button").forEach(function (button) { pageWords.turnOff(button, button === send ? "sending" : ""); });
+      words.readOnly = true;
+      said.hidden = true;
+      sendJudgment({ document: id, entry: entry.name, changed: changed, holds: holds, words: words.value.trim() }, panelFor, key, function (why) {
+        box.querySelectorAll("button").forEach(pageWords.turnOn);
+        words.readOnly = false;
+        said.textContent = why;
+        said.hidden = false;
+      });
     });
     function begin(does) {
       holds = does;
@@ -4559,7 +4679,10 @@
       form.hidden = false;
     }
     [["It holds", true], ["It does not hold", false]].forEach(function (choice) {
-      box.appendChild(actionButton(choice[0], function () {
+      var button = box.appendChild(actionButton(choice[0], function () {
+        if (pageWords.isOff(button)) {
+          return;
+        }
         begin(choice[1]);
         if (halfWritten[key]) {
           halfWritten[key].holds = holds;
@@ -4575,14 +4698,19 @@
     form.appendChild(words);
     form.appendChild(send);
     box.appendChild(form);
+    box.appendChild(said);
     return box;
   }
 
   // sendJudgment records one judgment, says what came of it, and reads the
-  // passage's state again where it was recorded.
+  // passage's state again where it was recorded. Where it was not, notRecorded is
+  // told why, to say it beside the button, and the panel's own line reads it out.
   function sendJudgment(judgment, passage, key, notRecorded) {
     function here() { return panelKind === "verification" && panelFor === passage; }
-    text("verification-kept", "Sending…");
+    var kept = document.getElementById("verification-kept");
+    // Only read out: the button pressed says it (placeOutcome).
+    kept.classList.add("side-heard");
+    kept.textContent = "Sending…";
     pageWords.actOutcome(fetch(root + "api/acts/decide", {
       method: "POST",
       headers: { Accept: "application/json", "Content-Type": "application/json", Authorization: "Bearer " + waitingToken },
@@ -4597,13 +4725,15 @@
       }
       if (outcome.taken) {
         drawVerification();
+        kept.classList.remove("side-heard");
         text("verification-kept", "Done as " + outcome.taken.person + ": " + outcome.taken.done + ".");
         document.getElementById("verification-kept").focus({ preventScroll: true });
         return;
       }
       text("verification-kept", outcome.refused ? "Refused: " + outcome.refused :
         "It is not known whether this was recorded. Opening this panel again shows it if it was. " + outcome.notKnown);
-      notRecorded();
+      kept.classList.add("side-heard");
+      notRecorded(kept.textContent);
     });
   }
 
@@ -4777,7 +4907,6 @@
     }[message.step]));
     var button = actionButton(message.to ? "Ask again from What became of its edits" :
       message.kind === "edit" ? "Put this edit back in the editor" : "Put these words back in the box", function () { putBack(message); });
-    button.className = "decide-quiet";
     item.appendChild(button);
   }
 
@@ -5424,12 +5553,15 @@
     var buttons = document.createElement("div");
     buttons.className = "editor-buttons";
     var submit = editorButton("Submit the edit", function () {
+      if (pageWords.isOff(submit)) {
+        return;
+      }
       var words = box.value.replace(/\s+/g, " ").trim();
       if (words === "" || words === passage.text) {
         note.textContent = "Nothing is changed yet, so there is nothing to submit.";
         return;
       }
-      submit.disabled = true;
+      pageWords.turnOff(submit, "sending");
       note.textContent = "Sending…";
       var body = { passage: passageOfAct(passage) };
       body.passage.edit = words;
@@ -5439,7 +5571,7 @@
         body.passage.replaces = replaces;
       }
       postAsk(body).then(function (outcome) {
-        submit.disabled = false;
+        pageWords.turnOn(submit);
         if (!outcome.sent) {
           note.textContent = (outcome.said || notKnownIfSent("The passage's thread, which Ask about this edit opens,")) + " Your draft is kept in this browser.";
           if (!outcome.refused) {
@@ -5463,6 +5595,7 @@
         text("thread-kept", outcome.said);
       });
     });
+    submit.className = "main-button";
     buttons.appendChild(submit);
     buttons.appendChild(editorButton("Ask about this edit", function () { openPanel("thread"); }));
     buttons.appendChild(editorButton("Cancel the edit", function () {

@@ -112,6 +112,11 @@ without `yoyo chat`. Under them:
   what comes back at once says whose conversation it went to and the command
   that reads the answer there, and the decision stays where it was.
 
+While a press is being sent, the buttons of that decision are off, dashed and
+grey, and the one you pressed says **(sending…)** after its words. Pressing
+again sends nothing more. Where it was refused, or it is not known whether it
+was taken, the buttons come back and what you wrote is still there.
+
 What came of each press is said under the buttons, in the verb's own words,
 and a decision carried out leaves the list at once.
 

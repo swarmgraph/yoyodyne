@@ -23,7 +23,7 @@
     <form id="signin">
       <label for="token">Token</label>
       <input id="token" name="token" type="password" autocomplete="off" required>
-      <button type="submit">Open the document</button>
+      <button type="submit" class="main-button">Open the document</button>
     </form>
   </section>
   <section class="state state-loading" aria-live="polite">
@@ -122,7 +122,7 @@
             </div>
             <label for="thread-box">Your message</label>
             <textarea id="thread-box" rows="3"></textarea>
-            <button type="submit">Send</button>
+            <button type="submit" class="main-button">Send</button>
             <p id="thread-kept" class="note" role="status"></p>
           </form>
           <p class="note thread-live">This thread updates by itself while it is open: her replies appear above as they are recorded, with no need to reload.</p>
@@ -155,7 +155,7 @@
           <div id="conflicts-groups"></div>
         </section>
         <section id="impact" class="record-area" hidden>
-          <p id="impact-kept" class="note" role="status"></p>
+          <p id="impact-kept" class="note" role="status" tabindex="-1"></p>
           <ol id="impact-asks" class="view-entries" aria-label="Questions that need your answer"></ol>
           <h3>What a change to it would affect</h3>
           <div id="impact-affects"></div>

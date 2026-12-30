@@ -264,13 +264,77 @@ button {
   color: var(--ink);
 }
 
+/* ---- the buttons ----------------------------------------------------------- */
+
+/* The one look for a button on every page (docs/parts/dashboard-styles.md,
+   rules 10 to 12). A button given no style is this quiet, outlined one, and
+   only the act a panel is for is a main-button. The pointer tints a button,
+   pressing it draws a ring inside its edge, and the keyboard draws the outline
+   further down, so the three are told apart. A class below may change a
+   button's shape and gives back the looks it takes away. */
 button {
   cursor: pointer;
   justify-self: start;
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+button:hover {
+  background: var(--accent-paper);
+  border-color: var(--accent);
+}
+
+/* A button that stays chosen, such as one of two views or the summary's
+   period: tinted, bold and underlined, beside others in ordinary weight. */
+button[aria-pressed] {
+  color: var(--ink);
+  font-weight: 400;
+}
+
+button[aria-pressed="true"] {
+  background: var(--accent-paper);
+  border-color: var(--accent);
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+button[aria-pressed="true"]:hover {
+  text-decoration-thickness: 0.15em;
+}
+
+button:active {
+  background: var(--panel-inset);
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.main-button {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--paper);
-  font-weight: 600;
+}
+
+.main-button:hover,
+.main-button:active {
+  background: var(--accent-ink);
+  border-color: var(--accent-ink);
+}
+
+.main-button:active {
+  box-shadow: inset 0 0 0 2px var(--paper);
+}
+
+/* A button that is off. One whose act is being sent is off by aria-disabled
+   and not by disabled, which would take the keyboard's focus from it
+   (page-words.js, turnOff). */
+button:disabled,
+button[aria-disabled="true"],
+.main-button[aria-disabled="true"] {
+  cursor: not-allowed;
+  background: var(--panel-inset);
+  border: 1px dashed var(--rule-strong);
+  box-shadow: none;
+  color: var(--muted);
 }
 
 /* Every box a person writes more than a line in. */
@@ -328,9 +392,26 @@ textarea:focus-visible {
   text-decoration-color: currentColor;
 }
 
+/* Text that opens something stays text: the pointer darkens or draws its
+   underline, and pressing it tints it. */
 .grouping-open:hover,
-.grouping-open:focus-visible {
+.grouping-open:focus-visible,
+.fold:hover,
+.fold:focus-visible {
   text-decoration: underline;
+}
+
+.item-open:hover,
+.grouping-open:hover,
+.fold:hover {
+  background: none;
+}
+
+.item-open:active,
+.grouping-open:active,
+.fold:active {
+  background: var(--accent-paper);
+  box-shadow: none;
 }
 
 /* ---- the strips above the sections ---------------------------------------- */
@@ -1090,9 +1171,8 @@ textarea:focus-visible {
 }
 
 /* Deciding: who the session is, the decision whole, and the acts under it.
-   Approve is the accent; Decline and Ask first are outlined, so the three are
-   told apart by their words and their weight as well as by their colour. A
-   button the page is waiting on is marked disabled, and says so in its words. */
+   Approve is the main button and the others are outlined. While an act is being
+   sent they are all off, and the one pressed says that it is sending. */
 .decide-session {
   margin: 0 0 0.75rem;
   color: var(--ink-soft);
@@ -1116,17 +1196,6 @@ textarea:focus-visible {
   min-height: 4.5rem;
 }
 
-.decide-quiet {
-  background: var(--panel);
-  color: var(--accent-ink);
-  border-color: var(--rule-strong);
-}
-
-.decide-actions button[disabled] {
-  cursor: progress;
-  opacity: 0.6;
-}
-
 .decide-outcome {
   margin-top: 0.75rem;
   padding: 0.5rem 0.75rem;
@@ -1140,17 +1209,9 @@ textarea:focus-visible {
 }
 
 /* Using a different token: offered beside a refusal that the token caused,
-   and in the header of every page that holds one. Outlined like Decline, so
-   it reads as a way out rather than as the act itself. */
+   and in the header of every page that holds one. */
 .decide-switch {
   margin-top: 0.75rem;
-}
-
-.decide-switch button,
-.switch-token-button {
-  background: var(--panel);
-  color: var(--accent-ink);
-  border-color: var(--rule-strong);
 }
 
 .switch-token-button {
@@ -1320,7 +1381,7 @@ textarea:focus-visible {
 
 .backlog-controls label {
   display: grid;
-  gap: var(--gap-4);
+  gap: var(--gap-8);
 }
 
 .backlog-controls label.check {
@@ -1606,12 +1667,6 @@ input[type="checkbox"]:focus-visible {
   margin: 0.4rem 0 0;
 }
 
-.period[aria-pressed="true"] {
-  background: var(--accent-paper);
-  border-color: var(--accent);
-  font-weight: 600;
-}
-
 /* A condition refusing every new run start opens the summary. Its words say
    so on their own; the border and colour only repeat them. */
 .summary-stopped {
@@ -1887,8 +1942,8 @@ span.tree-caret {
 }
 
 /* The page for one document: the switch between the formatted text and the
-   text as written. The heading beside it names the view shown in words; the
-   pressed button only repeats it, with an underline as well as a colour. */
+   text as written. The heading beside it names the view shown in words, and
+   the chosen button repeats it. */
 .document-view-head {
   display: flex;
   flex-wrap: wrap;
@@ -1903,23 +1958,7 @@ span.tree-caret {
 }
 
 .document-view-switch button {
-  background: var(--panel);
-  border-color: var(--rule-strong);
-  color: var(--ink);
-  font-weight: 400;
   padding: 0.3rem 0.7rem;
-}
-
-.document-view-switch button[aria-pressed="true"] {
-  background: var(--accent-paper);
-  border-color: var(--accent);
-  font-weight: 600;
-  text-decoration: underline;
-}
-
-.document-view-switch button:disabled {
-  cursor: not-allowed;
-  color: var(--muted);
 }
 
 .document-formatted {
@@ -2482,25 +2521,15 @@ span.tree-caret {
   padding: 0.1rem 0.5rem;
   font-size: var(--size-14);
   line-height: 1.4;
-  background: var(--panel);
-  border-color: var(--rule-strong);
-  color: var(--ink);
 }
 
 .passage-actions button {
   margin-left: 0.5rem;
 }
 
-.highlight-actions button {
+/* Pressed, it has the ring every pressed button has in place of its shadow. */
+.highlight-actions button:not(:active) {
   box-shadow: var(--shadow);
-}
-
-.highlight-actions button:hover {
-  background: var(--accent-paper);
-}
-
-.highlight-actions button:active {
-  border-color: var(--accent);
 }
 
 /* The menu's first line, which names the passage it acts on. */
@@ -2543,8 +2572,7 @@ span.tree-caret {
   text-align: left;
 }
 
-.passage-menu button:hover,
-.passage-menu button:focus {
+.passage-menu button:hover {
   background: var(--accent-paper);
 }
 
@@ -2561,8 +2589,11 @@ span.tree-caret {
 }
 
 /* The editor's boxes sit inside their labels, whose text is small and bold.
-   What is typed in them reads as the document's text does. */
+   What is typed in them reads as the document's text does. The outline of a
+   box that has the keyboard reaches 5 pixels out, so every label stands
+   further from its box than that. */
 .passage-editor textarea {
+  margin-top: var(--gap-8);
   font-size: var(--reading-size);
   font-weight: 400;
 }
@@ -2591,7 +2622,7 @@ span.tree-caret {
 
 .waiting-form label {
   display: block;
-  margin: 0.4rem 0 0.2rem;
+  margin: var(--gap-8) 0;
 }
 
 .waiting-item {
@@ -2822,6 +2853,10 @@ span.tree-caret {
    or made narrow by its edge, puts the centre above the other two columns. */
 #graph {
   container-type: inline-size;
+}
+
+#graph-filter {
+  margin-left: var(--gap-8);
 }
 
 .graph-drawing {
@@ -3087,7 +3122,7 @@ span.tree-caret {
 
 .work-items-sort {
   display: grid;
-  gap: var(--gap-4);
+  gap: var(--gap-8);
 }
 
 .work-items-menu {
@@ -3303,5 +3338,32 @@ span.tree-caret {
 @media (forced-colors: active) {
   .work-item-bars .filled {
     background: CanvasText;
+  }
+}
+
+/* ---- what can be tapped, on a phone ---------------------------------------- */
+
+/* Everything that can be tapped is at least 24 pixels tall, with its words the
+   size they are. A link in a line of text gets its height from padding, which
+   moves no line. This is last, so that it finishes every rule above. */
+@media (max-width: 40rem) {
+  button,
+  .reader-tree-list button.tree-caret,
+  select,
+  summary,
+  input,
+  label.check {
+    min-height: 1.5rem;
+  }
+
+  a,
+  a.item-open {
+    padding-top: calc((var(--gap-24) - 1em) / 2);
+    padding-bottom: calc((var(--gap-24) - 1em) / 2);
+  }
+
+  .header-links,
+  .observed {
+    line-height: 2;
   }
 }
