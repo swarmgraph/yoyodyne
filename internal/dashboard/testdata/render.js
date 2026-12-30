@@ -499,24 +499,29 @@ const atPullRequestLimit = notStarted("scheduler", "are ready, and the scheduler
   "2 pull requests are waiting (the limit is 2)", ["item-a", "item-b"], {});
 const unknownReason = notStarted("scheduler", "are ready, and the scheduler says why they have not started: the moon is in the wrong phase", "nothing this build can name: the scheduler looks again at its next pull", "",
   "the moon is in the wrong phase", ["item-a", "item-b"], {});
-// Two groups of ready items held for two reasons of the scheduler's, one with
-// colons in it, and two groups held back through two waiting parent items: four
-// groups of two kinds, each with a list of its own.
-const heldApart = (groups) => Object.assign(fixture("standing-quiet"), {
-  admitted: groups.reduce((sum, group) => sum + group.items.length, 0),
-  not_startable: groups.flatMap((group) => group.items.map((item) => Object.assign({ kind: group.kind, reason: group.reason }, item))),
-  not_startable_groups: groups.map((group) => ({ kind: group.kind, count: group.items.length, waits_on: group.waits_on, next: group.next, mover: "harness", items: group.items })),
+// The busy standing one poll later: the first run has gone on to its checks,
+// for longer and at a greater cost, and its record holds a newer result.
+const movedOn = fixture("standing-busy");
+movedOn.observed_at = "2026-09-19T14:15:09Z";
+Object.assign(movedOn.running[0], { phase: "checking", elapsed: 1329000000000, cost_text: "$5.80", cost_usd: 5.8, evidence: "the checks passed", evidence_at: "2026-09-19T14:14:00Z" });
+
+// An item whose run waits, as the standing of the running figure has it.
+const waitingRun = fixture("standing-running-figure").paused_runs.concat(fixture("standing-running-figure").running).filter((run) => run.work_item_id === "yoyodyne-ifd.420.1")[0];
+const waitingItem = Object.assign(fixture("item-yoyodyne-ifd.141.3"), { id: "yoyodyne-ifd.420.1", title: waitingRun.title, named: "" });
+waitingItem.run = Object.assign(waitingItem.run, { run_id: waitingRun.run_id });
+
+// The preserved item's card, for an item that landed.
+const landedCard = { "/api/items/yoyodyne-ifd.439": ok(Object.assign(fixture("item-yoyodyne-ifd.153"), { id: "yoyodyne-ifd.439" })) };
+
+// The busy standing where the read model marks what waits in a conversation as
+// on its item's row.
+const onItemRows = fixture("standing-busy");
+onItemRows.blocked_groups.forEach((group) => {
+  group.entries.filter((entry) => entry.identity.includes("conversation-carried-item")).forEach((entry) => { entry.on_item_row = true; });
 });
-const named = (...ids) => ids.map((id) => ({ work_item_id: id, title: "Title of " + id }));
-const twoReasons = heldApart([
-  { kind: "scheduler", waits_on: "are ready and sequenced behind work in flight that they would race", next: "each is pulled at the first pull where the run it would have raced has ended", reason: "it changes the same files as work-one", items: named("item-a", "item-b") },
-  { kind: "scheduler", waits_on: "is ready, and the scheduler says why they have not started: held: the moon is in the wrong phase", next: "nothing: the scheduler looks again at its next pull", reason: "held: the moon is in the wrong phase", items: named("item-c") },
-  { kind: "inherited", waits_on: "is blocked through parent-one, which waits on work-one and holds back the items under it", next: "the tracker offers each once that work lands", reason: "blocked through parent-one", items: named("item-d") },
-  { kind: "inherited", waits_on: "are blocked through parent-two, which waits on work-two and holds back the items under it", next: "the tracker offers each once that work lands", reason: "blocked through parent-two", items: named("item-e", "item-f") },
-]);
 
 const pages = [
-  { name: "held-apart", token: "t", standing: ok(twoReasons), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
+  { name: "on-item-rows", token: "t", standing: ok(onItemRows), throughput: ok(fixture("throughput-busy")), spend: ok(fixture("spend-busy")) },
   { name: "ready-behind-work", token: "t", standing: ok(behindWork), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
   { name: "ready-at-pull-request-limit", token: "t", standing: ok(atPullRequestLimit), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
   { name: "ready-unknown-reason", token: "t", standing: ok(unknownReason), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
@@ -558,9 +563,9 @@ const pages = [
   // with no phase recorded, and two runs waiting on GitHub's checks, one of
   // whose commits GitHub has already decided.
   { name: "running-figure", token: "t", standing: ok(fixture("standing-running-figure")), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
-  // The mix of November 24, 2026 — one run in its checks, five waiting for
-  // GitHub's checks — with every other kind of wait beside it: Running now
-  // draws the one, and Waiting the rest, each with what it waits on.
+  // One run in its checks and five waiting for GitHub's checks, with every
+  // other kind of wait beside them: the line above the work items counts them,
+  // and each item's card says what its run waits on.
   { name: "waiting", token: "t", standing: ok(fixture("standing-waiting")), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
   { name: "slots-idle", token: "t", standing: ok(fixture("standing-slots-idle")), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
   // Epic mode with nothing in the named epics ready: the free slots are said
@@ -644,25 +649,24 @@ const scenarios = pages.concat([
   over("attention-run-dropped", "run-steps", { open: [{ grouping: "attention" }, { entry: "publication:run-dropped" }] }),
   // The pop-ups, each over a page rendered above. A pop-up scenario is that
   // page's scenario with what a reader clicks after it is drawn, and its
-  // render is the pop-ups alone. The card, opened from Running now: an item in
+  // render is the pop-ups alone. The card, opened from the item's row: an item in
   // flight, read whole; one still being read; one the tracker holds nothing
   // under; one that could not be read.
   over("card", "busy", { items: items("yoyodyne-ifd.141.3"), open: [{ item: "yoyodyne-ifd.141.3" }] }),
-  over("grouping-slots", "slots", { open: [{ grouping: "running" }] }),
-  over("grouping-running-figure", "running-figure", { open: [{ grouping: "running" }] }),
+  // An open card on a run going has its cost, stage and time drawn again from
+  // the next standing; and one opened on a run that waits says what on.
+  over("card-moves-on", "busy", { items: items("yoyodyne-ifd.141.3"), open: [{ item: "yoyodyne-ifd.141.3" }, { poll: { "/api/standing": ok(movedOn) } }] }),
+  over("card-waits", "running-figure", { items: { "/api/items/yoyodyne-ifd.420.1": ok(waitingItem) }, open: [{ item: "yoyodyne-ifd.420.1" }] }),
+  // What waits on a decision about an item is whole on the item's card, and
+  // not in the section Waiting on a decision.
+  over("card-blocked", "on-item-rows", { items: items("yoyodyne-ifd.188"), open: [{ item: "yoyodyne-ifd.188" }] }),
   over("card-loading", "busy", { items: { "/api/items/yoyodyne-ifd.201": pending }, open: [{ item: "yoyodyne-ifd.201" }] }),
   over("card-missing", "busy", { items: { "/api/items/yoyodyne-ifd.212": refused(404, "no work item is recorded under that id") }, open: [{ item: "yoyodyne-ifd.212" }] }),
   over("card-refused", "busy", { items: { "/api/items/yoyodyne-ifd.230": refused(503, "the work item could not be read: bd show failed with status failed and exit code 1: failed to open database: embeddeddolt: openat LOCK: operation not permitted") }, open: [{ item: "yoyodyne-ifd.230" }] }),
-  // The grouping pop-up: a stage listed by title with each item's refusal;
-  // the week's landed runs; a stage emptied by a poll since it was opened,
-  // since a stage with nothing in it offers no list; a stage whose source a
-  // poll since it was opened could not read; the card opened from a pile's
-  // entry, over it — a stopped run with its change preserved —
-  // and then both closed with Escape, twice.
-  over("grouping", "busy", { open: [{ grouping: "held" }] }),
+  // The grouping pop-up: the week's landed runs; the card opened from one of
+  // its entries, over it — a stopped run with its change preserved — and then
+  // both closed with Escape, twice.
   over("grouping-landed", "degraded", { open: [{ grouping: "landed:week" }] }),
-  over("grouping-empty", "busy", { open: [{ grouping: "startable" }, { poll: { "/api/standing": ok(fixture("standing-held")) } }] }),
-  over("grouping-error", "busy", { open: [{ grouping: "admitted" }, { poll: { "/api/standing": ok(fixture("standing-degraded")) } }] }),
   // The month behind the spend box: one line per local day, the days no
   // priced record reaches saying so, and the two lines that follow them — the spend
   // whose moment could not be read, and the records that could not be priced.
@@ -679,18 +683,12 @@ const scenarios = pages.concat([
   over("accomplished", "busy", { asks: { "/api/accomplishment": ok(fixture("accomplishment-busy")) }, open: [{ grouping: "accomplished" }] }),
   over("accomplished-loading", "busy", { asks: { "/api/accomplishment": pending }, open: [{ grouping: "accomplished" }] }),
   over("accomplished-error", "busy", { asks: { "/api/accomplishment": refused(503, "the state root could not be resolved") }, open: [{ grouping: "accomplished" }] }),
-  over("grouping-card", "busy", { items: items("yoyodyne-ifd.153"), open: [{ grouping: "pile:held-decision" }, { item: "yoyodyne-ifd.153" }] }),
-  // Each of two groups of one kind opens its own list: two reasons of the
-  // scheduler's, and two waiting parent items.
-  over("grouping-first-reason", "held-apart", { open: [{ grouping: "pile:scheduler:ready and sequenced behind work in flight that they would race" }] }),
-  over("grouping-second-reason", "held-apart", { open: [{ grouping: "pile:scheduler:ready, and the scheduler says why they have not started: held: the moon is in the wrong phase" }] }),
-  over("grouping-first-parent", "held-apart", { open: [{ grouping: "pile:inherited:blocked through parent-one, which waits on work-one and holds back the items under it" }] }),
-  over("grouping-second-parent", "held-apart", { open: [{ grouping: "pile:inherited:blocked through parent-two, which waits on work-two and holds back the items under it" }] }),
-  over("closed", "busy", { items: items("yoyodyne-ifd.153"), open: [{ grouping: "pile:held-decision" }, { item: "yoyodyne-ifd.153" }], escape: 2 }),
+  over("grouping-card", "busy", { items: landedCard, open: [{ grouping: "landed:week" }, { item: "yoyodyne-ifd.439" }] }),
+  over("closed", "busy", { items: landedCard, open: [{ grouping: "landed:week" }, { item: "yoyodyne-ifd.439" }], escape: 2 }),
   // A poll redraws the page under an open grouping, so the button that opened
   // it is gone by the time Escape closes it, and focus goes to the button now
   // carrying its key.
-  over("closed-after-poll", "busy", { open: [{ grouping: "held" }, { poll: true }], escape: 1 }),
+  over("closed-after-poll", "busy", { open: [{ grouping: "attention" }, { poll: true }], escape: 1 }),
   // Everything waiting on anybody, opened from Waiting on a decision: every entry of the
   // attention line by what it is, its kind, and whose move it is; the same
   // list once a poll finds everything settled; and the list over a standing
@@ -853,7 +851,26 @@ async function run(scenario, shared) {
     clearTimeout: (id) => { timeouts.delete(id); },
     location: { pathname: under }
   };
-  const context = vm.createContext({ document, window, fetch, console });
+  // The view of every work item draws with what this small document does not
+  // have, and is held by the browser tests. Here it draws one row, on the item a
+  // scenario opens that nothing else on the page names, with the opener the page
+  // lends it.
+  let lent = null;
+  const workItemsView = {
+    start: (token, given) => {
+      lent = given;
+      document.getElementById("work-items").setAttribute("data-state", "ready");
+    },
+    stop: () => {},
+    movedSince: () => false
+  };
+  const rowOf = (id) => {
+    const row = document.createElement("tr");
+    row.appendChild(lent.itemOpener(id, id));
+    document.getElementById("work-items-rows").appendChild(row);
+    return row.childNodes[0];
+  };
+  const context = vm.createContext({ document, window, fetch, console, workItemsView });
   new vm.Script(address, { filename: "page-address.js" }).runInContext(context);
   new vm.Script(words, { filename: "page-words.js" }).runInContext(context);
   new vm.Script(script, { filename: "dashboard.js" }).runInContext(context);
@@ -870,6 +887,9 @@ async function run(scenario, shared) {
   // not on the page is a failure of the page, and is said so.
   const openerFor = (attribute, value) => {
     const found = document.find((element) => element.tagName === "button" && element.getAttribute(attribute) === value);
+    if (found.length === 0 && attribute === "data-item") {
+      return rowOf(value);
+    }
     if (found.length === 0) {
       throw new Error(`${scenario.name}: nothing on the page opens ${attribute}=${value}`);
     }
@@ -892,7 +912,7 @@ async function run(scenario, shared) {
       await settle();
       // The poll redraws the sections, so what was clicked is off the page:
       // that is the premise a scenario polling under a pop-up exists to test.
-      if (clicked.some((element) => element.isConnected)) {
+      if (clicked.some((element) => element.isConnected && element.parentNode.tagName !== "tr")) {
         throw new Error(`${scenario.name}: a poll left the clicked opener on the page`);
       }
       continue;
@@ -982,7 +1002,7 @@ async function run(scenario, shared) {
   // account of it and from the render.
   // A section hidden because it has nothing in it, which the line at the foot
   // names, is hidden in the matrix and dropped from the render.
-  const sections = ["yours", "summary", "live", "paused", "pipeline", "waiting", "factory", "spend", "throughput", "managers"].filter((id) => {
+  const sections = ["yours", "summary", "work-items", "roles", "waiting", "factory", "spend", "throughput", "managers"].filter((id) => {
     const panel = document.getElementById(id);
     if (panel === null) {
       matrix.sections[id] = "absent";
@@ -998,7 +1018,7 @@ async function run(scenario, shared) {
   // A section shown only where the product has what it lists is dropped from
   // the render and the matrix while it is hidden, so a page without it renders
   // exactly as it did before the section existed.
-  const shownWhenPresent = ["epics", "reports", "queues", "interventions", "raised", "mcp", "intake"];
+  const shownWhenPresent = ["publishing", "epics", "reports", "queues", "interventions", "raised", "mcp", "intake"];
   const popups = ["grouping", "card", "report", "decide"];
   sections.forEach((id) => {
     matrix.sections[id] = document.getElementById(id).getAttribute("data-state");
@@ -1096,6 +1116,7 @@ async function run(scenario, shared) {
     .replace('href="assets/dashboard.css"', 'href="../../assets/dashboard.css"')
     .replace('src="assets/page-address.js"', 'src="about:blank" data-note="the script ran once to produce this render; it is not loaded again here"')
     .replace('src="assets/page-words.js"', 'src="about:blank" data-note="the script ran once to produce this render; it is not loaded again here"')
+    .replace('src="assets/work-items.js"', 'src="about:blank" data-note="the browser tests hold this script; it is not loaded here"')
     .replace('src="assets/dashboard.js"', 'src="about:blank" data-note="the script ran once to produce this render; it is not loaded again here"');
   return { matrix, html: "<!doctype html>\n" + html + "\n", standingWarningAgeSeconds: context.standingWarningAgeSeconds, requests, storage, switchedAt, stored: storage.get("yoyo-dashboard-token") };
 }
@@ -1199,8 +1220,8 @@ async function main() {
     reading.running[0].model = "gpt-6.1-sol";
     reading.running[0].effort_description = description;
     reading.running[0].effort = description.endsWith("from the agent") ? "high" : "";
-    const rendered = await run(Object.assign({}, pages.find((page) => page.name === "busy"), { standing: ok(reading) }));
-    assert(rendered.html.includes("codex · gpt-6.1-sol · effort " + description), "the run card must project its effort source");
+    const rendered = await run(Object.assign({}, scenarios.find((each) => each.name === "card"), { standing: ok(reading) }));
+    assert(rendered.html.includes("codex · gpt-6.1-sol · effort " + description), "the card must project its effort source");
   }
   await checkTokenKeeping();
   await checkUnderAFactory();
@@ -1216,9 +1237,9 @@ async function main() {
     // the same page served with it carries it second, under Waiting on you.
     if (scenario.name === "summary-hidden" || scenario.name === "busy") {
       const hidden = scenario.name === "summary-hidden";
-      const order = Array.from(rendered.html.matchAll(/<section id="([a-z]+)" class="panel /g), (found) => found[1]);
-      const optional = ["epics", "reports", "queues", "interventions", "raised", "mcp", "intake"];
-      const expected = ["yours", "epics", "summary", "live", "paused", "pipeline", "waiting", "factory", "reports", "queues", "spend", "throughput", "managers", "interventions", "raised", "mcp", "intake"]
+      const order = Array.from(rendered.html.matchAll(/<section id="([a-z-]+)" class="panel /g), (found) => found[1]);
+      const optional = ["publishing", "epics", "reports", "queues", "interventions", "raised", "mcp", "intake"];
+      const expected = ["yours", "epics", "summary", "work-items", "roles", "waiting", "factory", "reports", "queues", "spend", "throughput", "managers", "interventions", "raised", "mcp", "intake"]
         .filter((id) => !(hidden && id === "summary"))
         .filter((id) => !optional.includes(id) || order.includes(id));
       assert.deepStrictEqual(order, expected, `${scenario.name} draws its sections in the order ${order.join(", ")}`);
@@ -1227,12 +1248,6 @@ async function main() {
       }
       const askedForSummary = rendered.requests.some((request) => request.url.startsWith("/api/summary"));
       assert.strictEqual(askedForSummary, !hidden, `${scenario.name} ${hidden ? "asked" : "never asked"} for the summary`);
-    }
-    // Exercise the four run histories through the actual page script, even
-    // when this driver is called directly rather than through the Go suite.
-    if (scenario.name === "run-steps") {
-      assert(rendered.html.includes("Checks still running"));
-      assert(rendered.html.includes('<span class="state-word tone-working">running the checks</span>'));
     }
     if (scenario.name.startsWith("attention-run-")) {
       assert(!rendered.html.includes('data-entry="owed-step:run-live"'));

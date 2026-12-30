@@ -350,9 +350,9 @@ could not be listed is said under `tracker_problem` with no items, never as an
 empty backlog, and readiness that could not be read is said under
 `readiness_problem`, with each admitted item's state `not read`.
 
-### The work items page
+### The work items
 
-The work items page, at `/work-items`, lists every work item with the one state it is in, read from `/api/work-items`. [Its section](dashboard-backlog-delivery-and-document-pages.md#the-work-items-page) says what each row shows, what the filter hides and what a script gets.
+The main page lists every work item with the one state it is in, read from `/api/work-items`; the old address `/work-items` leads there. [Its section](dashboard-backlog-delivery-and-document-pages.md#the-work-items) says what each row shows, what the filter hides and what a script gets.
 
 ### The backlog page
 

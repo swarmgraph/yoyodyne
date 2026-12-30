@@ -222,7 +222,7 @@ has the rule.
   it waits on and since when: GitHub's checks, other work, an epic, a provider
   hold, GitHub, the shared remote, an install step or room to run a check; or
   that no process works on it, or that its record does not say. The
-  dashboard's Waiting section matches.
+  dashboard says the same on each item's card.
 
   **A developer slot the scheduler left empty while ready work waits is said
   as a problem.** Each time a watching scheduler leaves a slot empty while

@@ -1,11 +1,11 @@
 // The one dashboard's sign-in (internal/machinedash/assets): what the page
 // says on a first visit with no token, when a token just typed in is refused,
 // and when a token this browser kept stops working because the one dashboard
-// restarted and made a new shared token; and a factory's work items page opened
-// through it. For the sign-in, the page, its script and its
+// restarted and made a new shared token; and the old address of a factory's
+// work items opened through it. For the sign-in, the page, its script and its
 // stylesheet are the files the one dashboard embeds, read from the checkout;
 // the dashboard's answers to /api/view are stood in for here, holding one
-// accepted token that a test replaces as a restart would. The work items page is
+// accepted token that a test replaces as a restart would. That address is
 // opened through a real one dashboard, the one-dashboard sample.
 "use strict";
 
@@ -129,18 +129,12 @@ test("a kept token gone stale after a restart says the dashboard restarted, and 
   await expect(note).toBeHidden();
 });
 
-test("the front page's link opens every work item through the one dashboard", async ({ page }) => {
-  await openSample(page, "one-dashboard", "/factories/yoyodyne/");
-  await expect(page.locator("#page")).toHaveAttribute("data-state", "ready");
-  // A browser opening a page sends no token; only the page's readings do.
-  const opened = page.waitForRequest((request) => request.isNavigationRequest() && new URL(request.url()).pathname === "/factories/yoyodyne/work-items");
-  await page.getByRole("link", { name: "Every work item", exact: true }).click();
-  const request = await opened;
-  expect(request.headers()["authorization"]).toBeUndefined();
-  expect((await request.response()).status()).toBe(200);
-
+test("the old address of the work items leads to them on the front page, through the one dashboard", async ({ page }) => {
+  await openSample(page, "one-dashboard", "/factories/yoyodyne/work-items");
+  await expect(page).toHaveURL(/\/factories\/yoyodyne\/#work-items$/);
   await expect(page.locator("#page")).toHaveAttribute("data-state", "ready");
   await expect(page.locator("#work-items-rows > tr")).toHaveCount(18);
   await expect(page.locator("#work-items-says")).toContainText("18 items of 192.");
+  await expect(page.locator("#work-items-heading")).toBeInViewport();
   await expect(page.getByRole("navigation", { name: "Factories" })).toContainText("This page: yoyodyne");
 });

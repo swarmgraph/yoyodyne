@@ -1,4 +1,4 @@
-// The work items page (docs/designs/every-work-item-and-its-state.md), on the
+// Every work item on the main page (docs/designs/every-work-item-and-its-state.md), on the
 // work-items sample, which has an item in every detail of every state
 // (internal/dashboard/fixtureserver/workitems.go): what each row says, what the
 // filter hides at first and says it hides, the filter by keyboard and the
@@ -8,15 +8,15 @@
 "use strict";
 
 const { expect } = require("@playwright/test");
-const { test, openSample, openLoaded } = require("../samples");
+const { test, openLoaded } = require("../samples");
 
 const says = (page) => page.locator("#work-items-says");
 const rows = (page) => page.locator("#work-items-rows > tr");
 const row = (page, words) => rows(page).filter({ hasText: words });
 
 async function openItems(page, name) {
-  await openSample(page, name || "work-items", "/work-items");
-  await expect(page.locator("#page")).toHaveAttribute("data-state", "ready");
+  await openLoaded(page, name || "work-items");
+  await expect(page.locator("#work-items")).toHaveAttribute("data-state", "ready");
 }
 
 // press moves the keyboard to a control in the menu and presses a key on it.
@@ -30,16 +30,17 @@ async function noSidewaysScroll(page) {
   expect(over, "the page scrolls sideways").toBeLessThanOrEqual(0);
 }
 
-test("the main page's header opens the work items, and a row opens its card", async ({ page }) => {
-  await openLoaded(page, "work-items");
+test("the header's link goes to the work items, and a row opens its card", async ({ page }) => {
+  await openItems(page);
   await page.getByRole("link", { name: "Every work item", exact: true }).click();
-  await expect(page.locator("#page")).toHaveAttribute("data-state", "ready");
-  const opener = rows(page).first().getByRole("link").first();
-  const id = (await opener.getAttribute("href")).split("=")[1];
+  await expect(page.locator("#work-items-heading")).toBeInViewport();
+  const opener = rows(page).first().getByRole("button").first();
+  const id = await rows(page).first().getAttribute("data-item");
   await opener.click();
   await expect(page.locator("#card")).toBeVisible();
   await expect(page.locator("#card-note")).toContainText(id);
-  expect(new URL(page.url()).hash, "the card is not opened again by a reload").toBe("");
+  await page.keyboard.press("Escape");
+  await expect(opener).toBeFocused();
 });
 
 test("the first setting hides not started, merged and closed work, and says so", async ({ page }) => {
@@ -107,7 +108,7 @@ test("an item that needs a decision says who decides and the question, and its c
   await expect(hand).not.toContainText(/stopped/i);
   await noSidewaysScroll(page);
 
-  await one.getByRole("link").first().click();
+  await one.getByRole("button").first().click();
   const card = page.locator("#card-fields");
   const value = (label) => card.locator(".card-field").filter({ has: page.locator("dt", { hasText: new RegExp("^" + label + "$") }) }).locator("dd");
   await expect(value("State")).toHaveText("Stopped");
@@ -130,7 +131,7 @@ test("a hundred rows are drawn at a time, in priority order", async ({ page }) =
   await page.keyboard.press("Escape");
   await page.locator("#work-items-next").click();
   await expect(rows(page)).toHaveCount(142);
-  await expect(rows(page).nth(100).getByRole("link").first()).toBeFocused();
+  await expect(rows(page).nth(100).getByRole("button").first()).toBeFocused();
   const priorities = await page.locator(".work-item-title").evaluateAll((all) => all.map((each) => Number(each.textContent[1])));
   expect(priorities).toEqual([...priorities].sort());
 });
@@ -180,12 +181,12 @@ test("a search that matches only hidden items says so and offers to show them", 
   await page.locator("#work-items-search").fill("merged, with");
   await expect(rows(page)).toHaveCount(0);
   await expect(says(page)).toHaveText("0 items matching “merged, with”. 40 items match and are hidden by the filter: merged. Show those too");
-  await expect(page.locator("#work-items-empty")).toHaveText("The filter hides every item that matches.");
+  await expect(page.locator("#work-items-none")).toHaveText("No row to show. The filter hides every item that matches: merged.");
   await page.getByRole("button", { name: "Show those too" }).click();
   await expect(rows(page)).toHaveCount(40);
 
   await page.locator("#work-items-search").fill("no such thing");
-  await expect(page.locator("#work-items-empty")).toHaveText("No work item matches.");
+  await expect(page.locator("#work-items-none")).toHaveText("No row to show. No work item’s title or identifier matches “no such thing”.");
   // The offer lasts as long as the search, and changes no choice.
   await page.locator("#work-items-search").fill("");
   await expect(rows(page)).toHaveCount(18);
@@ -278,7 +279,7 @@ test("state order follows the page's list of states, and each heading counts eve
   await noSidewaysScroll(page);
 
   await page.locator("#work-items-next").click();
-  await expect(items(page).nth(100).getByRole("link").first()).toBeFocused();
+  await expect(items(page).nth(100).getByRole("button").first()).toBeFocused();
   await expect(items(page)).toHaveCount(192);
   await expect(headings(page)).toHaveText(listed);
   // The rows under each heading are its own, by priority.
@@ -371,7 +372,7 @@ test("a heading says its merged rows are still being read, or could not be", asy
   await page.locator("#work-items-search").fill("merged, with");
   await expect(headings(page)).toHaveText(["Merged: still being read"]);
   await expect(headings(page)).toBeVisible();
-  await expect(page.locator("#work-items-empty")).toBeHidden();
+  await expect(page.locator("#work-items-none")).toBeHidden();
 
   // It stands too where the rows above it are exactly the hundred drawn.
   await page.locator("#work-items-search").fill("");
@@ -442,7 +443,7 @@ test("a reading that moves rows leaves the row at the top and the focus where th
     const found = all.find((each) => each.getBoundingClientRect().bottom > 0);
     return { id: found.getAttribute("data-item"), at: found.getBoundingClientRect().top };
   });
-  const placeOf = (id) => page.locator(`[data-item="${id}"]`).evaluate((each) => each.getBoundingClientRect().top);
+  const placeOf = (id) => page.locator(`.work-item[data-item="${id}"]`).evaluate((each) => each.getBoundingClientRect().top);
   const focusedRow = () => page.evaluate(() => {
     const within = document.activeElement.closest(".work-item");
     return within && within.getAttribute("data-item");
@@ -456,8 +457,8 @@ test("a reading that moves rows leaves the row at the top and the focus where th
   const drawn = (words) => expect(row(page, words)).toHaveCount(1);
 
   const ids = await drawnIds(page);
-  await page.locator(`[data-item="${ids[62]}"] a`).first().focus();
-  await page.locator(`[data-item="${ids[60]}"]`).evaluate((each) => window.scrollBy(0, each.getBoundingClientRect().top + 10));
+  await page.locator(`.work-item[data-item="${ids[62]}"] button`).first().focus();
+  await page.locator(`.work-item[data-item="${ids[60]}"]`).evaluate((each) => window.scrollBy(0, each.getBoundingClientRect().top + 10));
   const before = await topRow();
   expect(before.id).toBe(ids[60]);
 
@@ -489,8 +490,8 @@ test("a reading that moves rows leaves the row at the top and the focus where th
   await sort(page).selectOption("time");
   await expect(items(page)).toHaveCount(100);
   const timed = await drawnIds(page);
-  await page.locator(`[data-item="${timed[50]}"] a`).first().focus();
-  await page.locator(`[data-item="${timed[50]}"]`).evaluate((each) => window.scrollBy(0, each.getBoundingClientRect().top + 10));
+  await page.locator(`.work-item[data-item="${timed[50]}"] button`).first().focus();
+  await page.locator(`.work-item[data-item="${timed[50]}"]`).evaluate((each) => window.scrollBy(0, each.getBoundingClientRect().top + 10));
   const held = await placeOf(timed[50]);
   await read((body) => {
     const dated = body.items.filter((item) => ids.includes(item.id)).sort(byTime);
@@ -595,7 +596,7 @@ test("the documents being published are listed below the items, each with its st
   await expect(publishing(page).getByRole("heading", { level: 2 })).toHaveText("Documents being published");
   await expect(publishing(page).locator(".fold")).toHaveText("Being published now (3)");
   await expect(documents(page)).toHaveCount(3);
-  await expect(foot(page)).toBeHidden();
+  await expect(foot(page)).not.toContainText("Documents being published");
   const below = await page.evaluate(() => document.getElementById("publishing").getBoundingClientRect().top - document.getElementById("work-items").getBoundingClientRect().bottom);
   expect(below, "the list is below the items").toBeGreaterThanOrEqual(0);
   // They are no rows of the view, and no count of it holds them.
@@ -610,6 +611,10 @@ test("the documents being published are listed below the items, each with its st
   await expect(added).toContainText("In the merge queue: waiting for its turn");
   await expect(added.getByRole("link")).toHaveCount(0);
   await expect(waiting).toContainText("since: not recorded");
+  // Each with a run in flight says what the run has cost, or why that is unknown.
+  await expect(revised.getByRole("listitem")).toHaveText(["25 minutes elapsed, $1.25 so far", /^run run-example-1, started .* P[SD]T$/, "claude-code · claude-opus-5 · account default"]);
+  await expect(waiting).toContainText("5 minutes elapsed, cost unknown (no priced invocation is recorded for it yet)");
+  await expect(added.getByRole("listitem")).toHaveCount(0);
   await noSidewaysScroll(page);
 
   await publishing(page).locator(".fold").press("Enter");
@@ -623,7 +628,7 @@ test("with no document being published the list is named on one line at the foot
   await change(page, (body) => { body.publishing = []; });
   await openItems(page);
   await expect(publishing(page)).toBeHidden();
-  await expect(foot(page)).toHaveText("Nothing to show in: Documents being published.");
+  await expect(foot(page)).toContainText(/^Nothing to show in: .*Documents being published/);
 });
 
 test("a list of documents that may be missing some keeps its place and says why", async ({ page }) => {
@@ -634,7 +639,7 @@ test("a list of documents that may be missing some keeps its place and says why"
   await openItems(page);
   await expect(publishing(page)).toContainText("This list may be missing some: the merge queue could not be read");
   await expect(publishing(page)).toContainText("No document was being published, as far as could be read.");
-  await expect(foot(page)).toBeHidden();
+  await expect(foot(page)).not.toContainText("Documents being published");
 });
 
 test("a long list of documents shows ten until all are asked for", async ({ page }) => {

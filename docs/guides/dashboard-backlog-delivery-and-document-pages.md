@@ -33,15 +33,15 @@ approved:
 ---
 Part of: overview > dashboard > running-the-dashboard
 
-This guide is for an operator reading the dashboard's pages beyond its main one: the work items page, which lists every work item and the state it is in; the backlog page, which charts whether work arrives faster than it lands; the delivery page, which charts how often and how safely changes merge; and the Design Documents page, which links to the dashboard's own page for one document. Starting the dashboard, its token, and the JSON answers these pages draw from are in [running the dashboard](running-the-dashboard.md).
+This guide is for an operator reading the main page's list of work items, which holds every one and the state it is in, and the dashboard's pages beyond the main one: the backlog page, which charts whether work arrives faster than it lands; the delivery page, which charts how often and how safely changes merge; and the Design Documents page, which links to the dashboard's own page for one document. Starting the dashboard, its token, and the JSON answers these pages draw from are in [running the dashboard](running-the-dashboard.md).
 
-## The work items page
+## The work items
 
-The link "Every work item" in the main page's header opens the work items page,
-at `/work-items`. It lists every item the tracker holds, each in exactly one
+The link "Every work item" in the main page's header goes to the section Work
+items, and so does the old address `/work-items`. It lists every item the tracker holds, each in exactly one
 state, in priority order until you [choose another](#sorting-the-work-items). It
-uses the main page's token, reads `/api/work-items` when it opens and every 30
-seconds after, and changes nothing.
+reads `/api/work-items` when the page opens and every 30 seconds after, and
+changes nothing.
 
 Each row gives the item's priority, title and identifier; its state, the detail
 within it, and the step it has reached; how long it has been in that state, or
@@ -51,8 +51,8 @@ carrying, the time is when the run entered its present phase, when the check it 
 at started, or when what it waits on began. A run started before the harness
 recorded when a phase began says `since: not recorded` until its phase next
 changes. A ready item with no reason
-on record says `ready, with no reason on record for not having started`. Choosing a title opens the item's
-card on the main page.
+on record says `ready, with no reason on record for not having started`. Choosing a title, or the
+title of the item one comes after, opens that item's card.
 
 A row that needs a decision says who decides, such as "The development manager
 decides", and the question, in one or two sentences. Its card adds what
@@ -84,15 +84,17 @@ run it. Nothing stopped, so it needs no decision:
 The five bars count steps: held back, ready, being worked on, approved, merged.
 A step is not a share of the work done. A stopped item keeps the step its run
 had reached, and says so. An item whose step is not known, and one closed with
-no merge recorded, has no bars. **What the states mean**, in the header, lists
+no merge recorded, has no bars. **What the states mean**, beside the heading, lists
 every state, detail and step in a sentence each.
 
-At first the page hides items that are held back, ready, merged, or closed with
+At first the list leaves out items that are held back, ready, merged, or closed with
 no merge recorded, and shows an item whose record could not be read. **Filter**
 shows or hides each state, each detail within it and each priority, with how many
 items each has, and **Back to the first setting** undoes your choices. This
 browser keeps them. The line above the rows always says how many items are
-hidden and in which states. The search looks at the titles and identifiers of
+hidden and in which states, and while the filter is not at its first setting it
+opens by saying so, with the same button beside the words. With no row to show,
+a sentence in their place says why and what is hidden. A search is not kept. The search looks at the titles and identifiers of
 every item, and offers to show a match the filter hides. A hundred rows are drawn
 at a time.
 
@@ -101,13 +103,13 @@ the words it was closed with. When the tracker cannot be read, the page keeps th
 last list it had, marked out of date with the time it was read and the reason.
 
 Below the items, **Documents being published** lists each document on its way to
-the main branch: its title, the step it is at, and since when, or `since: not
-recorded`. A document is not a work item, so none is a row of the view or in its
+the main branch, and each waiting for a slot or held for the development manager: its title, the step it is at, and since when, or `since: not
+recorded`. While a run is publishing it, the line also has that run's time and
+cost, identifier, provider, model and account. A document is not a work item, so none is a row of the view or in its
 counts. A title opens that document's page; one not on the main branch yet says so
 in place of a link. An architectural invariant, and the week's moves of document
 headers, have no page and say so. While no document is being published, the list
-is named on one line at the foot, `Nothing to show in: Documents being
-published.`
+is named on the line at the foot with the page's other empty sections.
 
 `/api/work-items` answers with every unfinished item under `items`, and with the
 number of items in each state, detail and priority over all of them. The documents
@@ -118,7 +120,7 @@ minutes.
 
 ### Sorting the work items
 
-**Sort by**, beside the filter, has three orders, and the line under the page's
+**Sort by**, beside the filter, has three orders, and the line beside the section's
 heading says which is in use:
 
 - **Priority**, the first setting: the most urgent first, and the backlog's own

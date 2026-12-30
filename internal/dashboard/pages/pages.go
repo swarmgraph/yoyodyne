@@ -17,6 +17,7 @@ const (
 	Backlog   = "/backlog"
 	Delivery  = "/delivery"
 	Documents = "/documents"
+	// WorkItems leads to the work items on the main page.
 	WorkItems = "/work-items"
 )
 

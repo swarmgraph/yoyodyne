@@ -89,13 +89,14 @@ The edge takes the colour of the card's first state word, and is neutral on a ca
 | Reason box, under a decision | `decide-form`, `decide-actions` |
 | Panel: title, grey line, content | `panel`, `panel-head`, `panel-note` |
 | A panel's four states | `section-loading`, `section-error`, `section-empty`, `section-ready` |
-| Line at the foot naming the front page's empty sections, and the work items page's empty list of documents; present notes sit in a panel | `empty-sections` |
+| Line at the foot naming the front page's empty sections; present notes sit in a panel | `empty-sections` |
 | Reading mark; error and what to do | `reading-line`, `pulse`; `problem`, `remedy` |
 | Notice, above what it affects | `summary-stopped`, `banner`, `stale`, `degraded` |
 | Outcome of an act, under its buttons, on a document's page too | `decide-outcome`, `decide-refused` |
 | Floating notice: the text changed while being read | `reading-notice` |
 | State word | `state-word` and its `tone-` name |
 | Card, in one column; only epics sit side by side | `cards`, `card`, `held`, `epic-card`, `document-entry` |
+| Line of plain words above the work items: the developer slots taken and what is under way. It states facts and warns of nothing, so it is no notice | `under-way` |
 | Work item row, in columns no present part has | `work-items-table`, `work-item-bars` |
 | Heading over a group of work item rows, with their number; a folding list's heading is a button, and these rows stay in one table | `work-items-heading` |
 | Filter menu: boxes to tick, with counts no present part has | `work-items-menu` |

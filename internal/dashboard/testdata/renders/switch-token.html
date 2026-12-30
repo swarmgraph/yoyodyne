@@ -23,7 +23,8 @@
       </div>
       <p class="header-links">
         <a id="yours-link" class="page-link yours-link" href="#yours">Waiting on you: 2</a>
-        <a class="page-link" href="work-items">Every work item</a>
+        <a id="problems-link" class="page-link" href="#factory">Problems: 5</a>
+        <a class="page-link" href="#work-items">Every work item</a>
         ·
         <a class="page-link" href="backlog">The backlog over time</a>
         ·
@@ -52,9 +53,19 @@
         </form>
       </section>
     </main>
+    <dialog id="states" class="states-dialog" aria-labelledby="states-heading">
+      <div class="popup-head">
+        <h2 id="states-heading">What the states mean</h2>
+        <button type="button" id="states-close">Close</button>
+      </div>
+      <div id="states-list">
+        <p>The list of states appears once the work items have been read.</p>
+      </div>
+    </dialog>
     <script src="about:blank" data-note="the script ran once to produce this render; it is not loaded again here"></script>
     <script src="assets/machine-bar.js" data-build></script>
     <script src="about:blank" data-note="the script ran once to produce this render; it is not loaded again here"></script>
+    <script src="about:blank" data-note="the browser tests hold this script; it is not loaded here"></script>
     <script src="about:blank" data-note="the script ran once to produce this render; it is not loaded again here"></script>
   </body>
 </html>

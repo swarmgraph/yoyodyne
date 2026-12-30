@@ -23,7 +23,8 @@
       </div>
       <p class="header-links">
         <a id="yours-link" class="page-link yours-link" href="#yours">Waiting on you: 0</a>
-        <a class="page-link" href="work-items">Every work item</a>
+        <a id="problems-link" class="page-link" href="#empty-sections">Problems: 0</a>
+        <a class="page-link" href="#work-items">Every work item</a>
         ·
         <a class="page-link" href="backlog">The backlog over time</a>
         ·
@@ -37,7 +38,7 @@
       </p>
     </header>
     <main id="page" data-state="ready">
-      <div class="state state-ready">
+      <div class="state state-ready front-page">
         <p id="stale" class="stale" role="status" hidden></p>
         <p id="banner" class="banner" role="status" hidden></p>
         <section id="yours" class="panel yours" data-state="empty" aria-labelledby="yours-heading">
@@ -240,47 +241,23 @@
             </dl>
           </div>
         </section>
-        <section id="live" class="panel live" data-state="ready" aria-labelledby="live-heading">
+        <section id="work-items" class="panel work-items" data-state="ready" aria-labelledby="work-items-heading">
           <div class="panel-head">
-            <h2 id="live-heading">Running now</h2>
-            <p class="panel-note">each run a live process is working on — a developer writing, checks running here, or a review being made — each conversation with a turn in flight, and each developer slot standing idle with what it prefers; runs in flight that nothing is working on are in Waiting, below</p>
+            <h2 id="work-items-heading">Work items</h2>
+            <p class="panel-note">
+              <span id="work-items-order" role="status">In priority order.</span>
+              Choose an item's title to open its card.
+              <a id="explain" class="page-link" href="#states">What the states mean</a>
+            </p>
           </div>
-          <div class="section-ready">
-            <ul id="live-problems" class="degraded" hidden></ul>
-            <div id="cards-block" class="folded-list">
-              <h3 id="cards-head" class="list-head">
-                <button class="fold" type="button" data-fold="cards" aria-expanded="true">Runs and turns being worked on (1)</button>
-              </h3>
-              <ul id="cards" class="cards">
-                <li class="card card-run tone-working">
-                  <div class="card-head">
-                    <span class="card-kind">developer run</span>
-                    <span class="state-word tone-working">running the checks</span>
-                  </div>
-                  <h3 class="card-title">
-                    <button class="item-open" type="button" data-item="yoyodyne-ifd.432.1">The dashboard says what each run waits on</button>
-                  </h3>
-                  <p class="card-meta">
-                    <button class="item-open item-id" type="button" data-item="yoyodyne-ifd.432.1">yoyodyne-ifd.432.1</button>
-                    <span class="sep"> · </span>
-                    <span class="elapsed">47 minutes elapsed</span>
-                    <span class="sep"> · </span>
-                    <span class="spend">$1.50 so far</span>
-                  </p>
-                  <p class="card-slot">In developer slot 1, which prefers no label.</p>
-                  <p class="card-provenance">claude-code · claude-opus-5 · account default</p>
-                  <p class="card-id">started 16:10 UTC · run-432-1</p>
-                </li>
-              </ul>
-              <p id="cards-more" class="show-all-line" hidden>
-                <button class="show-all" type="button" data-show-all="cards">Show all 1</button>
-              </p>
-            </div>
+          <ul id="work-items-problems" class="degraded" hidden></ul>
+          <p id="under-way" class="under-way">2 of 3 developer slots taken: 1 in its checks, 1 held by a run that waits.</p>
+          <div>
             <div id="slots-idle-block" class="folded-list">
               <h3 id="slots-idle-head" class="list-head">
-                <button class="fold" type="button" data-fold="slots-idle" aria-expanded="true">Developer slots standing idle (1)</button>
+                <button class="fold" type="button" data-fold="slots-idle" aria-expanded="false">Free developer slots (1), and what each prefers</button>
               </h3>
-              <ul id="slots-idle" class="slots-idle">
+              <ul id="slots-idle" class="slots-idle" hidden>
                 <li class="slot-idle">Developer slot 3 is free and prefers no label.</li>
               </ul>
               <p id="slots-idle-more" class="show-all-line" hidden>
@@ -298,240 +275,58 @@
               <ul id="slots-for-epics" class="slots-idle"></ul>
               <p id="slots-for-epics-more" class="show-all-line" hidden></p>
             </div>
-            <p id="live-list" class="footnote">
-              <span>Developer slots: 2 of 3 developer slots taken: 1 in its checks, 1 held by a run in Waiting. </span>
-              <span>The developer runs by work item:</span>
-              <span> </span>
-              <button class="grouping-open stage-list" type="button" data-grouping="running">List the 1 item</button>
-            </p>
-            <p id="live-note" class="footnote">no conversation has a turn in flight.</p>
-          </div>
-        </section>
-        <section id="paused" class="panel paused" data-state="ready" aria-labelledby="paused-heading">
-          <div class="panel-head">
-            <h2 id="paused-heading">Waiting</h2>
-            <p class="panel-note">each run in flight that nothing is working on now, with what it waits on and since when</p>
           </div>
           <div class="section-ready">
-            <div id="paused-cards-block" class="folded-list">
-              <h3 id="paused-cards-head" class="list-head">
-                <button class="fold" type="button" data-fold="paused-cards" aria-expanded="true">Runs in flight not being worked on (11)</button>
-              </h3>
-              <ul id="paused-cards" class="cards">
-                <li class="card card-wait card-run-no-process tone-wrong edge-waits">
-                  <div class="card-head">
-                    <span class="card-kind">developer run, waiting</span>
-                    <span class="state-word tone-wrong">not being worked on</span>
-                  </div>
-                  <h3 class="card-title">
-                    <button class="item-open" type="button" data-item="yoyodyne-ifd.432.9">A run whose process died</button>
-                  </h3>
-                  <p class="card-meta">
-                    <button class="item-open item-id" type="button" data-item="yoyodyne-ifd.432.9">yoyodyne-ifd.432.9</button>
-                    <span class="sep"> · </span>
-                    <span class="elapsed">6 hours 57 minutes since it started</span>
-                    <span class="sep"> · </span>
-                    <span class="spend">$1.50 so far</span>
-                  </p>
-                  <p class="card-waits">No process is working on it: no process holds it, and nothing has been written to it since 2026-11-24 03:05 PST; recorded as developing; it holds no developer slot; `yoyo reconcile` settles it.</p>
-                  <p class="card-id">run-dead</p>
-                </li>
-                <li class="card card-wait tone-waiting edge-waits">
-                  <div class="card-head">
-                    <span class="card-kind">developer run, waiting</span>
-                    <span class="state-word tone-waiting">not being worked on</span>
-                  </div>
-                  <h3 class="card-title">
-                    <button class="item-open" type="button" data-item="yoyodyne-ifd.432.10">A review round the shared remote has not taken</button>
-                  </h3>
-                  <p class="card-meta">
-                    <button class="item-open item-id" type="button" data-item="yoyodyne-ifd.432.10">yoyodyne-ifd.432.10</button>
-                    <span class="sep"> · </span>
-                    <span class="elapsed">1 hour 57 minutes since it started</span>
-                    <span class="sep"> · </span>
-                    <span class="spend">$1.50 so far</span>
-                  </p>
-                  <p class="card-waits">Waiting on the shared remote: the shared remote has not taken this run's review round: waiting since 2026-11-24 08:40:00 PST, 4 tries so far, asking again every minute.</p>
-                  <p class="card-id">run-remote</p>
-                </li>
-                <li class="card card-wait tone-waiting edge-waits">
-                  <div class="card-head">
-                    <span class="card-kind">developer run, waiting</span>
-                    <span class="state-word tone-waiting">not being worked on</span>
-                  </div>
-                  <h3 class="card-title">
-                    <button class="item-open" type="button" data-item="yoyodyne-ifd.429.229">Merge-queue pushes wait out GitHub</button>
-                  </h3>
-                  <p class="card-meta">
-                    <button class="item-open item-id" type="button" data-item="yoyodyne-ifd.429.229">yoyodyne-ifd.429.229</button>
-                    <span class="sep"> · </span>
-                    <span class="elapsed">20 hours 57 minutes since it started</span>
-                    <span class="sep"> · </span>
-                    <span class="spend">$1.50 so far</span>
-                  </p>
-                  <p class="card-waits">Waiting on GitHub's checks (test, race, vet) on commit 1a2b3c4d5e00; since 2026-11-23 12:57 PST.</p>
-                  <p class="card-id">run-ci-0</p>
-                </li>
-                <li class="card card-wait tone-waiting edge-waits">
-                  <div class="card-head">
-                    <span class="card-kind">developer run, waiting</span>
-                    <span class="state-word tone-waiting">not being worked on</span>
-                  </div>
-                  <h3 class="card-title">
-                    <button class="item-open" type="button" data-item="yoyodyne-ifd.428.99.23">Stopped runs name their cause</button>
-                  </h3>
-                  <p class="card-meta">
-                    <button class="item-open item-id" type="button" data-item="yoyodyne-ifd.428.99.23">yoyodyne-ifd.428.99.23</button>
-                    <span class="sep"> · </span>
-                    <span class="elapsed">20 hours 57 minutes since it started</span>
-                    <span class="sep"> · </span>
-                    <span class="spend">$1.50 so far</span>
-                  </p>
-                  <p class="card-waits">Waiting on GitHub's checks (test, race, vet) on commit 1a2b3c4d5e01; since 2026-11-23 12:57 PST.</p>
-                  <p class="card-id">run-ci-1</p>
-                </li>
-                <li class="card card-wait tone-waiting edge-waits">
-                  <div class="card-head">
-                    <span class="card-kind">developer run, waiting</span>
-                    <span class="state-word tone-waiting">not being worked on</span>
-                  </div>
-                  <h3 class="card-title">
-                    <button class="item-open" type="button" data-item="yoyodyne-ifd.430.72">Owner routing names a reason</button>
-                  </h3>
-                  <p class="card-meta">
-                    <button class="item-open item-id" type="button" data-item="yoyodyne-ifd.430.72">yoyodyne-ifd.430.72</button>
-                    <span class="sep"> · </span>
-                    <span class="elapsed">20 hours 57 minutes since it started</span>
-                    <span class="sep"> · </span>
-                    <span class="spend">$1.50 so far</span>
-                  </p>
-                  <p class="card-waits">Waiting on GitHub's checks (test, race, vet) on commit 1a2b3c4d5e02; since 2026-11-23 12:57 PST.</p>
-                  <p class="card-id">run-ci-2</p>
-                </li>
-                <li class="card card-wait tone-waiting edge-waits">
-                  <div class="card-head">
-                    <span class="card-kind">developer run, waiting</span>
-                    <span class="state-word tone-waiting">not being worked on</span>
-                  </div>
-                  <h3 class="card-title">
-                    <button class="item-open" type="button" data-item="yoyodyne-ifd.435.95">MCP calls are recorded before they are made</button>
-                  </h3>
-                  <p class="card-meta">
-                    <button class="item-open item-id" type="button" data-item="yoyodyne-ifd.435.95">yoyodyne-ifd.435.95</button>
-                    <span class="sep"> · </span>
-                    <span class="elapsed">20 hours 57 minutes since it started</span>
-                    <span class="sep"> · </span>
-                    <span class="spend">$1.50 so far</span>
-                  </p>
-                  <p class="card-waits">Waiting on GitHub's checks (test, race, vet) on commit 1a2b3c4d5e03; since 2026-11-23 12:57 PST.</p>
-                  <p class="card-id">run-ci-3</p>
-                </li>
-                <li class="card card-wait tone-waiting edge-waits">
-                  <div class="card-head">
-                    <span class="card-kind">developer run, waiting</span>
-                    <span class="state-word tone-waiting">not being worked on</span>
-                  </div>
-                  <h3 class="card-title">
-                    <button class="item-open" type="button" data-item="yoyodyne-ifd.78.11">The backlog counts parked items apart</button>
-                  </h3>
-                  <p class="card-meta">
-                    <button class="item-open item-id" type="button" data-item="yoyodyne-ifd.78.11">yoyodyne-ifd.78.11</button>
-                    <span class="sep"> · </span>
-                    <span class="elapsed">20 hours 57 minutes since it started</span>
-                    <span class="sep"> · </span>
-                    <span class="spend">$1.50 so far</span>
-                  </p>
-                  <p class="card-waits">Waiting on GitHub's checks (test, race, vet) on commit 1a2b3c4d5e04; since 2026-11-23 12:57 PST.</p>
-                  <p class="card-id">run-ci-4</p>
-                </li>
-                <li class="card card-wait tone-waiting edge-waits">
-                  <div class="card-head">
-                    <span class="card-kind">developer run, waiting</span>
-                    <span class="state-word tone-waiting">not being worked on</span>
-                  </div>
-                  <h3 class="card-title">
-                    <button class="item-open" type="button" data-item="yoyodyne-ifd.432.11">Waits on the tracker change</button>
-                  </h3>
-                  <p class="card-meta">
-                    <button class="item-open item-id" type="button" data-item="yoyodyne-ifd.432.11">yoyodyne-ifd.432.11</button>
-                    <span class="sep"> · </span>
-                    <span class="elapsed">4 hours 57 minutes since it started</span>
-                    <span class="sep"> · </span>
-                    <span class="spend">$1.50 so far</span>
-                  </p>
-                  <p class="card-waits">Waiting on other work it depends on: (P1) The tracker reads labels (yoyodyne-ifd.432.2); since 2026-11-24 06:00 PST.</p>
-                  <p class="card-meta">Not continued since 2026-11-24 07:00 PST: yoyodyne-ifd.432.2 is still open.</p>
-                  <p class="card-id">run-dep</p>
-                </li>
-                <li class="card card-wait tone-waiting edge-waits">
-                  <div class="card-head">
-                    <span class="card-kind">developer run, waiting</span>
-                    <span class="state-word tone-waiting">not being worked on</span>
-                  </div>
-                  <h3 class="card-title">
-                    <button class="item-open" type="button" data-item="yoyodyne-ifd.432.12">Outside the named epics</button>
-                  </h3>
-                  <p class="card-meta">
-                    <button class="item-open item-id" type="button" data-item="yoyodyne-ifd.432.12">yoyodyne-ifd.432.12</button>
-                    <span class="sep"> · </span>
-                    <span class="elapsed">3 hours 57 minutes since it started</span>
-                    <span class="sep"> · </span>
-                    <span class="spend">$1.50 so far</span>
-                  </p>
-                  <p class="card-waits">Waiting on its item being in an epic the operator named, or epic mode being turned off; since 2026-11-24 07:00 PST.</p>
-                  <p class="card-id">run-epic</p>
-                </li>
-                <li class="card card-wait tone-waiting edge-waits">
-                  <div class="card-head">
-                    <span class="card-kind">developer run, waiting</span>
-                    <span class="state-word tone-waiting">not being worked on</span>
-                  </div>
-                  <h3 class="card-title">
-                    <button class="item-open" type="button" data-item="yoyodyne-ifd.432.13">Its review waits on the provider</button>
-                  </h3>
-                  <p class="card-meta">
-                    <button class="item-open item-id" type="button" data-item="yoyodyne-ifd.432.13">yoyodyne-ifd.432.13</button>
-                    <span class="sep"> · </span>
-                    <span class="elapsed">3 hours 27 minutes since it started</span>
-                    <span class="sep"> · </span>
-                    <span class="spend">$1.50 so far</span>
-                  </p>
-                  <p class="card-waits">Its review is waiting on the hold on reviews on claude-code, which the installed CLI would not start with the guard in front of the reviewer's reads; it is continued once the hold lifts; since 2026-11-24 07:30 PST.</p>
-                  <p class="card-id">run-guard</p>
-                </li>
-                <li class="card card-wait tone-waiting edge-waits" hidden>
-                  <div class="card-head">
-                    <span class="card-kind">developer run, waiting</span>
-                    <span class="state-word tone-waiting">not being worked on</span>
-                  </div>
-                  <h3 class="card-title">
-                    <button class="item-open" type="button" data-item="yoyodyne-ifd.432.14">Lands once GitHub answers</button>
-                  </h3>
-                  <p class="card-meta">
-                    <button class="item-open item-id" type="button" data-item="yoyodyne-ifd.432.14">yoyodyne-ifd.432.14</button>
-                    <span class="sep"> · </span>
-                    <span class="elapsed">2 hours 57 minutes since it started</span>
-                    <span class="sep"> · </span>
-                    <span class="spend">$1.50 so far</span>
-                  </p>
-                  <p class="card-waits">Approved and waiting for GitHub to be reachable again: GitHub could not be reached while landing its change, 3 tries since 08:40 PST; next try at 09:00 PST.</p>
-                  <p class="card-id">run-forge</p>
-                </li>
-              </ul>
-              <p id="paused-cards-more" class="show-all-line">
-                <button class="show-all" type="button" data-show-all="paused-cards">Show all 11</button>
-              </p>
+            <p id="work-items-stale" class="banner" role="status" hidden></p>
+            <div class="work-items-bar">
+              <input id="work-items-search" type="search" placeholder="Search titles and identifiers" aria-label="Search titles and identifiers" autocomplete="off">
+              <label class="work-items-sort">
+                Sort by
+                <select id="work-items-sort" autocomplete="off">
+                  <option value="priority">Priority</option>
+                  <option value="state">State</option>
+                  <option value="time">Time in state</option>
+                </select>
+              </label>
+              <button type="button" id="work-items-filter" aria-expanded="false" aria-controls="work-items-menu">Filter</button>
+              <div id="work-items-menu" class="work-items-menu" role="group" aria-label="Which work items to show" hidden></div>
             </div>
+            <p id="work-items-says" class="work-items-says" role="status"></p>
+            <table id="work-items-table" class="work-items-table" role="table" aria-labelledby="work-items-heading">
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th role="columnheader" scope="col">Work item</th>
+                  <th role="columnheader" scope="col">State</th>
+                  <th role="columnheader" scope="col">In this state</th>
+                  <th role="columnheader" scope="col">What moves it next</th>
+                </tr>
+              </thead>
+              <tbody id="work-items-rows" role="rowgroup"></tbody>
+            </table>
+            <p id="work-items-none" class="empty" hidden></p>
+            <p>
+              <button type="button" id="work-items-next" hidden></button>
+            </p>
           </div>
         </section>
         <div role="status">
-          <p id="empty-sections" class="empty-sections" tabindex="-1">Nothing to show in: Where the work stands, Waiting on a decision, Problems, Spend, What finished, Program managers.</p>
+          <p id="empty-sections" class="empty-sections" tabindex="-1">Nothing to show in: Roles at work, Waiting on a decision, Problems, Spend, What finished, Program managers.</p>
         </div>
       </div>
     </main>
+    <dialog id="states" class="states-dialog" aria-labelledby="states-heading">
+      <div class="popup-head">
+        <h2 id="states-heading">What the states mean</h2>
+        <button type="button" id="states-close">Close</button>
+      </div>
+      <div id="states-list">
+        <p>The list of states appears once the work items have been read.</p>
+      </div>
+    </dialog>
     <script src="about:blank" data-note="the script ran once to produce this render; it is not loaded again here"></script>
     <script src="assets/machine-bar.js" data-build></script>
     <script src="about:blank" data-note="the script ran once to produce this render; it is not loaded again here"></script>
+    <script src="about:blank" data-note="the browser tests hold this script; it is not loaded here"></script>
     <script src="about:blank" data-note="the script ran once to produce this render; it is not loaded again here"></script>
   </body>
 </html>

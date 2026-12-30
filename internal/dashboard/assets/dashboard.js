@@ -2,8 +2,10 @@
 // draw the sections from what comes back, in the order the dashboard page
 // design pass sets (docs/designs/dashboard-design.md, under "The main
 // page"): what waits
-// on the operator first, then the summary, and every figure in one section
-// only. The reports, the merge queues, the operator's interventions, and the
+// on the operator first, then the open epics, the summary, and the view of
+// every work item, whose own script (work-items.js) is loaded before this one
+// and is started, stopped and lent this page's reading and drawing from here;
+// and every figure in one section only. The reports, the merge queues, the operator's interventions, and the
 // MCP calls are shown only where there are any. A page served without the
 // summary (services.dashboard.hide_summary) draws the rest and never asks for
 // it. It is served from this origin
@@ -45,8 +47,8 @@
 // still waiting for, which one could not be read, and what to do about it; none
 // of them ever shows a zero in place of an answer the model did not give. A
 // fourth reading is taken only when asked for: one work item whole, for the
-// card a reader opens on it from Running now or from a grouping of the
-// pipeline; a fifth the same way: one program manager instance's current
+// card a reader opens on it from its row or from anywhere else the page names
+// it, and again while that card is open where the item has moved; a fifth the same way: one program manager instance's current
 // lane report, for the card a reader opens on it from the program managers;
 // and a sixth when its listing is opened under the spend box: what the spend of
 // the current week and the three before it accomplished.
@@ -260,13 +262,14 @@ var standingWarningAgeSeconds = 5 * 60;
   // news, and neither is the summary, because its period is chosen on it. The
   // sections shown only where the product has what they list hide themselves,
   // and are not named; Open epics is the exception, in epic mode with no epic
-  // open. listed is whether what the section shows comes from the tracker's
+  // open. Documents being published names no reading, because the view's script
+  // draws it, and hides it where a current list is empty (work-items.js).
+  // listed is whether what the section shows comes from the tracker's
   // listing of open work, which can be older than the standing carrying it.
   var foldable = [
     { id: "epics", reading: "standing" },
-    { id: "live", reading: "standing" },
-    { id: "paused", reading: "standing" },
-    { id: "pipeline", reading: "standing", listed: true },
+    { id: "publishing" },
+    { id: "roles", reading: "standing" },
     { id: "waiting", reading: "standing", listed: true },
     { id: "factory", reading: "standing", listed: true },
     { id: "spend", reading: "spend" },
@@ -310,11 +313,11 @@ var standingWarningAgeSeconds = 5 * 60;
   function foldEmptySections() {
     namedOnLine = foldable.filter(function (each) {
       var node = document.getElementById(each.id);
-      var empty = node.getAttribute("data-state") === "empty" && !oldReading(each.reading, each.listed) &&
+      var empty = node.getAttribute("data-state") === "empty" && !(each.reading && oldReading(each.reading, each.listed)) &&
         // Spend shows the provider usage readings whatever the spend is.
         !(each.id === "spend" && document.getElementById("usage-limits").firstChild);
       // Open epics is hidden and shown by renderEpics, by the mode.
-      if (empty || each.id !== "epics") {
+      if (each.reading && (empty || each.id !== "epics")) {
         setHidden(node, empty);
       }
       return empty;
@@ -397,7 +400,9 @@ var standingWarningAgeSeconds = 5 * 60;
   }
 
   function keepFocus(held) {
-    if (!held) {
+    var active = document.activeElement;
+    // Nothing held it, or the drawing put it somewhere itself.
+    if (!held || (active && active !== document.body && active !== held.control && active.isConnected)) {
       return;
     }
     if (held.line) {
@@ -415,6 +420,138 @@ var standingWarningAgeSeconds = 5 * 60;
     }
     var same = sameControls(held.panel, held.key).filter(isShown);
     focusOn(same[held.at] || same[0] || document.getElementById(held.panel.id + "-heading"));
+  }
+
+  // ---- keeping the reader's place ----------------------------------------------
+
+  // Drawing the page again changes how tall what is above the reader is.
+  // placeHeld notes where the first things in the window stand, and keepPlace
+  // scrolls so that the first of them still on the page stands there again. The
+  // stylesheet keeps the browser from moving the page as well. At the very top
+  // of the page nothing is above the reader, and the page is left there. A
+  // control in use, such as the search box or a box in an open menu, is kept in
+  // place before anything else, unless it is in a row, which may itself move.
+  var placeTags = ["button", "h2", "h3", "h4", "li", "p", "dt", "tr"];
+
+  function placeMarks(panel, visit) {
+    var seen = {};
+    placeTags.forEach(function (tag) {
+      Array.prototype.forEach.call(panel.getElementsByTagName(tag), function (node) {
+        var words = tag + "\n" + (controlKey(node).trim() || node.textContent);
+        seen[words] = (seen[words] || 0) + 1;
+        visit(node, panel.id + "\n" + words + "\n" + seen[words]);
+      });
+    });
+  }
+
+  function onScreen(node) {
+    var box = node.getBoundingClientRect();
+    return box.height > 0 && box.bottom > 0 && box.top < window.innerHeight ? box : null;
+  }
+
+  function panelsOnScreen() {
+    return Array.prototype.filter.call(page.getElementsByTagName("section"), function (node) { return node.id && onScreen(node); });
+  }
+
+  // inUse is the control the keyboard is on, or the smallest named box around it
+  // that is in the window, such as its menu, short of its whole section.
+  function inUse() {
+    var node = document.activeElement;
+    if (!node || !page.contains(node) || node.closest("li, tr")) {
+      return null;
+    }
+    while (node !== page && node.tagName !== "SECTION" && !(node.id && onScreen(node))) {
+      node = node.parentNode;
+    }
+    return node === page || node.tagName === "SECTION" ? null : node;
+  }
+
+  function placeHeld() {
+    if (!window.scrollY) {
+      return null;
+    }
+    var marks = [];
+    panelsOnScreen().forEach(function (panel) {
+      placeMarks(panel, function (node, key) {
+        var box = onScreen(node);
+        if (box) {
+          marks.push({ node: node, key: key, panel: panel, top: box.top });
+        }
+      });
+    });
+    marks.sort(function (a, b) { return Math.max(a.top, 0) - Math.max(b.top, 0); });
+    var used = inUse();
+    return used ? [{ node: used, top: used.getBoundingClientRect().top }].concat(marks) : marks;
+  }
+
+  function keepPlace(marks) {
+    var now = {};
+    (marks || []).some(function (mark) {
+      var node = mark.node;
+      if (!mark.key) {
+        node = document.getElementById(node.id);
+      } else if (!node.isConnected) {
+        if (!now[mark.panel.id]) {
+          now[mark.panel.id] = {};
+          placeMarks(mark.panel, function (each, key) { now[mark.panel.id][key] = each; });
+        }
+        node = now[mark.panel.id][mark.key];
+      }
+      if (!node || node.getBoundingClientRect().height === 0) {
+        return false;
+      }
+      window.scrollBy(0, node.getBoundingClientRect().top - mark.top);
+      return true;
+    });
+  }
+
+  // following is the section the page's address names, until every section has
+  // been read or the reader moves: the page is held on it while the sections
+  // above it fill.
+  var following = "";
+  // The sections the work items took the place of lead to them.
+  var replaced = { live: "work-items", paused: "work-items", pipeline: "work-items" };
+
+  function followAddress() {
+    var id = ((window.location && window.location.hash) || "").slice(1);
+    id = replaced[id] || id;
+    following = id && document.getElementById(id) ? id : "";
+    follow();
+  }
+
+  function follow() {
+    if (!following || page.getAttribute("data-state") !== "ready") {
+      return;
+    }
+    document.getElementById(following).scrollIntoView();
+    var loading = Array.prototype.some.call(page.getElementsByTagName("section"), function (node) {
+      return node.getAttribute("data-state") === "loading" && node.getAttribute("hidden") === null;
+    });
+    if (!loading) {
+      following = "";
+    }
+  }
+
+  if (window.addEventListener) {
+    window.addEventListener("hashchange", followAddress);
+    ["wheel", "touchmove", "pointerdown", "keydown"].forEach(function (moved) {
+      window.addEventListener(moved, function () { following = ""; }, { passive: true });
+    });
+    followAddress();
+  }
+
+  // still draws, and leaves the reader's place and the keyboard's where they
+  // were. A drawing that kept the place itself answers true.
+  function still(draw) {
+    var place = placeHeld();
+    var held = focusHeld();
+    var kept = draw() === true;
+    keepFocus(held);
+    if (following) {
+      follow();
+    } else if (!kept) {
+      keepPlace(place);
+    }
   }
 
   function listProblems(id, problems) {
@@ -495,16 +632,6 @@ var standingWarningAgeSeconds = 5 * 60;
       return "a moment stamped ahead of this reading";
     }
     return durationOfSeconds(milliseconds / 1000) + " ago";
-  }
-
-  // heldSince opens a held item's line with when it was held and how long
-  // before the reading that was, as the terminal does, and is empty for an
-  // item the model names no moment for.
-  function heldSince(item, standing) {
-    if (!named(item.held_since)) {
-      return "";
-    }
-    return "held since " + moment(item.held_since) + ", " + agoSaid(new Date(standing.observed_at) - new Date(item.held_since)) + "; ";
   }
 
   // A run with no process behind it is still in flight by its record, but the
@@ -1117,6 +1244,30 @@ var standingWarningAgeSeconds = 5 * 60;
     setHidden(link, !standing);
   }
 
+  // standingProblems is what the Problems section lists: every problem but
+  // what waits on a decision, which has sections of its own.
+  function standingProblems(standing) {
+    return (standing.problems || []).filter(function (problem) { return problem.kind !== "blocked"; });
+  }
+
+  // renderProblemsLink is the header's link to the Problems section, with how
+  // many it lists. A count that could not be read, or is from a reading out of
+  // date, is said so and never as none. While the section has left its place,
+  // the link leads to the line that names it.
+  function renderProblemsLink(standing) {
+    var link = document.getElementById("problems-link");
+    var number = standingProblems(standing).length;
+    if (standing.problems_problem) {
+      link.textContent = number === 0 ? "Problems: could not be read" : "Problems: " + number + ", and some could not be read";
+    } else if (number === 0 && oldReading("standing", true)) {
+      link.textContent = "Problems: the last reading is out of date";
+    } else {
+      link.textContent = "Problems: " + number;
+    }
+    link.setAttribute("href", document.getElementById("factory").getAttribute("hidden") === null ? "#factory" : "#empty-sections");
+    setHidden(link, false);
+  }
+
   // renderTeamBranchUpdate says when the target branch was last brought up to
   // date with the team's branch and any update waiting, one line each in the
   // words the terminal prints, which the model says
@@ -1367,104 +1518,7 @@ var standingWarningAgeSeconds = 5 * 60;
     section("spend", "ready");
   }
 
-  // ---- the runs and conversations in flight --------------------------------
-
-  // A document publication is not a developer run: no developer works on it,
-  // it holds no developer slot, and it often has no work item. Its card says
-  // what it publishes and is titled as what it is.
-  function runCard(run) {
-    var tone = run.no_process ? "wrong" : pageWords.tone("phase", run.phase || "developing");
-    var card = el("li", "card card-run" + (run.no_process ? " card-run-no-process" : "") + " tone-" + tone);
-    var head = el("div", "card-head");
-    head.appendChild(el("span", "card-kind", run.document_publication ? "document publication" : "developer run"));
-    head.appendChild(pageWords.stateWord(phaseOf(run), tone));
-    card.appendChild(head);
-    // The title and the id each open the item's card: two things to click on
-    // because a reader's eye lands on either.
-    var title = el("h3", "card-title");
-    var meta = el("p", "card-meta");
-    if (run.document_publication && !run.work_item_id) {
-      title.textContent = run.publishes || "a document";
-      meta.appendChild(el("span", "item-id", "holds no developer slot"));
-    } else {
-      title.appendChild(itemOpener(run.work_item_id, itemName(run.work_item_id, run.title)));
-      meta.appendChild(itemOpener(run.work_item_id, run.work_item_id, "item-id"));
-    }
-    card.appendChild(title);
-    meta.appendChild(el("span", "sep", " · "));
-    meta.appendChild(el("span", "elapsed", duration(run.elapsed) + " elapsed"));
-    meta.appendChild(el("span", "sep", " · "));
-    meta.appendChild(el("span", run.unknown_cost ? "spend spend-unknown" : "spend", spendOf(run)));
-    card.appendChild(meta);
-    // Environments the item needs whose checks did not pass are said beside
-    // the phase, each with what it blocks, as the model words it.
-    if (run.environments) {
-      card.appendChild(el("p", "problem", sentence(run.environments)));
-    }
-    if (run.waiting_for_remote) {
-      card.appendChild(el("p", "problem", "Waiting for the shared remote, " + duration(run.remote_waited) + " so far, " + run.remote_tries + " tries: " + run.waiting_for_remote + "."));
-    }
-    if (run.no_process) {
-      card.appendChild(el("p", "problem", "No process can be found behind this run: " + run.no_process + (run.no_process_remedy ? "; " + run.no_process_remedy : "") + "."));
-    }
-    if (run.holds_no_slot) {
-      card.appendChild(el("p", "problem", "It holds no developer slot: " + run.holds_no_slot + "."));
-    } else if (run.slot_says) {
-      card.appendChild(el("p", "card-slot", sentence(run.slot_says)));
-    }
-    var where = provenance(run);
-    if (where) {
-      card.appendChild(el("p", "card-provenance", where));
-    }
-    card.appendChild(el("p", "card-id", "started " + moment(run.started_at) + " · " + run.run_id));
-    return card;
-  }
-
-  // waitCard is a run in flight that no process is working on: it waits on
-  // GitHub's checks, other work, a hold, the shared remote, or nothing its
-  // record names, and the card says which in the read model's words (the
-  // run's waiting), with since when. Which runs wait is the read model's
-  // answer, never the page's. A wait whose commit GitHub has already decided,
-  // and that nothing has taken up, is drawn as a problem.
-  function waitCard(run) {
-    // A run with no process behind it is the wait nobody planned, so it is
-    // drawn as a problem too.
-    var tone = run.ci_decided || run.no_process ? "wrong" : "waiting";
-    var card = el("li", "card card-wait" + (run.ci_decided ? " card-wait-decided" : "") + (run.no_process ? " card-run-no-process" : "") + " tone-" + tone + " edge-waits");
-    var head = el("div", "card-head");
-    head.appendChild(el("span", "card-kind", run.document_publication ? "document publication, waiting" : "developer run, waiting"));
-    head.appendChild(pageWords.stateWord("not being worked on", tone));
-    card.appendChild(head);
-    var title = el("h3", "card-title");
-    var meta = el("p", "card-meta");
-    if (run.document_publication && !run.work_item_id) {
-      title.textContent = run.publishes || "a document";
-    } else {
-      title.appendChild(itemOpener(run.work_item_id, itemName(run.work_item_id, run.title)));
-      meta.appendChild(itemOpener(run.work_item_id, run.work_item_id, "item-id"));
-      meta.appendChild(el("span", "sep", " · "));
-    }
-    card.appendChild(title);
-    meta.appendChild(el("span", "elapsed", duration(run.elapsed) + " since it started"));
-    meta.appendChild(el("span", "sep", " · "));
-    meta.appendChild(el("span", run.unknown_cost ? "spend spend-unknown" : "spend", spendOf(run)));
-    card.appendChild(meta);
-    card.appendChild(el("p", "card-waits", sentence(run.waiting || "no process is working on it, and its record does not say what it waits on")));
-    if (run.ci_decided) {
-      card.appendChild(el("p", "problem", "GitHub has decided (" + run.ci_decided + "), and nothing has taken the run up yet; it is due to be continued ahead of new work."));
-    }
-    if (run.continuation_waiting) {
-      card.appendChild(el("p", "card-meta", sentence(run.continuation_waiting)));
-    }
-    if (run.not_continued) {
-      card.appendChild(el("p", "card-meta", sentence(run.not_continued)));
-    }
-    if (run.environments) {
-      card.appendChild(el("p", "problem", sentence(run.environments)));
-    }
-    card.appendChild(el("p", "card-id", run.run_id));
-    return card;
-  }
+  // ---- what is under way, above the work items, and the roles at work --------
 
   function turnCard(turn) {
     var card = el("li", "card card-turn tone-working");
@@ -1491,73 +1545,38 @@ var standingWarningAgeSeconds = 5 * 60;
     return phrase.charAt(0).toUpperCase() + phrase.slice(1) + ".";
   }
 
-  // slotSaysOf is the developer slot the standing reads a run in flight in,
-  // with what that slot prefers, in the read model's words, and "" where the
-  // standing does not hold the run or names no slot for it.
-  function slotSaysOf(runID) {
+  // renderUnderWay is the line above the work items: the read model's sentence
+  // for what is under way while no developer works, how many developer slots
+  // are taken and what the developers in them do, and that the harness is
+  // choosing nothing, where it is. The free slots, what each prefers, and why
+  // they take nothing are folded under it.
+  function renderUnderWay() {
     var standing = model.standing;
-    var found = "";
-    if (standing && !standing.running_problem) {
-      (standing.running || []).forEach(function (run) {
-        if (run.run_id === runID && run.slot_says) {
-          found = run.slot_says;
-        }
-      });
+    var unread = Boolean(standing.running_problem);
+    var said = [];
+    if (!unread && standing.no_developer_says) {
+      said.push(standing.no_developer_says + ".");
     }
-    return found;
-  }
+    if (!unread && standing.running_says) {
+      said.push(sentence(standing.running_says));
+    }
+    var stalled = standing.not_startable_problem ? [] : (standing.not_startable || []).filter(function (item) { return item.kind === "stalled"; });
+    if (stalled.length > 0) {
+      said.push("The harness is choosing nothing: " + stalled[0].reason.replace(/\.$/, "") + ".");
+    }
+    listProblems("work-items-problems", [standing.running_problem, standing.not_startable_problem]);
+    var line = document.getElementById("under-way");
+    line.textContent = said.join(" ");
+    setHidden(line, said.length === 0);
 
-  function renderLive() {
-    var standing = model.standing;
-    if (!standing) {
-      section("live", model.standingError ? "error" : "loading", model.standingError, whatToDoAboutTheStanding());
-      return;
-    }
-    if (standing.running_problem && standing.working_problem) {
-      section("live", "error", standing.running_problem + "; " + standing.working_problem, whatToDoAboutTheStanding());
-      return;
-    }
-    // Only the runs a live process is working on are drawn here; a run the
-    // read model says waits (its waiting) is drawn in Waiting, below
-    // (renderPaused), so no run is in both.
-    var running = (standing.running_problem ? [] : standing.running).filter(function (run) { return !run.waiting; });
-    var developers = running.filter(function (run) { return !run.document_publication; });
-    var working = standing.working_problem ? [] : standing.working;
     // The developer slots with no run in them, each with what it prefers, so
     // a slot standing idle is still in view with what it would pull first. A
-    // slot with a run in it is said on that run's card.
-    var idle = (standing.developer_slots || []).filter(function (slot) { return !slot.run_id && !slot.work_item_id; });
-    clear(document.getElementById("live-list"));
-    if (running.length === 0 && working.length === 0 && idle.length === 0 && !standing.no_developer_says && !standing.free_slots && !standing.running_problem && !standing.working_problem) {
-      emptySection("live", "Nothing is being worked on, and no conversation has a turn in flight.");
-      return;
-    }
-    listProblems("live-problems", [standing.running_problem, standing.working_problem]);
-    var cards = document.getElementById("cards");
-    clear(cards);
-    running.forEach(function (run) { cards.appendChild(runCard(run)); });
-    working.forEach(function (turn) { cards.appendChild(turnCard(turn)); });
-    foldShownList("cards", "Runs and turns being worked on (" + (running.length + working.length) + ")");
-    // The slot figure is the read model's: the developer slots taken, what the
-    // developers in them are doing, and the document publications beside
-    // them, so the page never counts a publication or a wait as a developer.
-    // It counts slots, and a run waiting in a slot is in Waiting, so it is said
-    // as the slots rather than as what is running.
-    var byItem = document.getElementById("live-list");
-    if (!standing.running_problem && standing.no_developer_says) {
-      byItem.appendChild(el("span", null, standing.no_developer_says + ". "));
-    } else if (!standing.running_problem && standing.running_says) {
-      byItem.appendChild(el("span", null, "Developer slots: " + standing.running_says + ". "));
-    }
-    if (!standing.running_problem && developers.length > 0) {
-      byItem.appendChild(el("span", null, "The developer runs by work item:"));
-      appendListOpener(byItem, "running", String(developers.length), "stage-list");
-    }
-    setHidden(byItem, byItem.firstChild === null);
+    // slot with a run in it is said on the card of the run's item.
+    var idle = unread ? [] : (standing.developer_slots || []).filter(function (slot) { return !slot.run_id && !slot.work_item_id; });
     var slots = document.getElementById("slots-idle");
     clear(slots);
     idle.forEach(function (slot) { slots.appendChild(el("li", "slot-idle", sentence(slot.says))); });
-    foldShownList("slots-idle", "Developer slots standing idle (" + idle.length + ")");
+    foldShownList("slots-idle", "Free developer slots (" + idle.length + "), and what each prefers", true);
     // Why the free slots take nothing, where every ready item has a reason on
     // record: the read model's sentence, which no list counts or shortens, and
     // each item's reason in a list of its own under it.
@@ -1571,7 +1590,7 @@ var standingWarningAgeSeconds = 5 * 60;
     held.forEach(function (item) {
       waitItems.appendChild(el("li", "slot-idle", itemName(item.work_item_id, item.title) + ": " + item.wait_reason));
     });
-    foldShownList("slots-wait-items", "What each ready item waits for (" + held.length + ")");
+    foldShownList("slots-wait-items", "What each ready item waits for (" + held.length + ")", true);
     // In epic mode, free slots with nothing in the named epics ready to start
     // are said as that, in the read model's words, with what each epic waits
     // on. The read model says whether that is a problem: it is where a member
@@ -1590,217 +1609,28 @@ var standingWarningAgeSeconds = 5 * 60;
         forEpics.appendChild(el("li", "slot-idle", said));
       });
     }
-    foldShownList("slots-for-epics", "Why the free developer slots take nothing in epic mode");
-    // The half that could be read and is empty says so in words, so an
-    // unreadable other half does not leave a readable emptiness looking like
-    // part of the failure.
-    var quiet = [];
-    if (!standing.running_problem && running.length === 0) {
-      quiet.push("no run is being worked on");
-    }
-    if (!standing.working_problem && working.length === 0) {
-      quiet.push("no conversation has a turn in flight");
-    }
-    var note = document.getElementById("live-note");
-    note.textContent = quiet.length ? quiet.join(", and ") + "." : "";
-    setHidden(note, quiet.length === 0);
-    section("live", "ready");
+    foldShownList("slots-for-epics", "Why the free developer slots take nothing in epic mode", true);
   }
 
-  // renderPaused is the Waiting section, directly under Running now: every run
-  // in flight that no process is working on — the runs on the running list the
-  // read model says wait, then the runs holding no developer slot — each with
-  // what it waits on. Together with Running now it draws every run in flight
-  // once.
-  function renderPaused() {
+  // renderRoles is Roles at work: each conversation with a turn in flight. No
+  // work item stands for one, so none is a row of the view above it.
+  function renderRoles() {
     var standing = model.standing;
-    if (!standing) {
-      section("paused", model.standingError ? "error" : "loading", model.standingError, whatToDoAboutTheStanding());
+    if (standing.working_problem) {
+      section("roles", "error", standing.working_problem, whatToDoAboutTheStanding());
       return;
     }
-    if (standing.running_problem) {
-      section("paused", "error", standing.running_problem, whatToDoAboutTheStanding());
+    var working = standing.working || [];
+    if (working.length === 0) {
+      emptySection("roles", "No conversation has a turn in flight.");
       return;
     }
-    var waiting = (standing.running || []).filter(function (run) { return run.waiting; }).concat(standing.paused_runs || []);
-    if (waiting.length === 0) {
-      emptySection("paused", "No run in flight is waiting on anything.");
-      return;
-    }
-    var cards = document.getElementById("paused-cards");
-    clear(cards);
-    waiting.forEach(function (run) { cards.appendChild(waitCard(run)); });
-    foldShownList("paused-cards", "Runs in flight not being worked on (" + waiting.length + ")");
-    section("paused", "ready");
+    var turns = document.getElementById("turns");
+    clear(turns);
+    working.forEach(function (turn) { turns.appendChild(turnCard(turn)); });
+    foldShownList("turns", "Turns in flight (" + working.length + ")");
+    section("roles", "ready");
   }
-
-  // ---- where the work stands -----------------------------------------------
-
-  // The piles under Held back are the read model's groups of the not-startable
-  // work, by what each waits on, in the model's order and the model's words:
-  // each arrives with its count, its next step, and who takes that step, so the
-  // page counts nothing and words nothing of its own. A pile's key is unique
-  // among the groups: its kind, then the wait or the role where the model splits
-  // a kind by one, and, for the ready items the scheduler passed over and the
-  // items under a waiting item, a colon and what the group waits on, since
-  // several groups of those kinds differ only in that. Its first word is left
-  // out, because it is a verb that changes with the count ("are", "is"), and an
-  // open list keeps its group when a poll changes the count.
-  function pileKey(group) {
-    var key = group.kind + (group.awaiting ? "-" + group.awaiting : "") + (group.kind === "conversation" ? "-" + group.mover : "");
-    if (group.kind === "scheduler" || group.kind === "inherited") {
-      key += ":" + group.waits_on.slice(group.waits_on.indexOf(" ") + 1);
-    }
-    return key;
-  }
-
-  function pileGroups(standing) {
-    return standing.not_startable_problem ? [] : (standing.not_startable_groups || []);
-  }
-
-  function pileNamed(standing, key) {
-    var found = null;
-    pileGroups(standing).forEach(function (group) {
-      if (pileKey(group) === key) {
-        found = group;
-      }
-    });
-    return found;
-  }
-
-  function pileWhose(group) {
-    return "next: " + group.next + (group.mover ? "; whose: " + moverLabel(group.mover) : "");
-  }
-
-  // stage is one stage of the pipeline. Its label is a button that opens the
-  // list of the items the figure counts — or, for a stage whose source could
-  // not be read or is still being priced, the pop-up saying so with the reason
-  // in full.
-  function stage(label, figure, unit, className, grouping) {
-    var item = el("li", "stage" + (className ? " " + className : ""));
-    item.appendChild(el("span", "stage-label", label));
-    item.appendChild(el("span", "stage-figure", figure));
-    item.appendChild(el("span", "stage-unit", unit));
-    appendListOpener(item, grouping, figure, "stage-list");
-    return item;
-  }
-
-  // pile is one pile under a stage: a figure, its label, and the button that
-  // lists the items in it.
-  function pile(grouping, figure, label, className) {
-    var entry = el("li", "pile" + (className ? " " + className : ""));
-    entry.appendChild(el("span", "pile-figure", figure));
-    entry.appendChild(el("span", "pile-label", label));
-    appendListOpener(entry, grouping, figure, "pile-list");
-    return entry;
-  }
-
-  function renderPipeline() {
-    var standing = model.standing;
-    if (!standing) {
-      section("pipeline", model.standingError ? "error" : "loading", model.standingError, whatToDoAboutTheStanding());
-      return;
-    }
-    // The queue is the one source the section stands on: what is running is
-    // in Running now, and what landed in What finished, so neither is counted
-    // here, and a queue that could not be read leaves nothing to draw.
-    var stages = document.getElementById("stages");
-    clear(stages);
-    if (standing.not_startable_problem) {
-      section("pipeline", "error", standing.not_startable_problem, whatToDoAboutTheQueue());
-      return;
-    }
-    if (standing.admitted === 0) {
-      emptySection("pipeline", "The backlog is empty: nothing is admitted.");
-      return;
-    }
-    var refused = standing.not_startable;
-    appendQueueStages(stages, standing, refused);
-
-    listProblems("pipeline-problems", []);
-    var note = document.getElementById("pipeline-note");
-    // Whether anything held back is the operator's, in the model's one
-    // sentence; what waits on him is the first section.
-    note.textContent = standing.not_startable_for_operator && (refused.length > 0 || standing.waiting_for_slot)
-      ? standing.not_startable_for_operator.charAt(0).toUpperCase() + standing.not_startable_for_operator.slice(1) + "."
-      : "";
-    setHidden(note, note.textContent === "");
-    section("pipeline", "ready");
-  }
-
-  // heldDetail is what the held work also waits on, beside its piles, in the
-  // read model's figures and words: decisions and carry-outs owed, stoppages
-  // waiting on admitted work, ready work waiting only for a developer slot,
-  // and documents waiting for a slot or held for the development manager.
-  // Nothing where none of them stands.
-  function heldDetail(standing) {
-    var parts = [];
-    if (standing.awaiting_decision || standing.awaiting_carry_out) {
-      parts.push("awaiting a decision: " + standing.awaiting_decision + ", awaiting carry-out: " + standing.awaiting_carry_out);
-    }
-    if (standing.awaiting_work) {
-      parts.push("waiting on admitted work: " + standing.awaiting_work);
-    }
-    if (standing.awaiting_time) {
-      parts.push("waiting until a set time: " + standing.awaiting_time);
-    }
-    (standing.documents_waiting_for_slot || []).forEach(function (wait) {
-      parts.push(wait.says);
-    });
-    (standing.documents_held || []).forEach(function (held) {
-      parts.push(held.says);
-    });
-    return parts.join("; ");
-  }
-
-  // appendQueueStages draws the three stages the queue fills: what is admitted,
-  // what is held back and in which piles, and what the harness pulls next.
-  function appendQueueStages(stages, standing, refused) {
-    stages.appendChild(stage("Admitted", String(standing.admitted), plural(standing.admitted, "item"), "stage-admitted", "admitted"));
-
-    var held = stage("Held back", String(refused.length), refused.length === 1 ? "item not startable now" : "items not startable now", refused.length > 0 ? "stage-held" : "stage-clear", "held");
-    var heldSays = heldDetail(standing);
-    if (heldSays) {
-      held.appendChild(el("span", "stage-detail", heldSays));
-    }
-    // The largest pile is listed first, which is what says it is the largest;
-    // piles of the same size keep the read model's order.
-    var groups = pileGroups(standing).map(function (group, at) { return { group: group, at: at }; });
-    groups.sort(function (a, b) { return b.group.count - a.group.count || a.at - b.at; });
-    groups = groups.map(function (each) { return each.group; });
-    var breakdown = el("ul", "piles");
-    var largest = groups.length ? groups[0].count : 0;
-    groups.forEach(function (group) {
-      var entry = pile("pile:" + pileKey(group), String(group.count), group.waits_on, group.count === largest ? "pile-largest" : null);
-      entry.appendChild(el("span", "pile-whose", pileWhose(group)));
-      breakdown.appendChild(entry);
-    });
-    if (breakdown.firstChild) {
-      held.appendChild(breakdown);
-    }
-    stages.appendChild(held);
-
-    // What the harness pulls next is the model's count, never a subtraction
-    // made here: an item a run is carrying is neither refused nor startable,
-    // and while the pass-level stall stands every pullable item is refused, so
-    // the stage says the harness is choosing nothing rather than naming items
-    // it would pull.
-    var stalled = refused.filter(function (item) { return item.kind === "stalled"; });
-    if (stalled.length > 0) {
-      stages.appendChild(stage("Startable", "none", "the harness is choosing nothing: " + stalled[0].reason, "stage-held", "startable"));
-    } else if (standing.waiting_for_slot) {
-      // Every developer slot is taken: the ready work is what is started next,
-      // said as the model says it rather than as work nothing will pull.
-      stages.appendChild(stage("Startable", String(standing.startable), standing.waiting_for_slot.says, "stage-flowing", "startable"));
-    } else if (standing.startable > 0) {
-      stages.appendChild(stage("Startable", String(standing.startable), standing.startable === 1 ? "item the harness pulls next" : "items the harness pulls next", "stage-flowing", "startable"));
-    } else if (standing.free_slots) {
-      stages.appendChild(stage("Startable", "0", "each ready item waits for something, and Held back says what", "stage-clear", "startable"));
-    } else {
-      stages.appendChild(stage("Startable", "0", "nothing is waiting to be pulled", "stage-clear", "startable"));
-    }
-  }
-
 
   // ---- what finished ------------------------------------------------------
 
@@ -2507,7 +2337,8 @@ var standingWarningAgeSeconds = 5 * 60;
 
   // renderWaiting is the Blocked list's other groups, in the read model's
   // order: each role, other work, faults in the harness, and work outside the
-  // open epics. Under them one button lists everything waiting on anybody,
+  // open epics, less the entries the read model says are on a work item's own
+  // row (on_item_row), which that item's card shows whole. Under them one button lists everything waiting on anybody,
   // each by what it is and whom it waits on.
   function renderWaiting() {
     var standing = model.standing;
@@ -2517,14 +2348,17 @@ var standingWarningAgeSeconds = 5 * 60;
     }
     var shown = document.getElementById("waiting-groups");
     clear(shown);
-    var groups = (standing.blocked_groups || []).filter(function (group) { return group.key !== "yours"; });
+    var groups = (standing.blocked_groups || []).filter(function (group) { return group.key !== "yours"; }).map(function (group) {
+      var entries = (group.entries || []).filter(function (entry) { return !entry.on_item_row; });
+      return { key: group.key, name: group.name, says: group.says, count: entries.length, entries: entries };
+    }).filter(function (group) { return group.count > 0; });
     if (standing.needs_human_problem && groups.length === 0) {
       section("waiting", "error", standing.needs_human_problem, whatToDoAboutTheStanding());
       return;
     }
     var everything = standing.needs_human_problem ? "—" : String((standing.needs_human || []).filter(function (entry) { return !entry.outside_epics; }).length);
     if (groups.length === 0 && everything === "0") {
-      emptySection("waiting", "Nothing waits on a decision by a role, on other work, or on the harness.");
+      emptySection("waiting", "Nothing but work items waits on a decision, on other work, or on the harness.");
       return;
     }
     listProblems("waiting-problems", [standing.needs_human_problem]);
@@ -2533,7 +2367,7 @@ var standingWarningAgeSeconds = 5 * 60;
       shown.appendChild(blockedGroup(group, byIdentity, group.name + ": " + group.count + (group.says ? ". " + group.says : ""), true));
     });
     if (groups.length === 0) {
-      shown.appendChild(el("p", "empty", "Nothing waits on a decision by a role, on other work, or on the harness."));
+      shown.appendChild(el("p", "empty", "Nothing but work items waits on a decision, on other work, or on the harness."));
     }
     var all = el("p", "waiting-all", "Everything waiting on anybody, by whom it waits on:");
     appendListOpener(all, "attention", everything, "stage-list");
@@ -2606,7 +2440,7 @@ var standingWarningAgeSeconds = 5 * 60;
       section("factory", model.standingError ? "error" : "loading", model.standingError, whatToDoAboutTheStanding());
       return;
     }
-    var problems = (standing.problems || []).filter(function (problem) { return problem.kind !== "blocked"; });
+    var problems = standingProblems(standing);
     if (problems.length === 0 && standing.problems_problem) {
       section("factory", "error", standing.problems_problem, whatToDoAboutTheStanding());
       return;
@@ -2642,8 +2476,8 @@ var standingWarningAgeSeconds = 5 * 60;
   // ---- the pop-ups: a grouping's items, and one item's card -------------------
 
   // Two pop-ups, each a dialog over the page with the four states a section
-  // has. The grouping lists what is behind one figure — the work items behind
-  // a stage of the pipeline or a pile under one, by title, or the entries
+  // has. The grouping lists what is behind one figure — the work that landed
+  // in What finished, by title, the days behind the spend, or the entries
   // waiting on anybody, each by what it is and who it is waiting on —
   // drawn from the readings the page already holds and drawn again on every
   // poll while it is open, so it stays as live as the figure it was opened
@@ -2679,6 +2513,16 @@ var standingWarningAgeSeconds = 5 * 60;
   // kept only while it is on the page: what close() gives focus back to when
   // the opener it remembered has been redrawn.
   var openersByKey = {};
+
+  // panelOf is the id of the section node is in.
+  function panelOf(node) {
+    for (; node && node !== page; node = node.parentNode) {
+      if (node.tagName && node.tagName.toLowerCase() === "section") {
+        return node.id;
+      }
+    }
+    return "";
+  }
 
   function opener(kind, key, button) {
     var name = kind + "=" + key;
@@ -2776,9 +2620,12 @@ var standingWarningAgeSeconds = 5 * 60;
     if (!back) {
       return;
     }
-    var target = [back.element].concat(openersByKey[back.kind + "=" + back.key] || []).filter(function (each) {
+    var shown = [back.element].concat(openersByKey[back.kind + "=" + back.key] || []).filter(function (each) {
       return each.isConnected && isShown(each);
-    })[0];
+    });
+    // An item is named in more than one section: the one it was opened from
+    // is preferred.
+    var target = shown.filter(function (each) { return panelOf(each) === back.panel; })[0] || shown[0];
     if (target) {
       target.focus();
     } else {
@@ -2791,12 +2638,10 @@ var standingWarningAgeSeconds = 5 * 60;
   // groupingOf is what one grouping key lists, from the readings in hand: its
   // title and a note saying what the list is, and either the items — each with
   // the word the page had for it — or why there are none to list. The keys
-  // are a stage of Where the work stands, `pile:` and the pile's own key, which
-  // may hold colons itself, for a pile under Held back, `running` for the
-  // developer runs in Running now, and `landed:today` or `landed:week` for what
-  // landed in What finished — and `attention` for everything waiting on
-  // anybody, opened from Waiting on a decision, which lists the entries of the
-  // attention line rather than work items.
+  // are `spend:days` and `accomplished`, from Spend, `landed:today` or
+  // `landed:week` for what landed in What finished, and `attention` for
+  // everything waiting on anybody, opened from Waiting on a decision, which
+  // lists the entries of the attention line rather than work items.
   function groupingOf(key) {
     var standing = model.standing;
     var parts = key.split(":");
@@ -2812,46 +2657,12 @@ var standingWarningAgeSeconds = 5 * 60;
       return accomplishedGrouping();
     }
     if (!standing) {
-      return { title: kind === "attention" ? "What is waiting, and on whom" : "Where the work stands", note: "", state: model.standingError ? "error" : "loading", problem: model.standingError, remedy: whatToDoAboutTheStanding() };
+      return { title: "What is waiting, and on whom", note: "", state: model.standingError ? "error" : "loading", problem: model.standingError, remedy: whatToDoAboutTheStanding() };
     }
     if (kind === "attention") {
       return attentionGrouping(standing);
     }
-    if (kind === "running") {
-      var running = (standing.running_problem ? [] : standing.running).filter(function (run) { return !run.document_publication; });
-      return listing("Running", "the developer runs in flight, each with its phase",
-        standing.running_problem, whatToDoAboutTheStanding(), "No developer run is in flight.",
-        running.map(function (run) { return { id: run.work_item_id, title: run.title, detail: phaseOf(run) + ", " + duration(run.elapsed) + " elapsed" + (run.slot_says ? ", " + run.slot_says : "") }; })
-      );
-    }
-    var refused = standing.not_startable_problem ? [] : standing.not_startable;
-    // An item placed first among its priority says so before why it has not
-    // started; an item with no placement reads as it always did.
-    var queuedDetail = function (item) {
-      return [item.placed_first || "", item.wait_reason || ""].filter(function (part) { return part !== ""; }).join("; ");
-    };
-    var withReason = function (item) { return { id: item.work_item_id, title: item.title, detail: heldSince(item, standing) + item.reason + (item.asks ? ". " + item.asks : "") }; };
-    switch (kind) {
-      case "admitted":
-        return listing("Admitted", "every admitted item, in the Lead Product Manager's order", standing.not_startable_problem, whatToDoAboutTheQueue(), "No work item is admitted.",
-          (standing.admitted_items || []).map(function (item) { return { id: item.work_item_id, title: item.title, detail: queuedDetail(item) }; }));
-      case "held":
-        return listing("Held back", "admitted items not startable now, each with the refusal that stops it", standing.not_startable_problem, whatToDoAboutTheQueue(), "No admitted item is held back.", refused.map(withReason));
-      case "pile":
-        var found = pileNamed(standing, key.slice("pile:".length));
-        var inPile = {};
-        (found ? found.items : []).forEach(function (item) { inPile[item.work_item_id] = true; });
-        return listing("Held back: " + (found ? found.waits_on : which), found ? pileWhose(found) : "", standing.not_startable_problem, whatToDoAboutTheQueue(), "No admitted item is in this pile.",
-          refused.filter(function (item) { return inPile[item.work_item_id]; }).map(withReason));
-      case "startable":
-        var stalled = refused.filter(function (item) { return item.kind === "stalled"; });
-        return listing("Startable", stalled.length > 0 ? "the harness is choosing nothing: " + stalled[0].reason
-          : (standing.waiting_for_slot ? standing.waiting_for_slot.says + "; the harness pulls them in this order as slots free" : "the admitted items nothing refuses, which the harness pulls next in this order"),
-          standing.not_startable_problem, whatToDoAboutTheQueue(), "No admitted item is startable.",
-          (standing.startable_items || []).map(function (item) { return { id: item.work_item_id, title: item.title, detail: queuedDetail(item) }; }));
-      default:
-        return listing(key, "", "the page asked for a grouping it does not have", "", "", []);
-    }
+    return listing(key, "", "the page asked for a grouping it does not have", "", "", []);
   }
 
   function landedGrouping(which) {
@@ -3193,6 +3004,46 @@ var standingWarningAgeSeconds = 5 * 60;
     }
   }
 
+  // runInFlight is the run in flight that is asked for, as the standing holds
+  // it, and null where it holds none.
+  function runInFlight(wanted) {
+    var standing = model.standing;
+    if (!standing || standing.running_problem) {
+      return null;
+    }
+    return (standing.running || []).concat(standing.paused_runs || []).filter(wanted)[0] || null;
+  }
+
+  // newerThan is whether the standing was read after a card's item was.
+  function newerThan(item) {
+    return Boolean(model.standing) && Date.parse(model.standing.observed_at) > Date.parse(item.observed_at);
+  }
+
+  // liveFacts is what the standing knows of a run in flight beside its phase,
+  // time and cost: what it runs on, its newest result, and what it waits on, in
+  // the read model's words.
+  function liveFacts(run) {
+    var facts = [];
+    var add = function (label, text) {
+      if (text) {
+        facts.push(label + text);
+      }
+    };
+    add("", provenance(run));
+    add("newest result: ", run.evidence && run.evidence + (named(run.evidence_at) ? ", " + moment(run.evidence_at) : ""));
+    add("", run.checks);
+    add("", run.stopping);
+    add("not being worked on: ", run.waiting);
+    add("", run.ci_decided && "GitHub has decided (" + run.ci_decided + "), and nothing has taken the run up yet; it is due to be continued ahead of new work");
+    add("", run.continuation_waiting);
+    add("", run.not_continued);
+    add("", run.environments);
+    add("", run.waiting_for_remote && "waiting for the shared remote, " + duration(run.remote_waited) + " so far, " + run.remote_tries + " tries: " + run.waiting_for_remote);
+    add("no process can be found behind this run: ", run.no_process && run.no_process + (run.no_process_remedy ? "; " + run.no_process_remedy : ""));
+    add("it holds no developer slot: ", run.holds_no_slot);
+    return facts;
+  }
+
   // runField is the run the harness last made for the item, in the words the
   // terminal lists a run in: in flight with its phase and spend, ended with
   // its outcome and what remains of its change, and the facts under it.
@@ -3213,9 +3064,13 @@ var standingWarningAgeSeconds = 5 * 60;
     var lines = [];
     var facts = [];
     if (run.in_flight) {
-      var slot = slotSaysOf(run.run_id);
-      lines.push("in flight — " + phaseOf(run) + ", " + duration(run.elapsed) + " elapsed, " + spendOf(run) + (slot ? ", " + slot : ""));
+      var live = runInFlight(function (each) { return each.run_id === run.run_id; });
+      var latest = live && newerThan(item) ? live : run;
+      lines.push("in flight — " + phaseOf(latest) + ", " + duration(latest.elapsed) + " elapsed, " + spendOf(latest) + (live && live.slot_says ? ", " + live.slot_says : ""));
       facts.push("run " + run.run_id + ", started " + moment(run.started_at));
+      if (live) {
+        facts = facts.concat(liveFacts(live));
+      }
     } else {
       var ending = run.outcome + (run.phase ? ", " + phaseOf(run) : "") + " — " + (run.remains || "no artifacts recorded");
       lines.push(run.preserved ? "preserved: " + ending : "nothing is in flight or preserved; the latest run " + ending);
@@ -3267,6 +3122,65 @@ var standingWarningAgeSeconds = 5 * 60;
     fields.appendChild(field("Waiting since", decision.since ? moment(decision.since) : "The time is not recorded."));
   }
 
+  // blockedFields is each entry of the Blocked list about the item, whole, under
+  // its group's name: the read model leaves them to the item's row, which has
+  // room for a sentence.
+  function blockedFields(fields, item) {
+    var standing = model.standing;
+    if (!standing) {
+      return;
+    }
+    var byIdentity = problemsByIdentity(standing);
+    (standing.blocked_groups || []).forEach(function (group) {
+      var about = (group.entries || []).filter(function (entry) {
+        var problem = byIdentity[entry.identity];
+        return entry.on_item_row && problem && problem.entry && problem.entry.work_item_id === item.id;
+      });
+      if (about.length > 0) {
+        var list = el("ul", "held-list");
+        blockedRows(list, { key: group.key, entries: about }, byIdentity);
+        fields.appendChild(field(group.name, list));
+      }
+    });
+  }
+
+  // cardItem is the item the open card shows, cardRun the field holding its
+  // run, and cardReread when the item was last read again while open.
+  var cardItem = null;
+  var cardRun = null;
+  var cardReread = 0;
+
+  // refreshCard keeps an open card up to date. A run going has its cost, stage
+  // and time drawn again from each standing. Where the run has ended or begun
+  // since, or the item is in another state, the item itself is read again, at
+  // most once a minute, because that costs a tracker command.
+  function refreshCard() {
+    if (openCard === null || !cardItem) {
+      return;
+    }
+    var run = cardItem.run && cardItem.run.in_flight ? cardItem.run : null;
+    var live = runInFlight(function (each) { return each.work_item_id === openCard; });
+    if (run && live && live.run_id === run.run_id) {
+      var drawn = runField(cardItem);
+      if (drawn.textContent !== cardRun.textContent) {
+        clear(cardRun);
+        while (drawn.firstChild) {
+          cardRun.appendChild(drawn.firstChild);
+        }
+      }
+    }
+    var moved = newerThan(cardItem) && !model.standing.running_problem && (run ? run.run_id : "") !== (live ? live.run_id : "");
+    if ((moved || workItemsView.movedSince(cardItem)) && Date.now() - cardReread > 60000) {
+      cardReread = Date.now();
+      var id = openCard;
+      read("/api/items/" + encodeURIComponent(id), token(), function (item) {
+        if (openCard === id) {
+          renderCard(item);
+        }
+      }, function () {});
+    }
+  }
+
   function renderCard(item) {
     document.getElementById("card-heading").textContent = item.named || item.title || item.id;
     document.getElementById("card-note").textContent = item.id + " · read " + moment(item.observed_at);
@@ -3274,7 +3188,7 @@ var standingWarningAgeSeconds = 5 * 60;
     clear(fields);
     fields.appendChild(field("Id", item.id, "card-field-id"));
     fields.appendChild(field("Title", item.title));
-    // The state the work items page puts the item in, where a reading placed it:
+    // The state the view of every work item puts the item in, where a reading placed it:
     // the tracker calls an item in progress whether or not anything is working
     // on it.
     if (item.placed) {
@@ -3289,6 +3203,7 @@ var standingWarningAgeSeconds = 5 * 60;
     if (item.decision) {
       itemDecisionFields(fields, item.decision);
     }
+    blockedFields(fields, item);
     // Who holds the item now, in the read model's own words.
     fields.appendChild(field("Held by", item.held_by ? item.held_by.says : ""));
     fields.appendChild(field("Priority", item.priority === undefined || item.priority === null ? "" : "P" + item.priority + " (0 is the most urgent, 4 the least)"));
@@ -3299,7 +3214,9 @@ var standingWarningAgeSeconds = 5 * 60;
     fields.appendChild(field("Design", item.design, "card-field-prose"));
     fields.appendChild(field("Acceptance criteria", item.acceptance_criteria, "card-field-prose"));
     fields.appendChild(field("Notes", item.notes, "card-field-prose"));
-    fields.appendChild(runField(item));
+    cardItem = item;
+    cardRun = runField(item);
+    fields.appendChild(cardRun);
     // The last recurring pass handed this item, in the read model's own words.
     fields.appendChild(field("Last pass", item.considered_problem ? "could not be read: " + item.considered_problem : (item.last_considered ? item.last_considered.says : "no recurring pass has been handed this item")));
     gatherUnrecorded(fields);
@@ -3313,8 +3230,13 @@ var standingWarningAgeSeconds = 5 * 60;
   // reading does; anything else is the card's error state, with the reason.
   function showCard(id, from) {
     openCard = id;
+    cardItem = null;
+    cardReread = 0;
     openEntry = null;
     openers.card = from || null;
+    if (from) {
+      from.panel = panelOf(from.element);
+    }
     document.getElementById("card-heading").textContent = id;
     document.getElementById("card-note").textContent = "";
     clear(document.getElementById("card-fields"));
@@ -3340,7 +3262,7 @@ var standingWarningAgeSeconds = 5 * 60;
   }
 
   // openAddressed opens the card the page's address names as #item=<id>, which
-  // is how a row on the work items page opens it. The name is taken out of the
+  // is how another page links to it. The name is taken out of the
   // address once it is open, so reading the page again does not open it again.
   function openAddressed() {
     var named = /^#item=(.+)$/.exec((window.location && window.location.hash) || "");
@@ -4521,10 +4443,6 @@ var standingWarningAgeSeconds = 5 * 60;
     return "The dashboard asks again every ten seconds. If this stays, yoyo status in the checkout says the same thing with more room, and yoyo doctor says what cannot be read.";
   }
 
-  function whatToDoAboutTheQueue() {
-    return "The admitted work is read from the tracker and the runs from the state root; yoyo doctor says whether bd answers in this checkout and what cannot be read, and yoyo status prints the same refusals.";
-  }
-
   function whatToDoAboutTheThroughput() {
     return "The dashboard asks again every minute. yoyo status reads the same run records at the terminal and names what could not be read.";
   }
@@ -4681,14 +4599,22 @@ var standingWarningAgeSeconds = 5 * 60;
     }
     show("ready");
     openAddressed();
-    var held = focusHeld();
+    still(drawSections);
+    // An open grouping, and an open entry card, are drawn again from the
+    // reading just taken, so each stays as live as what it was opened from.
+    renderGrouping();
+    renderEntry();
+    refreshCard();
+    renderDecide(false);
+  }
+
+  function drawSections() {
     renderHeader();
     renderYours();
     renderEpics();
     renderSummary();
-    renderLive();
-    renderPaused();
-    renderPipeline();
+    renderUnderWay();
+    renderRoles();
     renderWaiting();
     renderFactory();
     renderReports();
@@ -4701,13 +4627,23 @@ var standingWarningAgeSeconds = 5 * 60;
     renderMCP();
     renderIntake();
     foldEmptySections();
-    keepFocus(held);
-    // An open grouping, and an open entry card, are drawn again from the
-    // reading just taken, so each stays as live as what it was opened from.
-    renderGrouping();
-    renderEntry();
-    renderDecide(false);
+    renderProblemsLink(model.standing);
   }
+
+  // lent is what the view of every work item draws and reads with
+  // (work-items.js), so that its rows, its lists and its requests behave as the
+  // rest of the page does.
+  var lent = {
+    read: function (path, current, onBody, onFailure) { read(path, current, onBody, onFailure); },
+    still: still,
+    itemOpener: itemOpener,
+    runFacts: function (run) {
+      return [duration(run.elapsed) + " elapsed, " + spendOf(run), "run " + run.run_id + ", started " + moment(run.started_at)].concat(liveFacts(run));
+    },
+    foldShownList: foldShownList,
+    under: function (address) { return pageAddress.under(root, address); },
+    drawn: function () { foldEmptySections(); refreshCard(); }
+  };
 
   // ---- the token ------------------------------------------------------------
 
@@ -4741,6 +4677,7 @@ var standingWarningAgeSeconds = 5 * 60;
     Object.keys(timers).forEach(function (name) { window.clearTimeout(timers[name]); });
     timers = {};
     window.clearTimeout(documentsTimer);
+    workItemsView.stop();
   }
 
   // closeEverything closes every pop-up and forgets what opened each, without
@@ -4909,6 +4846,7 @@ var standingWarningAgeSeconds = 5 * 60;
     refresh("throughput", current);
     refresh("spend", current);
     documentsDue(current);
+    workItemsView.start(current, lent);
   }
 
   signin.addEventListener("submit", function (event) {
