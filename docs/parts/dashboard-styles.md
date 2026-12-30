@@ -228,8 +228,6 @@ The change that builds a rule takes its line off this list, and corrects the tab
 |---|---|
 | 10, 11 and 12 | the dashboard's buttons (yoyodyne-8a8zs.7) |
 
-The document page item (yoyodyne-8a8zs.9) builds the document tree's short counts and the one line that opens to the lines about a document, and adds them to [the list of parts](dashboard-state-words-and-parts.md#the-parts).
-
 ## How to test it
 
 `make test` runs the page tests under Node; `make dashboard-browser` runs the browser tests at both window sizes.

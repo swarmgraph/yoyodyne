@@ -10,7 +10,7 @@
 <header>
   <div class="brand">
     <span class="mark" aria-hidden="true">yoyo</span>
-    <h1 id="document-title">{{.Product}}: a design document</h1>
+    <h1>{{.Product}}: a design document</h1>
   </div>
   <p class="observed"><a class="page-link" href="../documents">Back to the design documents</a></p>
   <p class="switch-token"><button type="button" id="switch-token" class="switch-token-button" hidden>Use a different token</button></p>
@@ -49,39 +49,43 @@
       </section>
       <div id="tree-width" class="sidebar-width" role="separator" tabindex="0" aria-orientation="vertical" aria-controls="tree-box" aria-label="Width of the document tree" hidden></div>
       <article id="document" class="reading" aria-labelledby="document-heading">
-        <h2 id="document-heading"></h2>
+        <h2 id="document-heading"><span id="document-title"></span> <span id="document-kind" class="document-kind"></span></h2>
         <div id="document-about" class="reading-about">
+          <button type="button" id="about-switch" class="fold about-switch" aria-expanded="false" aria-controls="about-lines"></button>
+          <div id="about-lines" class="about-lines" hidden>
           <p id="document-parent"></p>
           <p id="document-stage"></p>
-          <p id="document-check"></p>
+          <p id="document-check" tabindex="-1"></p>
           <p id="document-passages"></p>
           <p id="document-unsettled"></p>
+          <div id="document-unsettled-list" class="reading-threads" tabindex="-1"></div>
           <p id="document-threaded"></p>
           <div id="document-threaded-list" class="reading-threads" tabindex="-1"></div>
           <p id="document-unsent" hidden></p>
           <div id="document-unsent-list" class="reading-threads" tabindex="-1"></div>
           <p id="document-threads" hidden></p>
-          <ul id="document-problems" class="reading-problems"></ul>
+          <ul id="document-problems" class="reading-problems" tabindex="-1"></ul>
+          <details class="reading-details">
+            <summary>Technical details: where the text was read, and its header</summary>
+            <p id="document-where" class="reading-note"></p>
+            <pre id="document-header" class="document-source"></pre>
+          </details>
+          </div>
         </div>
-        <p class="document-views" role="group" aria-label="What changed and what conflicts">
-          <button type="button" id="open-changes">Changes since you last looked</button>
-          <button type="button" id="open-conflicts">Conflicts</button>
-          <button type="button" id="open-waiting">What waits on you</button>
-        </p>
-        <ul id="document-drafts" class="reading-drafts" hidden></ul>
-        <p id="document-returned" class="reading-returned" hidden><span id="document-returned-words"></span> <button type="button" id="document-top">Back to the top</button></p>
-        <details class="reading-details">
-          <summary>Technical details: where the text was read, and its header</summary>
-          <p id="document-where" class="reading-note"></p>
-          <pre id="document-header" class="document-source"></pre>
-        </details>
         <div class="document-view-head">
-          <h3 id="document-text-heading">Text, as it is written</h3>
-          <div class="document-view-switch" role="group" aria-label="How the text is shown">
+          <p class="document-views" role="group" aria-label="What changed and what conflicts">
+            <button type="button" id="open-changes" class="decide-quiet">Changes since you last looked</button>
+            <button type="button" id="open-conflicts" class="decide-quiet">Conflicts</button>
+            <button type="button" id="open-waiting" class="decide-quiet">What waits on you</button>
+          </p>
+          <div class="document-view-switch" role="group" aria-labelledby="document-text-heading">
+            <h3 id="document-text-heading">Text, as it is written</h3>
             <button type="button" id="view-formatted" aria-pressed="false">Formatted</button>
             <button type="button" id="view-raw" aria-pressed="true">Raw</button>
           </div>
         </div>
+        <ul id="document-drafts" class="reading-drafts" hidden></ul>
+        <p id="document-returned" class="reading-returned" hidden><span id="document-returned-words"></span> <button type="button" id="document-top">Back to the top</button></p>
         <p id="document-view-note" class="note note-problem" hidden></p>
         <p id="passage-note" class="note" role="status"></p>
         <div id="document-formatted" class="document-formatted" hidden></div>
