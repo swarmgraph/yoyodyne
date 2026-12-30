@@ -5,20 +5,26 @@ title: 'Carrying out a triage decision: re-runs, repairs, and re-armed merges'
 covers:
     - internal/triage
     - internal/runrecover
-checked_at: 357ca67dc6cbfeaf3f61593b23d79a248d8d4eed
+checked_at: 943128e4fbea3565b21e3edfe95fde5d3f9ce11f
 built: built
 parent: recovery
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-08T02:45:00Z
-    reason: 'Split out of docs/guides/configuration/recovery.md to bring that guide under 60 KB (yoyodyne-96ut). The text is moved from its triage thresholds section, with an opening paragraph and one heading added and its links repointed; nothing else in it changes.'
+    at: 2026-12-30T05:21:11.396077Z
+    reason: The refusal paragraph said a repair is always refused unless the stopped run is terminal. A run recorded running because a repair's dispatch was never confirmed is taken up again instead (internal/runrecover/carry.go interruptedRepair; internal/orchestrator/repaircontinue.go recoverContinuation). One phrase reworded to name the operator's pause, as the word check asks.
+approved:
+    policy: approvals.designs
+    revision: 1
+    by: harness
+    at: 2026-12-30T05:21:11.396077Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 153, for document-153.1 under the automatic approval policy
 ---
 # Carrying out a triage decision: re-runs, repairs, and re-armed merges
 
-Part of: configuration > recovery
+Part of: overview > configuration > recovery
 
 This guide is for an operator who wants to know what happens after the
 development manager records a triage decision about stopped work. It answers
@@ -150,7 +156,7 @@ nothing](../clearing-up-after-interrupted-runs.md) says how. Nobody edits the
 record by hand.
 
 **A pause the fresh run meets gives the claim back too**, and for the same
-reason. The operator's hold on all activity, an unresolved directive, work the
+reason. The operator's pause (`yoyo pause`) on all activity, an unresolved directive, work the
 item waits on, and a held intake are all read where the run would start, which is
 past the claim, and each of them stops the pipeline before it reserves a run,
 claims the item, or invokes an agent. So a paused outcome carrying no run is that
@@ -318,7 +324,16 @@ budget, and an item with no rounds left never gets a grant to carry out at all.
 Five more things refuse it. The stopped run has to be really over, terminal and
 still standing on whichever of the two docketed it, read from the run's own
 record rather than from the docket
-entry. The run has to have recorded a repair input — a replay conflict is one,
+entry. The one exception is a run recorded as still running because a repair was
+written to it and its dispatch was never confirmed (`dispatch_pending`). Where
+that continuation carries the repair decision standing about the run, was not
+one the harness made on its own, has not had its round given back, and no
+process holds the run, `yoyo triage repair` and the harness's own carry-out take
+the same continuation up again rather than refusing, spending no further attempt
+or grant (`interruptedRepair` in `internal/runrecover/carry.go`,
+`recoverContinuation` in `internal/orchestrator/repaircontinue.go`). A run
+recorded running with no such continuation is still refused, and what taking one
+up again records is described below. The run has to have recorded a repair input — a replay conflict is one,
 recorded on the run before it stops, so the continuation hands the
 run's current developer session the conflict to reconcile on top of the target; a run whose provider kept refusing, or that died before
 anything judged its work, never had a failure returned to its developer, so
