@@ -128,3 +128,45 @@ func TestAPlannedDocumentSaysItsCodeMovedOnlyWhereItChangedSince(t *testing.T) {
 		t.Errorf("Git that cannot say: %q", got)
 	}
 }
+
+// A planned document says why it is due in words about the plan, with the
+// reason a check gave, and never that it is checked against the code.
+func TestAPlannedDocumentGivesItsOwnReasonForBeingDue(t *testing.T) {
+	t.Parallel()
+
+	repo := newRepository(t)
+	first := repo.commit(day, map[string]string{"internal/queue/order.go": "one\n"})
+	head := repo.commit(day.Add(2*time.Hour), map[string]string{"internal/queue/order.go": "two\n"})
+	const moved = "The code it plans to change has moved since this was written."
+	const wrong = "This was found wrong with the plan by the check after the landing of "
+	untrue := func(commit string, at time.Time) CheckResult {
+		return CheckResult{Commit: commit, At: at, Answer: AnswerUntrue, Reason: "it plans a queue that was dropped"}
+	}
+	before, after := day.Add(time.Hour), day.Add(3*time.Hour)
+	for name, each := range map[string]struct {
+		revised   time.Time
+		checkedAt string
+		check     CheckResult
+		state     State
+		want      []string
+	}{
+		"found untrue, code moved":     {before, "", untrue(head, after), StateNeedsUpdate, []string{wrong + short(head) + ": it plans a queue that was dropped.", moved}},
+		"found untrue, code not moved": {after, "", untrue(head, after), StateNeedsUpdate, []string{wrong + short(head) + ": it plans a queue that was dropped."}},
+		"never checked":                {after, "", CheckResult{}, StateNeedsReview, []string{"The plan has not been reviewed yet."}},
+		"never checked, code moved":    {before, "", CheckResult{}, StateNeedsReview, []string{"The plan has not been reviewed yet.", moved}},
+		"could not tell": {after, "", CheckResult{Commit: head, At: after, Answer: AnswerCannotTell, Reason: "it is unclear"}, StateNeedsReview,
+			[]string{"Whether the plan is right could not be told by the check after the landing of " + short(head) + ": it is unclear."}},
+		"code changed since its review": {after, first, CheckResult{}, StateNeedsReview, []string{"1 commit to the code it plans to change since the plan was last reviewed at " + short(first) + "."}},
+	} {
+		document := Document{ID: "plan", Kind: "design", Built: "proposed", Covers: []string{"internal/queue"}, Revised: each.revised, CheckedAt: each.checkedAt}
+		standings, err := Stand(context.Background(), repo.reader(), []Document{document}, head, map[string]CheckResult{"plan": each.check})
+		if err != nil || len(standings) != 1 || standings[0].State != each.state {
+			t.Errorf("%s: standings %+v, %v", name, standings, err)
+			continue
+		}
+		got := standings[0].DueReasons(MovedSinceWritten(context.Background(), repo.reader(), standings[0], head))
+		if strings.Join(got, "|") != strings.Join(each.want, "|") {
+			t.Errorf("%s: %q, want %q", name, got, each.want)
+		}
+	}
+}

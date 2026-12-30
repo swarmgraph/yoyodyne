@@ -62,7 +62,7 @@ line under them is open or folded. How much is built always comes first:
 | **Partly built** (amber) | some of it is built; the document's own text says which parts | Partly |
 | **Built** (green) | what it describes is built | Built |
 | **Not stated** (grey) | its header should say how much is built, and does not | Not stated |
-| **How much is built could not be read** (red) | the open line says why | Not read |
+| **How much is built could not be read** (red) | its header holds a value that is none of the three, or cannot be read; the open line says why, and nothing checks it against the code until it is corrected | Not read |
 
 Beside it stand up to two more, each only where it is true:
 
@@ -73,6 +73,8 @@ Beside it stand up to two more, each only where it is true:
   covers. The open line says what the check found. A planned document never has
   this label. Where the code it covers has changed since its last revision, the
   open line says "The code it plans to change has moved since this was written."
+  Where it is due an update or a review, the open line says what was found wrong
+  with the plan, or that it has not been reviewed.
 
 A document that needs review gets no label for it; the line under the title says
 so. The brief, goals, non-goals and rules have no labels, because they say what
@@ -760,8 +762,9 @@ evidence was changed to name something else does not.
 Shown under the evidence, and never counted toward the state:
 
 - a possible conflict a check of the documents recorded with this passage;
-- the document's own check against the code, for a document that describes code,
-  which is a check of the description and is never called verified;
+- the document's own check against the code, for a document that describes code
+  already built, which is a check of the description and is never called
+  verified. A planned document has no such entry;
 - evidence an edit gave in words when it was recorded as already true.
 
 **What became of its edits** names the same evidence from the other side: for an

@@ -157,6 +157,8 @@ var reviewReadBy = time.Date(2026, 11, 22, 8, 0, 0, 0, time.UTC)
 type seed struct {
 	state   State
 	finding string
+	// plan is finding for a planned document, in words about the plan.
+	plan string
 }
 
 // readSeeds reads the review's table of verdicts at head: one row for each
@@ -205,7 +207,8 @@ func parseSeeds(content string) map[string]seed {
 			state = StateCurrent
 		}
 		seeds[name] = seed{state: state,
-			finding: fmt.Sprintf("the review of every design against the code (yoyodyne-ifd.437.84) found it %s; see %s and the group report beside it", verdict, ReviewSummaryPath)}
+			finding: fmt.Sprintf("the review of every design against the code (yoyodyne-ifd.437.84) found it %s; see %s and the group report beside it", verdict, ReviewSummaryPath),
+			plan:    fmt.Sprintf("The review of every design found the plan %s; see %s and the group report beside it", verdict, ReviewSummaryPath)}
 	}
 	return seeds
 }

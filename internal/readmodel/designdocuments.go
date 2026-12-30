@@ -13,6 +13,7 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"sort"
 	"time"
 
@@ -60,6 +61,10 @@ type DesignDocumentSources struct {
 	// document in it with its level and its size at the reading's commit.
 	// `yoyo status` leaves it off, since it shows none of it.
 	Tree bool
+	// MarkRefused are documents whose header holds a built value that is none
+	// it may hold, which Documents leaves out. The tree shows each with that
+	// said, and nothing counts one due.
+	MarkRefused []doccoverage.Document
 	// Conversations reads every role's conversation record, for each tree
 	// document's stage (documentStages), and Landed is the target branch's copy
 	// of a document, so a revision it has already taken is not counted. Nil
@@ -200,6 +205,9 @@ type DesignDocument struct {
 	// contradiction put it here.
 	CodeState   doccoverage.State `json:"code_state,omitempty"`
 	CodeFinding string            `json:"code_finding,omitempty"`
+	// PlanFinding is why a planned document is due, which the pages say in
+	// place of CodeFinding.
+	PlanFinding string `json:"plan_finding,omitempty"`
 	// Changes is how many commits to the code it covers have landed since it
 	// was last checked.
 	Changes int `json:"changes"`
@@ -283,6 +291,7 @@ func ReadDesignDocuments(ctx context.Context, sources DesignDocumentSources) (De
 		}
 	}
 	if sources.Tree {
+		shown := slices.Concat(documents, sources.MarkRefused)
 		readable := copyFolder
 		if reading.LinkProblem != "" {
 			readable = ""
@@ -292,13 +301,13 @@ func ReadDesignDocuments(ctx context.Context, sources DesignDocumentSources) (De
 		// reading. Each is copied on its own, so one the branch does not hold
 		// costs its own size and not the Open links.
 		if readable != "" {
-			for _, document := range documents {
+			for _, document := range shown {
 				if inTree(document) {
 					_, _ = doccoverage.RefreshReadingCopy(ctx, sources.Git, sources.StateRoot, head, []string{document.Path})
 				}
 			}
 		}
-		reading.Tree, reading.Overview, reading.texts = readTree(ctx, sources.Git, documents, head, readable)
+		reading.Tree, reading.Overview, reading.texts = readTree(ctx, sources.Git, shown, head, readable)
 		reading.invariants = activeInvariants(documents)
 		reading.Unmarked = unmarkedShown(documents, checks, reading.texts)
 		reading.graph = &keptGraph{}
@@ -335,6 +344,7 @@ func ReadDesignDocuments(ctx context.Context, sources DesignDocumentSources) (De
 			Finding:      standing.Finding,
 			CodeState:    standing.CodeState,
 			CodeFinding:  standing.CodeFinding,
+			PlanFinding:  standing.PlanFinding,
 			Changes:      len(standing.Changes),
 			// What the document contradicts is shown beside it.
 			Contradictions: standing.Contradictions,

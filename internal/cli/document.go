@@ -127,7 +127,11 @@ func runDocumentUpdate(ctx context.Context, args []string, stdout, stderr io.Wri
 // with their headers, where they are filed, and the repository's history.
 type documentMap struct {
 	documents []doccoverage.Document
-	homes     []string
+	// markRefused are the documents left out of those because their header's
+	// built value is none it may hold. Only the dashboard's pages show them,
+	// saying so; nothing checks them or counts them due.
+	markRefused []doccoverage.Document
+	homes       []string
 	// codeFolders is product.code_folders: where the code is, empty for every
 	// tracked file outside the document homes.
 	codeFolders []string
@@ -229,6 +233,7 @@ func loadDocumentMap(configPath string) (documentMap, error) {
 	}
 	return documentMap{
 		documents:   doccoverage.Documents(artifacts, invariants),
+		markRefused: doccoverage.Documents(artifact.Set{Artifacts: artifacts.MarkRefused}, invariant.Set{}),
 		homes:       readHomes(artifacts.Homes, product),
 		codeFolders: product.CodeFolders,
 		git:         git,
@@ -362,7 +367,11 @@ func documentBehind(ctx context.Context, loaded documentMap, _ []string, jsonOut
 		if standing.Behind() {
 			late = fmt.Sprintf(", %s late", plural(standing.LateDays(now), "day", "days"))
 		}
-		fmt.Fprintf(stdout, "%s%s: %s%s\n  %s\n  %s\n", builtFirst(standing.Document), standing.Document.ID, standing.State, late, standing.Document.Path, standing.Finding)
+		finding := standing.Finding
+		if doccoverage.Planned(standing.Document.Built) {
+			finding = strings.Join(standing.DueReasons(doccoverage.MovedSinceWritten(ctx, loaded.git, standing, head)), "\n  ")
+		}
+		fmt.Fprintf(stdout, "%s%s: %s%s\n  %s\n  %s\n", builtFirst(standing.Document), standing.Document.ID, standing.State, late, standing.Document.Path, finding)
 	}
 	counts := doccoverage.Count(standings)
 	if len(standings) == 0 {

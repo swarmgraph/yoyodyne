@@ -430,7 +430,10 @@ func ReadDocumentPage(ctx context.Context, reading DesignDocuments, id string, r
 		}
 	} else {
 		page.HeaderUnread = true
-		page.Labels = markNotRead(page.Labels, "the document's header could not be read")
+		// A line that already says its mark could not be read says why.
+		if len(page.Labels) == 0 || page.Labels[0].State != doccoverage.LabelNotRead {
+			page.Labels = markNotRead(page.Labels, "the document's header could not be read")
+		}
 	}
 	page.Conflicts = documentConflicts(ctx, reading, line, artifact.ReadPassages(artifact.Kind(line.Kind), page.Text), read)
 	return page, nil

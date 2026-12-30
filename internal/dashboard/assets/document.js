@@ -877,7 +877,8 @@
     var things = [];
     var due = dueAgainstCode(standing);
     if (due || contradictions.length > 0) {
-      var says = due ? ["It " + due] : [];
+      var why = due && planned(reading) && standing.plan_finding;
+      var says = due ? ["It " + due + (why ? ". " + why.replace(/\.$/, "") : "")] : [];
       if (contradictions.length > 0) {
         says.push(contradictions.length === 1 ? "1 contradiction with another document" : contradictions.length + " contradictions with other documents");
       }
@@ -970,9 +971,15 @@
     }
     document.getElementById("document-stage").setAttribute("data-stage", stage.stage || "not known");
     var standing = standingOf(documents, reading.id);
+    var place = !documents.problem && (documents.tree || []).find(function (line) { return line.id === reading.id; });
+    // One that covers code and is not in the reading's list was not checked,
+    // because its header was refused.
+    var refused = !documents.problem && !standing && !!place && !!place.covers;
     var check;
     if (documents.problem) {
       check = "not known, because the documents reading could not be read (" + documents.problem + ").";
+    } else if (refused) {
+      check = "not known, because its header could not be read.";
     } else if (!standing || !standing.code_state) {
       check = "it covers no code, so it is not checked against the code.";
     } else if (standing.code_state === "current") {
@@ -1003,10 +1010,9 @@
       unsettled.push(openEditsSay(openEdits));
     }
     // How many there are is the read model's to say (TreeDocument.Unsettled).
-    var place = !documents.problem && (documents.tree || []).find(function (line) { return line.id === reading.id; });
     aboutSays.unsettled = place ? String(place.unsettled || "nothing") : "not known";
-    aboutSays.check = documents.problem ? "not known" : (standing && standing.code_state) || "covers no code";
-    aboutSays.checkTone = documents.problem ? "wrong" : (standing && aboutTones[standing.code_state]) || "plain";
+    aboutSays.check = documents.problem || refused ? "not known" : (standing && standing.code_state) || "covers no code";
+    aboutSays.checkTone = documents.problem || refused ? "wrong" : (standing && aboutTones[standing.code_state]) || "plain";
     aboutSays.planned = planned(reading);
     aboutSays.neverChecked = !documents.problem && !!standing && !!standing.never_checked;
     drawAbout();

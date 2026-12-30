@@ -134,18 +134,22 @@ func (g Git) changedAfter(ctx context.Context, to string, paths []string, since 
 
 // DueReasons is why the document is on the list of documents due, one sentence
 // for each reason, a disagreement told apart from how it stands against the
-// code. moved is MovedSinceWritten's sentence, which stands in place of a
-// planned document's finding against code it does not describe yet.
+// code. A planned document gives its reason in words about the plan, followed by
+// moved, MovedSinceWritten's sentence.
 func (s Standing) DueReasons(moved string) []string {
 	var reasons []string
 	for _, found := range s.Contradictions {
 		reasons = append(reasons, disagreesSays+": "+found.Says())
 	}
 	switch {
+	case Planned(s.Document.Built):
+		for _, says := range []string{s.PlanFinding, moved} {
+			if says != "" {
+				reasons = append(reasons, says)
+			}
+		}
 	case s.CodeFinding == "":
-	case Planned(s.Document.Built) && moved != "":
-		reasons = append(reasons, moved)
-	case s.BehindTheCode() && !Planned(s.Document.Built):
+	case s.BehindTheCode():
 		reasons = append(reasons, behindSays+": "+s.CodeFinding)
 	default:
 		reasons = append(reasons, s.CodeFinding)

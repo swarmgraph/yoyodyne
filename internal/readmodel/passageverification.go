@@ -121,7 +121,8 @@ type PassageVerification struct {
 	Standing *PassageStanding  `json:"standing,omitempty"`
 	Evidence []PassageEvidence `json:"evidence"`
 	// Description is the document's own check against the code. It never counts
-	// toward the state, and is nil for a document that describes no code.
+	// toward the state, and is nil for a document that describes no code
+	// yet or at all.
 	Description *PassageEvidence `json:"description,omitempty"`
 	// Conflicts are possible ones, which never change the state.
 	Conflicts []PassageConflict `json:"conflicts,omitempty"`
@@ -548,9 +549,10 @@ const (
 )
 
 // description is the document's latest check against the code, which never
-// counts toward a passage's state, or nil where it describes no code.
+// counts toward a passage's state, or nil where it describes no code or is a
+// plan nothing of which is built, which is never said to be checked against it.
 func (v *verifying) description() *PassageEvidence {
-	if len(v.now.header.Covers) == 0 {
+	if len(v.now.header.Covers) == 0 || doccoverage.Planned(string(v.now.header.Built)) {
 		return nil
 	}
 	each := &PassageEvidence{What: "This document against the code it describes", State: EvidenceNotChecked, Reason: ReasonNoResult, Says: "No check of it is recorded."}

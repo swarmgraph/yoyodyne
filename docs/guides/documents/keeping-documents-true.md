@@ -131,7 +131,8 @@ writes a revision, and is described with the scheduled pass below):
   `yoyo status` shows ([below](#the-quick-check-after-each-landing)). It says the
   two reasons for an update apart, each on a line of its own: "Disagrees with
   another document", with both passages, and "Behind the code", with what the
-  last check found. While epic mode is on it marks each
+  last check found. A planned document gives its reason in words about the plan,
+  because it does not describe the code yet. While epic mode is on it marks each
   document no open epic covers, by the same test the scheduled pass applies, as
   **held until epic mode ends**, in the words the Design Documents page uses,
   and says under it why in plain words (it answers no open epic or work item

@@ -28,10 +28,12 @@ const documents = {
 
 const movedSays = "The code it plans to change has moved since this was written.";
 
+const planFound = "This was found wrong with the plan by the check after the landing of 8f2c4e1a9b7d: a reminder is planned by post.";
+
 async function openDocument(page, id) {
   await openSample(page, "documents-labels", "/documents/" + id);
   await expect(page.locator("#document-heading")).toContainText(documents[id][0]);
-  await expect(page.locator("#about-switch")).not.toContainText("not known");
+  await expect(page.locator("#about-switch")).not.toContainText("Unsettled in this document: not known");
 }
 
 // boxes is each state word in a place, as its words and its colour.
@@ -80,6 +82,10 @@ for (const size of [{ width: 1366, height: 850 }, { width: 390, height: 844 }]) 
       }
       const plan = page.locator(".document-entry").filter({ has: page.getByRole("link", { name: "The waiting list", exact: true }) });
       await expect(plan).toContainText(movedSays);
+      await expect(plan).toContainText("It needs an update. " + planFound);
+      const refused = page.locator(".document-entry").filter({ has: page.getByRole("link", { name: "Donations", exact: true }) });
+      await expect(refused).toContainText("its header says \"half done\", which is none of the values it may hold");
+      await expect(refused).toContainText("Where it stands against the code is not known, because its header could not be read.");
       await expect(plan).not.toContainText(/checked against the code|last check/i);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     });
@@ -127,6 +133,7 @@ test("a planned document names what it disagrees with, and says nothing about be
   await expect(page.locator("#about-switch")).not.toContainText("Checked against the code");
   await openLines(page);
   await expect(page.locator("#document-built")).toHaveText("How much is built: Planned, not built yet. " + movedSays);
+  await expect(page.locator("#document-unsettled-list li").first()).toContainText("It needs an update. " + planFound.replace(/\.$/, "; 1 contradiction with another document."));
   const row = page.locator("#document-disagrees-list li");
   await expect(row).toHaveText("Lending (design) says “A tool is lent for a week.”, where this document says “A tool is lent for a month.”");
   await expect(row.getByRole("link", { name: "Lending (design)" })).toHaveAttribute("href", /\/documents\/lending#/);
@@ -159,4 +166,5 @@ test("a partly built document points to its own text, and a mark that cannot be 
     await openLines(page);
     await expect(page.locator("#document-built"), id).toHaveText(says);
   }
+  await expect(page.locator("#document-check")).toHaveText("Checked against the code: not known, because its header could not be read.");
 });

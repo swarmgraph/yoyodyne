@@ -21,13 +21,14 @@ type labelledDocument struct {
 	id, title, kind, built string
 	disagrees              bool
 	code                   doccoverage.State
-	finding, moved         string
+	finding, moved, covers string
 }
 
 const (
 	labelCommit  = "8f2c4e1a9b7d3c5e6f708192a3b4c5d6e7f80912"
 	lendingWords = "A tool is lent for a week."
 	otherWords   = "A tool is lent for a month."
+	planFound    = "This was found wrong with the plan by the check after the landing of 8f2c4e1a9b7d: a reminder is planned by post."
 	behindFound  = "the last check found the reminder described as sent by post"
 )
 
@@ -41,7 +42,7 @@ var labelledDocuments = []labelledDocument{
 	{id: "returns", title: "Returns", kind: "part", built: "built", disagrees: true},
 	{id: "notices", title: "Notices", kind: "part", built: "built", code: doccoverage.StateNeedsUpdate, finding: behindFound},
 	{id: "late-fees", title: "Late fees", kind: "part", built: "partly built", disagrees: true, code: doccoverage.StateNeedsUpdate, finding: behindFound},
-	{id: "donations", title: "Donations", kind: "design", built: "half done"},
+	{id: "donations", title: "Donations", kind: "design", built: "half done", covers: "internal/donations"},
 }
 
 // labelledReading is the sample's reading, its labels left to LabelTree.
@@ -55,11 +56,17 @@ func labelledReading() readmodel.DesignDocuments {
 	line("overview", "The tool library", "overview", "", "", "")
 	for _, each := range labelledDocuments {
 		line(each.id, each.title, each.kind, each.built, "overview", each.moved)
+		if each.covers != "" {
+			reading.Tree[len(reading.Tree)-1].Covers = []string{each.covers}
+		}
 		if each.code == "" && !each.disagrees {
 			continue
 		}
 		document := readmodel.DesignDocument{ID: each.id, Title: each.title, Kind: each.kind, Path: "docs/" + each.id + ".md", Built: each.built,
 			State: each.code, Finding: each.finding, CodeState: each.code, CodeFinding: each.finding}
+		if doccoverage.Planned(each.built) {
+			document.PlanFinding = planFound
+		}
 		if each.disagrees {
 			document.State = doccoverage.StateNeedsUpdate
 			document.Contradictions = []doccoverage.Contradiction{{Lower: each.id, Upper: "lending", LowerPassage: otherWords, UpperPassage: lendingWords, Commit: labelCommit, At: at}}

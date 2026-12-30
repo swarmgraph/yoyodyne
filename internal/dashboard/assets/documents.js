@@ -454,7 +454,11 @@
     var standing = line.standing;
     var state = standing && standing.code_state;
     if (isPlanned) {
-      return { "needs update": "It needs an update.", "needs review": "It needs a review." }[state] || "";
+      var needs = { "needs update": "It needs an update. ", "needs review": "It needs a review. " }[state];
+      return needs ? needs + (standing.plan_finding || "") : "";
+    }
+    if (!standing && line.document.covers) {
+      return "Where it stands against the code is not known, because its header could not be read.";
     }
     if (!state) {
       return "It covers no code, so it is not checked against the code.";
