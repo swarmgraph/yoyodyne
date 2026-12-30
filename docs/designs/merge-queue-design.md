@@ -19,22 +19,22 @@ covers:
     - internal/orchestrator/conflictmodel.go
     - internal/config/conflictmodel.go
     - internal/runstate/conflictmodel.go
-checked_at: 7945cd9feeaa5ce2d9293c12413a572551c7c55d
+checked_at: 58ca78e52d05b5f40ec90d7b9ec77a2be802c35f
 built: partly built
 parent: merge-queue
 status: active
-revision: 3
+revision: 4
 changed:
     action: amended
     by: architect
-    at: 2026-12-27T05:11:09.230519Z
-    reason: 'Carries the approved change amendment-04c010bb: a change handed back because a configured check failed on its candidate while the target alone passed it now gets its run''s one attempt to be brought up to date before repair, as the item for check failures on the merged copy (yoyodyne-ifd.429.179) built in internal/orchestrator/mergequeuecheckcatchup.go, read at main 7945cd9f. Adds section 4.7 and one sentence to 4.1; every other subsection is copied as it stood.'
+    at: 2026-12-30T07:16:01.328266Z
+    reason: 'Carries amendment-c15a074aac9e5909602f8d396608b960, and answers the review that refused document-32.1: the queue rebuilds a checkout only where the run''s own record says it was removed (checkoutGone in internal/orchestrator/mergequeuecatchup.go), so the text no longer says one deleted by hand is rebuilt. The item keeping the working copy of a run whose approved change still waits in the merge queue (yoyodyne-von5x) is on main, read in internal/orchestrator/converge.go at 58ca78e5. Nothing else in the section changes.'
 approved:
     policy: approvals.designs
-    revision: 3
+    revision: 4
     by: harness
-    at: 2026-12-27T05:11:09.230519Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7294, for document-7294.1 under the automatic approval policy
+    at: 2026-12-30T07:16:01.328266Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 34, for document-34.1 under the automatic approval policy
 ---
 # The merge queue
 
@@ -167,7 +167,7 @@ When a configured check fails on a code candidate after the reruns of section 7.
 - **What it costs the run.** The attempt is charged neither as a repair attempt nor as a new run, and one made again after a restart is not counted again.
 - **Where it goes next.** The change is checked and reviewed again and rejoins under the ordinary order. It is not a returned change: it takes no next turn and holds no files. The next turn and the hold exist because the November 23 count showed conflicts recurring; nothing yet shows that a check failing on the merged copy does.
 - **Once a run.** A second hand back of this kind finds the attempt used and goes back to the run for repair as before, with its stop saying so. A hand back where the check also failed on the target alone, or for anything other than such a check, never gets it. A check that fails, or a review that refuses, after the attempt goes round the repair loop under the run's repair attempts, and a run with none left stops for the development manager.
-- **When it waits.** The attempt waits, holding no developer slot, while another process holds the run, the main checkout has uncommitted changes, or no developer slot is free, and is made once that clears. A run whose checkout the maintenance pass removed has it rebuilt first.
+- **When it waits.** The attempt waits, holding no developer slot, while another process holds the run, the main checkout has uncommitted changes, or no developer slot is free, and is made once that clears. The maintenance pass keeps the checkout and the branch of a run whose change waits in the merge queue, however long it waits, until the change lands, the run is stopped, or the queue has finished handing the change back (yoyodyne-von5x, `awaitsItsArtifacts` in `internal/orchestrator/converge.go`). Where the run's record says its checkout was already removed, as an older build's maintenance pass could leave it, the checkout is rebuilt from the run's branch at its approved head before the attempt starts. That record is all the attempt goes by: a checkout deleted by hand is not on it, so this step does not rebuild one.
 
 ### Who owns it, and restarts
 
