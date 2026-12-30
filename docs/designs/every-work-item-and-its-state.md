@@ -15,22 +15,22 @@ covers:
     - internal/dashboard/assets/shell.html
     - internal/dashboard/assets/work-items.js
     - internal/dashboard/assets/work-items.html
-checked_at: 3d67bc6a2eaaa1e9e34afacdba35a3465db58c57
+checked_at: 6166e026a494b56b5c2a2edd506da93a91eb0abd
 built: partly built
 parent: dashboard-design
 status: active
-revision: 4
+revision: 5
 changed:
     action: amended
     by: architect
-    at: 2026-12-30T03:39:02.975595Z
-    reason: 'yoyodyne-x3ma4: on December 29, 2026 the operator asked to answer their own decisions on a work item. Adds how a decision is tied to its item, how it is answered on the row or the card, what happens when it is answered elsewhere or changes, which grant each act needs, and why merging a pull request stays on GitHub, with build pieces 7a, 7b and 8. Corrects what an item marked in progress with no run is (yoyodyne-15vri): covered by its open pieces, or marked as taken by hand, and never a stop. Adds the two moves the diagram item says are missing, and says which pieces are built. Corrects the two faults the reviewer found in the earlier copy (document-207.1): it now says what each command refuses today, which is not the same for steps and for epics, and it names the statements of the dashboard design it changes.'
+    at: 2026-12-30T11:55:45.162033Z
+    reason: 'yoyodyne-15vri: carries the approved change amendment-c762365180062ca4b02860e907bfae3c. The detail for a decided wait is named Waiting, by decision, and covers a wait until a set time as well as a wait for another item, saying what ends each, what the row says, and that a wait with neither on record still asks the question. Also puts what holds an item ahead of its mark in progress, as the Lead Product Manager decided on that item on December 29, 2026.'
 approved:
     policy: approvals.designs
-    revision: 4
+    revision: 5
     by: harness
-    at: 2026-12-30T03:39:02.975595Z
-    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 210, for document-210.1 under the automatic approval policy
+    at: 2026-12-30T11:55:45.162033Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 68, for document-68.1 under the automatic approval policy
 ---
 Part of: overview > dashboard > dashboard-design
 
@@ -220,7 +220,7 @@ The read model works out each item's state once, in one new reading, and every s
 1. Closed in the tracker: state 6, or Closed with no merge recorded.
 2. Carried by a run that has not ended, or by an approved change in a merge queue: state 3 or 5.
 3. Held after a run that stopped, or marked in progress by a run that ended with nobody having decided what follows: state 4, with two exceptions. An item parked for a reason of its own is in state 1. So is an item the development manager decided to split, while any of its smaller pieces is open.
-4. Parked: state 1.
+4. Parked, done in a role's conversation, in need of a design, or in need of a step only the operator can take: state 1, whether or not the item is also marked in progress.
 5. Marked in progress in the tracker, with no run ever recorded: state 1, covered by its smaller pieces, while any item under it is open, at any depth; otherwise state 3, marked as taken by hand.
 6. Held for any other reason: state 1.
 7. Otherwise: state 2.
@@ -228,6 +228,8 @@ The read model works out each item's state once, in one new reading, and every s
 An item no test can place, because a record could not be read, is shown in state 1 as cannot be read, with the reason, and is never left out.
 
 The second exception in test 3 is needed because a decision to split leaves the stopped run holding its item for as long as its kept change exists. Without it, a split item would read as stopped although its pieces carry the work and nobody owes a decision. An item with open pieces whose stop nobody has decided stays in state 4, because a decision is owed. When the last piece closes and the stop still holds the item, it returns to state 4.
+
+Test 4 comes before test 5 by the Lead Product Manager's decision of December 29, 2026 (yoyodyne-15vri). What holds such an item is said, with who moves it, and the mark in progress is not. Otherwise an item a role is working on in its conversation would say that nobody the harness knows of moves it.
 
 **An item marked in progress that never had a run has not stopped, and nobody owes a decision on it.** This design first put it in state 4 as needing a decision. On December 29, 2026 the operator met that on the item the project's work was filed under in August, which had 10 open pieces, had been marked in progress on August 17 and never had a run, and could not tell what had stopped. Test 5 replaces it (yoyodyne-15vri). The row of an item marked as taken by hand says whose name the mark is under, since when where that is recorded, that the harness has no run of it, and what clears the mark. The harness writes its own claims under a person's name too, so the row says the mark is under that name, and never that the person is working on it. `yoyo status` counts no such item as stopped, or as waiting on the development manager.
 
@@ -258,16 +260,25 @@ The second exception in test 3 is needed because a decision to split leaves the 
 | 3 Marked as taken by hand | the tracker's mark and the name on it, with no run ever recorded and no open piece | when it was marked, where that is recorded | nobody the harness knows of; the row says what clears the mark |
 | 4 Needs a decision, or failed, timed out or cancelled | the stopped run, and the hold on the item where there is one | when it came to be held, or when the run ended | the development manager |
 | 4 Decided, and waiting for the harness to act | the recorded decision | when it was decided | the harness |
-| 4 Waiting on other work, by decision | the decision naming that work | when it was decided | the item it waits on |
+| 4 Waiting, by decision | the decision, naming the item it waits for or the time it waits until | when it was decided | the item it waits on; for a set time, the harness, which asks the question again once that time comes |
 | 4 Cannot be met as written | the developer's raise | when it was raised | the development manager |
 | 4 Needs a design first | the label, and the stopped run that raised the question | when that run ended | the architect |
 | 5 In the merge queue | the approved change's entry | when it was admitted | the harness |
 | 5 Checked and reviewed again on latest main, or landing | the queue's current step | when the step began | the harness, or the operator where the change waits for them to merge it |
-| 5 Handed back | the queue's record of handing it back | when it was handed back | the development manager |
+| 5 Handed back | the queue's record of handing it back | when it was handed back | the development manager until they decide; after that, whoever the decision leaves it with |
 | 6 Merged | a landing on record, as below | when it landed | nobody |
 | Closed with no merge recorded | the tracker | when it was closed | nobody |
 
 Where no moment is recorded, the row says `since: not recorded`, followed by when the item was filed. It never shows the filing time as the time it entered the state.
+
+**A decision to wait covers two kinds of wait, under one detail.** The development manager may decide that a stopped run waits for another item, or that it waits until a set time. Both are Waiting, by decision, and neither asks a question while the wait stands, because the decision has been made. The row says which kind it is:
+
+- For another item, it names that item by title. When that item closes, the wait is over.
+- For a set time, it says when the decision was made and until when it holds. When the time comes, the wait is over.
+
+Once the wait is over and the stop still holds the item, it is back at Needs a decision, with the question and the choices, and it is on the development manager's list again. A change the merge queue handed back follows the same rule and stays in state 5 as Handed back: while the wait stands its row says what it waits for, and afterwards it asks the question. A decision to wait that has neither an item nor a time on record still asks the question, because nothing would ever end that wait. `yoyo status` counts an item waiting until a set time apart from those that need a decision.
+
+The table first had a name for the first kind only, Waiting on other work, by decision. An item left until a set time was then shown as needing a decision the development manager had already made (yoyodyne-15vri).
 
 **A change GitHub has answered about is a detail of its own** because GitHub no longer moves it. The answer may be that every check passed, that one failed, or that the wait ran past its limit, and the row says which, in the words the run record keeps. Shown as still in GitHub's checks, it would send a reader to GitHub, where everything is finished, while the change sits. It is due to be continued ahead of new work, so `yoyo status` already lists it as a problem, and that does not change. Where the scheduler recorded why it has not continued the run, the row gives that reason and since when.
 
