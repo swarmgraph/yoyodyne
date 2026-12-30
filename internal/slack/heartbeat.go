@@ -87,6 +87,9 @@ const DefaultBuildGrace = 20 * time.Minute
 // they are — that is the scheduler's, and it reads the tracker itself.
 type Backlog interface {
 	Ready(ctx context.Context) (int, error)
+	// Unexplained is how many of those have no reason on record for not having
+	// started, asked as every surface asks it (readmodel.StartReasons).
+	Unexplained(ctx context.Context, reasons readmodel.StartReasons) (int, error)
 }
 
 // ErrUnrelatedBuild reports a build the repository has never held: the session's
@@ -244,6 +247,13 @@ func (f *HarnessFeed) heartbeatDeliveries(ctx context.Context, cursor Cursor, he
 		return nil, nil, nil
 	}
 
+	// An idle session is a line stopped only over work with no reason on record
+	// for not having started; every other state stops all of it.
+	if state.Reason == readmodel.ReasonSessionIdle {
+		ready = func(ctx context.Context) (int, error) {
+			return f.Backlog.Unexplained(ctx, readmodel.ReadStartReasons(sessions, readmodel.LatestLook(sessions, f.WatchPulls), now))
+		}
+	}
 	count, err := ready(ctx)
 	if err != nil {
 		// A tracker that cannot be read leaves the sink unable to tell a line

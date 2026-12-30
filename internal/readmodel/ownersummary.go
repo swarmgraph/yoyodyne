@@ -656,7 +656,7 @@ func summarizeWaiting(in SummaryInputs, now time.Time, names summaryNames) (Summ
 		for _, group := range standing.NotStartableGroups {
 			if group.Kind == backlog.HeldOutsideEpics {
 				// Epic mode keeping work out while nothing in the named epics is
-				// ready waits on nobody, and is not blocked (settleStallForEpics).
+				// ready waits on nobody, and is not blocked (settleNotStarted).
 				continue
 			}
 			entry := SummaryEntry{

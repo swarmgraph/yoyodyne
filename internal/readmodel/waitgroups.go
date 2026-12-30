@@ -86,8 +86,11 @@ type WaitGroup struct {
 }
 
 // Says is the group as one line prints it: the count, what it waits on, the
-// next step, and whose it is.
+// next step, and whose it is where that is known.
 func (g WaitGroup) Says() string {
+	if g.Mover == "" {
+		return fmt.Sprintf("%s — next: %s", g.counted(), g.Next)
+	}
 	return fmt.Sprintf("%s — next: %s; whose: %s", g.counted(), g.Next, g.Mover.Possessive())
 }
 
@@ -148,14 +151,15 @@ var waitGroupRank = map[backlog.HoldKind]int{
 	backlog.HeldForAGate:       2,
 	backlog.HeldForDesign:      3,
 	backlog.HeldByStall:        4,
-	backlog.HeldWaitingOn:      5,
-	backlog.HeldInherited:      6,
-	backlog.HeldByConversation: 7,
-	backlog.HeldParked:         8,
-	backlog.HeldCovered:        9,
-	backlog.HeldUnread:         10,
-	backlog.HeldByEpicBudget:   11,
-	backlog.HeldOutsideEpics:   12,
+	backlog.HeldByScheduler:    5,
+	backlog.HeldWaitingOn:      6,
+	backlog.HeldInherited:      7,
+	backlog.HeldByConversation: 8,
+	backlog.HeldParked:         9,
+	backlog.HeldCovered:        10,
+	backlog.HeldUnread:         11,
+	backlog.HeldByEpicBudget:   12,
+	backlog.HeldOutsideEpics:   13,
 }
 
 // waitGroups gathers not-startable items into their groups as the reading

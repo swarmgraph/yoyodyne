@@ -49,12 +49,13 @@ type Runs interface {
 	Recorded() ([]runstate.State, error)
 }
 
-// Backlog is how much admitted work the tracker itself calls ready. It is a
-// count rather than the items because which items they are is the scheduler's
-// business, and it is the whole of what separates a stalled machine from a
-// drained queue.
+// Backlog is how much ready work has no reason on record for not having started
+// (readmodel.StartReasons), asked as the lists of status ask it. It is a count
+// rather than the items because which items they are is the scheduler's business,
+// and it is the whole of what separates a stalled machine from a drained queue or
+// one whose every ready item waits for something.
 type Backlog interface {
-	Ready(ctx context.Context) (int, error)
+	Unexplained(ctx context.Context, reasons readmodel.StartReasons) (int, error)
 }
 
 // Checker is one pass over the records that say whether anything is happening.
@@ -312,7 +313,7 @@ func (c Checker) Check(ctx context.Context) (Reading, error) {
 		// from records already in hand, and a drained queue is deliberately not one
 		// of the accounted-for states, because nothing but the tracker can say the
 		// queue is drained.
-		count, err := c.Backlog.Ready(ctx)
+		count, err := c.Backlog.Unexplained(ctx, readmodel.ReadStartReasons(sessions, c.pulled, now))
 		if err != nil {
 			return Reading{}, fmt.Errorf("read what is ready to pull: %w", err)
 		}

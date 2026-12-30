@@ -58,7 +58,7 @@ func TestAFactoryThatHasDoneNothingPastItsLimitIsStalledAndSaysWhatEachPassFaile
 		t.Fatalf("sweep failure = %+v, want the twelve failed sweeps with the latest dated", sweepFailure)
 	}
 	says := stall.Says()
-	for _, want := range []string{"13h0m0s", "2h0m0s limit", "bd list timed out", "development-manager-sweep", "lead-product-manager-pass", "conversation"} {
+	for _, want := range []string{"for 13 hours, past the limit of 2 hours", "bd list timed out", "development-manager-sweep", "lead-product-manager-pass", "conversation"} {
 		if !strings.Contains(says, want) {
 			t.Errorf("Says() = %q, want it to carry %q", says, want)
 		}
@@ -185,7 +185,7 @@ func TestAStandingFactoryStallIsOnTheAttentionLine(t *testing.T) {
 	if found == nil {
 		t.Fatalf("NeedsHuman = %+v, want the factory stall on it", standing.NeedsHuman)
 	}
-	if found.Mover != MoverHarness || !strings.Contains(found.What(), "no recurring pass has succeeded for 13h0m0s") {
+	if found.Mover != MoverHarness || !strings.Contains(found.What(), "no recurring pass has succeeded for 13 hours") {
 		t.Fatalf("entry = %s / %s, want the harness's move with how long", found.What(), found.Whose())
 	}
 	if !strings.Contains(standing.Render(), "no work has been pulled") {

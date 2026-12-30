@@ -14,8 +14,9 @@ package readmodel
 // alarm give for the class the scheduler put the item in — rather than from an
 // owner table of its own.
 //
-// A wait on other work is never a problem by standing: it lasts as long as the
-// work it names, and that work is where any problem is shown.
+// A wait on other work, or behind work under way that changes the same files, is
+// never a problem by standing: it lasts as long as the work it names, and that
+// work is where any problem is shown.
 
 import (
 	"fmt"
@@ -76,7 +77,8 @@ func schedulingWaitProlonged(wait *beads.SchedulingWait, now time.Time, after ti
 	if after <= 0 {
 		after = DefaultSchedulingWaitProblemAfter
 	}
-	return wait != nil && wait.Valid() && !waitsOnOtherWork(wait) && now.Sub(wait.ReasonSince) >= after
+	return wait != nil && wait.Valid() && !waitsOnOtherWork(wait) &&
+		wait.Class != string(runstate.PassedOverSequencedBehindWork) && now.Sub(wait.ReasonSince) >= after
 }
 
 // waitedFor is what a status line adds about how long an item left for another

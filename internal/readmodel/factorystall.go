@@ -73,8 +73,8 @@ func (f FactoryStall) For() time.Duration {
 // pass failed on.
 func (f FactoryStall) Says() string {
 	var said strings.Builder
-	fmt.Fprintf(&said, "no work has been pulled and no recurring pass has succeeded for %s, past the %s limit: %s",
-		f.For().Round(time.Minute), f.Limit, f.lastSuccess())
+	fmt.Fprintf(&said, "no work has been pulled and no recurring pass has succeeded for %s, past the limit of %s: %s",
+		hoursAndMinutes(f.For()), hoursAndMinutes(f.Limit), f.lastSuccess())
 	if failures := f.failures(); failures != "" {
 		said.WriteString("; each pass's latest failure: " + failures)
 	}

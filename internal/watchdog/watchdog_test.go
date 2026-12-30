@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/ownership"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
@@ -235,7 +236,7 @@ func TestAClearingStallClosesItsEventAndTheNextIsOpenedAfresh(t *testing.T) {
 	if closed.Closed == nil || closed.Stalled() {
 		t.Fatalf("Check() = %+v, want the stall closed", closed)
 	}
-	if !strings.Contains(closed.Closed.Cleared, "nothing ready") {
+	if !strings.Contains(closed.Closed.Cleared, "nothing is ready to pull") {
 		t.Fatalf("Cleared = %q, want what cleared it recorded", closed.Closed.Cleared)
 	}
 
@@ -811,7 +812,9 @@ type countedBacklog struct {
 	count int
 }
 
-func (b countedBacklog) Ready(context.Context) (int, error) { return b.count, nil }
+func (b countedBacklog) Unexplained(context.Context, readmodel.StartReasons) (int, error) {
+	return b.count, nil
+}
 
 // tallyBacklog answers what is ready and counts how often it was asked.
 type tallyBacklog struct {
@@ -819,7 +822,7 @@ type tallyBacklog struct {
 	asked int
 }
 
-func (b *tallyBacklog) Ready(context.Context) (int, error) {
+func (b *tallyBacklog) Unexplained(context.Context, readmodel.StartReasons) (int, error) {
 	b.asked++
 	return b.count, nil
 }
@@ -828,7 +831,7 @@ func (b *tallyBacklog) Ready(context.Context) (int, error) {
 // 2026-09-01 window began.
 type brokenBacklog struct{}
 
-func (brokenBacklog) Ready(context.Context) (int, error) {
+func (brokenBacklog) Unexplained(context.Context, readmodel.StartReasons) (int, error) {
 	return 0, errors.New("bd: executable file not found in $PATH")
 }
 
@@ -1005,5 +1008,49 @@ func TestTheMoveToTheNewHomeIsNoStallDuringItOrAsItEnds(t *testing.T) {
 	harness.now = harness.now.Add(time.Hour)
 	if reading := harness.check(t); !reading.Stalled() || !reading.Silence.Since.Equal(began.Add(2*time.Hour)) {
 		t.Fatalf("Check() an hour after the move = %+v, want a stall counted from after it", reading)
+	}
+}
+
+// listedBacklog is the ready items themselves, counted as the command line
+// counts them.
+type listedBacklog []beads.WorkItem
+
+func (b listedBacklog) Unexplained(_ context.Context, reasons readmodel.StartReasons) (int, error) {
+	return reasons.Unexplained(b), nil
+}
+
+// The alarm counts only ready items with no reason on record, as status does:
+// one the scheduler kept a reason on is no stall while that scheduler is still
+// looking, whatever kind the reason is, and is one once its latest look began
+// longer ago than the limit.
+func TestOnlyReadyWorkWithNoReasonOnRecordIsAStall(t *testing.T) {
+	t.Parallel()
+
+	kept := func(class string) *beads.SchedulingWait {
+		return &beads.SchedulingWait{Class: class, Reason: "it changes the same files as work under way", FirstPassedOver: moment, ReasonSince: moment}
+	}
+	behind := kept(string(runstate.PassedOverSequencedBehindWork))
+	for name, test := range map[string]struct {
+		looked time.Duration
+		items  listedBacklog
+		want   int
+	}{
+		"behind work under way":  {time.Minute, listedBacklog{{ID: "a", SchedulingWait: behind}, {ID: "b", SchedulingWait: behind}}, 0},
+		"a kind not known":       {time.Minute, listedBacklog{{ID: "a", SchedulingWait: kept("a kind from a later build")}}, 0},
+		"one with no reason":     {time.Minute, listedBacklog{{ID: "a", SchedulingWait: behind}, {ID: "b"}}, 1},
+		"the scheduler has hung": {11 * time.Minute, listedBacklog{{ID: "a", SchedulingWait: behind}, {ID: "b", SchedulingWait: behind}}, 2},
+	} {
+		harness := newHarness(t)
+		harness.watched(t, runstate.WatchWatching, "watching the backlog until stopped", moment)
+		harness.leftEmpty(t, watchSession, moment.Add(time.Hour), false)
+		harness.now = moment.Add(2 * time.Hour)
+		harness.checker.Backlog = test.items
+		reading, err := harness.checker.CheckBeforePull(context.Background(), harness.now.Add(-test.looked))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if reading.Stalled() != (test.want > 0) || test.want > 0 && reading.Standing.Ready != test.want {
+			t.Errorf("%s: reading = %+v, want a stall over %d", name, reading, test.want)
+		}
 	}
 }

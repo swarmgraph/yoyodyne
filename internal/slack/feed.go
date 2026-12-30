@@ -321,6 +321,9 @@ type HarnessFeed struct {
 	// as stopped, as `yoyo status` does. It is the same store as Watch where the
 	// feed is assembled for a product; a feed without one reads the log alone.
 	WatchHolding readmodel.WatchHolding
+	// WatchPulls says when that session began its latest look for work, so what
+	// a hung session last said is not taken as why nothing starts now.
+	WatchPulls readmodel.WatchPulls
 	// UsageLimits is where a provider refusing the harness outside a run is read
 	// from: a conversation turn, an independent review. It is optional in the
 	// same sense the two above are, and what a feed assembled without one loses
@@ -393,7 +396,7 @@ type HarnessFeed struct {
 	// DefaultFailingTaskEscalation.
 	FailingTaskEscalation time.Duration
 	// Stalls is the durable record of this product having gone quiet — nothing
-	// started, over work the tracker calls ready, with nothing accounting for it.
+	// started, over ready work with no reason on record for not having started.
 	// It is read here and never written: what notices and records a stall is
 	// internal/watchdog, run from machinery that is always running, because Slack
 	// reporting is opt-in and a watchdog that only ran where somebody had turned it

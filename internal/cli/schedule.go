@@ -74,7 +74,7 @@ func scheduleWork(ctx context.Context, args []string, stdout, stderr io.Writer) 
 	// has stopped choosing, and the sweep catches the session that died. An
 	// operator who moves one should move the other, or the wider setting is the
 	// one that does not decide.
-	stallAfter := flags.Duration("stall-after", readmodel.DefaultStallThreshold, "how long nothing may start over ready work before this session records that the harness has stopped")
+	stallAfter := flags.Duration("stall-after", readmodel.DefaultStallThreshold, "how long nothing may start over ready work with no reason on record before this session records that the harness has stopped")
 	jsonOutput := flags.Bool("json", false, "emit machine-readable JSON")
 	positional, err := parseArguments(flags, args)
 	if err != nil {
@@ -1425,9 +1425,10 @@ longer hold.
 
 A watching session also notices that the harness has stopped doing anything. On
 every pull, at most once per --stall-after, it reads whether anything has started
-at all: nothing for that long, work the tracker calls ready, and no hold, full
-machine, still-moving run or provider usage limit to account for it is recorded
-against the product as a stall, which "yoyo status" reads back and the Slack sink,
+at all: nothing for that long, a ready item with no reason on record for not
+having started, and no hold, full machine, still-moving run or provider usage
+limit to account for it is recorded against the product as a stall over the items
+with no reason, which "yoyo status" reads back and the Slack sink,
 where one is running, takes to the operators once. This is the loop that catches a
 session which is alive and has stopped choosing; a session that died writes
 nothing at all, and "yoyo reconcile" is what catches that. Nothing on the path
@@ -1441,8 +1442,8 @@ Options:
   --watch            keep pulling work as it becomes ready, until stopped
   --until-drained    return once nothing more is ready to pull (the default)
   --budget <usd>     stop once this session has spent this much (default: unbounded)
-  --stall-after <d>  how long nothing may start over ready work, with nothing
-                     accounting for it, before a watching session records that
+  --stall-after <d>  how long nothing may start over ready work with no reason
+                     on record, before a watching session records that
                      the harness has stopped (default 10m). It is the same number
                      "yoyo reconcile --stall-after" takes.
   --json             emit machine-readable JSON`)

@@ -275,6 +275,10 @@ the forge to publish them:
 > intake after runs kept blocking, for 10 hours now, with 4 items ready to pull
 > and one promotion awaiting the forge.
 
+For an idle watch session only the ready items with [no reason on
+record](../why-work-is-not-starting.md#why-each-ready-item-has-not-started) count,
+so a session whose every ready item waits for something says nothing here.
+
 Five states count: the operator pausing all harness activity, a held intake
 (whoever held it), a watch session that has found nothing it can start, a watch
 session whose last read of the harness's store failed and is being retried, and
@@ -333,17 +337,18 @@ its [maintenance pass](../supervisor-passes.md#the-supervisors-maintenance-pass)
 `services.maintenance.every`; you schedule `yoyo reconcile` yourself only where
 that part is off or no supervisor is running:
 
-> Nothing at all has started on this product for 1 hour, with 47 items ready to
+> Nothing at all has started on this product for 1 hour, with 3 items ready to
 > pull: 33 of the 47 admitted items are awaiting carry-out of decisions already
 > recorded. The session choosing work last recorded idle at
 > <date> 19:05 PDT, and has said nothing since. Next: the harness's — the
 > decisions are recorded, and what is outstanding is the harness acting on them.
 
-The two counts are two readings and are not the same number twice: the tracker
-calls 47 items ready, and the last poll's own account of those 47 says a third of
-them are waiting on somebody. That gap is the ordinary case rather than an error
-— the tracker does not know what the harness is holding — and seeing both is what
-tells a queue nothing will pull from a queue nothing is pulling.
+The two counts are two readings. The first is the ready items with [no reason on
+record](../why-work-is-not-starting.md#why-each-ready-item-has-not-started) for
+not having started, which are what makes this a stall. The second is the last
+poll's own account of every admitted item it looked at, most of which wait on
+somebody. Seeing both is what tells a queue nothing will pull from a queue
+nothing is pulling.
 
 **The cause is the last poll's own, rather than this message's.** A session that
 starts nothing records what it passed over and why — awaiting a decision,

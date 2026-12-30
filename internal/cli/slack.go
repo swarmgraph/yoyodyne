@@ -634,6 +634,7 @@ func buildSlackSink(configPath string, poll, heartbeat time.Duration, version st
 			Epics:         readmodel.NewEpicRecords(stateRoot, productID),
 			Watch:         watch,
 			WatchHolding:  watch,
+			WatchPulls:    watch,
 			UsageLimits:   usageLimits,
 			Outages:       outages,
 			Divergences:   divergences,
@@ -957,24 +958,37 @@ func (t trackerTitles) Title(ctx context.Context, workItemID string) (string, er
 // It is the same rule the queue's own ordering applies, kept here rather than
 // reached for because this is a count and that is a listing.
 func (b readyBacklog) Ready(ctx context.Context) (int, error) {
+	pullable, err := b.pullable(ctx)
+	return len(pullable), err
+}
+
+// Unexplained counts, of the same items, those with no reason on record for not
+// having started, which is all a stall is said over.
+func (b readyBacklog) Unexplained(ctx context.Context, reasons readmodel.StartReasons) (int, error) {
+	pullable, err := b.pullable(ctx)
+	return reasons.Unexplained(pullable), err
+}
+
+// pullable is the items the tracker calls ready that a run may be started for.
+func (b readyBacklog) pullable(ctx context.Context) ([]beads.WorkItem, error) {
 	items, err := b.tracker.Ready(ctx)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
 	mayStart := func(string) bool { return true }
 	if b.stateRoot != "" {
 		decide, err := maystart.Decider(b.stateRoot, b.product)
 		if err != nil {
-			return 0, err
+			return nil, err
 		}
 		mayStart = func(id string) bool {
 			return decide(maystart.Run(maystart.ReadyWork, id)).Answer != maystart.MayNot
 		}
 	}
-	pullable := 0
+	var pullable []beads.WorkItem
 	for _, item := range items {
 		if item.Executor.DeveloperRun() && !item.Parking.Parked() && mayStart(item.ID) {
-			pullable++
+			pullable = append(pullable, item)
 		}
 	}
 	return pullable, nil

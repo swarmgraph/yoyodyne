@@ -29,8 +29,8 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
-// DefaultStallThreshold is how long nothing may start, over work the tracker
-// calls ready and with nothing accounting for it, before that is a stall rather
+// DefaultStallThreshold is how long nothing may start, over ready work with
+// no reason on record and with nothing accounting for it, before that is a stall rather
 // than a gap between runs.
 //
 // Ten minutes is the operator's own bar, set on 2026-09-05 after an hour passed
@@ -96,8 +96,8 @@ type Activity struct {
 	// waited a minute, not the night, and a scheduler that has just restarted
 	// has not yet left anything waiting.
 	WaitingSince time.Time
-	// Ready is how much admitted work the tracker itself calls ready. It is the
-	// whole of what separates a stall from a drained queue, and it costs a tracker
+	// Ready is how much ready work has no reason on record for not having
+	// started (StartReasons.Unexplained). It is the whole of what separates a stall from a drained queue, and it costs a tracker
 	// read, which is why Unexplained answers without it.
 	Ready int
 	// Running is how many developer runs are in flight *and still moving*, which
@@ -325,7 +325,7 @@ func ReadSilence(activity Activity) Silence {
 		return silence
 	}
 	if activity.Ready <= 0 {
-		silence.Explains = "the tracker reports nothing ready to pull"
+		silence.Explains = "nothing is ready to pull, or every ready item has a reason on record for not having started"
 		return silence
 	}
 	if !activity.WaitingSince.IsZero() && activity.Now.Sub(activity.WaitingSince) < activity.threshold() {

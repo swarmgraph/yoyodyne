@@ -117,8 +117,8 @@ func (p EpicParkedStall) Says() string {
 	for _, parked := range p.Parked {
 		lines = append(lines, "in "+parked.Epic+", "+parked.Line())
 	}
-	return fmt.Sprintf("The factory has stalled: developer slots have had nothing to start since %s, past the %s limit, and the work in the epics you named is held only by parked items. %s. Releasing them, or saying why they stay parked, is the %s's step, and her pass is woken for it",
-		localMoment(p.IdleSince), p.Limit, strings.Join(lines, ". "), domain.RoleProductManager.Title())
+	return fmt.Sprintf("The factory has stalled: developer slots have had nothing to start since %s, past the limit of %s, and the work in the epics you named is held only by parked items. %s. Releasing them, or saying why they stay parked, is the %s's step, and her pass is woken for it",
+		localMoment(p.IdleSince), hoursAndMinutes(p.Limit), strings.Join(lines, ". "), domain.RoleProductManager.Title())
 }
 
 // parkedHold is the parked items that alone hold the unfinished members, given

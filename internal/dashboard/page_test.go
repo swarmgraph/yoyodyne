@@ -33,6 +33,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -1197,6 +1198,7 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			`<span class="state-word tone-waiting">not being worked on</span>`,
 			`<p class="card-waits">Waiting on GitHub's checks (check) on commit 0123456789ab; since 2026-09-19 04:05 PDT.</p>`,
 			`<li class="card card-wait card-wait-decided tone-wrong edge-waits">`,
+			`<p class="card-waits">GitHub's checks have answered: every required check passed; nothing has taken the change up yet, and the harness moves it next; since 2026-09-19 05:05 PDT.</p>`,
 			`<p class="problem">GitHub has decided (every required check passed`,
 			`aria-expanded="true">Runs in flight not being worked on (2)</button>`,
 		},
@@ -1411,6 +1413,12 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 		// group's, said once in its heading, though the needs-a-human line marks
 		// fewer of its entries outside.
 		"outside-epics": {"Outside the open epics: 3"},
+		// Free slots beside ready items with a reason on record are said with
+		// what is under way and what the items wait for.
+		"ready-behind-work": {"No developer is working right now; 2 pieces are at GitHub's checks and 1 is landing. ",
+			"3 developer slots are free; 3 ready items wait: it changes the same files as work-one", "each ready item waits for something, and Held back says what"},
+		"ready-at-pull-request-limit": {"2 ready items wait: 2 pull requests are waiting (the limit is 2)", "whose: the harness"},
+		"ready-unknown-reason":        {"2 ready items wait: the moon is in the wrong phase", "next: nothing this build can name: the scheduler looks again at its next pull</span>"},
 		// While epic mode is on, a report no pass will start for is in its
 		// list's own group outside the open epics, uncounted, under its
 		// sentence; a critical one stays under its role, marked critical; and
@@ -1601,6 +1609,27 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 	for _, key := range []string{"admitted", "held", "startable", "running", "landed:today", "landed:week", "pile:held-decision", "pile:held-carry-out", "pile:directive", "attention", "spend:days"} {
 		if !strings.Contains(page("busy"), `data-grouping="`+key+`"`) {
 			t.Errorf("the busy render has nothing that opens the %s grouping", key)
+		}
+	}
+	// Two groups of one kind each open their own list: its title, and its items
+	// and no other group's.
+	for scenario, list := range map[string]struct {
+		title string
+		items []string
+	}{
+		"grouping-first-reason":  {"Held back: are ready and sequenced behind work in flight that they would race (2 items)", []string{"item-a", "item-b"}},
+		"grouping-second-reason": {"Held back: is ready, and the scheduler says why they have not started: held: the moon is in the wrong phase (1 item)", []string{"item-c"}},
+		"grouping-first-parent":  {"Held back: is blocked through parent-one, which waits on work-one and holds back the items under it (1 item)", []string{"item-d"}},
+		"grouping-second-parent": {"Held back: are blocked through parent-two, which waits on work-two and holds back the items under it (2 items)", []string{"item-e", "item-f"}},
+	} {
+		body := page(scenario)
+		if !strings.Contains(body, `<h2 id="grouping-heading" class="popup-title">`+list.title+`</h2>`) {
+			t.Errorf("the %s render is not titled %q", scenario, list.title)
+		}
+		for _, id := range []string{"item-a", "item-b", "item-c", "item-d", "item-e", "item-f"} {
+			if listed := strings.Contains(body, `data-item="`+id+`"`); listed != slices.Contains(list.items, id) {
+				t.Errorf("the %s render lists %s: %t, want %t", scenario, id, listed, !listed)
+			}
 		}
 	}
 	// A section whose one source could not be read says why in its error
