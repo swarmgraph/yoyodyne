@@ -563,9 +563,9 @@ const pages = [
   // with no phase recorded, and two runs waiting on GitHub's checks, one of
   // whose commits GitHub has already decided.
   { name: "running-figure", token: "t", standing: ok(fixture("standing-running-figure")), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
-  // The mix of November 24, 2026 — one run in its checks, five waiting for
-  // GitHub's checks — with every other kind of wait beside it: Running now
-  // draws the one, and Waiting the rest, each with what it waits on.
+  // One run in its checks and five waiting for GitHub's checks, with every
+  // other kind of wait beside them: the line above the work items counts them,
+  // and each item's card says what its run waits on.
   { name: "waiting", token: "t", standing: ok(fixture("standing-waiting")), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
   { name: "slots-idle", token: "t", standing: ok(fixture("standing-slots-idle")), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
   // Epic mode with nothing in the named epics ready: the free slots are said

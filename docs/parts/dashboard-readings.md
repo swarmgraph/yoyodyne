@@ -70,7 +70,7 @@ This description was written on December 28, 2026 from `snapshot.go` and `workit
 
 - **The read model.** It builds each reading, and each names its steps as it goes through the read model's record of build steps (`internal/readmodel/buildsteps.go`), such as pricing the event logs for the spend. That is how a build that ran too long can say where it was.
 - **What is kept between builds of the standing.** What was read of the run records, the sweep log, the cost log, the report pile, the watch log, the docket, and each named epic's run prices (`internal/readmodel/keptstanding.go`, with `keptreading.go` and `keptlogs.go` in `internal/runstate`). A build reads again only what changed: a record whose file changed, the lines added to the sweep log and the cost log, the report pile, watch log or docket whole where its file changed, and a run's price once a file it was priced from changed. [The decision on what the dashboard keeps](../decisions/kept-run-records-are-bounded-by-work-in-flight.md) says how much may be held.
-- **The work items page.** It is answered from the standing, so it asks nothing of the tracker. Where the latest standing could not place the work items, the page is given the last list that could be worked out, marked stale, with the reason.
+- **The main page's work items.** They are answered from the standing, so they ask nothing of the tracker. Where the latest standing could not place the work items, the page is given the last list that could be worked out, marked stale, with the reason.
 - **The owner summary.** It is made from the latest standing, throughput and spend, and is not built on its own.
 
 ## Where its code is

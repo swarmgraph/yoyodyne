@@ -54,8 +54,10 @@ reports not yet handled, the merge
 queues, the operator's interventions, the items he raised on purpose, the MCP
 calls, and the intake queries), in the order
 [the dashboard design](../designs/dashboard-design.md#the-sections-in-order) sets,
-each drawn from the read model and from nothing else, and each figure shown in
-one section only. Above them, one banner and only one, while it stands: the same sentence
+with the order from Summary to Problems as
+[the design for every work item and its state](../designs/every-work-item-and-its-state.md#what-becomes-of-each-section-of-the-front-page)
+sets it, each drawn from the read model and from nothing else, and each figure
+shown in one section only. Above them, one banner and only one, while it stands: the same sentence
 the terminal prints above the four lines when the harness is paused on the
 provider's usage limit until it resets, when every role is held by one, or when the provider
 is answering nobody; while the state is being moved to the new home, which is said after any of those that
@@ -130,79 +132,45 @@ With every epic ended the section is named in the line at the foot.
    waits on him unreadable it says so rather than nothing. The page's header
    carries the one link to it, `Waiting on you: N`, with the same count, or
    `Waiting on you: could not be read` where the section says so, or that the
-   last reading, with nothing waiting, is out of date, beside
-   the links to the work items, backlog, delivery, and Design Documents pages.
+   last reading, with nothing waiting, is out of date. Beside it are
+   `Problems: N`, which goes to section 7 and says the same where its count
+   could not be read, `Every work item`, which goes to section 3, and the links
+   to the backlog, delivery, and Design Documents pages.
 2. **Summary** — the owner summary for today or the last seven days, in the
    read model's words, without its decisions answer, because the first section
    is that answer; `yoyo status` still prints all of its answers.
-3. **Running now** — a card for each run a live process is working on — a
-   developer writing, checks running on this machine, or a review being made —
-   and each conversation with a turn in flight: the work item's title and id, the phase (or `approved,
-   resuming integration` where that is what the run is doing), how long it has
-   been going, what it has spent so far or `cost unknown` and why, and the
-   provider, model, and account alias it is spending. A run nothing works on
-   is in Waiting instead, and the count counts only these.
-   The title and the id
-   each open [the item's card](#opening-a-work-item). A run's card also names
-   the developer slot it is in and what that slot prefers, from
-   `execution.developer_slots` in the configuration the dashboard read —
-   `In developer slot 1, which prefers the reliability label.`, or
-   `In developer slot 3, which prefers no label.` for a slot with no
-   preference — whether or not any slot prefers a label. Under the cards, each
-   developer slot with no run in it is listed with what it prefers,
-   `Developer slot 2 is free and prefers the usability label.`, so a slot
-   standing idle stays in view; with every slot idle the section lists them
-   rather than saying it is empty. Under them the section says the slot
-   figure in the terminal's words, `Developer slots: 3 of 3 developer slots
+3. **Work items** — every item the tracker holds, each in one state, with
+   what moves it next, a search, **Sort by** and **Filter**.
+   [Its own section](dashboard-backlog-delivery-and-document-pages.md#the-work-items)
+   says what a row shows, what is hidden at first, and what the browser keeps.
+   A title opens [the item's card](#opening-a-work-item), which has what a row
+   has no room for: a run's cost, stage, time, slot, model and newest result.
+   What waits on you is in section 1 whatever the filter hides.
+
+   A line above the search says how many developer slots are taken and what
+   the developers in them do, in the terminal's words: `3 of 3 developer slots
    taken: 2 developing, 1 in its checks; 1 document publication.` With no
-   developer working and pieces still under way it says those instead: `No
-   developer is working right now; 2 pieces are at GitHub's checks and 1 is
-   landing.` Where slots are free and every ready item has a reason on record
-   for not having started, a line under the list of idle slots says what they
-   wait for. It is not one of the slots counted, and stays in view when the list
-   is shortened or folded. Where the items' reasons differ, they are a list of
-   their own under it. A
-   document publication's card is titled `document publication`, names the
-   document, and says it holds no developer slot; a run with no phase recorded
-   says `starting`. The list of developer runs by work
-   item, opened under the cards, leaves publications and waits out, and it and an
-   item's card name the slot beside a run in flight the same way. A
-   conversation card says the agent, its role, how long the turn has been in
-   flight, and how many turns are recorded before it.
-4. **Waiting** — directly under Running now, a card for every other run in
-   flight, so each run is in one section only: titled `developer run,
-   waiting`, with the item, its spend, and one sentence, the same words `yoyo
-   status` prints, saying what it waits on and since when in local time —
-   GitHub's checks, other work by title and id, an epic, a provider hold,
-   GitHub, the shared remote, an install step, room to run a heavy check — or that
-   no process is working on it, or that its record does not say. Each card's
-   left edge is dotted, and red for a run with no process and for a wait GitHub
-   has decided with nothing taking it up, which also says so as a problem.
-5. **Where the work stands** — admitted items; how many are held back — not
-   startable now — split into the read model's groups by what each waits on,
-   exactly as the terminal's `-` lines under
-   [the not-startable line](reading-where-things-stand.md#where-the-harness-stands-the-four-lines) count
-   them: the development manager's decision, the harness carrying a decision
-   out, a directive, a
-   [step only a person can take](steps-only-you-can-take.md#recording-a-step-only-you-can-take), which is
-   the operator's through `yoyo gate record`, ready work a switch or a missing session stops, ready work the scheduler
-   gave a reason for not starting, ready work epic mode keeps out while nothing in the named epics may start, a ready member its epic's budget refuses, other
-   items, a role's conversation, parked by the Lead Product Manager, covered by
-   other work, and not offered for a reason nothing here can read — each with
-   its next step and who has to act on it, the largest listed first, with
-   how many await a decision or the carrying out of one and the documents
-   waiting for a slot beside them; and how many are startable and next to be
-   pulled — while every developer slot is taken, said as `45 ready, waiting
-   for a developer slot; 3 slots, all taken` and never counted as held back,
-   or, while a stall holds every pullable item, that the harness is choosing
-   nothing and why. Under it, in words, whether anything held back is the
-   operator's — the model's one sentence. What is running is in Running now
-   and what landed in What finished, so neither is counted here. Every stage
-   and every pile offers *List the N items*, which opens
-   [the list of the items in it](#opening-a-work-item). With the tracker
-   unreadable the section says so in its error state.
+   developer working it says that first, and counts what is under way
+   elsewhere, the changes GitHub has answered about apart: `No developer is
+   working right now; 1 piece is at GitHub's checks, 1 is answered by GitHub's
+   checks and next for the harness to take up and 1 is landing.` Where the
+   harness is choosing nothing, the same line says so and why.
+
+   Under it, closed until you open them, are each free developer slot with
+   what it prefers, from `execution.developer_slots`; what each ready item
+   waits for, where the reasons differ; and, in epic mode, why the free slots
+   take nothing. One sentence, always in view, says what the free slots wait
+   for. A list you open stays open while the page draws new readings, even
+   where the words of a reason change.
+4. **Documents being published** — a short list, because a document is no
+   work item: each with its title, its step and since when, those waiting for
+   a slot or held for the development manager included, with why.
+5. **Roles at work** — a card for each conversation with a turn in flight:
+   the agent, its role, how long the turn has been in flight, how many turns
+   are recorded before it, and the provider, model and account it uses.
 6. **Waiting on a decision** — every other group of
-   [the Blocked list](blocked-list-and-problems.md#the-blocked-list-in-groups): each role's, other work,
+   [the Blocked list](blocked-list-and-problems.md#the-blocked-list-in-groups), less the entries about one
+   unfinished work item, which are on that item's row and card: each role's, other work,
    faults in the harness, and, while epic mode is on, the work outside every
    open epic last, with its sentence. Each group opens and closes and is
    closed when the page loads, showing its name and count while closed; a
@@ -368,6 +336,11 @@ With every epic ended the section is named in the line at the foot.
     at your terminal reads them
     ([message intake](setting-up-message-intake.md#reading-and-answering-at-your-terminal)).
 
+**A new reading leaves you where you are.** It never moves what you are reading,
+closes a menu or a card, clears a search or takes the keyboard's focus. The old
+address `/work-items`, and links to the sections Running now, Waiting and Where
+the work stands, which the work items replaced, lead to the work items.
+
 Every section has four states and shows exactly one. **Loading** says it is
 reading, and for the spend box that it is pricing the last thirty days, with one
 slow pulse that stops for a reader who asked for reduced motion. **Empty** is
@@ -387,7 +360,7 @@ colour: blue for moving, amber for waiting or slowed, red for wrong or waiting
 on you, green for landed or done, grey for neither good nor bad. A card's left
 edge repeats the colour: double on what waits on you alone, dotted on other
 waiting, on you as well or not, and solid on the rest. A problem says `Could not
-be read`, the largest pile is listed first, and an arrow joins the stages. The
+be read`, and the bars on a work item repeat the step written under them. The
 page follows the reader's light or dark, text size and reduced-motion settings,
 and keeps each box's edge under forced colours.
 
@@ -406,7 +379,7 @@ value with no words fails it.
 
 ## Opening the month of spend
 
-The spend box's label — *Every day for the past 30 days* — opens one listing, in the same pop-up the groupings below
+The spend box's label — *Every day for the past 30 days* — opens one listing, in the same pop-up the lists below
 open in and with the same four states: one line per local day, newest first,
 with what that day cost, how many invocations it was, and the split by kind.
 Its empty state is a month in which nothing was spent, said in the box's own
@@ -433,36 +406,24 @@ page already holds, so it stays as live as the box it was opened from.
 The sections show counts and names; the items behind them open in two pop-ups,
 each a dialog over the page that closes on its **Close** button, on a click
 outside it, or on Escape, and puts focus back on what opened it — on the
-button now carrying that item or grouping where a poll has redrawn the page
+button now carrying that item or list where a poll has redrawn the page
 in between.
 
-**A grouping's items.** In *Where the work stands*, the label of each stage —
-Admitted, Held back, Startable, Running, Landed — and of each pile under one
-(`held after a stopped run`, `developing`, and the rest; the week's landed line is a
-grouping of its own beside today's) ends in a chevron and opens a list of the
-work items in it, by title, with the id under each and the pipeline's own word
-for it beside: the refusal for a held-back item — for one held after a stopped
-run, opened by since when it has been held and how long ago that was, in the
-reader's zone, as `yoyo status` says it, and listed oldest hold first — the
-phase and elapsed time for
-a running one, when it landed for a landed one. The list is read from the
-readings the page already holds — the standing names the admitted, startable,
-and refused items and the throughput names the landed runs, so it is what the
-figure counted rather than a list assembled on the page — and is drawn again
-on every poll while it is open. It has the four states a section has:
-**loading** while the landed figure is still being read, **empty** saying in
-a sentence that no item is in the grouping, **error** with the reason the
-grouping's source could not be read — a stage showing a dash still opens, so
-the reason is readable in full — and **ready**. Each title in it opens the
-item's card, over the list.
+**A list of landed items.** *List the N items* in What finished opens the
+items that landed in those days, by title, with the id under each and when it
+landed. It is read from the reading the page already holds, so it is what the
+figure counted, and is drawn again on every poll while it is open. It has the
+four states a section has: **loading** while the figure is still being read,
+**empty** saying that no item is in the list, **error** with the reason, and
+**ready**. Each title in it opens the item's card, over the list.
 
-**One item's card.** Opened from a running item's title or id, or from any
-entry of a grouping, the card shows the item whole under plain labels: **Id**,
+**One item's card.** Opened from an item's title anywhere on the page, from the
+item a row names as the one it comes after, or from an entry of a list, the card shows the item whole under plain labels: **Id**,
 **Title**, **State** and **In that state**, **Held by**, **Priority** (bd's `P0` to `P4`, 0 the most urgent),
 **Labels**, **Parent**, **Description**, **Design**, **Acceptance criteria**,
 **Notes**, and **Run**. The state is the one
-[the work items page](dashboard-backlog-delivery-and-document-pages.md#the-work-items-page)
-puts the item in; until a reading has placed the items, the card shows the
+[the work items](dashboard-backlog-delivery-and-document-pages.md#the-work-items)
+put the item in; until a reading has placed the items, the card shows the
 tracker's own **Status** in its place. **Reason** is the reason the row gives,
 where it gives one and no decision is owed. An item that needs a decision also has
 **Decision**, which is who decides and the question, **What happened**,
@@ -487,8 +448,12 @@ any switch or wait, and what it cost
 ([seeing which endpoint served a run](configuration/run-models.md#seeing-which-endpoint-served-a-run)).
 An item never run says `none is recorded`; run records that could not be
 opened say why in the run's place rather than the card showing an item nothing
-ever touched. The card is read once, when it is opened, from
-`/api/items/<id>`; it has the same four states, and its **empty** state is the
+ever touched. The card is read when it is opened, from
+`/api/items/<id>`. While a run is going, its cost, stage, time, slot, model and
+newest result, and what it waits on, are drawn again with each reading of the
+page; where the run ends, another starts, or the item changes state, the item is
+read again, at most once a minute. Entries of the Blocked list about the item
+are on the card under their group's name. The card has the same four states, and its **empty** state is the
 tracker holding nothing under the id — an item closed or removed since the
 page last read the standing — which is a different answer from the item not
 being readable, and is said as one. Every value on it reaches the page as JSON
@@ -522,7 +487,7 @@ setting, *Why it waits on you*, *What to type*, and *What stops the wait* —
 and **Waiting on others** over the rest. An entry
 carrying a hand is never under the first head, and Waiting on you never
 counts it. It has the
-four states the grouping list has: **empty**
+four states the list of landed items has: **empty**
 saying `Nothing waits on the operator or anybody else.`, **error** with the reason the line could
 not be read, when a reading since the list was opened could not read it,
 **loading** while the standing has not arrived, and
@@ -631,8 +596,8 @@ behind the spend box, `decisions` and `decisions-unreadable` for the decisions
 in Waiting on you, `interventions` and `interventions-unreadable` for the
 operator's interventions, `raised` and `raised-unreadable` for the items he
 raised on purpose, and `card`, `card-loading`,
-`card-missing`, `card-refused`, `grouping`, `grouping-landed`,
-`grouping-empty`, `grouping-error`, `grouping-card`,
+`card-missing`, `card-refused`, `card-waits`, `card-blocked`,
+`card-moves-on`, `on-item-rows`, `grouping-landed`, `grouping-card`,
 `closed`, and `closed-after-poll` for the pop-ups on work items, and
 `attention`, `attention-empty`, `attention-error`, `attention-amendment`,
 `attention-owed-step`, `attention-carried-item`,

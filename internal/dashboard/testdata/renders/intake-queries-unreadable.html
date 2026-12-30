@@ -23,7 +23,8 @@
       </div>
       <p class="header-links">
         <a id="yours-link" class="page-link yours-link" href="#yours">Waiting on you: 0</a>
-        <a class="page-link" href="work-items">Every work item</a>
+        <a id="problems-link" class="page-link" href="#empty-sections">Problems: 0</a>
+        <a class="page-link" href="#work-items">Every work item</a>
         ·
         <a class="page-link" href="backlog">The backlog over time</a>
         ·
@@ -37,7 +38,7 @@
       </p>
     </header>
     <main id="page" data-state="ready">
-      <div class="state state-ready">
+      <div class="state state-ready front-page">
         <p id="stale" class="stale" role="status" hidden></p>
         <p id="banner" class="banner" role="status" hidden></p>
         <section id="yours" class="panel yours" data-state="empty" aria-labelledby="yours-heading">
@@ -240,6 +241,68 @@
             </dl>
           </div>
         </section>
+        <section id="work-items" class="panel work-items" data-state="ready" aria-labelledby="work-items-heading">
+          <div class="panel-head">
+            <h2 id="work-items-heading">Work items</h2>
+            <p class="panel-note">
+              <span id="work-items-order" role="status">In priority order.</span>
+              Choose an item's title to open its card.
+              <a id="explain" class="page-link" href="#states">What the states mean</a>
+            </p>
+          </div>
+          <ul id="work-items-problems" class="degraded" hidden></ul>
+          <p id="under-way" class="under-way" hidden></p>
+          <div>
+            <div id="slots-idle-block" class="folded-list" hidden>
+              <h3 id="slots-idle-head" class="list-head"></h3>
+              <ul id="slots-idle" class="slots-idle"></ul>
+              <p id="slots-idle-more" class="show-all-line" hidden></p>
+            </div>
+            <p id="slots-wait" class="footnote" hidden></p>
+            <div id="slots-wait-items-block" class="folded-list" hidden>
+              <h3 id="slots-wait-items-head" class="list-head"></h3>
+              <ul id="slots-wait-items" class="slots-idle"></ul>
+              <p id="slots-wait-items-more" class="show-all-line" hidden></p>
+            </div>
+            <div id="slots-for-epics-block" class="folded-list" hidden>
+              <h3 id="slots-for-epics-head" class="list-head"></h3>
+              <ul id="slots-for-epics" class="slots-idle"></ul>
+              <p id="slots-for-epics-more" class="show-all-line" hidden></p>
+            </div>
+          </div>
+          <div class="section-ready">
+            <p id="work-items-stale" class="banner" role="status" hidden></p>
+            <div class="work-items-bar">
+              <input id="work-items-search" type="search" placeholder="Search titles and identifiers" aria-label="Search titles and identifiers" autocomplete="off">
+              <label class="work-items-sort">
+                Sort by
+                <select id="work-items-sort" autocomplete="off">
+                  <option value="priority">Priority</option>
+                  <option value="state">State</option>
+                  <option value="time">Time in state</option>
+                </select>
+              </label>
+              <button type="button" id="work-items-filter" aria-expanded="false" aria-controls="work-items-menu">Filter</button>
+              <div id="work-items-menu" class="work-items-menu" role="group" aria-label="Which work items to show" hidden></div>
+            </div>
+            <p id="work-items-says" class="work-items-says" role="status"></p>
+            <table id="work-items-table" class="work-items-table" role="table" aria-labelledby="work-items-heading">
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th role="columnheader" scope="col">Work item</th>
+                  <th role="columnheader" scope="col">State</th>
+                  <th role="columnheader" scope="col">In this state</th>
+                  <th role="columnheader" scope="col">What moves it next</th>
+                </tr>
+              </thead>
+              <tbody id="work-items-rows" role="rowgroup"></tbody>
+            </table>
+            <p id="work-items-none" class="empty" hidden></p>
+            <p>
+              <button type="button" id="work-items-next" hidden></button>
+            </p>
+          </div>
+        </section>
         <section id="intake" class="panel intake" data-state="error" aria-labelledby="intake-heading">
           <div class="panel-head">
             <h2 id="intake-heading">Intake messages</h2>
@@ -255,13 +318,23 @@
           </div>
         </section>
         <div role="status">
-          <p id="empty-sections" class="empty-sections" tabindex="-1">Nothing to show in: Running now, Waiting, Where the work stands, Waiting on a decision, Problems, Spend, What finished, Program managers.</p>
+          <p id="empty-sections" class="empty-sections" tabindex="-1">Nothing to show in: Roles at work, Waiting on a decision, Problems, Spend, What finished, Program managers.</p>
         </div>
       </div>
     </main>
+    <dialog id="states" class="states-dialog" aria-labelledby="states-heading">
+      <div class="popup-head">
+        <h2 id="states-heading">What the states mean</h2>
+        <button type="button" id="states-close">Close</button>
+      </div>
+      <div id="states-list">
+        <p>The list of states appears once the work items have been read.</p>
+      </div>
+    </dialog>
     <script src="about:blank" data-note="the script ran once to produce this render; it is not loaded again here"></script>
     <script src="assets/machine-bar.js" data-build></script>
     <script src="about:blank" data-note="the script ran once to produce this render; it is not loaded again here"></script>
+    <script src="about:blank" data-note="the browser tests hold this script; it is not loaded here"></script>
     <script src="about:blank" data-note="the script ran once to produce this render; it is not loaded again here"></script>
   </body>
 </html>

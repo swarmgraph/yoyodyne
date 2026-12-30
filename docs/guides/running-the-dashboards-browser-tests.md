@@ -138,9 +138,9 @@ what it found:
   looked for, because Playwright finds them and counts them in two steps and a
   reading drawn between the two takes the rows it found off the page.
 - `tests/idle-slots.spec.js`: on the quiet sample, given twelve idle developer
-  slots, that the heading, the rows and "Show all" give one number, and that what
-  the ready items wait for is outside the list and in view while it is
-  shortened, whole or folded.
+  slots, that they are listed on request, that the heading, the rows and "Show
+  all" give one number, and that what the ready items wait for is outside the
+  list and in view while it is shortened, whole or folded.
 - `tests/rows.spec.js`: on the long sample, no list shows more than 10 rows on
   load, and a longer one has a "Show all N" button that shows the rest.
 - `tests/fit.spec.js`: on the long sample, the page does not scroll sideways
@@ -188,7 +188,16 @@ what it found:
   done, with what was written kept and the list read again. The three answers
   are in `lost-answers.js`, which `tests/document-page.spec.js` holds a message
   about a passage and the list of what waits on you to as well.
-- `tests/work-items.spec.js`: in both windows, the work items page's rows,
+- `tests/front-page-items.spec.js`: in both windows, the work items in their place
+  on the main page: the sections they replaced are gone and the old address and
+  links lead to them; the line above them with no developer working, the slots
+  taken, and why nothing is chosen; that what needs the operator is in Waiting on
+  you whatever the filter hides; a run's facts on its item's card, and an open
+  card whose cost changes; Roles at work; the Problems link; a new reading with a
+  menu open, a search typed and the page scrolled; the words for a filter not at
+  its first setting, after a reload, and for no rows; and a reason whose words
+  change between two readings.
+- `tests/work-items.spec.js`: in both windows, the work items' rows,
   filter, search and three orders, and that a reading that moves rows leaves the
   row at the top of the window and the focus where they were; and that an item
   that needs a decision says who decides and the question on its row, and what
@@ -199,7 +208,7 @@ what it found:
 - `tests/page-style.spec.js`: in both windows, that Waiting on a decision has
   its content under its heading, in the colour other sections use, and the
   line saying a page is reading keeps its look; that, in the light and the
-  dark colours, every link on a document's page is the dashboard's blue and
+  dark colours, the words of the work items can be read and say each state, every link on a document's page is the dashboard's blue and
   underlined, and every box to write in there has the dashboard's style and
   ordinary text; and that the Design Documents, backlog and delivery pages say
   when they were read in the reader's zone, named, with no seconds.
@@ -207,7 +216,7 @@ what it found:
   and small labels, as [the styles document](../parts/dashboard-styles.md) sets
   them. It runs in both windows, and every test but the last two listed here
   runs in the light and the dark colours:
-  - on the main page, the epic cards, a work item's card, the work items page,
+  - on the main page, the epic cards, a work item's card, the work items,
     the Design Documents page and a document's page, every state word has the
     one shape and one of the five colours; each card's edge has the colour of
     its state word, double only where the card waits on the operator and dotted

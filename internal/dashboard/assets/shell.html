@@ -92,15 +92,23 @@
       </div>
       <ul id="work-items-problems" class="degraded" hidden></ul>
       <p id="under-way" class="under-way" hidden></p>
-      <div id="slots-idle-block" class="folded-list" hidden>
-        <h3 id="slots-idle-head" class="list-head"></h3>
-        <ul id="slots-idle" class="slots-idle"></ul>
-        <p id="slots-idle-more" class="show-all-line" hidden></p>
-      </div>
-      <div id="slots-wait-items-block" class="folded-list" hidden>
-        <h3 id="slots-wait-items-head" class="list-head"></h3>
-        <ul id="slots-wait-items" class="slots-idle"></ul>
-        <p id="slots-wait-items-more" class="show-all-line" hidden></p>
+      <div>
+        <div id="slots-idle-block" class="folded-list" hidden>
+          <h3 id="slots-idle-head" class="list-head"></h3>
+          <ul id="slots-idle" class="slots-idle"></ul>
+          <p id="slots-idle-more" class="show-all-line" hidden></p>
+        </div>
+        <p id="slots-wait" class="footnote" hidden></p>
+        <div id="slots-wait-items-block" class="folded-list" hidden>
+          <h3 id="slots-wait-items-head" class="list-head"></h3>
+          <ul id="slots-wait-items" class="slots-idle"></ul>
+          <p id="slots-wait-items-more" class="show-all-line" hidden></p>
+        </div>
+        <div id="slots-for-epics-block" class="folded-list" hidden>
+          <h3 id="slots-for-epics-head" class="list-head"></h3>
+          <ul id="slots-for-epics" class="slots-idle"></ul>
+          <p id="slots-for-epics-more" class="show-all-line" hidden></p>
+        </div>
       </div>
       <div class="section-loading"><p class="reading-line"><span class="pulse" aria-hidden="true"></span>Reading where every work item stands…</p></div>
       <div class="section-error" role="alert"><p id="work-items-problem" class="problem"></p><p id="work-items-remedy" class="remedy"></p></div>

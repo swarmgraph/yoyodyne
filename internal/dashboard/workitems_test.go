@@ -124,5 +124,3 @@ func TestTheWorkItemsViewDrawsOnlyText(t *testing.T) {
 		}
 	}
 }
-	}
-}

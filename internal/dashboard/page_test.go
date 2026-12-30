@@ -33,7 +33,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"strings"
 	"testing"
 
@@ -1142,21 +1141,21 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 		// Each free slot is listed with what it prefers, and one with no
 		// preference says so.
 		"slots": {
-			`<li>Developer slot 2 is free and prefers the usability, product or performance labels.</li>`,
-			`<li>Developer slot 3 is free and prefers no label.</li>`,
+			`<li class="slot-idle">Developer slot 2 is free and prefers the usability, product or performance labels.</li>`,
+			`<li class="slot-idle">Developer slot 3 is free and prefers no label.</li>`,
 		},
 		// In epic mode with nothing in the named epics ready, the free slots are
 		// said as free for that reason, and not as a problem.
 		"slots-epics": {
-			`<li>2 developer slots are free because nothing in the epics you named is ready to start, and while epic mode is on nothing outside them starts. This is not a problem; the members wait on:</li>`,
-			`<li>In yoyodyne-ifd.429: Review threads (yoyodyne-ifd.429.3) has a change waiting on GitHub's checks</li>`,
-			`<li>In yoyodyne-ifd.430: none of its 2 members still to do is ready to start</li>`,
+			`<li class="slot-idle">2 developer slots are free because nothing in the epics you named is ready to start, and while epic mode is on nothing outside them starts. This is not a problem; the members wait on:</li>`,
+			`<li class="slot-idle">In yoyodyne-ifd.429: Review threads (yoyodyne-ifd.429.3) has a change waiting on GitHub's checks</li>`,
+			`<li class="slot-idle">In yoyodyne-ifd.430: none of its 2 members still to do is ready to start</li>`,
 		},
 		"slots-idle": {
 			`data-fold="slots-idle" aria-expanded="false">Free developer slots (3), and what each prefers</button>`,
-			`<li>Developer slot 1 is free and prefers the reliability label.</li>`,
-			`<li>Developer slot 2 is free and prefers the usability, product or performance labels.</li>`,
-			`<li>Developer slot 3 is free and prefers no label.</li>`,
+			`<li class="slot-idle">Developer slot 1 is free and prefers the reliability label.</li>`,
+			`<li class="slot-idle">Developer slot 2 is free and prefers the usability, product or performance labels.</li>`,
+			`<li class="slot-idle">Developer slot 3 is free and prefers no label.</li>`,
 		},
 		// The reports line yoyo status prints, and under it each addressee's
 		// figures in the model's words.

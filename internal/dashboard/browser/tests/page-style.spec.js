@@ -1,4 +1,5 @@
-// How the dashboard's pages draw four things alike, in both windows: Waiting
+// How the dashboard's pages draw five things alike, in both windows: the main
+// page's work items, readable in the light and the dark colours; Waiting
 // on a decision with its content under its heading, as every section has it;
 // links on the page for one document, and the boxes a person writes in there,
 // in the light and the dark colours; and the time each page was read, written
@@ -125,6 +126,22 @@ for (const scheme of ["light", "dark"]) {
     await page.locator("#side-switch").press("Escape");
     await page.locator("#open-waiting").click();
     await linksIn("#waiting");
+  });
+
+  test(`the work items, the documents and the roles read well in ${scheme} colours, with nothing told by colour alone`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await openLoaded(page, "busy");
+    await page.locator("#work-items-filter").click();
+    const faint = (await looks(page.locator("#work-items *, #publishing *, #roles *"))).filter((each) => each.words && each.contrast < 4.5);
+    expect(faint).toEqual([]);
+    // Every row says its state and detail in words, and a step's bars repeat a
+    // step that is written.
+    const untold = await page.locator(".work-item").evaluateAll((all) => all.filter((row) => {
+      const words = (part) => (row.querySelector(part) || { textContent: "" }).textContent.trim();
+      return !words(".state-word") || !words(".work-item-detail") || (row.querySelector(".work-item-bars") && !/step \d/i.test(words(".work-item-step")));
+    }).length);
+    expect(untold).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize().width);
   });
 
   test(`each writing box on a document's page has the dashboard's own style and ordinary text, in ${scheme} colours`, async ({ page }) => {

@@ -1,4 +1,4 @@
-// The developer slots standing idle, in Running now, where there are more of
+// The developer slots standing idle, above the work items, where there are more of
 // them than a list first shows: the heading, the rows and Show all give one
 // number, and what the ready items wait for is said outside the list, in view
 // whether the list is short, whole or folded.
@@ -27,9 +27,14 @@ test("twelve idle slots are counted as twelve, and what the ready items wait for
   const rows = page.locator("#slots-idle > li");
   const fold = block.locator("button[aria-expanded]");
   const all = block.locator(".show-all");
-  const wait = page.locator("#live").getByText(says + ".", { exact: true });
+  const wait = page.locator("#work-items").getByText(says + ".", { exact: true });
 
-  await expect(fold).toHaveText("Developer slots standing idle (12)");
+  await expect(fold).toHaveText("Free developer slots (12), and what each prefers");
+  // The slots are listed on request; what they wait for is always said.
+  await expect(fold).toHaveAttribute("aria-expanded", "false");
+  await expect.poll(() => shownRows(rows)).toBe(0);
+  await expect(wait).toBeVisible();
+  await fold.click();
   await expect(rows).toHaveCount(12);
   await expect(block).not.toContainText("ready item");
   await expect.poll(() => shownRows(rows)).toBe(rowsOnLoad);
@@ -46,6 +51,7 @@ test("twelve idle slots are counted as twelve, and what the ready items wait for
   // The items' own reasons are a list of their own, counted as itself.
   const items = page.locator("#slots-wait-items-block");
   await expect(items.locator("button[aria-expanded]")).toHaveText("What each ready item waits for (11)");
+  await items.locator("button[aria-expanded]").click();
   await expect.poll(() => shownRows(page.locator("#slots-wait-items > li"))).toBe(rowsOnLoad);
   await expect(items.locator(".show-all")).toHaveText("Show all 11");
 });

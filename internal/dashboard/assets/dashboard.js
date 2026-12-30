@@ -428,7 +428,9 @@ var standingWarningAgeSeconds = 5 * 60;
   // placeHeld notes where the first things in the window stand, and keepPlace
   // scrolls so that the first of them still on the page stands there again. The
   // stylesheet keeps the browser from moving the page as well. At the very top
-  // of the page nothing is above the reader, and the page is left there.
+  // of the page nothing is above the reader, and the page is left there. A
+  // control in use, such as the search box or a box in an open menu, is kept in
+  // place before anything else, unless it is in a row, which may itself move.
   var placeTags = ["button", "h2", "h3", "h4", "li", "p", "dt", "tr"];
 
   function placeMarks(panel, visit) {
@@ -451,6 +453,19 @@ var standingWarningAgeSeconds = 5 * 60;
     return Array.prototype.filter.call(page.getElementsByTagName("section"), function (node) { return node.id && onScreen(node); });
   }
 
+  // inUse is the control the keyboard is on, or the smallest named box around it
+  // that is in the window, such as its menu, short of its whole section.
+  function inUse() {
+    var node = document.activeElement;
+    if (!node || !page.contains(node) || node.closest("li, tr")) {
+      return null;
+    }
+    while (node !== page && node.tagName !== "SECTION" && !(node.id && onScreen(node))) {
+      node = node.parentNode;
+    }
+    return node === page || node.tagName === "SECTION" ? null : node;
+  }
+
   function placeHeld() {
     if (!window.scrollY) {
       return null;
@@ -464,14 +479,18 @@ var standingWarningAgeSeconds = 5 * 60;
         }
       });
     });
-    return marks.sort(function (a, b) { return Math.max(a.top, 0) - Math.max(b.top, 0); });
+    marks.sort(function (a, b) { return Math.max(a.top, 0) - Math.max(b.top, 0); });
+    var used = inUse();
+    return used ? [{ node: used, top: used.getBoundingClientRect().top }].concat(marks) : marks;
   }
 
   function keepPlace(marks) {
     var now = {};
     (marks || []).some(function (mark) {
       var node = mark.node;
-      if (!node.isConnected) {
+      if (!mark.key) {
+        node = document.getElementById(node.id);
+      } else if (!node.isConnected) {
         if (!now[mark.panel.id]) {
           now[mark.panel.id] = {};
           placeMarks(mark.panel, function (each, key) { now[mark.panel.id][key] = each; });
@@ -1550,28 +1569,47 @@ var standingWarningAgeSeconds = 5 * 60;
     line.textContent = said.join(" ");
     setHidden(line, said.length === 0);
 
+    // The developer slots with no run in them, each with what it prefers, so
+    // a slot standing idle is still in view with what it would pull first. A
+    // slot with a run in it is said on the card of the run's item.
     var idle = unread ? [] : (standing.developer_slots || []).filter(function (slot) { return !slot.run_id && !slot.work_item_id; });
-    var free = unread ? null : standing.free_slots;
-    var forEpics = unread ? null : standing.empty_slots_for_epics;
     var slots = document.getElementById("slots-idle");
     clear(slots);
-    var add = function (text) { slots.appendChild(el("li", null, text)); };
-    idle.forEach(function (slot) { add(sentence(slot.says)); });
-    if (free) {
-      add(sentence(free.says));
-    }
-    if (forEpics) {
-      add(forEpics.says.charAt(0).toUpperCase() + forEpics.says.slice(1));
-      (forEpics.waits || []).forEach(function (wait) {
-        add("In " + wait.epic + ": " + (wait.not_taken ? wait.says.replace(/\.$/, "") + ". " + wait.not_taken.line : wait.says));
+    idle.forEach(function (slot) { slots.appendChild(el("li", "slot-idle", sentence(slot.says))); });
+    foldShownList("slots-idle", "Free developer slots (" + idle.length + "), and what each prefers", true);
+    // Why the free slots take nothing, where every ready item has a reason on
+    // record: the read model's sentence, which no list counts or shortens, and
+    // each item's reason in a list of its own under it.
+    var freeSlots = standing.running_problem ? null : standing.free_slots;
+    var waits = document.getElementById("slots-wait");
+    waits.textContent = freeSlots ? sentence(freeSlots.says) : "";
+    setHidden(waits, !freeSlots);
+    var waitItems = document.getElementById("slots-wait-items");
+    clear(waitItems);
+    var held = (freeSlots && freeSlots.items) || [];
+    held.forEach(function (item) {
+      waitItems.appendChild(el("li", "slot-idle", itemName(item.work_item_id, item.title) + ": " + item.wait_reason));
+    });
+    foldShownList("slots-wait-items", "What each ready item waits for (" + held.length + ")", true);
+    // In epic mode, free slots with nothing in the named epics ready to start
+    // are said as that, in the read model's words, with what each epic waits
+    // on. The read model says whether that is a problem: it is where a member
+    // waits on a step the role owing it was woken for until its passes ran
+    // out, and that wait carries the sentence saying so.
+    var forEpics = document.getElementById("slots-for-epics");
+    clear(forEpics);
+    var epicSlots = standing.running_problem ? null : standing.empty_slots_for_epics;
+    if (epicSlots) {
+      forEpics.appendChild(el("li", "slot-idle", epicSlots.says.charAt(0).toUpperCase() + epicSlots.says.slice(1)));
+      (epicSlots.waits || []).forEach(function (wait) {
+        var said = "In " + wait.epic + ": " + wait.says;
+        if (wait.not_taken) {
+          said = said.replace(/\.$/, "") + ". " + wait.not_taken.line;
+        }
+        forEpics.appendChild(el("li", "slot-idle", said));
       });
     }
-    foldShownList("slots-idle", "Free developer slots (" + idle.length + "), and what each prefers", true);
-    var waits = document.getElementById("slots-wait-items");
-    clear(waits);
-    var held = (free && free.items) || [];
-    held.forEach(function (item) { waits.appendChild(el("li", null, itemName(item.work_item_id, item.title) + ": " + item.wait_reason)); });
-    foldShownList("slots-wait-items", "What each ready item waits for (" + held.length + ")", true);
+    foldShownList("slots-for-epics", "Why the free developer slots take nothing in epic mode", true);
   }
 
   // renderRoles is Roles at work: each conversation with a turn in flight. No

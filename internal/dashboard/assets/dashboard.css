@@ -1236,6 +1236,16 @@ textarea:focus-visible {
   color: var(--attention);
 }
 
+/* The two links with a count are not always there, so the dot after each comes
+   and goes with it. */
+#yours-link::after,
+#problems-link::after {
+  content: "·";
+  display: inline-block;
+  margin-left: var(--gap-4);
+  color: var(--ink);
+}
+
 .backlog-controls {
   display: flex;
   flex-wrap: wrap;

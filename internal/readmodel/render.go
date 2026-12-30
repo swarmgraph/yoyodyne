@@ -595,9 +595,8 @@ func beingWorkedOn(runs []RunningRun) []RunningRun {
 
 // renderPaused is the waiting line: every run in flight that no live process
 // is working on, each with what it waits on as the read model words it
-// (Standing.WaitingRuns, runwaits.go), and nothing where there are none. It is
-// the dashboard's Waiting section in the terminal's words, so the two always
-// place a run alike. The runs holding no developer slot are counted in the
+// (Standing.WaitingRuns, runwaits.go), and nothing where there are none. The
+// dashboard says the same words on the item's card. The runs holding no developer slot are counted in the
 // head, because a run counted on the running line would be a slot said to be
 // taken that the next pull fills.
 func (s Standing) renderPaused() string {
