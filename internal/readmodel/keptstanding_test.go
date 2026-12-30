@@ -8,6 +8,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -401,5 +402,66 @@ func TestAnEpicsJudgmentsPricedThroughTheKeptCostLogArePricedAsTheWholeLog(t *te
 	agree(2)
 	if held := kept.spend.Held(); held != 2 {
 		t.Fatalf("what was kept of the cost log holds %d lines, want only the 2 judgments", held)
+	}
+}
+
+// The scheduler's reading of the epic events works out only the cost of an open
+// epic with a spending limit, and owes the same events to the same roles as a
+// reading that works out every cost: with no limit, below one, at one, and once
+// the epic has ended.
+func TestTheEpicEventsReadThroughTheLimitsAreTheEventsReadFromEveryCost(t *testing.T) {
+	t.Parallel()
+	for name, test := range map[string]struct {
+		limit float64
+		ended bool
+		// priced is how many runs the reading prices, which is none where no
+		// open epic has a limit, held whether the limit refuses the ready
+		// member, and events how many events are owed.
+		priced int
+		held   bool
+		events int
+	}{
+		"no limit":        {events: 1},
+		"below its limit": {limit: 10, priced: 1, events: 1},
+		"at its limit":    {limit: 3, priced: 1, held: true, events: 1},
+		"ended":           {limit: 3, ended: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			b := costed(t, 3)
+			// One member is ready, and the other closed with nothing landed, which
+			// is the Lead Product Manager's step.
+			b.ready = []string{stateOne}
+			b.status(stateTwo, "closed")
+			if test.limit > 0 {
+				b.setBudget(test.limit)
+			}
+			if test.ended {
+				_, err := operatorOf(t, b.root).End(stateEpic, "enough", hours(4))
+				b.must(err)
+			}
+			b.read()
+			b.sources.Epics = NewEpicRecords(b.root, "yoyodyne")
+			kept := &KeptReadings{}
+			whole := ReadStanding(context.Background(), b.sources).Epics
+			limits := ReadStanding(context.Background(), kept.OverEpicLimits(b.sources)).Epics
+			want := EpicWakeEvents(whole, whole.record, whole.view, nil, nil)
+			got := EpicWakeEvents(limits, limits.record, limits.view, nil, nil)
+			if !reflect.DeepEqual(got, want) {
+				t.Fatalf("the events read through the limits are\n%+v\nwant\n%+v", got, want)
+			}
+			if len(want) != test.events || len(want) > 0 && want[0].Role != domain.RoleProductManager {
+				t.Fatalf("the events owed are %+v, want %d of the Lead Product Manager's", want, test.events)
+			}
+			for at, open := range whole.Open {
+				read := limits.Open[at]
+				if read.State != open.State || !reflect.DeepEqual(read.HeldByBudget, open.HeldByBudget) || (read.HeldByBudget != nil) != test.held {
+					t.Fatalf("read through the limits the epic is %q, held %+v; want %q, held %+v", read.State, read.HeldByBudget, open.State, open.HeldByBudget)
+				}
+			}
+			if priced := kept.RunsPriced(); priced != test.priced {
+				t.Fatalf("the reading priced %d runs, want %d", priced, test.priced)
+			}
+		})
 	}
 }

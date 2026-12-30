@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"io"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -42,6 +43,15 @@ type keptStanding struct {
 	read func(ctx context.Context, sources readmodel.Sources) readmodel.Standing
 	// now is time.Now where nil.
 	now func() time.Time
+	// readings is what building the picture keeps between builds: what each open
+	// epic with a spending limit has cost, so a build decodes only the lines
+	// added to the cost log since the last one. The picture carries no other
+	// epic's cost, which neither the epic events nor the check of the whole epic
+	// reads (readmodel.KeptReadings.OverEpicLimits).
+	readings readmodel.KeptReadings
+	// log is where what readings holds is said, at most once an hour, and may
+	// be nil (readmodel.KeptReadings.SayHolding).
+	log io.Writer
 
 	// pulls counts the pulls opened, and ends the runs and passes this scheduler
 	// started that have ended. Both are written from the scheduler's goroutine
@@ -66,7 +76,7 @@ type keptStanding struct {
 	factories     *orchestrator.OtherFactoryChecks
 }
 
-func newKeptStanding() *keptStanding { return &keptStanding{} }
+func newKeptStanding(log io.Writer) *keptStanding { return &keptStanding{log: log} }
 
 // otherFactoryChecks is the session's checks of items held behind an item in
 // another factory. A pull opened with no kept picture gets checks of its own,
@@ -147,7 +157,10 @@ func (k *keptStanding) build(ctx context.Context, configPath, key string, now ti
 	if read == nil {
 		read = readmodel.ReadStanding
 	}
-	standing := read(ctx, standingSources(configPath))
+	standing := read(ctx, k.readings.OverEpicLimits(standingSources(configPath)))
+	if whole, stamps := k.readings.RunRecordsHeld(); whole+stamps > 0 {
+		k.readings.SayHolding(k.log, now)
+	}
 	// A picture the context cut short is not kept.
 	if ctx.Err() != nil {
 		k.built = false
