@@ -833,3 +833,52 @@ func TestAnEntryWaitingOnTheOperatorNamesThePassagesItsWorkServes(t *testing.T) 
 		t.Fatalf("groups = %+v", standing.BlockedGroups)
 	}
 }
+
+// An entry about one unfinished item is marked as on that item's row, and one
+// that only names an item, about a finished one, or of the operator's is not.
+// Nothing is marked while the list of items could not be read.
+func TestOnlyAnEntryAboutAnUnfinishedItemIsLeftToItsRow(t *testing.T) {
+	t.Parallel()
+	carried := carriedItemAttention("ex-7", domain.ConversationWith(domain.RoleArchitect))
+	finished := carriedItemAttention("ex-8", domain.ConversationWith(domain.RoleArchitect))
+	names := resolved(Attention{Kind: AttentionConcern, ID: "c4.1", WorkItemID: "ex-7", Concern: &ConcernWait{ConcernID: "c4.1", Agent: "architect", Role: domain.RoleArchitect}})
+	groups := func(list *WorkItemList) map[string]bool {
+		standing := blockedStanding(carried, finished)
+		standing.Problems = append(standing.Problems, Problem{Kind: ProblemBlocked, Identity: "names", Entry: names})
+		standing.BlockedGroups = append(standing.BlockedGroups, BlockedGroup{Key: BlockedOtherWork, Entries: []BlockedEntry{{Identity: "names"}}},
+			BlockedGroup{Key: BlockedYours, Entries: []BlockedEntry{{Identity: standing.Problems[0].Identity}}})
+		standing.WorkItems = list
+		standing.MarkItemEntries()
+		about := map[string]bool{}
+		for _, group := range standing.BlockedGroups {
+			for _, entry := range group.Entries {
+				for _, problem := range standing.Problems {
+					if problem.Identity == entry.Identity {
+						about[group.Key+" "+string(problem.Entry.Kind)+" "+problem.Entry.WorkItemID] = entry.OnItemRow
+					}
+				}
+			}
+		}
+		return about
+	}
+	list := &WorkItemList{States: WorkItemStates(), Items: []WorkItemRow{{ID: "ex-7", State: WorkItemHeldBack}, {ID: "ex-8", State: WorkItemMerged}}}
+	marked := 0
+	for entry, on := range groups(list) {
+		if on {
+			marked++
+		}
+		if want := entry == BlockedArchitect+" "+string(AttentionCarriedItem)+" ex-7"; on != want {
+			t.Errorf("%s is on its item's row: %t, want %t", entry, on, want)
+		}
+	}
+	if marked != 1 {
+		t.Errorf("%d entries are on a row, want the one", marked)
+	}
+	for _, unread := range []*WorkItemList{nil, {Problem: "the tracker is locked"}} {
+		for entry, on := range groups(unread) {
+			if on {
+				t.Errorf("with no list, %s is left to a row nobody can see", entry)
+			}
+		}
+	}
+}

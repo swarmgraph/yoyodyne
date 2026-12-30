@@ -124,6 +124,18 @@ func TestTheDocumentsBeingPublishedAreListedApartFromTheItems(t *testing.T) {
 		}
 	}
 
+	// A document waiting to start and one held after returned runs are listed
+	// with what each waits for, and either unread is said.
+	standing.DocumentsWaitingForSlot = []DocumentSlotWait{{RunID: "run-w", DocumentID: "waiting-screen", Title: "Waiting screen", Since: moment.Add(-3 * time.Hour)}}
+	standing.DocumentsHeld = []DocumentReturnsWait{{Document: "held-screen", Why: "the last review asked for more", Since: moment.Add(-4 * time.Hour)}}
+	standing.DocumentsHeldProblem = "a conversation could not be read"
+	documents, problem = placer.readPublishing()
+	if len(documents) != 7 || documents[0].Title != "held-screen" || documents[0].Step != "Held for the development manager: the last review asked for more" ||
+		documents[1].Title != "Waiting screen" || documents[1].Step != "Waiting to start: a document landing to free" || documents[1].NoPage == "" || problem != "a conversation could not be read" {
+		t.Errorf("documents not started = %+v, problem %q", documents, problem)
+	}
+	standing.DocumentsWaitingForSlot, standing.DocumentsHeld, standing.DocumentsHeldProblem = nil, nil, ""
+
 	// A queue that could not be read may hold one more, and the list says so.
 	standing.MergeQueues, standing.MergeQueuesProblem = nil, "the merge queue could not be read"
 	if documents, problem = placer.readPublishing(); len(documents) != 4 || !strings.Contains(problem, "merge queue") {

@@ -207,7 +207,7 @@ func TestASlotHeldByAWaitingRunIsAccountedForBesideTheSlotCount(t *testing.T) {
 			SpendWait: &runstate.SpendWait{Since: moment.Add(-20 * time.Minute), Tries: 4}},
 	}}
 	standing := ReadStanding(context.Background(), sources)
-	want := "2 of 3 developer slots taken: 1 in its checks, 1 held by a run in Waiting"
+	want := "2 of 3 developer slots taken: 1 in its checks, 1 held by a run that waits"
 	if standing.RunningSays != want {
 		t.Fatalf("running figure = %q, want %q", standing.RunningSays, want)
 	}

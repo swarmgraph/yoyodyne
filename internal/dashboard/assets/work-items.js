@@ -1,9 +1,8 @@
-// The work items page's script: hold the token, read /api/work-items with it,
-// and list every work item with the one state it is in
-// (docs/designs/every-work-item-and-its-state.md). The read model works out
-// each item's state, detail, step and sentences, and the names and counts of
-// every state; this script chooses which rows to draw and works out none of
-// them.
+// The view of every work item, on the main page: every item with the one state
+// it is in (docs/designs/every-work-item-and-its-state.md), read from
+// /api/work-items. The read model works out each item's state, detail, step and
+// sentences, and the names and counts of every state; this script chooses which
+// rows to draw and works out none of them.
 //
 // The first answer holds every unfinished item and the counts over all of
 // them. The finished ones are most of the items, so they are asked for only
@@ -11,19 +10,20 @@
 // minutes. Only the rows shown are drawn, a hundred at a time, in the order the
 // reader chose.
 //
-// The token is the main page's, under the same rules as there (dashboard.js):
-// it goes in the Authorization header of a request to this origin and nowhere
-// else, every value goes into the page through textContent, and nothing here
+// The main page's script (dashboard.js) holds the token and starts and stops
+// this view. It lends what it reads, draws and folds with, so the view keeps the
+// page's rules: the token goes nowhere but to this origin, a row's title opens
+// the item's card over the page, and a drawing leaves the reader where they
+// were. Every value goes into the page through textContent, and nothing here
 // sets a style. Every state is a word beside its colour, and the bars, which
 // repeat the step written beside them, are hidden from a screen reader.
+//
+// What the reader opened or chose is kept by a state's or a detail's key, or by
+// an item's id, and never by the words shown, which a reading may change.
 
-(function () {
+var workItemsView = (function () {
   "use strict";
 
-  // The address this page and its readings sit under (page-address.js).
-  var root = pageAddress.root(window.location && window.location.pathname, 0);
-
-  var storageKey = "yoyo-dashboard-token";
   // What the reader chose to show and hide, kept in this browser alone.
   var filterKey = "yoyo-work-items-filter";
   // The order the reader chose, kept the same way.
@@ -38,18 +38,11 @@
   var soon = 5000;
   var finishedEvery = 5 * 60000;
   var pageOf = 100;
-  // The rows a folding list shows until its Show all button is pressed, as on
-  // the main page (foldList, dashboard.js).
-  var publishingAtFirst = 10;
 
   function at(id) {
     return document.getElementById(id);
   }
 
-  var page = at("page");
-  var signinNote = at("signin-note");
-  var tokenField = at("token");
-  var switchToken = at("switch-token");
   var search = at("work-items-search");
   var filterButton = at("work-items-filter");
   var menu = at("work-items-menu");
@@ -59,8 +52,12 @@
   var rows = at("work-items-rows");
   var next = at("work-items-next");
   var states = at("states");
-  var fold = at("publishing-fold");
-  var showAll = at("publishing-all");
+  var view = at("work-items");
+
+  // main is what the main page lends the view, and token what it reads with,
+  // both given when it starts.
+  var main = null;
+  var token = "";
 
   var reading = null;
   // finished is the closed items' rows, null until they are asked for, with
@@ -94,10 +91,6 @@
     }
   }
 
-  function show(state) {
-    page.setAttribute("data-state", state);
-  }
-
   function make(tag, className, words) {
     var element = document.createElement(tag);
     if (className) {
@@ -123,7 +116,7 @@
     return words.length < 2 ? words.join("") : words.slice(0, -1).join(", ") + " and " + words[words.length - 1];
   }
 
-  // ---- the token and the reader's choice --------------------------------------
+  // ---- the reader's choice --------------------------------------------------------
 
   function kept(key) {
     try {
@@ -162,105 +155,58 @@
   sort.value = Object.keys(orders).indexOf(kept(sortKey)) >= 0 ? kept(sortKey) : "priority";
   orderSays.textContent = orders[sort.value];
 
-  function askForToken(note) {
-    generation += 1;
-    window.clearTimeout(timer);
-    setHidden(switchToken, true);
-    signinNote.textContent = note || "";
-    tokenField.value = "";
-    show("signin");
-    tokenField.focus();
-  }
-
-  switchToken.addEventListener("click", function () {
-    forget(storageKey);
-    askForToken("The token this page held has been cleared. Paste the token to use instead.");
-  });
-
-  at("signin").addEventListener("submit", function (event) {
-    event.preventDefault();
-    var entered = tokenField.value.trim();
-    if (entered === "") {
-      signinNote.textContent = "Paste the token to open the page.";
-      return;
-    }
-    keep(storageKey, entered);
-    start(entered);
-  });
-
   // ---- reading ----------------------------------------------------------------
 
   // ask makes one request, and answers through done or failed only while the
-  // token it was made with is still the page's.
-  function ask(query, current, done, failed) {
+  // view it was made for has not been stopped or started again.
+  function ask(query, done, failed) {
     var mine = generation;
-    fetch(root + "api/work-items" + query, {
-      headers: { Accept: "application/json", Authorization: "Bearer " + current },
-      cache: "no-store"
-    })
-      .then(function (response) {
-        if (response.status === 401) {
-          if (mine === generation) {
-            forget(storageKey);
-            askForToken("that is not the token this dashboard printed when it started");
-          }
-          return null;
-        }
-        return response.json().then(function (body) {
-          if (!response.ok) {
-            throw new Error((body && body.error) || (response.status + " " + response.statusText));
-          }
-          return body;
-        }, function () {
-          throw new Error(response.status + " " + response.statusText + ", and the answer was not JSON");
-        });
-      })
-      .then(function (body) {
-        if (body && mine === generation) {
-          done(body);
-        }
-      })
-      .catch(function (error) {
+    var only = function (answer) {
+      return function (given) {
         if (mine === generation) {
-          failed(error.name === "TypeError"
-            ? "the dashboard could not be reached (" + error.message + "); the yoyo dashboard process may have stopped"
-            : error.message);
+          answer(given);
         }
-      });
+      };
+    };
+    main.read("/api/work-items" + query, token, only(done), only(failed));
   }
 
-  function read(current) {
-    ask("", current, function (body) {
+  function read() {
+    ask("", function (body) {
+      var first = !reading;
       still(function (held) {
         reading = body;
         stale(body.snapshot || {});
-        drawPublishing();
-        show("ready");
-        at("observed-at").textContent = pageWords.moment(readAt());
+        view.setAttribute("data-state", "ready");
         draw(held);
         drawMenu();
         drawStates();
       });
-      readFinished(current);
-      schedule(current, every);
+      main.still(drawPublishing);
+      main.drawn();
+      if (first) {
+        openStates();
+      }
+      readFinished();
+      schedule(every);
     }, function (reason) {
       if (reading) {
-        still(function () {
-          stale({ stale: true, failure: reason });
-          drawPublishing();
-        });
+        still(function () { stale({ stale: true, failure: reason }); });
       } else {
-        at("problem").textContent = reason;
-        at("remedy").textContent = "This page asks again in a few seconds; reloading it asks now.";
-        show("error");
+        at("work-items-problem").textContent = "Could not be read: " + reason;
+        at("work-items-remedy").textContent = "This is asked for again in a few seconds; reloading the page asks now.";
+        view.setAttribute("data-state", "error");
+        outOfDate = true;
       }
-      schedule(current, reading ? every : soon);
+      main.still(drawPublishing);
+      main.drawn();
+      schedule(reading ? every : soon);
     });
   }
 
-  function schedule(current, wait) {
+  function schedule(wait) {
     window.clearTimeout(timer);
-    timer = window.setTimeout(function () { read(current); }, wait);
+    timer = window.setTimeout(read, wait);
   }
 
   function readAt() {
@@ -290,12 +236,12 @@
     });
   }
 
-  function readFinished(current) {
+  function readFinished() {
     if (!reading || finishedUnderWay || !wantsFinished() || (finished && Date.now() - finishedAt < finishedEvery)) {
       return;
     }
     finishedUnderWay = true;
-    ask("?finished=1", current, function (body) {
+    ask("?finished=1", function (body) {
       var closed = {};
       body.states.forEach(function (state) { closed[state.key] = !!state.finished; });
       finished = body.items.filter(function (item) { return closed[item.state]; });
@@ -398,15 +344,21 @@
   // still makes a change a reading brings without moving what is being read:
   // the row at the top of the window stays where it is on the screen, and the
   // focus stays on its row. While the top of the list is still in view, no row
-  // is at the top of the window, and the page is left where it is.
+  // is at the top of the window, and the main page keeps the place as it does
+  // for every section.
   function still(change) {
+    main.still(function () { return keepRow(change); });
+  }
+
+  // keepRow answers whether it kept a row in its place.
+  function keepRow(change) {
     var before = drawnRows();
     var top = rows.getBoundingClientRect().top < 0
       ? before.filter(function (each) { return each.getBoundingClientRect().bottom > 0; })[0] : undefined;
     var from = top ? top.getBoundingClientRect().top : 0;
     var focused = rows.contains(document.activeElement) ? document.activeElement : null;
     var focusedRow = focused ? focused.closest(".work-item") : undefined;
-    var nth = focused ? Array.prototype.indexOf.call(focusedRow.querySelectorAll("a"), focused) : 0;
+    var nth = focused ? Array.prototype.indexOf.call(focusedRow.querySelectorAll("button"), focused) : 0;
     // draw puts another row's id here where one of these is gone.
     var held = {
       ids: before.map(function (each) { return each.getAttribute("data-item"); }),
@@ -416,13 +368,14 @@
     change(held);
     var now = held.focus && drawnRow(held.focus);
     if (now) {
-      var links = now.querySelectorAll("a");
-      (held.focus === focusedRow.getAttribute("data-item") && links[nth] || links[0]).focus({ preventScroll: true });
+      var openers = now.querySelectorAll("button");
+      (held.focus === focusedRow.getAttribute("data-item") && openers[nth] || openers[0]).focus({ preventScroll: true });
     }
     now = held.top && drawnRow(held.top);
     if (now) {
       window.scrollBy(0, now.getBoundingClientRect().top - from);
     }
+    return Boolean(now);
   }
 
   // stays is the id itself where its row is still listed, or else the next
@@ -512,6 +465,19 @@
     empty(says);
     var searching = words.length > 0;
     var hidden = searching ? hiddenRows.length : reading.total - shown.length;
+    if (changed()) {
+      says.appendChild(document.createTextNode("The filter is not at its first setting. "));
+      var back = make("button", "item-open", "Back to the first setting");
+      back.setAttribute("type", "button");
+      back.setAttribute("id", "work-items-first");
+      back.addEventListener("click", function () {
+        firstSetting();
+        chosen();
+        filterButton.focus();
+      });
+      says.appendChild(back);
+      says.appendChild(document.createTextNode(" "));
+    }
     says.appendChild(make("strong", "", counted(shown.length)));
     var after = searching ? " matching “" + search.value.trim() + "”. " : " of " + number(reading.total) + ". ";
     if (hidden > 0 && !(searching && matchesToo)) {
@@ -541,10 +507,10 @@
       });
       says.appendChild(button);
     }
-    var none = at("work-items-empty");
-    none.textContent = !searching && reading.total === 0 ? "The tracker holds no work items."
-      : hidden > 0 ? "The filter hides every item that matches."
-        : "No work item matches.";
+    var none = at("work-items-none");
+    none.textContent = "No row to show. " + (reading.total === 0 ? "The tracker holds no work items."
+      : hidden === 0 ? "No work item’s title or identifier matches “" + search.value.trim() + "”."
+        : "The filter hides " + (searching ? "every item that matches" : "every work item") + ": " + hiddenStates(hiddenRows, searching) + ".");
     setHidden(none, shown.length > 0 || waiting);
   }
 
@@ -553,12 +519,6 @@
   function cell(className) {
     var made = make("td", className);
     made.setAttribute("role", "cell");
-    return made;
-  }
-
-  function link(item) {
-    var made = make("a", "item-open", item.title || item.id);
-    made.setAttribute("href", "./#item=" + encodeURIComponent(item.id));
     return made;
   }
 
@@ -583,9 +543,7 @@
 
     var what = cell("work-item-what");
     var title = make("p", "work-item-title", "P" + item.priority + " ");
-    var opener = link(item);
-    opener.setAttribute("id", "open-" + item.id);
-    title.appendChild(opener);
+    title.appendChild(main.itemOpener(item.id, item.title || item.id));
     what.appendChild(title);
     what.appendChild(make("p", "work-item-id", item.id + (item.placed_first ? " · " + item.placed_first : "")));
 
@@ -618,7 +576,7 @@
     var mover = cell("work-item-next");
     if (item.after) {
       var other = make("p", "", item.after.says + ": ");
-      other.appendChild(link(item.after));
+      other.appendChild(main.itemOpener(item.after.id, item.after.title || item.after.id));
       if (item.after.title) {
         other.appendChild(make("span", "work-item-id", " " + item.after.id));
       }
@@ -636,35 +594,25 @@
 
   // ---- the documents being published ---------------------------------------------
 
-  // A list with nothing in it leaves its place to the line at the foot, as a
-  // section of the main page does, unless what says so is out of date or
-  // could not all be read.
+  // A list with nothing in it leaves its place to the line at the foot of the
+  // page, as every section does, unless what says so is out of date or could
+  // not all be read.
   function drawPublishing() {
-    var documents = reading.publishing || [];
-    var problem = reading.publishing_problem || "";
+    var documents = reading && reading.publishing || [];
+    var problem = reading ? reading.publishing_problem || "" : at("work-items-problem").textContent;
     var none = documents.length === 0;
-    var focused = document.activeElement && document.activeElement.id;
     var list = at("publishing-list");
     empty(list);
     documents.forEach(function (each) { list.appendChild(publishingRow(each)); });
-    at("publishing-problem").textContent = problem ? "This list may be missing some: " + problem : "";
+    at("publishing-problem").textContent = !problem ? "" : reading ? "This list may be missing some: " + problem : problem;
     setHidden(at("publishing-problem"), !problem);
     at("publishing-empty").textContent = "No document was being published" +
-      (outOfDate ? " at " + pageWords.moment(readAt()) + ". That reading is out of date, so it may not be so now." : ", as far as could be read.");
-    setHidden(at("publishing-empty"), !none);
-    setHidden(at("publishing-block"), none);
-    var named = none && !problem && !outOfDate;
-    setHidden(at("publishing"), named);
-    var line = at("empty-sections");
-    var words = named ? "Nothing to show in: " + at("publishing-heading").textContent + "." : "";
-    if (line.textContent !== words) {
-      line.textContent = words;
-    }
-    setHidden(line, !named);
-    foldPublishing();
-    if (focused && at(focused) && document.activeElement !== at(focused)) {
-      at(focused).focus({ preventScroll: true });
-    }
+      (outOfDate && reading ? " at " + pageWords.moment(readAt()) + ". That reading is out of date, so it may not be so now." : ", as far as could be read.");
+    setHidden(at("publishing-empty"), !none || !reading);
+    main.foldShownList("publishing-list", "Being published now (" + number(documents.length) + ")");
+    var gone = none && !problem && !outOfDate;
+    at("publishing").setAttribute("data-state", gone ? "empty" : "ready");
+    setHidden(at("publishing"), gone);
   }
 
   function publishingRow(each) {
@@ -672,7 +620,7 @@
     var title = make("p", "work-item-title");
     if (each.address) {
       var opener = make("a", "item-open", each.title);
-      opener.setAttribute("href", pageAddress.under(root, each.address));
+      opener.setAttribute("href", main.under(each.address));
       opener.setAttribute("id", "publishing-" + each.run_id);
       title.appendChild(opener);
     } else {
@@ -687,32 +635,6 @@
     made.appendChild(make("p", "work-item-step", each.since ? "since " + pageWords.moment(each.since) : "since: not recorded"));
     return made;
   }
-
-  // foldPublishing shows the rows the two buttons say to. What the reader
-  // chose is on the buttons, so a later reading draws the list as they left it.
-  function foldPublishing() {
-    var items = Array.prototype.slice.call(at("publishing-list").children);
-    var whole = showAll.getAttribute("data-whole") === "true";
-    var open = fold.getAttribute("aria-expanded") === "true";
-    fold.textContent = "Being published now (" + number(items.length) + ")";
-    items.forEach(function (each, place) { setHidden(each, !whole && place >= publishingAtFirst); });
-    setHidden(at("publishing-list"), !open);
-    showAll.textContent = whole ? "Show the first " + publishingAtFirst + " only" : "Show all " + number(items.length);
-    setHidden(at("publishing-more"), items.length <= publishingAtFirst || !open && whole);
-  }
-
-  fold.addEventListener("click", function () {
-    fold.setAttribute("aria-expanded", fold.getAttribute("aria-expanded") === "true" ? "false" : "true");
-    foldPublishing();
-  });
-  showAll.addEventListener("click", function () {
-    var whole = showAll.getAttribute("data-whole") !== "true";
-    showAll.setAttribute("data-whole", whole ? "true" : "false");
-    if (whole) {
-      fold.setAttribute("aria-expanded", "true");
-    }
-    foldPublishing();
-  });
 
   // ---- the filter -------------------------------------------------------------------
 
@@ -736,12 +658,16 @@
     return label;
   }
 
+  function firstSetting() {
+    choices = { details: {}, priorities: {} };
+  }
+
   // chosen takes a change to the filter: kept, drawn, and the finished items
   // asked for where the change shows some.
   function chosen() {
     keep(filterKey, JSON.stringify(choices));
     limit = pageOf;
-    readFinished(kept(storageKey));
+    readFinished();
     draw();
     drawMenu();
   }
@@ -809,9 +735,7 @@
         state.details.forEach(function (detail) { choices.details[detail.key] = true; });
       });
     }));
-    foot.appendChild(button("filter-first", "Back to the first setting", function () {
-      choices = { details: {}, priorities: {} };
-    }));
+    foot.appendChild(button("filter-first", "Back to the first setting", firstSetting));
     menu.appendChild(foot);
     menu.scrollTop = scrolled;
     if (focused && at(focused)) {
@@ -832,8 +756,10 @@
       openMenu(false);
     }
   });
+  // Escape closes the menu only where nothing is open over it: a card or the
+  // meanings of the states is closed first.
   document.addEventListener("keydown", function (event) {
-    if (event.key === "Escape" && !menu.hasAttribute("hidden")) {
+    if (event.key === "Escape" && !menu.hasAttribute("hidden") && !states.open && !document.querySelector(".popup:not([hidden])")) {
       openMenu(false);
       filterButton.focus();
     }
@@ -844,7 +770,7 @@
       matchesToo = false;
     }
     if (reading) {
-      readFinished(kept(storageKey));
+      readFinished();
       draw();
     }
   });
@@ -852,7 +778,9 @@
     keep(sortKey, sort.value);
     orderSays.textContent = orders[sort.value];
     limit = pageOf;
-    draw();
+    if (reading) {
+      draw();
+    }
   });
   next.addEventListener("click", function () {
     var from = limit;
@@ -861,7 +789,7 @@
     // The button may be gone, so the focus goes to the first row it added.
     var first = drawnRows()[from];
     if (first) {
-      first.querySelector("a").focus();
+      first.querySelector("button").focus();
     }
   });
 
@@ -891,7 +819,7 @@
 
   // The list opens from its link and from the address that link names.
   function openStates() {
-    if (window.location.hash === "#states" && !states.open) {
+    if (window.location.hash === "#states" && reading && !states.open) {
       states.showModal();
     }
   }
@@ -907,22 +835,41 @@
     }
   });
   window.addEventListener("hashchange", openStates);
-  openStates();
 
-  // ---- starting ------------------------------------------------------------------------
+  // ---- what the main page asks of the view -------------------------------------------
 
-  function start(current) {
+  // start reads the items with the token given and draws them with what the main
+  // page lends, and goes on reading them until stop.
+  function start(current, lent) {
+    stop();
+    main = lent;
+    token = current;
+    reading = null;
+    finished = null;
+    finishedProblem = "";
+    outOfDate = false;
+    view.setAttribute("data-state", "loading");
+    setHidden(at("publishing"), true);
+    read();
+  }
+
+  function stop() {
     generation += 1;
     finishedUnderWay = false;
-    setHidden(switchToken, false);
-    show(reading ? "ready" : "loading");
-    read(current);
+    window.clearTimeout(timer);
+    openMenu(false);
+    states.close();
   }
 
-  var held = kept(storageKey);
-  if (held !== "") {
-    start(held);
-  } else {
-    askForToken("");
+  // movedSince is whether the latest list has an item in another state or
+  // detail than its card, read before that list, says.
+  function movedSince(item) {
+    if (!reading || !item.placed || Date.parse(reading.observed_at) <= Date.parse(item.observed_at)) {
+      return false;
+    }
+    var row = known().filter(function (each) { return each.id === item.id; })[0];
+    return Boolean(row) && (row.state !== item.placed.state || row.detail !== item.placed.detail);
   }
+
+  return { start: start, stop: stop, movedSince: movedSince };
 })();

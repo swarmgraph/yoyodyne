@@ -539,7 +539,7 @@ func queuedApartSays(queues []MergeQueueStanding) string {
 // run asked to stop is counted as stopping, whatever its stage. A run with no
 // process behind it is left out, because the head says those apart
 // (withNoProcess). A run in a slot that nothing is taking up, or that waits on
-// something (RunningRun.Waits), is counted as "held by a run in Waiting" rather
+// something (RunningRun.Waits), is counted as "held by a run that waits" rather
 // than by its stage, so every slot the head counts taken is accounted for and
 // none is said as a developer working who is not.
 func doingOf(runs []RunningRun) string {
@@ -555,7 +555,7 @@ func doingOf(runs []RunningRun) string {
 		{StageIntegrating, "landing", "landing"},
 		{StageUnknown, "at a step this build does not know", "at a step this build does not know"},
 		{stopping, "being stopped", "being stopped"},
-		{waiting, "held by a run in Waiting", "held by runs in Waiting"},
+		{waiting, "held by a run that waits", "held by runs that wait"},
 	}
 	counts := map[Stage]int{}
 	for _, run := range runs {

@@ -2234,6 +2234,7 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	Step(ctx, "working out the state each work item is in")
 	standing.WorkItems = readWorkItemList(ctx, sources, &standing, waits.places, scope, listed, listedErr)
 	standing.sayWorkItemPlaces()
+	standing.MarkItemEntries()
 	standing.NameServedPassages(listed)
 	standing.TrackerListing = shared.listingAge()
 	standing.TrackerReach = reach

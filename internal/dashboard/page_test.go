@@ -1,6 +1,6 @@
 package dashboard
 
-// These tests are the evidence for the page: its ten sections, each with an
+// These tests are the evidence for the page: its nine sections, each with an
 // empty, a loading, and an error state beside its ready one, and the four
 // shown only where there is something to list, rendered from the read model
 // and from nothing else.
@@ -45,26 +45,27 @@ import (
 
 var updateRenders = flag.Bool("update-renders", false, "rewrite the rendered pages under testdata/renders from the fixtures")
 
-// sections are the ten the page always carries, by the id each carries in the
+// sections are the nine the page always carries, by the id each carries in the
 // shell, in the order the dashboard page design pass sets
 // (docs/designs/dashboard-design.md, under "The sections, in order"): what
 // waits on the operator,
-// the owner summary, Running now, the runs in flight waiting, where the work
-// stands, what waits on a decision, the problems, the spend, what finished,
+// the owner summary, the view of every work item, the roles at work, what
+// waits on a decision, the problems, the spend, what finished,
 // and the program managers.
-var sections = []string{"yours", "summary", "live", "paused", "pipeline", "waiting", "factory", "spend", "throughput", "managers"}
+var sections = []string{"yours", "summary", "work-items", "roles", "waiting", "factory", "spend", "throughput", "managers"}
 
 // shownWhenPresent are the sections the page shows only where the product has
 // what they list, and hides otherwise, so a page without them is the page it
-// was before they existed: the open epics, shown only in epic mode, the
+// was before they existed: the documents being published, which the view's own
+// script shows and hides, the open epics, shown only in epic mode, the
 // reports not yet handled, the merge queues, the
 // operator's interventions, the items he raised on purpose, the MCP calls, and the intake queries. Each opens hidden in its loading
 // state, carries the same four states as the rest, and is left out of a
 // scenario's render and matrix while it is hidden.
-var shownWhenPresent = []string{"epics", "reports", "queues", "interventions", "raised", "mcp", "intake"}
+var shownWhenPresent = []string{"publishing", "epics", "reports", "queues", "interventions", "raised", "mcp", "intake"}
 
 // pageOrder is every section in the order the page carries them.
-var pageOrder = []string{"yours", "epics", "summary", "live", "paused", "pipeline", "waiting", "factory", "reports", "queues", "spend", "throughput", "managers", "interventions", "raised", "mcp", "intake"}
+var pageOrder = []string{"yours", "epics", "summary", "work-items", "publishing", "roles", "waiting", "factory", "reports", "queues", "spend", "throughput", "managers", "interventions", "raised", "mcp", "intake"}
 
 // popups are the four dialogs the page opens over the sections: a grouping —
 // of the pipeline listed by title, or of the attention line listed by what
@@ -99,7 +100,7 @@ func strict(t *testing.T, name string, body []byte, into any) {
 	}
 }
 
-// The shell carries the ten sections and the four hidden ones,
+// The shell carries the nine sections and the hidden ones,
 // and each of them carries its four states with the lines the script fills, so
 // a section the script has not reached yet says it is reading rather than
 // being blank.
@@ -117,6 +118,10 @@ func TestTheShellCarriesEverySectionEachWithItsStates(t *testing.T) {
 			}
 		}
 		for _, line := range []string{"-problem", "-remedy", "-empty"} {
+			if id == "work-items" && line == "-empty" {
+				// The view says beside its filter why it has no row.
+				continue
+			}
 			if !strings.Contains(body, `id="`+id+line+`"`) {
 				t.Fatalf("section %q lacks its %s line:\n%s", id, line, body)
 			}
@@ -127,6 +132,9 @@ func TestTheShellCarriesEverySectionEachWithItsStates(t *testing.T) {
 			t.Fatalf("the shell lacks section %q opening hidden in its loading state:\n%s", id, body)
 		}
 		for _, line := range []string{"-problem", "-remedy", "-empty"} {
+			if id == "publishing" && line == "-remedy" {
+				continue
+			}
 			if !strings.Contains(body, `id="`+id+line+`"`) {
 				t.Fatalf("section %q lacks its %s line:\n%s", id, line, body)
 			}
@@ -686,22 +694,18 @@ func TestTheProgramManagersSectionReadsTheModel(t *testing.T) {
 	}
 }
 
-// Where the work stands reads the model's own figures: the startable count
-// arrives on the standing, and the script keeps no list of phases and makes
-// no subtraction of one line from another to get it.
-func TestThePipelineReadsTheModelsCountAndFold(t *testing.T) {
+// The page takes its counts and its words from the model: the script keeps no
+// list of phases and makes no subtraction of one line from another.
+func TestThePageReadsTheModelsCountsAndWords(t *testing.T) {
 	t.Parallel()
 	w := serve(t, stubReader{standing: standingWith("title")})
 	_, script := w.get("/assets/dashboard.js", nil)
-	// The groupings list what the model names — the admitted items, the
-	// startable ones, and the landed runs — rather than assembling a list from
-	// the other lines.
-	for _, expected := range []string{"standing.startable", `item.kind === "stalled"`, "standing.admitted_items", "standing.startable_items", "period.landed_items", `"/api/items/" + encodeURIComponent(id)`} {
+	for _, expected := range []string{"standing.running_says", "standing.no_developer_says", `item.kind === "stalled"`, "entry.on_item_row", "period.landed_items", `"/api/items/" + encodeURIComponent(id)`} {
 		if !strings.Contains(script, expected) {
 			t.Fatalf("the script does not read %q from the model:\n%s", expected, script)
 		}
 	}
-	for _, forbidden := range []string{`"checking"`, `"cleaning_up"`, `"completing"`, "standing.admitted -"} {
+	for _, forbidden := range []string{`"checking"`, `"cleaning_up"`, `"completing"`, "standing.admitted"} {
 		if strings.Contains(script, forbidden) {
 			t.Fatalf("the script derives what the model provides, through %q:\n%s", forbidden, script)
 		}
@@ -914,6 +918,10 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 		}
 	}
 	for _, id := range sections {
+		if id == "work-items" {
+			// Its rows are drawn by work-items.js, which the browser tests hold.
+			continue
+		}
 		for _, state := range sectionStates {
 			if !reached[id][state] {
 				t.Errorf("no scenario renders section %s in its %s state", id, state)
@@ -938,6 +946,9 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 	// where no epic was open in a reading now out of date, and is never unreadable, because a record of the epics that
 	// cannot be read says no mode, and the section is then not shown at all.
 	for _, id := range shownWhenPresent {
+		if id == "publishing" {
+			continue
+		}
 		reaches, never := []string{"hidden", "error", "ready"}, []string{"loading", "empty"}
 		if id == "epics" {
 			reaches, never = []string{"hidden", "empty", "ready"}, []string{"loading", "error"}
@@ -1084,35 +1095,16 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 		},
 		"intake-queries-unreadable": {"Could not be read: the intake record could not be read: read the intake record in /state/intake: permission denied"},
 		"busy": {
-			// Each run names the developer slot it is in and what that slot
-			// prefers, a slot with no preference included.
-			`<p class="card-slot">In developer slot 1, which prefers the reliability label.</p>`,
-			`<p class="card-slot">In developer slot 2, which prefers the usability, product or performance labels.</p>`,
-			`<p class="card-slot">In developer slot 3, which prefers no label.</p>`,
+			// How many developer slots are taken and what the developers in them
+			// do is said above the work items.
+			`<p id="under-way" class="under-way">3 of 3 developer slots taken: 1 developing, 1 in review, 1 landing.</p>`,
+			`<h2 id="roles-heading">Roles at work</h2>`,
+			`data-fold="turns" aria-expanded="true">Turns in flight (1)</button>`,
+			`<a id="problems-link" class="page-link" href="#factory">Problems: 5</a>`,
 			// Each account's provider usage at the top of Spend, in the model's
 			// own sentence, and an account with none said in words.
 			"default: 41% of the week used (fable 62%), resets 2026-09-24 20:00 PDT",
 			"pool-b: no reading yet",
-			"Dashboard 3 of 3: the page, five sections, with its empty, loading, and error states",
-			"cost unknown (its event log is gone)",
-			"approved, resuming integration",
-			// A run waiting to try an install step again says, in place of its
-			// phase, which step and the local time of the next try.
-			`the install step "npm packages" failed on dependency files that have installed on this machine before, so the cause is most likely the network or the package registry; trying again at 07:05 PDT (try 1 of 3)`,
-			// The effort level beside the model it was asked of.
-			"claude-code · claude-opus-5 · medium effort · account pool-b",
-			// The held-back work by what it waits on, each pile with its next step
-			// and whose it is, and what else holds it beside the piles; the ready
-			// work waiting for a slot counted apart from it; and whether any of it
-			// is the operator's.
-			"waits on the development manager's decision about a stopped run",
-			"next: she decides what becomes of each stopped run: a repair, a re-run, a wait, a re-scope, or an escalation; whose: the development manager's",
-			"waits on the harness carrying out a decision already recorded",
-			"is done in the Lead Product Manager's conversation, not by a run",
-			"is parked by the Lead Product Manager",
-			`<span class="stage-detail">awaiting a decision: 1, awaiting carry-out: 1</span>`,
-			`<span class="stage-unit">3 ready, waiting for a developer slot; 3 slots, all taken</span>`,
-			`<p id="pipeline-note" class="footnote">Nothing here is the operator's: only a change to the fundamental goals or an act only a person can perform is, and nothing here waits on one.</p>`,
 			// What waits on the operator is counted once, in the first section's
 			// heading, and the header's link says the same count. Everything
 			// waiting on anybody is listed from Waiting on a decision by "List
@@ -1147,27 +1139,24 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			"2 waiting behind it; stood 8 days 5 hours; money not recorded",
 			"none admitted yet",
 		},
-		// Each run names its developer slot and what that slot prefers, a slot
-		// with no preference says so, and an idle slot is still listed.
+		// Each free slot is listed with what it prefers, and one with no
+		// preference says so.
 		"slots": {
-			`<p class="card-slot">In developer slot 1, which prefers the reliability label.</p>`,
-			`<li class="slot-idle">Developer slot 2 is free and prefers the usability, product or performance labels.</li>`,
-			`<li class="slot-idle">Developer slot 3 is free and prefers no label.</li>`,
+			`<li>Developer slot 2 is free and prefers the usability, product or performance labels.</li>`,
+			`<li>Developer slot 3 is free and prefers no label.</li>`,
 		},
 		// In epic mode with nothing in the named epics ready, the free slots are
 		// said as free for that reason, and not as a problem.
 		"slots-epics": {
-			`data-fold="slots-for-epics" aria-expanded="true">Why the free developer slots take nothing in epic mode</button>`,
-			`<ul id="slots-for-epics" class="slots-idle">`,
-			`<li class="slot-idle">2 developer slots are free because nothing in the epics you named is ready to start, and while epic mode is on nothing outside them starts. This is not a problem; the members wait on:</li>`,
-			`<li class="slot-idle">In yoyodyne-ifd.429: Review threads (yoyodyne-ifd.429.3) has a change waiting on GitHub's checks</li>`,
-			`<li class="slot-idle">In yoyodyne-ifd.430: none of its 2 members still to do is ready to start</li>`,
+			`<li>2 developer slots are free because nothing in the epics you named is ready to start, and while epic mode is on nothing outside them starts. This is not a problem; the members wait on:</li>`,
+			`<li>In yoyodyne-ifd.429: Review threads (yoyodyne-ifd.429.3) has a change waiting on GitHub's checks</li>`,
+			`<li>In yoyodyne-ifd.430: none of its 2 members still to do is ready to start</li>`,
 		},
 		"slots-idle": {
-			`<li class="slot-idle">Developer slot 1 is free and prefers the reliability label.</li>`,
-			`<li class="slot-idle">Developer slot 2 is free and prefers the usability, product or performance labels.</li>`,
-			`<li class="slot-idle">Developer slot 3 is free and prefers no label.</li>`,
-			"no run is being worked on, and no conversation has a turn in flight.",
+			`data-fold="slots-idle" aria-expanded="false">Free developer slots (3), and what each prefers</button>`,
+			`<li>Developer slot 1 is free and prefers the reliability label.</li>`,
+			`<li>Developer slot 2 is free and prefers the usability, product or performance labels.</li>`,
+			`<li>Developer slot 3 is free and prefers no label.</li>`,
 		},
 		// The reports line yoyo status prints, and under it each addressee's
 		// figures in the model's words.
@@ -1179,57 +1168,21 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			"Lead Product Manager: 4 unhandled; no pass reads them",
 			"no role named: 3 unhandled; no pass reads them",
 		},
-		"grouping-slots": {"developing, 15 minutes elapsed, in developer slot 1, which prefers the reliability label"},
-		// Every slot held, one run in its checks, a document publication with no
-		// phase, and two runs waiting on GitHub's checks: the figure is the read
-		// model's, counting developers out of the slots and the publication
-		// apart; the run in its checks says so; the publication is titled as
-		// what it is and said as starting; each wait is drawn once, in Waiting,
-		// and only the one GitHub has decided as a problem.
-		"running-figure": {
-			"<span>Developer slots: 3 of 3 developer slots taken: 2 developing, 1 in its checks; 1 document publication. </span>",
-			`<button class="grouping-open stage-list" type="button" data-grouping="running">List the 3 items</button>`,
-			`aria-expanded="true">Runs and turns being worked on (4)</button>`,
-			`<span class="state-word tone-working">running the checks</span>`,
-			`<span class="card-kind">document publication</span>`,
-			`<span class="state-word tone-working">starting, no phase recorded yet</span>`,
-			`<h3 class="card-title">document forward-progress (Forward progress)</h3>`,
-			`<li class="card card-wait tone-waiting edge-waits">`,
-			`<span class="state-word tone-waiting">not being worked on</span>`,
-			`<p class="card-waits">Waiting on GitHub's checks (check) on commit 0123456789ab; since 2026-09-19 04:05 PDT.</p>`,
-			`<li class="card card-wait card-wait-decided tone-wrong edge-waits">`,
-			`<p class="card-waits">GitHub's checks have answered: every required check passed; nothing has taken the change up yet, and the harness moves it next; since 2026-09-19 05:05 PDT.</p>`,
-			`<p class="problem">GitHub has decided (every required check passed`,
-			`aria-expanded="true">Runs in flight not being worked on (2)</button>`,
-		},
-		// The mix of November 24, 2026, with every other kind of wait beside
-		// it: Running now draws the one run in its checks and counts only it;
-		// Waiting draws the rest, each saying what it waits on and since when,
-		// a run with no process saying so.
-		"waiting": {
-			`aria-expanded="true">Runs and turns being worked on (1)</button>`,
-			"<span>Developer slots: 2 of 3 developer slots taken: 1 in its checks, 1 held by a run in Waiting. </span>",
-			`aria-expanded="true">Runs in flight not being worked on (11)</button>`,
-			`<p class="card-waits">Waiting on GitHub's checks (test, race, vet) on commit 1a2b3c4d5e00; since 2026-11-23 12:57 PST.</p>`,
-			`<p class="card-waits">Waiting on other work it depends on: (P1) The tracker reads labels (yoyodyne-ifd.432.2); since 2026-11-24 06:00 PST.</p>`,
-			`<p class="card-waits">Waiting on its item being in an epic the operator named, or epic mode being turned off; since 2026-11-24 07:00 PST.</p>`,
-			`<p class="card-waits">Its review is waiting on the hold on reviews on claude-code`,
-			`<p class="card-waits">Approved and waiting for GitHub to be reachable again`,
-			`<p class="card-waits">Waiting on the shared remote: the shared remote has not taken this run's review round`,
-			`<p class="card-waits">No process is working on it: no process holds it`,
-		},
-		"grouping-running-figure": {"running the checks, 50 minutes elapsed, in developer slot 1, which prefers no label"},
+		// The figure is the read model's, counting developers out of the slots,
+		// the publication apart, and a slot held by a run that waits as that.
+		"running-figure": {`<p id="under-way" class="under-way">3 of 3 developer slots taken: 2 developing, 1 in its checks; 1 document publication.</p>`},
+		"waiting":        {`<p id="under-way" class="under-way">2 of 3 developer slots taken: 1 in its checks, 1 held by a run that waits.</p>`},
 		// With nothing in them, the sections leave their places and the line at
 		// the foot names them; Waiting on you keeps its place and says so.
-		"quiet": {`<p id="yours-empty" class="empty">Nothing waits on you.</p>`, `<p id="empty-sections" class="empty-sections" tabindex="-1">Nothing to show in: Running now, Waiting, Where the work stands, Waiting on a decision, Problems, Spend, What finished, Program managers.</p>`},
+		"quiet": {`<p id="yours-empty" class="empty">Nothing waits on you.</p>`, `<p id="empty-sections" class="empty-sections" tabindex="-1">Nothing to show in: Roles at work, Waiting on a decision, Problems, Spend, What finished, Program managers.</p>`},
 		// The same page read once and not again since: each section keeps its
 		// place, says when it was read, and is not named in the line, and
 		// Waiting on you never says that nothing waits on him now.
-		"quiet-old": {`<p id="yours-empty" class="empty">Nothing waited on you at 14:05 UTC, when this was last read. That reading is out of date, so something may wait on you now.</p>`, `href="#yours">Waiting on you: the last reading is out of date</a>`, `<p id="empty-sections" class="empty-sections" tabindex="-1" hidden></p>`, `<p id="epics-empty" class="empty">Every epic you named has ended. That was read at 14:05 UTC and is out of date, so it may not be so now.</p>`, "Nothing waits on a decision by a role, on other work, or on the harness. That was read at", "Nothing is being worked on, and no conversation has a turn in flight. That was read at", "No run in flight is waiting on anything. That was read at", "The backlog is empty: nothing is admitted. That was read at", "Nothing ran in the last 7 days", "Nothing is recorded as spent: no run, conversation, branch review, side thread, or exchange here has a priced record.", "Nothing is down, stalled, or slowed, and no work is held on provider capacity. That was read at", "No instance of the program manager role is configured, and none has a restart request open. That was read at"},
+		"quiet-old": {`<p id="yours-empty" class="empty">Nothing waited on you at 14:05 UTC, when this was last read. That reading is out of date, so something may wait on you now.</p>`, `href="#yours">Waiting on you: the last reading is out of date</a>`, `<p id="empty-sections" class="empty-sections" tabindex="-1" hidden></p>`, `<p id="epics-empty" class="empty">Every epic you named has ended. That was read at 14:05 UTC and is out of date, so it may not be so now.</p>`, "Nothing but work items waits on a decision, on other work, or on the harness. That was read at", "No conversation has a turn in flight. That was read at", `<a id="problems-link" class="page-link" href="#factory">Problems: the last reading is out of date</a>`, "Nothing ran in the last 7 days", "Nothing is recorded as spent: no run, conversation, branch review, side thread, or exchange here has a priced record.", "Nothing is down, stalled, or slowed, and no work is held on provider capacity. That was read at", "No instance of the program manager role is configured, and none has a restart request open. That was read at"},
 		// What waits on the operator could not be read, so it is said as that
 		// and never as nothing waiting, and the queue could not be read.
-		"degraded":   {`<p id="yours-problem" class="problem">Could not be read: the recorded directives could not be read`, `<a id="yours-link" class="page-link yours-link" href="#yours">Waiting on you: could not be read</a>`, `<p id="pipeline-problem" class="problem">Could not be read: the admitted work could not be read`},
-		"unreadable": {"Could not be read: the recorded runs could not be read: open runs: input/output error", "Could not be read: the spend could not be read: open streams: input/output error", "yoyo doctor says whether bd answers in this checkout"},
+		"degraded":   {`<p id="yours-problem" class="problem">Could not be read: the recorded directives could not be read`, `<a id="yours-link" class="page-link yours-link" href="#yours">Waiting on you: could not be read</a>`, "<li>Could not be read: the admitted work could not be read"},
+		"unreadable": {"Could not be read: the recorded runs could not be read: open runs: input/output error", "Could not be read: the spend could not be read: open streams: input/output error"},
 		// Nothing waits on the operator and everything waits on a role or the
 		// harness: the commonest real case. Waiting on you is one line, and
 		// every role's wait is in Waiting on a decision.
@@ -1242,16 +1195,11 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			"the development manager has been unavailable since 2026-09-19 05:02 PDT: its last 3 passes each ended without completing",
 		},
 		"held": {
-			`<p id="banner" class="banner" role="status">Every role is paused`, "Slowed (4): work running slower or limited, including work held until the AI provider has capacity", "every role is held by the provider's usage limit, since 2026-09-19 05:02 PDT, until 2026-09-19 11:50 PDT", "are ready and nothing is choosing work: Paused on the provider's usage limit until 2026-09-19 11:50 PDT", "next: the harness asks again when the provider's usage limit resets; whose: nobody's", "Nothing here is the operator's: only a change to the fundamental goals or an act only a person can perform is", "the harness is choosing nothing: Paused on the provider's usage limit until 2026-09-19 11:50 PDT",
+			`<p id="banner" class="banner" role="status">Every role is paused`, "Slowed (4): work running slower or limited, including work held until the AI provider has capacity", "every role is held by the provider's usage limit, since 2026-09-19 05:02 PDT, until 2026-09-19 11:50 PDT", "The harness is choosing nothing: Paused on the provider's usage limit until 2026-09-19 11:50 PDT",
 			// One thing waiting, the provider holding every role, and it is the
 			// harness's rather than the operator's: the registry gives it to the
 			// harness, which resumes the roles when the limit resets.
 			`<p id="yours-empty" class="empty">Nothing waits on you.</p>`, `<button class="grouping-open stage-list" type="button" data-grouping="attention">List the 1 item</button>`,
-			// Each item the page lists is named as the read model names it: its
-			// priority and labels, its title, and its id; one the tracker does not
-			// hold says so.
-			`data-item="yoyodyne-ifd.212">(P2, observability) Recurring tasks say when a firing was skipped (yoyodyne-ifd.212)</button>`,
-			`data-item="yoyodyne-ifd.230">yoyodyne-ifd.230 (not in the tracker)</button>`,
 		},
 		// A failed poll backs the page off: it says when it asks again, later
 		// than its ordinary clock.
@@ -1314,28 +1262,25 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			"branch: yoyodyne/yoyodyne-ifd-141-3/c07d6849",
 			"developer session: 0f2c41ab-7e05-4c3d-9a1b-6e8f0d2a4c71",
 		},
+		// The same card after another standing: its stage, time and cost have
+		// moved on, and it names the run's newest result.
+		"card-moves-on": {
+			`<p class="card-run-flight">in flight — running the checks, 22 minutes elapsed, $5.80 so far, in developer slot 1, which prefers the reliability label</p>`,
+			"<li>claude-code · claude-opus-5 · account default</li>", "<li>newest result: the checks passed, 14:14 UTC</li>",
+		},
+		"card-waits": {"<li>not being worked on: waiting on GitHub's checks (check) on commit 0123456789ab; since 2026-09-19 04:05 PDT</li>"},
+		// What waits on a role about the item itself is whole on its card.
+		"card-blocked": {"<dt>Waiting on the Lead Product Manager</dt>", `yoyodyne-ifd.188 is admitted for "conversation:product-manager" rather than a developer run`, "<dt>Who acts next</dt>"},
 		"card-loading": {"Reading the work item…", `<h2 id="card-heading" class="popup-title">yoyodyne-ifd.201</h2>`},
 		"card-missing": {`<p id="card-empty" class="empty">No work item is recorded under yoyodyne-ifd.212`},
 		"card-refused": {"Could not be read: the work item could not be read: bd show failed", "yoyo status yoyodyne-ifd.230 says the same thing at the terminal"},
 		// The grouping: the items behind a figure, by title, each a button that
 		// opens its card, with the pipeline's own word for it beside.
-		"grouping": {
-			`<h2 id="grouping-heading" class="popup-title">Held back (6 items)</h2>`,
-			`<button class="item-open grouping-title" type="button" data-item="yoyodyne-ifd.200">Slack threads carry the item's title</button>`,
-			`<span class="grouping-detail">waiting on yoyodyne-ifd.199</span>`,
-			`data-item="yoyodyne-ifd.219"`,
-		},
 		"grouping-landed": {`Landed last 7 days (4 items)`, "from 2026-09-13, local days, newest first", `data-item="yoyodyne-ifd.439"`, "landed 13:41 UTC", `data-item="yoyodyne-ifd.435"`},
-		"grouping-empty":  {`<h2 id="grouping-heading" class="popup-title">Startable</h2>`, "the harness is choosing nothing: Paused on the provider's usage limit until 2026-09-19 11:50 PDT", `<p id="grouping-empty" class="empty">No admitted item is startable.</p>`},
-		"grouping-error":  {`<h2 id="grouping-heading" class="popup-title">Admitted</h2>`, "Could not be read: the admitted work could not be read: bd list", "yoyo doctor says whether bd answers in this checkout"},
 		// The card over the grouping it was opened from: a stopped run with its
 		// change preserved, said as `yoyo status` says it.
 		"grouping-card": {
-			`<h2 id="grouping-heading" class="popup-title">Held back: waits on the development manager's decision about a stopped run (1 item)</h2>`,
-			"next: she decides what becomes of each stopped run", `data-item="yoyodyne-ifd.153"`,
-			// Each held item says since when, in the reader's zone — the renders are
-			// drawn in UTC — and how long before the reading that was.
-			"held since Sep 10, 08:00 UTC, 9 days 6 hours ago; run run-5035c832 stopped on it",
+			`<h2 id="grouping-heading" class="popup-title">Landed last 7 days`,
 			`<h2 id="card-heading" class="popup-title">Triage names the phase a run stopped in</h2>`,
 			`<p class="card-run-preserved">preserved: stopped, in review — work preserved</p>`,
 			"reason: review: the reviewer asked for repair 3 times",
@@ -1416,9 +1361,9 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 		// Free slots beside ready items with a reason on record are said with
 		// what is under way and what the items wait for.
 		"ready-behind-work": {"No developer is working right now; 2 pieces are at GitHub's checks and 1 is landing. ",
-			"3 developer slots are free; 3 ready items wait: it changes the same files as work-one", "each ready item waits for something, and Held back says what"},
-		"ready-at-pull-request-limit": {"2 ready items wait: 2 pull requests are waiting (the limit is 2)", "whose: the harness"},
-		"ready-unknown-reason":        {"2 ready items wait: the moon is in the wrong phase", "next: nothing this build can name: the scheduler looks again at its next pull</span>"},
+			"3 developer slots are free; 3 ready items wait: it changes the same files as work-one", "None of 3 developer slots taken."},
+		"ready-at-pull-request-limit": {"2 ready items wait: 2 pull requests are waiting (the limit is 2)"},
+		"ready-unknown-reason":        {"2 ready items wait: the moon is in the wrong phase"},
 		// While epic mode is on, a report no pass will start for is in its
 		// list's own group outside the open epics, uncounted, under its
 		// sentence; a critical one stays under its role, marked critical; and
@@ -1573,11 +1518,10 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			t.Errorf("the %s render does not open on what waits on the operator", scenario)
 		}
 	}
-	// The held items are listed oldest hold first, in the order the model gave
-	// them. The two held waits are two piles now, so the order is read where
-	// both are listed: the whole of what is held back.
-	if held := page("grouping"); !strings.Contains(held, "held since 11:05 UTC") || strings.Index(held, "held since Sep 10") > strings.Index(held, "held since 11:05 UTC") {
-		t.Errorf("what is held back does not list the oldest hold first")
+	// An entry about one item, which the read model says is on that item's row,
+	// is not in Waiting on a decision, and one that only names an item is.
+	if rows := page("on-item-rows"); strings.Contains(rows, `data-blocked-group="product-manager"`) && strings.Contains(rows, "yoyodyne-ifd.188 is admitted for") || !strings.Contains(rows, `data-blocked-group="architect"`) || !strings.Contains(rows, "Waiting on the Lead Product Manager: 1") {
+		t.Error("Waiting on a decision keeps an entry that is on its item's row, or drops one that is not")
 	}
 	for _, scenario := range []string{"degraded", "unreadable"} {
 		if body := page(scenario); strings.Contains(body, `<span class="figure">0</span>`) || strings.Contains(body, "Waiting on you: 0") {
@@ -1593,49 +1537,20 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			t.Errorf("the %s render carries a pop-up nobody opened", scenario)
 		}
 	}
-	for scenario, beneath := range map[string]string{"card": "busy", "grouping-error": "busy", "closed": "busy", "attention-amendment": "busy", "attention-error": "busy", "spend-days": "busy", "report": "busy"} {
+	for scenario, beneath := range map[string]string{"card": "busy", "closed": "busy", "attention-amendment": "busy", "attention-error": "busy", "spend-days": "busy", "report": "busy"} {
 		if body := page(scenario); strings.Contains(body, `class="panel `) || !strings.Contains(body, "the "+beneath+" render") {
 			t.Errorf("the %s render does not stand alone over the %s render", scenario, beneath)
 		}
 	}
-	// Every item the busy page names opens a card, from Running now and from
-	// every grouping: the title and the id of each running item, and each entry
-	// of a grouping, carry the item they open.
-	for _, id := range []string{"yoyodyne-ifd.141.3", "yoyodyne-ifd.201", "yoyodyne-ifd.212", "yoyodyne-ifd.230"} {
-		if strings.Count(page("busy"), `data-item="`+id+`"`) != 2 {
-			t.Errorf("the busy render does not open %s from both its title and its id", id)
-		}
-	}
-	for _, key := range []string{"admitted", "held", "startable", "running", "landed:today", "landed:week", "pile:held-decision", "pile:held-carry-out", "pile:directive", "attention", "spend:days"} {
+	for _, key := range []string{"landed:today", "landed:week", "attention", "spend:days"} {
 		if !strings.Contains(page("busy"), `data-grouping="`+key+`"`) {
 			t.Errorf("the busy render has nothing that opens the %s grouping", key)
-		}
-	}
-	// Two groups of one kind each open their own list: its title, and its items
-	// and no other group's.
-	for scenario, list := range map[string]struct {
-		title string
-		items []string
-	}{
-		"grouping-first-reason":  {"Held back: are ready and sequenced behind work in flight that they would race (2 items)", []string{"item-a", "item-b"}},
-		"grouping-second-reason": {"Held back: is ready, and the scheduler says why they have not started: held: the moon is in the wrong phase (1 item)", []string{"item-c"}},
-		"grouping-first-parent":  {"Held back: is blocked through parent-one, which waits on work-one and holds back the items under it (1 item)", []string{"item-d"}},
-		"grouping-second-parent": {"Held back: are blocked through parent-two, which waits on work-two and holds back the items under it (2 items)", []string{"item-e", "item-f"}},
-	} {
-		body := page(scenario)
-		if !strings.Contains(body, `<h2 id="grouping-heading" class="popup-title">`+list.title+`</h2>`) {
-			t.Errorf("the %s render is not titled %q", scenario, list.title)
-		}
-		for _, id := range []string{"item-a", "item-b", "item-c", "item-d", "item-e", "item-f"} {
-			if listed := strings.Contains(body, `data-item="`+id+`"`); listed != slices.Contains(list.items, id) {
-				t.Errorf("the %s render lists %s: %t, want %t", scenario, id, listed, !listed)
-			}
 		}
 	}
 	// A section whose one source could not be read says why in its error
 	// state and offers no list of what it could not read; the spend, which
 	// was read, still opens its month.
-	for key, offered := range map[string]bool{"admitted": false, "held": false, "startable": false, "attention": false, "spend:days": true} {
+	for key, offered := range map[string]bool{"attention": false, "spend:days": true} {
 		if strings.Contains(page("degraded"), `data-grouping="`+key+`"`) != offered {
 			t.Errorf("the degraded render offers the %s list: %t, want %t", key, !offered, offered)
 		}
@@ -1784,45 +1699,8 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 	// checks appear only in Running, never among ended-run attention.
 	var steps readmodel.Standing
 	strict(t, "standing-run-steps", fixture(t, "standing-run-steps"), &steps)
-	if !strings.Contains(page("run-steps"), "Checks still running") || strings.Contains(page("attention-run-steps"), "run-live") {
-		t.Error("live checks must be running, absent from attention")
-	}
-	// A wait on GitHub's checks is never titled a developer run or drawn as a
-	// run with no process, however old; a publication is never listed among the
-	// developer runs; and the no-process drawing is kept for a run parked on
-	// nothing.
-	figure := page("running-figure")
-	if strings.Count(figure, `<span class="card-kind">developer run</span>`) != 3 || strings.Contains(figure, "card-run-no-process") || strings.Contains(figure, "No process can be found") {
-		t.Error("the running-figure page titles a wait or a publication as a developer run, or draws a wait as a run with no process")
-	}
-	if strings.Count(figure, `<p class="problem">GitHub has decided`) != 1 {
-		t.Error("only the wait GitHub has decided is drawn as a problem")
-	}
-	if listed := page("grouping-running-figure"); strings.Contains(listed, "forward-progress") || strings.Contains(listed, "yoyodyne-ifd.420.1") {
-		t.Error("the list of developer runs carries the publication or a wait")
-	}
-	if !strings.Contains(page("degraded"), "card-run-no-process") {
-		t.Error("a run with no process and no wait has lost its drawing")
-	}
-	// Running now and Waiting never draw the same run, and a run with no
-	// process is drawn in Waiting, saying so.
-	waiting := page("waiting")
-	drawn := func(id string) string {
-		_, after, _ := strings.Cut(waiting, `<section id="`+id+`"`)
-		body, _, _ := strings.Cut(after, "</section>")
-		return body
-	}
-	live, held := drawn("live"), drawn("paused")
-	for _, run := range []string{"run-ci-0", "run-ci-4", "run-dep", "run-epic", "run-guard", "run-forge", "run-remote", "run-dead"} {
-		if strings.Contains(live, run) || !strings.Contains(held, run) {
-			t.Errorf("run %s is not drawn in Waiting alone", run)
-		}
-	}
-	if !strings.Contains(live, "run-432-1") || strings.Contains(held, "run-432-1") {
-		t.Error("the run in its checks is not drawn in Running now alone")
-	}
-	if !strings.Contains(held, "card-run-no-process") {
-		t.Error("the run with no process is not drawn as one in Waiting")
+	if strings.Contains(page("attention-run-steps"), "run-live") {
+		t.Error("live checks must be absent from attention")
 	}
 	if len(steps.NeedsHuman) != 4 {
 		t.Fatal("expected cleanup and dropped-merge decisions to be separate entries")

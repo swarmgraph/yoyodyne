@@ -19,7 +19,6 @@ func TestEveryPageLoadsTheOneDashboardsBarWithItsBuild(t *testing.T) {
 		"/":                `<script src="assets/machine-bar.js" data-build="v0.8.0-test"></script>`,
 		"/backlog":         `<script src="assets/machine-bar.js" data-build="v0.8.0-test"></script>`,
 		"/delivery":        `<script src="assets/machine-bar.js" data-build="v0.8.0-test"></script>`,
-		"/work-items":      `<script src="assets/machine-bar.js" data-build="v0.8.0-test"></script>`,
 		"/documents":       `<script src="assets/machine-bar.js" data-build="v0.8.0-test"></script>`,
 		"/documents/brief": `<script src="../assets/machine-bar.js" data-build="v0.8.0-test"></script>`,
 	} {

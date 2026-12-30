@@ -109,7 +109,9 @@ var scenarios = map[string]scenario{
 	"epics": {standing: "standing-quiet", throughput: "throughput-quiet", spend: "spend-quiet", epics: "epics-cards"},
 	"goal":  {standing: "standing-quiet", throughput: "throughput-quiet", spend: "spend-quiet", epics: "epics-off"},
 	// work-items is the quiet dashboard with an item in every state and detail
-	// on its work items page, and work-items-old the same out of date.
+	// in its view of the work items, and work-items-old the same out of date.
+	// Every other sample whose tracker could be read has the same items where
+	// its standing admits work, and none where it admits nothing.
 	"work-items":     {standing: "standing-quiet", throughput: "throughput-quiet", spend: "spend-quiet", workItems: true},
 	"work-items-old": {standing: "standing-quiet", throughput: "throughput-quiet", spend: "spend-quiet", workItems: true, workItemsOld: true},
 	// one-dashboard is the work-items dashboard as the factory yoyodyne of a
@@ -502,6 +504,7 @@ func reader(dir string, s scenario) (dashboard.Reader, error) {
 		if err := decode(sample.spend, &r.spend); err != nil {
 			return nil, fmt.Errorf("the long sample's spend: %w", err)
 		}
+		r.standing.WorkItems = longWorkItems(r.standing.ObservedAt)
 		return r, nil
 	}
 	if s.standing != "" {
@@ -522,8 +525,11 @@ func reader(dir string, s scenario) (dashboard.Reader, error) {
 			return nil, err
 		}
 	}
-	if s.workItems {
+	switch {
+	case s.workItems || r.standing.Admitted > 0:
 		r.standing.WorkItems = everyWorkItem(r.standing.ObservedAt)
+	case s.standing != "" && r.standing.NotStartableProblem == "":
+		r.standing.WorkItems = noWorkItems(r.standing.ObservedAt)
 	}
 	if s.workItemsOld {
 		failed := r.standing.ObservedAt

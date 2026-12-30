@@ -1194,8 +1194,8 @@ and every work item the tracker holds, open and closed, with when it was filed
 and closed, its priority, labels, who does it, whether it is ready or waiting,
 and who filed it, at /api/backlog, which the backlog page at /backlog charts,
 and every work item with the one state it is in at /api/work-items, which the
-work items page at /work-items lists; the page shells at /, /work-items,
-/backlog, and /delivery and their own script and style are
+page at / lists as its work items, and which /work-items leads to; the page
+shells at /, /backlog, and /delivery and their own script and style are
 static text with nothing of the read model in them, served to the browser before
 it has a token. Everything else is refused: a request for the read model with no
 token or the wrong one, a Host or Origin that is not the address it bound, and

@@ -84,6 +84,17 @@ func (p *workItemPlacer) readPublishing() ([]DocumentPublishing, string) {
 			documents = append(documents, publishing(state, step, at.since))
 		}
 	}
+	// A confirmed document whose run has not started, and one held after
+	// returned runs, are on their way too: no run in flight carries either.
+	note(p.standing.DocumentsWaitingProblem)
+	for _, wait := range p.standing.DocumentsWaitingForSlot {
+		why := cmp.Or(wait.Outside, wait.Behind, "a document landing to free")
+		documents = append(documents, notStarted(wait.RunID, wait.DocumentID, wait.Title, "Waiting to start: "+why, wait.Since))
+	}
+	note(p.standing.DocumentsHeldProblem)
+	for _, held := range p.standing.DocumentsHeld {
+		documents = append(documents, notStarted(held.LastRun, held.Document, held.Title, "Held for the development manager: "+held.Why, held.Since))
+	}
 	slices.SortFunc(documents, func(a, b DocumentPublishing) int {
 		switch {
 		case a.Since == nil && b.Since != nil:
@@ -120,6 +131,17 @@ func publishingStep(at placed) string {
 		step += ": " + at.says
 	}
 	return step
+}
+
+// notStarted is the line of a document no run is publishing now.
+func notStarted(runID, id, title, step string, since time.Time) DocumentPublishing {
+	line := DocumentPublishing{RunID: runID, ID: id, Title: cmp.Or(strings.TrimSpace(title), id, "A document its record does not name"),
+		NoPage: "no run is publishing it now", Step: singleLine(step, maxRowSaysBytes)}
+	if !since.IsZero() {
+		at := since.UTC()
+		line.Since = &at
+	}
+	return line
 }
 
 // publishing is one document's line. A document has a page once a copy of it

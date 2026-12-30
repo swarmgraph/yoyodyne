@@ -7,7 +7,7 @@
 
    Two rules run through it. Every distinction survives without colour — a
    state is a word as well as a tint, a problem is "Could not be read" as well
-   as a red rule, the largest pile is listed first as well as being bold — so the
+   as a red rule — so the
    page reads the same in greyscale, in forced-colours mode, and to a reader who
    cannot tell the tints apart. And polish never implies precision the model did
    not claim: a figure that is a floor says "at least", a figure nobody could
@@ -356,7 +356,7 @@ textarea:focus-visible {
 
 /* ---- the openers ----------------------------------------------------------- */
 
-/* A title, an id, a stage's label, a pile's label, or the week's landed line
+/* A title, an id, or the week's landed line
    that opens a pop-up is a button carrying the class of the text it stands in
    for, reset here so that class's own rule below styles it, and says it opens
    something without colour: an item is underlined, and a grouping's label
@@ -694,7 +694,7 @@ textarea:focus-visible {
   font-weight: 600;
 }
 
-/* ---- Running now: the cards ----------------------------------------------- */
+/* ---- Roles at work: the cards ----------------------------------------------- */
 
 /* Lists read down: one column, as wide as its section up to a comfortable
    line of text. */
@@ -753,9 +753,8 @@ textarea:focus-visible {
   color: var(--ink-soft);
 }
 
-.card-slot {
-  color: var(--ink-soft);
-  font-size: var(--size-14);
+.under-way {
+  max-width: none;
 }
 
 .slots-idle {
@@ -773,142 +772,6 @@ textarea:focus-visible {
 .spend-unknown {
   color: var(--attention);
   font-weight: 600;
-}
-
-/* ---- Where the work stands ------------------------------------------------ */
-
-.stages {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--gap-12);
-  align-items: stretch;
-}
-
-.stage {
-  position: relative;
-  flex: 1 1 11rem;
-  min-width: 0;
-  display: grid;
-  grid-template-rows: auto auto auto 1fr;
-  align-content: start;
-  border: 1px solid var(--rule);
-  border-radius: 8px;
-  padding: 0.7rem 0.9rem 0.8rem;
-  background: var(--panel-inset);
-}
-
-/* The flow reads left to right, and says so with an arrow between stages —
-   a character, so it is there in every mode the border colour is not. */
-.stage + .stage::before {
-  content: "→";
-  position: absolute;
-  left: -0.85rem;
-  top: 1.1rem;
-  color: var(--rule-strong);
-  font-size: var(--size-18);
-}
-
-.stage-label {
-  font-size: var(--size-13);
-  font-weight: 600;
-  color: var(--muted);
-}
-
-.stage-figure {
-  font-size: var(--size-30);
-  line-height: 1.15;
-  font-weight: 600;
-  color: var(--ink);
-}
-
-.stage-unit,
-.stage-detail {
-  color: var(--ink-soft);
-  font-size: var(--size-14);
-}
-
-.stage-detail {
-  color: var(--muted);
-  font-size: var(--size-13);
-}
-
-.stage-flowing .stage-figure {
-  color: var(--accent-ink);
-}
-
-.stage-held {
-  border-color: var(--held);
-  border-top-width: 4px;
-  background: var(--held-paper);
-}
-
-.stage-held .stage-figure {
-  color: var(--held);
-}
-
-.stage-landed {
-  border-color: var(--landed);
-  border-top-width: 4px;
-  background: var(--landed-paper);
-}
-
-.stage-landed .stage-figure {
-  color: var(--landed);
-}
-
-.stage-clear .stage-figure {
-  color: var(--muted);
-}
-
-.stage-unreadable {
-  border-style: dashed;
-  border-color: var(--attention);
-}
-
-.stage-unreadable .stage-figure,
-.stage-unreadable .stage-unit {
-  color: var(--attention);
-}
-
-.stage-waiting .stage-figure {
-  color: var(--muted);
-}
-
-.piles {
-  list-style: none;
-  margin: 0.6rem 0 0;
-  padding: 0.5rem 0 0;
-  border-top: 1px solid var(--rule);
-  display: grid;
-  gap: var(--gap-4);
-  font-size: var(--size-14);
-}
-
-.pile {
-  display: grid;
-  grid-template-columns: 2rem 1fr;
-  column-gap: var(--gap-8);
-  align-items: baseline;
-}
-
-.pile-figure {
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-}
-
-.pile-largest .pile-figure,
-.pile-largest .pile-label {
-  font-weight: 700;
-}
-
-.pile-whose {
-  grid-column: 2;
-  color: var(--muted);
-  font-size: var(--size-13);
 }
 
 .footnote {
@@ -1018,10 +881,6 @@ textarea:focus-visible {
   background: var(--panel-inset);
   display: grid;
   gap: var(--gap-8);
-}
-
-.card-waits {
-  margin: 0.25rem 0 0;
 }
 
 .held-head {
@@ -1615,10 +1474,6 @@ input[type="checkbox"]:focus-visible {
 
   .empty-sections {
     padding: 0 0.9rem;
-  }
-
-  .stage + .stage::before {
-    content: none;
   }
 
   .figure-row,
@@ -3243,11 +3098,12 @@ span.tree-caret {
   }
 }
 
-/* ---- the work items page ---------------------------------------------------- */
+/* ---- the view of every work item -------------------------------------------- */
 
-/* The page's script keeps the row being read in its place when a reading comes
-   (still, in work-items.js), so the browser must not move the page as well. */
-#work-items {
+/* The main page's scripts keep what is being read in its place when a reading
+   comes (still, in dashboard.js and work-items.js), so the browser must not move
+   the page as well. */
+.front-page {
   overflow-anchor: none;
 }
 

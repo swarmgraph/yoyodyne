@@ -68,11 +68,11 @@ func asABrowser(t *testing.T, address string) (int, string) {
 	return response.StatusCode, string(body)
 }
 
-func TestTheWorkItemsPageOpensWithoutATokenAndItsDataDoesNot(t *testing.T) {
+func TestTheWorkItemsAddressLeadsOnWithoutATokenAndItsDataDoesNot(t *testing.T) {
 	own, server := realFactory(t)
 	page := send(server, http.MethodGet, "/factories/shop/work-items", "", nil)
-	if page.Code != http.StatusOK || !strings.Contains(page.Body.String(), "Every work item and its state") || strings.Contains(page.Body.String(), "Sell a lamp") {
-		t.Fatalf("the page through the one dashboard = %d %s, want the page with none of its data", page.Code, page.Body)
+	if page.Code != http.StatusFound || page.Header().Get("Location") != "./#work-items" || strings.Contains(page.Body.String(), "Sell a lamp") {
+		t.Fatalf("the address through the one dashboard = %d to %q %s, want it to lead to the work items on the factory's main page", page.Code, page.Header().Get("Location"), page.Body)
 	}
 	if answer := send(server, http.MethodGet, "/factories/shop/api/work-items", "", nil); answer.Code != http.StatusUnauthorized || strings.Contains(answer.Body.String(), "Sell a lamp") {
 		t.Errorf("the data through the one dashboard without a token = %d %s, want it refused", answer.Code, answer.Body)

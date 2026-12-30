@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"regexp"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -35,12 +35,8 @@ func TestTheWorkItemsAreServedOnlyToTheToken(t *testing.T) {
 	t.Parallel()
 	w := serve(t, stubReader{standing: placedStanding(time.Now(), 3, 4)})
 
-	response, body := w.get("/work-items", nil)
-	if response.StatusCode != http.StatusOK || strings.Contains(body, "example-") {
-		t.Fatalf("the page before a token: %d %s", response.StatusCode, body)
-	}
-	if _, main := w.get("/", nil); strings.Count(main, `<a class="page-link" href="work-items">`) != 1 {
-		t.Fatal("the main page's header does not carry one link to the work items page")
+	if _, main := w.get("/", nil); strings.Count(main, `<a class="page-link" href="#work-items">`) != 1 || strings.Contains(main, "example-") {
+		t.Fatal("the main page before a token does not carry one link to its work items, or carries the items themselves")
 	}
 	if response, body := w.get("/api/work-items", nil); response.StatusCode != http.StatusUnauthorized || strings.Contains(body, "example-") {
 		t.Fatalf("the work items without the token: %d %s", response.StatusCode, body)
@@ -103,20 +99,30 @@ func TestTheLastWorkItemsStayWhenTheTrackerCannotBeRead(t *testing.T) {
 	}
 }
 
-// The page's script draws what it is sent as text, sets no style and asks for
-// nothing but this origin's work items.
-func TestTheWorkItemsPageDrawsOnlyText(t *testing.T) {
+// The address the work items had a page of their own at leads to them on the
+// main page, before a token is sent, and names no address outside the folder it
+// was asked for in, so it is right under /factories/<name>/ too.
+func TestTheOldAddressLeadsToTheWorkItemsOnTheMainPage(t *testing.T) {
+	t.Parallel()
+	w := serve(t, stubReader{standing: placedStanding(time.Now(), 1, 0)})
+	recorder := httptest.NewRecorder()
+	w.handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "http://127.0.0.1:"+port+"/work-items", nil))
+	if recorder.Code != http.StatusFound || recorder.Header().Get("Location") != "./#work-items" || recorder.Body.Len() != 0 {
+		t.Fatalf("/work-items = %d to %q: %s", recorder.Code, recorder.Header().Get("Location"), recorder.Body)
+	}
+}
+
+// The view's script draws what it is sent as text, sets no style, and asks for
+// nothing itself: it reads through the main page, which holds the token.
+func TestTheWorkItemsViewDrawsOnlyText(t *testing.T) {
 	t.Parallel()
 	w := serve(t, stubReader{standing: placedStanding(time.Now(), 1, 0)})
 	_, script := w.get("/assets/work-items.js", nil)
-	for _, forbidden := range []string{"innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(", ".style", "document.cookie", "?token"} {
+	for _, forbidden := range []string{"innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(", ".style", "document.cookie", "?token", "fetch(", "Authorization"} {
 		if strings.Contains(script, forbidden) {
 			t.Errorf("work-items.js carries %q", forbidden)
 		}
 	}
-	for _, fetched := range regexp.MustCompile(`fetch\(([^,]*),`).FindAllStringSubmatch(script, -1) {
-		if fetched[1] != `root + "api/work-items" + query` {
-			t.Errorf("work-items.js fetches %s", fetched[1])
-		}
+}
 	}
 }
