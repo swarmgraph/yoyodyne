@@ -796,7 +796,11 @@ func (s Standing) renderNotStartable() string {
 	if len(s.NotStartable) > 0 {
 		listed, further := bound(len(s.NotStartable))
 		for _, refused := range s.NotStartable[:listed] {
-			fmt.Fprintf(&rendered, "  %s — %s%s\n", s.named(refused.WorkItemID, ""), heldSince(refused.HeldSince, s.ObservedAt), refused.Reason)
+			fmt.Fprintf(&rendered, "  %s — %s%s", s.named(refused.WorkItemID, ""), heldSince(refused.HeldSince, s.ObservedAt), refused.Reason)
+			if refused.Asks != "" {
+				rendered.WriteString(". " + refused.Asks)
+			}
+			rendered.WriteString("\n")
 		}
 		rendered.WriteString(remainder(further, "refused item"))
 	}

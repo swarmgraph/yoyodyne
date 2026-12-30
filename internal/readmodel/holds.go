@@ -343,6 +343,9 @@ func (read standing) of(workItemID string, run runstate.State) decidedStanding {
 		reading.decidedAt = decision.DecidedAt
 		reading.waits = decision.Decision == runstate.TriageDecisionWait
 		reading.awaitsLead = standing.Decided && decision.EscalatesToLeadProductManager()
+		if standing.Decided && decision.Decision == runstate.TriageDecisionEscalate && decision.EscalatedTo.Valid() && !reading.awaitsLead {
+			reading.passedTo = decision.EscalatedTo.Title()
+		}
 		if decision.Decision == runstate.TriageDecisionWait {
 			reading.waitsOn = strings.TrimSpace(decision.WaitsOn)
 		}
@@ -388,7 +391,10 @@ type decidedStanding struct {
 	// not answered decides the question before she does, and ends the way the
 	// escalated one did.
 	awaitsLead bool
-	problem    string
+	// passedTo is another role an escalation standing about the run was handed
+	// to, by its title, so the hold does not say the decision is still hers.
+	passedTo string
+	problem  string
 }
 
 // carriedOutBy reads a re-run decided about run as carried out where the item's
@@ -517,6 +523,8 @@ func heldFor(runID, account string, reading decidedStanding, since time.Time) ba
 		return backlog.Hold{Reason: account + "; " + waitStands(reading.waitsOn), Since: since, RunID: runID, WaitsOn: reading.waitsOn}
 	case reading.awaitsLead:
 		return backlog.Hold{Reason: account + "; " + awaitingLeadClause, Since: since, RunID: runID}
+	case reading.passedTo != "":
+		return backlog.Hold{Reason: account + "; the development manager passed the question on to the " + reading.passedTo + ", who answers it", Since: since, RunID: runID}
 	case reading.carriedOut:
 		return backlog.Hold{Reason: account + "; " + carriedOutRepairClause + awaitingDecisionClause, Since: since, RunID: runID}
 	default:

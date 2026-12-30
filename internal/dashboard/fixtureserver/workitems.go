@@ -14,7 +14,8 @@ import (
 func everyWorkItem(observed time.Time) *readmodel.WorkItemList {
 	steps := map[readmodel.WorkItemStateKey]int{readmodel.WorkItemHeldBack: 1, readmodel.WorkItemReady: 2, readmodel.WorkItemWorkedOn: 3,
 		readmodel.WorkItemStopped: 3, readmodel.WorkItemApproved: 4, readmodel.WorkItemMerged: 5}
-	list := &readmodel.WorkItemList{ObservedAt: observed, States: readmodel.WorkItemStates(), Steps: readmodel.WorkItemSteps(), StepsSay: readmodel.WorkItemStepsSay}
+	list := &readmodel.WorkItemList{ObservedAt: observed, States: readmodel.WorkItemStates(), Steps: readmodel.WorkItemSteps(), StepsSay: readmodel.WorkItemStepsSay,
+		Decisions: map[string]readmodel.WorkItemDecision{}}
 	filed := observed.Add(-72 * time.Hour)
 	priorities := map[int]int{}
 	for at := range list.States {
@@ -44,7 +45,17 @@ func everyWorkItem(observed time.Time) *readmodel.WorkItemList {
 				case detail.Key == readmodel.DetailDecided:
 					row.Step, row.StepSays = 4, "Stopped at step 4 of 5"
 				case detail.Key == readmodel.DetailNeedsDecision:
-					row.Step, row.StepSays = 0, "Stopped, step not known"
+					row.StepSays = "Stopped at step 3 of 5"
+					decision := readmodel.WorkItemDecision{Decider: "The development manager decides",
+						Asks:     "The reviewer did not approve the change. Should the developer answer the findings, or should the item start over?",
+						Happened: "The reviewer did not approve the change. The record says: the list loses its order when it is read again.",
+						Choices: []readmodel.WorkItemChoice{{Name: "Carry on with the same run", Follows: "The developer goes on from the change the run kept."},
+							{Name: "Run the item again", Follows: "A new run starts the item."}}, Since: &since}
+					row.Mover, row.Says = decision.Decider, decision.Asks
+					list.Decisions[row.ID] = decision
+				case detail.Key == readmodel.DetailByHand:
+					row.Step, row.StepSays, row.Mover = 0, "Step not known", "Nobody"
+					row.Says = "marked in progress under the name Ada, since when is not recorded; the harness has no run of it; the mark clears when the item is closed or put back to open, or when a run takes it"
 				case state.Key == readmodel.WorkItemStopped:
 					row.StepSays = "Stopped at step 3 of 5"
 				case detail.Key == readmodel.DetailNoSlot && copied == 0:

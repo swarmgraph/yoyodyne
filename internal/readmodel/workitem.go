@@ -110,6 +110,13 @@ type WorkItem struct {
 	// HeldBy is who holds the item now: a running run, a person, or nobody, read
 	// from the tracker's assignee and the run beside it (ItemHolder).
 	HeldBy Holder `json:"held_by"`
+	// Decision is what the item asks where it needs a decision, and nil where it
+	// needs none. It comes from the reading that placed every item, so whoever
+	// serves the card adds it; ReadWorkItem reads one item and places none.
+	Decision *WorkItemDecision `json:"decision,omitempty"`
+	// Placed is the state the same reading placed the item in, as its row says
+	// it, and nil where nothing placed it.
+	Placed *WorkItemPlace `json:"placed,omitempty"`
 
 	// Run is the run the harness last made for this item — the one in flight
 	// on it, or the one whose change is preserved on it, or simply the latest —

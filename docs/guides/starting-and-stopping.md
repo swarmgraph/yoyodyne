@@ -155,7 +155,9 @@ start from main. The same holds for a `yoyo run` process, or any other process
 carrying a run, that is asked to stop with Ctrl-C or a signal from outside.
 Until the product is started again, `yoyo status` lists each such run with no
 process behind it and says it waits for the next start, and lists under
-"Claimed, with no run working on it" any claimed item no run carries at all;
+"Claimed, with no run working on it" any claimed item whose run has ended. An
+item marked in progress that never had a run is listed apart, under "Marked in
+progress, with no run on record", because nothing of it stopped;
 [`yoyo reconcile`](recovering-interrupted-runs.md) says which of those claims
 it left as they are. A scheduler that has not let go of its lease when the wait
 runs out is forced to stop, and the runs it was carrying are kept for the next

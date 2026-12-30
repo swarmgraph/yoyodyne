@@ -70,6 +70,8 @@ func ItemHolder(item beads.WorkItem, runs HolderRuns) Holder {
 		return Holder{Kind: HeldByNobody, Says: "nobody; the item is closed"}
 	case assignee != "" && !item.ClaimAssignee && !runs.Read:
 		return Holder{Kind: HeldByAssignee, Says: "the assignee " + assignee + ", which no run's claim recorded setting"}
+	case runs.Read && item.Status == "in_progress" && !runs.Claimed:
+		return Holder{Kind: HeldByNobody, Says: "nobody the harness knows of; " + markedByHandSays(assignee, item.StartedAt)}
 	case assignee != "" && !item.ClaimAssignee && !runs.Claimed:
 		return Holder{Kind: HeldByPerson, Person: assignee, Says: "a person, " + assignee + ", who set the assignee by hand"}
 	}

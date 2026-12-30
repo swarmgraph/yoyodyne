@@ -179,7 +179,9 @@ what it found:
   about a passage and the list of what waits on you to as well.
 - `tests/work-items.spec.js`: in both windows, the work items page's rows,
   filter, search and three orders, and that a reading that moves rows leaves the
-  row at the top of the window and the focus where they were.
+  row at the top of the window and the focus where they were; and that an item
+  that needs a decision says who decides and the question on its row, and what
+  happened, the choices and since when on its card.
 - `tests/page-style.spec.js`: in both windows, that Waiting on a decision has
   its content under its heading, in the colour other sections use, and the
   line saying a page is reading keeps its look; that, in the light and the

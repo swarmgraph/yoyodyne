@@ -1001,6 +1001,9 @@ type Refused struct {
 	// waits for the epics the operator named to let the item start
 	// (backlog.Hold.WaitsOnNamedEpics).
 	AwaitingNamedEpics bool `json:"awaiting_named_epics,omitempty"`
+	// Asks is who decides and the question, in the words of the item's row, for
+	// an item held for a person that needs a decision (workitemdecisions.go).
+	Asks string `json:"asks,omitempty"`
 }
 
 // WorkItemRef names one admitted work item, by id and title, for a surface that
@@ -2226,6 +2229,7 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	}
 	Step(ctx, "working out the state each work item is in")
 	standing.WorkItems = readWorkItemList(ctx, sources, &standing, waits.places, scope, listed, listedErr)
+	standing.sayWorkItemPlaces()
 	standing.NameServedPassages(listed)
 	standing.TrackerListing = shared.listingAge()
 	standing.TrackerReach = reach

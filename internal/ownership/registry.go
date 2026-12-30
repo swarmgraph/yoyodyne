@@ -177,6 +177,9 @@ type Record struct {
 	// harness continues by itself.
 	IntegrationResumable bool
 	HarnessContinues     bool
+	// NeverRan is an item marked in progress that the harness has no run of, so
+	// nothing stopped and nobody owes a decision.
+	NeverRan bool
 	// DocumentRun is a stopped run that was writing a document; Role is the
 	// document's owner.
 	DocumentRun bool
@@ -665,6 +668,8 @@ func heldWorkRule(r Record) (Answer, bool) {
 
 func stoppageRule(r Record) (Answer, bool) {
 	switch {
+	case r.NeverRan:
+		return owned(MoverNobody, "nothing: the mark clears when the item is closed or put back to open, or when a run takes it", "")
 	case r.DocumentRun:
 		return roleOwned(r.Role, "decide what becomes of the document run", "conversation")
 	case r.IntegrationResumable, r.AwaitingCarryOut, r.HarnessContinues:

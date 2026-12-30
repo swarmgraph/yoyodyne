@@ -541,7 +541,10 @@ on the item keeps the mark, and its own give-back clears the name.
 Nobody reads the assignee to decide anything; it is there for people reading
 the tracker. The dashboard's card on an item and `yoyo status <item>` say who
 holds the item in so many words: a running run; a person, where the name is not
-marked as a claim's and no run has ever claimed the item; or nobody, saying
+marked as a claim's, no run has ever claimed the item and it is not marked in
+progress; nobody the harness knows of, where it is marked in progress and no run
+has ever claimed it, with the name the mark is under and what clears it; or
+nobody, saying
 when the name was left by an ended run's claim, or most likely was, where a run
 has claimed the item before and nothing marks the name. The tracker view the
 roles read does not read the run records, so a name nothing marks is said there

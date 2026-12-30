@@ -54,6 +54,7 @@ const (
 	DetailInReview     WorkItemDetailKey = "in-review"
 	DetailRepair       WorkItemDetailKey = "repair"
 	DetailPaused       WorkItemDetailKey = "paused"
+	DetailByHand       WorkItemDetailKey = "by-hand"
 
 	DetailDesignFirst   WorkItemDetailKey = "design-first"
 	DetailCannotBeMet   WorkItemDetailKey = "cannot-be-met"
@@ -159,7 +160,7 @@ func WorkItemStates() []WorkItemState {
 				detail(DetailStartsHeld, "New work is stopped for everything", "A hold, a limit or an outage stops every new start."),
 				detail(DetailNotStarting, "Nothing is starting", "The row gives the reason on record, or says none is on record."),
 			)},
-		{Key: WorkItemWorkedOn, Number: 3, Name: "Being worked on", Short: "being worked on", Says: "A run is carrying the item.",
+		{Key: WorkItemWorkedOn, Number: 3, Name: "Being worked on", Short: "being worked on", Says: "A run is carrying the item, or somebody marked it as taken by hand.",
 			Details: []WorkItemDetail{
 				detail(DetailStarting, "Starting", "A run has taken it and has not begun the work."),
 				detail(DetailDeveloping, "Being developed", "A developer is writing the change."),
@@ -169,12 +170,13 @@ func WorkItemStates() []WorkItemState {
 				detail(DetailInReview, "In review", "A reviewer is reading the change."),
 				detail(DetailRepair, "Back with the developer for repair", "A check or the reviewer sent the change back."),
 				detail(DetailPaused, "Paused for something outside it", "The run waits on something else, then carries on."),
+				detail(DetailByHand, "Marked as taken by hand", "The tracker marks it in progress, and the harness has no run of it."),
 			}},
 		{Key: WorkItemStopped, Number: 4, Name: "Stopped", Short: "stopped", Says: "A run stopped before its change merged, and the item is held.",
 			Details: []WorkItemDetail{
 				detail(DetailDesignFirst, "Needs a design first", "The developer stopped because a design question has to be answered."),
 				detail(DetailCannotBeMet, "Cannot be met as written", "A role said the item cannot be done as it stands."),
-				detail(DetailNeedsDecision, "Needs a decision", "The development manager decides what happens to the stopped run."),
+				detail(DetailNeedsDecision, "Needs a decision", "A run stopped, and somebody has to decide what happens. The row says who and what."),
 				detail(DetailWaitsDecided, "Waiting on other work, by decision", "The development manager decided to wait for another item."),
 				detail(DetailDecided, "Decided, waiting for the harness to act", "The decision is recorded, and the harness has to carry it out."),
 			}},
@@ -219,6 +221,42 @@ type WorkItemRow struct {
 	PlacedFirst string `json:"placed_first,omitempty"`
 }
 
+// WorkItemPlace is the state one item is in, with the names the page shows.
+type WorkItemPlace struct {
+	State      WorkItemStateKey  `json:"state"`
+	Detail     WorkItemDetailKey `json:"detail"`
+	StateName  string            `json:"state_name"`
+	DetailName string            `json:"detail_name"`
+}
+
+// place is a row's state and detail with their names.
+func (l WorkItemList) place(row WorkItemRow) WorkItemPlace {
+	place := WorkItemPlace{State: row.State, Detail: row.Detail}
+	for _, state := range l.States {
+		for _, detail := range state.Details {
+			if state.Key == row.State && detail.Key == row.Detail {
+				place.StateName, place.DetailName = state.Name, detail.Name
+			}
+		}
+	}
+	return place
+}
+
+// OnCard adds to an item's card what this list knows of it: the state it is in,
+// and what it asks where it needs a decision.
+func (l WorkItemList) OnCard(item *WorkItem) {
+	for _, row := range l.Items {
+		if row.ID == item.ID {
+			place := l.place(row)
+			item.Placed = &place
+			break
+		}
+	}
+	if decision, needed := l.Decisions[item.ID]; needed {
+		item.Decision = &decision
+	}
+}
+
 // WorkItemAfter names the other item that moves this one, and Says how the two
 // are tied: "Comes after", "Changes the same files as".
 type WorkItemAfter struct {
@@ -246,6 +284,9 @@ type WorkItemList struct {
 	// Items is the rows sent; WithFinished says the closed ones are among them.
 	Items        []WorkItemRow `json:"items"`
 	WithFinished bool          `json:"with_finished"`
+	// Decisions is what each item that needs a decision asks, whole, by item. A
+	// row carries only who decides and the question; its card is given the rest.
+	Decisions map[string]WorkItemDecision `json:"-"`
 	// Problem says why the items could not be placed at all, and is empty for a
 	// reading that placed them.
 	Problem string `json:"problem,omitempty"`
@@ -274,7 +315,7 @@ func stepSays(state WorkItemStateKey, detail WorkItemDetailKey, step int, afterS
 	switch {
 	case state == WorkItemNotMerged:
 		return ""
-	case detail == DetailUnreadable:
+	case detail == DetailUnreadable, detail == DetailByHand:
 		return "Step not known"
 	case state == WorkItemStopped && step == stepUnknown:
 		return "Stopped, step not known"

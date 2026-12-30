@@ -455,9 +455,14 @@ item's card, over the list.
 
 **One item's card.** Opened from a running item's title or id, or from any
 entry of a grouping, the card shows the item whole under plain labels: **Id**,
-**Title**, **Status**, **Priority** (bd's `P0` to `P4`, 0 the most urgent),
+**Title**, **State** and **In that state**, **Held by**, **Priority** (bd's `P0` to `P4`, 0 the most urgent),
 **Labels**, **Parent**, **Description**, **Design**, **Acceptance criteria**,
-**Notes**, and **Run**. A field the item has nothing in says `none`, so a blank
+**Notes**, and **Run**. The state is the one
+[the work items page](dashboard-backlog-delivery-and-document-pages.md#the-work-items-page)
+puts the item in; until a reading has placed the items, the card shows the
+tracker's own **Status** in its place. An item that needs a decision also has
+**Decision**, which is who decides and the question, **What happened**,
+**Choices**, each with what follows from it, and **Waiting since**. A field the item has nothing in says `none`, so a blank
 is never mistaken for a field the page did not read, and prose keeps its line
 breaks. **Run** is the run the harness last made for the item, in the words
 `yoyo status <item>` lists it in, with the stage and the time in the page's

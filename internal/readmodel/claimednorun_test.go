@@ -69,8 +69,8 @@ func TestStatusNamesAClaimedItemWithNoRunWorkingOnIt(t *testing.T) {
 	if left.RunID != "run-cancelled" || !strings.Contains(left.Says, "no run is working on it") || !strings.Contains(left.Says, "ended cancelled") {
 		t.Fatalf("the cancelled run's item reads %+v, want it named with its last run's ending", left)
 	}
-	if hand := named["yoyodyne-hand"]; !strings.Contains(hand.Says, "by someone") || !strings.Contains(hand.Says, "working by hand") {
-		t.Fatalf("the hand-claimed item reads %+v, want it said who holds it", hand)
+	if hand := named["yoyodyne-hand"]; !strings.Contains(hand.Says, "under the name someone") || !strings.Contains(hand.Says, "no run of it") || hand.Owner.Owner != ownership.MoverNobody {
+		t.Fatalf("the hand-claimed item reads %+v, want whose name the mark is under, and nobody owing a move", hand)
 	}
 	if left.Owner.Owner != ownership.MoverDevelopmentManager {
 		t.Fatalf("the claim is owned by %q, want the development manager, who decides a claim with no run working on it", left.Owner.Owner)
@@ -79,7 +79,7 @@ func TestStatusNamesAClaimedItemWithNoRunWorkingOnIt(t *testing.T) {
 	if !strings.Contains(rendered, "the development manager's to decide what becomes of the stopped run") {
 		t.Fatalf("the status does not say who moves the claim:\n%s", rendered)
 	}
-	if !strings.Contains(rendered, "Claimed, with no run working on it (2 items):") || !strings.Contains(rendered, "yoyodyne-left") {
+	if !strings.Contains(rendered, "Claimed, with no run working on it (1 item):") || !strings.Contains(rendered, "Marked in progress, with no run on record (1 item):") || !strings.Contains(rendered, "yoyodyne-left") {
 		t.Fatalf("the status does not name the claimed items with no run:\n%s", rendered)
 	}
 }

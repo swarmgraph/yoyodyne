@@ -50,6 +50,24 @@ the item it comes after, with the reason on record. A ready item with no reason
 on record says `ready, with no reason on record for not having started`. Choosing a title opens the item's
 card on the main page.
 
+A row that needs a decision says who decides, such as "The development manager
+decides", and the question, in one or two sentences. Its card adds what
+happened, each choice with what follows from it, and since when the decision has
+been waiting. The question depends on why the run stopped. Where the harness has
+no words for that, the row says what is known and that the choices are not
+recorded. `yoyo status` ends its line for such an item with the same words.
+
+An item can be marked in progress in the tracker without the harness ever having
+run it. Nothing stopped, so it needs no decision:
+
+- With unfinished smaller pieces, at any depth, it is held back as covered by
+  them, with how many there are and the title of the first.
+- Done in a role's conversation, waiting for a design, or waiting for a step only
+  the operator can take, it says that, whether or not it is marked.
+- Otherwise it is under Being worked on as **Marked as taken by hand**. The row
+  says whose name the mark is under, since when, and what clears it. A name there
+  does not show that the person is working on it.
+
 The five bars count steps: held back, ready, being worked on, approved, merged.
 A step is not a share of the work done. A stopped item keeps the step its run
 had reached, and says so. An item whose step is not known, and one closed with

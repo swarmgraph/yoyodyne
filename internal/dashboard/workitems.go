@@ -79,6 +79,15 @@ func (p *placedWorkItems) rows() []readmodel.WorkItemRow {
 	return p.list.Items
 }
 
+// onCard adds to an item's card what the kept list knows of it.
+func (p *placedWorkItems) onCard(item *readmodel.WorkItem) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.list != nil {
+		p.list.OnCard(item)
+	}
+}
+
 // serveWorkItems answers from the standing the dashboard already builds, so a
 // request asks nothing of the tracker, Git or the forge. It is refused only
 // where no reading has ever placed the items.
