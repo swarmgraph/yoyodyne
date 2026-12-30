@@ -35,6 +35,26 @@ func configureProcessTree(command *exec.Cmd) {
 	}
 }
 
+// configureOwnSession makes a command the watch may stop part of (runwatch.go)
+// the leader of a login session of its own as well as of its group, which has
+// the same number, so everything that signals the group still reaches it.
+//
+// It is what keeps a stop from ending the session that ran the command. A stop
+// pauses processes, and the kernel sends SIGHUP to a whole process group that
+// holds a paused process at the moment it counts the group as orphaned: no
+// member has a parent in another group of the same login session. macOS keeps
+// that as a number, and does not add to it when launchd takes over a process
+// whose parent has ended, but does take one away when such a process ends, if
+// launchd is in the same login session. What launchd starts is in its login
+// session: the supervisor, and with it the forge check and the reconcile it
+// starts, which host runs. There the number for a provider's group reaches zero
+// while the provider's parent still runs. In a login session of its own nothing
+// outside is counted for the group, so neither an adopted process ending nor the
+// harness itself ending can orphan it.
+func configureOwnSession(command *exec.Cmd) {
+	command.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+}
+
 // configureStopGrace replaces the group kill configureProcessTree installs with
 // a request to stop: the group is sent SIGTERM, and SIGKILL follows only if it
 // is still there grace later. reaped is closed once the runner has reaped the
@@ -90,8 +110,8 @@ func reapProcessTree(command *exec.Cmd) {
 	_ = syscall.Kill(-command.Process.Pid, syscall.SIGKILL)
 }
 
-// processGroupOf is the group a started command leads: Setpgid above made it
-// the leader of a group numbered by its own process identifier.
+// processGroupOf is the group a started command leads: Setpgid or Setsid above
+// made it the leader of a group numbered by its own process identifier.
 func processGroupOf(command *exec.Cmd) int {
 	return command.Process.Pid
 }

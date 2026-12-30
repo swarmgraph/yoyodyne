@@ -587,7 +587,7 @@ type watchedCommand struct {
 
 // startWatch watches a command that has just been started, where it asks for it.
 func (r OSProcessRunner) startWatch(command Command, process *exec.Cmd) watchedCommand {
-	if command.Watch == nil || command.Watch.RunID == "" {
+	if !command.watched() {
 		return watchedCommand{}
 	}
 	watching := r.watch

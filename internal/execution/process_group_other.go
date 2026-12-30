@@ -16,6 +16,9 @@ const gateSupported = false
 // hosts. Other platforms retain os/exec's immediate-process cancellation.
 func configureProcessTree(_ *exec.Cmd) {}
 
+// configureOwnSession has nothing to do where nothing is paused.
+func configureOwnSession(_ *exec.Cmd) {}
+
 // configureStopGrace has nothing to ask where no group was made: the command is
 // ended as os/exec ends it.
 func configureStopGrace(_ *exec.Cmd, _ time.Duration, _ <-chan struct{}) {}
