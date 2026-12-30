@@ -348,6 +348,11 @@ type HeavyCheckAsk struct {
 	// asker's own grant is decided by it.
 	Total    int
 	Priority domain.HeavyCheckPriority
+	// NextAfter, where above zero, is how long an ask waits in its own order.
+	// One still waiting that long after it was asked for waits with a landing's
+	// priority from then on, so work that keeps arriving ahead of it cannot
+	// hold it back for ever. It is still given only a free place.
+	NextAfter time.Duration
 	// LandingNeeds, where set, is the heavy checks, by their execution.heavy_checks
 	// names, that an entry still in the harness's merge queue has yet to pass.
 	// While it names Check, a place for Check is kept free of ordinary and
@@ -887,6 +892,9 @@ func (s *HeavyCheckStore) Acquire(ctx context.Context, ask HeavyCheckAsk, waitin
 			session.close()
 			_ = releaseStateFile(hold)
 			return nil, fmt.Errorf("the permit run %s was waiting on for %s was taken out of the record", ask.RunID, ask.Command)
+		}
+		if ask.NextAfter > 0 && permit.Waited(s.clock()) >= ask.NextAfter {
+			permit.Priority = domain.HeavyCheckForLanding
 		}
 		permit.HeldBy = held
 		if held == "" && session.grantable(*permit, keeping, ask.Total, keepingTotal) {

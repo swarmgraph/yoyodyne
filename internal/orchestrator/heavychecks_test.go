@@ -316,3 +316,46 @@ func TestTheGatesChecksAreOrderedByWhatTheRunIsFor(t *testing.T) {
 		t.Fatalf("a continued repair is ordered %s", got)
 	}
 }
+
+// What a release runs is counted under the project's own heavy check where it
+// is one, and otherwise under one name with one place, so two releases never
+// run their checks together. Both count in the total.
+func TestAReleasesWorkIsCountedAmongTheHeavyChecks(t *testing.T) {
+	t.Parallel()
+	store, err := runstate.NewHeavyCheckStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	total := 2
+	permits := HeavyCheckPermits{Store: store, Product: "yoyodyne", Execution: config.Execution{HeavyChecks: map[string]int{"make race": 2}, HeavyChecksTotal: &total}}
+	ask := func(ctx context.Context, run, command string) (checks.Permit, error) {
+		return permits.AcquireForRelease(ctx, checks.PermitAsk{RunID: run, Command: command}, time.Hour)
+	}
+	race, err := ask(context.Background(), "release-cut-v1.0.0", "make race")
+	if err != nil || race.Check() != "make race" {
+		t.Fatalf("make race = %v, %v; want it counted as the project's own check", race, err)
+	}
+	script, err := ask(context.Background(), "release-cut-v1.0.0", "scripts/cut-release.sh v1.0.0")
+	if err != nil || script.Check() != ReleaseHeavyCheck {
+		t.Fatalf("the script = %v, %v; want it counted as a release", script, err)
+	}
+	refused := func(what, command string) {
+		t.Helper()
+		short, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+		defer cancel()
+		if permit, err := ask(short, "release-cut-v2.0.0", command); !errors.Is(err, context.DeadlineExceeded) {
+			t.Errorf("%s: permit = %v, %v; want it still waiting", what, permit, err)
+		}
+	}
+	refused("a third check with two places in all", "make race")
+	if err := race.Finish(execution.ProcessResult{}, 0); err != nil {
+		t.Fatal(err)
+	}
+	refused("a second release's script", "scripts/cut-release.sh v2.0.0")
+	if err := script.Finish(execution.ProcessResult{}, 0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := (UnopenedHeavyChecks{Err: errors.New("no record")}).AcquireForRelease(context.Background(), checks.PermitAsk{Command: "make vet"}, 0); err == nil {
+		t.Error("a release was given a place though the record of places could not be opened")
+	}
+}

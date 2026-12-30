@@ -3,7 +3,7 @@
 # race-run.sh - run the race detector over the packages `make race` decided on,
 # with internal/orchestrator's tests split into parts that run side by side.
 #
-#   sh scripts/race-run.sh GO TIMEOUT PARTS PACKAGE...
+#   sh scripts/race-run.sh GO TIMEOUT PARTS [-skip PATTERN] PACKAGE...
 #
 # GO is the Go command, TIMEOUT is go test's -timeout for every invocation, and
 # PARTS is how many parts internal/orchestrator is split into. The PACKAGE
@@ -30,6 +30,9 @@
 # the packages cannot be listed, this runs the one `go test -race` it always
 # did. Exits non-zero when any invocation fails.
 #
+# With -skip, the tests PATTERN matches are left out of every invocation, as go
+# test's own -skip leaves them out.
+#
 # Everything started here is a `go test` bounded by TIMEOUT, and the script
 # waits for all of them, so nothing it starts outlives it.
 
@@ -37,6 +40,11 @@ go=$1
 timeout=$2
 parts=$3
 shift 3
+skip=
+if [ "${1-}" = -skip ]; then
+	skip=$2
+	shift 2
+fi
 
 # The Makefile runs from the top of the checkout, and the test files are read
 # from there.
@@ -44,8 +52,8 @@ cd "$(dirname "$0")/.." || exit 1
 
 whole() {
 	[ $# -gt 0 ] || return 0
-	echo "$go test -race -timeout $timeout $*"
-	"$go" test -race -timeout "$timeout" "$@"
+	echo "$go test -race -timeout $timeout${skip:+ -skip '$skip'} $*"
+	"$go" test -race -timeout "$timeout" ${skip:+-skip "$skip"} "$@"
 }
 
 case $parts in
@@ -76,24 +84,25 @@ pattern() {
 
 count=$(printf '%s\n' "$names" | wc -l | tr -d ' ')
 echo "race: internal/orchestrator runs in $parts parts side by side, its $count tests dealt out by name"
+[ -z "$skip" ] || echo "race: every part, and the other packages, leave out $skip"
 
 pids=
 if [ -n "$rest" ]; then
 	echo "$go test -race -timeout $timeout <$(printf '%s\n' "$rest" | wc -l | tr -d ' ') packages besides internal/orchestrator>"
 	# shellcheck disable=SC2086 # one import path per word
-	"$go" test -race -timeout "$timeout" $rest &
+	"$go" test -race -timeout "$timeout" ${skip:+-skip "$skip"} $rest &
 	pids="$pids $!"
 fi
 part=0
 last=$((parts - 1))
 while [ "$part" -lt "$last" ]; do
 	echo "$go test -race -timeout $timeout -run '<part $((part + 1)) of $parts: test names $((part + 1)), $((part + 1 + parts)), $((part + 1 + 2 * parts)), ...>' $split"
-	"$go" test -race -timeout "$timeout" -run "$(pattern "$part" is)" "$split" &
+	"$go" test -race -timeout "$timeout" ${skip:+-skip "$skip"} -run "$(pattern "$part" is)" "$split" &
 	pids="$pids $!"
 	part=$((part + 1))
 done
 echo "$go test -race -timeout $timeout -skip '<part $parts of $parts: every name the other parts run>' $split"
-"$go" test -race -timeout "$timeout" -skip "$(pattern "$last" not)" "$split" &
+"$go" test -race -timeout "$timeout" -skip "$(pattern "$last" not)${skip:+|$skip}" "$split" &
 pids="$pids $!"
 
 failed=0

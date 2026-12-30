@@ -261,6 +261,17 @@ SH
     else
       printf '\t@echo "stub check passed"\n'
     fi
+    # What the harness's cut runs in place of make check and the walkthrough
+    # where GitHub answered for those.
+    printf 'test-macos:\n\t@echo "stub macOS tests"\n'
+    printf 'test-release:\n'
+    if [ "$mk" = "skipped-red" ]; then
+      printf '\t@echo "stub skipped tests are red"; exit 1\n'
+    else
+      printf '\t@echo "stub skipped tests"\n'
+    fi
+    printf 'race:\n\t@echo "stub race check, leaving out: $$YOYODYNE_LEAVE_OUT_RELEASE_TESTS"\n'
+    printf 'vet:\n\t@echo "stub vet is red"; exit 1\n'
     printf 'dist-verify:\n'
     if [ "$mk" = "build-red" ]; then
       printf '\t@echo "stub dist-verify is red"; exit 1\n'
@@ -1096,7 +1107,7 @@ detach() { git -C "$1" checkout -q --detach HEAD; }
 # settings, and the harness's check-narrowing settings it was run with, and
 # then writes into the tracker they name, as the walkthrough's bd would.
 settings() {
-  printf '%s\n' "env | grep -E '^(BEADS_|BD_|YOYODYNE_RELEASE_|YOYODYNE_CHANGED_GO_PACKAGES=|YOYODYNE_FAILING_TESTS=)' | sort > '$scratch/$1-settings' || true"
+  printf '%s\n' "env | grep -E '^(BEADS_|BD_|YOYODYNE_RELEASE_|YOYODYNE_CHANGED_GO_PACKAGES=|YOYODYNE_FAILING_TESTS=|YOYODYNE_LEAVE_OUT_RELEASE_TESTS=)' | sort > '$scratch/$1-settings' || true"
   printf '%s\n' 'if [ -n "${BEADS_DIR:-}" ] && [ "'"$1"'" != readiness ]; then echo leaked >> "$BEADS_DIR/database"; fi'
 }
 
@@ -1145,9 +1156,9 @@ origin_for "$project" >/dev/null
 detach "$project"
 cp -f "$project/docs/releases/v0.3.0.md" "$scratch/tracker-automatic-notes.md"
 export YOYODYNE_RELEASE_BEADS_DIR="$scratch/live" YOYODYNE_RELEASE_NOTES="$scratch/tracker-automatic-notes.md"
-export YOYODYNE_CHANGED_GO_PACKAGES="./nothing" YOYODYNE_FAILING_TESTS="TestNothing"
+export YOYODYNE_CHANGED_GO_PACKAGES="./nothing" YOYODYNE_FAILING_TESTS="TestNothing" YOYODYNE_LEAVE_OUT_RELEASE_TESTS=1
 cut_automatic "$project" "v0.3.0"
-unset YOYODYNE_RELEASE_BEADS_DIR YOYODYNE_RELEASE_NOTES YOYODYNE_CHANGED_GO_PACKAGES YOYODYNE_FAILING_TESTS
+unset YOYODYNE_RELEASE_BEADS_DIR YOYODYNE_RELEASE_NOTES YOYODYNE_CHANGED_GO_PACKAGES YOYODYNE_FAILING_TESTS YOYODYNE_LEAVE_OUT_RELEASE_TESTS
 if [ "$status" = "0" ]; then pass "the harness's cut exits 0"; else fail "it exited $status -- got: $output"; fi
 contains "$output" "handed over by the harness" "it read the notes it was handed"
 only_readiness "BEADS_DIR=$scratch/live"
@@ -1283,6 +1294,65 @@ contains "$output" "stub built v0.3.0" "the release build still ran as a gate"
 missing "$output" "git push origin" "it prints no push, because the push is the harness's"
 if [ -z "$(tags "$project")" ]; then pass "no tag was written; the tag is the harness's"; else fail "the harness's cut tagged: $(tags "$project")"; fi
 if [ -z "$(git -C "$origin" tag --list)" ]; then pass "and nothing was pushed"; else fail "the harness's cut pushed $(git -C "$origin" tag --list)"; fi
+
+step "the harness's cut, where GitHub answered: make check and the walkthrough are left out, and the rest runs"
+project="$(fabricate automatic-listed green green)"
+origin_for "$project" >/dev/null
+detach "$project"
+checked="$(git -C "$project" rev-parse HEAD)"
+export YOYODYNE_RELEASE_CHECKS=listed
+cut_automatic "$project" "v0.3.0"
+unset YOYODYNE_RELEASE_CHECKS
+if [ "$status" = "0" ]; then pass "it exits 0"; else fail "it exited $status -- got: $output"; fi
+missing "$output" "stub check passed" "make check did not run"
+missing "$output" "getting-started walkthrough" "nor did the walkthrough"
+contains "$output" "=== gate: release readiness" "the readiness check ran"
+contains "$output" "stub macOS tests" "the macOS tests ran"
+contains "$output" "stub skipped tests" "the tests GitHub's machines skip ran"
+contains "$output" "stub built v0.3.0" "the release build ran"
+contains "$output" "checked commit: $checked" "it names the commit they ran on"
+
+project="$(fabricate automatic-listed-red green skipped-red)"
+origin_for "$project" >/dev/null
+detach "$project"
+export YOYODYNE_RELEASE_CHECKS=listed
+cut_automatic "$project" "v0.3.0"
+unset YOYODYNE_RELEASE_CHECKS
+if [ "$status" = "1" ]; then pass "a red test GitHub skips exits 1"; else fail "it exited $status -- got: $output"; fi
+missing "$output" "checked commit" "and no commit is named as checked"
+
+step "the harness's cut, one check at a time: only a check the list names is run"
+project="$(fabricate automatic-one green green)"
+printf '# the list\nmake race | ci.yml | race\nmake vet  | ci.yml | vet\n' > "$project/scripts/release-checks.github"
+git -C "$project" add -A
+git -C "$project" commit -qm "the checks GitHub answers for"
+checked="$(git -C "$project" rev-parse HEAD)"
+for one in "make race" "make vet" "make check"; do
+  export YOYODYNE_RELEASE_CHECK="$one"
+  cut_automatic "$project" "v0.3.0"
+  unset YOYODYNE_RELEASE_CHECK
+  case "$one" in
+    "make race")
+      if [ "$status" = "0" ]; then pass "$one exits 0"; else fail "it exited $status -- got: $output"; fi
+      contains "$output" "stub race check, leaving out: 1" "it ran, told to leave out the tests already run on their own"
+      contains "$output" "checked commit: $checked" "it names the commit it ran on"
+      missing "$output" "release readiness" "and nothing else ran" ;;
+    "make vet")
+      if [ "$status" = "1" ]; then pass "a red $one exits 1"; else fail "it exited $status -- got: $output"; fi
+      contains "$output" "cut-release: make vet is red" "it names the check" ;;
+    *)
+      if [ "$status" = "1" ]; then pass "$one, which the list does not name, is refused"; else fail "it exited $status -- got: $output"; fi
+      missing "$output" "stub check passed" "and is not run" ;;
+  esac
+done
+
+step "a person's cut runs every check, whatever the harness's settings say"
+project="$(fabricate person-listed green green)"
+origin_for "$project" >/dev/null
+output="$(cd "$project" && PATH="$project/bin:$PATH" YOYODYNE_RELEASE_CHECKS=listed YOYODYNE_RELEASE_CHECK="make race" \
+  "$project/scripts/cut-release.sh" "v0.3.0" 2>&1)" || true
+contains "$output" "stub check passed" "make check ran"
+contains "$output" "getting-started walkthrough" "and the walkthrough"
 
 step "the harness's cut is still refused off another branch"
 project="$(fabricate automatic-branch green green)"

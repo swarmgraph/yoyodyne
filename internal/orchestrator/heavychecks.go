@@ -48,13 +48,35 @@ func (h HeavyCheckPermits) Acquire(ctx context.Context, ask checks.PermitAsk, wa
 	if !heavy || h.Store == nil {
 		return nil, nil
 	}
+	return h.acquire(ctx, ask, name, limit, 0, waiting)
+}
+
+// ReleaseHeavyCheck is the name the release step's own work is counted under
+// where it is not one of the project's heavy checks, with one place for the
+// whole machine, so one release runs its checks at a time.
+const ReleaseHeavyCheck = "release"
+
+// AcquireForRelease asks for a place for something the release step runs: under
+// the project's own heavy check where the command is one, and otherwise under
+// ReleaseHeavyCheck. Either counts in execution.heavy_checks_total. The place
+// is asked for in the ordinary order, and after nextAfter in line it is the
+// next given.
+func (h HeavyCheckPermits) AcquireForRelease(ctx context.Context, ask checks.PermitAsk, nextAfter time.Duration) (checks.Permit, error) {
+	name, limit, heavy := h.Execution.HeavyCheck(ask.Command)
+	if !heavy {
+		name, limit = ReleaseHeavyCheck, 1
+	}
+	return h.acquire(ctx, ask, name, limit, nextAfter, nil)
+}
+
+func (h HeavyCheckPermits) acquire(ctx context.Context, ask checks.PermitAsk, name string, limit int, nextAfter time.Duration, waiting func(check string, since time.Time)) (checks.Permit, error) {
 	priority := ask.Priority
 	if priority == "" {
 		priority = domain.HeavyCheckOrdinary
 	}
 	grant, err := h.Store.Acquire(ctx, runstate.HeavyCheckAsk{
 		Product: string(h.Product), RunID: ask.RunID, WorkItemID: ask.WorkItemID, Commit: ask.Commit,
-		Check: name, Command: ask.Command, Limit: limit, Total: h.Execution.HeavyCheckTotal(), Priority: priority, Read: h.Machine, LandingNeeds: h.LandingNeeds, Held: h.Held,
+		Check: name, Command: ask.Command, Limit: limit, Total: h.Execution.HeavyCheckTotal(), Priority: priority, NextAfter: nextAfter, Read: h.Machine, LandingNeeds: h.LandingNeeds, Held: h.Held,
 	}, func(permit runstate.HeavyCheckPermit) {
 		if waiting != nil {
 			waiting(permit.Check, permit.AskedAt)
@@ -103,6 +125,12 @@ func (u UnopenedHeavyChecks) Acquire(_ context.Context, ask checks.PermitAsk, _ 
 		return nil, nil
 	}
 	return nil, fmt.Errorf("the record of places for the machine's heavy checks could not be opened, so %s is not started without its execution.heavy_checks limit: %w", name, u.Err)
+}
+
+// AcquireForRelease refuses everything the release step would run, for the same
+// reason.
+func (u UnopenedHeavyChecks) AcquireForRelease(context.Context, checks.PermitAsk, time.Duration) (checks.Permit, error) {
+	return nil, fmt.Errorf("the record of places for the machine's heavy checks could not be opened, so the release step runs nothing beside them: %w", u.Err)
 }
 
 // heavyCheckPermit is one granted place, as the runner holds it.

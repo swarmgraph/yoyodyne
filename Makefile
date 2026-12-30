@@ -86,7 +86,7 @@ export GOTOOLCHAIN
 # outgrows it is a package to split.
 TEST_TIMEOUT ?= 43m
 
-.PHONY: build test race race-macos vet test-macos fmt fmtcheck toolchaincheck cachecheck check doccheck getting-started adoption validate-machine-home codex-resume dashboard-browser dashboard-browser-ready dashboard-browser-one-process dashboard-browser-tools dist dist-verify clean-dist release release-notes
+.PHONY: build test race race-macos vet test-macos test-release fmt fmtcheck toolchaincheck cachecheck check doccheck getting-started adoption validate-machine-home codex-resume dashboard-browser dashboard-browser-ready dashboard-browser-one-process dashboard-browser-tools dist dist-verify clean-dist release release-notes
 .NOTPARALLEL: check
 
 # Says which Go version the Go targets run on, before any of them runs. Where
@@ -190,7 +190,8 @@ GOVERNED_DOCUMENT_PREFIX = defect in a governed document (escalated;
 DISK_YIELD = $(shell [ "$$(uname -s)" = Darwin ] && taskpolicy -d throttle true 2>/dev/null && echo taskpolicy -d throttle)
 
 test: cachecheck
-	@if [ -n "$$YOYODYNE_FAILING_TESTS" ]; then \
+	@$(LEAVE_OUT_RELEASE_TESTS); \
+	if [ -n "$$YOYODYNE_FAILING_TESTS" ]; then \
 		sh scripts/rerun-failing.sh '$(GO)' '$(TEST_TIMEOUT)'; \
 		exit; \
 	fi; \
@@ -222,8 +223,8 @@ test: cachecheck
 		echo "test: no Go package to run the tests of"; \
 	fi; \
 	if [ -n "$$packages" ]; then \
-		echo "$(GO) test -timeout $(TEST_TIMEOUT) $$packages"; \
-		$(DISK_YIELD) $(GO) test -timeout $(TEST_TIMEOUT) $$packages || failed=1; \
+		echo "$(GO) test -timeout $(TEST_TIMEOUT)$${leave_out:+ -skip '$$leave_out'} $$packages"; \
+		$(DISK_YIELD) $(GO) test -timeout $(TEST_TIMEOUT) $${leave_out:+-skip "$$leave_out"} $$packages || failed=1; \
 	fi; \
 	if [ -n "$$named" ]; then \
 		pattern="^($${names#|})\$$"; \
@@ -347,7 +348,8 @@ RACE_PACKAGES ?= ./...
 RACE_PARTS ?= 3
 
 race: cachecheck
-	@if [ -n "$$YOYODYNE_FAILING_TESTS" ]; then \
+	@$(LEAVE_OUT_RELEASE_TESTS); \
+	if [ -n "$$YOYODYNE_FAILING_TESTS" ]; then \
 		sh scripts/rerun-failing.sh '$(GO)' '$(TEST_TIMEOUT)' -race; \
 		exit; \
 	fi; \
@@ -362,7 +364,7 @@ race: cachecheck
 		packages=./...; \
 	fi; \
 	if [ -n "$$packages" ]; then \
-		$(DISK_YIELD) sh scripts/race-run.sh '$(GO)' '$(TEST_TIMEOUT)' '$(RACE_PARTS)' $$packages; \
+		$(DISK_YIELD) sh scripts/race-run.sh '$(GO)' '$(TEST_TIMEOUT)' '$(RACE_PARTS)' $${leave_out:+-skip "$$leave_out"} $$packages; \
 	fi
 
 # The tests only macOS exercises: the keychain, launchd, and the file system,
@@ -410,6 +412,53 @@ test-macos: cachecheck
 		echo "$(GO) test -timeout $(TEST_TIMEOUT) -run '$$pattern' $$package"; \
 		$(GO) test -timeout $(TEST_TIMEOUT) -run "$$pattern" "$$package" || exit 1; \
 	done
+
+# The tests that skip themselves on GitHub's machines for want of a program
+# those lack, such as the installed Claude Code program. A release takes
+# GitHub's passing results in place of running make check here, and a test that
+# passed there by skipping was never run, so the release step runs these once
+# here, as ordinary tests and not under the race detector
+# (scripts/cut-release.sh). Each entry is as in MACOS_TESTS. -count=1 has each
+# one really run, because Go's stored results do not see such a program change.
+# internal/composition finds every test of this kind in the source and fails
+# when nothing here, in the macOS lists above or in its own list of reasons
+# covers it.
+RELEASE_TESTS = \
+	./internal/backend/claudecode='^(TestTheInstalledCLIIsRefusedTheServicesFolderInAPrompt|TestTheInstalledCLIIsSeenToRunTheReadingGuard|TestTheInstalledCLIKnowsEveryFlagThisBackendPasses|TestTheInstalledCLIOffersADeveloperOnlyItsTools|TestTheInstalledCLIRunsOnlyGitAndReadsNothingOutsideTheCheckout|TestTheInstalledCLIRunsTheSandboxProbe|TestTheInstalledCLISendsNoFileAToolFreePromptNames|TestTheInstalledCLISendsTheInstructionsFilesText)$$' \
+	./internal/beads='^(TestACallWaitsBehindTheExclusiveStoreLock|TestAListingUnderACompetingWriterCompletesOrNamesTheFailure|TestARebuildGoesAheadWhileAHarnessCallHasTheStoreOpen|TestARebuildReplacesTheLiveDatabaseAndKeepsTheOldOne|TestARebuildWaitsForAStoreSomeoneHasOpen|TestARehearsalBuildsAStoreFromACopyAndLeavesTheLiveStoreAlone|TestARehearsalIsNotStoppedByAStoreSomeoneHasOpen|TestARehearsalPassesOnAStoreHoldingTheServersLinkAndNoOther|TestExportCleanupRecognizesARealOpenFileThroughAHardLink|TestImportTakesOnlyALaterRowAndRefusesConflictMarkers|TestTwoTrackersMergingOneSharedExport)$$' \
+	./internal/beads/trackertest='^(TestEachCopyIsATrackerOfItsOwn|TestInitMakesATrackerWithTheArgumentsGiven)$$' \
+	./internal/cli='^(TestGatherWindowsTheDocketAgainstTheRealTracker|TestTrackerExportMaintenanceRecordsAndReportsItsRemovals)$$' \
+	./internal/mcpcall='^(TestTheGitServerAnswersWithALinkLeftInAStateDirectoryScratch|TestTheGitServerReadsADeveloperRunsOwnWorktree)$$' \
+	./internal/orchestrator='^(TestALiveGitLockStopsAGrantedRoundAndGivesTheGrantBack)$$' \
+	./internal/readmodel='^(TestClosedWorkIsTitledFromTheRealListing)$$'
+
+# What `make test` and `make race` begin with. A release that has to run one of
+# them here has run RELEASE_TESTS already, so scripts/cut-release.sh sets
+# YOYODYNE_LEAVE_OUT_RELEASE_TESTS and leave_out becomes the pattern of those
+# names, for go test's -skip; anywhere else it is empty and every test runs. A
+# name is left out of every package, so internal/composition fails when a listed
+# name is also a test of another package. The setting is taken out of the
+# environment, so no make a test starts reads it.
+LEAVE_OUT_RELEASE_TESTS = leave_out=; \
+	if [ -n "$$YOYODYNE_LEAVE_OUT_RELEASE_TESTS" ]; then \
+		for entry in $(RELEASE_TESTS); do \
+			leave_out="$$leave_out|$$(printf '%s' "$${entry\#*=}" | sed -e 's/^^(//' -e 's/)\$$$$//')"; \
+		done; \
+		leave_out="^($${leave_out\#|})\$$"; \
+	fi; \
+	unset YOYODYNE_LEAVE_OUT_RELEASE_TESTS
+
+test-release: cachecheck
+	@failed=; \
+	for entry in $(RELEASE_TESTS); do \
+		package=$${entry%%=*}; pattern=$${entry#*=}; \
+		echo "$(GO) test -count=1 -timeout $(TEST_TIMEOUT) -run '$$pattern' $$package"; \
+		$(GO) test -count=1 -timeout $(TEST_TIMEOUT) -run "$$pattern" "$$package" || failed="$$failed $$package"; \
+	done; \
+	if [ -n "$$failed" ]; then \
+		echo "test-release: tests GitHub's machines skip failed in$$failed" >&2; \
+		exit 1; \
+	fi
 
 # The race detector over exactly the packages MACOS_TEST_PACKAGES lists, meant
 # for the checks on main once the project configuration names it there. GitHub's
@@ -502,7 +551,7 @@ DOCUMENT_TESTS = $(DOCCHECK_TESTS) \
 	./internal/chat='^(TestHealthRulesAreInLivePersonasTemplatesAndBuiltPrompts|TestTheOperatorsGuidesNameTheReasonsTheResolverAccepts|TestADecodedLaneReportAndDigestCarryCorrectionsToTheirPass|TestAnInteractiveConversationFlagsADigestAsSoonAsItIsFiled|TestConversationPostMortemsAreFlaggedWhetherStreamedOrHeld|TestStreamingFlagsTheWordsShownBeforeATurnIsCutOff|TestTheConversationReportsListingFlagsADigestsWords|TestTheReleaseNotesReadTheAdmissionsThisPackageWrites|TestThePlanningRolesInstructionsSayHowToUseTheRangeWithoutItsNumbers)$$' \
 	./internal/checks='^(TestTheGettingStartedWalksListCoversTheReadmeAndTheProgram)$$' \
 	./internal/cli='^(TestAFailedOneShotTurnStillFlagsItsCollectedDigest|TestAOneShotConversationFlagsADigestAsSoonAsItIsFiled|TestAReleasesNotesSayWhatLanded|TestCIPassesAtOnceOnlyForChangesMadeOfGovernedDocuments|TestChatResolvesTheConfiguredProductManager|TestEveryConversationOpensThroughTheCallThatCarriesTheDefinitionsToolSet|TestEveryHarnessOpeningIsWrittenByTheHarness|TestEveryReaderOfAgentsLoadsThroughTheActivationRecord|TestGitHubsTestJobsOutlastTheSuitesOwnTimeLimit|TestNothingOpensTheStateRootUnguarded|TestPipelineGivesChecksTheConfiguredBudget|TestPipelineIsWiredToLandAndToFileARedLanding|TestRepositoryConfigurationEnforcesAutomaticIntegration|TestTheAccountScriptRefusesWithoutAYoyoToAsk|TestTheProductionWiringKeepsWhatEveryDeveloperAndReviewerInvocationIsSent|TestTheAccountScriptSignsInWhereTheHarnessReadsTheAccount|TestTheChecksNarrowOnlyToWhatTheChangeCanReach|TestTheOperatorQuestionsSkillNamesOnlyCommandsThatExist|TestTheOperatorQuestionsSkillNamesWhatADecisionCarries|TestTheEpicModeSkillNamesOnlyCommandsThatExist|TestTheEpicModeSkillNamesTheStatusItReadsFrom|TestTheGuardHookFallsBackToTheYoyoOnThePath|TestTheGuardHookInALinkedWorktreeAsksThePrimaryCheckoutBeforeThePath|TestTheGuardHookInALinkedWorktreePassesOverAnOldPrimaryBuild|TestTheGuardHookInALinkedWorktreePrefersItsOwnBuild|TestTheGuardHookInALinkedWorktreeWithNoBuildUsesThePrimaryCheckoutsYoyo|TestTheGuardHookInALinkedWorktreeWithNoYoyoAnywhereRefuses|TestTheGuardHookInThePrimaryCheckoutUsesItsOwnYoyo|TestTheGuardHookInThePrimaryCheckoutWithNoYoyoNamesOnlyItsOwnBuild|TestTheGuardHookPassesOverAnOldCheckoutYoyoForTheOneOnThePath|TestTheGuardHookPrefersTheCheckoutsOwnYoyo|TestTheGuardHookRefusesAndNamesAnOldYoyoOnThePath|TestTheGuardHookRefusesWhenNoYoyoIsFound|TestTheGuardHookRunsTheRealGuard|TestTheRaceCheckRunOnceMoreRunsOnlyTheFailingTests|TestTheRaceCheckRunsEveryOrchestratorTestOnceWhenSplit|TestTheRaceCheckSkipsOnlyChangesThatCannotReachGo|TestTheReleaseVerbExcusesOnlyExportsARunAllows|TestTheReleaseVerbRefusesWhatItShould|TestTheReleaseWorkflowPublishesTheCuratedNotesAlone|TestTheReleaseWorkflowRunsEveryCheckBeforePublishing|TestTheReportsCommandFlagsWordsInADigestAndItsHandling|TestTheSetupSkillExampleIsAReportThisBuildCouldHaveProduced|TestTheSetupSkillIsWrittenAgainstTheSchemaThisBuildEmits|TestTheSetupSkillNamesEveryFieldOfTheReportsItActsOn|TestTheSweepListingFlagsTheSummaryQuestionsAndFindings|TestThisRepositoryOwnOperatorsBindTheirNamespaces|TestThisRepositorySlackAllowListDerivesFromItsGrants)$$' \
-	./internal/composition='^(TestEveryShellFileInThisRepositoryParses|TestEveryStructuredFileInThisRepositoryDecodes|TestEveryTestThatReadsThisCheckoutIsAmongTheDocumentTests|TestEveryTestTheDoccheckTargetNamesExists|TestEveryTestTheDocumentTestsNameExists|TestEveryWorkflowInThisRepositoryIsShapedLikeOne|TestEveryWorkflowInThisRepositoryPinsWhatItInstalls|TestEveryPackageWhoseTestsSkipOffMacOSOrInASandboxIsAMacOSTestPackage|TestFmtcheck|TestNoTestInThisRepositoryMeasuresAFixedDateAgainstTheRealClock|TestTheGettingStartedWalkthroughRefusesAScratchRootInsideARepository|TestTheGoTargetsKeepAGoToolchainAPersonSetAndSaySo|TestTheGoTargetsReadTheVersionFromGoMod|TestTheGoTargetsRunOnTheVersionThisRepositorysGoModNames|TestTheGoTargetsSayPlainlyWhenGoModsVersionCannotBeRun|TestTheMacOSRaceCheckRunOnceMoreRunsOnlyTheFailingTests|TestTheMacOSRaceCheckRunsExactlyTheMacOSTestPackages|TestTheMacOSRaceCheckSaysSoAndPassesOffMacOS|TestTheCodexResumeCheckRunsOnlyForTheCodexAdapter|TestTheCodexResumeTargetSaysWhenItCouldNotRun|TestTheDashboardBrowserCheckRunsOnlyForTheDashboard|TestTheDashboardBrowserTargetsSayWhenTheyCouldNotRun|TestTheDoccheckTargetRunsEveryEntryAndFailsIfAnyFails|TestTheDocumentChecksAreTheDoccheckTarget|TestTheTestAndRaceTargetsGiveWayOnDiskUseOnlyWhereTheyCan|TestTheInstallScriptDoesWhatItSaysOnAMachineThatHasNothing|TestTheSessionInstructionFilesAreOneFile|TestTheSessionInstructionsCarryNoGeneratedTrackerSection|TestTheSessionInstructionsSayWhoseTheyAre)$$' \
+	./internal/composition='^(TestEveryShellFileInThisRepositoryParses|TestEveryStructuredFileInThisRepositoryDecodes|TestEveryTestGitHubsMachinesSkipIsRunForARelease|TestTheChecksGitHubAnswersForAreTheOnesItsJobsRun|TestTheReleaseTestsRunOnceWithoutTheRaceDetector|TestAReleasesOwnTestAndRaceChecksLeaveOutTheListedTests|TestEveryTestThatReadsThisCheckoutIsAmongTheDocumentTests|TestEveryTestTheDoccheckTargetNamesExists|TestEveryTestTheDocumentTestsNameExists|TestEveryWorkflowInThisRepositoryIsShapedLikeOne|TestEveryWorkflowInThisRepositoryPinsWhatItInstalls|TestEveryPackageWhoseTestsSkipOffMacOSOrInASandboxIsAMacOSTestPackage|TestFmtcheck|TestNoTestInThisRepositoryMeasuresAFixedDateAgainstTheRealClock|TestTheGettingStartedWalkthroughRefusesAScratchRootInsideARepository|TestTheGoTargetsKeepAGoToolchainAPersonSetAndSaySo|TestTheGoTargetsReadTheVersionFromGoMod|TestTheGoTargetsRunOnTheVersionThisRepositorysGoModNames|TestTheGoTargetsSayPlainlyWhenGoModsVersionCannotBeRun|TestTheMacOSRaceCheckRunOnceMoreRunsOnlyTheFailingTests|TestTheMacOSRaceCheckRunsExactlyTheMacOSTestPackages|TestTheMacOSRaceCheckSaysSoAndPassesOffMacOS|TestTheCodexResumeCheckRunsOnlyForTheCodexAdapter|TestTheCodexResumeTargetSaysWhenItCouldNotRun|TestTheDashboardBrowserCheckRunsOnlyForTheDashboard|TestTheDashboardBrowserTargetsSayWhenTheyCouldNotRun|TestTheDoccheckTargetRunsEveryEntryAndFailsIfAnyFails|TestTheDocumentChecksAreTheDoccheckTarget|TestTheTestAndRaceTargetsGiveWayOnDiskUseOnlyWhereTheyCan|TestTheInstallScriptDoesWhatItSaysOnAMachineThatHasNothing|TestTheSessionInstructionFilesAreOneFile|TestTheSessionInstructionsCarryNoGeneratedTrackerSection|TestTheSessionInstructionsSayWhoseTheyAre)$$' \
 	./internal/config='^(TestEveryPersonaNamesTheReasonsTheResolverAccepts|TestNothingButTheMigrationNamesTheEarlierConfigurationsHome|TestNothingOnTheLaunchOrInstructionPathReadsTheMCPConfiguration|TestNothingOnTheLaunchRecordOrSurfacePathReadsTheIntakeSection|TestPersonasAndPassPromptsApplyStandingGoals|TestPersonasJudgeWhatAPersonNeeds|TestPersonasThatAskTheOperatorAskOneDecisionAndOfferDiscussion|TestPersonasPassPromptsAndRemitWriteForAPerson|TestRemitsApplyStandingGoals|TestReviewerPersonaJudgesEveryChangeAgainstStandingGoals|TestSchemaKeysReadEveryKeyTheTemplateAndThisProjectWrite|TestTheBatchWorkedExampleLoadsThroughOrdinaryConfigurationLoading|TestTheIntakeWorkedExampleLoadsIntoAnInitProject|TestTheMCPWorkedExampleLoadsIntoAnInitProject|TestTheNewestMessagesWorkedExampleLoadsIntoAnInitProject|TestTheShippedInstructionsTellBothOwnersToKeepTheDocumentTree|TestThisProjectsArchitectPassUsesPriorityThenAgeEvery45Minutes|TestThisProjectsGoChecksNameTheirFailingTestsWithTheirFiles|TestThisRepositorysPersonasCarryEveryTemplatePassage)$$' \
 	./internal/intakerules='^(TestTheIntakeRulesWorkedExampleReadsAsOneDeliveryRule)$$' \
 	./internal/cost/costevent='^(TestOnlyThisPackageDecodesACostEvent)$$' \

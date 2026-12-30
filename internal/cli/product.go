@@ -1266,6 +1266,8 @@ func (p *product) releaseCutter(repository string, reports *runstate.ReportStore
 			RedactValues: execution.SensitiveEnvironmentValues(p.environ),
 		}
 	}
+	// A project that names no heavy checks has no line to wait in.
+	turns, _ := heavyCheckPermits(cfg, p.stateRoot, p.runner).(releasecut.Turns)
 	return &releasecut.Cutter{
 		Product:      cfg.Product.ID,
 		RepositoryID: string(cfg.Product.RepositoryID),
@@ -1283,7 +1285,14 @@ func (p *product) releaseCutter(repository string, reports *runstate.ReportStore
 		Reports:      reports,
 		Holds:        holds,
 		Forge:        forge,
-		Now:          p.now,
+		GitHub: publish.GitHub{
+			Runner:       p.runner,
+			Dir:          repository,
+			Remote:       cfg.Execution.Remote,
+			RedactValues: execution.SensitiveEnvironmentValues(p.environ),
+		},
+		Turns: turns,
+		Now:   p.now,
 	}, nil
 }
 
