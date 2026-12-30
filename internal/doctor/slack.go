@@ -473,7 +473,7 @@ func (d *diagnosis) restartCommand(presence slack.Presence, productID domain.Pro
 // one harness.
 func (d *diagnosis) restartUnidentifiedCommand(store *slack.Store, productID domain.ProductID) string {
 	lease := shellQuote(filepath.Join(store.Root(), ".sink.lock"))
-	return fmt.Sprintf("kill $(lsof -t %s) && %s", lease, d.startCommand(productID))
+	return fmt.Sprintf("kill $(lsof -w -t %s) && %s", lease, d.startCommand(productID))
 }
 
 // describeVersion renders a build for a sentence, including the case where the

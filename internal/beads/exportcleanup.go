@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -94,29 +96,13 @@ func CleanExportTemporaries(ctx context.Context, repository string, runner execu
 	if runner == nil {
 		return cleaned, errors.New("no process runner can check whether export temporaries are open, so they are kept")
 	}
-	var raw boundedExportOutput
-	result, err := runner.Run(ctx, execution.Command{
-		Name: "lsof", Args: []string{"-nP", "-F0fDi", "+d", beads.Path()},
-		Timeout: DefaultTimeout, MaxOutputBytes: maxBDOutputBytes, RawStdout: &raw,
-	}, nil)
+	paths := make([]string, 0, len(candidates))
+	for _, candidate := range candidates {
+		paths = append(paths, filepath.Join(beads.Path(), candidate.name))
+	}
+	open, err := openExports(ctx, runner, paths)
 	if err != nil {
-		return cleaned, fmt.Errorf("check open export temporaries; all are kept: %w", err)
-	}
-	// lsof exits 1 when any directory entry has no holder, even when it lists
-	// the others. That is a complete inspection; diagnostics, a cut answer, or
-	// any other failure is not.
-	completed := result.Status == execution.ProcessSucceeded || (result.Status == execution.ProcessFailed && result.ExitCode == 1)
-	noOpenFiles := result.Status == execution.ProcessFailed && result.ExitCode == 1 && raw.Len() == 0
-	if !completed || result.Stderr != "" || result.OutputTruncation != "" {
-		return cleaned, fmt.Errorf("lsof could not check every export temporary, so all are kept: status %s, exit %d: %s %s",
-			result.Status, result.ExitCode, strings.TrimSpace(result.Stderr), result.OutputTruncation)
-	}
-	open := make(map[exportFileIdentity]bool)
-	if !noOpenFiles {
-		open, err = openExportFiles(raw.String())
-		if err != nil {
-			return cleaned, fmt.Errorf("read lsof's answer; all export temporaries are kept: %w", err)
-		}
+		return cleaned, err
 	}
 	if err := beads.Unchanged(); err != nil {
 		return cleaned, err
@@ -150,6 +136,50 @@ func CleanExportTemporaries(ctx context.Context, repository string, runner execu
 		return cleaned, beads.Sync()
 	}
 	return cleaned, nil
+}
+
+// exportsPerInspection bounds how many files one lsof call names, so a large
+// backlog of temporaries never makes a command line too long to start.
+const exportsPerInspection = 500
+
+// openExports asks lsof which of the files at paths any process has open. An
+// error means it could not tell for every one of them.
+//
+// -w stops lsof warning, on every call while a network drive is mounted, about
+// a file system nobody asked about. It also hides lsof's warnings that it could
+// not read a directory given to +d, or a file in it, and lsof then answers as
+// it does when nothing is open. So each file is named: a named file lsof cannot
+// look at is an error, which -w does not hide.
+func openExports(ctx context.Context, runner execution.ProcessRunner, paths []string) (map[exportFileIdentity]bool, error) {
+	open := make(map[exportFileIdentity]bool)
+	for batch := range slices.Chunk(paths, exportsPerInspection) {
+		var raw boundedExportOutput
+		result, err := runner.Run(ctx, execution.Command{
+			Name: "lsof", Args: append([]string{"-w", "-nP", "-F0fDi", "--"}, batch...),
+			Timeout: DefaultTimeout, MaxOutputBytes: maxBDOutputBytes, RawStdout: &raw,
+		}, nil)
+		if err != nil {
+			return nil, fmt.Errorf("check open export temporaries; all are kept: %w", err)
+		}
+		// lsof exits 1 when any file it was given has no holder, even when it
+		// lists the others. That is a complete inspection; diagnostics, a cut
+		// answer, or any other failure is not.
+		someNotOpen := result.Status == execution.ProcessFailed && result.ExitCode == 1
+		completed := result.Status == execution.ProcessSucceeded || someNotOpen
+		if !completed || result.Stderr != "" || result.OutputTruncation != "" {
+			return nil, fmt.Errorf("lsof could not check every export temporary, so all are kept: status %s, exit %d: %s %s",
+				result.Status, result.ExitCode, strings.TrimSpace(result.Stderr), result.OutputTruncation)
+		}
+		if someNotOpen && raw.Len() == 0 {
+			continue
+		}
+		held, err := openExportFiles(raw.String())
+		if err != nil {
+			return nil, fmt.Errorf("read lsof's answer; all export temporaries are kept: %w", err)
+		}
+		maps.Copy(open, held)
+	}
+	return open, nil
 }
 
 type exportFileIdentity struct{ device, inode uint64 }
