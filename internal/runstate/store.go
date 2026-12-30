@@ -887,6 +887,9 @@ func (s *Store) Create(state State) error {
 	// A record created already stopped writes its stop, and nothing a caller
 	// brings is taken for one (runstop.go).
 	state = state.withStopRecorded(stopHistory{})
+	// The phase it is created in begins with it.
+	began := state.UpdatedAt
+	state.PhaseSince = &began
 	// Nor is anything a caller brings taken for a decision on a stop.
 	state.StopDecisions = nil
 	if err := os.MkdirAll(s.root, 0o700); err != nil {
@@ -970,6 +973,8 @@ func (s *Store) save(state State, reserved bool) error {
 	// The stops are the store's to write too (runstop.go): the stored ones are
 	// kept, and a record that stops the run afresh adds one.
 	state = state.withStopRecorded(head.stops)
+	// When the phase began is the store's to write as well.
+	state = state.withPhaseSince(head.phase, head.phaseSince)
 	// So are the decisions on its stops, which only a narrow update adds to.
 	state.StopDecisions = slices.Clone(head.stopDecisions)
 	if err := s.writeState(state); err != nil {
@@ -977,6 +982,18 @@ func (s *Store) save(state State, reserved bool) error {
 	}
 	s.adoptionWentOn(state.RunID)
 	return nil
+}
+
+// withPhaseSince is the record about to be written, with the time its phase
+// began: the stored time while the phase stays as stored, absent where none is
+// stored, and the time of this write where the phase changes.
+func (s State) withPhaseSince(phase Phase, since *time.Time) State {
+	if s.Phase != phase {
+		at := s.UpdatedAt
+		since = &at
+	}
+	s.PhaseSince = since
+	return s
 }
 
 // writeState durably replaces a run record that exists. Its callers hold the

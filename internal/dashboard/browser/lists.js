@@ -67,6 +67,7 @@ function problemKind(name, kind, holds) {
 function blockedGroup(name, group, holds) {
   return {
     name,
+    group,
     holds,
     find(page) {
       const region = page.locator(`#yours-list [data-blocked-group="${group}"], #waiting-groups [data-blocked-group="${group}"]`);

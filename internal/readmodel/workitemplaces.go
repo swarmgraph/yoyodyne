@@ -113,7 +113,7 @@ type workItemPlacer struct {
 // was answered from.
 func readWorkItemList(ctx context.Context, sources Sources, standing *Standing, places *queuePlaces, scope EpicScope, listed []beads.WorkItem, listedErr error) *WorkItemList {
 	list := &WorkItemList{ObservedAt: standing.ObservedAt, States: WorkItemStates(), Steps: WorkItemSteps(), StepsSay: WorkItemStepsSay,
-		Items: []WorkItemRow{}, Priorities: []WorkItemPriorityCount{}, WithFinished: true, Decisions: map[string]WorkItemDecision{}}
+		Items: []WorkItemRow{}, Priorities: []WorkItemPriorityCount{}, WithFinished: true, Decisions: map[string]WorkItemDecision{}, Publishing: []DocumentPublishing{}}
 	switch {
 	case sources.Tracker == nil:
 		list.Problem = "nothing was wired to read the work items"
@@ -156,6 +156,7 @@ func readWorkItemList(ctx context.Context, sources Sources, standing *Standing, 
 		counts[row.Detail]++
 		priorities[row.Priority]++
 	}
+	list.Publishing, list.PublishingProblem = placer.readPublishing()
 	list.Total = len(list.Items)
 	for at := range list.States {
 		state := &list.States[at]
@@ -394,13 +395,20 @@ func (p *workItemPlacer) placeRun(run RunningRun) placed {
 	if !known {
 		return p.unreadable("the record of run " + run.RunID + ", which is carrying it, could not be read")
 	}
-	at := placed{state: WorkItemWorkedOn, mover: moverName(ownership.MoverHarness), step: stepWorkedOn}
+	// A row says when the run entered its phase, unless what it waits on or the
+	// check it is at has a time of its own; a run whose record does not hold
+	// that says none.
+	at := placed{state: WorkItemWorkedOn, since: phaseSince(state), mover: moverName(ownership.MoverHarness), step: stepWorkedOn}
 	landing := state.ApprovedAwaitingIntegration()
 	switch state.Phase {
 	case runstate.PhaseIntegrating, runstate.PhaseCompleting, runstate.PhaseCleaningUp, runstate.PhaseComplete:
 		landing = true
 	}
 	if landing {
+		if state.Phase == runstate.PhaseReviewing {
+			// The phase is still the review the approval ended.
+			at.since = time.Time{}
+		}
 		at.state, at.detail, at.step = WorkItemApproved, DetailLanding, stepApproved
 		if run.wait != nil {
 			at.says, at.since, at.mover = run.Waiting, run.WaitingSince, p.runWaitMover(state, run)
@@ -439,9 +447,18 @@ func (p *workItemPlacer) placeRun(run RunningRun) placed {
 	case runstate.PhaseReviewing:
 		at.detail = DetailInReview
 	default:
-		at.detail, at.since = DetailStarting, run.StartedAt
+		at.detail = DetailStarting
 	}
 	return at
+}
+
+// phaseSince is when the run entered its phase, and no time where its record
+// does not say.
+func phaseSince(state runstate.State) time.Time {
+	if state.PhaseSince == nil {
+		return time.Time{}
+	}
+	return *state.PhaseSince
 }
 
 // runWaitMover is who ends the wait a run in flight is in.

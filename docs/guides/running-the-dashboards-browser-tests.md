@@ -123,7 +123,7 @@ page's link to every work item there.
 
 ## What each test file checks
 
-Besides the readiness test, these checks run. The first four run in both
+Besides the readiness test, these checks run. The first five run in both
 windows, with one test for each list or section so a failure names
 what it found:
 
@@ -133,7 +133,14 @@ what it found:
   design's order; a change that reorders the page changes it.
 - `tests/folding.spec.js`: on the long sample, every list `lists.js` names has
   one button in its heading carrying `aria-expanded`, which folds and unfolds
-  its rows and opens no pop-up.
+  its rows and opens no pop-up; and the Blocked list keeps its rows each time
+  the page draws a new reading. The rows are counted until they are the number
+  looked for, because Playwright finds them and counts them in two steps and a
+  reading drawn between the two takes the rows it found off the page.
+- `tests/idle-slots.spec.js`: on the quiet sample, given twelve idle developer
+  slots, that the heading, the rows and "Show all" give one number, and that what
+  the ready items wait for is outside the list and in view while it is
+  shortened, whole or folded.
 - `tests/rows.spec.js`: on the long sample, no list shows more than 10 rows on
   load, and a longer one has a "Show all N" button that shows the rest.
 - `tests/fit.spec.js`: on the long sample, the page does not scroll sideways
@@ -185,7 +192,10 @@ what it found:
   filter, search and three orders, and that a reading that moves rows leaves the
   row at the top of the window and the focus where they were; and that an item
   that needs a decision says who decides and the question on its row, and what
-  happened, the choices and since when on its card.
+  happened, the choices and since when on its card; that a run's row says when it
+  entered its phase, in local time, or that this is not recorded; and the
+  documents being published below the rows, with a link, without one, with none
+  to list, with some that could not be read, and with more than ten.
 - `tests/page-style.spec.js`: in both windows, that Waiting on a decision has
   its content under its heading, in the colour other sections use, and the
   line saying a page is reading keeps its look; that, in the light and the
@@ -225,7 +235,9 @@ what it found:
   - in the impact and delivery panels a work item's name is underlined text;
   - while an act is being sent its buttons are off and say so, a double click
     sends one request, and a refusal or a lost answer brings them back with the
-    reason, what was written and the focus kept.
+    reason, what was written and the focus kept;
+  - in the main page's decisions window, an act still being sent on one decision
+    leaves another's buttons working, and is still shown on its own.
 - `tests/document-page.spec.js`: the page for one document, as [the next
   section](#the-document-pages-tests) says.
 - `tests/document-threads.spec.js`: the conversations beside a document's
@@ -305,8 +317,9 @@ The sidebars:
   the read model's counts, in short with the whole sentence by pointer and by
   keyboard, as on the Design Documents page, and each problem as one line that
   opens to the whole of it, with who fixes it;
-- each sidebar's width, by drag and by keyboard, its limits and that it is
-  remembered; that no sidebar's button lies over words;
+- each sidebar's width, in three tests: by drag and by keyboard, and that it is
+  remembered; its limits; and that none applies on a phone;
+- that no sidebar's button lies over words;
 - the button that hides the conversation, and an answer said on it.
 
 The conversation, the graph and editing:

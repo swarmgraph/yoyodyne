@@ -38,6 +38,9 @@
   var soon = 5000;
   var finishedEvery = 5 * 60000;
   var pageOf = 100;
+  // The rows a folding list shows until its Show all button is pressed, as on
+  // the main page (foldList, dashboard.js).
+  var publishingAtFirst = 10;
 
   function at(id) {
     return document.getElementById(id);
@@ -56,6 +59,8 @@
   var rows = at("work-items-rows");
   var next = at("work-items-next");
   var states = at("states");
+  var fold = at("publishing-fold");
+  var showAll = at("publishing-all");
 
   var reading = null;
   // finished is the closed items' rows, null until they are asked for, with
@@ -68,6 +73,8 @@
   var finishedUnderWay = false;
   var timer = null;
   var generation = 0;
+  // outOfDate is whether the reading drawn is not the latest.
+  var outOfDate = false;
 
   var limit = pageOf;
   var opened = {};
@@ -227,6 +234,7 @@
       still(function (held) {
         reading = body;
         stale(body.snapshot || {});
+        drawPublishing();
         show("ready");
         at("observed-at").textContent = pageWords.moment(readAt());
         draw(held);
@@ -237,7 +245,10 @@
       schedule(current, every);
     }, function (reason) {
       if (reading) {
-        still(function () { stale({ stale: true, failure: reason }); });
+        still(function () {
+          stale({ stale: true, failure: reason });
+          drawPublishing();
+        });
       } else {
         at("problem").textContent = reason;
         at("remedy").textContent = "This page asks again in a few seconds; reloading it asks now.";
@@ -268,6 +279,7 @@
         (age.failure ? "No newer one could be read: " + age.failure : "A newer one is still being read.");
     }
     setHidden(banner, !old);
+    outOfDate = old;
   }
 
   // wantsFinished is whether what the reader asked to see can include a
@@ -621,6 +633,86 @@
     [what, where, since, mover].forEach(function (each) { made.appendChild(each); });
     return made;
   }
+
+  // ---- the documents being published ---------------------------------------------
+
+  // A list with nothing in it leaves its place to the line at the foot, as a
+  // section of the main page does, unless what says so is out of date or
+  // could not all be read.
+  function drawPublishing() {
+    var documents = reading.publishing || [];
+    var problem = reading.publishing_problem || "";
+    var none = documents.length === 0;
+    var focused = document.activeElement && document.activeElement.id;
+    var list = at("publishing-list");
+    empty(list);
+    documents.forEach(function (each) { list.appendChild(publishingRow(each)); });
+    at("publishing-problem").textContent = problem ? "This list may be missing some: " + problem : "";
+    setHidden(at("publishing-problem"), !problem);
+    at("publishing-empty").textContent = "No document was being published" +
+      (outOfDate ? " at " + pageWords.moment(readAt()) + ". That reading is out of date, so it may not be so now." : ", as far as could be read.");
+    setHidden(at("publishing-empty"), !none);
+    setHidden(at("publishing-block"), none);
+    var named = none && !problem && !outOfDate;
+    setHidden(at("publishing"), named);
+    var line = at("empty-sections");
+    var words = named ? "Nothing to show in: " + at("publishing-heading").textContent + "." : "";
+    if (line.textContent !== words) {
+      line.textContent = words;
+    }
+    setHidden(line, !named);
+    foldPublishing();
+    if (focused && at(focused) && document.activeElement !== at(focused)) {
+      at(focused).focus({ preventScroll: true });
+    }
+  }
+
+  function publishingRow(each) {
+    var made = make("li", "publishing");
+    var title = make("p", "work-item-title");
+    if (each.address) {
+      var opener = make("a", "item-open", each.title);
+      opener.setAttribute("href", pageAddress.under(root, each.address));
+      opener.setAttribute("id", "publishing-" + each.run_id);
+      title.appendChild(opener);
+    } else {
+      title.appendChild(make("span", "", each.title));
+      title.appendChild(make("span", "work-item-id", " (" + each.no_page + ")"));
+    }
+    made.appendChild(title);
+    if (each.id) {
+      made.appendChild(make("p", "work-item-id", each.id));
+    }
+    made.appendChild(make("p", "work-item-detail", each.step));
+    made.appendChild(make("p", "work-item-step", each.since ? "since " + pageWords.moment(each.since) : "since: not recorded"));
+    return made;
+  }
+
+  // foldPublishing shows the rows the two buttons say to. What the reader
+  // chose is on the buttons, so a later reading draws the list as they left it.
+  function foldPublishing() {
+    var items = Array.prototype.slice.call(at("publishing-list").children);
+    var whole = showAll.getAttribute("data-whole") === "true";
+    var open = fold.getAttribute("aria-expanded") === "true";
+    fold.textContent = "Being published now (" + number(items.length) + ")";
+    items.forEach(function (each, place) { setHidden(each, !whole && place >= publishingAtFirst); });
+    setHidden(at("publishing-list"), !open);
+    showAll.textContent = whole ? "Show the first " + publishingAtFirst + " only" : "Show all " + number(items.length);
+    setHidden(at("publishing-more"), items.length <= publishingAtFirst || !open && whole);
+  }
+
+  fold.addEventListener("click", function () {
+    fold.setAttribute("aria-expanded", fold.getAttribute("aria-expanded") === "true" ? "false" : "true");
+    foldPublishing();
+  });
+  showAll.addEventListener("click", function () {
+    var whole = showAll.getAttribute("data-whole") !== "true";
+    showAll.setAttribute("data-whole", whole ? "true" : "false");
+    if (whole) {
+      fold.setAttribute("aria-expanded", "true");
+    }
+    foldPublishing();
+  });
 
   // ---- the filter -------------------------------------------------------------------
 

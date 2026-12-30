@@ -212,7 +212,7 @@ func (s *Store) lockRunWrites(ctx context.Context, runID string) (func(), error)
 }
 
 // storedHead reads only what a whole-record write has to compare or keep: the
-// stored record's schema version, its revision, its routing, and its worker. It reads past
+// stored record's schema version, its revision, its routing, its phase, and its worker. It reads past
 // every other field, so a write can still replace a record it could not
 // otherwise decode, as it always could; what it refuses is a record whose
 // routing or schema this build does not understand.
@@ -229,6 +229,8 @@ func (s *Store) storedHead(runID string) (storedRunHead, error) {
 		SchemaVersion int                    `json:"schema_version"`
 		Revision      uint64                 `json:"revision"`
 		Status        Status                 `json:"status"`
+		Phase         Phase                  `json:"phase"`
+		PhaseSince    *time.Time             `json:"phase_since"`
 		Routing       *RunRouting            `json:"routing"`
 		Worker        *WorkerIdentity        `json:"worker"`
 		StopClass     StopClass              `json:"stop_class"`
@@ -257,7 +259,7 @@ func (s *Store) storedHead(runID string) (storedRunHead, error) {
 		stops:       stored.Stops,
 		dropped:     stored.StopsDropped,
 	}
-	return storedRunHead{routing: stored.Routing, worker: stored.Worker, status: stored.Status, revision: stored.Revision, stops: stops, stopDecisions: stored.StopDecisions}, nil
+	return storedRunHead{routing: stored.Routing, worker: stored.Worker, status: stored.Status, phase: stored.Phase, phaseSince: stored.PhaseSince, revision: stored.Revision, stops: stops, stopDecisions: stored.StopDecisions}, nil
 }
 
 // storedRunHead is what storedHead reads of the stored record.
@@ -266,6 +268,10 @@ type storedRunHead struct {
 	worker   *WorkerIdentity
 	status   Status
 	revision uint64
+	// phase and phaseSince are the stored record's phase and when it began,
+	// which a write that keeps the phase keeps.
+	phase      Phase
+	phaseSince *time.Time
 	// stops is the stored record's stops, which a whole save keeps (runstop.go).
 	stops stopHistory
 	// stopDecisions is the stored record's decisions on its stops, which a whole

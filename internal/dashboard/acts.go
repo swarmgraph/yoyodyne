@@ -340,18 +340,56 @@ type sessionAnswer struct {
 	Acts   bool    `json:"acts"`
 }
 
-// unboundReason is the refusal every act from a session bound to nobody gets.
-// It is read by the person at the page, so it says what to do there — the
-// page offers a way to use a different token beside it — and names no
-// configuration key: the operations guide is where setting a token up is
-// described, and the reason points there by name.
-const unboundReason = "This page is using the dashboard's shared token, which can read everything but cannot approve, decline, or ask. To do any of those, this action needs your own dashboard token: choose Use a different token and paste yours. If you have no token of your own yet, the section on deciding from the page in the operations guide says how to set one up."
+// unboundReason is what a session bound to nobody is told it cannot do: the act
+// named, or everyAct before one was tried. It is read by the person at the page,
+// so it says what to do there — the page offers a way to use a different token
+// beside it — and names no configuration key: the operations guide is where
+// setting a token up is described, and the reason points there by name.
+func unboundReason(act string) string {
+	return "This page is using the dashboard's shared token, which can read everything but cannot " + act + ". That needs your own dashboard token: choose Use a different token and paste yours. If you have no token of your own yet, the section on deciding from the page in the operations guide says how to set one up."
+}
+
+// everyAct is every kind of act, for a session told what it cannot do before
+// it tries anything.
+const everyAct = "approve, decline, ask, or record a judgment"
+
+// triedAct names the act a request asks for, for its refusal to say. It is one
+// of the names here and never words of the request's own, and a request that
+// does not read is refused by a name for any act at its address.
+func triedAct(writer http.ResponseWriter, request *http.Request) string {
+	unread := "approve, decline, or record a judgment"
+	if request.URL.Path == askPath {
+		unread = "ask a question"
+	}
+	var act actRequest
+	if err := json.NewDecoder(http.MaxBytesReader(writer, request.Body, maxActBytes)).Decode(&act); err != nil {
+		return unread
+	}
+	switch {
+	case act.Judgment != nil:
+		return "record a judgment"
+	case act.Passage != nil && act.Passage.NewsOf != nil:
+		return "ask what became of an edit"
+	case act.Passage != nil && (act.Passage.Edit != "" || act.Passage.Change != ""):
+		return "suggest an edit to a passage"
+	case act.Passage != nil:
+		return "ask about a passage"
+	case request.URL.Path == askPath:
+		return "ask a question"
+	case act.Verdict == "approve":
+		return "approve"
+	case act.Verdict == "decline":
+		return "decline"
+	}
+	return unread
+}
 
 // serveSession says who the session is.
-func (s *Server) serveSession(writer http.ResponseWriter, request *http.Request, person *Person, unbound string) {
-	answer := sessionAnswer{Says: unbound}
+func (s *Server) serveSession(writer http.ResponseWriter, request *http.Request, person *Person, unbound func(act string) string) {
+	answer := sessionAnswer{}
 	switch {
 	case person == nil:
+		answer.Says = unbound(everyAct)
 	case s.actor == nil:
 		answer.Person = person
 		answer.Says = "this session is " + person.Name + ", and this dashboard was started with nothing to carry out an act, so it reads only"
@@ -366,9 +404,9 @@ func (s *Server) serveSession(writer http.ResponseWriter, request *http.Request,
 // serveAct takes one act. The order is the reads' order carried on: the
 // request is checked before anything is read, the person before the decision,
 // and the decision before anything is done.
-func (s *Server) serveAct(writer http.ResponseWriter, request *http.Request, person *Person, unbound string) {
+func (s *Server) serveAct(writer http.ResponseWriter, request *http.Request, person *Person, unbound func(act string) string) {
 	if person == nil {
-		refuse(writer, request, http.StatusForbidden, unbound)
+		refuse(writer, request, http.StatusForbidden, unbound(triedAct(writer, request)))
 		return
 	}
 	if refusal := s.movingRefusal(); refusal != "" {

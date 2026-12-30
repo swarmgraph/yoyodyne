@@ -3,7 +3,8 @@
 // (internal/dashboard/fixtureserver/workitems.go): what each row says, what the
 // filter hides at first and says it hides, the filter by keyboard and the
 // choice the browser keeps, a search over hidden items, the three orders and
-// the reader's place when a reading moves rows, and a list that is out of date. work-items-old is the same list from a listing that has since failed.
+// the reader's place when a reading moves rows, a list that is out of date, and
+// the documents being published below it. work-items-old is the same list from a listing that has since failed.
 "use strict";
 
 const { expect } = require("@playwright/test");
@@ -567,4 +568,78 @@ test("what the states mean is one press away, with the five steps", async ({ pag
   await page.keyboard.press("Escape");
   await expect(states).toBeHidden();
   await expect(page.locator("#explain")).toBeFocused();
+});
+
+test("a run's row says when the run entered its phase in local time, and one with no such record says so", async ({ page }) => {
+  await change(page, (body) => {
+    const of = (detail) => body.items.find((item) => item.detail === detail);
+    of("in-review").since = "2026-07-28T18:05:00Z";
+    delete of("developing").since;
+  });
+  await openItems(page);
+  await expect(row(page, ", In review").locator(".work-item-since")).toContainText("since Jul 28, 11:05 PDT");
+  const old = row(page, ", Being developed").locator(".work-item-since");
+  await expect(old).toContainText("since: not recorded");
+  await expect(old, "another time is named as what it is").toContainText(/filed .* P[SD]T/);
+});
+
+const publishing = (page) => page.locator("#publishing");
+const documents = (page) => page.locator("#publishing-list > li");
+const foot = (page) => page.locator("#empty-sections");
+
+test("the documents being published are listed below the items, each with its step, since when and its page", async ({ page }) => {
+  await openItems(page);
+  await expect(publishing(page).getByRole("heading", { level: 2 })).toHaveText("Documents being published");
+  await expect(publishing(page).locator(".fold")).toHaveText("Being published now (3)");
+  await expect(documents(page)).toHaveCount(3);
+  await expect(foot(page)).toBeHidden();
+  const below = await page.evaluate(() => document.getElementById("publishing").getBoundingClientRect().top - document.getElementById("work-items").getBoundingClientRect().bottom);
+  expect(below, "the list is below the items").toBeGreaterThanOrEqual(0);
+  // They are no rows of the view, and no count of it holds them.
+  await expect(says(page)).toContainText("of 192.");
+  await expect(row(page, "Example new guide")).toHaveCount(0);
+
+  const [revised, added, waiting] = [documents(page).nth(0), documents(page).nth(1), documents(page).nth(2)];
+  await expect(revised).toContainText("In review");
+  await expect(revised).toContainText(/since .* P[SD]T/);
+  await expect(revised.getByRole("link")).toHaveText("Example <b>design</b>");
+  await expect(added).toContainText("Example new guide (not on the main branch yet)");
+  await expect(added).toContainText("In the merge queue: waiting for its turn");
+  await expect(added.getByRole("link")).toHaveCount(0);
+  await expect(waiting).toContainText("since: not recorded");
+  await noSidewaysScroll(page);
+
+  await publishing(page).locator(".fold").press("Enter");
+  await expect(documents(page).first()).toBeHidden();
+  await publishing(page).locator(".fold").press("Enter");
+  await revised.getByRole("link").click();
+  await expect(page).toHaveURL(/\/documents\/example-design$/);
+});
+
+test("with no document being published the list is named on one line at the foot", async ({ page }) => {
+  await change(page, (body) => { body.publishing = []; });
+  await openItems(page);
+  await expect(publishing(page)).toBeHidden();
+  await expect(foot(page)).toHaveText("Nothing to show in: Documents being published.");
+});
+
+test("a list of documents that may be missing some keeps its place and says why", async ({ page }) => {
+  await change(page, (body) => {
+    body.publishing = [];
+    body.publishing_problem = "the merge queue could not be read";
+  });
+  await openItems(page);
+  await expect(publishing(page)).toContainText("This list may be missing some: the merge queue could not be read");
+  await expect(publishing(page)).toContainText("No document was being published, as far as could be read.");
+  await expect(foot(page)).toBeHidden();
+});
+
+test("a long list of documents shows ten until all are asked for", async ({ page }) => {
+  await change(page, (body) => {
+    body.publishing = Array.from({ length: 12 }, (_, at) => ({ run_id: "run-" + at, title: "Document " + at, no_page: "not on the main branch yet", step: "In review" }));
+  });
+  await openItems(page);
+  await expect(documents(page).filter({ visible: true })).toHaveCount(10);
+  await publishing(page).getByRole("button", { name: "Show all 12" }).click();
+  await expect(documents(page).filter({ visible: true })).toHaveCount(12);
 });

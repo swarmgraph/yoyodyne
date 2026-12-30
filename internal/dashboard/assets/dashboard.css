@@ -3394,6 +3394,10 @@ span.tree-caret {
   color: var(--ink-soft);
 }
 
+.publishing + .publishing {
+  margin-top: 0.75rem;
+}
+
 .work-item-bars {
   display: flex;
   gap: var(--gap-2);

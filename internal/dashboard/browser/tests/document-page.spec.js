@@ -333,6 +333,25 @@ async function dragEdge(page, id, by) {
   await page.mouse.up();
 }
 
+// besideText opens a document with a passage chosen, so that both sidebars are
+// beside its text, and is the edges that set their widths.
+async function besideText(page) {
+  await changedReading(page, "documents-pass", { change: withThreads({ [caret]: "" }) });
+  await routeThread(page, { messages: [{ from: "you", kind: "question", revision: "16", at: "2026-12-27T18:00:00Z", text: "Why a caret?" }], waiting: false });
+  await openDocument(page, "documents-pass");
+  await passageAt(page, caret).click();
+  await expect(passageAt(page, caret)).toHaveAttribute("data-selected", "true");
+  return { tree: page.locator("#tree-width"), side: page.locator("#side-width") };
+}
+
+// widths is how wide each sidebar is, and the text between them.
+async function widths(page) {
+  return { tree: await widthOf(page, "#tree-box"), side: await widthOf(page, "#side"), text: await page.locator("#document").evaluate((element) => {
+    const style = getComputedStyle(element);
+    return element.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  }) };
+}
+
 // reloaded reloads the page and waits for its document.
 async function reloaded(page) {
   await page.reload();
@@ -2002,13 +2021,15 @@ for (const size of sizes) {
       await expect(news).not.toContainText("on its way");
     });
 
-    test("each sidebar's width is changed by dragging and by keyboard, within limits, and is remembered, and none applies on a phone", async ({ page }) => {
-      await changedReading(page, "documents-pass", { change: withThreads({ [caret]: "" }) });
-      await routeThread(page, { messages: [{ from: "you", kind: "question", revision: "16", at: "2026-12-27T18:00:00Z", text: "Why a caret?" }], waiting: false });
-      await openDocument(page, "documents-pass");
-      const tree = page.locator("#tree-width");
-      const side = page.locator("#side-width");
-      if (size.width < 900) {
+    // What sets the sidebars' widths is checked in short tests, so that none
+    // runs near its time limit on a busy machine.
+    if (size.width < 900) {
+      test("no width chosen for a sidebar applies on a phone", async ({ page }) => {
+        await changedReading(page, "documents-pass", { change: withThreads({ [caret]: "" }) });
+        await routeThread(page, { messages: [{ from: "you", kind: "question", revision: "16", at: "2026-12-27T18:00:00Z", text: "Why a caret?" }], waiting: false });
+        await openDocument(page, "documents-pass");
+        const tree = page.locator("#tree-width");
+        const side = page.locator("#side-width");
         await page.locator("#tree-switch").click();
         const treeWas = await widthOf(page, "#tree-box");
         await passageAt(page, caret).click();
@@ -2027,78 +2048,78 @@ for (const size of sizes) {
         expect(await widthOf(page, "#tree-box"), "the tree").toBe(treeWas);
         await expect(tree).toBeHidden();
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "nothing scrolls sideways").toBe(true);
-        return;
-      }
-      await passageAt(page, caret).click();
-      await expect(passageAt(page, caret)).toHaveAttribute("data-selected", "true");
-      await expect(tree).toHaveRole("separator");
-      await expect(tree).toHaveAccessibleName("Width of the document tree");
-      await expect(side).toHaveAccessibleName("Width of the conversation");
-      const widths = async () => ({ tree: await widthOf(page, "#tree-box"), side: await widthOf(page, "#side"), text: await page.locator("#document").evaluate((element) => {
-        const style = getComputedStyle(element);
-        return element.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-      }) });
-      const was = await widths();
-      expect([was.tree, was.side]).toEqual([304, 320]);
+      });
+    } else {
+      test("each sidebar's width is changed by dragging and by keyboard, and is remembered", async ({ page }) => {
+        const { tree, side } = await besideText(page);
+        await expect(tree).toHaveRole("separator");
+        await expect(tree).toHaveAccessibleName("Width of the document tree");
+        await expect(side).toHaveAccessibleName("Width of the conversation");
+        const was = await widths(page);
+        expect([was.tree, was.side]).toEqual([304, 320]);
 
-      // By dragging, each on its own, away from its own side of the page.
-      await dragEdge(page, "#tree-width", 60);
-      await dragEdge(page, "#side-width", -50);
-      let now = await widths();
-      expect([now.tree, now.side]).toEqual([364, 370]);
-      expect(await page.evaluate(() => window.getSelection().toString()), "a drag highlights nothing").toBe("");
+        // By dragging, each on its own, away from its own side of the page.
+        await dragEdge(page, "#tree-width", 60);
+        await dragEdge(page, "#side-width", -50);
+        let now = await widths(page);
+        expect([now.tree, now.side]).toEqual([364, 370]);
+        expect(await page.evaluate(() => window.getSelection().toString()), "a drag highlights nothing").toBe("");
 
-      // By keyboard, and a screen reader is told.
-      await tree.press("ArrowLeft");
-      await side.press("ArrowLeft");
-      now = await widths();
-      expect([now.tree, now.side]).toEqual([348, 386]);
-      await expect(tree).toHaveAttribute("aria-valuenow", "348");
-      await expect(side).toHaveAttribute("aria-valuetext", "386 pixels wide");
+        // By keyboard, and a screen reader is told.
+        await tree.press("ArrowLeft");
+        await side.press("ArrowLeft");
+        now = await widths(page);
+        expect([now.tree, now.side]).toEqual([348, 386]);
+        await expect(tree).toHaveAttribute("aria-valuenow", "348");
+        await expect(side).toHaveAttribute("aria-valuetext", "386 pixels wide");
 
-      // Kept over a reload, and over hiding and showing.
-      await reloaded(page);
-      await passageAt(page, caret).click();
-      await expect(passageAt(page, caret)).toHaveAttribute("data-selected", "true");
-      now = await widths();
-      expect([now.tree, now.side]).toEqual([348, 386]);
-      for (const button of ["#tree-switch", "#side-switch"]) {
-        await page.locator(button).click();
-        await expect(button === "#tree-switch" ? tree : side).toBeHidden();
-        await page.locator(button).click();
-      }
-      now = await widths();
-      expect([now.tree, now.side]).toEqual([348, 386]);
+        // Kept over a reload, and over hiding and showing.
+        await reloaded(page);
+        await passageAt(page, caret).click();
+        await expect(passageAt(page, caret)).toHaveAttribute("data-selected", "true");
+        now = await widths(page);
+        expect([now.tree, now.side]).toEqual([348, 386]);
+        for (const button of ["#tree-switch", "#side-switch"]) {
+          await page.locator(button).click();
+          await expect(button === "#tree-switch" ? tree : side).toBeHidden();
+          await page.locator(button).click();
+        }
+        now = await widths(page);
+        expect([now.tree, now.side]).toEqual([348, 386]);
+      });
 
-      // Each stops at a narrowest and a widest, and with both at their widest
-      // the text can still be read and nothing runs off the page.
-      for (const [edge, id, sign] of [["#tree-width", "#tree-box", 1], ["#side-width", "#side", -1]]) {
-        await dragEdge(page, edge, -900 * sign);
-        const least = await widthOf(page, id);
-        expect(least, id + " at its narrowest").toBeGreaterThanOrEqual(190);
-        await page.locator(edge).press("Home");
-        expect(await widthOf(page, id)).toBe(least);
-        expect(await page.locator(id).evaluate((element) => element.scrollWidth - element.clientWidth), id + " fits its narrowest width").toBeLessThanOrEqual(0);
-      }
-      for (const [edge, id, sign] of [["#tree-width", "#tree-box", 1], ["#side-width", "#side", -1]]) {
-        await dragEdge(page, edge, 1200 * sign);
-        const most = await widthOf(page, id);
-        await page.locator(edge).press("End");
-        expect(await widthOf(page, id)).toBe(most);
-        await expect(page.locator(edge)).toHaveAttribute("aria-valuemax", String(most));
-      }
-      now = await widths();
-      expect(now.tree, "the tree at its widest").toBeGreaterThan(268);
-      expect(now.side, "the conversation at its widest").toBeGreaterThan(386);
-      expect(now.text, "the text's own column").toBeGreaterThanOrEqual(320);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "nothing scrolls sideways").toBe(true);
+      test("each sidebar's width stops at a narrowest and a widest, and the text can still be read beside both", async ({ page }) => {
+        await besideText(page);
+        // Each stops at a narrowest and a widest, and with both at their widest
+        // the text can still be read and nothing runs off the page.
+        for (const [edge, id, sign] of [["#tree-width", "#tree-box", 1], ["#side-width", "#side", -1]]) {
+          await dragEdge(page, edge, -900 * sign);
+          const least = await widthOf(page, id);
+          expect(least, id + " at its narrowest").toBeGreaterThanOrEqual(190);
+          await page.locator(edge).press("Home");
+          expect(await widthOf(page, id)).toBe(least);
+          expect(await page.locator(id).evaluate((element) => element.scrollWidth - element.clientWidth), id + " fits its narrowest width").toBeLessThanOrEqual(0);
+        }
+        for (const [edge, id, sign] of [["#tree-width", "#tree-box", 1], ["#side-width", "#side", -1]]) {
+          await dragEdge(page, edge, 1200 * sign);
+          const most = await widthOf(page, id);
+          await page.locator(edge).press("End");
+          expect(await widthOf(page, id)).toBe(most);
+          await expect(page.locator(edge)).toHaveAttribute("aria-valuemax", String(most));
+        }
+        let now = await widths(page);
+        expect(now.tree, "the tree at its widest").toBeGreaterThan(268);
+        expect(now.side, "the conversation at its widest").toBeGreaterThan(386);
+        expect(now.text, "the text's own column").toBeGreaterThanOrEqual(320);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "nothing scrolls sideways").toBe(true);
 
-      // A window made smaller takes the room from the sidebars.
-      await page.setViewportSize({ width: 920, height: 850 });
-      now = await widths();
-      expect(now.text, "the text in a smaller window").toBeGreaterThan(270);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "nothing scrolls sideways").toBe(true);
-    });
+        // A window made smaller takes the room from the sidebars.
+        await page.setViewportSize({ width: 920, height: 850 });
+        now = await widths(page);
+        expect(now.text, "the text in a smaller window").toBeGreaterThan(270);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "nothing scrolls sideways").toBe(true);
+      });
+    }
 
     for (const scheme of ["light", "dark"]) {
       test(`the lines about the document are set apart from its text, with bold labels, in ${scheme} colours`, async ({ page }) => {

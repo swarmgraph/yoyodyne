@@ -537,3 +537,53 @@ test("an edit, an ask for news and a judgment say that they are being sent, once
   await expect(judging.getByRole("textbox")).toHaveValue("The notice names the day.");
   expect(held).toHaveLength(3);
 });
+
+test("the main page's decisions window: an act still being sent on one decision leaves the next one's buttons working, and is still shown on its own", async ({ page }) => {
+  const held = await holdActs(page);
+  await openLoaded(page, "documents-waiting");
+  const decide = page.locator("#decide");
+  const act = (name) => decide.getByRole("button", { name, exact: true });
+  const said = decide.locator("#decide-outcome");
+  const openOn = (id) => page.locator(`[data-decide$="${id}"]`).first().click();
+  const close = async () => { await page.locator("#decide-close").click(); await expect(decide).toBeHidden(); };
+
+  await openOn("document-12.1");
+  await act("Approve").click();
+  await off(act("Approve (sending…)"));
+  await expect.poll(() => held.length).toBe(1);
+  await close();
+
+  // Another decision, opened before the answer, shows nothing being sent.
+  await openOn("document-14.1");
+  for (const name of ["Approve", "Decline", "Ask first", "Next"]) {
+    await on(act(name));
+    expect(await looksOff(act(name)), name).toBe(false);
+  }
+  await expect(said).toBeHidden();
+  await act("Ask first").click();
+  await decide.getByRole("textbox").fill("Which section changed?");
+  await close();
+
+  // The first one still does.
+  await openOn("document-12.1");
+  await off(act("Approve (sending…)"));
+  await off(act("Decline"));
+  await expect(said).toHaveText("Sending…");
+  await close();
+
+  // Its answer changes nothing in the window open on the other, and is said
+  // when the first is opened again.
+  await openOn("document-14.1");
+  await act("Ask first").click();
+  await decide.getByRole("textbox").fill("Which section changed?");
+  await held[0].fulfill({ status: 409, json: { error: "the document was revised since" } });
+  await expect.poll(() => page.evaluate(() => performance.getEntriesByType("resource").filter((each) => each.name.includes("/api/acts/")).length)).toBe(1);
+  await expect(decide.getByRole("textbox")).toHaveValue("Which section changed?");
+  await expect(said).toBeHidden();
+  await on(act("Send the question"));
+  await close();
+  await openOn("document-12.1");
+  await expect(said).toHaveText("Refused: the document was revised since");
+  await on(act("Approve"));
+  expect(held, "one act was sent").toHaveLength(1);
+});
