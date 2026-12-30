@@ -12,22 +12,22 @@ covers:
     - internal/cli/dashboardacts.go
     - internal/cli/dashboardchild.go
     - internal/maystart/inside.go
-checked_at: 3eeac684feccf493de2032b66937220186a4e524
+checked_at: 3d67bc6a2eaaa1e9e34afacdba35a3465db58c57
 built: partly built
 parent: dashboard
 status: active
-revision: 9
+revision: 10
 changed:
     action: amended
     by: architect
-    at: 2026-12-29T13:29:22.085968Z
-    reason: 'yoyodyne-46bsa: how to run the dashboard''s browser tests now has a guide of its own, on main at 3eeac684f. The link under A developer''s own run opens that guide instead of the old section of the guide on running the checks. Nothing else changes.'
+    at: 2026-12-30T03:47:23.153977Z
+    reason: 'yoyodyne-x3ma4: on December 29, 2026 the operator asked to answer their own decisions on the work item they are about, and this section ruled that out: it allowed two acts on an item''s card and three controls on any decision. It now names each new act, the code that carries it out, the grant it needs and the record it writes, as the design of the view of every work item (document-210.1) says it must before build pieces 7a, 7b and 8 start. It widens no command''s refusal and keeps merging a pull request on GitHub. It also names the acts a document''s page already takes, which this section left out.'
 approved:
     policy: approvals.designs
-    revision: 9
+    revision: 10
     by: harness
-    at: 2026-12-29T13:29:22.085968Z
-    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 76, for document-76.1 under the automatic approval policy
+    at: 2026-12-30T03:47:23.153977Z
+    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 212, for document-212.1 under the automatic approval policy
 ---
 # The dashboard
 
@@ -266,30 +266,57 @@ The shared token reads everything and belongs to nobody, so every act it asks fo
 
 ### What the operator may decide from the page
 
-The page lists every entry in Waiting on you that is a decision: documents waiting for his approval, proposed changes waiting on him, and the other decisions the resolver names him for. Each shows what it is, which role put it there, what approving and declining would each do, and the item it serves. It offers three controls. Approve and Decline are one click each and take the command line's own act. Ask about it first asks the role a question about that entry and takes no act.
+The page lists every entry in Waiting on you that is a decision: documents waiting for the operator's approval, proposed changes waiting on them, and the other decisions the resolver names them for. Each shows what it is, which role put it there, what each choice would do, and the item it serves.
 
-Each act needs a grant the person holds, never the token: owning intent for a document, proposed work or a concern; deciding amendments for a proposed change, with owning intent beside it where the document is the Lead Product Manager's; and directing work for settling an owed step. Asking needs the same grant as deciding. An act arrives as one JSON object of at most 16 KiB with no unknown fields. The decision is read fresh from the durable records before anything is done, and one decided since the page last read is refused.
+A document, a proposed change and proposed work have three controls. Approve and Decline are one click each and take the command line's own act. Ask about it first asks the role a question about that entry and takes no act. The other kinds of decision have controls of their own, in the table under the operator's decisions on a work item.
 
-**A document decision names what was shown.** Approving or declining a document names the conversation the page showed it from and a digest of the text shown. If either one is missing the act is refused, and if either differs from the waiting document the act is refused and nothing is done. This makes sure the operator decides exactly the text he read. The read model carries the conversation and the digest with each waiting document.
+Each act needs a grant the person holds, never the token: owning intent (`own-intent`) for a document, proposed work or a concern; deciding amendments (`decide-amendments`) for a proposed change, with owning intent beside it where the document is the Lead Product Manager's; and directing work (`direct-work`) for settling an owed step. Asking needs the same grant as deciding. An act arrives as one JSON object of at most 16 KiB with no unknown fields. The decision is read fresh from the durable records before anything is done, and one decided since the page last read is refused.
+
+**A document decision names what was shown.** Approving or declining a document names the conversation the page showed it from and a digest of the text shown. If either one is missing the act is refused, and if either differs from the waiting document the act is refused and nothing is done. This makes sure the operator decides exactly the text they read. The read model carries the conversation and the digest with each waiting document.
+
+**The page for one document takes acts of its own:** asking about a passage, sending an edit to it, and saying whether an agreed passage holds where that is a matter of judgment. [The document tree as the specification](document-tree-as-the-specification.md) describes them. Judging needs the grant to own intent, and is recorded as `yoyo document judge` records it.
 
 Any further act the command line offers comes by a revision of this design that names the act, the grant it needs and the record it writes. Until then the page refuses it.
 
+### The operator's decisions on a work item, not yet built
+
+On December 29, 2026 the operator asked to answer their own decisions on the work item they are about (yoyodyne-x3ma4). Until then this design allowed only two acts on an item's card, starting a run and releasing a hold, and only three controls on any decision. This section replaces both limits.
+
+A decision tied to a work item may be answered in three places: under Waiting on you, on the item's row in the view of every work item, and on the item's card. It is one decision wherever it is shown. It is counted once, and an answer in one place clears it from all of them. [The design of that view](every-work-item-and-its-state.md) says how a decision is tied to its item, what the row and the card show, and what happens when a decision is answered elsewhere, changes while it is open, or fails to send. This section says which acts are allowed:
+
+| The decision | The act | What carries it out | The grant it needs | The record it writes |
+|---|---|---|---|---|
+| A document or a proposed change | Approve, Decline, Ask first, as above | as above | as above | as above |
+| A question from a role | one of the answers it offers, the operator's own words, or Ask first | the answer the conversation takes, as `yoyo chat` or `yoyo agent chat` gives it | `own-intent` | the answer, in that role's conversation |
+| A step only a person can take | what they did, recorded as done | the code of `yoyo gate record` | `direct-work` | the record of that step on the item that declares it |
+| An item outside the open epics | add it to an open epic, or keep it out where the harness has asked, with their words | the code of `yoyo epic add` and `yoyo epic remove` | `own-intent` | the record of named epics |
+| An epic's budget | a new limit | the code of `yoyo epic budget` | `own-intent` | the record of named epics |
+| A pull request a person merges | none; a link opens it on GitHub | the operator, on GitHub | none | GitHub's own |
+
+- **Every one of these acts names what was shown.** It carries the decision's identifier, the conversation where the decision is kept in one, and a digest of the text shown. The harness reads the decision fresh, and does nothing where it is no longer waiting or its text differs.
+- **The person's own token shows that a person is acting.** Some of these commands refuse a process the harness started, and a dashboard run by the supervisor can be one. The commands keep what they refuse today. The page calls the function under the command, and only for a request that carries a person's own token with the grant in the table.
+- **An act that is hard to undo asks once more,** naming the item or the epic by its title: recording a step, adding to an epic, keeping out of one, and changing a budget. Any other answer is sent by one press.
+- **A decision a role owes offers no act.** It is shown with who decides it.
+- **There is no button that merges a pull request.** The command line has no such act. It would merge with the harness's account, so the record would show the harness where a person was required.
+
+The pieces that build this are 7a, 7b and 8 in that design. Each lands with tests that its acts write the command's own record, that the shared token and a person without the grant are refused, and that a decision whose text changed is refused with nothing done.
+
 ### Two acts on an item's card, not yet built
 
-On August 20 the operator asked to watch the work queue next to his conversation with the Lead Product Manager (yoyodyne-ifd.432.56). This design first planned a page of its own for that, with two acts on it. That page will not be built. The view of every work item, put in the order the scheduler pulls work, shows the same queue, and [its design](every-work-item-and-its-state.md) says what the view shows and names its build pieces.
+On August 20 the operator asked to watch the work queue next to their conversation with the Lead Product Manager (yoyodyne-ifd.432.56). This design first planned a page of its own for that, with two acts on it. That page will not be built. The view of every work item, put in the order the scheduler pulls work, shows the same queue, and [its design](every-work-item-and-its-state.md) says what the view shows and names its build pieces.
 
-The two acts move to the item's card, which opens from the item's row. They are the only acts the card offers:
+The two acts move to the item's card, which opens from the item's row, beside the answers above:
 
 - **start a run on this item,** which is `yoyo run <item>` through the same code and checks;
 - **release a hold the operator placed,** through the command line's own command for that hold.
 
-Each needs the grant to direct work, asks once to confirm and names the item by its title, because starting a run spends money. Neither the view nor the card reorders, changes priority, places first, parks or admits work, because those are the Lead Product Manager's decisions.
+Each needs the grant to direct work, asks once to confirm and names the item by its title, because starting a run spends money. Each writes the record its command writes. The card offers these two and the answers above, and nothing else. Neither the view nor the card reorders, changes priority, places first, parks or admits work, because those are the Lead Product Manager's decisions.
 
-The acts are the last build piece in that design. It lands with tests for the records the acts write, for what is refused and for the shared token, and it takes the exact release command for each kind of hold from the command help.
+The two acts are piece 6 in that design. It lands with tests for the records the acts write, for what is refused and for the shared token, and it takes the exact release command for each kind of hold from the command help.
 
 ### What an act records
 
-An act records the person who took it (their name, the `dashboard` namespace and the start of a digest of their token) on the same record the command line writes, so the two differ only in who took the act and where. A session may never direct work beyond the acts named here, never reach anything an agent could reach, and never write anything but the records of those acts.
+An act records the person who took it (their name, the `dashboard` namespace and the start of a digest of their token) on the same record the command line writes, so the two differ only in who took the act and where. The record of named epics and the record of a step have no place for all of that today, so piece 8 adds one optional field to each. A session may never direct work beyond the acts named here, never reach anything an agent could reach, and never write anything but the records of those acts.
 
 ## How it runs
 
