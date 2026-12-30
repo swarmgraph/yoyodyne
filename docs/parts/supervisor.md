@@ -14,7 +14,7 @@ covers:
     - internal/redeploy
     - internal/shutdown
     - internal/watchdog
-checked_at: 89f1865b1cbd2e724ab3689941d91517a8822ad0
+checked_at: da65beed1fd0ca48da51ce1acf3a2223c3e9eb6c
 built: built
 parent: overview
 passages:
@@ -25,19 +25,19 @@ passages:
     - id: p9.2
       at: rules-that-must-hold/2
       words: Started parts outlive the supervisor. A supervisor that
-      changed: 9
+      changed: 10
     - id: p9.3
       at: rules-that-must-hold/3
       words: A failing part is left down, not restarted
-      changed: 9
+      changed: 10
     - id: p9.4
       at: rules-that-must-hold/4
-      words: The supervisor asks no provider anything. It is
-      changed: 9
+      words: The supervisor asks the AI provider only about
+      changed: 10
     - id: p9.5
       at: rules-that-must-hold/5
       words: The scheduler is never stopped to take up
-      changed: 9
+      changed: 10
     - id: p9.6
       at: rules-that-must-hold/6
       words: No moment with nothing serving. The dashboard is
@@ -49,15 +49,15 @@ passages:
     - id: p9.8
       at: rules-that-must-hold/8
       words: Nothing is restarted while the provider is down.
-      changed: 9
+      changed: 10
     - id: p9.9
       at: rules-that-must-hold/9
       words: The maintenance pass changes a work item's status
-      changed: 9
+      changed: 10
     - id: p9.10
       at: rules-that-must-hold/10
       words: A stop signal always works. The first stop
-      changed: 9
+      changed: 10
     - id: p9.11
       at: rules-that-must-hold/11
       words: The stall reading asks no model. Anything that
@@ -65,20 +65,65 @@ passages:
     - id: p9.12
       at: rules-that-must-hold/12
       words: yoyo doctor only reads. It installs, authenticates, restarts
-      changed: 9
+      changed: 10
+evidence:
+    - name: the three jobs that run AI sessions
+      passage: p9.4
+      kind: judgment
+      names: internal/cli/product.go starts the document check and the daily document pass inside the supervisor and gives the maintenance pass the sandbox checks; internal/cli/doccheck.go, docupkeep.go and sandboxcheck.go make their provider calls.
+    - name: what doctor reads of slack.env
+      passage: p9.12
+      kind: judgment
+      names: internal/doctor/slack.go calls InspectSlackEnv in internal/harnesssecrets/slackenv.go, which compares the tokens and reports no value.
 status: active
-revision: 9
+revision: 10
 changed:
     action: amended
     by: architect
-    at: 2026-12-28T04:19:59.053701Z
-    reason: 'Document tree piece 1 (yoyodyne-0i1dw): this part said the maintenance pass cuts every decided release, which the release guide and the code contradict. It does so only where approvals.releases is automatic; under human, the default, a person cuts it. The paragraph on releases now says so, and adds the look for unpublished tags and the wait for the check of main. Read at main 89f1865b in internal/releasecut and takeUpWait in internal/maintain/maintain.go. Every other paragraph is unchanged.'
+    at: 2026-12-30T06:42:17.29197Z
+    reason: 'Report 3f6c72ae from the developer clearing away ended AI sessions (yoyodyne-nw3mq): this section said the supervisor asks no provider anything, but the document check after a landing, the daily document pass and the live sandbox checks run AI sessions inside it. The rule now names the three. The last rule also takes the correction still owed on publishing this document (yoyodyne-80xto): yoyo doctor reads the Slack tokens in slack.env to compare them, and prints none. Read at main e80418ca3. Six other rules are shortened with the same meaning, to stay within the size limit.'
+    outcomes:
+        - passage: p9.2
+          outcome: wording-only
+        - passage: p9.3
+          outcome: wording-only
+        - passage: p9.4
+          outcome: already-true
+          names: the three jobs that run AI sessions
+        - passage: p9.5
+          outcome: wording-only
+        - passage: p9.8
+          outcome: wording-only
+        - passage: p9.9
+          outcome: wording-only
+        - passage: p9.10
+          outcome: wording-only
+        - passage: p9.12
+          outcome: already-true
+          names: what doctor reads of slack.env
+    impact:
+        passages:
+            - passage: p9.4
+              answers:
+                - item: yoyodyne-0i1dw
+                  why: It asks that documents agree with the code and with each other. Its owed correction to this part is the paragraph on releases, which is in another section and is not touched.
+                - item: yoyodyne-80xto
+                  why: It publishes the corrected rule on what yoyo doctor reads, which this revision carries. It says nothing about AI sessions in the supervisor.
+                - item: yoyodyne-dyot
+                  why: It is about the reason and time written into a revision's header, and names this file only as an example. No rule here bears on it.
+                - item: yoyodyne-nw3mq
+                  why: It clears away ended AI sessions that the supervisor and other parts started, so it already rests on the supervisor running such sessions. The corrected rule says what it found and changes no limit or behaviour of the run.
+                - item: yoyodyne-wk3ma.3
+                  why: It asks that every document be brought to agree with the code, and this revision does that for one rule.
+            - passage: p9.12
+        follows:
+            - Nothing is built from this. Both rules now describe code already on main at e80418ca3.
 approved:
     policy: approvals.designs
-    revision: 9
+    revision: 10
     by: harness
-    at: 2026-12-28T04:19:59.053701Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7463, for document-7463.1 under the automatic approval policy
+    at: 2026-12-30T06:42:17.29197Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 23, for document-23.1 under the automatic approval policy
 ---
 # Supervisor
 
@@ -108,27 +153,27 @@ Beyond starting and stopping, it does five things.
 
 **One supervisor per product.** It holds the product's supervisor lease.
 
-**Started parts outlive the supervisor.** A supervisor that comes back finds its parts through their leases and takes them back as they are. It does not kill them and start them again.
+**Started parts outlive the supervisor.** A supervisor that comes back finds its parts through their leases and takes them back as they are, never restarting them.
 
-**A failing part is left down, not restarted forever.** A part that dies within two minutes of starting has failed quickly. Five quick failures in a row are restarted, each after a wait that doubles from one second up to thirty. The next one leaves the part down and reports it as not working through the usual status surfaces. A part that ran longer than two minutes before dying starts a fresh count. A part that cannot start at all, such as Slack with no tokens stored, is reported at once without spending the five tries.
+**A failing part is left down, not restarted forever.** A part that dies within two minutes of starting has failed quickly. Five quick failures in a row are restarted, each after a wait that doubles from one second up to thirty. The next leaves the part down, reported as not working. A part that ran longer starts a fresh count. A part that cannot start at all, such as Slack with no tokens stored, is reported at once.
 
-**The supervisor asks no provider anything.** It is not a second way of invoking roles. A part it starts passes every check it would pass if started by hand, and holds no more than that. The configuration says which parts run and grants nothing.
+**The supervisor asks the AI provider only about documents and the sandbox.** Three jobs inside it run AI sessions: the document check after a landing, the daily document pass, which writes through the architect's document upkeep conversation, and the live sandbox checks. Otherwise it invokes no role itself. A part it starts passes every check it would pass if started by hand, and holds no more than that. The configuration says which parts run and grants nothing.
 
-**The scheduler is never stopped to take up a build.** Stopping it would leave every run it hosts standing still until it starts again: each run is kept and continued on the next start, but none moves in the meantime. Moving between runs costs no run any time. So it moves onto a new build itself, between runs, and the supervisor waits for it. The supervisor stops it in one case only: when the move has not begun by its limit, or has run too long. That restart is the ordinary one, and what the scheduler had already put aside for the move is kept.
+**The scheduler is never stopped to take up a build.** Stopping it would leave every run it hosts, though kept, standing still until it starts again. So it moves onto a new build itself, between runs, which costs no run any time, and the supervisor waits for it. The supervisor stops it only when the move has not begun by its limit or has run too long. That restart is the ordinary one, and what the scheduler had put aside for the move is kept.
 
 **No moment with nothing serving.** The dashboard is moved by starting its replacement, confirming it is ready, and only then stopping the old one. The Slack process is restarted only between two of its passes.
 
 **Earlier copies are stopped.** A part keeps a record of each start the supervisor made of it. Copies the supervisor started before the current one are stopped. Copies nobody can account for are named, not stopped.
 
-**Nothing is restarted while the provider is down.** While the provider is not answering or not logged in, the maintenance pass holds every restart it would choose to make, and says so.
+**Nothing is restarted while the provider is down.** While the provider is not answering or not logged in, the maintenance pass holds every restart it would make, and says so.
 
-**The maintenance pass changes a work item's status in one case only.** Settling interrupted runs is `yoyo reconcile`, which records each settlement with a note. The release step adds notes to release items. It also closes a release item that the run landing its notes left open only for its tag, once origin holds that tag, and the close records the tag and the commit it names (`internal/releasecut/owed.go`). It changes the status of no other item.
+**The maintenance pass changes a work item's status in one case only.** Settling interrupted runs is `yoyo reconcile`, which records each settlement with a note. The release step adds notes to release items. It also closes a release item that the run landing its notes left open only for its tag, once origin holds that tag, and the close records the tag and the commit it names (`internal/releasecut/owed.go`).
 
-**A stop signal always works.** The first stop signal asks the process to stop. The operating system's normal handling of the signal is put back at that moment, so a second signal ends the process. If it has not stopped by itself within its grace period, it exits where it stands.
+**A stop signal always works.** The first stop signal asks the process to stop. Normal handling is put back at once, so a second signal ends the process. If it has not stopped by itself within its grace period, it exits where it stands.
 
 **The stall reading asks no model.** Anything that asks a model pauses when provider usage runs out, which is exactly when the factory goes quiet. The stall reading notices and records. It restarts nothing.
 
-**`yoyo doctor` only reads.** It installs, authenticates, restarts and edits nothing, and reads no credential's value. Every finding that is not healthy comes with a command somebody can paste.
+**`yoyo doctor` only reads.** It installs, authenticates, restarts and edits nothing, and prints no credential's value. It reads one only where `slack.env` assigns Slack tokens, to compare them with the services files. Every finding that is not healthy comes with a command somebody can paste.
 
 ## What it connects to
 
