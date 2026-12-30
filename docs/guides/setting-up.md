@@ -13,22 +13,22 @@ covers:
     - internal/beads/trackerserver.go
     - internal/supervise/trackerserver.go
     - internal/runstate/homemigrate.go
-checked_at: 75556846ddf78f18bb445b3f1c90a8dfcfec30db
+checked_at: 2639bbe3f810bb99ab6c78db0215b2a2fc866f23
 built: built
 parent: supervisor
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
-    at: 2026-12-23T19:39:53.013463Z
-    reason: The director setup guide item (yoyodyne-0h8pb) asks that the setting-up guide point to the new director guide, which landed on main by commit 75556846. This adds one paragraph at the end of the setup section saying this guide sets up one factory and linking to the director guide for several; the section's existing text is unchanged.
+    at: 2026-12-30T05:25:31.346063Z
+    reason: 'Document upkeep at 779c822a: the guide said a dashboard with a keychain or file token missing from its store is a warning, but where the dashboard serves the one dashboard alone (services.dashboard.serve: machine, stated or by default) yoyo doctor reports it OK and says no token is needed. States that exception and the service:dashboard:serve line; nothing else in the section changes.'
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-23T19:39:53.013463Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6819, for document-6819.1 under the automatic approval policy
+    at: 2026-12-30T05:25:31.346063Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 154, for document-154.1 under the automatic approval policy
 ---
 # Setting up, and checking the installation
 
@@ -317,6 +317,15 @@ tokens stored, the dashboard with a `keychain` or `file` token that is not in
 the store its entry names. The remedy is the command that stores it, and a
 part that cannot start reports nothing or serves nothing rather than stopping a
 run, which is why none of these is a problem.
+
+A dashboard that serves the one dashboard alone is the exception on the token.
+Where `services.dashboard.serve` is `machine` — stated in the configuration, or
+taken by default because the director runs the one dashboard for this machine
+home — the dashboard the supervisor starts neither reads nor needs a shared
+token, so `service:dashboard` is `ok` whether or not one is stored, and says so.
+A dashboard you start by hand serves its own page and still reads the
+configured token. Where the dashboard service is on, a second line,
+`service:dashboard:serve`, says whom the dashboard serves and why.
 
 **A secret left in the login keychain is a warning too**, under
 `keychain-secrets`, on macOS. The harness keeps every secret it holds — the Slack

@@ -12,22 +12,22 @@ covers:
     - internal/authority
     - internal/separation
     - internal/agentcontext
-checked_at: 5ab6e092e7556b4110201abcd70216c41a64e25b
+checked_at: 943128e4fbea3565b21e3edfe95fde5d3f9ce11f
 built: partly built
 parent: configuration
 status: active
-revision: 21
+revision: 22
 changed:
     action: amended
     by: architect
-    at: 2026-12-19T00:19:03.227879Z
-    reason: 'yoyodyne-ifd.428.75.1: the reconciliation of scheduled passes written again from main 5ab6e092, because the earlier revision (document-4278.1) never landed and main still says a busy conversation''s pass ''skips'' and that the program manager design is still to be revised. It states what becomes of a pass whose conversation is busy, as the recurring tasks guide and the scheduler describe it; says the rule is built and that the program manager and architect loop designs agree; and names the guide passages that say the same. It drops the earlier claim of a bounded wait for program manager passes, which neither that design nor the code states. The leases, duplicate prevention, spending pause, budgets and pass records are kept, and conversations side by side stay distinct from parallel steps inside a workflow.'
+    at: 2026-12-30T05:13:06.701022Z
+    reason: 'Brings the document into line with configuration and the code at 943128e4: recurring task schedules, their enablement and account pools are project configuration, not operator-local policy, and are re-read before every pull rather than at an explicit reload. A recurring task names a role and a prompt, not a workflow. Changes the Recurring tasks passage and settled question 16 only.'
 approved:
     policy: approvals.designs
-    revision: 21
+    revision: 22
     by: harness
-    at: 2026-12-19T00:19:03.227879Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6346, for document-6346.1 under the automatic approval policy
+    at: 2026-12-30T05:13:06.701022Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 151, for document-151.1 under the automatic approval policy
 ---
 # Configurable workflows: a declarative runtime over trusted actions
 
@@ -81,7 +81,7 @@ Every agent eventually shares one chassis — identity, role contract, backend, 
 
 ### Recurring tasks
 
-A recurring task is a schedule-triggered instance of a named agent's bounded task workflow. Configuration selects **what and when, never authority**: the task definition — which workflow, which prompt or guidance reference — is project configuration; how often it runs and per-task enablement are operator-local policy, per settled question 16; and everything the task can do is bounded by the agent's validated role contract, per `configuration-never-grants-authority` — a task is a reason to invoke an agent, never a wider agent.
+A recurring task is a schedule-triggered, bounded piece of work for a role. Configuration selects **what and when, never authority**. The whole task is project configuration, in its `recurring_tasks` section: the role it wakes, the prompt, how often it runs, whether it is enabled, and its turn limit, model and skipping settings. There is no separate operator-local layer for schedules. A task does not name a workflow; that is not built. Everything the task can do is bounded by the role's validated contract, per `configuration-never-grants-authority` — a task is a reason to invoke an agent, never a wider agent.
 
 Runtime behavior, from the proven interim shim: a task's pass **never queues behind a turn in flight** on the agent's conversation — the conversation lease is the test, and the next paragraph says what becomes of the pass; each run produces a **durable dated report**; and anything the task decides to do is a **carry-out listed for execution through the agent's existing typed action paths** — the tracker actions, proposals, and requests that role already has — never a new mutation path. One instance per task per window, deduplicated durably; every instance is held to the standing limits — intake hold where it applies, the spending pause always, budgets committed before spend.
 
@@ -175,7 +175,7 @@ One more piece stands apart from that order, waits on none of them, and is built
 13. The capability vocabulary is derived from the authority inventory (workstream step 1), not invented ahead of it; the scope model is settled now — a capability is a primitive ID plus a typed scope (evidence class, artifact kind, tool permission set, alert channel).
 14. Repository residence under `.yoyodyne/roles/` with the grant-refusal and activation-digest properties above; operator-only activation; CLI audit surface.
 15. Agent context is an append-only revision log per store under the state root; compaction produces a new revision recording its sources; retention details settle with the implementing milestone.
-16. Event subscriptions and workflow bindings are project configuration; schedules are operator-local policy, like account pools; both activate at the same explicit reload boundary, new invocations only.
+16. Event subscriptions, workflow bindings, schedules and account pools are all project configuration; no operator-local layer holds any of them. A change to a schedule or an account pool takes effect at the next pull, because `yoyo work` re-reads the configuration before every pull, and a run already in flight keeps the configuration its pull read. Workflow definitions reload as question 7 says, which is not built. Changes reach new invocations only.
 17. An alert is a distinct record projected into the report stream — reports are write-once and decide nothing, and grafting delivery state and feedback onto the simplest channel we have would complicate it for everything else.
 18. Preferences promote product-to-global by an explicit operator command that copies the derived preference and never the evidence; the global profile records provenance by ID reference only.
 19. The registered-assessor pairing binds evidence that an agent's judgment produces and a step waits on: such evidence requires an assessor contract granting that evidence authority, and the compiler enforces the pairing. Evidence minted by a deterministic registered action needs no assessor contract — the action registry is its authority and its output is typed evidence like any other — so a required step built entirely from deterministic actions is complete as built. An agent output no workflow step waits on is advisory.

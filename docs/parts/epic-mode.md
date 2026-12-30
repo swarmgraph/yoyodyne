@@ -12,7 +12,7 @@ covers:
     - internal/epiccheck
     - internal/epicwake
     - internal/epiccost
-checked_at: b751a1077ec76313df1b95139da235e8bb7e1b81
+checked_at: 943128e4fbea3565b21e3edfe95fde5d3f9ce11f
 parent: overview
 passages:
     - id: p9.1
@@ -22,7 +22,7 @@ passages:
     - id: p9.2
       at: rules-that-must-hold/2
       words: The record of named epics is written only
-      changed: 9
+      changed: 11
     - id: p9.3
       at: rules-that-must-hold/3
       words: No file means epic mode is off. A
@@ -76,22 +76,49 @@ passages:
       words: A report the harness files for a question
       changed: 9
 status: active
-revision: 10
+revision: 11
 changed:
     action: amended
     by: architect
-    at: 2026-12-28T20:55:58.426612Z
-    reason: 'yoyodyne-gyhky: rule 12 said at most twelve pieces may join one naming and nothing raises that. The landed code allows twelve or twice the operator''s members, whichever is larger, as the decision how-many-pieces-may-join-an-epic states. No other rule changes.'
+    at: 2026-12-30T05:17:06.645744Z
+    reason: 'yoyodyne-8a8zs.17: on December 29, 2026 the operator asked to answer their own decisions where they meet them. Section 1 of the epic mode design already allows three acts from the dashboard under limits; rule 2 of this part still allowed only a command. Rule 2 now says the same as the design, marked as decided and not built. No other rule changes.'
     outcomes:
-        - passage: p9.12
-          outcome: already-true
-          names: 'Built by yoyodyne-gyhky, on main as commit ac4111283: MayJoin in internal/epicprogress/epicprogress.go returns the larger of twelve and twice the members in the operator''s record of the naming, and epicprogress_test.go in the same folder tests it.'
+        - passage: p9.2
+          outcome: existing-work
+          names: yoyodyne-8a8zs.17
+    impact:
+        passages:
+            - passage: p9.2
+              answers:
+                - item: yoyodyne-8a8zs.17
+                  why: 'It gains what it waits for: this item builds the acts the rule now allows, and its text asks for nothing the rule still refuses.'
+                - item: yoyodyne-l9py6
+                  why: It builds answers to document approvals, proposed changes and a role's question. None of those writes the record of named epics.
+                - item: yoyodyne-56z8w
+                  why: Its ruling moves the choice of what joins an epic from a reviewer to the role that makes the piece, which is kept in the epic's progress. It keeps adding members as the operator's act alone, and this change does too.
+                - item: yoyodyne-k6p43
+                  why: This epic's members and criteria are unchanged. The operator still decides what is added to it, kept out of it or spent on it, and only gains a second place to do so.
+                - item: yoyodyne-ifd.435.57
+                  why: The trial reads one configured query and records how each message ended. An item a message admits still starts nothing until the operator adds it to an open epic.
+                - item: yoyodyne-ifd.433.44.1
+                  why: It adds a list of labels to the configuration and neither reads nor writes the record of named epics.
+                - item: yoyodyne-ue11m
+                  why: It rewords one warning about the size of the shipped documentation and does not touch epics.
+                - item: yoyodyne-3wiii
+                  why: It brings the documents on landing, ordering and releases up to date. None of them loses anything it relies on by this rule, which only adds a way in for the operator.
+                - item: yoyodyne-l6y23
+                  why: It brings the documents about documents and their upkeep up to date, and who may write the record of named epics is not among what they state.
+                - item: yoyodyne-wk3ma.3
+                  why: It revises documents listed as contradicting another. This change removes one such difference, between this rule and section 1 of the epic mode design.
+        follows:
+            - When the acts are built, the test that holds the record to its list of writers gains the one file that carries them, and this rule stops calling them not built.
+            - Roles, the scheduler and the shared dashboard token still have no way to write the record. Naming an epic, ending one and turning epic mode on or off stay at the command line.
 approved:
     policy: approvals.designs
-    revision: 10
+    revision: 11
     by: harness
-    at: 2026-12-28T20:55:58.426612Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7578, for document-7578.1 under the automatic approval policy
+    at: 2026-12-30T05:17:06.645744Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 7, for document-7.1 under the automatic approval policy
 ---
 # Epic mode and how the harness keeps to the epics the operator named
 
@@ -114,7 +141,7 @@ Two more folders, `internal/epicwake` (what starts a role's pass while epic mode
 ## Rules that must hold
 
 1. Membership is the recorded list of members and the pieces recorded as joined, and nothing else. It is never worked out from the tracker, so an item moved or added under an epic in the tracker changes nothing, and the epic is never one of its own members.
-2. The record of named epics is written only through the operator's acts, which only a command the operator runs may open. A test holds the folder to the list of files that do, and no role and no scheduler is on it.
+2. The record of named epics is written only through the operator's acts, which only a command the operator runs may open. A test holds the folder to the list of files that do, and no role and no scheduler is on it. One other way in is decided and not built: the operator's own act on the dashboard, which may add an item to an open epic, keep one out, or set an epic's budget, and nothing else. It is taken only for a request carrying a person's own dashboard token, where that person holds the grant to own intent, and it goes through the same functions as the commands. Its limits are in section 1 of [the design](../designs/epic-mode-design.md).
 3. No file means epic mode is off. A file that is there and cannot be read whole is an error, never read as no file, and nothing starts on it. Reads are strict: an unknown field, anything after the record, a schema other than 1, or a record for another product is refused.
 4. The decision on whether something may start is the only code that answers that question. It is asked beside the hold on new work, the hold for design and every other check, and a yes from it lifts none of them. Only may starts anything; could not tell is not a yes.
 5. The operator's own conversation with a role, and a question one role asks another inside a turn already allowed, always may start, even where the record cannot be read.
