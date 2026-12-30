@@ -65,7 +65,8 @@ type ListedCheck struct {
 }
 
 // ParseChecksList reads a ChecksList. A line that does not name all three, or a
-// check or job named twice, is refused, so no result is ever matched by guess.
+// check named twice, is refused, so no result is ever matched by guess. One job
+// may answer for more than one check.
 func ParseChecksList(text string) ([]ListedCheck, error) {
 	var listed []ListedCheck
 	seen := map[string]bool{}
@@ -82,11 +83,10 @@ func ParseChecksList(text string) ([]ListedCheck, error) {
 			return nil, fmt.Errorf("line %d, %q, is not a check, a workflow file name and a job separated by |", number+1, line)
 		}
 		check := ListedCheck{Command: fields[0], Workflow: fields[1], Job: fields[2]}
-		job := check.Workflow + "|" + check.Job
-		if seen[check.Command] || seen[job] {
-			return nil, fmt.Errorf("line %d, %q, names a check or a job an earlier line names", number+1, line)
+		if seen[check.Command] {
+			return nil, fmt.Errorf("line %d, %q, names a check an earlier line names", number+1, line)
 		}
-		seen[check.Command], seen[job] = true, true
+		seen[check.Command] = true
 		listed = append(listed, check)
 	}
 	if len(listed) == 0 {

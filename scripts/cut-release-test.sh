@@ -270,7 +270,7 @@ SH
     else
       printf '\t@echo "stub skipped tests"\n'
     fi
-    printf 'race:\n\t@echo "stub race check"\n'
+    printf 'race:\n\t@echo "stub race check, leaving out: $$YOYODYNE_LEAVE_OUT_RELEASE_TESTS"\n'
     printf 'vet:\n\t@echo "stub vet is red"; exit 1\n'
     printf 'dist-verify:\n'
     if [ "$mk" = "build-red" ]; then
@@ -1107,7 +1107,7 @@ detach() { git -C "$1" checkout -q --detach HEAD; }
 # settings, and the harness's check-narrowing settings it was run with, and
 # then writes into the tracker they name, as the walkthrough's bd would.
 settings() {
-  printf '%s\n' "env | grep -E '^(BEADS_|BD_|YOYODYNE_RELEASE_|YOYODYNE_CHANGED_GO_PACKAGES=|YOYODYNE_FAILING_TESTS=)' | sort > '$scratch/$1-settings' || true"
+  printf '%s\n' "env | grep -E '^(BEADS_|BD_|YOYODYNE_RELEASE_|YOYODYNE_CHANGED_GO_PACKAGES=|YOYODYNE_FAILING_TESTS=|YOYODYNE_LEAVE_OUT_RELEASE_TESTS=)' | sort > '$scratch/$1-settings' || true"
   printf '%s\n' 'if [ -n "${BEADS_DIR:-}" ] && [ "'"$1"'" != readiness ]; then echo leaked >> "$BEADS_DIR/database"; fi'
 }
 
@@ -1156,9 +1156,9 @@ origin_for "$project" >/dev/null
 detach "$project"
 cp -f "$project/docs/releases/v0.3.0.md" "$scratch/tracker-automatic-notes.md"
 export YOYODYNE_RELEASE_BEADS_DIR="$scratch/live" YOYODYNE_RELEASE_NOTES="$scratch/tracker-automatic-notes.md"
-export YOYODYNE_CHANGED_GO_PACKAGES="./nothing" YOYODYNE_FAILING_TESTS="TestNothing"
+export YOYODYNE_CHANGED_GO_PACKAGES="./nothing" YOYODYNE_FAILING_TESTS="TestNothing" YOYODYNE_LEAVE_OUT_RELEASE_TESTS=1
 cut_automatic "$project" "v0.3.0"
-unset YOYODYNE_RELEASE_BEADS_DIR YOYODYNE_RELEASE_NOTES YOYODYNE_CHANGED_GO_PACKAGES YOYODYNE_FAILING_TESTS
+unset YOYODYNE_RELEASE_BEADS_DIR YOYODYNE_RELEASE_NOTES YOYODYNE_CHANGED_GO_PACKAGES YOYODYNE_FAILING_TESTS YOYODYNE_LEAVE_OUT_RELEASE_TESTS
 if [ "$status" = "0" ]; then pass "the harness's cut exits 0"; else fail "it exited $status -- got: $output"; fi
 contains "$output" "handed over by the harness" "it read the notes it was handed"
 only_readiness "BEADS_DIR=$scratch/live"
@@ -1334,7 +1334,7 @@ for one in "make race" "make vet" "make check"; do
   case "$one" in
     "make race")
       if [ "$status" = "0" ]; then pass "$one exits 0"; else fail "it exited $status -- got: $output"; fi
-      contains "$output" "stub race check" "it ran"
+      contains "$output" "stub race check, leaving out: 1" "it ran, told to leave out the tests already run on their own"
       contains "$output" "checked commit: $checked" "it names the commit it ran on"
       missing "$output" "release readiness" "and nothing else ran" ;;
     "make vet")

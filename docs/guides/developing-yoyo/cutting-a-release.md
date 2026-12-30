@@ -129,7 +129,7 @@ the exact commit being tagged, and runs the rest here:
 
 | Check | Where it runs in the harness's cut |
 |---|---|
-| `make fmtcheck`, `make test`, `make race`, `make vet`, `make getting-started` | GitHub's result is taken where the job passed for the push that left `main` at that commit; otherwise here |
+| `make fmtcheck`, `make test`, `make race`, `make vet`, `make getting-started`, and the tracker's own tests (`go test ./internal/beads -run Conformance`), which GitHub runs in its getting-started job | GitHub's result is taken where the job passed for the push that left `main` at that commit; otherwise here |
 | the notes, release readiness and the release build (`make dist-verify`) | always here |
 | `make test-macos`, the tests only macOS runs | always here |
 | `make test-release`, the tests GitHub's machines skip for want of a program | always here, once, without the race detector |
@@ -139,6 +139,11 @@ each check in the first row with its workflow and job. The harness reads it
 from the commit being tagged and takes no result it does not name. A pull
 request's result is never taken, because GitHub ran that on the pull request's
 own commit or on a trial merge.
+
+Where `make test` or `make race` has to run here, it leaves out the tests
+`make test-release` has already run, so none of them runs twice or under the
+race detector. A cut made by hand, and one of a commit with no list, runs
+`make check` whole, those tests included.
 
 What GitHub says of a check decides what happens to it:
 

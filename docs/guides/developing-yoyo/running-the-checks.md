@@ -176,8 +176,12 @@ want of a program those lack, such as the installed Claude Code program, `bd`,
 `lsof` or the Git server. The release step runs it, because a release takes
 GitHub's passing results and those tests passed there without running
 ([which checks run where](cutting-a-release.md#which-checks-run-where)). The
-Makefile's `RELEASE_TESTS` names them, and each runs once, without the race
-detector. `internal/composition` finds every such test and fails, naming the
+Makefile's `RELEASE_TESTS` names them, and in a release that takes GitHub's
+results each runs once, without the race detector: `make test` and `make race`
+leave them out when that release runs either here, told so by
+`YOYODYNE_LEAVE_OUT_RELEASE_TESTS`. Run any other way, both run every test. A
+listed test's name has to be its own across packages, because it is left out by
+name. `internal/composition` finds every such test and fails, naming the
 test and the program, when it is not in that list, in the macOS lists, among the
 tests GitHub's `getting-started` job runs, or in the check's own short list with
 the reason it need not run. So a new test that looks for a program and skips

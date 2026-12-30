@@ -363,7 +363,7 @@ func (h *lateHold) Held() (runstate.OperatorHold, bool, error) {
 // refused.
 func TestAChecksListThatCannotBeFollowedIsRefused(t *testing.T) {
 	t.Parallel()
-	for _, text := range []string{"", "# nothing\n", "make test | ci.yml\n", "make test | a/ci.yml | test\n", "make test | ci.yml | test\nmake test | ci.yml | race\n", "make test | ci.yml | test\nmake race | ci.yml | test\n"} {
+	for _, text := range []string{"", "# nothing\n", "make test | ci.yml\n", "make test | a/ci.yml | test\n", "make test | ci.yml | test\nmake test | ci.yml | race\n"} {
 		if listed, err := ParseChecksList(text); err == nil {
 			t.Errorf("ParseChecksList(%q) = %+v, want it refused", text, listed)
 		}

@@ -214,45 +214,192 @@ func program() string { return "claude" }
 // not from an earlier run's stored result.
 func TestTheReleaseTestsRunOnceWithoutTheRaceDetector(t *testing.T) {
 	t.Parallel()
-	requireTool(t, "make")
-	directory := t.TempDir()
-	record := filepath.Join(directory, "record")
-	stub := filepath.Join(directory, "go")
-	script := "#!/bin/sh\ncase \"$1 $2\" in\n'env GOVERSION') sed -n 's/^go /go/p' go.mod ;;\n'env GOCACHE') echo '" + filepath.Join(directory, "cache") + "' ;;\n" +
-		"'test '*) printf '%s\\n' \"$*\" >>'" + record + "' ;;\nesac\n"
-	if err := os.WriteFile(stub, []byte(script), 0o755); err != nil {
-		t.Fatal(err)
+	ran := goTestsOf(t, "test-release", false)
+	entries := releaseTestEntries(t)
+	if len(ran) != len(entries) {
+		t.Fatalf("make test-release ran %q, want one go test for each of %q", ran, entries)
 	}
-	command := exec.Command(makeProgram(t), "-C", repositoryRoot, "test-release", "GO="+stub)
-	command.Env = append(os.Environ(), "MAKEFLAGS=", "MFLAGS=", "MAKELEVEL=0")
-	if output, err := command.CombinedOutput(); err != nil {
-		t.Fatalf("make test-release: %v\n%s", err, output)
+	for _, entry := range entries {
+		pkg, pattern, _ := strings.Cut(entry, "=")
+		pattern = strings.ReplaceAll(strings.Trim(pattern, "'"), "$$", "$")
+		if !slices.ContainsFunc(ran, func(line string) bool {
+			return strings.HasSuffix(line, "-run "+pattern+" "+pkg) && strings.Contains(line, "-count=1") && !strings.Contains(line, "-race")
+		}) {
+			t.Errorf("make test-release ran %q, want %s of %s among them, without -race", ran, pattern, pkg)
+		}
 	}
-	content, err := os.ReadFile(record)
+}
+
+// Where a release has to run make test or make race here, each go test of
+// either that could reach a listed test leaves every one of them out, so none
+// runs a second time or under the race detector. No other test shares a name
+// with one, and without the setting both leave nothing out for this.
+func TestAReleasesOwnTestAndRaceChecksLeaveOutTheListedTests(t *testing.T) {
+	t.Parallel()
+	named, err := macOSTestNames(releaseTestEntries(t))
 	if err != nil {
 		t.Fatal(err)
 	}
+	found, err := testsByName(repositoryRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for pkg, names := range named {
+		for name := range names {
+			if packages := found[name]; !slices.Equal(packages, []string{pkg}) {
+				t.Errorf("RELEASE_TESTS names %s of %s, and packages %q have a test of that name; a release leaves the name out of all of them, so the others would not run", name, pkg, packages)
+			}
+		}
+	}
+	for _, target := range []string{"test", "race"} {
+		launched := 0
+		for _, line := range goTestsOf(t, target, true) {
+			words := strings.Fields(line)
+			at := slices.Index(words, "-skip")
+			if run := slices.Index(words, "-run"); at < 0 && run >= 0 && run+1 < len(words) {
+				// make test ends by running a few tests by name for what they
+				// print. Those need no -skip while none of them is listed.
+				only, err := regexp.Compile(words[run+1])
+				if err != nil {
+					t.Fatal(err)
+				}
+				for _, names := range named {
+					for name := range names {
+						if only.MatchString(name) {
+							t.Errorf("a release's make %s would run %s again: %q", target, name, line)
+						}
+					}
+				}
+				continue
+			}
+			launched++
+			if at < 0 || at+1 == len(words) {
+				t.Errorf("a release's make %s ran %q, which leaves nothing out", target, line)
+				continue
+			}
+			left, err := regexp.Compile(words[at+1])
+			if err != nil {
+				t.Errorf("a release's make %s ran %q, whose -skip is no pattern: %v", target, line, err)
+				continue
+			}
+			for pkg, names := range named {
+				for name := range names {
+					if !left.MatchString(name) {
+						t.Errorf("a release's make %s would run %s of %s again: %q", target, name, pkg, line)
+					}
+				}
+			}
+			if left.MatchString("TestTheInstalledCLI") {
+				t.Errorf("a release's make %s leaves out more than whole names: %q", target, line)
+			}
+		}
+		if want := map[string]int{"test": 1, "race": 4}[target]; launched != want {
+			t.Errorf("a release's make %s ran go test %d times, want %d", target, launched, want)
+		}
+		for _, line := range goTestsOf(t, target, false) {
+			if strings.Contains(line, "TestTheInstalledCLIRunsOnlyGitAndReadsNothingOutsideTheCheckout") {
+				t.Errorf("make %s outside a release leaves out a listed test: %q", target, line)
+			}
+		}
+	}
+}
+
+func releaseTestEntries(t *testing.T) []string {
+	t.Helper()
 	makefile, err := os.ReadFile(filepath.Join(repositoryRoot, "Makefile"))
 	if err != nil {
 		t.Fatal(err)
 	}
+	return makeList(t, string(makefile), "RELEASE_TESTS")
+}
+
+// goTestsOf is the arguments of every go test a target of this Makefile
+// starts, with a stand-in for go that runs none of them. release is whether
+// the target is told what a release tells the check it runs on its own.
+func goTestsOf(t *testing.T, target string, release bool) []string {
+	t.Helper()
+	requireTool(t, "make")
+	directory := t.TempDir()
+	// Each go test writes a file of its own, because some run side by side.
+	record := filepath.Join(directory, "record")
+	if err := os.Mkdir(record, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	stub := filepath.Join(directory, "go")
+	script := "#!/bin/sh\ncase \"$1 $2\" in\n'env GOVERSION') sed -n 's/^go /go/p' go.mod ;;\n'env GOCACHE') echo '" + filepath.Join(directory, "cache") + "' ;;\n" +
+		"'list '*) shift; for package in \"$@\"; do case $package in ./...) echo example/other; echo example/internal/orchestrator ;; *) echo example/internal/orchestrator ;; esac; done ;;\n" +
+		"'test '*) printf '%s\\n' \"$*\" >'" + record + "'/$$ ;;\nesac\n"
+	if err := os.WriteFile(stub, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	arguments := []string{"-C", repositoryRoot, target, "GO=" + stub}
+	if target == "race" {
+		// The packages are named so that whether this checkout differs from main
+		// does not decide whether the race check runs.
+		arguments = append(arguments, "RACE_PACKAGES=./...", "RACE_PARTS=3")
+	}
+	command := exec.Command(makeProgram(t), arguments...)
+	for _, setting := range os.Environ() {
+		name, _, _ := strings.Cut(setting, "=")
+		if !slices.Contains([]string{"MAKEFLAGS", "MFLAGS", "MAKELEVEL", "CHANGED_GO_PACKAGES", "YOYODYNE_CHANGED_GO_PACKAGES", "YOYODYNE_FAILING_TESTS", "YOYODYNE_LEAVE_OUT_RELEASE_TESTS"}, name) {
+			command.Env = append(command.Env, setting)
+		}
+	}
+	if release {
+		command.Env = append(command.Env, "YOYODYNE_LEAVE_OUT_RELEASE_TESTS=1")
+	}
+	if output, err := command.CombinedOutput(); err != nil {
+		t.Fatalf("make %s: %v\n%s", target, err, output)
+	}
+	files, err := os.ReadDir(record)
+	if err != nil {
+		t.Fatal(err)
+	}
 	var ran []string
-	for _, line := range strings.Split(strings.TrimSpace(string(content)), "\n") {
-		if strings.HasPrefix(line, "test ") {
-			ran = append(ran, line)
+	for _, file := range files {
+		content, err := os.ReadFile(filepath.Join(record, file.Name()))
+		if err != nil {
+			t.Fatal(err)
 		}
+		ran = append(ran, strings.TrimSpace(string(content)))
 	}
-	entries := makeList(t, string(makefile), "RELEASE_TESTS")
-	if len(ran) != len(entries) {
-		t.Fatalf("make test-release ran %q, want one go test for each of %q", ran, entries)
-	}
-	for index, entry := range entries {
-		pkg, pattern, _ := strings.Cut(entry, "=")
-		pattern = strings.ReplaceAll(strings.Trim(pattern, "'"), "$$", "$")
-		if !strings.Contains(ran[index], "-run "+pattern+" "+pkg) || !strings.Contains(ran[index], "-count=1") || strings.Contains(ran[index], "-race") {
-			t.Errorf("make test-release ran %q, want %s of %s once, without -race", ran[index], pattern, pkg)
+	return ran
+}
+
+// testsByName is the packages under root, as ./dir, that declare each test.
+func testsByName(root string) (map[string][]string, error) {
+	found := map[string][]string{}
+	declared := regexp.MustCompile(`(?m)^func (Test\w*)\(`)
+	err := filepath.WalkDir(root, func(file string, entry os.DirEntry, err error) error {
+		if err != nil {
+			return err
 		}
-	}
+		if entry.IsDir() {
+			if name := entry.Name(); file != root && (name == "testdata" || name == "node_modules" || strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_")) {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !strings.HasSuffix(file, "_test.go") {
+			return nil
+		}
+		content, err := os.ReadFile(file)
+		if err != nil {
+			return err
+		}
+		relative, err := filepath.Rel(root, filepath.Dir(file))
+		if err != nil {
+			return err
+		}
+		pkg := "./" + filepath.ToSlash(relative)
+		for _, match := range declared.FindAllStringSubmatch(string(content), -1) {
+			if !slices.Contains(found[match[1]], pkg) {
+				found[match[1]] = append(found[match[1]], pkg)
+			}
+		}
+		return nil
+	})
+	return found, err
 }
 
 // Each check the list gives to GitHub is one its job runs, and make check is
@@ -282,7 +429,7 @@ func TestTheChecksGitHubAnswersForAreTheOnesItsJobsRun(t *testing.T) {
 		if next := regexp.MustCompile(`\n  [a-z][a-z-]*:\n`).FindStringIndex(job); next != nil {
 			job = job[:next[0]]
 		}
-		if !found || !regexp.MustCompile(`(?m)^\s+(- )?run: `+regexp.QuoteMeta(check.Command)+`$`).MatchString(job) {
+		if !found || !regexp.MustCompile(`(?m)^\s+((- )?run: |if ! )`+regexp.QuoteMeta(check.Command)+`(; then)?$`).MatchString(job) {
 			t.Errorf("job %s of %s does not run %q", check.Job, check.Workflow, check.Command)
 		}
 		if strings.Contains(job, "\n    name:") || strings.Contains(job, "\n    strategy:") {

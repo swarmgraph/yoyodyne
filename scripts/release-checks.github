@@ -5,6 +5,8 @@
 # for a push that left the default branch at the commit being tagged, the check
 # is not run here again. The release step reads this file from that commit, and
 # takes no result a line here does not name (internal/releasecut/github.go).
+# The last line is the tracker's own tests, which need bd: the getting-started
+# job installs it and runs them, and the test job skips them for want of it.
 # internal/composition holds each line to a job that runs the check, and make
 # check to nothing beyond what is listed.
 make fmtcheck        | ci.yml | build
@@ -12,3 +14,4 @@ make test            | ci.yml | test
 make race            | ci.yml | race
 make vet             | ci.yml | vet
 make getting-started | ci.yml | getting-started
+go test ./internal/beads -run Conformance -count=1 | ci.yml | getting-started

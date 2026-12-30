@@ -73,8 +73,10 @@
 # leaves out the walkthrough and make check and runs what GitHub cannot stand in
 # for: the macOS tests, the tests GitHub's machines skip, and the release build.
 # With YOYODYNE_RELEASE_CHECK naming one listed check, which GitHub gave no
-# result for, this runs that check and nothing else. With neither set, every
-# check runs here.
+# result for, this runs that check and nothing else, leaving out of make test
+# and make race the tests GitHub's machines skip, because the harness has already
+# had them run on their own, once and not under the race detector. With neither
+# set, every check runs here.
 #
 # Requires git 1.9 or newer, for the `:(exclude)` pathspec the cleanliness
 # check uses. Also make, go, python3 -- which compares and stamps the readiness
@@ -170,9 +172,10 @@ unset ${!YOYODYNE_RELEASE_@}
 # the work items, does not. It also takes out the two settings the harness
 # narrows its own checks with -- the packages a change touched, and the tests
 # a repair reruns -- because make check reads them and a release is checked
-# whole.
+# whole. YOYODYNE_LEAVE_OUT_RELEASE_TESTS goes for the same reason, and is set
+# again only for one listed check, below.
 without_tracker() (
-  unset ${!BEADS_@} ${!BD_@} YOYODYNE_CHANGED_GO_PACKAGES YOYODYNE_FAILING_TESTS
+  unset ${!BEADS_@} ${!BD_@} YOYODYNE_LEAVE_OUT_RELEASE_TESTS YOYODYNE_CHANGED_GO_PACKAGES YOYODYNE_FAILING_TESTS
   "$@"
 )
 
@@ -210,7 +213,7 @@ if [ -n "$one_check" ]; then
     refuse "\"$one_check\" is not a check scripts/release-checks.github names, so it was not run and $tag was not cut"
   fi
   step "gate: $one_check"
-  if ! (cd "$repository" && without_tracker bash -c "$one_check"); then
+  if ! (cd "$repository" && without_tracker env YOYODYNE_LEAVE_OUT_RELEASE_TESTS=1 bash -c "$one_check"); then
     refuse "$one_check is red, so $tag was not cut and nothing was written"
   fi
   printf '\n=== gates green\n'
