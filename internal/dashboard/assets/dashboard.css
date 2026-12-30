@@ -1819,7 +1819,56 @@ span.tree-caret {
 }
 
 .tree-count {
+  position: relative;
   color: var(--muted);
+}
+
+/* A count in few words, such as "2 under it, 5 unsettled in all". The whole
+   sentence is always there for a screen reader, and is drawn under the count
+   while the pointer rests on it or the keyboard is on it. */
+.tree-counts {
+  font-size: var(--size-13);
+}
+
+.tree-entry-says .tree-counts {
+  color: var(--ink-soft);
+}
+
+.tree-counts:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.tree-heard {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.tree-counts:hover > .tree-heard,
+.tree-counts:focus-visible > .tree-heard {
+  top: calc(100% + var(--gap-2));
+  left: 0;
+  z-index: 10;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 100%;
+  height: auto;
+  padding: var(--gap-4) var(--gap-8);
+  overflow: visible;
+  clip-path: none;
+  white-space: normal;
+  pointer-events: none;
+  background: var(--panel);
+  border: 1px solid var(--rule-strong);
+  border-radius: 4px;
+  box-shadow: var(--shadow);
+  color: var(--ink);
 }
 
 .document-name {
@@ -1938,13 +1987,13 @@ span.tree-caret {
 
 .reader {
   display: grid;
-  grid-template-columns: minmax(12rem, var(--tree-width, 14rem)) minmax(24rem, 1fr);
+  grid-template-columns: minmax(12rem, var(--tree-width, 19rem)) minmax(24rem, 1fr);
   gap: var(--gap-8) var(--gap-24);
   align-items: start;
 }
 
 .reader[data-panel="open"] {
-  grid-template-columns: minmax(12rem, var(--tree-width, 14rem)) minmax(min(24rem, 100% - 32rem), 1fr) minmax(17rem, var(--side-width, 20rem));
+  grid-template-columns: minmax(12rem, var(--tree-width, 19rem)) minmax(min(24rem, 100% - 32rem), 1fr) minmax(17rem, var(--side-width, 20rem));
 }
 
 /* The page ends 1rem below an open panel rather than the 4rem the body leaves,
@@ -2120,6 +2169,7 @@ span.tree-caret {
 }
 
 .tree-entry-says {
+  position: relative;
   flex: 1 1 auto;
   min-width: 0;
   overflow-wrap: anywhere;
@@ -2139,12 +2189,16 @@ span.tree-caret {
   margin-left: 1.5rem;
 }
 
+/* Small enough that a name and both its counts take no more lines than the name
+   and one of them at the tree's first width. */
+.tree-name {
+  font-size: var(--size-14);
+}
+
 .tree-name[aria-current="page"] {
   font-weight: 700;
 }
 
-.tree-under,
-.tree-unsettled,
 .search-count {
   color: var(--ink-soft);
   font-size: var(--size-14);
@@ -2372,17 +2426,34 @@ span.tree-caret {
   color: var(--ink-soft);
 }
 
-/* The button put by highlighted words, straight after the passage the
-   highlight starts in. Its own words, the page's other buttons and the Agreed and reworded marks are
-   never part of a highlight. */
-.highlight-ask {
+/* The small button by highlighted words, and what it says where they are too
+   many to ask about. It takes no room in the text; the script sets its left and
+   top. */
+.highlight-actions {
+  position: absolute;
+  z-index: 20;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--gap-8);
-  margin: 0 0 1rem;
-  font-size: var(--size-16);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--gap-4);
+  width: max-content;
+  max-width: min(20rem, calc(100vw - 1rem));
   user-select: none;
+}
+
+.highlight-actions p {
+  margin: 0;
+  padding: var(--gap-4) var(--gap-8);
+  background: var(--panel);
+  border: 1px solid var(--attention);
+  border-radius: 6px;
+  color: var(--attention);
+  font-size: var(--size-14);
+  line-height: 1.4;
+}
+
+.highlight-actions p:empty {
+  display: none;
 }
 
 .passage-mark,
@@ -2405,14 +2476,43 @@ span.tree-caret {
 
 /* The one small button at the end of the selected passage, and the menu it
    and a right click open. The script sets the menu's left and top. */
-.passage-actions button {
-  margin-left: 0.5rem;
+.passage-actions button,
+.highlight-actions button {
+  min-height: 1.5rem;
   padding: 0.1rem 0.5rem;
   font-size: var(--size-14);
   line-height: 1.4;
   background: var(--panel);
   border-color: var(--rule-strong);
   color: var(--ink);
+}
+
+.passage-actions button {
+  margin-left: 0.5rem;
+}
+
+.highlight-actions button {
+  box-shadow: var(--shadow);
+}
+
+.highlight-actions button:hover {
+  background: var(--accent-paper);
+}
+
+.highlight-actions button:active {
+  border-color: var(--accent);
+}
+
+/* The menu's first line, which names the passage it acts on. */
+.passage-menu-about {
+  max-width: 20rem;
+  margin: 0 0 var(--gap-4);
+  padding: var(--gap-4) var(--gap-12) var(--gap-8);
+  border-bottom: 1px solid var(--rule);
+  color: var(--ink-soft);
+  font-size: var(--size-14);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 
 .passage-menu {
@@ -2777,7 +2877,7 @@ span.tree-caret {
    width, which then holds for every panel. */
 @media (min-width: 900px) {
   .reader[data-panel="open"][data-area="graph"] {
-    grid-template-columns: minmax(12rem, var(--tree-width, 14rem)) minmax(min(24rem, 100% - 32rem), 1fr) minmax(17rem, var(--side-width, 32rem));
+    grid-template-columns: minmax(12rem, var(--tree-width, 19rem)) minmax(min(24rem, 100% - 32rem), 1fr) minmax(17rem, var(--side-width, 32rem));
   }
 
   .reader[data-tree="hidden"][data-panel="open"][data-area="graph"] {

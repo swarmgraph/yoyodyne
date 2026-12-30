@@ -215,6 +215,31 @@ var pageWords = (function () {
     return plural(days, "day") + (hours % 24 ? " " + plural(hours % 24, "hour") : "");
   }
 
+  // underIt is how many documents are directly under one, in short, from the
+  // sentence the read model gives, such as "2 documents directly under it".
+  function underIt(says) {
+    return parseInt(says, 10) + " under it";
+  }
+
+  // shortCount is a count in few words. The whole sentence behind it is what a
+  // screen reader is given, and is shown while the pointer rests on the count or
+  // the keyboard is on it (dashboard.css, .tree-counts).
+  function shortCount(short, whole) {
+    var count = document.createElement("span");
+    count.className = "tree-counts";
+    count.setAttribute("tabindex", "0");
+    count.setAttribute("role", "note");
+    var few = document.createElement("span");
+    few.setAttribute("aria-hidden", "true");
+    few.textContent = short;
+    var sentence = document.createElement("span");
+    sentence.className = "tree-heard";
+    sentence.textContent = whole;
+    count.appendChild(few);
+    count.appendChild(sentence);
+    return count;
+  }
+
   // actOutcome is the one rule for reading what became of an act, given the
   // fetch that sent it (docs/designs/one-dashboard.md, "When a request is sent
   // to a factory again"). It answers one of three: taken, the dashboard's
@@ -259,6 +284,7 @@ var pageWords = (function () {
 
   return {
     stored: stored, tones: tones, said: said, tone: tone, itemTones: itemTones, itemTone: itemTone, stateWord: stateWord, moment: moment, duration: duration,
+    underIt: underIt, shortCount: shortCount,
     actOutcome: actOutcome, decisionNotKnown: decisionNotKnown, questionNotKnown: questionNotKnown
   };
 })();

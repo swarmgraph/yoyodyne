@@ -168,12 +168,17 @@ func TestTheTreeCountsWhatIsUnsettledUnderEachBranch(t *testing.T) {
 	}
 	due := map[string]bool{"queue": true, "order": true, "under-loose": true}
 	countUnsettledBelow(tree, "overview", due)
-	got := map[string]int{}
+	got, own := map[string]int{}, map[string]int{}
 	for _, line := range tree {
-		got[line.ID] = line.UnsettledBelow
+		got[line.ID], own[line.ID] = line.UnsettledBelow, line.Unsettled
 	}
 	want := map[string]int{"overview": 7, "queue": 5, "order": 1, "lease": 2, "quiet": 2, "edited": 2, "loose": 1, "under-loose": 1}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("unsettled below = %v, want %v", got, want)
+	}
+	// Each document's own count, which its page shows, adds up nothing below it.
+	alone := map[string]int{"overview": 0, "queue": 2, "order": 1, "lease": 2, "quiet": 0, "edited": 2, "loose": 0, "under-loose": 1}
+	if !reflect.DeepEqual(own, alone) {
+		t.Fatalf("unsettled = %v, want %v", own, alone)
 	}
 }

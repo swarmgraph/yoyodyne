@@ -31,7 +31,7 @@ test("the page sums up what needs work and draws the tree closed below level 1",
   await expect(page.locator("#documents-summary")).toContainText("or when an epic covering its code is named or extended");
   // Each branch's count says how many of its documents are held.
   await expect(line(page, "Dashboard").locator(".tree-count")).toHaveText(
-    "2 documents directly under it; 3 here and below need work, of which 1 is held until epic mode ends.");
+    "2 under it2 documents directly under it; 3 here and below need work, of which 1 is held until epic mode ends.");
   // Level 0 and level 1 are shown; level 2 waits behind its branch's caret.
   await expect(page.getByRole("link", { name: "Yoyodyne", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Dashboard", exact: true })).toBeVisible();

@@ -91,10 +91,12 @@ async function toText(page) {
   }
 }
 
-// clicked clicks a passage's own words, as a person who has the text in view.
+// clicked clicks a passage's own words, as a person who has the text in view, and
+// waits for it to be selected, which the page does once no second click comes.
 async function clicked(page, address) {
   await toText(page);
   await passageAt(page, address).click({ position: { x: 30, y: 12 } });
+  await expect(passageAt(page, address)).toHaveAttribute("data-selected", "true");
 }
 
 // chosen holds the page to one passage: the only one highlighted, and the one
