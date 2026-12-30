@@ -5,6 +5,11 @@
 // check's output, kept in the run's event log, should not have to count the
 // list reporter's lines to know what ran.
 //
+// Before it counts, it has the tests that ended on their time limit or lost
+// their page run once more (again.js), and its last lines name each of them. In
+// that second run it only writes down how each test ended, for the first run's
+// reporter to count.
+//
 // The Makefile names a file in DASHBOARD_BROWSER_COUNT, and this reporter
 // writes the number of tests that ran there when the run ends. The Makefile
 // refuses a run that exits zero without writing it, or that wrote zero, so a
@@ -12,6 +17,7 @@
 "use strict";
 
 const fs = require("fs");
+const again = require("./again");
 
 // The line a run that checked nothing prints, before its cause.
 const failed = "the dashboard browser check failed: ";
@@ -38,6 +44,13 @@ class CountReporter {
     // a test that is tried again, and only the last says how it ended.
     this.last = new Map();
     this.setupError = "";
+    // How each test run again ended the second time, by its id.
+    this.second = {};
+  }
+
+  onBegin(config, suite) {
+    this.config = config;
+    this.suite = suite;
   }
 
   printsToStdio() {
@@ -54,6 +67,27 @@ class CountReporter {
     this.last.set(test.id, { test, result });
   }
 
+  // toRunAgain lists the tests that failed on their time limit or a closed
+  // page, with why.
+  toRunAgain() {
+    const found = [];
+    for (const { test, result } of this.last.values()) {
+      const why = test.outcome() === "unexpected" ? again.why(result) : "";
+      if (why) {
+        found.push({ id: test.id, name: name(test), why });
+      }
+    }
+    return found;
+  }
+
+  // neverRan counts the tests Playwright left out without the test asking to
+  // be, as it does the rest of a file whose shared setup failed. Running the
+  // one that failed again says nothing about those.
+  neverRan() {
+    const tests = this.suite ? this.suite.allTests() : [];
+    return tests.filter((test) => test.expectedStatus !== "skipped" && test.results.every((result) => result.status === "skipped")).length;
+  }
+
   // tally reads each test's last attempt: how it ended, whether it was marked
   // as expected to fail, the samples it opened, and why the browser went away
   // where it did.
@@ -62,6 +96,7 @@ class CountReporter {
     this.browserError = "";
     this.launchError = "";
     for (const { test, result } of this.last.values()) {
+      const outcome = this.second[test.id] === "passed" ? "flaky" : test.outcome();
       const samples = new Set();
       for (const annotation of [...(test.annotations || []), ...(result.annotations || [])]) {
         if (annotation.type === "sample" && annotation.description) {
@@ -69,7 +104,7 @@ class CountReporter {
         }
       }
       let closed = false;
-      for (const error of result.errors || []) {
+      for (const error of outcome === "flaky" ? [] : result.errors || []) {
         const message = error.message || error.value || "";
         if (browserGone.some((pattern) => pattern.test(message))) {
           closed = true;
@@ -79,11 +114,24 @@ class CountReporter {
           this.launchError = firstLine(message);
         }
       }
-      this.tests.push({ outcome: test.outcome(), marked: test.expectedStatus === "failed", closed, samples: [...samples] });
+      this.tests.push({ outcome, marked: test.expectedStatus === "failed", closed, samples: [...samples] });
     }
   }
 
-  onEnd(result) {
+  async onEnd(result) {
+    const second = process.env[again.secondRun];
+    if (second) {
+      fs.writeFileSync(second, JSON.stringify(Object.fromEntries([...this.last].map(([id, { result }]) => [id, result.status]))));
+      return undefined;
+    }
+    const interrupted = result.status !== "passed" && result.status !== "failed";
+    const chosen = oneProcess || interrupted ? [] : this.toRunAgain();
+    const tooMany = chosen.length > again.most;
+    if (chosen.length > 0 && !tooMany) {
+      console.log("");
+      console.log("running again, one at a time, " + tests(chosen.length) + " that ended on a time limit or lost the page:");
+      this.second = await again.runAgain(this.config, chosen.map((test) => test.id));
+    }
     this.tally();
     const ran = this.tests.filter((test) => test.outcome !== "skipped");
     console.log("");
@@ -120,14 +168,52 @@ class CountReporter {
     } else if (this.browserError) {
       causes.push("the browser did not start, or closed under a test: " + this.browserError);
     }
+    if (tooMany) {
+      causes.push(tests(chosen.length) + " ended on a time limit or lost the page, and at most " + again.most + " are run again, so none was");
+    }
+    const neverRan = this.neverRan();
+    if (chosen.length > 0 && neverRan > 0) {
+      causes.push(tests(neverRan) + " never ran, because what they share with a test that failed did");
+    }
     for (const cause of causes) {
       console.log(failed + cause);
     }
-    if (causes.length > 0 && result.status === "passed") {
-      return { status: "failed" };
+    // Last, whatever the result, so a test that needed a second run is seen.
+    for (const test of chosen) {
+      console.log((tooMany ? "not run again: " : "run again: ") + test.name + ", because " + test.why + (tooMany ? "" : "; " + this.secondEnding(test.id)));
+    }
+    if (causes.length > 0) {
+      return result.status === "passed" ? { status: "failed" } : undefined;
+    }
+    // A failure Playwright reports outside any test, such as in the setup,
+    // still fails the run, as does any test left failing.
+    if (chosen.length > 0 && result.status === "failed" && !this.setupError && !this.tests.some((test) => test.outcome === "unexpected")) {
+      return { status: "passed" };
     }
     return undefined;
   }
+
+  // secondEnding says how a test ended the second time it ran.
+  secondEnding(id) {
+    const status = this.second[id];
+    if (status === "passed") {
+      return "it passed the second time";
+    }
+    if (status === "timedOut") {
+      return "it ended on its time limit the second time too, so the check fails";
+    }
+    return (status && status !== "skipped" ? "it failed the second time too" : "it did not run the second time") + ", so the check fails";
+  }
+}
+
+function tests(count) {
+  return count + (count === 1 ? " test" : " tests");
+}
+
+// name says which test, as Playwright's own list does.
+function name(test) {
+  const [, project, file, ...titles] = test.titlePath();
+  return "[" + project + "] " + file + ":" + test.location.line + " " + titles.join(" › ");
 }
 
 // describe says how many tests ran and how they ended, in plain words.
