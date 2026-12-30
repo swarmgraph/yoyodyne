@@ -6,7 +6,7 @@ supports:
     - design-document-upkeep
 covers:
     - internal/beads
-checked_at: 5da0ae07eb7629553b7a2305837dc57f39c9118a
+checked_at: 0c01b3f23cbf6e6f8fd5879a85dcbe65ccde7409
 parent: overview
 passages:
     - id: p6.1
@@ -53,19 +53,49 @@ passages:
       at: rules-that-must-hold/11
       words: A fresh export is always taken before a
       changed: 6
+evidence:
+    - name: calls are served in the order they asked
+      passage: p6.3
+      kind: check
+      names: test
+      test: TestTheHarnesssCallsTakeTurnsInTheOrderTheyAsked
+    - name: a person's reading goes ahead of page readings only
+      passage: p6.3
+      kind: check
+      names: test
+      test: TestAPersonsReadingGoesAheadOfPageReadingsAndNeverOfAWrite
+    - name: a page reading keeps its place after 30 seconds
+      passage: p6.3
+      kind: check
+      names: test
+      test: TestAPageReadingIsPassedOverForAtMostItsBound
+    - name: the readings of one page share the 30 seconds
+      passage: p6.3
+      kind: check
+      names: test
+      test: TestTheReadingsOfOnePictureShareTheTimeTheyMayBePassedOver
+    - name: no two calls run at once beside an earlier build
+      passage: p6.3
+      kind: check
+      names: test
+      test: TestAnEarlierBuildsTicketSharesTheLineAndNoTwoCallsRunAtOnce
+    - name: which calls take no ticket
+      passage: p6.3
+      kind: judgment
+      names: In takesTurns in internal/beads/turns.go, only the store rebuild, a client of a tracker running as a server, and a client set to skip the line make their calls on the live store without a ticket.
 status: active
-revision: 8
+revision: 9
 changed:
     action: amended
     by: architect
-    at: 2026-12-29T22:58:59.342768Z
-    reason: Adds the missing link down to the design on scratch trackers in tests (scratch-trackers-in-tests), which has sat under this part since December 28, 2026 with no line here. Nothing else changes.
+    at: 2026-12-30T23:51:44.592299Z
+    reason: 'The work on documents that misstate what is built (yoyodyne-hczrn), step 4: the rule on the order tracker calls are served in was built by yoyodyne-77pir and had no named evidence, so the document page could only show it as not checked. This names the five tests that show it, and one judgment for which calls take no ticket. The code and the tests were read at main 0c01b3f23cbf and agree with the rule. No text changes.'
 approved:
     policy: approvals.designs
-    revision: 8
+    revision: 9
     by: harness
-    at: 2026-12-29T22:58:59.342768Z
-    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 179, for document-179.1 under the automatic approval policy
+    at: 2026-12-30T23:51:44.592299Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 217, for document-217.1 under the automatic approval policy
 ---
 # The tracker and how the harness reads and writes it
 
