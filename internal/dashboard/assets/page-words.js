@@ -257,9 +257,37 @@ var pageWords = (function () {
       : "`yoyo agent chat " + decision.ask_agent + "` shows the conversation it was put to") + ". What you wrote is kept here. " + why;
   }
 
+  // turnOff turns a button off while an act is being sent, and turnOn brings it
+  // back. doing, where given, is added to its words, so the button that was
+  // pressed says what it is doing. It is off by aria-disabled, because disabled
+  // would take the keyboard's focus from it, so whatever answers its press asks
+  // isOff first.
+  function turnOff(button, doing) {
+    turnOn(button);
+    button.setAttribute("aria-disabled", "true");
+    if (doing) {
+      button.setAttribute("data-words", button.textContent);
+      button.textContent += " (" + doing + "…)";
+    }
+  }
+
+  function turnOn(button) {
+    var words = button.getAttribute("data-words");
+    if (words !== null) {
+      button.textContent = words;
+      button.removeAttribute("data-words");
+    }
+    button.removeAttribute("aria-disabled");
+  }
+
+  function isOff(button) {
+    return button.getAttribute("aria-disabled") === "true";
+  }
+
   return {
     stored: stored, tones: tones, said: said, tone: tone, itemTones: itemTones, itemTone: itemTone, stateWord: stateWord, moment: moment, duration: duration,
-    actOutcome: actOutcome, decisionNotKnown: decisionNotKnown, questionNotKnown: questionNotKnown
+    actOutcome: actOutcome, decisionNotKnown: decisionNotKnown, questionNotKnown: questionNotKnown,
+    turnOff: turnOff, turnOn: turnOn, isOff: isOff
   };
 })();
 

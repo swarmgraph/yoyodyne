@@ -83,13 +83,13 @@
             </div>
           </dl>
           <div id="decide-actions" class="decide-actions">
-            <button class="decide-quiet" type="button" data-act="previous">Previous</button>
-            <button class="decide-quiet" type="button" data-act="next">Next</button>
-            <button type="button" data-act="approve">Approve</button>
-            <button class="decide-quiet" type="button" data-act="decline">Decline</button>
-            <button class="decide-quiet" type="button" data-act="ask">Ask first</button>
+            <button type="button" data-act="previous">Previous</button>
+            <button type="button" data-act="next">Next</button>
+            <button class="main-button" type="button" data-act="approve">Approve</button>
+            <button type="button" data-act="decline">Decline</button>
+            <button type="button" data-act="ask">Ask first</button>
           </div>
-          <p id="decide-outcome" class="decide-outcome decide-refused" role="status">Refused: This page is using the dashboard's shared token, which can read everything but cannot approve, decline, or ask. To do any of those, this action needs your own dashboard token: choose Use a different token and paste yours. If you have no token of your own yet, the section on deciding from the page in the operations guide says how to set one up.</p>
+          <p id="decide-outcome" class="decide-outcome decide-refused" role="status" tabindex="-1">Refused: This page is using the dashboard's shared token, which can read everything but cannot approve, decline, or ask. To do any of those, this action needs your own dashboard token: choose Use a different token and paste yours. If you have no token of your own yet, the section on deciding from the page in the operations guide says how to set one up.</p>
           <p id="decide-switch" class="decide-switch">
             <button type="button" id="decide-switch-token">Use a different token</button>
           </p>
