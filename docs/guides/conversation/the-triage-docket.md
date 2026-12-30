@@ -26,7 +26,7 @@ approved:
 
 # The triage docket
 
-Part of: stopped-runs
+Part of: overview > stopped-runs
 
 For an operator who wants to know how stopped work reaches the development
 manager. It answers what puts an entry on her triage docket, what an entry

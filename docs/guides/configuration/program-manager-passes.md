@@ -17,7 +17,7 @@ changed:
 ---
 # Configuring a program manager instance's passes
 
-Part of: configuration > agents
+Part of: overview > configuration > agents
 
 This guide is for an operator setting up when a program manager instance is
 woken, in its `triggers` block in `.yoyodyne/config.yaml`. It answers how an

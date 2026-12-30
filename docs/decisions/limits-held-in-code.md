@@ -27,7 +27,7 @@ approved:
 ---
 # Which limits stay in code and which a project sets
 
-Part of: configuration
+Part of: overview > configuration
 
 Decided by the architect on November 11, 2026 at 10:25 PST and recorded on November 13, 2026, for the ruling on limits held in code (yoyodyne-ifd.429.157). On November 11 the operator learned that the reviewer's 256 KiB limit is fixed in code. He asked whether other values like it are. This record answers limit by limit, from the run stops guide, what stops a run, as it stood at commit eaa9f53c.
 

@@ -24,7 +24,7 @@ changed:
 ---
 # Configuring the agents' conversations, and what they may read and call
 
-Part of: configuration
+Part of: overview > configuration
 
 This guide is for an operator deciding how the agents' conversations behave and
 what the agents may reach beyond them, in `.yoyodyne/config.yaml`. It answers

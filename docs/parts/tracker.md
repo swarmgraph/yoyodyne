@@ -6,7 +6,7 @@ supports:
     - design-document-upkeep
 covers:
     - internal/beads
-checked_at: f4b681cf034e70d1d7d622cccd4498ac85a18155
+checked_at: a057075bc5a919f040ce5f1ff0638e03603dfbc9
 parent: overview
 passages:
     - id: p6.1

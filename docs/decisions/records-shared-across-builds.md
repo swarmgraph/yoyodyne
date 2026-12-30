@@ -14,7 +14,7 @@ covers:
     - internal/epicprogress/epicprogress.go
     - internal/epicprogress/store.go
     - internal/epicprogress/tie.go
-checked_at: 41424b1de5396ad14cfec1a19ef4f17ae858f2a0
+checked_at: e7d89a33f72ac4d293b79c33fbb8cb413f094b9c
 built: partly built
 parent: supervisor
 status: active

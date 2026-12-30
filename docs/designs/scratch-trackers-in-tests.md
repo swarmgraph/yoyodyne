@@ -6,7 +6,7 @@ supports:
     - milestone-goals
 covers:
     - internal/beads/conformance_test.go
-checked_at: 0951d001bc628de6d19180ffd1f8b77aa5866b9a
+checked_at: e4b4b7a1fe6fd919739f9ed7a2fa9355181489c6
 built: proposed
 parent: tracker
 status: active

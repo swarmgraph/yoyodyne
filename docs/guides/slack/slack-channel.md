@@ -17,7 +17,7 @@ covers:
     - internal/slack/interventions.go
     - internal/slack/api.go
     - internal/slack/state.go
-checked_at: 41424b1de5396ad14cfec1a19ef4f17ae858f2a0
+checked_at: 3d67bc6a2eaaa1e9e34afacdba35a3465db58c57
 built: built
 parent: slack
 status: active

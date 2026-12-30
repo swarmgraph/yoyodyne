@@ -23,7 +23,7 @@ approved:
 ---
 # Directory indexes are ungoverned, and stray artifact identity is reported rather than refused
 
-Part of: documents
+Part of: overview > documents
 
 **Decision.** Directory indexes are ungoverned by design: a `README.md` links and describes, and anything normative in one belongs in a governed artifact — enforced culturally by this record and mechanically by the artifact-contract specification being the shape's normative home. Artifact frontmatter found within the parent directories of the configured homes but outside every home is reported as stray, never refused; frontmatter on a `README.md` is reported as inert.
 

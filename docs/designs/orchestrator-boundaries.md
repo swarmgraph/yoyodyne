@@ -9,7 +9,7 @@ covers:
     - internal/runstate
     - internal/developerslot
     - internal/cli/run.go
-checked_at: 1fbae24bb3b3c5dd045bea0bcbe3a995ff290b49
+checked_at: 50903404e3f296aea6d8fd7e66dca667fc3921e6
 built: partly built
 parent: developer-runs
 status: active

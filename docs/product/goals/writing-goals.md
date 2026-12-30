@@ -21,7 +21,7 @@ approved:
 ---
 # Writing a goal
 
-Part of: brief
+Part of: overview > brief
 
 What each goal has to be, for whoever is writing one and for whoever is reading
 the goals to see whether one holds up. It is filed beside the goals and states

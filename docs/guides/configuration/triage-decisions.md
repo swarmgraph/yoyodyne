@@ -18,7 +18,7 @@ changed:
 ---
 # Carrying out a triage decision: re-runs, repairs, and re-armed merges
 
-Part of: configuration > recovery
+Part of: overview > configuration > recovery
 
 This guide is for an operator who wants to know what happens after the
 development manager records a triage decision about stopped work. It answers

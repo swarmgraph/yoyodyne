@@ -24,7 +24,7 @@ approved:
 ---
 # Where the code ends a run
 
-Part of: developer-runs
+Part of: overview > developer-runs
 
 This guide is for a developer or reviewer changing code that ends a run, or
 that adds a cause or stop class, whose `make test` has failed on the run-stop

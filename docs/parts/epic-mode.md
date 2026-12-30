@@ -12,7 +12,7 @@ covers:
     - internal/epiccheck
     - internal/epicwake
     - internal/epiccost
-checked_at: b751a1077ec76313df1b95139da235e8bb7e1b81
+checked_at: 92cdc4b2ba8eec1365d112f0e057a00dc8782f7d
 parent: overview
 passages:
     - id: p9.1

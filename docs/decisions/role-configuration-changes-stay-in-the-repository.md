@@ -8,7 +8,7 @@ covers:
     - internal/config/roleapply.go
     - internal/config/rolewrite.go
     - internal/chat/configwrite.go
-checked_at: 41424b1de5396ad14cfec1a19ef4f17ae858f2a0
+checked_at: ea9c7629ad3f0ce6950589e7bc9cb5778e578593
 built: partly built
 parent: configuration
 status: active

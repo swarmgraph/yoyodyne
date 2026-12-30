@@ -6,7 +6,7 @@ covers:
     - internal/config
     - internal/backend
     - internal/modelfailover
-checked_at: cb643b7468cdcbaae60a499aa27726559b9fbd41
+checked_at: 49cda25b0e194652fde5b6ccddbb6ebf82447d51
 built: built
 parent: recovery
 status: active

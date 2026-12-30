@@ -9,7 +9,7 @@ covers:
     - internal/config/install.go
     - internal/checks/install.go
     - internal/runstate/install.go
-checked_at: f5e38dff9c31993ed034fb4c3a16c3f780b33721
+checked_at: e6bf647f6cd80bcc177963bf0cade6ee2f21cda6
 built: partly built
 parent: developer-runs
 status: active
@@ -28,7 +28,7 @@ approved:
 ---
 # Installing a project's dependencies before a developer run
 
-Part of: developer-runs
+Part of: overview > developer-runs
 
 Serves the goal that Yoyodyne supports development in any language: verification is whatever commands the project declares, and no language, build system, or test framework is built into the harness. It answers the design item for a project's declared dependencies (yoyodyne-h6sh), from the operator's direction of October 28, 2026.
 

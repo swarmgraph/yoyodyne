@@ -12,7 +12,7 @@ covers:
     - internal/rolecapability
     - CLAUDE.md
     - AGENTS.md
-checked_at: 21a9c9e319a65339259703e4d5f6c47d7d1fcf5b
+checked_at: 49cda25b0e194652fde5b6ccddbb6ebf82447d51
 built: built
 parent: checks
 status: active
@@ -31,7 +31,7 @@ approved:
 ---
 # What yoyo's checks hold a change to, besides its own code
 
-Part of: checks
+Part of: overview > checks
 
 For someone changing yoyo itself who is writing a test, adding output an
 operator reads, or has a check failing on something other than the Go code. It

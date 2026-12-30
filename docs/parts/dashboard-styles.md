@@ -9,7 +9,7 @@ covers:
     - internal/machinedash/assets/*.css
     - internal/machinedash/assets/*.js
     - internal/machinedash/assets/*.html
-checked_at: 633a0ffa08007459526be3bfd8449a8b5a6b2d20
+checked_at: 50903404e3f296aea6d8fd7e66dca667fc3921e6
 built: partly built
 parent: dashboard
 passages:

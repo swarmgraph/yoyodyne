@@ -11,7 +11,7 @@ covers:
     - internal/machinedash/assets/machinedash.css
     - internal/machinedash/assets/machinedash.js
     - internal/machinedash/assets/page.html
-checked_at: f75acda40512e70549661037480f51518a122eb4
+checked_at: 50903404e3f296aea6d8fd7e66dca667fc3921e6
 built: built
 parent: dashboard-styles
 passages:

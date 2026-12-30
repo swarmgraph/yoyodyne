@@ -10,7 +10,7 @@ covers:
     - internal/readmodel/factorystall.go
     - internal/dashboard/assets/dashboard.js
     - internal/dashboard/assets/shell.html
-checked_at: 0951d001bc628de6d19180ffd1f8b77aa5866b9a
+checked_at: 50903404e3f296aea6d8fd7e66dca667fc3921e6
 built: proposed
 parent: dashboard-design
 status: active

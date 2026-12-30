@@ -7,7 +7,7 @@ covers:
     - internal/execution/scratch.go
     - internal/execution/oldbuildcache.go
     - internal/maintain/oldbuildcache.go
-checked_at: 19e9498c9256558182d08f7ad90739160c87c3dc
+checked_at: 0e6fbb50d619429317ab8df8f740a4975af2d80f
 built: built
 parent: developer-runs
 status: active

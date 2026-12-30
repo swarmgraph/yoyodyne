@@ -20,7 +20,7 @@ approved:
 ---
 # Team mode scope
 
-Part of: merge-queue
+Part of: overview > merge-queue
 
 Drafted by the Lead Product Manager and approved by the operator. It is filed
 with the guides, under the merge queue's part description, because no document

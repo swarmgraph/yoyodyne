@@ -5,7 +5,7 @@ title: 'Dashboard: the local web page that shows what the harness is doing and t
 covers:
     - internal/dashboard
     - internal/machinedash/assets
-checked_at: 49cda25b0e194652fde5b6ccddbb6ebf82447d51
+checked_at: 50903404e3f296aea6d8fd7e66dca667fc3921e6
 parent: overview
 passages:
     - id: p12.1

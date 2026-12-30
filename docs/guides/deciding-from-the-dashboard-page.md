@@ -6,7 +6,7 @@ covers:
     - internal/dashboard/acts.go
     - internal/dashboard/token.go
     - internal/readmodel/decisions.go
-checked_at: 5ebfc5d8f21525017ac3115ed1089b6cd7ad62a6
+checked_at: 50903404e3f296aea6d8fd7e66dca667fc3921e6
 built: built
 parent: dashboard
 status: active

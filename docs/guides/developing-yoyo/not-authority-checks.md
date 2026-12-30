@@ -4,7 +4,7 @@ kind: guide
 title: Not an authority check
 covers:
     - internal/authority
-checked_at: d23ba4959cc87ee93eaff5513eec2d5375456cd5
+checked_at: 0e6fbb50d619429317ab8df8f740a4975af2d80f
 built: built
 parent: checks
 status: active
@@ -17,7 +17,7 @@ changed:
 ---
 # Not an authority check
 
-Part of: checks
+Part of: overview > checks
 
 For someone changing yoyo itself whose change fails `make test` because
 `internal/authority` found a place in the code that looks like an authorization

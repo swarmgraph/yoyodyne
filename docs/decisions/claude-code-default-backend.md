@@ -27,7 +27,7 @@ approved:
 ---
 # Claude Code is the default backend; Codex is an optional alternative
 
-Part of: provider-adapters
+Part of: overview > provider-adapters
 
 **Status:** Accepted. This decision was made and acted on during the v1 design;
 it was stated in [the v1 goals](../product/goals/v1-goals.md) until it was

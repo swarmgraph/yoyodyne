@@ -5,7 +5,7 @@ title: 'Configuring triage thresholds and what one work item may spend'
 covers:
     - internal/config
     - internal/triage
-checked_at: 357ca67dc6cbfeaf3f61593b23d79a248d8d4eed
+checked_at: 43d47ba21bb6845b727fe006e9f4c01b4c672f73
 built: built
 parent: recovery
 status: active
@@ -18,7 +18,7 @@ changed:
 ---
 # Configuring triage thresholds and what one work item may spend
 
-Part of: configuration > recovery
+Part of: overview > configuration > recovery
 
 This guide is for an operator deciding, in `.yoyodyne/config.yaml`, when work
 that has stopped moving is put to the development manager, and how much one

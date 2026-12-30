@@ -14,7 +14,7 @@ covers:
     - internal/readmodel/documenttree.go
     - internal/readmodel/backlogitems.go
     - internal/readmodel/delivery.go
-checked_at: 7dac102dda8c5629249c64320926f1e85f5d78d4
+checked_at: 49cda25b0e194652fde5b6ccddbb6ebf82447d51
 built: built
 parent: running-the-dashboard
 status: active

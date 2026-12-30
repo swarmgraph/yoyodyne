@@ -7,7 +7,7 @@ supports:
 covers:
     - internal/epicwake/*.go
     - internal/epiccost/*.go
-checked_at: 20d6ba39017af286c5b2eed6db84581b98886854
+checked_at: 0e6fbb50d619429317ab8df8f740a4975af2d80f
 built: built
 parent: epic-mode
 status: active

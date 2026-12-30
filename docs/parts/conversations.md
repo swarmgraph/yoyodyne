@@ -7,7 +7,7 @@ supports:
 covers:
     - internal/chat
     - internal/contextbundle
-checked_at: 0834fed9a7a5cb74dafb7ea7ff49857dcc9ae27a
+checked_at: 49cda25b0e194652fde5b6ccddbb6ebf82447d51
 parent: overview
 passages:
     - id: p8.1

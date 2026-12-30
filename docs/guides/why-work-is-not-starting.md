@@ -13,7 +13,7 @@ covers:
     - internal/orchestrator/leftoverassignees.go
     - internal/runstate/assigneecleanup.go
     - internal/orchestrator/conversationlanding.go
-checked_at: 56cdf07802d8c630af06b09e0b3227525e6460a1
+checked_at: 3d67bc6a2eaaa1e9e34afacdba35a3465db58c57
 built: built
 parent: status-and-factory-health
 status: active

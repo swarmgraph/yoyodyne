@@ -10,7 +10,7 @@ covers:
     - internal/runstate/turnsasked.go
     - internal/runstate/turnsasked_test.go
     - internal/readmodel/passagethread.go
-checked_at: 2e326fdc52b51906d0a96657a985b7f563bf9e2b
+checked_at: 43885e2159413bc60849b6c9f4e31d1bf5550ff0
 built: built
 parent: dashboard
 passages:

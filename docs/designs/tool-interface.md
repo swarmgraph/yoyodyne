@@ -11,7 +11,7 @@ covers:
     - internal/chat/tool.go
     - internal/chat/toolhandlers.go
     - internal/config/agenttools.go
-checked_at: 481793413f4751bc640082accdef8184b31a94b2
+checked_at: 49cda25b0e194652fde5b6ccddbb6ebf82447d51
 built: partly built
 parent: conversations
 status: active

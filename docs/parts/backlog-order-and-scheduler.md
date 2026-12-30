@@ -7,7 +7,7 @@ supports:
 covers:
     - internal/backlog
     - internal/developerslot
-checked_at: 7e02aeec2cb0eef79cfdef0efa0a8d3c8ece039c
+checked_at: 50903404e3f296aea6d8fd7e66dca667fc3921e6
 parent: overview
 status: active
 revision: 4

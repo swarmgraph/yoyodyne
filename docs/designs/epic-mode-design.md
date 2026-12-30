@@ -13,7 +13,7 @@ covers:
     - internal/epiccheck
     - internal/epicwake
     - internal/epiccost
-checked_at: 0f2379828b5e734cb3e5a3ec99607776efc3ae5e
+checked_at: 92cdc4b2ba8eec1365d112f0e057a00dc8782f7d
 built: partly built
 parent: epic-mode
 status: active

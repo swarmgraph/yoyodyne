@@ -6,7 +6,7 @@ covers:
     - internal/chat
     - internal/console
     - internal/slack
-checked_at: 21a9c9e319a65339259703e4d5f6c47d7d1fcf5b
+checked_at: 50903404e3f296aea6d8fd7e66dca667fc3921e6
 built: built
 parent: conversations
 status: active
@@ -26,7 +26,7 @@ approved:
 
 # The conversation from Slack and on a terminal
 
-Part of: conversations
+Part of: overview > conversations
 
 For an operator typing in `yoyo chat` or talking to the Lead Product Manager
 from Slack. It answers which keys do what, how a long paste and a reply as it is

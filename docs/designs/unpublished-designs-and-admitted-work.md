@@ -8,7 +8,7 @@ covers:
     - internal/orchestrator/documentoverlap.go
     - internal/designagreement
     - internal/chat/agreement.go
-checked_at: 01477b6c66663ee9a3613c809af0ddaf7521cad0
+checked_at: e69185dce540cc004e0de6c034d4d66672fefd06
 built: built
 parent: writing-and-publishing-documents
 status: active

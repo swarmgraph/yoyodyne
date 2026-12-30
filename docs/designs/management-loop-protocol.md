@@ -28,7 +28,7 @@ approved:
 ---
 # The management-loop protocol: request kinds, readiness, outcome summaries, and execution profiles
 
-Part of: reports-and-asks
+Part of: overview > reports-and-asks
 
 ## What this is for
 

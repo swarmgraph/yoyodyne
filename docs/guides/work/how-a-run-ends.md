@@ -27,7 +27,7 @@ approved:
 ---
 # How a run ends
 
-Part of: developer-runs
+Part of: overview > developer-runs
 
 This guide is for an operator who wants to know what becomes of a work item when its run ends: whether the item closes, is parked, waits on other work, or goes to the development manager or the architect, and who decides each of those. It covers what the developer's landing claims, what the reviewer's approval approves, how either of them says an item cannot be met or needs a design first, how a reply that says nothing about the work is handled, and how the Lead Product Manager's decision about an item with a run already going reaches the development manager. [Landing an approved change](landing-a-change.md) is how the change itself reaches the target branch, and [how a run carries an approved item](running-an-item.md) is what happens before.
 

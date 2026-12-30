@@ -30,7 +30,7 @@ approved:
 ---
 # Configuring admission, attribution, and staleness
 
-Part of: configuration
+Part of: overview > configuration
 
 This guide is for an operator setting up or changing, in
 `.yoyodyne/config.yaml` and the product's documents, how work comes to be done

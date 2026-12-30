@@ -33,7 +33,7 @@ approved:
 ---
 # What stops a run
 
-Part of: developer-runs
+Part of: overview > developer-runs
 
 This guide is for an operator or development manager looking at a run that
 stopped, or at work that will not start, and asking which limit stopped it,

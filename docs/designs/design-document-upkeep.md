@@ -8,7 +8,7 @@ supports:
 covers:
     - internal/doccoverage
     - internal/doccheck
-checked_at: 0f2379828b5e734cb3e5a3ec99607776efc3ae5e
+checked_at: 49cda25b0e194652fde5b6ccddbb6ebf82447d51
 built: partly built
 parent: documents
 status: active

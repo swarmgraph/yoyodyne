@@ -7,7 +7,7 @@ supports:
 covers:
     - internal/config/reviewthreads.go
     - internal/mcpcall
-checked_at: a4111753db00cb41e571916c963e237ff5c5a679
+checked_at: 0e6fbb50d619429317ab8df8f740a4975af2d80f
 built: partly built
 parent: slack
 status: active
@@ -26,7 +26,7 @@ approved:
 ---
 # Slack review threads for pull requests a person merges
 
-Part of: slack
+Part of: overview > slack
 
 ## What this is for
 

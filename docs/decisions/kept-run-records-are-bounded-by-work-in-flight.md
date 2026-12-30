@@ -13,7 +13,7 @@ covers:
     - internal/runstate/savedtrackerreading.go
     - internal/beads/heldtext.go
     - internal/doccoverage/savedanswers.go
-checked_at: f59f2314954c2814eeeebdeb9b45acfd5da151d5
+checked_at: 75a8f2b92dbbb9436a887f8fdc976a457f210542
 built: built
 parent: dashboard
 status: active

@@ -40,7 +40,7 @@ covers:
     - internal/cli/sidestream.go
     - internal/config/services.go
     - internal/agentcontext/merge.go
-checked_at: 2b710afc86fc0dc91fe72a462049f94216762d81
+checked_at: 50903404e3f296aea6d8fd7e66dca667fc3921e6
 built: partly built
 parent: reports-and-asks
 status: active

@@ -9,7 +9,7 @@ covers:
     - internal/chat/refresh.go
     - internal/chat/rebuild.go
     - internal/chat/chat.go
-checked_at: 784be27bce9546f1276ce3bc377bd4675acf95ad
+checked_at: 49cda25b0e194652fde5b6ccddbb6ebf82447d51
 built: proposed
 parent: conversations
 status: active

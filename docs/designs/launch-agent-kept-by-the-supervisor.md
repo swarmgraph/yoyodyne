@@ -10,7 +10,7 @@ covers:
     - internal/cli/setup.go
     - internal/cli/status.go
     - internal/health/observe.go
-checked_at: b64ea4fc69b83041af5dd20d3500517d53a94202
+checked_at: 95e941f12d33b4e13ed4b67434684a6f43f3e002
 built: proposed
 parent: supervisor
 status: active
