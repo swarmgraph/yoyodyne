@@ -4,7 +4,7 @@ kind: design
 title: 'Verification and differences made real: evidence named against an agreed passage, its four states, the five kinds of difference, and the verification panel on real records'
 supports:
     - v1-goals
-built: partly built
+built: built
 parent: document-tree-as-the-specification
 passages:
     - id: p1.1
@@ -56,36 +56,18 @@ passages:
       words: Records written before this lands. Passages without entries
       changed: 1
 status: active
-revision: 3
+revision: 4
 changed:
     action: amended
     by: architect
-    at: 2026-12-30T02:48:20.576515Z
-    reason: 'Carries the developer''s approved proposal from the change that lets roles name evidence (yoyodyne-zgev7), and answers the reviewer''s report that this design would still say no role can name evidence once it lands. Piece 9b is built, and only 9c remains. Ruling 3 is corrected in one point: the reviewer''s approval is read from the run that carries it and is not copied into the document check record, which is what the ruling''s own heading asks. It also says that only a change that landed counts, and that a result given to an entry since changed to name something else does not. Read on the change''s commit 76aa53d25; held until its item closes.'
-    outcomes:
-        - passage: p1.3
-          outcome: existing-work
-          names: yoyodyne-zgev7
-    impact:
-        passages:
-            - passage: p1.3
-              answers:
-                - item: yoyodyne-zgev7
-                  why: Its change already reads the approval from the run and already leaves out a result given to an entry since changed, so the ruling now says what it builds and nothing in it has to change.
-                - item: yoyodyne-vxx2w
-                  why: It reads each entry's state, which is worked out the same way wherever a result is kept, so nothing it depends on is weakened.
-                - item: yoyodyne-k6p43
-                  why: The epic asks for verification from real records with evidence for each result. The approval still counts and still names its run and commit, so nothing the epic asks for is weakened, and no limit or number changes.
-                - item: yoyodyne-ynd7j
-                  why: It only publishes this design. The correction changes the text it publishes and nothing about how it is published, so none of its work is weakened or changed.
-        follows:
-            - 'Nothing further has to be built: the change that builds piece 9b already does what the corrected ruling says.'
+    at: 2026-12-30T11:25:57.47205Z
+    reason: 'Answers the reviewer''s report 755aa376: once the last verification piece (yoyodyne-vxx2w) lands, this design would still call the lists of broken and unchecked passages unbuilt. Marks piece 9c built, says where its code is, and describes Conflicts as it stands: the passages the product breaks first, the ones not checked last and folded, and the state of each side of a contradiction. No ruling changes. Read on the change''s commit 16e53195d; held until its item closes.'
 approved:
     policy: approvals.designs
-    revision: 3
+    revision: 4
     by: harness
-    at: 2026-12-30T02:48:20.576515Z
-    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 158, for document-158.1 under the automatic approval policy
+    at: 2026-12-30T11:25:57.47205Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 45, for document-45.1 under the automatic approval policy
 ---
 Part of: overview > dashboard > document-tree-as-the-specification
 
@@ -95,23 +77,24 @@ This is the child design for piece 9 of [the owner document page design](documen
 
 It serves the v1 goal that the approved document tree is the product's specification, in the words "see, passage by passage, where the product agrees, disagrees or has not been checked" and "a difference between the documents and the product is reported to the owner as missed work, a stale description, an unapproved side effect or a conflict between documents, with its evidence and what is still unknown". It also serves the goal of a traceable chain from the brief to verification. It is held to the standing goals of plain language and near autonomy: every state is said in words, nothing is shown as verified without evidence, and no step here is asked of the owner except a judgment he chooses to give.
 
-It was written against main at 6441337e, read on December 27, 2026. The design for piece 8, [delivery made real](delivery-made-real.md), was read from its pull request, #6160, before it landed. What this design says of the page as it stands was corrected twice on December 29, 2026: from main at 0665cd541, after the change that built piece 9a landed, and from the change that built piece 9b, read at its commit 76aa53d25.
+It was written against main at 6441337e, read on December 27, 2026. The design for piece 8, [delivery made real](delivery-made-real.md), was read from its pull request, #6160, before it landed. What this design says of the page as it stands was corrected as each piece was built: on December 29, 2026 from main at 0665cd541 for piece 9a and from the change that built piece 9b, read at its commit 76aa53d25; and on December 30, 2026 from the change that built piece 9c, read at its commit 16e53195d.
 
 ## What exists today
 
-Pieces 9a (yoyodyne-4pjvh) and 9b (yoyodyne-zgev7) are built. Piece 9c is described under [Build pieces](#build-pieces-and-the-order-they-ship-in).
+All three pieces are built: 9a (yoyodyne-4pjvh), 9b (yoyodyne-zgev7) and 9c (yoyodyne-vxx2w).
 
-- The checks on main are recorded per run: for each run, the branch, the commit it ran on, and how each declared check ended, from this machine's `main_checks` and from the forge's `main_forge_checks` (`MainCheckRun` in `internal/runstate/maincheck.go`). A failed run already files a report naming the commit, the failing tests, the last commit that passed and the commits between (`internal/maincheck`).
+- The checks on main are recorded per run: for each run, the branch, the commit it ran on, and how each declared check ended, from this machine's `main_checks` and from the forge's `main_forge_checks` (`MainCheckRun` in `internal/runstate/maincheck.go`). A failed run files a report naming the commit, the failing tests, the last commit that passed and the commits between (`internal/maincheck`).
+- That report, for a failure on this machine or on the forge, also names in words each agreed passage a failed check is evidence for, read from the documents at the failing commit (`PassagesOfChecks` in `internal/readmodel/documentstandings.go`). Where there are too many to fit, it names the first and counts the rest. Where a document's header could not be read, the report says that some passages may be missing from it.
 - The document check records, for each document after each landing and on the scheduled pass, whether the document is still true against the code at a commit, and records the contradiction question beside it (`Check` in `internal/doccheck/record.go`).
+- After each round of document checks, the harness looks for agreed passages that were missed (`internal/readmodel/missedpassages.go`) and files one warning for the Lead Product Manager for each (`internal/cli/passagereports.go`). The look makes no call to an AI provider, and is made whether or not the round's checks could be.
 - [Passage identity](passage-identity.md) gives each agreed passage an identity in its document's header, with `changed`, the revision that last changed its words.
 - The role that owns a document names evidence in the `evidence` field of a document write, and the harness keeps it in the header (`internal/artifact/evidence.go`). What an entry names is checked against the project's declared checks and the files Git tracks on main before the write is recorded (`internal/chat/documentevidence.go`).
 - The verification panel is drawn from real records (`internal/readmodel/passageverification.go`), at the address given under [How the page reads it](#how-the-page-reads-it). It works out the four states on every read, from the header, the record of the checks on main, and the records of judgments, approvals and observations (`internal/readmodel/passageevidence.go`). An agreed passage with no evidence named shows as not checked, and the panel says why.
 - The owner's judgments, and what a role observed of a system outside the repository, are lines of their own kind in the document check record, at schema version 3 (`internal/doccheck/evidence.go`). The reviewer's approval is read from the run that carries it.
-- [What became of each edit](edit-outcomes.md) records an outcome for each changed agreed passage. Its word `already-true` names one or more evidence entries of the passage by their short names, separated by commas. An outcome recorded before piece 9b keeps its evidence in words, and the panel shows those words as evidence that nothing checked.
+- [What became of each edit](edit-outcomes.md) records an outcome for each changed agreed passage. Its word `already-true` names one or more evidence entries of the passage by their short names, separated by commas. The outcome panel lists each entry it names and leads to the verification panel. An outcome recorded before piece 9b keeps its evidence in words, and both panels say that nothing checked those words.
 - [Impact before work](impact-before-work.md) says how a passage stands where evidence is named for it. Where none is, it says it is not known whether the running product already does what a new wording says.
 - The delivery panel links each passage to the work serving it, flags work based on an older revision, and gives the passage's state with a link to the verification panel.
-- The Conflicts view shows two kinds of conflict from real records. The first is each recorded contradiction with this document on either side, with both passages, when it was found, what is still not known, and who moves it next (`internal/readmodel/documentconflicts.go`). The second is each open work item recorded against an older revision of a passage, or naming a passage the document no longer has, read from the same address as the delivery panel.
-- Conflicts also counts the agreed passages that have evidence named, each with a button to its verification panel, and those that have none. For a contradiction, it says that no test, check or review is named only of a passage that has none, and links to how the passage is checked for one that has. Until piece 9c is built, it says that agreed passages the product breaks are not listed there yet.
+- The Conflicts view shows four lists, all from real records: agreed passages the product breaks, documents that disagree, work based on an older revision or naming a removed passage, and passages not checked. The first and last are worked out in `internal/readmodel/documentstandings.go`, the second in `internal/readmodel/documentconflicts.go`, and the third is read from the same address as the delivery panel.
 - No area of the page is drawn from example data. The verification panel was the last, so piece 9a removed the example file, `internal/dashboard/assets/document-examples.js`.
 
 ## The ruling
@@ -143,25 +126,38 @@ Pieces 9a (yoyodyne-4pjvh) and 9b (yoyodyne-zgev7) are built. Piece 9c is descri
 11. **What the harness checks when a role writes, refusing the write back with each problem named.** An entry naming a passage that is not agreed or does not exist. A name used twice in one document. A kind that is not one of the three. A `check` naming a check the configuration does not declare. A named test that appears in no tracked file. An `outside` naming a role that does not exist. Removing an entry that an `already-true` outcome still names. Going over the bounds of ruling 1. An `observed` from a role the entry does not name, or resting on a read the harness did not record. Each line of text is held to the existing bound on a revision's reason, 1 KiB.
 12. **Records written before this lands.** Passages without entries are not checked, which is what the page says of them today. They are listed apart in Conflicts as passages nothing checks, and they are never reported as missed unless an outcome names work for them.
 
+## How the rulings on a missed passage are carried out
+
+Three points the code settles inside rulings 7 and 8:
+
+- The outcome read is that of the newest edit to the passage that was not `wording-only`. An edit made since with no outcome recorded leaves nothing to say of the older one.
+- A handled report is not filed again either, while the passage keeps the same wording. Its finding names the document, the passage and the revision that last changed its words, and that is what a later round looks for.
+- Where a document, a work item or a result could not be read, the passages it bears on are not reported as missed. The log says so, and the next round looks again.
+
 ## How the page reads it
 
-- **The verification panel on real records.** Served at `/api/documents/<id>/verification`, to the token alone, as the document's text is served. For the selected passage: its state in words, and each entry with its kind, what it names, its result or the reason it is not checked, when, of which branch, and from which source. A description checked is said as checked against the code and never as verified. A possible conflict is said as possible. Built in piece 9a.
-- **The delivery panel.** It gives the passage's state and a link to the verification panel. Built in piece 9a.
-- **The impact panel and the lines under the editor.** Where the passage has entries, their state is given. Where it has none, the line says it is not known whether the running product already does what the new wording says. Built in piece 9a.
-- **What Conflicts says of evidence.** It says that no test, check or review is named against a passage only where that is so. It counts the agreed passages with evidence named, each with a button to its verification panel, and those with none. Each side of a contradiction whose passage has entries links to how that passage is checked. Where the document's header cannot be read, it says that none of this is known. Built in piece 9b.
-- **The remaining kinds in Conflicts.** The view already shows documents that disagree, from the contradiction record, and work based on an older revision or naming a removed passage, from piece 8. Two kinds are still to be added beside them, in piece 9c: agreed passages the product breaks, from ruling 7's fourth kind; and passages not checked, listed on their own with their reasons. Each entry has its evidence, what is still unknown and who moves it next, and opens its passage in place. The view stops saying that a kind is not listed once it lists that kind. Its line on a contradiction then gives, where a passage has entries, the state of each.
-- **The owner's judgment.** Beside a judgment entry, the page offers the judge act: holds or does not, and his words. It is recorded as his own act, exactly as `yoyo document judge` records it, and it is refused where the passage has changed since the panel showed it. Built in piece 9b.
+- **The verification panel on real records.** Served at `/api/documents/<id>/verification`, to the token alone, as the document's text is served. For the selected passage: its state in words, and each entry with its kind, what it names, its result or the reason it is not checked, when, of which branch, and from which source. A description checked is said as checked against the code and never as verified. A possible conflict is said as possible.
+- **The delivery panel.** It gives the passage's state and a link to the verification panel.
+- **The impact panel and the lines under the editor.** Where the passage has entries, their state is given. Where it has none, the line says it is not known whether the running product already does what the new wording says.
+- **Conflicts.** The state of every agreed passage in the document is read at `/api/documents/<id>/standings`, to the token alone, each time the view is opened. A line at the top counts the agreed passages in each state. The lists come in this order, so that what needs somebody is never under a list of nearly every passage:
+  1. Agreed passages the product breaks: each with at least one entry of evidence that failed, of any kind, whether its state is not met or partly met.
+  2. Documents that disagree, from the contradiction record. Each side whose passage has entries gives its state and links to how it is checked. The view says that no test, check or review is named for a passage only where that is so.
+  3. Work based on an older revision of a passage, or naming a removed one, from piece 8.
+  4. Passages not checked, folded, with their count in the heading and the reasons on each.
+
+  Each entry has its evidence, what is still unknown and who moves it next, and opens its passage in place. Where the document's header cannot be read, the view says that which passages are broken and which are not checked is not known. Where the states cannot be read, it says so and gives no count.
+- **The owner's judgment.** Beside a judgment entry, the page offers the judge act: holds or does not, and his words. It is recorded as his own act, exactly as `yoyo document judge` records it, and it is refused where the passage has changed since the panel showed it.
 - **The example data is gone.** `verification` was the last area in the example file. Piece 9a took it out with its Example heading and removed the file, as section 8 of the parent design says.
 
-## Build pieces, and the order they ship in
+## Build pieces, and the order they shipped in
 
 The header reader refuses a field it does not know, so a revision carrying `evidence` would be refused by any running copy of the harness built before it. The reader shipped first, and the writer after it, as for passage identity and impact.
 
 - **9a. Evidence kept, and states real. Built (the verification panel on real records, yoyodyne-4pjvh).** The `evidence` field read, kept and written back unchanged in the header and the waiting write. Results read from the main check record and the document check record, the rule on results older than the wording, and the four states, each with a test over fixture records. The verification address and the panel on real records, the delivery and impact lines replaced, and the example file removed.
-- **9b. Evidence named, judged and observed. Built (roles name evidence for agreed passages, yoyodyne-zgev7).** The `evidence` field on the document write and its description in the write instructions every role is given. The `already-true` rule. The `observed` tracker action and the judge act with `yoyo document judge`, both writing the new kind of line in the document check record. The reviewer's approval read from its run as a judgment. Every check of ruling 11, each refusing the write back and naming the problem. What Conflicts says of evidence, so that the page never contradicts itself between this piece and 9c. No role names evidence for a passage until every supervised service and the installed `yoyo` command run a build that contains 9a, because an older one refuses a document that carries the field.
-- **9c. Differences reported, and the remaining kinds in Conflicts (yoyodyne-vxx2w).** The main check report naming the passages a failing check is evidence for. The report of a missed passage, with its grouping. In Conflicts, beside the recorded contradictions and the work based on an older revision it already shows: agreed passages the product breaks, and passages not checked. Its words saying that those are not listed there are removed, and its line on a contradiction gives each passage's state. No example data or heading is left there to remove. Browser tests at both screen sizes: each entry says its evidence, what is unknown and who moves it next; passages not checked are listed apart with their reasons; recorded contradictions and work based on an older revision are still shown as before. Follows 9b. About 400 changed lines.
+- **9b. Evidence named, judged and observed. Built (roles name evidence for agreed passages, yoyodyne-zgev7).** The `evidence` field on the document write and its description in the write instructions every role is given. The `already-true` rule. The `observed` tracker action and the judge act with `yoyo document judge`, both writing the new kind of line in the document check record. The reviewer's approval read from its run as a judgment. Every check of ruling 11, each refusing the write back and naming the problem. No role names evidence for a passage until every supervised service and the installed `yoyo` command run a build that contains 9a, because an older one refuses a document that carries the field.
+- **9c. Differences reported, and the remaining kinds in Conflicts. Built (a failing check names the agreed passages it breaks, yoyodyne-vxx2w).** The main check report naming the passages a failing check is evidence for. The report of a missed passage, with its grouping. In Conflicts, the passages the product breaks, the passages not checked, and the state of each side of a contradiction. It also carried the correction to the outcome panel that [what became of each edit](edit-outcomes.md) rules. Browser tests at both screen sizes: each entry says its evidence, what is unknown and who moves it next; passages not checked are listed last with their reasons; recorded contradictions and work based on an older revision are still shown.
 
-Piece 9c is inside the project's range and is checked by its own tests. The parent design's first estimate of about 600 lines for piece 9 was too small, because naming evidence needs a writer and a reader shipped apart.
+The parent design's first estimate of about 600 lines for piece 9 was too small, because naming evidence needs a writer and a reader shipped apart.
 
 ## What must be true when it is done
 
