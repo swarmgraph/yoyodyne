@@ -110,12 +110,22 @@ else in the way, the step:
    commit `<the commit's whole name>`". A release covers everything up to that
    commit and is tagged there, and its notes land on `main` after it, so notes
    waiting in review never claim work that landed while they waited;
-4. runs every check a person's cut runs, in a worktree of its own detached at
+4. asks GitHub how the checks that commit's `scripts/release-checks.github`
+   names ended there, for the push that left `main` at that commit, and takes
+   each finished pass in place of running the check here
+   ([which checks run where](developing-yoyo/cutting-a-release.md#which-checks-run-where)).
+   It then runs every other check a person's cut runs, in a worktree of its own detached at
    the named commit under the product's state directory, handed the notes as
    `main` holds them, since the named commit's own tree does not carry them:
    `HEAD` at the named commit, which `origin/main` holds, with a clean tree, the
    notes, release readiness matching the notes' stamp, the
-   getting-started walkthrough, `make check`, and the release build. These are
+   getting-started walkthrough, `make check`, and the release build. Where the
+   commit carries the list, the walkthrough and `make check` give way to the
+   listed checks GitHub gave no result for, each run on its own, and to
+   `make test-macos` and `make test-release`, which run every time. A commit
+   without the list has every check run here. Each launch takes its place in
+   [the line for heavy checks](configuration/where-checks-run.md#how-many-of-a-heavy-check-may-run-at-once),
+   where the project has one. These are
    `scripts/cut-release.sh` itself, run with `YOYODYNE_RELEASE_CUT=automatic`
    and the notes in `YOYODYNE_RELEASE_NOTES`, which drafts nothing, opens no
    pull request, and tags nothing. Only the readiness check reads the live
@@ -141,7 +151,8 @@ else in the way, the step:
 5. records its intent to cut in `release-cuts.json` under the product's state
    directory, before any tag exists: the version, the named commit and the
    commit `main` held, the verdict and definition the readiness stamp records,
-   the notes' digest, the checks that passed, and which process cut;
+   the notes' digest, the checks that ran here and passed, each result taken
+   from GitHub with its link, and which process cut;
 6. writes an annotated tag on the named commit under the harness's own
    identity (`Yoyodyne Harness`), pushes the tag alone to `execution.remote`,
    and reads
@@ -204,8 +215,14 @@ What it will not do:
   step of the maintenance pass that finds it finished, saying when it was tried
   and what failed, and each pass that waits for the branch to move repeats the
   latest; `yoyo sweeps` shows them.
+- **Overrule a check that failed on GitHub.** The release stops, and the release
+  item is told once which check failed, with its link. Nothing runs here in its
+  place. Every pass asks GitHub again, whether or not `main` has moved, and the
+  release goes on once the check passes there on the same commit. While GitHub is
+  still running a check, or does not answer, every pass asks again too, saying so
+  on its own record alone; two hours after the first time, that check runs here.
 - **Cut while you have paused the harness.** `yoyo pause` stops the release
-  step until you resume. The intake hold does not, because a cut chooses no
+  step until you resume, one waiting in line for its turn included. The intake hold does not, because a cut chooses no
   work.
 - **Cut more than one release a day**, or a version whose tag is already on
   origin. One a day is the release schedule you delegated to the Lead Product

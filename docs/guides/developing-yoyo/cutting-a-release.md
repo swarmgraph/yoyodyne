@@ -121,13 +121,58 @@ drives a scratch remote whose `main` refuses every direct push through the
 two-cut loop to a pushed tag, and `make test` runs it, so changing the verb is
 checked by the same command as changing anything else.
 
+### Which checks run where
+
+A cut you make by hand runs every check on your machine. A cut the harness
+makes takes GitHub's result for a check where GitHub has already passed it on
+the exact commit being tagged, and runs the rest here:
+
+| Check | Where it runs in the harness's cut |
+|---|---|
+| `make fmtcheck`, `make test`, `make race`, `make vet`, `make getting-started`, and the tracker's own tests (`go test ./internal/beads -run Conformance`), which GitHub runs in its getting-started job | GitHub's result is taken where the job passed for the push that left `main` at that commit; otherwise here |
+| the notes, release readiness and the release build (`make dist-verify`) | always here |
+| `make test-macos`, the tests only macOS runs | always here |
+| `make test-release`, the tests GitHub's machines skip for want of a program | always here, once, without the race detector |
+
+[`scripts/release-checks.github`](../../../scripts/release-checks.github) names
+each check in the first row with its workflow and job. The harness reads it
+from the commit being tagged and takes no result it does not name. A pull
+request's result is never taken, because GitHub ran that on the pull request's
+own commit or on a trial merge.
+
+Where `make test` or `make race` has to run here, it leaves out the tests
+`make test-release` has already run, so none of them runs twice or under the
+race detector. A cut made by hand, and one of a commit with no list, runs
+`make check` whole, those tests included.
+
+What GitHub says of a check decides what happens to it:
+
+- **Passed:** it is not run here. The release's record and the release item's
+  note give its link.
+- **Failed:** the release stops, says which check and gives its link. Nothing is
+  run here to overrule it. Each maintenance pass asks again, and the release
+  goes on once the check passes on GitHub for the same commit: run the failed
+  job again there, or name a later commit in the notes.
+- **Still running, or GitHub does not answer:** each pass asks again. Two hours
+  after the first time, the check runs here.
+- **Cancelled, skipped or never run:** it runs here.
+
+What runs here waits in the same line as other runs' heavy checks, one release
+at a time ([how the line works](../configuration/where-checks-run.md#how-many-of-a-heavy-check-may-run-at-once)).
+After half an hour in line the release is the next to go. It never runs beside
+more checks than the configured limits allow.
+
+A commit from before `scripts/release-checks.github` existed carries no list, so
+every check of its release runs here.
+
 **The harness can cut it instead.** A release the Lead Product Manager decided
 has its own work item, and that item's reviewed run is where the notes are
 drafted, curated, and stamped. Its change lands them on `main` like any other.
 Under `approvals.releases: automatic` the supervisor's maintenance pass then
 runs this same verb, with `YOYODYNE_RELEASE_CUT=automatic`, as the checks of a
 cut it makes itself, and pushes the tag under the harness's identity.
-[Cutting a decided release](../supervisor-passes.md#cutting-a-decided-release) says what
+[Which checks run where](#which-checks-run-where) says what it takes from GitHub, and
+[cutting a decided release](../supervisor-passes.md#cutting-a-decided-release) says what
 it checks, what it refuses, and how an interrupted cut is finished. In that
 mode the verb prepares nothing and tags nothing. Notes that are missing, or a
 readiness result that is not current, make it exit 3, writing no draft, no

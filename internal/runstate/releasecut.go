@@ -30,6 +30,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/domain"
@@ -118,8 +119,21 @@ type ReleaseCut struct {
 	ReadinessVerdict    string `json:"readiness_verdict,omitempty"`
 	ReadinessDefinition string `json:"readiness_definition,omitempty"`
 	NotesDigest         string `json:"notes_digest,omitempty"`
-	// Gates names the gates that passed, in the order they ran.
+	// Gates names the gates that passed, in the order they ran. A check GitHub
+	// answered for is not among them; it is in GitHubResults.
 	Gates []string `json:"gates,omitempty"`
+	// GitHubResults is each check GitHub's passing result for Commit was
+	// accepted for, in place of running it here.
+	GitHubResults []ReleaseCheckResult `json:"github_results,omitempty"`
+	// GitHubFailed is each check GitHub says failed on Commit. Only a later
+	// pass of it there takes it off, never a run here.
+	GitHubFailed []ReleaseCheckResult `json:"github_failed,omitempty"`
+	// GitHubAskedAt is when the cut first found GitHub still running a check of
+	// Commit, or not answering, which the limit on waiting is measured from.
+	GitHubAskedAt *time.Time `json:"github_asked_at,omitempty"`
+	// AwaitingGitHub marks a refusal that GitHub's answer can change, so every
+	// later pass asks again whether or not main has moved.
+	AwaitingGitHub bool `json:"awaiting_github,omitempty"`
 	// CutBy says which process cut: the pass, its firing, and the machine.
 	CutBy string `json:"cut_by,omitempty"`
 	// Preparation marks a refusal over the release's notes or their stamp,
@@ -139,6 +153,13 @@ type ReleaseCut struct {
 	Reported   bool      `json:"reported,omitempty"`
 	RecordedAt time.Time `json:"recorded_at"`
 	UpdatedAt  time.Time `json:"updated_at"`
+}
+
+// ReleaseCheckResult is one check of a release and the page on GitHub that
+// shows its result.
+type ReleaseCheckResult struct {
+	Check string `json:"check"`
+	Link  string `json:"link"`
 }
 
 // Key names the record: one version at one commit.
@@ -180,6 +201,11 @@ func (c ReleaseCut) Validate() error {
 	}
 	if c.UnconfirmedTurns < 0 {
 		problems = append(problems, errors.New("unconfirmed turns is negative"))
+	}
+	for _, result := range append(append([]ReleaseCheckResult(nil), c.GitHubResults...), c.GitHubFailed...) {
+		if strings.TrimSpace(result.Check) == "" || len(result.Check)+len(result.Link) > MaxReleaseCutTextBytes {
+			problems = append(problems, fmt.Errorf("release cut result from GitHub for %q names no check, or is too long", oneline.Fold(result.Check, 80)))
+		}
 	}
 	if len(c.Detail) > MaxReleaseCutTextBytes || len(c.CutBy) > MaxReleaseCutTextBytes {
 		problems = append(problems, fmt.Errorf("a release cut says at most %d bytes in each of its texts", MaxReleaseCutTextBytes))
