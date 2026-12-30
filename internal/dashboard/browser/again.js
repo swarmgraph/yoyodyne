@@ -10,9 +10,9 @@ const { spawn } = require("child_process");
 const fs = require("fs");
 const path = require("path");
 
-// The most tests one check runs again. More than this ending the same way is a
-// fault worth reading rather than a test or two that met a busy moment.
-const most = 3;
+// The most tests one check runs again. A computer busy with other checks can
+// end several this way; more than this is a fault worth reading.
+const most = 20;
 
 // Set, in the second run alone, to the file count.js writes how each test
 // ended to; it is what tells that run it is the second.

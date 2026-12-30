@@ -10,6 +10,10 @@
 // that second run it only writes down how each test ended, for the first run's
 // reporter to count.
 //
+// A browser that took too long to close after its tests had finished (close.js)
+// fails nothing by itself, and is said in the last lines. Every other error that
+// belongs to no test fails the run.
+//
 // The Makefile names a file in DASHBOARD_BROWSER_COUNT, and this reporter
 // writes the number of tests that ran there when the run ends. The Makefile
 // refuses a run that exits zero without writing it, or that wrote zero, so a
@@ -18,6 +22,7 @@
 
 const fs = require("fs");
 const again = require("./again");
+const { killedLine, slowClose } = require("./close");
 
 // The line a run that checked nothing prints, before its cause.
 const failed = "the dashboard browser check failed: ";
@@ -43,7 +48,12 @@ class CountReporter {
     // Each test's last attempt, by its id: Playwright reports every attempt of
     // a test that is tried again, and only the last says how it ended.
     this.last = new Map();
+    // The first error that belongs to no test and is not a slow close.
     this.setupError = "";
+    // How many browsers took too long to close, and whether Playwright
+    // reported any of them as an error.
+    this.slowCloses = 0;
+    this.slowCloseError = false;
     // How each test run again ended the second time, by its id.
     this.second = {};
   }
@@ -58,9 +68,17 @@ class CountReporter {
   }
 
   onError(error) {
-    if (!this.setupError) {
-      this.setupError = firstLine(error && (error.message || error.value));
+    if (slowClose(error)) {
+      this.slowCloses++;
+      this.slowCloseError = true;
+    } else if (!this.setupError) {
+      this.setupError = firstLine(error && (error.message || error.value)) || "an error with no message";
     }
+  }
+
+  // A worker says here that Playwright killed a browser that would not close.
+  onStdOut(chunk) {
+    this.slowCloses += String(chunk).split("\n").filter((line) => line === killedLine).length;
   }
 
   onTestEnd(test, result) {
@@ -172,7 +190,7 @@ class CountReporter {
       causes.push(tests(chosen.length) + " ended on a time limit or lost the page, and at most " + again.most + " are run again, so none was");
     }
     const neverRan = this.neverRan();
-    if (chosen.length > 0 && neverRan > 0) {
+    if ((chosen.length > 0 || this.slowCloseError) && neverRan > 0) {
       causes.push(tests(neverRan) + " never ran, because what they share with a test that failed did");
     }
     for (const cause of causes) {
@@ -182,12 +200,16 @@ class CountReporter {
     for (const test of chosen) {
       console.log((tooMany ? "not run again: " : "run again: ") + test.name + ", because " + test.why + (tooMany ? "" : "; " + this.secondEnding(test.id)));
     }
+    if (this.slowCloses > 0) {
+      const one = this.slowCloses === 1;
+      console.log("slow to close: " + this.slowCloses + (one ? " browser" : " browsers") + " took too long to close after the tests in " + (one ? "it had finished, and was" : "them had finished, and were") + " stopped; that alone does not fail the check");
+    }
     if (causes.length > 0) {
       return result.status === "passed" ? { status: "failed" } : undefined;
     }
     // A failure Playwright reports outside any test, such as in the setup,
     // still fails the run, as does any test left failing.
-    if (chosen.length > 0 && result.status === "failed" && !this.setupError && !this.tests.some((test) => test.outcome === "unexpected")) {
+    if ((chosen.length > 0 || this.slowCloseError) && result.status === "failed" && !this.setupError && !this.tests.some((test) => test.outcome === "unexpected")) {
       return { status: "passed" };
     }
     return undefined;

@@ -631,11 +631,12 @@ codex-resume: cachecheck
 # (count.js) fails it and writes how many tests ran to the file named in
 # DASHBOARD_BROWSER_COUNT, and a run that exits zero without writing a number
 # above zero there fails here. That reporter also runs again, once and by
-# themselves, up to three tests that ended on their time limit or lost their
-# page (again.js), except in the one-process run. The reporter's last lines say
-# how many tests ran and how they ended, in all and on each sample, then name
-# each test run again, and every line is kept in the run's event log as any
-# check's output is.
+# themselves, up to 20 tests that ended on their time limit or lost their page
+# (again.js), except in the one-process run. The reporter's last lines say how
+# many tests ran and how they ended, in all and on each sample, then name each
+# test run again, then say whether a browser was slow to close, which alone does
+# not fail the check (close.js). Every line is kept in the run's event log as
+# any check's output is.
 # docs/guides/running-the-dashboards-browser-tests.md says how to run them
 # by hand.
 DASHBOARD_BROWSER ?= internal/dashboard/browser
