@@ -1176,7 +1176,7 @@ func (p MergeQueuePromoter) HandBackConflict(ctx context.Context, key runstate.M
 // handBackConflict is HandBackConflict for the promotion's entry, under the
 // worker lease it already holds.
 func (q *queuePromotion) handBackConflict(ctx context.Context, conflict gitworktree.QueueCandidateConflict) error {
-	entry, key := q.entry, q.key
+	entry := q.entry
 	if q.landing.Handback != nil {
 		return q.handBack(ctx)
 	}
@@ -1189,8 +1189,7 @@ func (q *queuePromotion) handBackConflict(ctx context.Context, conflict gitworkt
 	paths, omitted := runstate.BoundConflictPaths(conflict.Paths)
 	failure := MergeQueueFailure{
 		Class: runstate.MergeQueueCandidateDefect, Attributed: true, Mover: ownership.MoverOf(domain.RoleDeveloper),
-		Reason: fmt.Sprintf("%s does not merge onto %s at %s, so no candidate could be built (conflicting: %s)",
-			headNamed(entry), key.TargetBranch, conflict.BaseCommit, nonEmpty(conflictPathsSay(paths, omitted), "no paths named")),
+		Reason: conflictReason(entry, conflict.BaseCommit, paths, omitted),
 	}
 	handback := q.decide(failure)
 	handback.Generation, handback.Binding, handback.Candidate = 0, "", ""
@@ -1206,6 +1205,12 @@ func (q *queuePromotion) handBackConflict(ctx context.Context, conflict gitworkt
 		return err
 	}
 	return q.handBack(ctx)
+}
+
+// conflictReason says an entry's head would not merge onto the target.
+func conflictReason(entry runstate.MergeQueueEntry, base string, paths []string, omitted int) string {
+	return fmt.Sprintf("%s does not merge onto %s at %s, so no candidate could be built (conflicting: %s)",
+		headNamed(entry), entry.TargetBranch, base, nonEmpty(conflictPathsSay(paths, omitted), "no paths named"))
 }
 
 // HandBackUnreadableReview hands back an entry whose candidate's reviewer

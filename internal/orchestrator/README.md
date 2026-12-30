@@ -791,10 +791,13 @@ already recorded. It is `runstate.State.HarnessAuthored`, so it is treated as
 a document landing and a run that brings a file in are; in the merge queue
 `HarnessRunItems` answers for it under its run identifier and writes onto no
 work item, and `candidateDeveloperSummary` tells the candidate's reviewer the
-same rule. A stopped one is never run again within its week: it is retired
+same rule. A stopped one's run is never run again: it is retired
 through `DocumentDecider.RetireDocument` in `documentdecision.go`, by the
-development manager or, before the next week's landing is worked out, by
-`retireStoppedHeaders` in `internal/doccheck/headers.go`.
+development manager or, before the next landing is worked out, by
+`landHeaders` in `internal/doccheck/headers.go`. One handed back only because
+it no longer merges is made again the same week as a run of its own
+(`internal/runstate/headerweek.go`); `headerhandback.go` writes onto the run a
+hand-back only the merge queue's record holds.
 
 ## Pinned outside files
 

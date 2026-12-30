@@ -18,7 +18,9 @@ package orchestrator
 // entry. Before any check runs, gateHeaders refuses a change that does
 // anything to a file but those three edits, a built line already present
 // included, and the reviewer is told to refuse the same. A run handed back leaves every header on the target branch
-// as it was; the next week's landing works its moves out afresh.
+// as it was. One handed back only because it no longer merges is made again the
+// same week as a run of its own (runstate/headerweek.go), and any other waits
+// for next week's landing; each works its moves out afresh.
 
 import (
 	"context"
@@ -75,7 +77,11 @@ func (p Pipeline) LandDocumentHeaders(ctx context.Context, landing runstate.Head
 	p.Docket, p.Prices = nil, nil
 	item := headerItem(landing)
 	p.Tracker = &documentTracker{item: item}
-	p.Selection = runstate.Selection{By: runstate.SelectedByScheduler, Reason: fmt.Sprintf("The first scheduled document pass of the week of %s found %d document header(s) to bring up to date: checked_at moved where a document was found still true at a later commit, built written where a header has none, and a Part of line rewritten where it no longer matches the chain of parents; nothing else, through a reviewed run of the harness's own.", landing.Week.Format("January 2, 2006"), len(landing.Moves))}
+	why := "The first scheduled document pass"
+	if landing.Try > 0 {
+		why = fmt.Sprintf("Try %d at the header landing, the one before it handed back because it no longer merged,", landing.Try+1)
+	}
+	p.Selection = runstate.Selection{By: runstate.SelectedByScheduler, Reason: fmt.Sprintf("%s of the week of %s found %d document header(s) to bring up to date: checked_at moved where a document was found still true at a later commit, built written where a header has none, and a Part of line rewritten where it no longer matches the chain of parents; nothing else, through a reviewed run of the harness's own.", why, landing.Week.Format("January 2, 2006"), len(landing.Moves))}
 	if err := p.validateDispatch(); err != nil {
 		return runstate.State{}, false, err
 	}
@@ -174,7 +180,7 @@ func (p Pipeline) continueHeaders(ctx context.Context, existing runstate.State) 
 	case state.HarnessCommit != "" && state.WorktreePath != "":
 		_, err = a.verifyReviewAndFinish(ctx)
 	default:
-		_, err = a.fail(stoppedBy(runstate.StopOutside, errors.New("the run stopped before its header moves were committed, so it ends and next week's landing works them out again")), runstate.StatusFailed)
+		_, err = a.fail(stoppedBy(runstate.StopOutside, errors.New("the run stopped before its header moves were committed, so it ends and the next landing works them out again")), runstate.StatusFailed)
 	}
 	return p.headersSettled(state.RunID, err)
 }
@@ -224,7 +230,7 @@ func (p Pipeline) headerRun(ctx context.Context, state runstate.State, item bead
 // writer, and commits and publishes the change. A header that no longer
 // records the commit the move starts from, or that records built already where
 // the landing writes it, stops the run without judging anything: the target
-// branch moved on, and next week's landing works the moves out again.
+// branch moved on, and the next landing works the moves out again.
 func (a *activeRun) writeHeaders(ctx context.Context) error {
 	landing := a.state.Headers
 	root, err := repowrite.NewRoot(a.worktree.Path)
@@ -238,11 +244,11 @@ func (a *activeRun) writeHeaders(ctx context.Context) error {
 			return err
 		}
 		if !present {
-			return stoppedBy(runstate.StopOutside, fmt.Errorf("%s is no longer on the target branch, so this landing stops and next week's works its moves out again", move.Path))
+			return stoppedBy(runstate.StopOutside, fmt.Errorf("%s is no longer on the target branch, so this landing stops and the next works its moves out again", move.Path))
 		}
 		moved, err := doccoverage.EditHeader(current, headerEdit(move))
 		if err != nil {
-			return stoppedBy(runstate.StopOutside, fmt.Errorf("%s changed after the landing was worked out (%v), so this landing stops and next week's works its moves out again", move.Path, err))
+			return stoppedBy(runstate.StopOutside, fmt.Errorf("%s changed after the landing was worked out (%v), so this landing stops and the next works its moves out again", move.Path, err))
 		}
 		if _, err := root.WriteFile(move.Path, moved); err != nil {
 			return err
@@ -316,7 +322,11 @@ func headerItem(landing runstate.HeaderLanding) beads.WorkItem {
 	for _, path := range landing.Paths() {
 		description += "\nprotected-path grant: " + path
 	}
-	return beads.WorkItem{ID: landing.WorkItemID(), Title: fmt.Sprintf("Bringing %d document header(s) up to date for the week of %s", len(landing.Moves), landing.Week.Format("January 2, 2006")), Status: "open", Description: description}
+	title := fmt.Sprintf("Bringing %d document header(s) up to date for the week of %s", len(landing.Moves), landing.Week.Format("January 2, 2006"))
+	if landing.Try > 0 {
+		title += fmt.Sprintf(", try %d", landing.Try+1)
+	}
+	return beads.WorkItem{ID: landing.WorkItemID(), Title: title, Status: "open", Description: description}
 }
 
 // headerAccount is what the reviewer is told in place of a developer's

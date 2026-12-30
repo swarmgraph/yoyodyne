@@ -2190,13 +2190,17 @@ func shortBuild(build string) string {
 // printRunQueue says where a run's passed change waits to land, and which work
 // item a document run is recorded against. A run admitted to the merge queue
 // ended succeeded with nothing integrated, so without the first line its entry
-// reads like a run that lost its change.
+// reads like a run that lost its change. A weekly header landing handed back
+// because it no longer merges says so, and when it is made again.
 func printRunQueue(writer io.Writer, run runstate.RunSummary) {
 	if run.DocumentItem != "" {
 		fmt.Fprintf(writer, "  publishes a document for work item %s\n", run.DocumentItem)
 	}
 	if run.Queued != "" {
 		fmt.Fprintf(writer, "  merge queue: %s\n", run.Queued)
+	}
+	if run.HandedBack != "" {
+		fmt.Fprintf(writer, "  weekly header landing: %s\n", run.HandedBack)
 	}
 }
 

@@ -615,7 +615,9 @@ nothing else:
 - `checked_at`, in the header of every document whose latest check in the
   record found it still true at a later commit on the target branch than its
   header names, made after its last revision, moves to the commit the check
-  was made at; a header that records no `checked_at` keeps none;
+  was made at; a header that records no `checked_at` keeps none, and one whose
+  document was revised on the target after that check is left as it is, because
+  nobody checked the new text there;
 - `built` is written into a header that has none, where that check recorded
   the value an upkeep turn gave (above), under `checked_at`;
 - the `Part of` line under a document's title is written afresh where it no
@@ -642,22 +644,44 @@ is a document, so it never starts ahead of code already waiting.
 What became of it is added to the record of document checks: that it started,
 with its moves; once it lands, each file with the commit its `checked_at` moved
 to, the `built` value written and the `Part of` chain written; or that it was handed back, with why, in which case every header stays as
-it was and the next week's first pass works its moves out afresh. A landing
-is never run again within its week. One that stopped is answered by the
+it was.
+
+At most one header landing merges each week. How often it is tried depends on
+why it was handed back:
+
+- One handed back only because it no longer merges, since something else landed
+  first, does not count as that week's. It is made again within ten minutes,
+  without waiting for the next daily pass: its moves are worked out afresh from
+  the target branch, and it is checked and reviewed whole, as a run of its own.
+  Before that the old run's pull request is closed and its branch and checkout
+  are removed. At most three tries start in a day, the first included, one open
+  at a time. After the third the next starts the next day, until one merges or
+  the week ends. It takes no special place in the merge queue and holds no
+  files. No person has to do anything.
+- One stopped by a failed check or its review, or by anything else, is not made
+  again that week; the next week's first pass works its moves out afresh.
+
+`yoyo status` shows a landing that no longer merged as handed back, with what
+changed first and when it is made again. That holds too where the merge queue
+could not write the hand-back on the run: the harness writes it there itself.
+
+A run is never run again. One that stopped may be answered by the
 development manager with `wait`, `escalate` or `retire`
 ([deciding what becomes of stopped work](../conversation/deciding-stopped-work.md)),
-and when the next week's landing is worked out, the harness first retires any
-earlier week's landing still stopped. A retirement closes its pull request,
+and before the next landing is worked out, the harness retires any earlier one
+still stopped. Retiring one handed back because it no longer merges ends that
+run, not the week's tries. A retirement closes its pull request,
 deletes its branch, removes its checkout, ends the run so the document landing
 it held is given back, and is recorded on the run; the landing is then
 recorded as handed back, naming the retirement. A landing that ended without
 landing has its pull request closed by the next maintenance sweep, with a
 comment saying why, before it is decided or retired
 ([clearing up after interrupted runs](../clearing-up-after-interrupted-runs.md)). A week with
-nothing to move is recorded as such, so the landing is made at most once a
-week. A landing waiting for a free document landing records nothing and is
-tried again at the next day's pass, and a run left unfinished by a restart is
-continued, or ended, at the next pass. It moves the headers of documents
+nothing to move is recorded as such, and no landing is made for the rest of it.
+A landing waiting for a free document landing records nothing and is
+tried again at the next day's pass, or within minutes where it is being made
+again, and a run left unfinished by a restart is continued, or ended, within
+minutes. It moves the headers of documents
 inside the open epics and outside them alike, because a moved header records a
 check and changes nothing a document says. It is
 not made where the project keeps its documents in a companion intent

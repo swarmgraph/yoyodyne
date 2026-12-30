@@ -178,3 +178,34 @@ func PartOfStale(content []byte, chain []string) (bool, error) {
 	}
 	return !found || current != artifact.PartOfText(chain), nil
 }
+
+// SameText reports two copies of a document that say the same thing: they
+// differ in nothing but what a weekly header landing writes, which is
+// checked_at, built, and the "Part of" line under the title.
+func SameText(before, after []byte) (bool, error) {
+	if bytes.Equal(before, after) {
+		return true, nil
+	}
+	first, err := textOf(before)
+	if err != nil {
+		return false, err
+	}
+	second, err := textOf(after)
+	return err == nil && first == second, err
+}
+
+// textOf is a document without the parts a weekly header landing writes.
+func textOf(content []byte) (string, error) {
+	lines, end, err := headerLines(content)
+	if err != nil {
+		return "", err
+	}
+	var kept strings.Builder
+	for _, line := range lines[:end+1] {
+		if !strings.HasPrefix(line, "checked_at:") && !strings.HasPrefix(line, "built:") {
+			kept.WriteString(line)
+		}
+	}
+	kept.WriteString(artifact.PlacePartOf(strings.Join(lines[end+1:], ""), nil))
+	return kept.String(), nil
+}

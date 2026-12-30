@@ -291,6 +291,10 @@ type RunSummary struct {
 	// to the harness's merge queue ends succeeded with nothing integrated, so
 	// without this its listing reads exactly like a run that lost its change.
 	Queued string `json:"queued,omitempty"`
+	// HandedBack is, for a weekly header landing handed back because it no
+	// longer merges, that it was, why, and when it is made again, in the words
+	// HeaderHandbackSays gives. It is empty for every other run.
+	HandedBack string `json:"handed_back,omitempty"`
 	// AwaitingMergeQueue reports a run whose change waits in the harness's own
 	// merge queue (State.AwaitingMergeQueue), so RecordedStopClass reads the
 	// listing as the record does: waiting to land, not stopped.
@@ -617,6 +621,7 @@ func (s *Store) summarize(state State) RunSummary {
 		Outstanding:         state.Outstanding(),
 		MergeQueued:         state.PullRequest != nil && state.PullRequest.MergeQueued,
 		Queued:              state.MergeQueueSays(),
+		HandedBack:          HeaderHandbackSays(state, s.Read),
 		AwaitingMergeQueue:  state.AwaitingMergeQueue(),
 		DocumentItem:        state.DocumentItemSays(),
 		ResumingIntegration: state.ResumingIntegration(),
