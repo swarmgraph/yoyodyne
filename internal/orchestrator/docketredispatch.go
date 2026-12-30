@@ -52,8 +52,13 @@ func (d Docketer) settleRedispatchedAttempts(recorded []runstate.State, now time
 			continue
 		}
 		run, found := firstRunSince(recorded, entry.WorkItemID, entry.RecordedAt)
+		reason := fmt.Sprintf("%s was dispatched again after this attempt failed, and became run %s; what became of the item is that run's to say, and it is docketed on its own if it stops",
+			entry.WorkItemID, run.RunID)
 		if !found {
-			continue
+			if run, found = handedBackHeaders(recorded, entry.WorkItemID); !found {
+				continue
+			}
+			reason = fmt.Sprintf("run %s is a weekly header landing whose own record now says it was handed back because it no longer merges; the harness makes the landing again by itself", run.RunID)
 		}
 		closedAt := now.UTC()
 		if closedAt.Before(entry.RecordedAt) {
@@ -65,10 +70,9 @@ func (d Docketer) settleRedispatchedAttempts(recorded []runstate.State, now time
 			ProductID:     entry.ProductID,
 			WorkItemID:    entry.WorkItemID,
 			Decision:      redispatchedAttemptDecision,
-			Reason: fmt.Sprintf("%s was dispatched again after this attempt failed, and became run %s; what became of the item is that run's to say, and it is docketed on its own if it stops",
-				entry.WorkItemID, run.RunID),
-			DecidedBy: "the harness, reading the run records",
-			ClosedAt:  closedAt,
+			Reason:        reason,
+			DecidedBy:     "the harness, reading the run records",
+			ClosedAt:      closedAt,
 		})
 		if err != nil {
 			problems = append(problems, fmt.Errorf("settle the attempt at %s that was dispatched again as run %s: %w", entry.WorkItemID, run.RunID, err))
@@ -79,6 +83,20 @@ func (d Docketer) settleRedispatchedAttempts(recorded []runstate.State, now time
 		}
 	}
 	return closed, errors.Join(problems...)
+}
+
+// handedBackHeaders is the weekly header landing recorded under an entry's item,
+// its own run identifier, whose record says it was handed back because it no
+// longer merges. An entry was docketed for it only while its record could not
+// take the hand-back (headerhandback.go), and its next try is recorded under
+// another identifier, so no later run would settle that entry.
+func handedBackHeaders(recorded []runstate.State, itemID string) (runstate.State, bool) {
+	for _, state := range recorded {
+		if state.RunID == itemID && state.HeaderLandingNoLongerMerged() {
+			return state, true
+		}
+	}
+	return runstate.State{}, false
 }
 
 // firstRunSince is the earliest run recorded for an item that started at or

@@ -205,7 +205,7 @@ func (t HarnessRunItems) Block(ctx context.Context, id, reason string) (beads.Wo
 		next = " No developer is asked to repair it; the document goes back to its owner, as a document run that did not land does."
 	}
 	if state.Headers != nil {
-		next = " No developer is asked to repair it; every header stays as it was, and next week's landing tries again."
+		next = " No developer is asked to repair it; every header stays as it was, and the harness makes the landing again by itself, the same week where it only no longer merged."
 	}
 	return t.settle(ctx, id, reason+next, "blocked")
 }

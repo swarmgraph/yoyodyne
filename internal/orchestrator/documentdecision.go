@@ -13,12 +13,13 @@ package orchestrator
 // request and lands nothing. Either way the closed request carries a comment
 // saying who decided what and why, and the run's record says the same.
 //
-// A stopped weekly header landing is never run again within its week, so its
+// A stopped weekly header landing's run is never run again, so its
 // one decision here is "retire", carried out through the same steps: its pull
 // request is closed and its branch deleted, its checkout is removed, a run still
 // in flight is ended so its document landing is given back, and the decision is
-// recorded on the run's own record in the same write that ends it
-// (docs/designs/design-document-upkeep.md, section 5). The record of document
+// recorded on the run's own record in the same write that ends it. Retiring one
+// ends that run and not its week: one handed back only because it no longer
+// merges is still made again (runstate/headerweek.go). The record of document
 // checks then says the landing was handed back (internal/doccheck, headers.go).
 //
 // Starting the fresh run is the scheduler's, not this file's: nothing here
@@ -86,6 +87,9 @@ type DocumentDecider struct {
 // gitworktree.Manager.
 type RetiredCheckouts interface {
 	RemovePreservedWorktree(ctx context.Context, worktree gitworktree.Worktree, uncommitted gitworktree.UncommittedWork) (gitworktree.WorktreeRemoval, error)
+	// ReleaseReplacedBranch deletes the run's local branch where it still
+	// stands at commit.
+	ReleaseReplacedBranch(ctx context.Context, branch, commit string) (bool, error)
 }
 
 // DocumentCopies reads one file as a commit or branch holds it. It is
@@ -291,7 +295,7 @@ func (d DocumentDecider) adoptHeaders(state runstate.State, lease *runstate.Leas
 	}
 	switch {
 	case decision != runstate.DocumentDecisionRetire:
-		return refuse("run %s is a weekly header landing, which is never run again within its week, so %q does not answer it; %q, %q or %q does", state.RunID, decision, runstate.TriageDecisionWait, runstate.TriageDecisionEscalate, runstate.DocumentDecisionRetire)
+		return refuse("run %s is a weekly header landing, whose run is never run again, so %q does not answer it; %q, %q or %q does", state.RunID, decision, runstate.TriageDecisionWait, runstate.TriageDecisionEscalate, runstate.DocumentDecisionRetire)
 	case state.DocumentDecision != nil:
 		lease.Release()
 		return runstate.State{}, nil, fmt.Sprintf("run %s was already retired at %s, so nothing more was done", state.RunID, state.DocumentDecision.DecidedAt.Local().Format("2006-01-02 15:04 MST")), nil
@@ -304,9 +308,9 @@ func (d DocumentDecider) adoptHeaders(state runstate.State, lease *runstate.Leas
 }
 
 // retireHeaders ends a stopped weekly header landing: its pull request is
-// closed and the branch it carried deleted, its checkout removed, and the run,
-// where it is still in flight, ended, which gives back the document landing it
-// held. The decision is recorded in the same write that ends the run, and a
+// closed and the branch it carried deleted, its checkout and local branch
+// removed, and the run, where it is still in flight, ended, which gives back
+// the document landing it held. The decision is recorded in the same write that ends the run, and a
 // request that cannot be closed records nothing, so the run stays where it was
 // to be decided again. Every header on the target branch stays as it was.
 func (d DocumentDecider) retireHeaders(ctx context.Context, state runstate.State, decision runstate.DocumentDecision) (string, error) {
@@ -319,11 +323,16 @@ func (d DocumentDecider) retireHeaders(ctx context.Context, state runstate.State
 	}
 	checkout, problem := d.removeRetiredCheckout(ctx, state, now)
 	decision.Problem = joinProblems(decision.Problem, problem)
+	branchRemoved := false
+	if checkout != nil || state.WorktreeRemoved {
+		branchRemoved, problem = d.removeRetiredBranch(ctx, state)
+		decision.Problem = joinProblems(decision.Problem, problem)
+	}
 	ended := ""
 	if !state.Status.Terminal() {
 		ended = "; the run is ended, so the document landing it held is given back"
 	}
-	if _, err := d.Runs.Update(ctx, state.RunID, runstate.HeaderLandingRetired{Decision: decision, PullRequest: state.PullRequest, Checkout: checkout}); err != nil {
+	if _, err := d.Runs.Update(ctx, state.RunID, runstate.HeaderLandingRetired{Decision: decision, PullRequest: state.PullRequest, Checkout: checkout, BranchRemoved: branchRemoved}); err != nil {
 		return "", fmt.Errorf("record the retirement of run %s: %w", state.RunID, err)
 	}
 	return fmt.Sprintf("the weekly header landing for the week of %s is not landed by run %s, and every header stays as it was%s; %s",
@@ -352,6 +361,25 @@ func (d DocumentDecider) removeRetiredCheckout(ctx context.Context, state runsta
 	removed := &runstate.RetiredCheckout{At: at, PreservedWork: removal.PreservedWork}
 	if err := removeRunScratch(d.StateRoot, state.RunID); err != nil {
 		return removed, fmt.Sprintf("its scratch folder was not removed: %v", err)
+	}
+	return removed, ""
+}
+
+// removeRetiredBranch deletes the local branch a retired header landing left,
+// once its checkout is gone, at the commit it published or, where it published
+// none, committed. The harness works the same moves out again, so nothing on
+// the branch is kept for anybody.
+func (d DocumentDecider) removeRetiredBranch(ctx context.Context, state runstate.State) (bool, string) {
+	commit := state.HarnessCommit
+	if state.PullRequest != nil {
+		commit = state.PullRequest.HeadCommit
+	}
+	if d.Checkouts == nil || state.BranchRemoved || state.Branch == "" || commit == "" {
+		return false, ""
+	}
+	removed, err := d.Checkouts.ReleaseReplacedBranch(ctx, state.Branch, commit)
+	if err != nil {
+		return false, fmt.Sprintf("its branch %s was not deleted: %v", state.Branch, err)
 	}
 	return removed, ""
 }
@@ -457,7 +485,7 @@ func headersRetiredComment(state runstate.State, decision runstate.DocumentDecis
 		"Reason: " + strings.TrimSpace(decision.Reason),
 		"",
 		"- This landing: run `" + state.RunID + "`, which stopped without landing",
-		"- A header landing is never run again within its week; the next week's landing works its header moves out afresh",
+		"- This run is never run again; the next header landing works its header moves out afresh",
 	}, "\n")
 }
 

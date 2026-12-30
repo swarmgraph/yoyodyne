@@ -35,12 +35,16 @@ const (
 )
 
 // HeaderLanding is what one weekly header landing is for: the week it was
-// made in, the target branch commit it was worked out at, and each header it
-// moves.
+// made in, which of the week's tries it is, the target branch commit it was
+// worked out at, and each header it moves.
 type HeaderLanding struct {
 	// Week is the Monday the week began, as the week's budget for document
-	// upkeep counts it, and names the landing: there is one a week.
+	// upkeep counts it, and with Try names the landing: at most one a week
+	// merges.
 	Week time.Time `json:"week"`
+	// Try is how many landings of the week were handed back before this one
+	// (headerweek.go), zero for the first.
+	Try int `json:"try,omitempty"`
 	// TargetCommit is the target branch commit the moves were worked out at.
 	TargetCommit string       `json:"target_commit"`
 	Moves        []HeaderMove `json:"moves"`
@@ -71,10 +75,15 @@ type HeaderMove struct {
 // MovesCheckedAt reports a move that changes checked_at.
 func (m HeaderMove) MovesCheckedAt() bool { return m.From != m.To }
 
-// RunID is the run that makes the week's landing. A week has one, so a landing
-// handed back is not made again until the next week's.
+// RunID is the run that makes this try at the week's landing. It follows from
+// the week and the try alone, so the week's tries are found without a list of
+// them (ReadHeaderWeek).
 func (l HeaderLanding) RunID() string {
-	sum := sha256.Sum256([]byte("document headers\x00" + l.Week.UTC().Format(time.RFC3339)))
+	named := "document headers\x00" + l.Week.UTC().Format(time.RFC3339)
+	if l.Try > 0 {
+		named += fmt.Sprintf("\x00try %d", l.Try)
+	}
+	sum := sha256.Sum256([]byte(named))
 	return fmt.Sprintf("run-%x", sum[:16])
 }
 
@@ -108,6 +117,9 @@ func (l HeaderLanding) Move(file string) (HeaderMove, bool) {
 func (l HeaderLanding) Validate() error {
 	if l.Week.IsZero() {
 		return errors.New("a weekly header landing names the week it was made in")
+	}
+	if l.Try < 0 || l.Try >= maxHeaderTriesPerWeek {
+		return fmt.Errorf("a week's header landing is tried at most %d times, not %d", maxHeaderTriesPerWeek, l.Try+1)
 	}
 	if !commitPattern.MatchString(l.TargetCommit) {
 		return fmt.Errorf("a weekly header landing's target commit must be a full commit hash, not %q", l.TargetCommit)
@@ -165,8 +177,8 @@ func (s State) NamesItselfAsItem() bool {
 // StoppedHeaderLanding reports a weekly header landing that stopped without
 // landing and has not been retired: one that ended, or one still in flight
 // with a stop on its record. One waiting in the merge queue has not stopped.
-// It is what the next week's landing retires before it is worked out
-// (docs/designs/design-document-upkeep.md, section 5).
+// It is what the next landing made, of the same week or a later one, retires
+// before it is worked out (headerweek.go).
 func (s State) StoppedHeaderLanding() bool {
 	if s.Headers == nil || s.DocumentDecision != nil || s.Status == StatusSucceeded || s.MergeQueueSays() != "" {
 		return false
@@ -206,6 +218,8 @@ type HeaderLandingRetired struct {
 	PullRequest *PullRequest
 	// Checkout is set where the run's checkout was removed.
 	Checkout *RetiredCheckout
+	// BranchRemoved says the run's local branch was deleted.
+	BranchRemoved bool
 }
 
 func (u HeaderLandingRetired) apply(state *State) (bool, error) {
@@ -214,7 +228,7 @@ func (u HeaderLandingRetired) apply(state *State) (bool, error) {
 	case state.Headers == nil:
 		return false, fmt.Errorf("run %s is not a weekly header landing, so it is not retired as one", state.RunID)
 	case decision.Decision != DocumentDecisionRetire:
-		return false, fmt.Errorf("a weekly header landing is never run again within its week, so its only decision of this kind is %q, not %q", DocumentDecisionRetire, decision.Decision)
+		return false, fmt.Errorf("a weekly header landing's run is never run again, so its only decision of this kind is %q, not %q", DocumentDecisionRetire, decision.Decision)
 	case state.DocumentDecision != nil && state.DocumentDecision.DecidedAt.Equal(decision.DecidedAt):
 		return false, nil
 	case state.DocumentDecision != nil:
@@ -234,6 +248,9 @@ func (u HeaderLandingRetired) apply(state *State) (bool, error) {
 		if u.Checkout.PreservedWork != "" {
 			state.PreservedWorkRef = u.Checkout.PreservedWork
 		}
+	}
+	if u.BranchRemoved {
+		state.BranchRemoved, state.BranchSweptAt = true, &at
 	}
 	if !state.Status.Terminal() {
 		// A run that has ended carries no instruction to take it up again, so

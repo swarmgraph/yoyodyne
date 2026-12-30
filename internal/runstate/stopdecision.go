@@ -291,16 +291,16 @@ var ownItemAnswers = []string{TriageDecisionWait, TriageDecisionEscalate}
 // Every other decision acts on a work item: a repair or a re-run starts the
 // item again, a re-scope splits a child of it, and clearing a kept change
 // waits for it to close. Such a run has no item to do that to, and the weekly
-// header landing it is is never made again within its week: the next week's
-// landing works its header moves out afresh, and retires this one first if it
-// is still stopped (docs/designs/design-document-upkeep.md, section 5).
+// header landing's run is never run again: the next landing, which is a run of
+// its own, works its header moves out afresh, and retires this one first if it
+// is still stopped (headerweek.go).
 func ownItemRefusal(state State, decision string) string {
 	if !state.NamesItselfAsItem() || slices.Contains(ownItemAnswers, decision) {
 		return ""
 	}
 	kind, afresh, answers := "run", "", fmt.Sprintf("%q or %q", TriageDecisionWait, TriageDecisionEscalate)
 	if state.Headers != nil {
-		kind, afresh = "weekly header landing", "; a header landing is never run again within its week, and the next week's header landing works its moves out afresh"
+		kind, afresh = "weekly header landing", "; a header landing's run is never run again, and the next landing works its moves out afresh"
 		answers = fmt.Sprintf("%q, %q or %q", TriageDecisionWait, TriageDecisionEscalate, DocumentDecisionRetire)
 	}
 	return fmt.Sprintf("run %s is the harness's own %s, recorded under its own run identifier rather than a work item, so there is no item for %q to act on%s, and %s answers this stop",

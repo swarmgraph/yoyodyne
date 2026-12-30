@@ -15,7 +15,15 @@ import (
 )
 
 // retiredCheckouts records each checkout it is asked to remove.
-type retiredCheckouts struct{ removed []gitworktree.Worktree }
+type retiredCheckouts struct {
+	removed  []gitworktree.Worktree
+	branches []string
+}
+
+func (c *retiredCheckouts) ReleaseReplacedBranch(_ context.Context, branch, commit string) (bool, error) {
+	c.branches = append(c.branches, branch+" at "+commit)
+	return true, nil
+}
 
 func (c *retiredCheckouts) RemovePreservedWorktree(_ context.Context, worktree gitworktree.Worktree, _ gitworktree.UncommittedWork) (gitworktree.WorktreeRemoval, error) {
 	c.removed = append(c.removed, worktree)
@@ -49,7 +57,7 @@ func stoppedHeaderLanding(t *testing.T) (*runstate.Store, *orchestratortest.Forg
 	return runs, forge, state
 }
 
-var retiringTheHeaders = runstate.DocumentDecision{Reason: "a header landing is never run again within its week", DecidedBy: "the development manager in conversation chat-dm at turn 9"}
+var retiringTheHeaders = runstate.DocumentDecision{Reason: "a header landing's run is never run again", DecidedBy: "the development manager in conversation chat-dm at turn 9"}
 
 // Retiring a stopped weekly header landing closes its pull request with the
 // reason, deletes the branch it carried, removes its checkout, and ends the
@@ -86,6 +94,9 @@ func TestRetiringAStoppedHeaderLandingClosesItsPullRequestAndGivesBackItsLanding
 	if !retired.WorktreeRemoved || len(checkouts.removed) != 1 || checkouts.removed[0].Path != state.WorktreePath {
 		t.Fatalf("checkouts removed = %+v, record says removed %v; want its checkout removed", checkouts.removed, retired.WorktreeRemoved)
 	}
+	if want := state.Branch + " at " + state.PullRequest.HeadCommit; !retired.BranchRemoved || len(checkouts.branches) != 1 || checkouts.branches[0] != want {
+		t.Fatalf("local branches removed = %v, record says removed %v; want %s", checkouts.branches, retired.BranchRemoved, want)
+	}
 	if len(branches.deleted) != 1 || branches.deleted[0] != state.Branch {
 		t.Fatalf("branches deleted = %v, want %s", branches.deleted, state.Branch)
 	}
@@ -102,7 +113,7 @@ func TestRetiringAStoppedHeaderLandingClosesItsPullRequestAndGivesBackItsLanding
 	if again, err := decider.RetireDocument(ctx, state.RunID, retiringTheHeaders); err != nil || !strings.Contains(again, "already retired") || len(forge.ClosedRequests()) != 1 {
 		t.Fatalf("a second retirement = %q, %v; want it answered with nothing more done", again, err)
 	}
-	if _, err := decider.RetryDocument(ctx, state.RunID, retiringTheHeaders); err == nil || !strings.Contains(err.Error(), "never run again within its week") {
+	if _, err := decider.RetryDocument(ctx, state.RunID, retiringTheHeaders); err == nil || !strings.Contains(err.Error(), "never run again") {
 		t.Fatalf("a retry of a header landing = %v, want it refused", err)
 	}
 }

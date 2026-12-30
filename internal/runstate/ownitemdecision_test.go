@@ -78,8 +78,8 @@ func TestAStoppedHeaderLandingIsOfferedOnlyAWaitAnEscalationOrARetirement(t *tes
 		t.Fatalf("accepted = %v, want only a wait, an escalation and a retirement", accepted)
 	}
 	for _, decision := range []string{TriageDecisionRepair, TriageDecisionRerun, TriageDecisionRescope, TriageDecisionRetireKeptChange} {
-		if why := refused[decision]; !strings.Contains(why, "recorded under its own run identifier rather than a work item") || !strings.Contains(why, "never run again within its week") {
-			t.Fatalf("%s refused for %q, want it to say the run has no work item and is never run again within its week", decision, why)
+		if why := refused[decision]; !strings.Contains(why, "recorded under its own run identifier rather than a work item") || !strings.Contains(why, "never run again") {
+			t.Fatalf("%s refused for %q, want it to say the run has no work item and is never run again", decision, why)
 		}
 	}
 	retired := run.state

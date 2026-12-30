@@ -73,11 +73,15 @@ the run's pull request with her reason, deletes the branch it carried, removes
 its checkout, ends the run where it is still in flight so the document landing
 it held is given back, and records the retirement on the run's own record;
 every header stays as it was, and the record of document checks says the
-landing was handed back. A header landing is never run again within its week,
+landing was handed back. A header landing's run is never run again,
 so every other decision is refused on it saying why, before anything is
 recorded or spent: there is no item to repair, run again or split, and the next
-week's landing works the header moves out afresh. That landing also retires,
-before it is worked out, any earlier week's header landing still stopped, so a
+landing works the header moves out afresh. One handed back only because it no
+longer merges needs no decision: the harness makes the landing again by itself
+the same week, and a `retire` ends that run and not the week's tries
+([keeping documents true of the code](../documents/keeping-documents-true.md#the-weekly-header-landing)).
+The next landing also retires,
+before it is worked out, any earlier header landing still stopped, so a
 `wait` never leaves one open for good. Its pull request does not wait that
 long: once the run has ended without landing, the next maintenance sweep closes
 it with a comment saying why and records that on the run, whether or not she
