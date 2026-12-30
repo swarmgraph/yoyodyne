@@ -1086,7 +1086,7 @@ var accountShape = []string{
 // ReportRequest recovers an account without asking the role to do its work again.
 func ReportRequest() string {
 	return strings.Join(append([]string{
-		"Your previous reply omitted its closing report block. This is the only request for it on this pass. Reply with the block alone, accounting for that reply's findings and actions already taken. Do not repeat any action or perform new work; all earlier writes, reports, admissions and costs remain recorded.",
+		"Your previous reply omitted its closing report block. This is the only request for it on this turn. Reply with the block alone, accounting for that reply's findings and actions already taken. Do not repeat any action or perform new work; all earlier writes, reports, admissions and costs remain recorded.",
 	}, accountShape...), "\n")
 }
 

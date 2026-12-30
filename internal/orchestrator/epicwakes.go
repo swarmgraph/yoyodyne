@@ -41,8 +41,11 @@ type EpicWakes interface {
 // for, by the epic's work item, and Reports each report that is an event, by its
 // identifier.
 type EpicWakeDue struct {
-	On      bool
-	Due     map[domain.AgentRole]epicwake.Due
+	On  bool
+	Due map[domain.AgentRole]epicwake.Due
+	// Waiting is every event that still waits on each role, whether or not its
+	// pass is due yet, which a pass started without the usual wait is for.
+	Waiting map[domain.AgentRole][]epicwake.Kept
 	Epics   map[string]EpicBrief
 	Reports map[string]report.Report
 	// Problems is what reading the events could not do, said beside the passes
@@ -94,8 +97,25 @@ func (t Trigger) epicWakeCandidates(ctx context.Context, away bool) ([]candidate
 	}
 	var candidates []candidate
 	problems := slices.Clone(owed.Problems)
+	latest, err := t.latestPasses()
+	if err != nil {
+		problems = append(problems, err.Error())
+	}
 	for _, role := range epicwake.Roles {
 		due, owes := owed.Due[role]
+		var quick *quickStart
+		if waiting := owed.Waiting[role]; !owes && len(waiting) > 0 {
+			if name, _, found := t.taskOf(role); found {
+				if last, passed := latest[passConversation{role: role}]; passed {
+					if quick, err = t.quickAfter(last, name, len(waiting)); err != nil {
+						problems = append(problems, err.Error())
+					}
+				}
+			}
+			if quick != nil {
+				due, owes = epicwake.Due{Events: waiting, At: quick.due}, true
+			}
+		}
 		if !owes || len(due.Events) == 0 {
 			continue
 		}
@@ -116,7 +136,7 @@ func (t Trigger) epicWakeCandidates(ctx context.Context, away bool) ([]candidate
 				return passDue{
 					start: maystart.Pass(maystart.PromptedPass, role).Due(epicWakeSource, due.Events[0].Key),
 					claim: func(ctx context.Context) (claimedFiring, bool, error) {
-						return t.wakeForEpics(ctx, name, task, due, owed)
+						return t.wakeForEpics(ctx, name, task, due, owed, quick)
 					},
 				}, nil
 			},
@@ -127,6 +147,10 @@ func (t Trigger) epicWakeCandidates(ctx context.Context, away bool) ([]candidate
 	}
 	return candidates, owed.On, nil
 }
+
+// wokenByEpicEvents is whether events start the role's passes while epic mode is
+// on, in place of the clock.
+func wokenByEpicEvents(role domain.AgentRole) bool { return slices.Contains(epicwake.Roles, role) }
 
 // taskOf is the first enabled task, in name order, that wakes the role.
 func (t Trigger) taskOf(role domain.AgentRole) (string, config.RecurringTask, bool) {
@@ -153,7 +177,7 @@ func (t Trigger) taskOf(role domain.AgentRole) (string, config.RecurringTask, bo
 // (Trigger.amendmentBatch). While epic mode is on an event's pass is the only
 // pass the role gets, and a proposal no pass puts to its owner is left
 // undecided, which leaves it to the operator.
-func (t Trigger) wakeForEpics(ctx context.Context, name string, task config.RecurringTask, due epicwake.Due, owed EpicWakeDue) (claimedFiring, bool, error) {
+func (t Trigger) wakeForEpics(ctx context.Context, name string, task config.RecurringTask, due epicwake.Due, owed EpicWakeDue, quick *quickStart) (claimedFiring, bool, error) {
 	claimed, err := t.Claims.Summon(ctx, name, t.now())
 	if err != nil {
 		return claimedFiring{}, false, fmt.Errorf("claim the firing of the recurring task %s for an event of a named epic: %w", name, err)
@@ -171,6 +195,7 @@ func (t Trigger) wakeForEpics(ctx context.Context, name string, task config.Recu
 			summoned:   boundedProblem([]string{fmt.Sprintf("%d event(s) of a named epic, first %s", len(due.Events), due.Events[0].Key)}),
 			due:        due.At,
 			epicEvents: true,
+			quick:      quick,
 			namedFirst: namedFirstOf(task.Role, due.Events),
 		})
 		if err := t.EpicWakes.Ended(pass, fired); err != nil {
@@ -245,7 +270,7 @@ func epicWakeMessage(name string, events []epicwake.Kept, owed EpicWakeDue, role
 	}
 	lines = append(lines,
 		"",
-		fmt.Sprintf("Settle what you can: each comes back to you an hour after a pass that leaves it as it is, and after %d such passes it goes to the next role up, or from the Lead Product Manager to status as a problem. A pass that publishes or records at least one document is not one of those, however many of its turns it uses: the next starts about %d minutes after it ends, so publish each document as you finish it rather than holding them for the end.", epicwake.PassesBeforeMoving, int(epicwake.Soon/time.Minute)),
+		fmt.Sprintf("Settle what you can: each comes back to you an hour after a pass that leaves it as it is, and after %d such passes it goes to the next role up, or from the Lead Product Manager to status as a problem. A pass that publishes or records at least one document is not one of those, however many of its turns it uses: the next starts about %d minutes after it ends, so publish each document as you finish it rather than holding them for the end. Where a pass ends with more to do, or two or more events wait on you, the next starts within a minute instead, at most %d times in a row and not after such a pass that carried nothing out.", epicwake.PassesBeforeMoving, int(epicwake.Soon/time.Minute), runstate.MaxQuickStarts),
 	)
 	if held {
 		lines = append(lines, "A document kept waiting for the epics is the exception: you are told about it once. If this pass ends with it still waiting, the operator is asked once whether to let it land now or keep it until epic mode ends, and it does not come back to you. The members you can name are listed under each epic below.")

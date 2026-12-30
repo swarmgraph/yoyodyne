@@ -1654,6 +1654,24 @@ func (r Reply) ActedOnWork() []string {
 	return acted
 }
 
+// OtherActions is how many actions this reply had carried out that name no work
+// item, such as handling a report or deciding a proposed change. With
+// ActedOnWork and AdmittedWork it counts every action but the ones that only
+// read.
+func (r Reply) OtherActions() int {
+	count := 0
+	for _, outcome := range r.Actions {
+		switch outcome.Action.Action {
+		case actionRead, actionSurvey, actionCreate, actionInFlight:
+			continue
+		}
+		if outcome.Applied && strings.TrimSpace(outcome.WorkItemID) == "" {
+			count++
+		}
+	}
+	return count
+}
+
 // Open loads or starts a role's conversation. A recorded conversation is
 // continued even when its provider holds no session: later turns rebuild from
 // the durable record. Only Fresh or an absent record starts a new conversation.
@@ -1702,13 +1720,17 @@ func Open(options Options) (*Session, error) {
 		Backend:        options.Provider,
 		StartedAt:      now,
 		UpdatedAt:      now,
+		// The next recurring turn opens with what the last one said, whichever
+		// conversation it said it in.
+		PassCarriedForward:     existing.PassCarriedForward,
+		PassCarriedForwardFrom: existing.PassCarriedForwardFrom,
 	}
 	// The record exists before the first turn, so an interrupted first turn
 	// still leaves a conversation an operator can find rather than nothing.
 	if err := options.Store.Save(session.state); err != nil {
 		return nil, fmt.Errorf("record new conversation: %w", err)
 	}
-	// A new conversation inherits nothing from the one it replaces, and an
+	// A new conversation inherits nothing else from the one it replaces, and an
 	// undelivered picture is the one piece of that kept outside the record: the
 	// new record names none, so the text beside it goes rather than sitting there
 	// until some later refresh happens to overwrite it.

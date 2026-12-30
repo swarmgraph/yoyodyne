@@ -367,11 +367,31 @@ type Sweep struct {
 	// so what was actually said can be read from the conversation record rather
 	// than only from this.
 	ConversationID string `json:"conversation_id,omitempty"`
-	// ReportRetried records the one request for a missing closing block.
-	ReportRetried bool `json:"report_retried,omitempty"`
-	// MissingReport marks a pass a turn of which still lacked its block after
-	// that request, or after it was already spent. Such a pass is failed unless
-	// an earlier turn's account was kept, in which case Result is that account.
+	// ReportRetried says the pass was asked for a missing closing block, and
+	// ReportRequests how many times: once in each turn that left it out. The
+	// count is absent on records written before passes carried it.
+	ReportRetried  bool `json:"report_retried,omitempty"`
+	ReportRequests int  `json:"report_requests,omitempty"`
+	// Ended is why the pass took no further turn (passend.go). It is absent on a
+	// record that is not a role's pass, and on every record written before passes
+	// carried it.
+	Ended PassEnd `json:"ended,omitempty"`
+	// QuickStart marks a pass started without the usual wait, and why.
+	QuickStart *QuickStart `json:"quick_start,omitempty"`
+	// NextStartedQuickly is when the role's next pass started, where it was
+	// started quickly after this one. List fills it from that pass's own line;
+	// it is never written with this one.
+	NextStartedQuickly *time.Time `json:"next_started_quickly,omitempty"`
+	// ActedOn is the existing work items the pass's actions changed, Documents
+	// how many documents it recorded, and OtherActions how many actions that name
+	// no work item were carried out. With Saved, ReportsFiled and Admitted they
+	// are what CarriedOut says.
+	ActedOn      []string `json:"acted_on,omitempty"`
+	Documents    int      `json:"documents,omitempty"`
+	OtherActions int      `json:"other_actions,omitempty"`
+	// MissingReport marks a pass whose last answered turn still lacked its block
+	// after the request for it. Such a pass is failed unless an earlier turn's
+	// account was kept, in which case Result is that account.
 	MissingReport bool `json:"missing_report,omitempty"`
 	// StoppedForRestart marks a pass the watch session stopped part-way to
 	// restart into a build deployed over it. It is not a failed pass: it keeps
@@ -400,9 +420,10 @@ type Sweep struct {
 	// pass and on every record written before passes carried them.
 	ConversationWait time.Duration `json:"conversation_wait,omitempty"`
 	Ran              time.Duration `json:"ran,omitempty"`
-	// Turns is how many answered turns the pass took, including its one request
-	// for a missing closing report, and CostUSD what the provider charged. The
-	// work-turn bound excludes that request; Problem names a bound that ended work.
+	// Turns is how many answered turns the pass took, and CostUSD what the
+	// provider charged. A request for a missing closing report is not a turn:
+	// ReportRequests counts those, and CostUSD includes what they cost. Records
+	// written before ReportRequests existed counted the request among the turns.
 	Turns   int     `json:"turns"`
 	CostUSD float64 `json:"cost_usd,omitempty"`
 	// Model is the model the pass's turns ran on, as the provider served them:
@@ -1357,6 +1378,7 @@ func (s Sweep) Validate() error {
 		}
 	}
 	problems = append(problems, s.validateRulings()...)
+	problems = append(problems, s.validatePassEnd()...)
 	if len(s.Model) > MaxSweepModelBytes {
 		problems = append(problems, fmt.Errorf("model is %d bytes, limit is %d", len(s.Model), MaxSweepModelBytes))
 	}
@@ -1888,8 +1910,10 @@ func (s *SweepStore) List() ([]Sweep, []UnreadableSweep, error) {
 		// nothing after the failure was read at all, so what came before it is
 		// returned with the failure rather than instead of it, and the caller says
 		// the listing is partial.
+		markNextStartedQuickly(recorded)
 		return recorded, unreadable, fmt.Errorf("read the sweep log: %w", err)
 	}
+	markNextStartedQuickly(recorded)
 	return recorded, unreadable, nil
 }
 
