@@ -164,7 +164,9 @@ With every epic ended the section is named in the line at the foot.
    where the words of a reason change.
 4. **Documents being published** — a short list, because a document is no
    work item: each with its title, its step and since when, those waiting for
-   a slot or held for the development manager included, with why.
+   a slot or held for the development manager included, with why. One a run
+   is publishing now also says the run's time and cost so far, or why the
+   cost is unknown, its identifier, and its provider, model and account.
 5. **Roles at work** — a card for each conversation with a turn in flight:
    the agent, its role, how long the turn has been in flight, how many turns
    are recorded before it, and the provider, model and account it uses.

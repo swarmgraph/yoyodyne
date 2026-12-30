@@ -611,6 +611,10 @@ test("the documents being published are listed below the items, each with its st
   await expect(added).toContainText("In the merge queue: waiting for its turn");
   await expect(added.getByRole("link")).toHaveCount(0);
   await expect(waiting).toContainText("since: not recorded");
+  // Each with a run in flight says what the run has cost, or why that is unknown.
+  await expect(revised.getByRole("listitem")).toHaveText(["25 minutes elapsed, $1.25 so far", /^run run-example-1, started .* P[SD]T$/, "claude-code · claude-opus-5 · account default"]);
+  await expect(waiting).toContainText("5 minutes elapsed, cost unknown (no priced invocation is recorded for it yet)");
+  await expect(added.getByRole("listitem")).toHaveCount(0);
   await noSidewaysScroll(page);
 
   await publishing(page).locator(".fold").press("Enter");

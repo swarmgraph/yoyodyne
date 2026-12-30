@@ -31,6 +31,9 @@ type DocumentPublishing struct {
 	// began, absent where nothing recorded it.
 	Step  string     `json:"step"`
 	Since *time.Time `json:"since,omitempty"`
+	// Run is the run in flight that publishes it, with its cost and time, and
+	// absent where none is.
+	Run *RunningRun `json:"run,omitempty"`
 }
 
 // readPublishing is every document being published, the one longest in its step
@@ -57,7 +60,9 @@ func (p *workItemPlacer) readPublishing() ([]DocumentPublishing, string) {
 			continue
 		}
 		at := p.placeRun(run)
-		documents = append(documents, publishing(state, publishingStep(at), at.since))
+		line := publishing(state, publishingStep(at), at.since)
+		line.Run = &run
+		documents = append(documents, line)
 	}
 	for _, queue := range p.standing.MergeQueues {
 		for _, entry := range queue.Entries {

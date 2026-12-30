@@ -633,6 +633,12 @@ var workItemsView = (function () {
     }
     made.appendChild(make("p", "work-item-detail", each.step));
     made.appendChild(make("p", "work-item-step", each.since ? "since " + pageWords.moment(each.since) : "since: not recorded"));
+    // A document has no card, so its line holds what a card says of a run.
+    if (each.run) {
+      var facts = make("ul", "card-run-facts");
+      main.runFacts(each.run).forEach(function (fact) { facts.appendChild(make("li", "", fact)); });
+      made.appendChild(facts);
+    }
     return made;
   }
 

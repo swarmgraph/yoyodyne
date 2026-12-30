@@ -114,9 +114,11 @@ func everyWorkItem(observed time.Time) *readmodel.WorkItemList {
 	list.Items = ordered
 	reviewing, queued := observed.Add(-25*time.Minute), observed.Add(-5*time.Minute)
 	list.Publishing = []readmodel.DocumentPublishing{
-		{RunID: "run-example-1", ID: "example-design", Title: "Example <b>design</b>", Address: readmodel.DocumentAddress("example-design"), Step: "In review", Since: &reviewing},
+		{RunID: "run-example-1", ID: "example-design", Title: "Example <b>design</b>", Address: readmodel.DocumentAddress("example-design"), Step: "In review", Since: &reviewing,
+			Run: &readmodel.RunningRun{RunID: "run-example-1", Backend: "claude-code", Model: "claude-opus-5", Account: "default", StartedAt: reviewing, Elapsed: 25 * time.Minute, CostUSD: 1.25}},
 		{RunID: "run-example-2", ID: "example-new-guide", Title: "Example new guide", NoPage: "not on the main branch yet", Step: "In the merge queue: waiting for its turn", Since: &queued},
-		{RunID: "run-example-3", ID: "example-decision", Title: "Example decision", Address: readmodel.DocumentAddress("example-decision"), Step: "Being prepared"},
+		{RunID: "run-example-3", ID: "example-decision", Title: "Example decision", Address: readmodel.DocumentAddress("example-decision"), Step: "Being prepared",
+			Run: &readmodel.RunningRun{RunID: "run-example-3", StartedAt: queued, Elapsed: 5 * time.Minute, UnknownCost: "no priced invocation is recorded for it yet"}},
 	}
 	return list
 }

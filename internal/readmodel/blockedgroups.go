@@ -165,8 +165,9 @@ func (s *Standing) NameServedPassages(items []beads.WorkItem) {
 // about one unfinished work item the standing's list of work items holds. With
 // no list read, no entry is marked, so none is left out for a row nobody can
 // see. An entry about a finished item is not marked, because its row says only
-// that it is finished, and neither is one that only names an item, such as a
-// proposed document change with the item its proposer was working on.
+// that it is finished, and neither is one that only names an item: a proposed
+// document change or a report, with the item its writer was working on, and an
+// act asked for by a report rather than by the item's own stopped run.
 func (s *Standing) MarkItemEntries() {
 	if s.WorkItems == nil || s.WorkItems.Problem != "" {
 		return
@@ -177,8 +178,14 @@ func (s *Standing) MarkItemEntries() {
 	}
 	about := map[string]string{}
 	for _, problem := range s.Problems {
-		switch problem.Entry.Kind {
-		case AttentionCarriedItem, AttentionHeldWork, AttentionHumanGate, AttentionOwedStep, AttentionPublication, AttentionCapacityBlocked:
+		switch action := problem.Entry.OperatorAction; problem.Entry.Kind {
+		case AttentionOperatorAction:
+			if action == nil || action.RunID == "" {
+				continue
+			}
+			fallthrough
+		case AttentionCarriedItem, AttentionHeldWork, AttentionHumanGate, AttentionProductDecision, AttentionLaneHumanBlock,
+			AttentionOwedStep, AttentionPublication, AttentionCapacityBlocked:
 			about[problem.Identity] = problem.Entry.WorkItemID
 		}
 	}

@@ -4637,6 +4637,9 @@ var standingWarningAgeSeconds = 5 * 60;
     read: function (path, current, onBody, onFailure) { read(path, current, onBody, onFailure); },
     still: still,
     itemOpener: itemOpener,
+    runFacts: function (run) {
+      return [duration(run.elapsed) + " elapsed, " + spendOf(run), "run " + run.run_id + ", started " + moment(run.started_at)].concat(liveFacts(run));
+    },
     foldShownList: foldShownList,
     under: function (address) { return pageAddress.under(root, address); },
     drawn: function () { foldEmptySections(); refreshCard(); }

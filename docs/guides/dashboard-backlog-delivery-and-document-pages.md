@@ -104,7 +104,8 @@ last list it had, marked out of date with the time it was read and the reason.
 
 Below the items, **Documents being published** lists each document on its way to
 the main branch, and each waiting for a slot or held for the development manager: its title, the step it is at, and since when, or `since: not
-recorded`. A document is not a work item, so none is a row of the view or in its
+recorded`. While a run is publishing it, the line also has that run's time and
+cost, identifier, provider, model and account. A document is not a work item, so none is a row of the view or in its
 counts. A title opens that document's page; one not on the main branch yet says so
 in place of a link. An architectural invariant, and the week's moves of document
 headers, have no page and say so. While no document is being published, the list

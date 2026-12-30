@@ -118,7 +118,11 @@ func TestTheDocumentsBeingPublishedAreListedApartFromTheItems(t *testing.T) {
 		if (got.Since == nil) != (expected.Since == nil) || got.Since != nil && !got.Since.Equal(*expected.Since) {
 			t.Errorf("%s since = %v, want %v", expected.Title, got.Since, expected.Since)
 		}
-		got.RunID, got.Since, expected.Since = "", nil, nil
+		// Only the queued one has no run in flight; the others say its cost.
+		if run := got.Run; (run == nil) != (got.ID == "queued-screen") || run != nil && (run.RunID != got.RunID || run.UnknownCost == "") {
+			t.Errorf("%s's run = %+v", expected.Title, run)
+		}
+		got.RunID, got.Since, got.Run, expected.Since = "", nil, nil, nil
 		if got != expected {
 			t.Errorf("document %d = %+v, want %+v", at, got, expected)
 		}

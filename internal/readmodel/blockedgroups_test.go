@@ -20,6 +20,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/ownership"
 	"github.com/mason-bryant/yoyodyne/internal/report"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
+	"github.com/mason-bryant/yoyodyne/internal/triage"
 )
 
 // blockedStanding is a standing whose line carries the entries given, with its
@@ -842,8 +843,12 @@ func TestOnlyAnEntryAboutAnUnfinishedItemIsLeftToItsRow(t *testing.T) {
 	carried := carriedItemAttention("ex-7", domain.ConversationWith(domain.RoleArchitect))
 	finished := carriedItemAttention("ex-8", domain.ConversationWith(domain.RoleArchitect))
 	names := resolved(Attention{Kind: AttentionConcern, ID: "c4.1", WorkItemID: "ex-7", Concern: &ConcernWait{ConcernID: "c4.1", Agent: "architect", Role: domain.RoleArchitect}})
+	decided := productDecisionAttention(triage.Entry{RunID: "run-7", WorkItemID: "ex-7", ProductDecision: &triage.ProductDecision{}})
+	human := resolved(Attention{Kind: AttentionLaneHumanBlock, ID: "ex-7", WorkItemID: "ex-7", LaneHumanBlock: &LaneHumanBlock{}})
+	stopped := operatorActionAttention(OperatorAction{Key: "stopped", RunID: "run-7", WorkItemID: "ex-7"})
+	reported := operatorActionAttention(OperatorAction{Key: "reported", ReportID: "report-7", WorkItemID: "ex-7"})
 	groups := func(list *WorkItemList) map[string]bool {
-		standing := blockedStanding(carried, finished)
+		standing := blockedStanding(carried, finished, decided, human, stopped, reported)
 		standing.Problems = append(standing.Problems, Problem{Kind: ProblemBlocked, Identity: "names", Entry: names})
 		standing.BlockedGroups = append(standing.BlockedGroups, BlockedGroup{Key: BlockedOtherWork, Entries: []BlockedEntry{{Identity: "names"}}},
 			BlockedGroup{Key: BlockedYours, Entries: []BlockedEntry{{Identity: standing.Problems[0].Identity}}})
@@ -854,7 +859,7 @@ func TestOnlyAnEntryAboutAnUnfinishedItemIsLeftToItsRow(t *testing.T) {
 			for _, entry := range group.Entries {
 				for _, problem := range standing.Problems {
 					if problem.Identity == entry.Identity {
-						about[group.Key+" "+string(problem.Entry.Kind)+" "+problem.Entry.WorkItemID] = entry.OnItemRow
+						about[group.Key+" "+string(problem.Entry.Kind)+" "+problem.Entry.ID] = entry.OnItemRow
 					}
 				}
 			}
@@ -867,12 +872,13 @@ func TestOnlyAnEntryAboutAnUnfinishedItemIsLeftToItsRow(t *testing.T) {
 		if on {
 			marked++
 		}
-		if want := entry == BlockedArchitect+" "+string(AttentionCarriedItem)+" ex-7"; on != want {
+		yours := strings.HasPrefix(entry, BlockedYours+" ")
+		if want := !yours && (strings.HasSuffix(entry, " ex-7") || strings.HasSuffix(entry, " run-7") || strings.HasSuffix(entry, " stopped")); on != want {
 			t.Errorf("%s is on its item's row: %t, want %t", entry, on, want)
 		}
 	}
-	if marked != 1 {
-		t.Errorf("%d entries are on a row, want the one", marked)
+	if marked != 4 {
+		t.Errorf("%d entries are on a row, want four", marked)
 	}
 	for _, unread := range []*WorkItemList{nil, {Problem: "the tracker is locked"}} {
 		for entry, on := range groups(unread) {
