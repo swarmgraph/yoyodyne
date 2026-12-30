@@ -5617,6 +5617,14 @@
   var draftPrefix = "yoyo-document-draft:";
   var unkept = {};
 
+  // isEdit is whether a record holds an edit: one that was not sent, changes
+  // nothing and says nothing of what is meant is none.
+  function isEdit(draft) {
+    return Boolean(draft.sent) || draft.meaning.trim() !== "" || oneLine(draft.text) !== draft.before;
+  }
+
+  // editsKept is the edits this browser keeps of this document. A record that
+  // holds no edit is passed over.
   function editsKept() {
     var suffix = ":" + id;
     var all = Object.assign({}, unkept);
@@ -5637,7 +5645,7 @@
       } catch (error) {
         return null;
       }
-    }).filter(Boolean);
+    }).filter(function (draft) { return draft && isEdit(draft); });
   }
 
   // passageOfDraft is the passage a kept edit is of in the text shown: found as a
@@ -5650,10 +5658,10 @@
   }
 
   // draftFor is the edit of a passage this browser keeps and the reader has not
-  // submitted, or null. One that changes nothing and says nothing is none.
+  // submitted, or null.
   function draftFor(passage) {
     return editsKept().filter(function (draft) {
-      return (draft.sent || draft.meaning.trim() !== "" || oneLine(draft.text) !== draft.before) && passageOfDraft(draft) === passage;
+      return passageOfDraft(draft) === passage;
     })[0] || null;
   }
 
@@ -5662,7 +5670,8 @@
   }
 
   // keepDraft keeps what is changed of a passage's edit. A new one takes a
-  // record no other passage's edit is in.
+  // record no other passage's edit is in, and one that is left holding no edit
+  // is forgotten.
   function keepDraft(passage, changed) {
     var old = draftFor(passage);
     var key = old ? old.key : passage.address;
@@ -5670,7 +5679,12 @@
     while (taken.indexOf(key) >= 0) {
       key += "~";
     }
-    var draft = Object.assign({ id: passage.id || undefined, address: passage.address, before: passage.text, revision: revisionOf(shown) }, old || {}, changed);
+    var draft = Object.assign({ id: passage.id || undefined, address: passage.address, before: passage.text, revision: revisionOf(shown),
+      text: passage.text, meaning: "" }, old || {}, changed);
+    if (!isEdit(draft)) {
+      forgetDraft({ key: key });
+      return;
+    }
     delete draft.key;
     var words = JSON.stringify(draft);
     keep("draft:" + key, words);
@@ -5751,8 +5765,10 @@
       var kept = draftFor(passage);
       if (kept) {
         keepDraft(passage, outcome.refused ? { sent: earlier || undefined, said: said } : { sent: sent });
+        // Words put back as they were while it was being sent leave none.
+        kept = draftFor(passage);
       }
-      if (!editorSays(passage, said + " Your draft is kept in this browser.")) {
+      if (!editorSays(passage, said + (kept ? " Your draft is kept in this browser." : ""))) {
         tellEdit(passage, (outcome.refused ? "Your edit of " + called(passage) + " was not submitted. " + said :
           "It is not known whether your edit of " + called(passage) + " was submitted. The passage's thread shows it if it was.") +
           (kept ? " Your words are kept with the passage." : ""));
@@ -5800,7 +5816,7 @@
       return false;
     }
     keepDraft(passage, { sent: undefined, said: undefined, replaces: undefined });
-    return true;
+    return draftFor(passage) !== null;
   }
 
   // settleEdit looks in a thread just read for the edit whose sending was not

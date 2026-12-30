@@ -435,5 +435,82 @@ for (const size of sizes) {
       await expect(editMark(page, queue)).toHaveCount(0);
       await expect(passageAt(page, queue)).toContainText(queueSays);
     });
+
+    test("words put back as they were leave no draft: no mark, and no notice once the document has a later revision", async ({ page }) => {
+      const kept = () => page.evaluate(() => Object.keys(window.localStorage).filter((key) => key.startsWith("yoyo-document-draft:")));
+      let revision = 3;
+      await page.route(new RegExp("/api/documents/" + id + "$"), async (route) => {
+        const response = await route.fetch();
+        const body = await response.json();
+        body.header = body.header.replace(/^revision: *\d+$/m, "revision: " + revision);
+        await route.fulfill({ response, json: body });
+      });
+      await opened(page);
+      await begin(page, queue, "Suggest an edit");
+      const was = await words(page).inputValue();
+      const meaning = editor(page).getByLabel("What you mean by it");
+      await words(page).fill("The one who asked first gets it.");
+      await meaning.fill("Fair to all.");
+      expect(await kept()).toHaveLength(1);
+      await words(page).fill(was);
+      expect(await kept(), "what is meant is still said").toHaveLength(1);
+      await meaning.fill("");
+      expect(await kept()).toEqual([]);
+      await words(page).press("Escape");
+      await expect(editor(page)).toHaveCount(0);
+      await expect(editMark(page, queue)).toHaveCount(0);
+
+      // A record that changes nothing may already be in the browser.
+      await page.evaluate(([key, text]) => window.localStorage.setItem(key, JSON.stringify({ address: "goals/2", before: text, text, meaning: "", revision: "3" })),
+        ["yoyo-document-draft:" + queue + ":" + id, was]);
+      revision = 4;
+      await page.reload();
+      await expect(page.locator("#page")).toHaveAttribute("data-state", "ready");
+      await expect(page.locator("#document-drafts")).toBeHidden();
+      await expect(page.locator(".passage-edit-mark")).toHaveCount(0);
+
+      // An edit that changes something is still said, and can be cancelled.
+      await begin(page, queue, "Suggest an edit");
+      await words(page).fill("The one who asked first gets it.");
+      await words(page).press("Escape");
+      revision = 5;
+      await page.reload();
+      const drafts = page.locator("#document-drafts");
+      await expect(drafts).toContainText("was written against revision 4; this document now holds revision 5.");
+      await drafts.getByRole("button", { name: "Open it to compare, reconcile or cancel it" }).click();
+      await editor(page).getByRole("button", { name: "Cancel the draft" }).click();
+      await expect(editMark(page, queue)).toHaveCount(0);
+      expect(await kept()).toEqual([]);
+      await page.reload();
+      await expect(page.locator("#page")).toHaveAttribute("data-state", "ready");
+      await expect(drafts).toBeHidden();
+    });
+
+    test("words put back while an edit is being sent are not said to be kept if it is refused, and the edit stays marked if its answer is lost", async ({ page }) => {
+      const answers = [];
+      await page.route("**/api/acts/ask", (route) => new Promise((answered) => answers.push(async (how) => { await how(route); answered(); })));
+      await opened(page);
+      const sendAndPutBack = async () => {
+        await begin(page, queue, "Suggest an edit");
+        const was = await words(page).inputValue();
+        await words(page).fill("The one who asked first gets it.");
+        await editor(page).getByRole("button", { name: "Submit the edit" }).click();
+        await expect.poll(() => answers.length).toBe(1);
+        await words(page).fill(was);
+      };
+      const note = editor(page).locator(".note");
+      await sendAndPutBack();
+      await answers.shift()((route) => route.fulfill({ status: 403, json: { error: "no grant" } }));
+      await expect(note).toHaveText("Refused, so nothing was sent: no grant.");
+      await words(page).press("Escape");
+      await expect(editMark(page, queue)).toHaveCount(0);
+
+      await sendAndPutBack();
+      await answers.shift()((route) => route.abort());
+      await expect(note).toContainText("It is not known whether this was sent.");
+      await words(page).press("Escape");
+      await page.reload();
+      await expect(editMark(page, queue)).toHaveText("Your edit: not known if sent");
+    });
   });
 }
