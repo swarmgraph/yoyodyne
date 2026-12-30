@@ -10,22 +10,22 @@ covers:
     - internal/readmodel/amendments.go
     - internal/runstate/amendment.go
     - internal/chat/amendmentdecision.go
-checked_at: ea9c7629ad3f0ce6950589e7bc9cb5778e578593
+checked_at: 779c822a2dc4322b09c93b00471f7f17eb506893
 built: partly built
 parent: ownership
 status: active
-revision: 27
+revision: 28
 changed:
     action: amended
     by: architect
-    at: 2026-12-27T22:59:04.737392Z
-    reason: 'Brings the design into line with ownership and the code: the operator''s decision does not replace a role''s. A proposal is decided once (internal/runstate/amendment.go refuses a second decision), so he may type a decision only on a proposal nobody has decided yet; a decided one stands.'
+    at: 2026-12-30T04:50:37.948926Z
+    reason: 'yoyodyne-kan21, report-ba13b88d529d1b654d0c5042cb110532: the change that lets the weekly landing of document headers start in epic mode gives the scheduled document pass refused its start to the development manager, and this table did not. The table calls itself the whole list of kinds, so it also gains rows for four more the registry already rules on (low disk space, a test that passes only when run again, a turn too large to send, a finished document epic mode keeps waiting), says who owns a queue of proposed changes, adds the cases its hold, waiting document, owed step, failing task and held work rows left out, and no longer says the intake question has no rule. No owner changes.'
 approved:
     policy: approvals.designs
-    revision: 27
+    revision: 28
     by: harness
-    at: 2026-12-27T22:59:04.737392Z
-    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 127, for document-127.1 under the automatic approval policy
+    at: 2026-12-30T04:50:37.948926Z
+    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 223, for document-223.1 under the automatic approval policy
 ---
 # Who owns what, and when it reaches the operator
 
@@ -100,7 +100,8 @@ her pass, and she files it against the registry.
 | Kind | Owner |
 | --- | --- |
 | amendment | the role that owns the target document, which decides it as described under *Who decides a proposed change*; the operator only for an amendment to the brief or the goals recorded as `intent: fundamental` or recorded with no intent, reason `fundamental-intent` |
-| waiting document | for a brief, goals, non-goals or operating rules document waiting on approval, the operator, reason `fundamental-intent`, because a document filed under `docs/product` waits on him only when it changes what the goals admit or refuse, or does not say whether it does; for any other document waiting on approval, the role that owns it, with the operator's approval as the act that ends it, carried as `hand` while its kind's approval policy needs him (yoyodyne-ifd.433.21), and never with the operator as its owner; a document the harness confirms itself because its kind's approval policy is automatic is the harness's while its reviewed run lands it, and the writing role's once that run hands it back |
+| waiting document | for a brief, goals, non-goals or operating rules document waiting on approval, the operator, reason `fundamental-intent`, because a document filed under `docs/product` waits on him only when it changes what the goals admit or refuse, or does not say whether it does; for a document of any kind that asks the operator a question, the operator, reason `fundamental-intent`; for any other document waiting on approval, the role that owns it, with the operator's approval as the act that ends it, carried as `hand` while its kind's approval policy needs him (yoyodyne-ifd.433.21), and never with the operator as its owner; a document the harness confirms itself because its kind's approval policy is automatic is the harness's while its reviewed run lands it, and the writing role's once that run hands it back |
+| finished document epic mode keeps waiting because it serves no open epic | the role that wrote it, to tie it to the epic member it serves, withdraw it or leave it waiting, until that role's first pass after the harness woke it about the document has ended; then the operator, reason `own-hold`, to let it land or keep it until epic mode ends, because epic mode is a hold the operator placed; nobody once the operator has answered to keep it; the Lead Product Manager where the record does not say who wrote it, to classify it. [Design document upkeep](design-document-upkeep.md) describes the wait |
 | concern | a question a role stopped to ask about work it would not propose because of what the goals admit: the operator, reason `fundamental-intent`, whichever role asked, because each answer decides what the goals admit or refuse (yoyodyne-o4gg) |
 | epic step not taken (`epic-step-not-taken`) | a step a member of an open epic waits on, owed by a role that was woken for it until its passes ran out without taking it, so no pass starts for it again: the role the step is with, to take it when asked in its conversation, or to send it back to the role it moved up from with `yoyo epic send-back`; the Lead Product Manager where the record names no role, to classify it; never the operator |
 | directive | the Lead Product Manager, who ends it or carries it into a document or item; where settling it would change what the goals admit, what reaches the operator is her drafted change to the goals, as an amendment, not the directive |
@@ -108,17 +109,22 @@ her pass, and she files it against the registry.
 | operator action | a finding a report's handling or the development manager's escalation put to the operator: the operator, with the reason from the closed list it records, while its step passes the checks under *Checking the step behind a reason*; the role that recorded it, with why, once its step fails one of those checks; where it records a role's decision that needs his hand, the role that decided, with the `hand`; where it records neither, the role that recorded it, to decide again |
 | program manager's entry blocked on a person | the operator, with the reason from the closed list the entry records; the Lead Product Manager where it records none, to correct the program manager's report |
 | product decision | the Lead Product Manager's decision that an item with a run going is replaced, narrowed or retired: the development manager, who stops the run or lets it finish |
-| owed step | the harness; the development manager where what is left is to decide what becomes of a run's kept work; the operator only where the forge refuses the harness's account, reason `repository-setting` |
+| owed step | the harness; the development manager where what is left is to decide what becomes of a run's kept work, or of a clean-up the maintenance pass handed on; the operator only where the forge refuses the harness's account, reason `repository-setting` |
 | publication | the harness while it can replay, re-arm, or wait on a red target; the forge while it holds the merge until its requirements are met; the development manager for a merge handed back or dropped, and for a pull request waiting on a person that the harness cannot bring up to date; the operator where the forge refuses the harness's token, reason `repository-setting`, and where the project's merge setting leaves the merge to a person, reason `human-gate` |
 | unpublished release tag | a version tag pushed to the forge whose release was never published, as [unpublished release tags](unpublished-release-tags.md) describes: the harness while its one run again is due or still going; the Lead Product Manager where the run failed, where the run again also ended without publishing, or where the forge holds no run at all, to decide on a replacement version; the operator only where the forge refuses the run again because the harness's token may not run workflows, reason `repository-setting` (yoyodyne-52ytt) |
 | entry held too long at one step of the merge queue | the development manager; the operator only where what holds it is a login or account only he holds, a repository setting the harness's token cannot change, or a protected file, with that reason |
-| degraded service, failing task | the harness or the supervisor; the task's role where the task failed on its own work; the operator only where the remedy is a login or account only he holds, a repository setting the harness's token cannot change, or a protected file, with that reason |
+| degraded service | the harness or the supervisor |
+| failing task | a recurring pass that keeps failing: whoever the failure's own record names, which is the operator only with a reason from the closed list and the step it needs, and otherwise the role that settles that pass's failures, or the development manager where the record names no role; a pass that fails before its first turn because its conversation will not open, or because the harness refused what it had put together itself: the harness |
+| scheduled document pass refused its start twice or more in a row | the development manager, to find why and fix it, because the supervisor starts that pass and no role owns it; the supervisor goes on trying, and the first pass that starts ends the entry (yoyodyne-kan21) |
 | part whose build cannot read the configuration | the harness, which restarts it on a build that can |
 | more than one copy of a part running | the development manager |
 | tracker that does not answer, supervisor that cannot read the machine's certificate store, factory that has started no work and finished no pass for too long | the harness |
+| conversation whose turn is too large to send even after everything that may be shortened was shortened | the harness, because it put the turn together, and waiting does not make it smaller |
 | check that could not run, place kept for a check whose processes may still be running, run record that cannot be read | the development manager |
+| test that keeps passing only when it is run again | the development manager, to have it made to pass on its first run |
+| low disk space | the development manager, who frees the space the factory holds, as [low disk space](low-disk-space.md) says; the operator is shown it and asked nothing |
 | pass whose findings left no trace | the role whose pass it was |
-| hold | the operator for a hold or pause he placed, reason `own-hold`; the development manager for the brake's hold on new work, and the Lead Product Manager once the development manager escalates it, with the operator told; the harness for its own pause on new work for lack of provider capacity, which it lifts at the provider's reset or after a successful check of the provider; the Lead Product Manager for a hold whose record does not say who placed it, to classify it |
+| hold | the operator for a hold or pause he placed, reason `own-hold`; the development manager for the brake's hold on new work, and the Lead Product Manager once the development manager escalates it, with the operator told; the harness once the development manager has released the brake or asked it to try one run; the harness for its own pause on new work for lack of provider capacity, which it lifts at the provider's reset or after a successful check of the provider, and for a hold it placed because the installed provider program failed one of its checks, which it lifts once that check passes; the development manager for a hold placed because a disk is nearly full, to free the space, with the harness lifting the hold once there is room; the Lead Product Manager for a hold whose record does not say who placed it, to classify it |
 | outage, provider's usage limit | nobody, since a provider outage or a provider's usage limit lifts on the provider's clock; the operator for an expired login, reason `credential`, and for a provider's program that cannot be found on the machine the harness runs on, reason `install` |
 | account close to its usage limit | nobody, since the limit lifts on the provider's clock |
 | run or conversation stopped or waiting on the provider's capacity | the harness for a run it asks the provider about again, or pulls again once the limit resets; the development manager for a run the refusal stopped; nobody for a refused turn, which is served by asking again once the limit lifts |
@@ -127,20 +133,19 @@ her pass, and she files it against the registry.
 | stale build | a watch session or supervisor still running an older build than the one main holds: the harness while the session or the supervisor moves itself onto the new build; the development manager when that move is stuck, or when the build of main fails so there is nothing to move onto; the Lead Product Manager when uncommitted changes in the main checkout stop the move, to classify them; the harness when no supervisor is running; never the operator (yoyodyne-ifd.431.13) |
 | stoppage | the harness where it continues the run itself or carries out a decision already recorded; for a run that was writing a document, the role that owns the document; otherwise the development manager |
 | escalation | the role it names; the operator only when it carries a reason from the closed list |
-| held work | the owner of the group it is held in: the harness for work waiting on other work to land or on a recorded decision to be carried out; the Lead Product Manager for parked work; the architect for work labelled as needing design; nobody where what holds it could not be read; otherwise the development manager |
+| held work | the owner of the group it is held in: the harness for work waiting on other work to land or on a recorded decision to be carried out; the Lead Product Manager for parked work; the architect for work labelled as needing design; nobody for work outside the open epics or held by its epic's budget, because each is a limit the operator set doing what it was set for; nobody where what holds it could not be read; otherwise the development manager |
 | a step set aside for a person (`human-gate`) | the operator, reason `human-gate`; the Lead Product Manager where the item's wording of the step cannot be read, to correct it |
 | conversation-carried item | the role its executor marker names |
 | diverged target | the operator, reason `diverged-history` |
 | follow-up | the owner the follow-up recorded when it was written, which the rule for what it is about resolved then; the operator only with a reason from the closed list; a follow-up the operator or his assistant records is never owned by the operator, and is the Lead Product Manager's unless it names another role |
 | intake question | as the query's `questions` setting says, in [scheduled message intake](scheduled-message-intake.md): the Lead Product Manager by default; the operator only under `questions: person`, which only he can set, reason `human-gate` |
-| pile or queue age | the role that works that pile or queue |
+| pile or queue age | the role that works that pile or queue; for a queue of proposed changes, whoever the amendment row names for the changes waiting in it |
 
 The code also treats a diverged target as one cause of a stall and an
 escalation as one source of an operator action; the owner is the same either
 way. What the code does not yet do: new runs refused over uncommitted changes
-in the main checkout are still given to the harness, a missing provider
-program is still given the reason `credential`, and the intake question has no
-rule until the piece that raises one is built.
+in the main checkout are still given to the harness, and a missing provider
+program is still given the reason `credential`.
 
 ## Who decides a proposed change
 
