@@ -205,6 +205,20 @@ what it found:
     1366 by 850 and to 390 by 844 pixels itself, and runs at both in each
     project;
   - the main page shows all three edges, and "Who acts next" fits on one line.
+- `tests/buttons.spec.js`: buttons and everything else to tap, on every page and
+  panel and in both windows. `places` in the file lists them, so a new panel is
+  added there:
+  - a panel has at most one solid button, and a button given no style is quiet;
+  - under the pointer, pressed and with the keyboard on it, each kind of button
+    looks different and its words can be read, in the light and the dark colours;
+  - at 390 pixels wide, nothing to tap is under 24 pixels tall, and words are the
+    size they are at 700;
+  - a chosen summary period looks as a chosen view of a document does;
+  - the outline of the box to suggest an edit in does not touch its label;
+  - in the impact and delivery panels a work item's name is underlined text;
+  - while an act is being sent its buttons are off and say so, a double click
+    sends one request, and a refusal or a lost answer brings them back with the
+    reason, what was written and the focus kept.
 - `tests/document-page.spec.js`: the page for one document, as [the next
   section](#the-document-pages-tests) says.
 - `tests/document-threads.spec.js`: the conversations beside a document's

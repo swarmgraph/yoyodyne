@@ -723,8 +723,10 @@ the goals admit, which only you decide, or a step only a person can take.
   first, and says where a decline is refused without one; Ask sends your
   question to the conversation of the role that raised it and decides
   nothing. Each is your own act, needs your own token, and is refused with
-  the reason for the token the dashboard printed; what came of it is said
-  at the top of the list, and a decision you decided leaves the list. An
+  the reason for the token the dashboard printed. While one is being sent, that
+  entry's buttons are off and the one you pressed says **(sending…)**. What came
+  of it is said at the top of the list, or beside the buttons where it was not
+  taken, and a decision you decided leaves the list. An
   answer that is lost is [said as it is on the main
   page](deciding-from-the-dashboard-page.md#when-the-answer-is-lost), and what
   you wrote stays in its box. Where

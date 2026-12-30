@@ -3944,7 +3944,7 @@ var standingWarningAgeSeconds = 5 * 60;
   var openDecide = false;
   // decideShown is the key of the decision on screen and decideDrawn the key
   // last drawn; decideForm is "" or the form open under it, "decline" or
-  // "ask"; decideBusy is an act in flight; decideOutcome is what the last act
+  // "ask"; decideBusy is the act in flight, or ""; decideOutcome is what the last act
   // came to, and decideRefused whether it was refused or is not known to have
   // been taken. decideWritten is the reason or question last sent, put back in
   // its box until an act is taken. decideByToken is a
@@ -3956,7 +3956,7 @@ var standingWarningAgeSeconds = 5 * 60;
   // digest an act sends, so what is decided is what the person read.
   var decideDrawnDecision = null;
   var decideForm = "";
-  var decideBusy = false;
+  var decideBusy = "";
   var decideOutcome = "";
   var decideRefused = false;
   var decideWritten = null;
@@ -4001,15 +4001,66 @@ var standingWarningAgeSeconds = 5 * 60;
     return listed.filter(function (decision) { return !decidedHere[decisionVersion(decision)]; });
   }
 
-  function actButton(act, text, quiet) {
-    var button = el("button", quiet ? "decide-quiet" : null, decideBusy ? text + " (waiting…)" : text);
+  // actButton is one act's button. main is set for the one act the window is
+  // for, which is the only solid button in it.
+  function actButton(act, text, main) {
+    var button = el("button", main ? "main-button" : null, text);
     button.setAttribute("type", "button");
     button.setAttribute("data-act", act);
-    if (decideBusy) {
-      button.setAttribute("disabled", "");
-    }
     button.addEventListener("click", function () { onAct(act); });
     return button;
+  }
+
+  // drawBusy turns the window's acts off while one is being sent, with the one
+  // pressed saying so and what is written held as it was sent, and brings them
+  // back after. The buttons stay the same ones, so focus stays on them.
+  function drawBusy() {
+    var actions = document.getElementById("decide-actions");
+    Array.prototype.forEach.call(actions.getElementsByTagName("button"), function (button) {
+      if (decideBusy) {
+        pageWords.turnOff(button, button.getAttribute("data-act") === decideBusy ? "sending" : "");
+      } else {
+        pageWords.turnOn(button);
+      }
+    });
+    Array.prototype.forEach.call(actions.getElementsByTagName("textarea"), function (box) {
+      if (decideBusy) {
+        box.setAttribute("readonly", "");
+      } else {
+        box.removeAttribute("readonly");
+      }
+    });
+  }
+
+  // decideHeld is the control under the decision that has the focus, and
+  // keepDecideFocus gives the focus on where drawing the window again took that
+  // control away: to the same control of the same decision, to Previous or Next
+  // on whichever decision they led to, and otherwise to what the last act came
+  // to or the window's Close. It never goes to another decision's act.
+  function decideHeld() {
+    var control = document.activeElement;
+    for (var node = control; node; node = node.parentNode) {
+      if (node.id === "decide-actions") {
+        return { control: control, act: control.getAttribute("data-act"), id: control.id, decision: decideDrawn };
+      }
+    }
+    return null;
+  }
+
+  function keepDecideFocus(held) {
+    if (!held || (held.control.isConnected && isShown(held.control))) {
+      return;
+    }
+    var actions = document.getElementById("decide-actions");
+    var same = held.id ? document.getElementById(held.id) : Array.prototype.filter.call(actions.getElementsByTagName("button"), function (button) {
+      return button.getAttribute("data-act") === held.act;
+    })[0];
+    if (same && isShown(same) && (held.decision === decideDrawn || held.act === "previous" || held.act === "next")) {
+      same.focus();
+      return;
+    }
+    var outcome = document.getElementById("decide-outcome");
+    (isShown(outcome) ? outcome : document.getElementById("decide-close")).focus();
   }
 
   // accountLines is a decision's account in the read model's own words, one
@@ -4094,17 +4145,17 @@ var standingWarningAgeSeconds = 5 * 60;
     var actions = document.getElementById("decide-actions");
     clear(actions);
     if (total > 1) {
-      actions.appendChild(actButton("previous", "Previous", true));
-      actions.appendChild(actButton("next", "Next", true));
+      actions.appendChild(actButton("previous", "Previous"));
+      actions.appendChild(actButton("next", "Next"));
     }
     // A concern is answered in its conversation rather than approved or
     // declined, so it is offered the question alone, and "How to answer" above
     // gives the command.
     if (decision.kind !== "concern") {
-      actions.appendChild(actButton("approve", "Approve"));
-      actions.appendChild(actButton("decline", "Decline", true));
+      actions.appendChild(actButton("approve", "Approve", true));
+      actions.appendChild(actButton("decline", "Decline"));
     }
-    actions.appendChild(actButton("ask", "Ask first", true));
+    actions.appendChild(actButton("ask", "Ask first"));
     if (decideForm === "decline") {
       var reason = el("div", "decide-form");
       var label = el("label", null, decision.decline_needs_reason ? "Why you are declining it (the record keeps the reason, and a decline without one is refused)" : "Why you are declining it (optional)");
@@ -4126,9 +4177,10 @@ var standingWarningAgeSeconds = 5 * 60;
       question.setAttribute("id", "decide-question");
       question.value = writtenFor(decision);
       ask.appendChild(question);
-      ask.appendChild(actButton("ask-send", "Send the question"));
+      ask.appendChild(actButton("ask-send", "Send the question", decision.kind === "concern"));
       actions.appendChild(ask);
     }
+    drawBusy();
   }
 
   // writtenFor is what was written in the open form of this decision and sent
@@ -4146,11 +4198,17 @@ var standingWarningAgeSeconds = 5 * 60;
 
   // renderDecide draws the pop-up from the standing in hand. force redraws the
   // decision shown even where it is the one already drawn, which is what a
-  // press does; a poll does not.
+  // press does; a poll does not. The focus is kept in the window either way.
   function renderDecide(force) {
     if (!openDecide) {
       return;
     }
+    var held = decideHeld();
+    drawDecide(force);
+    keepDecideFocus(held);
+  }
+
+  function drawDecide(force) {
     var standing = model.standing;
     var heading = document.getElementById("decide-heading");
     var note = document.getElementById("decide-note");
@@ -4249,13 +4307,13 @@ var standingWarningAgeSeconds = 5 * 60;
         }
         return;
       case "approve":
-        send("/api/acts/decide", shownAs(decision, { kind: decision.kind, agent: decision.agent || "", id: decision.id, verdict: "approve" }), decision);
+        send("/api/acts/decide", shownAs(decision, { kind: decision.kind, agent: decision.agent || "", id: decision.id, verdict: "approve" }), decision, act);
         return;
       case "decline-confirm":
-        send("/api/acts/decide", shownAs(decision, { kind: decision.kind, agent: decision.agent || "", id: decision.id, verdict: "decline", reason: document.getElementById("decide-reason").value.trim() }), decision);
+        send("/api/acts/decide", shownAs(decision, { kind: decision.kind, agent: decision.agent || "", id: decision.id, verdict: "decline", reason: document.getElementById("decide-reason").value.trim() }), decision, act);
         return;
       case "ask-send":
-        send("/api/acts/ask", { kind: decision.kind, agent: decision.agent || "", id: decision.id, question: document.getElementById("decide-question").value.trim() }, decision);
+        send("/api/acts/ask", { kind: decision.kind, agent: decision.agent || "", id: decision.id, question: document.getElementById("decide-question").value.trim() }, decision, act);
         return;
     }
   }
@@ -4269,18 +4327,21 @@ var standingWarningAgeSeconds = 5 * 60;
   // the page back to asking for it, as every reading does. A 403 is the
   // token's refusal of this act: whoever it is may not do this, and a
   // different token may.
-  function send(path, body, decision) {
+  function send(path, body, decision, act) {
     var current = token();
     var deciding = body.verdict !== undefined;
     if (decideForm !== "") {
       decideWritten = { version: decisionVersion(decision), form: decideForm, words: document.getElementById(decideForm === "decline" ? "decide-reason" : "decide-question").value };
     }
-    decideBusy = true;
-    decideOutcome = "";
+    decideBusy = act;
+    decideOutcome = "Sending…";
+    decideRefused = false;
     decideByToken = false;
-    renderDecide(true);
+    drawBusy();
+    renderDecide(false);
     var finish = function (said, refusedAct) {
-      decideBusy = false;
+      decideBusy = "";
+      drawBusy();
       decideOutcome = said;
       decideRefused = refusedAct;
       if (!refusedAct) {
@@ -4291,7 +4352,7 @@ var standingWarningAgeSeconds = 5 * 60;
         }
       }
       render();
-      renderDecide(true);
+      renderDecide(!refusedAct);
     };
     pageWords.actOutcome(fetch(pageAddress.under(root, path), {
       method: "POST",
@@ -4301,7 +4362,7 @@ var standingWarningAgeSeconds = 5 * 60;
     })).then(function (outcome) {
       var answer = outcome.taken;
       if (outcome.status === 401) {
-        decideBusy = false;
+        decideBusy = "";
         forget();
         askForToken("that is not the token this dashboard printed when it started");
       } else if (answer) {
@@ -4620,7 +4681,7 @@ var standingWarningAgeSeconds = 5 * 60;
     decideShown = "";
     decideDrawn = "";
     decideDrawnDecision = null;
-    decideBusy = false;
+    decideBusy = "";
     decideOutcome = "";
     decideRefused = false;
     decideByToken = false;
