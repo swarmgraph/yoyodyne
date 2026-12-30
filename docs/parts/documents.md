@@ -6,7 +6,7 @@ supports:
     - design-document-upkeep
 covers:
     - internal/artifact
-checked_at: 779c822a2dc4322b09c93b00471f7f17eb506893
+checked_at: 87eb52385efed518bc7cfc4770d737be55b7b28a
 built: built
 parent: overview
 passages:
@@ -34,35 +34,166 @@ passages:
       at: rules-that-must-hold/6
       words: 'Limits: a file at most 512 KiB; a'
       changed: 19
+evidence:
+    - name: a header naming another id is not read
+      passage: p16.1
+      kind: check
+      names: test
+      test: TestAnIdThatDisagreesWithItsFileNameIsRefused
+    - name: two files claiming one id are both left out
+      passage: p16.1
+      kind: check
+      names: test
+      test: TestOneIdClaimedTwiceRefusesEveryClaimant
+    - name: a creation over an id that already answers is refused
+      passage: p16.1
+      kind: check
+      names: test
+      test: TestCheckWriteResolvesARevisionsOwnerBeforeAnybodyIsAskedAboutIt
+    - name: each write raises the revision number
+      passage: p16.2
+      kind: check
+      names: test
+      test: TestTheOwningRoleRecordsTheWholeLifecycle
+    - name: an approval names the revision it was given for
+      passage: p16.2
+      kind: check
+      names: test
+      test: TestApprovalIsRecordedAgainstTheRevisionItWasGivenFor
+    - name: one revision is approved once
+      passage: p16.2
+      kind: check
+      names: test
+      test: TestAnApprovalThatWouldRecordNothingIsRefused
+    - name: an approval of a revision the document lacks is a problem
+      passage: p16.2
+      kind: check
+      names: test
+      test: TestAnApprovalThatNamesNoRevisionIsRefusedWithTheDocument
+    - name: earlier revisions stay in Git history and approvals go forward
+      passage: p16.2
+      kind: judgment
+      names: 'No test reads Git history. Look at write in internal/artifact/store.go and Retire in history.go: each changes only the document''s file in the checkout, and nothing in internal/artifact rewrites a commit, so what an earlier header recorded stays in the file''s history. Look also at approvalProblems in approval.go, which refuses an approval naming a revision no later than the one approved before it; the test covers the same revision named twice, not an earlier one.'
+    - name: writes stay inside the repository
+      passage: p16.3
+      kind: check
+      names: test
+      test: TestTheArtifactWriterIsConfinedToTheRepository
+    - name: reads stay inside the repository
+      passage: p16.3
+      kind: check
+      names: test
+      test: TestTheArtifactReaderIsConfinedToTheRepository
+    - name: a configured folder outside the repository is refused
+      passage: p16.3
+      kind: check
+      names: test
+      test: TestAHomeOutsideTheRepositoryIsRefused
+    - name: every write and removal uses the confined writer
+      passage: p16.3
+      kind: judgment
+      names: 'The writer test drives a creation only. Look at write in internal/artifact/store.go and Retire in history.go: every file written or removed goes through internal/repowrite. Look also at each os.ReadFile in internal/artifact outside its tests: the path it reads comes from the loaded set or was resolved inside the repository first.'
+    - name: a part description with its six sections loads
+      passage: p16.4
+      kind: check
+      names: test
+      test: TestAPartDescriptionWithItsSixSectionsLoads
+    - name: a part of the wrong shape or too large is left out
+      passage: p16.4
+      kind: check
+      names: test
+      test: TestAPartDescriptionMissingASectionOrTooLargeIsRefused
+    - name: a part missing a section is refused when created or revised
+      passage: p16.4
+      kind: check
+      names: test
+      test: TestWritingAPartDescriptionHoldsItToItsSections
+    - name: the size leaves the header out and the reviewer holds the rules section
+      passage: p16.4
+      kind: judgment
+      names: 'PartProblems in internal/artifact/part.go measures the text below the header, and checkBody runs it on a creation and a revision, where no test tries a part that is too large. No code here stops a developer changing the section on rules that must hold: the reviewer''s instructions say that such a change is refused.'
+    - name: a document upstream that does not exist is reported and the document loads
+      passage: p16.5
+      kind: check
+      names: test
+      test: TestAReferenceThatResolvesToNothingIsReportedWithBothEndsNamed
+    - name: a document that does not reach the brief is reported and still loads
+      passage: p16.5
+      kind: check
+      names: test
+      test: TestAnArtifactNothingConnectsToTheBriefIsAnOrphan
+    - name: a revision by a role that does not own the document is reported
+      passage: p16.5
+      kind: check
+      names: test
+      test: TestARevisionByARoleThatDoesNotOwnTheArtifactIsReported
+    - name: a part description naming nothing upstream is not reported
+      passage: p16.5
+      kind: check
+      names: test
+      test: TestAPartDescriptionWithItsSixSectionsLoads
+    - name: a written body is at most 128 KiB
+      passage: p16.6
+      kind: check
+      names: test
+      test: TestAWholeDocumentOf128KiBIsTakenFromAReply
+    - name: one document per reply
+      passage: p16.6
+      kind: check
+      names: test
+      test: TestDecodeWritesRefusesWhatTheOperatorWouldNotBeApproving
+    - name: a write that would make a file over 512 KiB is refused
+      passage: p16.6
+      kind: check
+      names: test
+      test: TestOutcomesCountTowardTheFileLimit
+    - name: at most 50 open edits
+      passage: p16.6
+      kind: check
+      names: test
+      test: TestADocumentHoldsAtMostFiftyOpenEdits
+    - name: at most a thousand outcomes in a revision and a thousand settled edits kept
+      passage: p16.6
+      kind: check
+      names: test
+      test: TestOutcomesAndSettledHoldAtMostAThousand
+    - name: at most 50 answers and 50 lines on what follows in one impact
+      passage: p16.6
+      kind: check
+      names: test
+      test: TestAnUnusableImpactIsRefused
+    - name: at most 100 evidence entries and 10 for one passage
+      passage: p16.6
+      kind: check
+      names: test
+      test: TestEvidenceAHeaderMayNotCarryIsRefused
+    - name: a record keeps at most 16 waiting documents and 4 held
+      passage: p16.6
+      kind: check
+      names: test
+      test: TestConversationBoundsHeldDocumentsApart
+    - name: which waiting documents take one of the 8 places
+      passage: p16.6
+      kind: check
+      names: test
+      test: TestCountWaitingSortsDocumentsByWhatTheyWaitOn
+    - name: the limits with no entry of their own
+      passage: p16.6
+      kind: judgment
+      names: 'Compare each with the code in internal/artifact. artifact.go: reason 1 KiB; title 200 bytes; 20 upstream; 50 covered paths of 512 bytes; in the header''s passages, 500 entries, ids like p12.3, addresses of 1 to 512 bytes, first words of 512 bytes. outcomes.go: what an outcome or settled edit names, 1 KiB. impact.go: 1,000 changed passages, each text 1 KiB, each name 512 bytes. evidence.go: each text 1 KiB. passagematch.go: 500 passages named in a write, each address 512 bytes. write.go: 10 work items answered; the numbers 8 and 4. store.go: a file over 512 KiB is not read. In internal/runstate: a new document is counted where it is added, and one the merge queue hands back counts again.'
 status: active
-revision: 19
+revision: 20
 changed:
     action: amended
     by: architect
-    at: 2026-12-29T16:27:40.423079Z
-    reason: 'Owner document page (yoyodyne-5hiji), the reviewer''s report 206baf1c: rule 6 lists every limit a document header is held to, and the verification panel change (yoyodyne-4pjvh) brings limits for the evidence field. Adds them, read from internal/artifact/evidence.go at that change''s commit 5b2a35513. Every other rule and limit is unchanged word for word.'
-    outcomes:
-        - passage: p16.6
-          outcome: existing-work
-          names: yoyodyne-4pjvh
-    impact:
-        passages:
-            - passage: p16.6
-              answers:
-                - item: yoyodyne-0i1dw
-                  why: The change adds one clause about the evidence field and leaves every existing rule and limit word for word, so nothing that work could rely on here is weakened or contradicted.
-                - item: yoyodyne-4pjvh
-                  why: This is the change that brings the limits. The clause describes them as its code holds them and asks nothing more of it.
-                - item: yoyodyne-5hiji
-                  why: The clause records limits one of its pieces already builds. It changes no stage of that work and no limit another piece uses.
-        follows:
-            - 'Nothing further to build: the verification panel change (yoyodyne-4pjvh) already holds these limits, and this line describes them.'
+    at: 2026-12-30T22:48:05.15975Z
+    reason: 'Names the evidence for the six rules of the Documents part (yoyodyne-tj34j asks for the limits rule; the other five are named in the same change). The same entries were approved by the reviewer in run-69189f3e3a77bec23217efaa967eda4f and handed back by the merge queue only because the weekly header update had changed this file''s header. The code they name was compared between 1ffa263dc and 87eb52385: no limit and none of the named tests changed. No text changes. No test was run.'
 approved:
     policy: approvals.designs
-    revision: 19
+    revision: 20
     by: harness
-    at: 2026-12-29T16:27:40.423079Z
-    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 63, for document-63.1 under the automatic approval policy
+    at: 2026-12-30T22:48:05.15975Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 191, for document-191.1 under the automatic approval policy
 ---
 # Documents: how the harness keeps, checks, approves and publishes them
 
