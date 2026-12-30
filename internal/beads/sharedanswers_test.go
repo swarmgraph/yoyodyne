@@ -161,6 +161,30 @@ func TestOneProcessIsGivenAnothersAnswer(t *testing.T) {
 	})
 }
 
+// Callers that find a store with no mark at the same moment are all given one,
+// so a read any of them began under it still answers the rest.
+func TestCallersThatFindNoMarkAreGivenOne(t *testing.T) {
+	t.Parallel()
+	for range 3 {
+		store := Client{Dir: listingStore(t)}.answersStore()
+		const callers = 8
+		begin, marks := make(chan struct{}), make(chan string, callers)
+		for range callers {
+			go func() {
+				<-begin
+				marks <- writesTo(store).Mark
+			}()
+		}
+		close(begin)
+		first := <-marks
+		for range callers - 1 {
+			if mark := <-marks; mark != first || mark == "" {
+				t.Fatalf("two callers were given the marks %q and %q, want one", first, mark)
+			}
+		}
+	}
+}
+
 type answeredCalls struct{ calls chan LoggedCall }
 
 func (k answeredCalls) LogCall(call LoggedCall) { k.calls <- call }
