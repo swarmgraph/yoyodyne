@@ -9,22 +9,22 @@ covers:
     - internal/chat/refresh.go
     - internal/chat/rebuild.go
     - internal/chat/chat.go
-checked_at: 784be27bce9546f1276ce3bc377bd4675acf95ad
-built: proposed
+checked_at: 9ff2e71c266185dc339d84af0b391cfe816aad18
+built: built
 parent: conversations
 status: active
-revision: 1
+revision: 2
 changed:
     action: amended
     by: architect
-    at: 2026-12-17T22:41:04.828932Z
-    reason: Approves the developer's proposal amendment-309b95d3, raised while building yoyodyne-5rx4i. Decision 2 compares what a resumed turn would really send (the changes, or the whole picture where the changes would be larger) against the picture a rebuild carries. Decision 3 says a session holding the rebuilt form keeps that form across ordinary resumed turns. 'What is built' says the work is under way; the design is not marked built until that work lands.
+    at: 2026-12-30T19:11:47.685585Z
+    reason: 'yoyodyne-hczrn: corrects the mark, which still said proposed. The work (yoyodyne-5rx4i) landed on December 17, 2026, and every decision and listed test was read against main at d08a969a6. The section now says it is all built, where each decision is in the code, and what was not looked up. No decision changes.'
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-17T22:41:04.828932Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6323, for document-6323.1 under the automatic approval policy
+    at: 2026-12-30T19:11:47.685585Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 137, for document-137.1 under the automatic approval policy
 ---
 # Refreshing a resumed session
 
@@ -73,7 +73,15 @@ A later refresh measures its changes in the same form. Where the record says the
 
 ## What is built and what is not
 
-Decision 1 is how main behaves today. Decisions 2 and 3 are being built under yoyodyne-5rx4i, and none of that work is on main yet. This design is marked built once that work lands.
+All of it, on main since December 17, 2026, by the fix for the cost of a recurring pass's picture (yoyodyne-5rx4i). Each decision, each test named below and the revised guide were read against main at d08a969a6 on December 30, 2026.
+
+- **Decision 1** is `deliveredPicture` in `internal/chat/refresh.go`, which keeps nothing for a pass, and the end of a turn in `internal/chat/chat.go`, where a refresh a pass carried is still owed.
+- **Decision 2** is `refreshPrompt` in `internal/chat/refresh.go`, which compares the two sizes, and `compactionDue` in `internal/chat/compact.go`, whose third reason is `picture_moved`. The `session.compacted` event carries both sizes.
+- **Decision 3** is `deliveredPicture` again. The form is `delivered_picture_form` on the conversation's record in `internal/runstate/conversation.go`: `rebuilt`, or absent for the whole picture.
+
+The tests are in `internal/chat/refreshsession_test.go`. The guide is [how fresh the picture is](../guides/conversation/how-fresh-the-picture-is.md). The size of the architect's next refresh before and after the change, which the list below asks the run's summary for, was not looked up for this revision.
+
+One case is handled more simply than decision 3 could be read to ask. The picture's text is saved just before the record that names its form. A process that stops between the two can leave text in the rebuilt form read as the whole picture. The next refresh then names the documents left out as new, which is larger than a rebuild, so that turn is served by a rebuild and the record is right again after it.
 
 ## How a reviewer tells it is done
 
