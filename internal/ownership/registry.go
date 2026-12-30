@@ -145,6 +145,9 @@ type Record struct {
 	// PassStartRefused is the scheduled document pass refused its start on two or
 	// more tries in a row (readmodel.ReadRefusedDocumentPass).
 	PassStartRefused bool
+	// HeaderLandingRefused is that pass's weekly header landing refused on two
+	// or more passes in a row (readmodel.ReadRefusedHeaderLanding).
+	HeaderLandingRefused bool
 
 	// Held work: awaiting the harness carrying out a recorded decision, or
 	// admitted work the development manager decided to wait on, and otherwise
@@ -517,6 +520,9 @@ func failingTaskRule(r Record) (Answer, bool) {
 	}
 	if r.PassStartRefused {
 		return owned(MoverDevelopmentManager, "find and fix why the pass is refused its start", "triage decision")
+	}
+	if r.HeaderLandingRefused {
+		return owned(MoverDevelopmentManager, "find and fix why the weekly header landing is refused", "triage decision")
 	}
 	if r.ConversationUnopened {
 		return owned(MoverHarness, "fix what stops the conversation opening", "harness fix")

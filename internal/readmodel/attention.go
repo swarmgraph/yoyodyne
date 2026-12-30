@@ -1079,6 +1079,9 @@ func (a Attention) Whose() string {
 		if a.FailingTask != nil && a.FailingTask.RefusedStart {
 			return a.Mover.Possessive() + " — until it starts, the documents due are not checked by it and no document header is brought up to date; the supervisor tries it again each day and after a restart, and the first pass that starts clears this"
 		}
+		if a.FailingTask != nil && a.FailingTask.RefusedLanding {
+			return a.Mover.Possessive() + " — the documents due are still checked and revised, but no document header is brought up to date until the landing is made; each day's pass tries it again, and the first pass whose landing is not refused clears this"
+		}
 		if a.FailingTask != nil && a.FailingTask.Cause == runstate.PreTurnConversationUnopened {
 			return a.Mover.Possessive() + " — nothing is asked of the role until its conversation opens; what stops it opening is a role no agent fills, a record that will not load, or a session somebody else holds, and the first firing that takes a turn clears this"
 		}
@@ -1649,6 +1652,7 @@ func (a Attention) ownershipRecord() ownership.Record {
 		if a.FailingTask != nil {
 			record.PassFailure = a.FailingTask.Ownership
 			record.PassStartRefused = a.FailingTask.RefusedStart
+			record.HeaderLandingRefused = a.FailingTask.RefusedLanding
 			record.ConversationUnopened = a.FailingTask.Cause == runstate.PreTurnConversationUnopened
 		}
 	case AttentionHold:

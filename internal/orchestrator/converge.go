@@ -288,7 +288,7 @@ func (r Reconciler) Converge(ctx context.Context) (Convergence, error) {
 	}
 	convergence.Worktrees = append(convergence.Worktrees, retried.Worktrees...)
 	convergence.Branches = append(convergence.Branches, retried.Branches...)
-	for _, state := range sweepableWorktrees(recorded) {
+	for _, state := range r.sweepableWorktrees(recorded) {
 		if retriedRuns[state.RunID] || r.putOff(state.RunID, runstate.ReconcileWorktree) != "" {
 			continue
 		}
@@ -472,12 +472,16 @@ func (r Reconciler) retryKeptBranch(ctx context.Context, recorded runstate.State
 // with a finding or an undelivered recovery note still needs that obligation
 // settled, but it occupies no slot in the tail of checkouts kept on disk.
 //
+// Nor is a run whose approved change waits in the merge queue, however old it
+// is (awaitsItsArtifacts), and it takes no slot in the tail either: a long queue
+// must not cost the stopped runs beside it their evidence.
+//
 // The tail is held back from the newest end, and it is a tail of checkouts that
 // are actually there rather than of records: a run whose checkout this sweep
 // found gone has that written onto it whether the sweep is what removed it or
 // something else was, so it drops out of the candidates instead of occupying a
 // slot that was meant to keep somebody's evidence on disk.
-func sweepableWorktrees(recorded []runstate.State) []runstate.State {
+func (r Reconciler) sweepableWorktrees(recorded []runstate.State) []runstate.State {
 	candidates := make([]runstate.State, 0, len(recorded))
 	retired := make([]runstate.State, 0)
 	for _, state := range recorded {
@@ -493,7 +497,7 @@ func sweepableWorktrees(recorded []runstate.State) []runstate.State {
 			}
 			continue
 		}
-		if state.Outstanding() {
+		if r.awaitsItsArtifacts(state) {
 			continue
 		}
 		candidates = append(candidates, state)
@@ -511,6 +515,37 @@ func sweepableWorktrees(recorded []runstate.State) []runstate.State {
 		return retired
 	}
 	return append(retired, candidates[settledWorktreeTail:]...)
+}
+
+// awaitsItsArtifacts reports a run that may still be continued in the checkout
+// and branch it has, so no sweep here may take either: one that still owes a
+// step, or one whose approved change waits in the harness's merge queue. The
+// second has ended and owes nothing itself, but the queue hands its change back
+// to be brought up to date in that checkout when the target moves under it
+// (mergequeuecatchup.go). It stops being one when the landing is recorded on
+// it, it is stopped, or the queue has finished handing the change back, and is
+// swept from then on like any other.
+func (r Reconciler) awaitsItsArtifacts(state runstate.State) bool {
+	return state.Outstanding() || state.AwaitingMergeQueue() && !r.queueHandedBack(state)
+}
+
+// queueHandedBack reports a run whose record still reads as waiting on the
+// merge queue though the queue has finished handing its change back. A change
+// whose work item had closed is handed back with a note on the item and nothing
+// written on the run (MergeQueueRunHandback.HandBack), so only the queue's own
+// record says the wait is over. A hand-back still owed to the run, an entry set
+// aside or passed over for the development manager, and an entry released to
+// move to the other queue mode are not finished, and a queue that cannot be
+// read says nothing: each keeps the run's artifacts.
+func (r Reconciler) queueHandedBack(state runstate.State) bool {
+	if r.MergeQueues == nil {
+		return false
+	}
+	landing, found, err := r.MergeQueues.Landing(state.MergeQueue.Key(), state.MergeQueue.EntryID)
+	if err != nil || !found || landing.PassedOver != nil || landing.Handback == nil {
+		return false
+	}
+	return landing.Handback.HandedBackAt != nil && landing.Handback.TransferTo == ""
 }
 
 // settledAt is when a run stopped being something anybody was watching. A run
@@ -619,7 +654,7 @@ func (r Reconciler) sweepWorktree(ctx context.Context, recorded runstate.State) 
 		}
 		return sweep, pendingNote || hasReconcileFinding(state, runstate.ReconcileWorktree)
 	}
-	if state.Outstanding() {
+	if r.awaitsItsArtifacts(state) {
 		return WorktreeSweep{}, false
 	}
 	kept, releaseDecision := r.recoveryNeedsArtifacts(ctx, state)
@@ -832,7 +867,8 @@ func (r Reconciler) catchUp(ctx context.Context, targetBranch string) gitworktre
 //
 // A run that still owes a step is left entirely alone: settling it may yet need
 // the branch, and reconciliation is what decides that. A run in flight is one of
-// those, so a live developer's branch is never a candidate here.
+// those, so a live developer's branch is never a candidate here, and neither is
+// the branch of a run waiting in the merge queue (awaitsItsArtifacts).
 //
 // The deletion is written onto the run, as the checkout sweep's is and for the
 // same reason. `Artifacts.Preserved()` asks BranchRemoved and nothing else, so a
@@ -843,7 +879,7 @@ func (r Reconciler) catchUp(ctx context.Context, targetBranch string) gitworktre
 // record of it are one act rather than a write against a snapshot something else
 // has moved on from.
 func (r Reconciler) sweepBranch(ctx context.Context, recorded runstate.State, released map[string]runstate.ReleasedClaim) (BranchSweep, bool) {
-	if recorded.Retirement != nil || recorded.Outstanding() || recorded.Branch == "" || recorded.TargetBranch == "" {
+	if recorded.Retirement != nil || r.awaitsItsArtifacts(recorded) || recorded.Branch == "" || recorded.TargetBranch == "" {
 		return BranchSweep{}, false
 	}
 	state, lease, err := r.Store.AdoptRun(ctx, recorded.RunID)
@@ -876,7 +912,7 @@ func (r Reconciler) sweepBranch(ctx context.Context, recorded runstate.State, re
 	// Re-read under the lease, so a run something else settled, retired, or
 	// re-entered in the meantime is never swept from the snapshot this loop
 	// started with.
-	if state.Retirement != nil || state.Outstanding() || state.Branch == "" || state.TargetBranch == "" {
+	if state.Retirement != nil || r.awaitsItsArtifacts(state) || state.Branch == "" || state.TargetBranch == "" {
 		return BranchSweep{}, false
 	}
 	sweep := BranchSweep{
