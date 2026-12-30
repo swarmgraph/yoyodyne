@@ -606,6 +606,9 @@ const (
 	// HeldAwaitingWork is a stoppage she decided to wait on unfinished admitted
 	// work for, which comes back to her once that work is closed.
 	HeldAwaitingWork HeldWait = "work"
+	// HeldAwaitingTime is a stoppage the development manager decided to leave
+	// until a set time, which comes back to them once that time has come.
+	HeldAwaitingTime HeldWait = "time"
 	// HeldAwaitingNamedEpics is a decision she recorded that the harness carries
 	// out once the epics the operator named let its item start.
 	HeldAwaitingNamedEpics HeldWait = "named-epics"

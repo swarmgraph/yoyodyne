@@ -57,9 +57,13 @@ been waiting. The question depends on why the run stopped. Where the harness has
 no words for that, the row says what is known and that the choices are not
 recorded. `yoyo status` ends its line for such an item with the same words.
 
+Where the development manager decided to wait until a set time, the row and the
+card say when that was decided and until when, and ask nothing. Once the time has
+come the question is asked again.
+
 A change the merge queue handed back asks its question only until somebody
 answers it. After that its row says the decision is made and what it waits for:
-the harness, another item, the epics you named, or the item being unparked. One
+the harness, another item, a set time, the epics you named, or the item being unparked. One
 the development manager passed on names the role that has it.
 
 An item can be marked in progress in the tracker without the harness ever having

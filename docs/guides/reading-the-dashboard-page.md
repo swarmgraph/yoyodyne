@@ -460,7 +460,8 @@ entry of a grouping, the card shows the item whole under plain labels: **Id**,
 **Notes**, and **Run**. The state is the one
 [the work items page](dashboard-backlog-delivery-and-document-pages.md#the-work-items-page)
 puts the item in; until a reading has placed the items, the card shows the
-tracker's own **Status** in its place. An item that needs a decision also has
+tracker's own **Status** in its place. **Reason** is the reason the row gives,
+where it gives one and no decision is owed. An item that needs a decision also has
 **Decision**, which is who decides and the question, **What happened**,
 **Choices**, each with what follows from it, and **Waiting since**. A field the item has nothing in says `none`, so a blank
 is never mistaken for a field the page did not read, and prose keeps its line

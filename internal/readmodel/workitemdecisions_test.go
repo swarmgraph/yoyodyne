@@ -290,3 +290,67 @@ func TestAHandedBackChangeAsksOnlyWhereADecisionIsOwed(t *testing.T) {
 		t.Errorf("a decision the harness was refused = %+v, %+v", row, owed)
 	}
 }
+
+// A decision to wait until a set time answers the question until that time, and
+// no longer: until then the row, the card and `yoyo status` say who decided to
+// wait, when and until when, and ask nothing. The times are years away or
+// already past by the test's own moment, so no date it runs on changes it.
+func TestAWaitUntilASetTimeAsksNothingUntilItIsOver(t *testing.T) {
+	t.Parallel()
+	const counted = "1 awaits the development manager's decision"
+	stoppedAt, decidedAt := moment.Add(-2*time.Hour), moment.Add(-time.Hour)
+	stopped := placedRun(1, "ex-a", runstate.StatusFailed, runstate.PhaseChecking)
+	handedBack := approvedRun(placedRun(1, "ex-a", runstate.StatusSucceeded, runstate.PhaseIntegrating))
+	handedBack.MergeQueue = &runstate.MergeQueueAdmissionRecord{EntryID: "mqe-a", Order: 1, TargetBranch: "main", AdmittedAt: moment.Add(-3 * time.Hour)}
+	for name, test := range map[string]struct {
+		run    runstate.State
+		state  WorkItemStateKey
+		waits  WorkItemDetailKey
+		asked  WorkItemDetailKey
+		status string
+	}{"a stopped run": {stopped, WorkItemStopped, DetailWaitsDecided, DetailNeedsDecision, "blocked"},
+		"a stopped run still marked in progress": {stopped, WorkItemStopped, DetailWaitsDecided, DetailNeedsDecision, "in_progress"},
+		"a handed-back change":                   {handedBack, WorkItemApproved, DetailHandedBack, DetailHandedBack, "blocked"}} {
+		read := func(until time.Time) (WorkItemRow, WorkItem, Standing) {
+			run := test.run
+			run.Stops = []runstate.RunStop{{Attempt: 1, StoppedAt: stoppedAt}}
+			run.StopDecisions = []runstate.RecordedStopDecision{{ID: "decision-1", Stop: runstate.StopBinding{Attempt: 1, StoppedAt: stoppedAt},
+				Decision: runstate.TriageDecisionWait, Reason: "the machine is busy", DecidedBy: "development-manager", Conversation: "chat-dm", Turn: 1,
+				DecidedAt: decidedAt, RevisitAfter: until}}
+			sources := placingSources(map[string][]beads.WorkItem{test.status: {{ID: "ex-a", Title: "A"}}}, run)
+			sources.Stoppages = queueLandings{fakeStoppages: fakeStoppages{runs: []runstate.State{run}}, handbacks: map[uint64]runstate.MergeQueueHandback{
+				1: {At: stoppedAt, Continuation: runstate.MergeQueueUnattributed, Reason: "make test failed on the candidate"}}}
+			list, rows := placedRows(t, sources)
+			card := WorkItem{ID: "ex-a"}
+			list.OnCard(&card)
+			return rows["ex-a"], card, ReadStanding(context.Background(), sources)
+		}
+
+		until := moment.AddDate(500, 0, 0)
+		row, card, standing := read(until)
+		says, rendered := waitsUntilSays(decidedAt, until), standing.Render()
+		if row.State != test.state || row.Detail != test.waits || row.Says != says || row.Mover != "The harness" {
+			t.Errorf("%s, before the time: the row is %+v, want it waiting: %s", name, row, says)
+		}
+		if card.Decision != nil || card.Placed == nil || card.Placed.Says != says {
+			t.Errorf("%s, before the time: the card holds %+v and %+v, want the wait and no question", name, card.Placed, card.Decision)
+		}
+		if standing.AwaitingDecision != 0 || standing.AwaitingTime != 1 || !strings.Contains(rendered, says) ||
+			// An item marked in progress is not admitted, so no heading counts it.
+			(test.status == "blocked" && !strings.Contains(rendered, "1 awaits a time the development manager set")) || strings.Contains(rendered, counted) || strings.Contains(rendered, "manager decides") {
+			t.Errorf("%s, before the time: status counts %d decisions and %d waits:\n%s", name, standing.AwaitingDecision, standing.AwaitingTime, rendered)
+		}
+
+		// Once the time is past, and where the record gives a wait no time at all
+		// to end at, the question is asked.
+		row, card, standing = read(moment.Add(-time.Minute))
+		if row.Detail != test.asked || row.Mover != "The development manager decides" || card.Decision == nil || row.Says != card.Decision.Asks || len(card.Decision.Choices) < 2 || card.Placed.Says != "" {
+			t.Errorf("%s, after the time: the row is %+v and the card asks %+v, want the question again", name, row, card.Decision)
+		} else if rendered := standing.Render(); standing.AwaitingDecision != 1 || standing.AwaitingTime != 0 || !strings.Contains(rendered, card.Decision.Says()) {
+			t.Errorf("%s, after the time: status counts %d decisions and does not ask %q:\n%s", name, standing.AwaitingDecision, card.Decision.Says(), rendered)
+		}
+		if row, card, _ = read(time.Time{}); card.Decision == nil || row.Mover != "The development manager decides" {
+			t.Errorf("%s, with no time recorded: the row is %+v, want the question", name, row)
+		}
+	}
+}

@@ -177,7 +177,7 @@ func WorkItemStates() []WorkItemState {
 				detail(DetailDesignFirst, "Needs a design first", "The developer stopped because a design question has to be answered."),
 				detail(DetailCannotBeMet, "Cannot be met as written", "A role said the item cannot be done as it stands."),
 				detail(DetailNeedsDecision, "Needs a decision", "A run stopped, and somebody has to decide what happens. The row says who and what."),
-				detail(DetailWaitsDecided, "Waiting on other work, by decision", "The development manager decided to wait for another item."),
+				detail(DetailWaitsDecided, "Waiting, by decision", "The development manager decided to wait for another item, or until a set time."),
 				detail(DetailDecided, "Decided, waiting for the harness to act", "The decision is recorded, and the harness has to carry it out."),
 			}},
 		{Key: WorkItemApproved, Number: 5, Name: "Approved", Short: "approved", Says: "A reviewer approved the change, and it is on its way to merging.",
@@ -227,11 +227,17 @@ type WorkItemPlace struct {
 	Detail     WorkItemDetailKey `json:"detail"`
 	StateName  string            `json:"state_name"`
 	DetailName string            `json:"detail_name"`
+	// Says is the row's reason, where the item needs no decision; a decision says
+	// its own.
+	Says string `json:"says,omitempty"`
 }
 
-// place is a row's state and detail with their names.
+// place is a row's state and detail with their names, and its reason.
 func (l WorkItemList) place(row WorkItemRow) WorkItemPlace {
 	place := WorkItemPlace{State: row.State, Detail: row.Detail}
+	if _, asked := l.Decisions[row.ID]; !asked {
+		place.Says = row.Says
+	}
 	for _, state := range l.States {
 		for _, detail := range state.Details {
 			if state.Key == row.State && detail.Key == row.Detail {

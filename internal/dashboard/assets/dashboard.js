@@ -1736,6 +1736,9 @@ var standingWarningAgeSeconds = 5 * 60;
     if (standing.awaiting_work) {
       parts.push("waiting on admitted work: " + standing.awaiting_work);
     }
+    if (standing.awaiting_time) {
+      parts.push("waiting until a set time: " + standing.awaiting_time);
+    }
     (standing.documents_waiting_for_slot || []).forEach(function (wait) {
       parts.push(wait.says);
     });
@@ -3289,6 +3292,9 @@ var standingWarningAgeSeconds = 5 * 60;
     if (item.placed) {
       fields.appendChild(field("State", pageWords.stateWord(item.placed.state_name, pageWords.itemTone(item.placed.state, item.placed.detail))));
       fields.appendChild(field("In that state", item.placed.detail_name));
+      if (item.placed.says) {
+        fields.appendChild(field("Reason", item.placed.says, "card-field-prose"));
+      }
     } else {
       fields.appendChild(field("Status", item.status ? pageWords.stateWord(pageWords.said("status", item.status), pageWords.tone("status", item.status)) : ""));
     }

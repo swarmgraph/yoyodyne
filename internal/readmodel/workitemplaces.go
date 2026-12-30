@@ -493,6 +493,9 @@ func (p *workItemPlacer) placeHandedBack(item beads.WorkItem, hold backlog.Hold,
 		at.says, at.mover, at.after = "the development manager decided to wait for another item", "", p.afterItem("Waits on", waits)
 		return at
 	}
+	if p.waitsUntil(hold, &at) {
+		return at
+	}
 	if !hold.Decided {
 		at.decision = p.decisionAboutHold(item.ID, hold, decision, decided)
 		return at
@@ -509,6 +512,18 @@ func (p *workItemPlacer) placeHandedBack(item beads.WorkItem, hold backlog.Hold,
 	}
 	at.mover = moverName(ownership.Resolve(ownership.KindHeldWork, record).Owner)
 	return at
+}
+
+// waitsUntil says a decision to wait until a set time and who ends the wait, and
+// is false where no such wait stands. The hold alone says whether it does, so
+// that the row and the not-startable line never disagree about the time.
+func (p *workItemPlacer) waitsUntil(hold backlog.Hold, at *placed) bool {
+	if hold.WaitsUntil.IsZero() {
+		return false
+	}
+	at.says = waitsUntilSays(hold.WaitDecidedAt, hold.WaitsUntil)
+	at.mover = moverName(ownership.Resolve(ownership.KindHeldWork, ownership.Record{AwaitingTime: true}).Owner)
+	return true
 }
 
 // replacedBy is the open pieces an item was split into by the decision about
@@ -530,6 +545,9 @@ func (p *workItemPlacer) placeHeld(item beads.WorkItem, hold backlog.Hold) place
 	}
 	if waits := strings.TrimSpace(hold.WaitsOn); waits != "" && p.unfinished(waits) {
 		at.detail, at.mover, at.after = DetailWaitsDecided, "", p.afterItem("Waits on", waits)
+	} else if p.waitsUntil(hold, &at) {
+		at.detail, at.since = DetailWaitsDecided, hold.WaitDecidedAt
+		return at
 	} else if hold.Decided {
 		at.detail = DetailDecided
 		at.mover = moverName(ownership.Resolve(ownership.KindHeldWork, ownership.Record{AwaitingCarryOut: true}).Owner)

@@ -1121,6 +1121,9 @@ func (s Standing) heldSplit() string {
 	if s.AwaitingWork > 0 {
 		split += fmt.Sprintf("; %d %s admitted work the development manager decided to wait for", s.AwaitingWork, awaits(s.AwaitingWork))
 	}
+	if s.AwaitingTime > 0 {
+		split += fmt.Sprintf("; %d %s a time the development manager set", s.AwaitingTime, awaits(s.AwaitingTime))
+	}
 	if s.AwaitingNamedEpics > 0 {
 		split += fmt.Sprintf("; %d %s the epics the operator named letting the item start, with the decision already recorded", s.AwaitingNamedEpics, awaits(s.AwaitingNamedEpics))
 	}
