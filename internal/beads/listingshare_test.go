@@ -313,3 +313,31 @@ func TestClientsBuiltLikeProductionShareOneRead(t *testing.T) {
 		t.Fatalf("bd ran %d times for 4 concurrent requests from separate clients, want 1", got)
 	}
 }
+
+// Callers that find a store with no mark yet all start from one mark. A mark
+// made over another would look like a write between them, and each would make
+// its own read of a listing they could share.
+func TestCallersStartingAStoresMarkTogetherGetOneMark(t *testing.T) {
+	for range 20 {
+		store := Client{Dir: listingStore(t)}.answersStore()
+		const callers = 8
+		marks := make([]string, callers)
+		begin := make(chan struct{})
+		var wg sync.WaitGroup
+		for i := range callers {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				<-begin
+				marks[i] = writesTo(store).Mark
+			}()
+		}
+		close(begin)
+		wg.Wait()
+		for i, mark := range marks {
+			if mark == "" || mark != marks[0] {
+				t.Fatalf("caller %d started from mark %q, and caller 0 from %q", i, mark, marks[0])
+			}
+		}
+	}
+}

@@ -36,8 +36,12 @@ type Standing struct {
 	Finding string `json:"finding"`
 	// CheckedAt is the commit the document was last checked against: the
 	// header's checked_at, or a later quick check's landing. It is empty for a
-	// document never checked.
+	// document never checked, and for one whose checks left it no starting
+	// point.
 	CheckedAt string `json:"checked_at,omitempty"`
+	// NeverChecked says no check has ever compared the document with the code
+	// it covers (the function neverChecked), whatever its state.
+	NeverChecked bool `json:"never_checked,omitempty"`
 	// Changes are the commits to the covered code since the last check,
 	// newest first. They are empty for a document never checked, whose
 	// changes cannot be counted from any point.
@@ -176,6 +180,7 @@ func Stand(ctx context.Context, git Git, documents []Document, head string, chec
 			standing, listed = contradicted(standing, listed, document, found), true
 		}
 		if listed {
+			standing.NeverChecked = neverChecked(document, checks[document.ID], seeds)
 			standings = append(standings, standing)
 		}
 	}

@@ -1843,13 +1843,15 @@ span.tree-caret {
 .document-view-head {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: var(--gap-8);
+  margin: var(--gap-8) 0 var(--gap-12);
 }
 
 .document-view-switch {
   display: flex;
+  align-items: center;
   gap: var(--gap-4);
 }
 
@@ -1858,7 +1860,22 @@ span.tree-caret {
   border-color: var(--rule-strong);
   color: var(--ink);
   font-weight: 400;
-  padding: 0.3rem 0.7rem;
+}
+
+.document-view-switch button,
+.document-views button {
+  min-height: 1.5rem;
+  padding: var(--gap-2) var(--gap-8);
+  font-size: var(--size-14);
+}
+
+.document-views button:hover {
+  background: var(--accent-paper);
+}
+
+.document-views button:active {
+  border-color: var(--accent);
+  text-decoration: underline;
 }
 
 .document-view-switch button[aria-pressed="true"] {
@@ -1930,6 +1947,13 @@ span.tree-caret {
    that takes the text's place below 900 pixels wide. */
 .document-page {
   max-width: 96rem;
+  padding-top: var(--gap-16);
+}
+
+/* Less room above the title than other pages leave, so the text starts high in
+   the window. */
+.document-page > header {
+  margin-bottom: var(--gap-8);
 }
 
 .document-page [hidden] {
@@ -1938,13 +1962,13 @@ span.tree-caret {
 
 .reader {
   display: grid;
-  grid-template-columns: minmax(12rem, var(--tree-width, 14rem)) minmax(24rem, 1fr);
+  grid-template-columns: minmax(12rem, var(--tree-width, 19rem)) minmax(24rem, 1fr);
   gap: var(--gap-8) var(--gap-24);
   align-items: start;
 }
 
 .reader[data-panel="open"] {
-  grid-template-columns: minmax(12rem, var(--tree-width, 14rem)) minmax(min(24rem, 100% - 32rem), 1fr) minmax(17rem, var(--side-width, 20rem));
+  grid-template-columns: minmax(12rem, var(--tree-width, 19rem)) minmax(min(24rem, 100% - 32rem), 1fr) minmax(17rem, var(--side-width, 20rem));
 }
 
 /* The page ends 1rem below an open panel rather than the 4rem the body leaves,
@@ -2071,8 +2095,10 @@ span.tree-caret {
   text-align: left;
 }
 
-/* Said to a screen reader when the words on the button appear, and not drawn. */
-.side-heard {
+/* Said to a screen reader and not drawn: the words on the button as they appear,
+   and the whole sentence behind the short counts in the tree. */
+.side-heard,
+.tree-heard {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -2108,7 +2134,7 @@ span.tree-caret {
 }
 
 .reader-tree-list ul {
-  padding-left: 0.9rem;
+  padding-left: var(--gap-12);
 }
 
 /* The triangle's place is as wide on a line with none, and the words beside
@@ -2139,15 +2165,51 @@ span.tree-caret {
   margin-left: 1.5rem;
 }
 
+/* The document being read: its name in bold on a tint, with a line beside it,
+   so it takes no more room than the others. */
 .tree-name[aria-current="page"] {
   font-weight: 700;
 }
 
-.tree-under,
-.tree-unsettled,
+.tree-entry-head[data-here="true"] {
+  background: var(--accent-paper);
+  box-shadow: -3px 0 0 var(--accent);
+}
+
+@media (forced-colors: active) {
+  .tree-entry-head[data-here="true"] {
+    outline: 1px solid Highlight;
+  }
+}
+
+.tree-counts {
+  color: var(--ink-soft);
+  font-size: var(--size-13);
+}
+
 .search-count {
   color: var(--ink-soft);
   font-size: var(--size-14);
+}
+
+/* A note in the tree is one line, never wrapped, that opens to its sentence. */
+.tree-short {
+  display: block;
+  max-width: 100%;
+  min-height: 1.5rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fold.tree-short:hover,
+.about-switch:hover {
+  text-decoration: underline;
+}
+
+.fold.tree-short:active,
+.about-switch:active {
+  background: var(--accent-paper);
 }
 
 .tree-problem,
@@ -2180,7 +2242,20 @@ span.tree-caret {
   background: var(--panel);
   border: 1px solid var(--rule);
   border-radius: var(--radius);
-  padding: 1rem 1.25rem 1.5rem;
+  padding: var(--gap-12) var(--gap-16) var(--gap-24);
+}
+
+/* The document's title, once, above everything said about it. */
+.reading > #document-heading {
+  font-size: var(--size-30);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.document-kind {
+  color: var(--ink-soft);
+  font-size: var(--size-18);
+  font-weight: 400;
 }
 
 .reading-note,
@@ -2203,9 +2278,30 @@ span.tree-caret {
   border: 1px solid var(--rule-strong);
   border-left-width: 4px;
   border-radius: 4px;
+  margin: var(--gap-8) 0;
+  padding: var(--gap-8) var(--gap-12);
+}
+
+/* The one line, folded or open, is the button that folds the rest. */
+.about-switch {
+  display: block;
+  width: 100%;
+  min-height: 1.5rem;
+}
+
+.about-switch .state-word {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+.about-lines {
   max-width: 66ch;
-  margin: 0.75rem 0 1.25rem;
-  padding: 0.5rem 0.8rem;
+  margin-top: var(--gap-8);
+  padding-top: var(--gap-4);
+  border-top: 1px solid var(--rule-strong);
+}
+
+.reading-about .reading-details {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
 .reading-about p {
@@ -2233,7 +2329,8 @@ span.tree-caret {
   padding-left: 1.2rem;
 }
 
-.reading-threads a {
+.reading-threads a,
+.reading-threads .item-open {
   display: inline-block;
   padding: var(--gap-2) 0;
 }
@@ -2777,7 +2874,7 @@ span.tree-caret {
    width, which then holds for every panel. */
 @media (min-width: 900px) {
   .reader[data-panel="open"][data-area="graph"] {
-    grid-template-columns: minmax(12rem, var(--tree-width, 14rem)) minmax(min(24rem, 100% - 32rem), 1fr) minmax(17rem, var(--side-width, 32rem));
+    grid-template-columns: minmax(12rem, var(--tree-width, 19rem)) minmax(min(24rem, 100% - 32rem), 1fr) minmax(17rem, var(--side-width, 32rem));
   }
 
   .reader[data-tree="hidden"][data-panel="open"][data-area="graph"] {
@@ -2820,8 +2917,6 @@ span.tree-caret {
   display: flex;
   flex-wrap: wrap;
   gap: var(--gap-8);
-  margin: 0.5rem 0;
-  font-size: var(--size-16);
 }
 
 .view-entries {

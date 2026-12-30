@@ -87,10 +87,10 @@ func TestTheTreeSaysTheTreeChecksProblemsAndWhoFixesEach(t *testing.T) {
 	placer := "The Lead Product Manager places it under a parent, or retires it."
 	for id, want := range map[string][]TreeProblem{
 		"overview": nil,
-		"queue":    {{Says: "It does not link to its child The order.", FixedBy: "This document's owner adds the link."}},
-		"order":    {{Says: "Its parent, The queue, does not link to it, so a reader of the parent cannot find it.", FixedBy: "The owner of The queue adds the link."}},
-		"lease":    {{Says: "It records no parent, so it is not placed in the document tree.", FixedBy: placer}},
-		"stray":    {{Says: "It records gone as its parent, and no document in the tree has that id.", FixedBy: placer}},
+		"queue":    {{Short: "no link to a child", Says: "It does not link to its child The order.", FixedBy: "This document's owner adds the link."}},
+		"order":    {{Short: "no link from its parent", Says: "Its parent, The queue, does not link to it, so a reader of the parent cannot find it.", FixedBy: "The owner of The queue adds the link."}},
+		"lease":    {{Short: "no parent recorded", Says: "It records no parent, so it is not placed in the document tree.", FixedBy: placer}},
+		"stray":    {{Short: "parent not in the tree", Says: "It records gone as its parent, and no document in the tree has that id.", FixedBy: placer}},
 		"unread":   nil,
 	} {
 		if got := byID[id]; !reflect.DeepEqual(got, want) {
@@ -168,12 +168,17 @@ func TestTheTreeCountsWhatIsUnsettledUnderEachBranch(t *testing.T) {
 	}
 	due := map[string]bool{"queue": true, "order": true, "under-loose": true}
 	countUnsettledBelow(tree, "overview", due)
-	got := map[string]int{}
+	got, own := map[string]int{}, map[string]int{}
 	for _, line := range tree {
-		got[line.ID] = line.UnsettledBelow
+		got[line.ID], own[line.ID] = line.UnsettledBelow, line.Unsettled
 	}
 	want := map[string]int{"overview": 7, "queue": 5, "order": 1, "lease": 2, "quiet": 2, "edited": 2, "loose": 1, "under-loose": 1}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("unsettled below = %v, want %v", got, want)
+	}
+	// Each document's own count, which its page shows, adds up nothing below it.
+	alone := map[string]int{"overview": 0, "queue": 2, "order": 1, "lease": 2, "quiet": 0, "edited": 2, "loose": 0, "under-loose": 1}
+	if !reflect.DeepEqual(own, alone) {
+		t.Fatalf("unsettled = %v, want %v", own, alone)
 	}
 }

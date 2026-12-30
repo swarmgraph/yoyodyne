@@ -324,6 +324,7 @@ func Latest(checks []Check) map[string]doccoverage.CheckResult {
 		id := check.DocumentID
 		if check.sentNothing() {
 			result.SentNothing = true
+			_, result.SentBefore = lastSent[id]
 			if result.From == "" && !result.Whole {
 				result.From = lastSent[id]
 			}
