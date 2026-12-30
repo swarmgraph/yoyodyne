@@ -6,24 +6,25 @@ supports:
     - v1-goals
 covers:
     - internal/chat/blockcalls.go
+    - internal/chat/unsentcalls.go
     - internal/backend/toolcalls.go
     - internal/tooluse/tooluse.go
-checked_at: 45fd7813a11b821eb254ce916d7c8ff64ef507d3
-built: proposed
+checked_at: 1ffa263dcdb3ab09ccf0ae714e0af1d7f04d09a2
+built: built
 parent: conversations
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-18T23:37:53.881579Z
-    reason: 'Answers the bug about writes lost when a role sends a block as a tool call (yoyodyne-xwkz), held for a design. Decides that the role is asked once in the same message, as already built, and is then shown the kept content at every later turn until it writes or drops it; that a grant''s name is read as its block; and that only a write really lost is reported as critical. Read at main 45fd7813: internal/chat/blockcalls.go, internal/backend/toolcalls.go, internal/tooluse/tooluse.go, internal/runstate/conversation.go. Second send: the first was refused for two hyphenated words, now written in plain words.'
+    at: 2026-12-30T17:59:10.595511Z
+    reason: 'The design was still marked proposed though both its pieces (yoyodyne-xwkz.1 and yoyodyne-xwkz.2) landed on December 23, 2026 (yoyodyne-hczrn). Read against main at 1ffa263dc: the kept calls, their section, the drop action and the replacement match rules 3 to 7, and the severities in internal/tooluse/tooluse.go match rule 8. Marks it built, says where the code is, and covers the file that keeps the calls. No rule changes.'
 approved:
     policy: approvals.designs
-    revision: 0
+    revision: 1
     by: harness
-    at: 2026-12-18T23:37:53.881579Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6333, for document-6333.1 under the automatic approval policy
+    at: 2026-12-30T17:59:10.595511Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 118, for document-118.1 under the automatic approval policy
 ---
 # A block a role sent as a tool call is kept until the role writes it or drops it
 
@@ -82,12 +83,12 @@ The conversation's record is the only owner of a kept call. A process that dies 
 
 ## Build pieces
 
-Two pieces, each within the usual size for a work item.
+Two pieces, each within the usual size for a work item. Both have been on main since December 23, 2026. What the introduction above says goes wrong is how it was before they landed.
 
-1. **Keeping, showing and settling.** Rules 2 to 9: the kept calls on the conversation record, keeping them on the three paths in rule 3, the section that opens each turn, settling by writing, the drop action, the warnings and the log records. About 450 to 550 changed lines with tests. Tests cover: a reply that calls a block as a tool, is handed it back, and ends without writing it, after which the next turn shows it and a write settles it; a turn that fails after such a call, after which the next turn shows it; a drop with its reason; and a fifth kept call replacing the oldest with a critical report.
-2. **Recognising a grant's name, and the wording.** Rule 1 and the wording change. About 200 to 300 changed lines with tests. Tests cover: a reply that calls `artifact.design.mutate` and also writes the document block as text is reported as a corrected mistake at warning and never as critical; the table test against the catalog; and the generated section's new headings.
+1. **Keeping, showing and settling. Built** (yoyodyne-xwkz.1). Rules 2 to 9: the kept calls on the conversation record, keeping them on the three paths in rule 3, the section that opens each turn, settling by writing, the drop action, the warnings and the log records. Keeping, showing, settling and dropping are in `internal/chat/unsentcalls.go`, and handing a call back is in `internal/chat/blockcalls.go`. Tests cover: a reply that calls a block as a tool, is handed it back, and ends without writing it, after which the next turn shows it and a write settles it; a turn that fails after such a call, after which the next turn shows it; a drop with its reason; and a fifth kept call replacing the oldest with a critical report.
+2. **Recognising a grant's name, and the wording. Built** (yoyodyne-xwkz.2). Rule 1 and the wording change. Tests cover: a reply that calls `artifact.design.mutate` and also writes the document block as text is reported as a corrected mistake at warning and never as critical; the table test against the catalog; and the generated section's new headings.
 
-The second piece is small, but it touches the tool catalog and the generated instructions rather than the conversation record, so it stays apart for review. Either may land first.
+The second piece is small, but it touches the tool catalog and the generated instructions rather than the conversation record, so it was kept apart for review.
 
 ## How to tell it is done
 
