@@ -8,22 +8,22 @@ supports:
 covers:
     - internal/doccoverage
     - internal/doccheck
-checked_at: 5da0ae07eb7629553b7a2305837dc57f39c9118a
+checked_at: b693ccb350ebea4f0ca4e75e8fb1baca98cf3506
 built: partly built
 parent: documents
 status: active
-revision: 33
+revision: 34
 changed:
     action: amended
     by: architect
-    at: 2026-12-30T16:56:47.503439Z
-    reason: The item that makes a header landing again the same day (yoyodyne-y7tue) landed on main on December 30, 2026 at 07:49 PST, as commit 115f459dd. Section 5 still said the rule was not on main. That sentence now says it is built and when. The three parts about the weekly header landing also get headings of their own, so that a later correction can replace one part rather than the whole section. No rule changes.
+    at: 2026-12-30T21:09:23.424106Z
+    reason: 'Carries the approved change from the label work (yoyodyne-pilry), checked against main at 6f03b55c5: the coloured words on the Design Documents page are now a document''s labels, where it stands against the code is said in a sentence under them, and a planned document says only what the plan needs. The paragraph on the earlier list is shorter, to keep the design within its size. No rule changes.'
 approved:
     policy: approvals.designs
-    revision: 33
+    revision: 34
     by: harness
-    at: 2026-12-30T16:56:47.503439Z
-    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 90, for document-90.1 under the automatic approval policy
+    at: 2026-12-30T21:09:23.424106Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 156, for document-156.1 under the automatic approval policy
 ---
 # Design document upkeep
 
@@ -256,17 +256,17 @@ If the harness already has a command group for documents, these join it under it
 
 ## 9. The Design Documents page
 
-The dashboard's main page carries one link, Design Documents, with the number of documents due beside it, and how many of those contradict another document where any do. The page shows the whole document tree. How the tree is drawn, its filters, its counts and where a document's name leads are decision 17 of [documents pass, what is shown](documents-pass-what-is-shown.md#17-the-tree-page), and what a document's own page shows is section 7 of [the owner document page design](document-tree-as-the-specification.md#7-the-document-page). This section keeps what upkeep itself needs from the page:
+The dashboard's main page carries one link, Design Documents, with the number of documents due beside it, and how many of those contradict another document where any do. The page shows the whole document tree. How the tree is drawn, its labels, its filters, its counts and where a document's name leads are decision 17 of [documents pass, what is shown](documents-pass-what-is-shown.md#17-the-tree-page), and what a document's own page shows is section 7 of [the owner document page design](document-tree-as-the-specification.md#7-the-document-page). This section keeps what upkeep itself needs from the page:
 
-- **A document's state is the one on the list of documents due.** A document on the list of section 4 shows needs update, needs review or current, as a word as well as a colour. Every document that covers code is on that list. A document that covers no code is on it only where something put it there: a check, the review of every design, a contradiction with another document, or a header that does not say whether the document is built. Such a document shows its state like any other. A document that is not on the list shows covers no code.
-- **What is shown for a document on the list.** What the last check found; each contradiction, with both passages; how late it is (days since the first commit it is behind) and how many commits to its covered paths have landed since it was last checked, where there are any; a link comparing those commits, where the remote is on GitHub; and an Open link.
+- **A document's state is the one on the list of documents due.** The coloured words on a line are the document's labels. A document on the list of section 4 says needs update, needs review or current in a sentence under them; a planned document says only that it needs an update or a review, and says nothing where it needs neither. Every document that covers code is on that list. A document that covers no code is on it only where something put it there: a check, the review of every design, a contradiction with another document, or a header that does not say whether the document is built. Such a document says why it is there. A contradiction has a label of its own and quotes both passages, and a document with no code to check says that it covers none. So does a document that is not on the list, unless its header could not be read, which it then says.
+- **What is shown for a document on the list.** What the last check found; each contradiction, with both passages; how late it is (days since the first commit it is behind) and how many commits to its covered paths have landed since it was last checked, where there are any; a link comparing those commits, where the remote is on GitHub; and an Open link. In place of the last check's finding, how late it is and the count of commits, a planned document shows what was found wrong with the plan, or that the plan has not been reviewed, and whether the code it plans to change has moved since it was written.
 - **What epic mode adds.** A document due that no open epic covers is labelled held until epic mode ends, with how it is released. Documents already written and kept waiting for the epics are listed above the tree, each with who has to act next.
 
 The Open link opens the document in a copy of main the harness keeps for reading in its state folder, refreshed when main moves, never the project's own checkout, in the editor kind the configuration names, VS Code by default. Where that copy cannot be refreshed, the page leaves out the Open links and says why.
 
-The page is worked out from what the harness already holds: the documents' headers and text, the record of document checks, main's history, the revisions the roles' conversations keep waiting, the documents kept waiting for the epics, and, while epic mode is on, the open epics and their members. It makes no provider call, and it changes no document and no work. `internal/readmodel/designdocuments.go` takes the reading, `internal/doccoverage/due.go` decides each state, and `internal/dashboard/assets/documents.js` draws the page.
+The page is worked out from what the harness already holds: the documents' headers and text, the record of document checks, main's history, the revisions the roles' conversations keep waiting, the documents kept waiting for the epics, and, while epic mode is on, the open epics and their members. It makes no provider call, and it changes no document and no work. `internal/readmodel/designdocuments.go` takes the reading, `internal/doccoverage/due.go` decides each state, `internal/doccoverage/labels.go` gives the labels, and `internal/dashboard/assets/documents.js` draws the page.
 
-An earlier version of this section had the page list only the documents that cover code, in three groups by state with the current ones hidden. The tree replaced that list (yoyodyne-e749), because a list by state does not show where a document sits or which documents have no place yet; the filters still show only what needs work.
+The tree replaced an earlier list of only the documents that cover code (yoyodyne-e749), because a list by state does not show where a document sits or which have no place yet.
 
 ## Who owns it, restarts, and records already in place
 
