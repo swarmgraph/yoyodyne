@@ -365,7 +365,7 @@ async function highlightWords(page, from, to) {
     }
     window.getSelection().setBaseAndExtent(start.node, start.offset, end.node, end.offset);
   }, [from, to]);
-  await expect(page.locator(".highlight-ask")).toHaveCount(1);
+  await expect(page.locator(".highlight-actions")).toHaveCount(1);
 }
 
 // dragHighlight highlights words with the mouse, pressed on the first
@@ -400,16 +400,8 @@ async function dragHighlight(page, from, to) {
   await page.mouse.down();
   await page.mouse.move(points.end.right, points.end.y, { steps: 8 });
   await page.mouse.up();
-  await expect(page.locator(".highlight-ask")).toHaveCount(1);
-  // The words are read with the page's own button by them hidden, as the
-  // page read them before it put the button there.
-  return page.evaluate(() => {
-    const bar = document.querySelector(".highlight-ask");
-    bar.hidden = true;
-    const words = window.getSelection().toString().trim();
-    bar.hidden = false;
-    return words;
-  });
+  await expect(page.locator(".highlight-actions")).toHaveCount(1);
+  return page.evaluate(() => window.getSelection().toString().trim());
 }
 
 // rightClickPrevented right-clicks an element, or the first letter of the
@@ -481,7 +473,7 @@ for (const size of sizes) {
 
       expect(await contrast(body), "body text contrast").toBeGreaterThanOrEqual(7);
       expect(await contrast(page.locator("#document-check")), "secondary text contrast").toBeGreaterThanOrEqual(4.5);
-      expect(await contrast(page.locator(".tree-unsettled").first()), "secondary text contrast").toBeGreaterThanOrEqual(4.5);
+      expect(await contrast(page.locator(".tree-counts").first()), "secondary text contrast").toBeGreaterThanOrEqual(4.5);
 
       const headings = await formatted.locator("h1, h2, h3").evaluateAll((all) => all.map((h) => parseFloat(getComputedStyle(h).fontSize)));
       expect(new Set(headings).size, "visibly different heading sizes").toBeGreaterThanOrEqual(3);
@@ -542,7 +534,7 @@ for (const size of sizes) {
       // that needs an update, the detail that needs review, and the guide's
       // problem.
       const dashboard = tree.locator(".tree-entry-head", { has: page.getByRole("link", { name: "Dashboard", exact: true }) });
-      await expect(dashboard).toContainText("2 documents directly under it; 5 unsettled here and below");
+      await expect(dashboard).toContainText("2 under it, 5 unsettled in all2 documents directly under it; 5 unsettled here and below");
       await expect(tree).toContainText("Tree problem: It does not link to its child Working on yoyo itself. Who fixes it: This document's owner adds the link.");
       await expect(tree).toContainText("Tree problem: It records no parent, so it is not placed in the document tree. Who fixes it: The Lead Product Manager places it under a parent, or retires it.");
       await expect(tree).toContainText("Not placed in the document tree yet");
@@ -558,7 +550,7 @@ for (const size of sizes) {
       // The document's own problems are said above its text too.
       await openDocument(page, "dashboard");
       await expect(page.locator("#document-problems")).toContainText("It does not link to its child Working on yoyo itself. Who fixes it: This document's owner adds the link.");
-      await expect(page.locator("#document-unsettled")).toHaveText("Unsettled in this document: it needs a review; 1 problem with where it sits in the tree.");
+      await expect(page.locator("#document-unsettled")).toHaveText("Unsettled in this document: 2. It needs a review; 1 problem with where it sits in the tree.");
     });
 
     test("every name in the tree starts to the right of its parent's, in line with the others beside it, wraps under itself, and is in title order", async ({ page }) => {
@@ -704,7 +696,7 @@ for (const size of sizes) {
       await openDocument(page, "sample-goals");
       await expect(page.locator("#document-check")).toContainText("Checked against the code: it covers no code, so it is not checked against the code.");
       await openDocument(page, "overview");
-      await expect(page.locator("#document-unsettled")).toHaveText("Nothing is unsettled in this document.");
+      await expect(page.locator("#document-unsettled")).toHaveText("Unsettled in this document: nothing.");
     });
 
     test("search finds titles and text across every document in the tree, and passages in this document, named in words", async ({ page }) => {
@@ -1236,18 +1228,18 @@ for (const size of sizes) {
       await expect(count).toHaveText("What waits on you: 5");
     });
 
-    test("highlighted words offer Ask about this by the passage they start in, reached by Tab, and open the thread with them quoted", async ({ page }) => {
+    test("words highlighted by keyboard get a button by them, reached by Tab, whose Ask about this opens the thread with them quoted", async ({ page }) => {
       await openDocument(page, "documents-pass");
       await routeThread(page, { messages: [], waiting: false });
       const passage = page.locator("p.passage", { hasText: "Every branch opens and closes" });
       await passage.focus();
       await highlightWords(page, "opens and", "a caret");
-      // The button is straight after the passage the highlight starts in.
-      const bar = page.locator(".highlight-ask");
-      expect(await bar.evaluate((element) => element.previousElementSibling.getAttribute("data-address"))).toBe("17-the-tree-page/1");
+      const bar = page.locator(".highlight-actions");
       await expect(bar).toBeVisible();
       await page.keyboard.press("Tab");
-      await expect(bar.getByRole("button", { name: "Ask about this" })).toBeFocused();
+      await expect(bar.getByRole("button", { name: "Actions" })).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("menuitem", { name: "Ask about this" })).toBeFocused();
       await page.keyboard.press("Enter");
       const box = page.locator("#thread-box");
       await expect(page.locator("#thread")).toHaveAttribute("data-state", "empty");
@@ -1416,7 +1408,7 @@ for (const size of sizes) {
       await expect(page.locator("#passage-menu")).toBeHidden();
       await expect(page.locator("#document-formatted .passage-actions button")).toHaveCount(1);
 
-      // Dragging over a marked passage highlights and opens nothing.
+      // Dragging over a marked passage highlights and opens no thread.
       expect(await dragHighlight(page, "opens and", "a caret")).toContain("opens and closes");
       await expect(page.locator("#side")).toBeHidden();
       await page.evaluate(() => window.getSelection().removeAllRanges());
@@ -1455,7 +1447,8 @@ for (const size of sizes) {
       const message = page.locator("#thread-box");
       const quoted = page.locator("#thread-highlight-words");
       await highlightWords(page, "opens and", "a caret");
-      await page.locator(".highlight-ask button").click();
+      await page.locator(".highlight-actions button").click();
+      await page.getByRole("menuitem", { name: "Ask about this" }).click();
       await expect(quoted).toHaveText("“opens and closes with a caret”");
       await expect(page.locator("#thread-messages li")).toHaveCount(1);
 
@@ -1792,6 +1785,7 @@ for (const size of sizes) {
         await page.locator("#tree-switch").click();
         const treeWas = await widthOf(page, "#tree-box");
         await passageAt(page, caret).click();
+        await expect(passageAt(page, caret)).toHaveAttribute("data-selected", "true");
         const sideWas = await widthOf(page, "#side");
         await page.evaluate(() => {
           window.localStorage.setItem("yoyo-document-tree-width", "250");
@@ -1799,6 +1793,7 @@ for (const size of sizes) {
         });
         await reloaded(page);
         await passageAt(page, caret).click();
+        await expect(passageAt(page, caret)).toHaveAttribute("data-selected", "true");
         expect(await widthOf(page, "#side"), "the conversation").toBe(sideWas);
         await expect(side).toBeHidden();
         await page.locator("#side-switch").click();
@@ -1808,6 +1803,7 @@ for (const size of sizes) {
         return;
       }
       await passageAt(page, caret).click();
+      await expect(passageAt(page, caret)).toHaveAttribute("data-selected", "true");
       await expect(tree).toHaveRole("separator");
       await expect(tree).toHaveAccessibleName("Width of the document tree");
       await expect(side).toHaveAccessibleName("Width of the conversation");
@@ -1816,35 +1812,36 @@ for (const size of sizes) {
         return element.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
       }) });
       const was = await widths();
-      expect([was.tree, was.side]).toEqual([224, 320]);
+      expect([was.tree, was.side]).toEqual([304, 320]);
 
       // By dragging, each on its own, away from its own side of the page.
       await dragEdge(page, "#tree-width", 60);
       await dragEdge(page, "#side-width", -50);
       let now = await widths();
-      expect([now.tree, now.side]).toEqual([284, 370]);
+      expect([now.tree, now.side]).toEqual([364, 370]);
       expect(await page.evaluate(() => window.getSelection().toString()), "a drag highlights nothing").toBe("");
 
       // By keyboard, and a screen reader is told.
       await tree.press("ArrowLeft");
       await side.press("ArrowLeft");
       now = await widths();
-      expect([now.tree, now.side]).toEqual([268, 386]);
-      await expect(tree).toHaveAttribute("aria-valuenow", "268");
+      expect([now.tree, now.side]).toEqual([348, 386]);
+      await expect(tree).toHaveAttribute("aria-valuenow", "348");
       await expect(side).toHaveAttribute("aria-valuetext", "386 pixels wide");
 
       // Kept over a reload, and over hiding and showing.
       await reloaded(page);
       await passageAt(page, caret).click();
+      await expect(passageAt(page, caret)).toHaveAttribute("data-selected", "true");
       now = await widths();
-      expect([now.tree, now.side]).toEqual([268, 386]);
+      expect([now.tree, now.side]).toEqual([348, 386]);
       for (const button of ["#tree-switch", "#side-switch"]) {
         await page.locator(button).click();
         await expect(button === "#tree-switch" ? tree : side).toBeHidden();
         await page.locator(button).click();
       }
       now = await widths();
-      expect([now.tree, now.side]).toEqual([268, 386]);
+      expect([now.tree, now.side]).toEqual([348, 386]);
 
       // Each stops at a narrowest and a widest, and with both at their widest
       // the text can still be read and nothing runs off the page.
@@ -1934,19 +1931,24 @@ for (const size of sizes) {
       };
       for (const title of Object.keys(said)) {
         await expect(head(title), title).toHaveCount(1);
-        await expect(head(title).locator(".tree-under"), title).toHaveCount(said[title] ? 1 : 0);
+        const [short, whole] = await head(title).locator(".tree-counts > span").allTextContents();
         if (said[title]) {
-          await expect(head(title).locator(".tree-under"), title).toContainText(said[title]);
+          expect(whole, title).toContain(said[title] + "; ");
+          expect(short, title).toMatch(new RegExp("^" + parseInt(said[title], 10) + " under it, \\d+ unsettled in all$"));
+        } else {
+          expect(whole, title).not.toContain("directly under it");
+          expect(short, title).toMatch(/^\d+ unsettled$/);
         }
+        // The two forms give one number of unsettled things.
+        expect(whole.includes("nothing unsettled") ? "0" : /(\d+) unsettled here and below$/.exec(whole)[1], title).toBe(/(\d+) unsettled/.exec(short)[1]);
       }
       // Open, then closed, with the unsettled count wholly in the window
       // beside it and not over it.
       const dashboard = head("Dashboard");
       for (const expanded of ["true", "false"]) {
         await expect(dashboard.locator("button.tree-caret")).toHaveAttribute("aria-expanded", expanded);
-        await expect(dashboard.locator(".tree-under")).toBeVisible();
-        await expect(dashboard.locator(".tree-unsettled")).toHaveText(" 5 unsettled here and below");
-        await expect(dashboard.locator(".tree-unsettled")).toBeInViewport({ ratio: 1 });
+        await expect(dashboard.locator(".tree-counts > span").first()).toHaveText("2 under it, 5 unsettled in all");
+        await expect(dashboard.locator(".tree-counts > span").first()).toBeInViewport({ ratio: 1 });
         const inside = await dashboard.evaluate((element) => element.scrollWidth <= element.clientWidth);
         expect(inside, "the line fits its column").toBe(true);
         await dashboard.locator("button.tree-caret").click();
@@ -1963,9 +1965,47 @@ for (const size of sizes) {
         await expect(entry, title).toHaveCount(1);
         await expect(entry.locator(".tree-count"), title).toHaveCount(said[title] ? 1 : 0);
         if (said[title]) {
-          await expect(entry.locator(".tree-count"), title).toContainText(said[title]);
+          await expect(entry.locator(".tree-counts > span"), title).toHaveText([parseInt(said[title], 10) + " under it", said[title]]);
         }
       }
+    });
+
+    test("a document with nothing unsettled of its own and something below says both, and the sentence behind a count shows by pointer and by keyboard", async ({ page }) => {
+      await openDocument(page, "overview");
+      await expect(page.locator("#document-unsettled")).toHaveText("Unsettled in this document: nothing.");
+      if (size.width < 900) {
+        await page.locator("#tree-switch").click();
+      }
+      const tree = page.locator("#tree");
+      const count = tree.locator(".tree-entry-head", { has: page.getByRole("link", { name: "Yoyodyne", exact: true }) }).locator(".tree-counts");
+      const whole = count.locator(".tree-heard");
+      await expect(count.locator("span").first()).toHaveText("2 under it, 5 unsettled in all");
+      const drawn = () => whole.evaluate((element) => element.getBoundingClientRect().height > 10 && getComputedStyle(element).clipPath === "none");
+      expect(await drawn(), "until it is asked for").toBe(false);
+      await count.hover();
+      await expect(whole).toHaveText("you are reading this; 2 documents directly under it; 5 unsettled here and below");
+      expect(await drawn(), "by pointer").toBe(true);
+      await expect(whole).toBeInViewport({ ratio: 1 });
+      await page.mouse.move(0, 0);
+      expect(await drawn()).toBe(false);
+      await tree.getByRole("link", { name: "Yoyodyne", exact: true }).focus();
+      await page.keyboard.press("Tab");
+      await expect(count).toBeFocused();
+      expect(await drawn(), "by keyboard").toBe(true);
+
+      // Both counts take no more lines than the name does with one of them.
+      for (let closed = tree.locator('button.tree-caret[aria-expanded="false"]'); await closed.count() > 0;) {
+        await closed.first().click();
+      }
+      const lines = await tree.locator(".tree-entry-says:has(.tree-counts)").evaluateAll((all) => all.map((says) => {
+        const few = says.querySelector(".tree-counts > span");
+        const words = few.textContent;
+        const tall = (shown) => { few.textContent = shown; return says.getBoundingClientRect().height; };
+        const [least, both] = [Math.min(...words.split(", ").map(tall)), tall(words)];
+        return { name: says.querySelector(".tree-name").textContent, least, both, wide: says.clientWidth };
+      }));
+      expect(lines.length).toBe(8);
+      expect(lines.filter((line) => line.both > line.least), JSON.stringify(lines)).toEqual([]);
     });
 
     test("a highlight over several passages is quoted whole, sent with the question to the passage it starts in, and her answer appears beside it", async ({ page }) => {
@@ -1983,8 +2023,7 @@ for (const size of sizes) {
       expect(words).toContain("caret.");
       expect(words).toContain("What a line shows");
       expect(words).toContain("built first");
-      expect(await page.locator(".highlight-ask").evaluate((element) => element.previousElementSibling.getAttribute("data-address"))).toBe("17-the-tree-page/1");
-      await page.locator(".highlight-ask").getByRole("button", { name: "Ask about this" }).click();
+      await page.getByRole("menuitem", { name: "Ask about this" }).click();
       await expect(page.locator("#thread-box")).toBeFocused();
       await expect(page.locator("#thread-highlight-words")).toHaveText("“" + words + "”");
       await expect(page.locator("#side-quote")).toContainText("Every branch opens and closes with a caret.");
@@ -3379,7 +3418,7 @@ for (const size of sizes) {
         await page.getByRole("button", { name: "Show the document tree" }).click();
       }
       const line = page.locator("#tree .tree-entry", { has: page.locator('.tree-name[href$="/documents/sample-goals"]') }).last();
-      await expect(line.locator(".tree-unsettled")).toHaveText(/ 1 unsettled here and below$/);
+      await expect(line.locator(".tree-counts > span").first()).toHaveText("1 unsettled");
       await expect(line.locator(".tree-open")).toHaveText(open);
     });
 

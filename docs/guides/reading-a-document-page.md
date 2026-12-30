@@ -81,10 +81,15 @@ same button brings it back. This browser remembers which you chose, for every
 document's page. Until you choose, the sidebar is shown on a wide window and
 hidden on one below 900 pixels wide. Each document is indented under its
 parent, and the documents under one parent are in alphabetical order of their
-titles, ignoring case. Each document with others under it says, with its
-branch open or closed, how many are directly under it, such as "24 documents
-directly under it", in the words the Design Documents page uses, and each says
-how much is unsettled at it and below. A document with an edit to an agreed
+titles, ignoring case. Beside each name are its counts. A document with others
+under it says, with its branch open or closed, such as "24 under it, 5 unsettled
+in all": how many are directly under it, in the words the Design Documents page
+uses, and how much is unsettled at it and below it together. One with none under
+it says only "5 unsettled". Rest the pointer on a count, or Tab to it, to read
+the whole sentence behind it, which a screen reader is always given. The line
+above the text, **Unsettled in this document**, counts that document alone and
+says "nothing" where there is nothing, so it can say nothing while the tree
+counts what is unsettled below. A document with an edit to an agreed
 passage that has no outcome yet says how many, which role moves each next, and
 how long it has been open; the line above the text of what is unsettled says
 the same for the document you are reading. Above the tree is a search over the title and
@@ -95,11 +100,14 @@ In the formatted view each paragraph and list entry is a passage: Tab reaches
 each, and a click or Enter selects one. A passage with a thread has a marker at
 its right, and choosing a passage also changes the conversation beside the text,
 as [Finding a thread and opening it](#finding-a-thread-and-opening-it) says.
-Dragging to highlight words selects no passage, and a click on a link in a
-passage only follows the link. What you can do with a passage is in one menu of
+Highlighting words selects no passage and leaves the conversation as it is, and
+[opens the same menu by the words](#acting-on-words-you-highlight). A click on a
+passage waits about a third of a second for a second click, so that a double
+click only highlights. A click on a link in a passage only follows the link. What you can do with a passage is in one menu of
 eight actions: Ask about this, Suggest an edit, What it connects to, What an
 edit would affect, What became of its edits, Its delivery, How it is checked,
-and Copy link. A right click on a passage selects it and opens the menu at the
+and Copy link. The menu's first line names the passage it acts on, by its first
+words. A right click on a passage selects it and opens the menu at the
 pointer. For a keyboard or a touch screen, the selected passage ends in one
 small **Actions** button that opens the same menu. The arrow keys move in it,
 Enter takes an action, and Escape or a press outside it closes it. The browser's
@@ -255,23 +263,16 @@ role offers **Ask again from What became of its edits** instead.
 While a message about a passage is on its way or being answered, the passage's
 marker says **Answer on its way**, whether or not its thread is open.
 
-You can also ask about words you highlight in the formatted text. With words
-highlighted, a small **Ask about this** button appears in the text straight
-after the passage the highlight starts in; Tab reaches it from that passage,
-and a tap or a click works on it too. **Ask about this** in the menu carries
-the highlighted words too, when the menu is opened on a passage the highlight
-runs over; on any other passage it asks about that whole passage. The page's
-security policy refuses styles written in the page's text or in a style
-attribute, and allows the script to set single style properties, which is how
-the menu is placed at the pointer. Asking about highlighted words selects the passage the highlight starts in and opens its thread with the
-highlighted words quoted above the message box and the cursor in it. A
-highlight that runs over several passages is quoted whole and sent about the
-passage it starts in. **Send** carries the exact words with your question,
-beside the document, revision and passage, and the thread shows them with
-your question and her answer beside that passage. Asking about the whole
-passage afterwards sends no highlight. Up to about 8,000 letters of
-highlighted words can be sent; the page says so when there are more. The raw
-view has no passages, so highlighting there offers nothing.
+You can also ask about words you highlight in the formatted text, as [Acting on
+words you highlight](#acting-on-words-you-highlight) says. The highlighted words
+are quoted above the message box, in place of any quoted there and not sent, and
+words you had typed stay in the box. A highlight that runs over several passages
+is quoted whole and sent about the passage it starts in. **Send** carries the
+exact words with your question, beside the document, revision and passage, and
+the thread shows them with your question and her answer beside that passage.
+Asking about the whole passage afterwards sends no highlight. Up to about 8,000
+letters can be sent; where there are more, the page says by the words how many
+too many, and leaves them highlighted.
 
 Words you have written and not sent stay with the passage they are about.
 Clicking another passage puts them aside, with the highlighted words they are
@@ -305,6 +306,35 @@ written against. When the document has moved on, a line above the text says
 so, and opening the draft offers **Compare it with the new text**, **Reconcile
 it with the new text**, which makes it an edit of the text as it reads now, and
 **Cancel the draft**.
+
+## Acting on words you highlight
+
+Highlight words in the formatted text with a mouse or a trackpad, by dragging or
+by a double or triple click, and the menu of actions opens by them once you have
+finished. It stands by the end of the words without covering them, moves with the
+text as you scroll, and moves nothing in the text. The words stay highlighted and
+the keyboard stays where it was, so you can copy them with the menu open. Tab goes
+into the menu. Escape, or a click elsewhere, closes it.
+
+While the words are highlighted and the menu is closed, a small **Actions** button
+stands by them and opens it again. Words highlighted by keyboard or on a touch
+screen get this button, and the menu does not open by itself; Tab from the text
+reaches the button. The button and the menu go when the words are no longer
+highlighted. A right click on the words opens the menu too.
+
+The menu is that of the passage the words start in, which its first line names:
+
+- **Ask about this** carries every highlighted word, in however many passages.
+- **Suggest an edit** opens the editor on that passage with its highlighted words
+  selected. An edit you had already begun there is opened as you left it.
+- The others act on that passage as they do from its own button.
+
+Choosing one makes that passage the selected one, and the conversation follows.
+Words in a heading, a table or a code block are in no passage, so there the menu
+offers only Ask about this, which asks beside the last passage above them. A new
+reading of the page keeps the highlight and the menu. Highlighting in the message
+box, the editor or the conversation opens nothing, and so does the raw view,
+which has no passages.
 
 ## The two sidebars
 
