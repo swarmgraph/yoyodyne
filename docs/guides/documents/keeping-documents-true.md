@@ -590,6 +590,14 @@ document's last check cost. `yoyo status` says the budget under the documents du
 left and where the limit comes from, or, once it is spent, that the documents
 due wait until the next week begins, and when.
 
+### When the scheduled pass is refused its start
+
+Each time the pass cannot start, such as when its weekly header landing is
+refused, the try and its reason are added to the record of document checks.
+From the second such try in a row, across restarts of the supervisor, `yoyo
+status` lists it among the problems, with the latest reason and since when, as
+the development manager's to look into. It goes once a pass starts.
+
 ### The weekly header landing
 
 The first scheduled pass of each week that finds anything to change makes one
@@ -608,6 +616,10 @@ nothing else:
   have to write it again. No revision is recorded for it.
 
 An invariant is left as it is.
+While epic mode is on, the landing covers documents outside the open epics too,
+because it records checks and changes nothing a document says. Its run is
+recorded as started outside the epics (`outside_epics` on the run's record), and
+no epic's progress or budget counts it.
 The landing is the harness's own run: no role wrote it, no conversation holds
 it, nothing is confirmed, and no document's revision log gains an entry. It
 holds one of the document landings (`execution.document_landings`) and never a

@@ -753,10 +753,28 @@ func (s *Store) Point(naming Naming, id, purpose, heldBy string) error {
 // for a document, each that holds or is an item it answers. The run's record is
 // what holds the reservation, so the entry points to it. While epic mode is off
 // nothing is written. A run that is for no open epic is refused: one the decision
-// allowed may have been ended since. withdraw takes back what this reserved,
-// where the run's record was refused and so never made.
-func (s *Store) ReserveRun(runID string, items []string) (withdraw func() error, err error) {
+// allowed may have been ended since.
+func (s *Store) ReserveRun(runID string, items []string) (RunStart, error) {
 	return s.ReserveRunOf(runID, items, epicscope.DocumentWrite{}, false)
+}
+
+// RunStart is what reserving a run's start came to.
+type RunStart struct {
+	// Outside says the run may start while epic mode is on though it is for no
+	// open epic, so nothing was written into any epic's progress. Whoever makes
+	// the run's record says so on it (runstate.State.OutsideEpics).
+	Outside bool
+
+	withdraw func() error
+}
+
+// Withdraw takes back what was reserved, where the run's record was refused and
+// so never made.
+func (r RunStart) Withdraw() error {
+	if r.withdraw == nil {
+		return nil
+	}
+	return r.withdraw()
 }
 
 // ReserveRunOf is ReserveRun for a run that publishes the named write of a
@@ -765,24 +783,23 @@ func (s *Store) ReserveRun(runID string, items []string) (withdraw func() error,
 // it is not refused. For a write he let land, the run's start is recorded in
 // the record of his answers here, before the run's own record is made and the
 // run is handed the document (epicscope.RecordLandStart). letThrough
-// says epic mode does not hold the write, because a person's own command asked
-// for it or it only adds links its owner owes to the document's children
-// (runstate.DocumentPublication.LetThroughEpicMode): where it serves no open
-// epic, nothing is reserved and it is not refused either.
-func (s *Store) ReserveRunOf(runID string, items []string, document epicscope.DocumentWrite, letThrough bool) (withdraw func() error, err error) {
+// says epic mode does not hold the run (runstate.State.LetThroughEpicMode):
+// where it serves no open epic, nothing is reserved and it is not refused
+// either. A run let start for no epic is answered as Outside.
+func (s *Store) ReserveRunOf(runID string, items []string, document epicscope.DocumentWrite, letThrough bool) (RunStart, error) {
 	record, err := epicscope.Read(s.stateRoot, s.product)
 	if err != nil {
-		return nil, err
+		return RunStart{}, err
 	}
 	if !record.On() {
-		return func() error { return nil }, nil
+		return RunStart{}, nil
 	}
 	view, err := Read(s.stateRoot, s.product, record)
 	if err != nil {
-		return nil, err
+		return RunStart{}, err
 	}
 	var reserved []Naming
-	withdraw = func() error {
+	withdraw := func() error {
 		var problems []error
 		for _, naming := range reserved {
 			problems = append(problems, s.change(naming, func(entry *Entry) error {
@@ -805,7 +822,7 @@ func (s *Store) ReserveRunOf(runID string, items []string, document epicscope.Do
 		}
 		_, made, err := s.reserve(Of(epic), Reservation{ID: runReservation(runID), For: "run " + runID, HeldBy: "the record of run " + runID})
 		if err != nil {
-			return nil, errors.Join(err, withdraw())
+			return RunStart{}, errors.Join(err, withdraw())
 		}
 		found = true
 		if made {
@@ -813,20 +830,18 @@ func (s *Store) ReserveRunOf(runID string, items []string, document epicscope.Do
 		}
 	}
 	if record.LetsLand(document) {
+		letThrough = true
 		if err := epicscope.RecordLandStart(s.stateRoot, s.product, document, runID, s.now()); err != nil {
-			return nil, errors.Join(fmt.Errorf("record the start of the run that lands document %s: %w", document.DocumentID, err), withdraw())
-		}
-		if !found {
-			return func() error { return nil }, nil
+			return RunStart{}, errors.Join(fmt.Errorf("record the start of the run that lands document %s: %w", document.DocumentID, err), withdraw())
 		}
 	}
-	if !found && letThrough {
-		return func() error { return nil }, nil
+	switch {
+	case found:
+		return RunStart{withdraw: withdraw}, nil
+	case letThrough:
+		return RunStart{Outside: true}, nil
 	}
-	if !found {
-		return nil, problem
-	}
-	return withdraw, nil
+	return RunStart{}, problem
 }
 
 func runReservation(runID string) string { return "run:" + runID }

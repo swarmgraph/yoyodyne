@@ -460,7 +460,7 @@ func TestARunIsReservedInTheEpicsItIsForAndCanBeTakenBack(t *testing.T) {
 	_, err = store.ReserveRun("run-1", []string{memberA})
 	must(t, err)
 	// A document is for each epic that holds, or is, what it answers.
-	withdraw, err := store.ReserveRun("run-2", []string{memberA, epicB, "yoyodyne-outside"})
+	start, err := store.ReserveRun("run-2", []string{memberA, epicB, "yoyodyne-outside"})
 	must(t, err)
 	if got := reserved(a); !reflect.DeepEqual(got, []string{"the record of run run-1", "the record of run run-2"}) || len(reserved(b)) != 1 {
 		t.Fatalf("reserved %v and %v", got, reserved(b))
@@ -468,11 +468,11 @@ func TestARunIsReservedInTheEpicsItIsForAndCanBeTakenBack(t *testing.T) {
 	// One that found the reservation made takes nothing back.
 	again, err := store.ReserveRun("run-2", []string{epicB})
 	must(t, err)
-	must(t, again())
+	must(t, again.Withdraw())
 	if len(reserved(b)) != 1 {
 		t.Fatal("another start's reservation was taken back")
 	}
-	must(t, withdraw())
+	must(t, start.Withdraw())
 	if len(reserved(a)) != 1 || len(reserved(b)) != 0 {
 		t.Fatalf("taken back, reserved %v and %v", reserved(a), reserved(b))
 	}

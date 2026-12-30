@@ -125,7 +125,9 @@ This guide is for an operator reading the fourth of the four lines `yoyo status`
   build, and the keys, as the harness's move whichever part it is, with what
   brings the part onto a build that reads the file — a
   [recurring task whose firings keep failing before their first turn](reading-what-the-recurring-tasks-found.md#reading-what-the-recurring-tasks-found),
-  with the failure and how many in a row, and a
+  with the failure and how many in a row, the
+  [scheduled document pass refused its start twice in a row](documents/keeping-documents-true.md#when-the-scheduled-pass-is-refused-its-start),
+  with the latest reason and since when, and a
   [pile of collected reports](reporting/what-agents-report.md#whether-the-pile-is-draining) whose
   oldest undecided entry has been waiting more than a week, and its sibling: a
   queue of proposed changes whose oldest undecided one has been waiting more
@@ -366,7 +368,7 @@ your hand**, never under **Yours to decide**.
 | `owed-step` | the harness; the development manager where reconcile cannot settle it without her deciding what becomes of the run's work |
 | `publication` | the harness while it can look up, re-read, re-run, or wait on a red target; the forge while it holds the merge; the development manager for a merge dropped or never asked for |
 | `degraded-service`, `config-mismatch`, `tracker-unanswered`, `forge-certificate`, `factory-stall` | the harness |
-| `failing-task` | the harness for a firing refused before its first turn; for a repeatedly failing pass, the role that resolves its failures, and yours only for a recorded person-only step |
+| `failing-task` | the harness for a firing refused before its first turn; the development manager for the scheduled document pass refused its start twice in a row; for a repeatedly failing pass, the role that resolves its failures, and yours only for a recorded person-only step |
 | `service-copies`, `check-could-not-run`, `heavy-check-kept`, `product-decision`, `unreadable-run`, `low-disk-space`, `test-passed-on-rerun` | the development manager |
 | `epic-step-not-taken` | the role the step is with, which is the Lead Product Manager once work has moved up to her |
 | `conversation-turn-too-large` | the harness: what is left in the turn once everything that may be shortened is shortened is the role's instructions, the picture's fixed sections and the turn itself, so the fix is in the harness |

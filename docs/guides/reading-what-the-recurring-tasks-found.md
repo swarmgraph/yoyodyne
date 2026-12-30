@@ -527,7 +527,11 @@ no agent fills, a conversation record that will not load, or a session somebody
 else is holding. `--json` carries the entry with kind `failing-task`, the task
 as its `id`, and the record under `failing_task`: the task, role, cause, latest
 problem, the count as `failures`, and `first_at`, `raised_at` (the second
-failure), and `latest_at`. The dashboard's list of what is waiting, and on whom, opens
+failure), and `latest_at`. The scheduled document pass refused its start twice in
+a row is an entry of the same kind, marked `refused_start`, though it is no
+recurring task and is in no listing here
+([when the scheduled pass is refused its start](documents/keeping-documents-true.md#when-the-scheduled-pass-is-refused-its-start)).
+The dashboard's list of what is waiting, and on whom, opens
 the same record.
 
 [The channel](reporting/reporting-into-slack.md#a-recurring-task-failing-before-its-first-turn) says

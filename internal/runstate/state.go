@@ -5277,6 +5277,11 @@ type State struct {
 	// item is in no open epic the operator named (epicwait.go). It is cleared
 	// when the run is picked up again.
 	EpicWait *EpicWait `json:"epic_wait,omitempty"`
+	// OutsideEpics records that this run started while epic mode was on though it
+	// is for no open epic, because epic mode does not hold it: a document check's
+	// header landing, or a document let through. Nothing points to the run from
+	// any epic's progress, and its cost counts against none's budget.
+	OutsideEpics bool `json:"outside_epics,omitempty"`
 	// ReadingGuardWait records that this run's review was not started because
 	// the reviewer's provider would not run the guard in front of its reads, and
 	// that the run gave its developer slot back to wait on the product's reading

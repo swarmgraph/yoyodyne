@@ -12,6 +12,7 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/epicprogress"
 	"github.com/mason-bryant/yoyodyne/internal/epicscope"
 	"github.com/mason-bryant/yoyodyne/internal/maystart"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
@@ -75,40 +76,37 @@ func (d StartDecision) refuseDocument(document runstate.DocumentPublication) *Ou
 
 // EpicStarts reserves a run's start for the epics the operator named that it is
 // for, before the run's record is made. The harness wires it to the one writer
-// of their progress (cli's components.epicStarts). withdraw takes it back where
-// the record was refused. document names the write a document's run publishes,
+// of their progress (cli's components.epicStarts). document names the write a document's run publishes,
 // and is empty for every other run, and letThrough says epic mode does not
-// hold that write though it may be in no open epic (epicprogress.Store.ReserveRunOf). Nil is a caller that
-// names no epic.
-type EpicStarts func(runID string, items []string, document epicscope.DocumentWrite, letThrough bool) (withdraw func() error, err error)
+// hold the run though it may be for no open epic (epicprogress.Store.ReserveRunOf).
+// Nil is a caller that names no epic.
+type EpicStarts func(runID string, items []string, document epicscope.DocumentWrite, letThrough bool) (epicprogress.RunStart, error)
 
 // reserve reserves the start of one run. A start that cannot be written down is
 // not made.
-func (e EpicStarts) reserve(state runstate.State) (func() error, error) {
+func (e EpicStarts) reserve(state runstate.State) (epicprogress.RunStart, error) {
 	if e == nil {
-		return func() error { return nil }, nil
+		return epicprogress.RunStart{}, nil
 	}
 	items := []string{state.WorkItemID}
 	var document epicscope.DocumentWrite
-	letThrough := false
 	switch {
 	case state.Document != nil:
 		items = state.Document.EpicItems()
 		document = epicscope.DocumentWrite{DocumentID: state.Document.Candidate.Artifact.ID, WriteID: state.Document.WriteID}
-		letThrough = state.Document.LetThroughEpicMode()
 	case state.OutsideFile != nil:
 		items = []string{state.OutsideFile.For}
 	}
-	withdraw, err := e(state.RunID, items, document, letThrough)
+	start, err := e(state.RunID, items, document, state.LetThroughEpicMode())
 	if err != nil {
 		refused := &OutsideNamedEpicsError{WorkItemID: state.WorkItemID, Decision: maystart.Decision{Answer: maystart.CouldNotTell,
 			Why: fmt.Sprintf("its start could not be written down in its epic's progress (%v)", err), Clears: "that progress can be written, and the epic is open"}}
 		if state.Document != nil {
 			refused.Document = fmt.Sprintf("document %s (%s)", state.Document.WriteID, state.Document.Candidate.Artifact.Title)
 		}
-		return nil, refused
+		return epicprogress.RunStart{}, refused
 	}
-	return withdraw, nil
+	return start, nil
 }
 
 // PieceTexts is why a piece that joined a named epic may not start a developer on
