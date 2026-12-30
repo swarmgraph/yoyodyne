@@ -239,6 +239,11 @@ what it found:
   heading and a code block; that highlighting changes neither the passage chosen
   nor the thread; the button that a keyboard or a touch highlight gets; and a new
   reading of the page.
+- `tests/again.spec.js`: which tests are run a second time, as [the section on
+  that](#a-test-that-ran-out-of-time-or-lost-its-page) says. It opens no
+  dashboard page: it runs the tests in `again/`, written only to end in each of
+  those ways, with this folder's own configuration, and reads what that run
+  printed. It runs in the desktop project alone.
 
 `lists.js` says how each test finds a list (its part of the page, its heading
 and its rows) and how many entries the long sample gives it, so a change that
@@ -341,6 +346,30 @@ them, so you can use a mark on your own branch while you work, as long as none i
 left when you hand the change over; a mark naming no test stops the spec from
 loading.
 
+## A test that ran out of time or lost its page
+
+On a busy computer a test can fail for a reason that says nothing about the
+page. So `make dashboard-browser` and `make dashboard-browser-ready` run a test
+once more, by itself after all the others, when everything it failed with was
+its own overall time limit, setup and teardown included, or its page, context
+or browser closing (`again.js`):
+
+- If it passes the second time, it does not fail the check. If it ends badly
+  again, for any reason, it does.
+- A wrong result is never run again, nor is a check that gave up looking for
+  something the page never showed, nor a test with either beside a time limit.
+- At most three tests are run again. Where more than three ended this way, none
+  is, and the check fails saying how many there were.
+
+The other tests run whatever one of them does. The check's last lines name each
+such test, why, and how it ended the second time:
+
+```
+run again: [phone] work-items.spec.js:236 <the test's name>, because it ended on its own time limit; it passed the second time
+```
+
+The one-process run below runs nothing again.
+
 ## When they cannot run, or ran nothing
 
 Where Node, the packages, or Chromium is missing, each target exits non-zero
@@ -361,15 +390,16 @@ dashboard browser tests: 109 tests ran: 109 passed, 0 marked as expected to fail
   on the quiet sample: 1 test ran: 1 passed, 0 marked as expected to fail and still failing, 0 failed
 ```
 
-Where no test ran, or the browser did not start or closed under a test, it
-prints a line starting `the dashboard browser check failed:` naming the cause,
-and the run fails even where Playwright would have passed it, by counting a
+Where no test ran, or the browser did not start, or closed under a test that did
+not then pass when run again, it prints a line starting `the dashboard browser
+check failed:` naming the cause, and the run fails even where Playwright would have passed it, by counting a
 browser that went away as the failure a marked test expects. In the one-process
 run below, that says nothing against the change, so the reporter prints a line
 starting `the dashboard browser run could not start Chromium as one process:`
 where Chromium would not start, and fails only a run in which no test ran. Only
-each test's last attempt counts, so one that passed on a retry (`--retries`)
-counts as passing. The reporter also writes how many tests ran to the file the
+each test's last attempt counts, so one that passed when run again, by the check
+or by Playwright's `--retries`, is counted as `passed only when tried again` and
+does not fail the run. The reporter also writes how many tests ran to the file the
 Makefile names in `DASHBOARD_BROWSER_COUNT`, and each target fails with the same
 opening words where the tests exit zero without writing a number above zero
 there, so a run whose reporter never ended cannot pass either.
