@@ -48,7 +48,8 @@ package orchestrator
 // again at its next cadence anyway, because the next pass looks at everything
 // this one would have. What a fast retry would buy is turns spent against a
 // provider that is out of capacity, once per pull, for as long as the outage
-// lasts.
+// lasts. A pass that did not fail and left more to do is followed at once
+// (quickstart.go).
 //
 // # The pause and not the intake hold
 //

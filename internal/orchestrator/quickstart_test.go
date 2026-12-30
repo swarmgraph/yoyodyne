@@ -203,3 +203,25 @@ func TestEventsWaitingOnARoleStartItsNextPassAtOnce(t *testing.T) {
 		})
 	}
 }
+
+// An instance its events alone wake is followed at once for the work it left,
+// with no new event and inside the minimum between its passes; one with no
+// triggers passes only when it is asked for, whatever its last pass left.
+func TestAnInstanceWithNoScheduleIsFollowedOnlyWhereItHasTriggers(t *testing.T) {
+	t.Parallel()
+	for name, test := range map[string]struct {
+		on    []config.TriggerEvent
+		quick bool
+	}{"woken by events": {[]config.TriggerEvent{config.TriggerLandings}, true}, "no triggers": {nil, false}} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			b := newQuickBench(t, true)
+			b.pass(append([]scriptedTurn{workLeft("a"), workLeft()}, scriptedTurn{missing: true}, scriptedTurn{missing: true})...)
+			b.trigger.Instances = instance(0, test.on...)
+			next := b.pass(scriptedTurn{result: complete("done")})
+			if (next != nil) != test.quick || (next != nil && next.QuickStart == nil) {
+				t.Fatalf("next pass = %+v, want one started at once: %v", next, test.quick)
+			}
+		})
+	}
+}

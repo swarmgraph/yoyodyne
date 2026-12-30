@@ -45,7 +45,8 @@ package orchestrator
 // which also paces the retry of a pass that failed. And a provider answering
 // nobody leaves it armed and untaken, since a wake made into the outage asks
 // nothing and would be recorded once a pull; the schedule, which the claim
-// paces, is what records the wait.
+// paces, is what records the wait. Neither the settle window nor the minimum
+// holds a pass that follows one which left more to do (quickstart.go).
 //
 // # A pass may be asked for
 //

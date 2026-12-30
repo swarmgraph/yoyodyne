@@ -229,10 +229,12 @@ pick the message size limit.
 
 ### How does a pass that forgot its closing report get asked again?
 `roleConversation.Wake` in `internal/cli/recurring.go`: if the reply has no
-report block it sends `sweep.ReportRequest()` once (`RetryReport` /
-`ReportRetried`); if the block was refused, it sends
-`sweep.CorrectionRequest(reason)` once (`CorrectRefused` /
-`RefusalCorrected`). Repeated pass failures are written into the next pass's
+report block it sends `sweep.ReportRequest()`, once in every turn that leaves
+the report out (`ReportRetried`); the request is not counted as one of the
+pass's turns. If the block was refused, it sends
+`sweep.CorrectionRequest(reason)`, once a pass (`CorrectRefused` /
+`RefusalCorrected`). When a pass goes on without a report, and when it ends, is
+`Trigger.run`'s to decide (`internal/orchestrator/recurring.go`). Repeated pass failures are written into the next pass's
 message by `Trigger.PassFailures`; who they go to is
 `ownership.ResolvePassFailureForRole`, and the end of what a failed turn
 printed is `Session.FailureOutput`.

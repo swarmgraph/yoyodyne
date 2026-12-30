@@ -195,7 +195,7 @@ has stalled the factory ([reading where things stand](../reading-where-things-st
 | Key | What it says |
 | --- | --- |
 | `role` | which role is woken. It must be a role this project configures an agent for; a task naming a role nobody fills is refused rather than discovered as silence. |
-| `every` | the cadence, measured from the last firing rather than against a wall-clock grid. The shortest accepted is `5m`, which is what keeps `1m` written where `1h` was meant from becoming sixty times the spend. |
+| `every` | the cadence, measured from the last firing rather than against a wall-clock grid. The shortest accepted is `5m`, which is what keeps `1m` written where `1h` was meant from becoming sixty times the spend. A pass that ended with more to do is followed sooner than this, within the limits below. |
 | `enabled` | the switch. It is explicit so a task can be turned off for a week without deleting its prompt and cadence. |
 | `prompt` | what the role is told. It is the task, not a personality. |
 | `max_turns` | how many work turns one firing may take, defaulting to 3 and capped at 10. Three things are outside this bound: a request for a missing closing report, made once in each turn that leaves it out, one request to correct a closing report the harness refused, and one turn sending the pass back to decide or ask about an item its passes keep leaving ([reading where things stand](../reading-where-things-stand.md#recurring-passes-over-conversation-work)). |
@@ -244,7 +244,7 @@ What the check reads is fixed in the harness for each role and is not
 configurable: a list a project could edit could hide a change from the role that
 has to act on it. Passes started by anything other than the schedule (a program
 manager's events, the intake brake's summons, a request for a pass, a critical
-report) are never skipped. A program manager instance takes the same two keys
+report, work the last pass left) are never skipped. A program manager instance takes the same two keys
 under its `triggers` block, applied to its scheduled pass:
 
 ```yaml
@@ -363,7 +363,8 @@ three and a half hours.
 [`--budget`](watching-and-waiting.md#watching-instead-of-draining)**, which counts a firing's turns
 exactly as it counts a run it started or a stopped run it delivered — so a
 session given a budget stops on it rather than sweeping past it, and a session
-given none is bounded by the cadence and nothing else.
+given none is bounded by the cadence, and by the limit on passes that start
+without waiting for it because work was left.
 
 **`yoyo pause` is the switch that stops firings**, exactly as it stops runs and
 conversation turns. The pause is read at the start of a pass, before anything is
