@@ -10,22 +10,22 @@ covers:
     - internal/runstate/maintenancetasks.go
     - internal/readmodel/problems.go
     - internal/readmodel/maintenancetasks.go
-checked_at: 7945cd9feeaa5ce2d9293c12413a572551c7c55d
+checked_at: 5da0ae07eb7629553b7a2305837dc57f39c9118a
 built: built
 parent: status-and-factory-health
 status: active
-revision: 4
+revision: 5
 changed:
     action: amended
     by: architect
-    at: 2026-12-27T04:52:38.64407Z
-    reason: Document tree piece 3 (yoyodyne-tsn6c). Since b3584d93, the change that ends a stopped header landing (yoyodyne-rhbdb) taught internal/orchestrator/closeditems.go to close an ended weekly header landing's pull request and delete its branch and checkout at once (endedHeaderLanding). The design said nothing of that case, and its week-long wait and its rejection of deleting a branch read as if they applied. This adds one paragraph saying why that case differs. The only other covered change, a new degraded problem kind in internal/readmodel/problems.go, leaves the design true. Checked against main at dff7c7da.
+    at: 2026-12-30T16:39:09.418887Z
+    reason: 'yoyodyne-y7tue landed on December 30, 2026 (commit 115f459dd): a weekly header landing the merge queue hands back because it no longer merges is made again the same day, as a new run. The paragraph on an ended header landing still said one is never run again within its week. It now says the ended run is never run again and the next landing, the same week or the next, works the moves out afresh. Checked against closeditems.go on main at 5da0ae07e. Nothing else in the section changes.'
 approved:
     policy: approvals.designs
-    revision: 4
+    revision: 5
     by: harness
-    at: 2026-12-27T04:52:38.64407Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7286, for document-7286.1 under the automatic approval policy
+    at: 2026-12-30T16:39:09.418887Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 83, for document-83.1 under the automatic approval policy
 ---
 # Clearing leftovers of finished work
 
@@ -76,7 +76,7 @@ The harness clears after a week without asking anyone for three reasons. A chang
 
 **Reopening.** Reopening the item does not reopen the pull request. The record on the item names the kept branch, so whoever takes the item next can start from it.
 
-**A weekly header landing that ended is not a kept change.** The weekly header landing is the harness's own run that brings document headers up to date, and it has no work item. Once one has ended without landing, nothing can land it, because a header landing is never run again within its week ([the scheduled run within a weekly budget](design-document-upkeep.md#5-the-scheduled-run-within-a-weekly-budget)). So the same step closes its pull request at the first maintenance pass after it ended, without waiting a week and whether or not the development manager has decided its stop, with a comment naming the week and saying every header stays as it was. It deletes the run's branch and removes its checkout, and records the close on the run. Nothing is noted in the tracker, because there is no item. Deleting this branch loses nothing, unlike a kept change: the next week's landing works the header moves out again from the start. A header landing still going, one that succeeded, and one whose change was promoted are left alone. This is in `endedHeaderLanding` in the orchestrator's closed items file.
+**A weekly header landing that ended is not a kept change.** The weekly header landing is the harness's own run that brings document headers up to date, and it has no work item. Once one has ended without landing, nothing can land it, because its run is never run again. A landing made again, in the same week or the next, is always a new run ([the scheduled run within a weekly budget](design-document-upkeep.md#5-the-scheduled-run-within-a-weekly-budget)). So the same step closes the ended run's pull request at the first maintenance pass after it ended, without waiting a week and whether or not the development manager has decided its stop, with a comment naming the week and saying every header stays as it was. It deletes the run's branch and removes its checkout, and records the close on the run. Nothing is noted in the tracker, because there is no item. Deleting this branch loses nothing, unlike a kept change: the next landing, whether it is made again the same day or comes the next week, works the header moves out again from the start. A header landing still going, one that succeeded, and one whose change was promoted are left alone. This is in `endedHeaderLanding` in the orchestrator's closed items file.
 
 **The entry's guidance.** The text an entry shows names the way it will clear: when the harness will clear it, and that she can clear it sooner with the retire decision. It no longer tells anyone to close the pull request on the forge.
 
