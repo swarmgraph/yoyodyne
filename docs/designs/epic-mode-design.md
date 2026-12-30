@@ -13,22 +13,22 @@ covers:
     - internal/epiccheck
     - internal/epicwake
     - internal/epiccost
-checked_at: 0f2379828b5e734cb3e5a3ec99607776efc3ae5e
+checked_at: 3d67bc6a2eaaa1e9e34afacdba35a3465db58c57
 built: partly built
 parent: epic-mode
 status: active
-revision: 11
+revision: 12
 changed:
     action: amended
     by: architect
-    at: 2026-12-28T21:42:12.498097Z
-    reason: 'yoyodyne-k6p43: the limit on how many pieces may join an epic is built as twelve or twice the operator''s members, whichever is larger (yoyodyne-gyhky), and this design still said twelve and that nothing raises it. The whole-epic check now keeps each failing test''s output (yoyodyne-kjw0y), a revision that only adds links to a document''s children may be published (yoyodyne-dhzv8), and document checks and rewrites have a rule of their own. Section 10 becomes a pointer to the design that took it over, and the design links down to its children.'
+    at: 2026-12-30T03:53:06.426776Z
+    reason: 'yoyodyne-x3ma4: the operator asked on December 29, 2026 to answer their own decisions where they meet them, which later includes adding an item to an open epic, keeping one out and setting an epic''s budget from the dashboard. This section said only a command writes the record of named epics. It now says that one other way in is decided and not built, and the limits it keeps: a person''s own token and grant, no change to what the commands refuse, and naming or ending an epic still only at the command line. Nothing the code does today changes.'
 approved:
     policy: approvals.designs
-    revision: 11
+    revision: 12
     by: harness
-    at: 2026-12-28T21:42:12.498097Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7584, for document-7584.1 under the automatic approval policy
+    at: 2026-12-30T03:53:06.426776Z
+    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 215, for document-215.1 under the automatic approval policy
 ---
 # Epic mode
 
@@ -68,6 +68,14 @@ One file for the product, `epic-scope.json`, beside the file that records the ho
 It holds whether epic mode is on, and one entry for each naming of an epic: the epic's item; when, from where and with what words the operator named it; the members, each with when and by which act it was put in, and its title, description and acceptance criteria copied; a copy of the epic's description as it read when named; the items taken out, with his words; any budget; and when it ended and his words. At most one entry for an epic is open. An entry that has ended is never changed or removed.
 
 Only a command the operator runs writes it. Each command is refused to a process the harness launched for a role or started itself, no block a role can write reaches the record, and the scheduler has no call that writes it. A test holds the folder to the list of files that do.
+
+**One other way in is decided and not built: the operator's own act on the dashboard.** On December 29, 2026 the operator asked to answer their own decisions where they meet them (yoyodyne-x3ma4). Once [the dashboard design](dashboard-design.md) names these acts and they are built, the operator may add an item to an open epic, keep one out, and set an epic's budget from the page. Until then the paragraph above is the whole rule. These limits hold for it:
+
+- It is taken only for a request that carries a person's own dashboard token, where that person holds the grant to own intent. The shared token and every role are refused.
+- What the commands refuse does not change. A dashboard the supervisor started is a process the harness started itself, so it could not run the commands. The page calls the function that the command calls after its own refusal, and the token shows that a person is acting.
+- Every other refusal of these commands, such as an item that open work outside the epic could block, holds on the page in the same words.
+- The record says who took the act and where. The test that holds the folder to its list of writers gains the one file that carries these acts.
+- Naming an epic, ending one, and turning epic mode on or off stay at the command line.
 
 **Membership is the recorded list of members and the pieces recorded as joined, and nothing else.** It is never worked out from the tracker: an item's type, a parent link made or moved later, a shared prerequisite and an item a role attaches all leave the scope as it was. The epic itself is not a member and is not run as work of its own. An item belongs to at most one epic the operator has not ended; a delivered epic keeps its items until he ends it.
 
