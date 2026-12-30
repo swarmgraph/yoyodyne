@@ -11,24 +11,82 @@ covers:
     - internal/doccheck/upkeep.go
     - internal/doccheck/one.go
     - internal/doccheck/roundline.go
+    - internal/doccheck/latercheck.go
     - internal/doccoverage/due.go
     - internal/doccoverage/evidence.go
-checked_at: 5a3c66e529c52db26ae3b9ef236a7e78641a9d65
-built: proposed
+checked_at: 5db4aa2f398ca39d1f89c553b1fb9e36592d2b92
+built: built
 parent: design-document-upkeep
+passages:
+    - id: p1.1
+      at: 1-every-check-records-where-its-change-started/1
+      words: 'Every check against the code records from: the'
+      changed: 1
+    - id: p1.2
+      at: 1-every-check-records-where-its-change-started/2
+      words: A check that sent nothing never moves a
+      changed: 1
+    - id: p1.3
+      at: 2-a-still-true-answer-clears-only-what-it-saw/1
+      words: A check clears a document only where it
+      changed: 1
+    - id: p1.4
+      at: 2-a-still-true-answer-clears-only-what-it-saw/2
+      words: evidence in upkeep.go stops starting one commit before
+      changed: 1
+    - id: p1.5
+      at: 3-rounds-take-the-documents-too-large-to-check-later-with-a-larger-allowance/1
+      words: A round still checks the documents behind the
+      changed: 1
+    - id: p1.6
+      at: 3-rounds-take-the-documents-too-large-to-check-later-with-a-larger-allowance/2
+      words: With the calls the round has left out
+      changed: 1
+    - id: p1.7
+      at: 3-rounds-take-the-documents-too-large-to-check-later-with-a-larger-allowance/3
+      words: First the round tries the change from the
+      changed: 1
+    - id: p1.8
+      at: 3-rounds-take-the-documents-too-large-to-check-later-with-a-larger-allowance/4
+      words: Otherwise it hands the covered files whole, as
+      changed: 1
+    - id: p1.9
+      at: 3-rounds-take-the-documents-too-large-to-check-later-with-a-larger-allowance/5
+      words: If neither fits, the round records the document
+      changed: 1
+    - id: p1.10
+      at: 3-rounds-take-the-documents-too-large-to-check-later-with-a-larger-allowance/6
+      words: The week's budget applies to these checks as
+      changed: 1
+    - id: p1.11
+      at: 3-rounds-take-the-documents-too-large-to-check-later-with-a-larger-allowance/7
+      words: When they are checked. A round with no
+      changed: 1
+    - id: p1.12
+      at: 4-a-persons-check/1
+      words: A person's yoyo document check stays at one
+      changed: 1
+    - id: p1.13
+      at: 5-what-status-and-the-list-of-documents-due-say/1
+      words: The round's line (roundline.go) keeps its count of
+      changed: 1
+    - id: p1.14
+      at: 6-mending-the-records-already-written/1
+      words: Records written before this change carry no from.
+      changed: 1
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-26T10:28:30.287866Z
-    reason: Rules on how a document recorded as too large to check gets checked at all (yoyodyne-pcf8k). Written again under design-document-upkeep, whose covers include both internal/doccheck and internal/doccoverage; the first writing was refused because its parent covered only internal/doccheck.
+    at: 2026-12-30T17:29:07.66615Z
+    reason: 'Corrects the built mark, which still said proposed. Both build pieces (yoyodyne-pcf8k and yoyodyne-atm3v) are on main, and each of the six points was read against the code at 5da0ae07e: record.go, one.go, latercheck.go, round.go, roundline.go and upkeep.go in internal/doccheck, and due.go and evidence.go in internal/doccoverage. It adds latercheck.go, which the second piece created, to the code the design covers. No decision changes. It is one of the four corrections yoyodyne-hczrn asks for.'
 approved:
     policy: approvals.designs
-    revision: 0
+    revision: 1
     by: harness
-    at: 2026-12-26T10:28:30.287866Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7261, for document-7261.1 under the automatic approval policy
+    at: 2026-12-30T17:29:07.66615Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 105, for document-105.1 under the automatic approval policy
 ---
 Part of: overview > documents > design-document-upkeep
 
@@ -99,9 +157,7 @@ Nothing waits in memory. The starting point, the mark that something was too lar
 
 ## Build pieces
 
-Two pieces, in this order, each checkable on its own:
+Both pieces are on main. The six points of the ruling were read against the code at 5da0ae07e on December 30, 2026. The section above on what the code does today describes the code as it was before these pieces.
 
-1. **The starting point, and when still true clears** (points 1, 2, 4 and 6), about 450 changed lines. It covers: `from` and `too_large` written to the record, the starting point kept in `Latest` and `standOne`, the guard in point 2, `evidence` corrected, the person's check corrected, and old records mended. Tests: a document recorded as too large is not cleared by a still true check of a later, smaller change alone; a person's check that sends nothing leaves the starting point where it was; an old line of the record with no `from` takes its starting point from the earlier check.
-2. **Later checks in a round** (points 3 and 5), about 500 changed lines. It covers: the second pass over documents recorded as too large, with up to 24 calls each; the check against the covered files whole; the record of a document too large even in parts, and when it is tried again; and the wording of the round's line and of status. Tests: a document whose change is over 64 KiB is checked in parts and cleared; a document whose change needs over 24 calls, but whose covered files fit within 24, is checked against the files; a document too large for both is recorded once and not tried again until its code changes.
-
-The item's first point asks that the run say whether a later round hands over only the change since the check that sent nothing. This design confirms from the code at 5dd83a05 that it does, and the run's summary should say so.
+1. **The starting point, and when still true clears** (points 1, 2, 4 and 6), built by yoyodyne-pcf8k. It covers: `from` and `too_large` written to the record, the starting point kept in `Latest` and `standOne`, the guard in point 2, `evidence` corrected, the person's check corrected, and old records mended. Tests: a document recorded as too large is not cleared by a still true check of a later, smaller change alone; a person's check that sends nothing leaves the starting point where it was; an old line of the record with no `from` takes its starting point from the earlier check.
+2. **Later checks in a round** (points 3 and 5), built by yoyodyne-atm3v in `internal/doccheck/latercheck.go`, `round.go` and `roundline.go`. It covers: the second pass over documents recorded as too large, with up to 24 calls each; the check against the covered files whole; the record of a document too large even in parts, and when it is tried again; and the wording of the round's line and of status. Tests: a document whose change is over 64 KiB is checked in parts and cleared; a document whose change needs over 24 calls, but whose covered files fit within 24, is checked against the files; a document too large for both is recorded once and not tried again until its code changes.
