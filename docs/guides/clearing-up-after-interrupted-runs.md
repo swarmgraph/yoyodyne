@@ -417,6 +417,11 @@ cleared on the same pass, and named — see
 [a registration a run never finished writing](git-maintenance-and-a-diverged-target.md#a-registration-a-run-never-finished-writing)
 for what that shape is and why nothing else clears it. A run still in flight is
 never a candidate — that is a live developer's checkout. Neither is a run whose
+approved change waits in the harness's own merge queue, for its checkout or for
+its branch, however long it waits: if the target moves and the change no longer
+merges, the run brings it up to date in that checkout. Both can go once the
+change has landed, or once the run is stopped and nothing else here keeps them.
+Neither is a run whose
 publication records a merge the forge still holds, for its checkout or for its
 branch, however far past the tail it is: until the forge's merge is confirmed
 or dropped, the kept branch and worktree are what a head that falls behind is
