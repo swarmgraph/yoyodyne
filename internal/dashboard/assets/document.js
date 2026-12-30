@@ -4041,14 +4041,38 @@
     return box;
   }
 
-  // waitingWords is what waits, in words, from the entry's own line, with every
-  // identifier its record gives left out: that of a proposed change, a
-  // document, a question or a directive, the conversation it was raised in, and
-  // any other of full length, such as the report a step was found in. ids is
-  // those, each with what it is of, for the entry's detail to show.
+  // fullIdentifier is an identifier a record is kept under, such as a run's or
+  // a report's, with the words that lead to it.
+  var fullIdentifier = "\\b(?:(?:the|an?) )?(?:([a-z]+) (?=\\1-))?([a-z]+)-[0-9a-f]{16,}\\b";
+
+  function holdsIdentifier(words) {
+    return new RegExp(fullIdentifier).test(words);
+  }
+
+  // stepInBrief is a step for a heading: with a command that holds an
+  // identifier said as the command below, and cut at a word where it is long.
+  // A step that names records outside its commands is not reworded, since which
+  // record each part is about would be lost, so the heading says where it is.
+  function stepInBrief(needs) {
+    var brief = needs.replace(/`[^`]*`/g, function (command) { return holdsIdentifier(command) ? "the command below" : command; });
+    if (holdsIdentifier(brief)) {
+      return "what to do is below, in full";
+    }
+    return brief.length <= 160 ? brief : brief.slice(0, 160).replace(/\s+\S*$/, "") + "…";
+  }
+
+  // waitingWords is what waits, for its entry. says is the heading, from the
+  // entry's own line, with every identifier its record gives left out: that of
+  // a proposed change, a document, a question or a directive, the conversation
+  // it was raised in, and any other of full length. lines is what was taken out
+  // of the heading and is shown whole below it: where a finding is recorded.
+  // ids is each identifier left out, with what it is of; named marks one the
+  // line only mentions, which is listed only where nothing else in the entry
+  // shows it.
   function waitingWords(entry) {
     var says = entry.what || "";
     var ids = [];
+    var lines = [];
     function leaveOut(of, number, words, instead) {
       if (number) {
         ids.push({ of: of, id: number });
@@ -4065,11 +4089,71 @@
     leaveOut("Its identifier", told.id, "directive " + told.id + " ", "a directive ");
     var raisedIn = written.conversation_id || asked.conversation_id;
     leaveOut("Its conversation", raisedIn, " in conversation " + raisedIn, "");
-    says = says.replace(/\b(?:(?:the|a) )?(?:([a-z]+) (?=\1-))?([a-z]+)-[0-9a-f]{32}\b/g, function (found, twice, kind) {
-      ids.push({ of: "The " + kind + " it names", id: found.split(" ").pop() });
-      return "a " + kind;
+    var finding = entry.operator_action;
+    if (finding) {
+      var recorded = says.lastIndexOf(" (found by " + finding.found_by + "; recorded in ");
+      if (recorded >= 0) {
+        says = says.slice(0, recorded);
+      }
+      lines.push("Found by " + finding.found_by + ".", "Recorded in " + finding.recorded_in + ".");
+      if (finding.hold_unread) {
+        lines.push("Not known: " + finding.hold_unread + ".");
+      }
+    }
+    // The line holds the start of a long step, so what it holds of the step is
+    // found by comparing the two.
+    var needs = stepWritten(entry);
+    var at = needs === "" ? -1 : says.indexOf(needs.slice(0, 40));
+    if (at >= 0) {
+      var length = 0;
+      while (length < needs.length && says[at + length] === needs[length]) {
+        length += 1;
+      }
+      says = says.slice(0, at) + stepInBrief(needs) + says.slice(at + length).replace(/^…/, "");
+    }
+    says = says.replace(/`([^`]*)`/g, function (whole, command) {
+      if (!holdsIdentifier(command)) {
+        return whole;
+      }
+      ids.push({ of: "The command it names", id: command, named: true });
+      return "the command below";
     });
-    return { says: says, ids: ids };
+    says = says.replace(new RegExp(fullIdentifier, "g"), function (found, twice, kind) {
+      var what = kind === "amendment" ? "proposed change" : kind;
+      ids.push({ of: "The " + what + " it names", id: found.split(" ").pop(), named: true });
+      return (/^[aeiou]/.test(what) ? "an " : "a ") + what;
+    });
+    return { says: says, lines: lines, ids: ids };
+  }
+
+  // stepWritten is the step a finding or a program manager wrote for a person,
+  // on one line, and empty for an entry that is neither.
+  function stepWritten(entry) {
+    var blocked = (entry.blocked_on_a_human || {}).entry || {};
+    return ((entry.operator_action || {}).needs || blocked.what || "").trim().split(/\s+/).join(" ");
+  }
+
+  // waitingStep is the step whole, as the main page says it, with each command
+  // apart from the words so it can be copied.
+  function waitingStep(step) {
+    var list = document.createElement("ul");
+    list.className = "blocked-step waiting-step";
+    pageWords.stepLines(step).forEach(function (line) {
+      var item = document.createElement("li");
+      item.className = "view-line";
+      if (line.command) {
+        item.appendChild(document.createTextNode((line.lead || "Type") + " "));
+        var command = document.createElement("code");
+        command.className = "blocked-command";
+        command.textContent = line.command;
+        item.appendChild(command);
+        item.appendChild(document.createTextNode(line.says ? ": " + line.says : ""));
+      } else {
+        item.textContent = line.says;
+      }
+      list.appendChild(item);
+    });
+    return list;
   }
 
   // drawWaiting lists only what waits on the owner, each with what it is,
@@ -4134,16 +4218,24 @@
       if (listed.decision) {
         item.appendChild(decideControls(listed.decision));
       } else {
-        var needs = owned.capability || (listed.step && listed.step.command) || "";
-        item.appendChild(paragraph("view-line", "What ends it: " + (owned.remedy || (listed.step && listed.step.does) || "its record does not say") + "."));
-        item.appendChild(paragraph("view-line", "What that needs: " + (needs || "nothing its record names beyond the step itself") + "."));
+        var written = stepWritten(entry);
+        var step = listed.step || (written ? { does: written } : null);
+        item.appendChild(paragraph("view-line", "What ends it: " + (owned.remedy || "its record does not say") + "."));
+        item.appendChild(step ? waitingStep(step)
+          : paragraph("view-line", "What that needs: " + (owned.capability || "nothing its record names beyond the step itself") + "."));
         item.appendChild(paragraph("view-line", listed.key
           ? "It is a decision, but the decisions could not be read, so it is decided from the main page."
           : "Only you can take it, and nothing on this page takes it, so it has no button."));
       }
-      if (words.ids.length > 0) {
+      words.lines.forEach(function (line) { item.appendChild(paragraph("view-line", line)); });
+      var shownAbove = item.textContent;
+      var ids = words.ids.filter(function (each, at) {
+        return !each.named || (shownAbove.indexOf(each.id) < 0 &&
+          !words.ids.some(function (other, before) { return before !== at && other.id.indexOf(each.id) >= 0 && (other.id !== each.id || before < at); }));
+      });
+      if (ids.length > 0) {
         var known = paragraph("view-line waiting-ids", "");
-        words.ids.forEach(function (each, at) {
+        ids.forEach(function (each, at) {
           known.appendChild(document.createTextNode((at > 0 ? "; " : "") + each.of + ": "));
           var number = document.createElement("code");
           number.className = "item-id";

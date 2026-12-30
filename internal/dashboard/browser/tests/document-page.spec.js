@@ -4056,8 +4056,8 @@ for (const size of sizes) {
       await expect(page.locator("#reader")).not.toContainText("how long a tool may be kept");
 
       // Decisions carry approve, decline and ask; a step only a person can
-      // take carries none, and says why it is yours, what ends it and what
-      // that needs.
+      // take carries none, and says why it is yours, what ends it and the
+      // whole command to type.
       await expect(area.locator(".view-entry[data-kind=decision]")).toHaveCount(3);
       for (const decision of await area.locator(".view-entry[data-kind=decision]").all()) {
         for (const act of ["Approve", "Decline", "Ask about it first"]) {
@@ -4068,7 +4068,7 @@ for (const size of sizes) {
       await expect(step).toHaveAttribute("data-kind", "step");
       await expect(step).toContainText("Why it is yours: a step the work item reserves for a person.");
       await expect(step).toContainText("What ends it: take the step and record it.");
-      await expect(step).toContainText("What that needs: yoyo gate record.");
+      await expect(step).toContainText("Type yoyo gate record signing-key --for yoyodyne-ifd.436.1 --by <you> --did \"<what you did>\": records that you took the step");
       await expect(step).toContainText("nothing on this page takes it, so it has no button.");
       await expect(step.getByRole("button", { name: /^(Approve|Decline|Ask about it first)$/ })).toHaveCount(0);
 
@@ -4135,29 +4135,47 @@ for (const size of sizes) {
       const long = "amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d";
       const chat = "chat-91253e0e070c17b0663651cc48602122";
       const found = "report-0c3e4f197af5547b8b6e699ec0a056e2";
-      // A question a role asked, and a step a report found, beside the sample's
-      // own entries, each with its line as the read model words it
-      // (ConcernWait.Says and OperatorAction.Says, internal/readmodel).
+      const stopped = "run-1b6d9a3e5c7f4082b4d6e8f0a2c4e6b8";
+      const handledIn = "run-5e8c1a7d3b9f4620a1c3e5d7f9b1a3c5";
+      const [first, second] = ["amendment-3f9a1c2e8b7d4a605c6e7f8091a2b3c4", "amendment-9d8c7b6a5f4e4d3c2b1a0f9e8d7c6b5a"];
+      // A question a role asked, a step a report found, and a role's batch of
+      // recommendations, beside the sample's own entries, each with its line
+      // as the read model words it (ConcernWait.Says, OperatorAction.Says and
+      // the batch in amendments.go, internal/readmodel), a step over 160
+      // characters cut there.
       const question = { kind: "concern", id: "c4807.1", agent: "product-manager", role: "product-manager", conversation_id: chat, subject: "A billing page for hosted customers" };
+      const finding = (key, subject, needs, found_by, recorded_in) => {
+        const said = needs.length > 160 ? needs.slice(0, 160).trim() + "…" : needs;
+        const command = (needs.match(/`([^`]*)`/) || [])[1];
+        return { identity: "blocked:operator-action:" + key + ":", step: command ? { command, does: needs } : { does: needs }, entry: { kind: "operator-action", id: key, label: "person needed",
+          ownership: { owner: "operator", remedy: "do what the finding asks", capability: "the step the finding names" },
+          operator_action: { key, subject, needs, found_by, recorded_in },
+          what: subject + " needs your hand: " + said + " (found by " + found_by + "; recorded in " + recorded_in + ")" } };
+      };
+      const resume = "yoyo triage resume " + stopped;
+      const login = "log in to the forge again, then type `" + resume + "` so the stopped work goes on";
+      const loginRecorded = "the handling of " + found + " recorded in " + handledIn + ", over the Developer's report from " + stopped;
+      const batch = "decide " + first + " approve; " + second + " decline. The reasons: " + first + " (a change to brief): the page already says this; " + second + " (a change to sample-goals): it would admit work the goals refuse.";
+      const batchRecorded = "the pass of architect-amendments at 2026-12-03 10:00 PST, which `yoyo sweeps --task architect-amendments` shows whole";
       const added = [
         { identity: "blocked:concern:" + chat + "/c4807.1:", decision: "concern:product-manager:c4807.1", entry: { kind: "concern", id: chat + "/c4807.1", label: "question waiting for your answer",
           concern: { concern_id: "c4807.1", conversation_id: chat, agent: "product-manager", role: "product-manager", subject: question.subject },
           what: "concern c4807.1, \"" + question.subject + "\", raised by the Lead Product Manager in conversation " + chat + " about work it cannot place: it serves no goal it can find, waits for the operator's answer" } },
-        { identity: "blocked:operator-action:" + found + ":", entry: { kind: "operator-action", id: found, label: "your hand",
-          what: "the signing key needs your hand: load it (found by the developer; recorded in " + found + ")" } },
+        finding("report:" + found, found, login, "the Lead Product Manager, handling the report", loginRecorded),
+        finding("amendments:architect-amendments@2026-12-03T18:00:00Z", "the architect's batch of 2 proposed changes", batch, "the architect, arguing the undecided changes proposed to its documents on a recurring pass", batchRecorded),
       ];
       await page.route("**/api/standing", async (route) => {
         const response = await route.fetch();
         const body = await response.json();
         body.operator_decisions.push(question);
-        added.forEach(({ identity, decision, entry }) => {
+        added.forEach(({ identity, decision, step, entry }) => {
           body.problems.push({ identity, entry });
-          body.blocked_groups.find((group) => group.key === "yours").entries.push({ identity, decision });
+          body.blocked_groups.find((group) => group.key === "yours").entries.push({ identity, decision, step });
         });
         await route.fulfill({ response, json: body });
       });
       await openDocument(page, "documents-pass", "documents-waiting");
-      await page.getByRole("button", { name: "What waits on you: 7" }).click();
+      await page.getByRole("button", { name: "What waits on you: 8" }).click();
       const area = page.locator("#waiting");
       const change = area.locator(".view-entry", { hasText: long });
       const heading = change.locator(".view-title");
@@ -4170,12 +4188,26 @@ for (const size of sizes) {
       await expect(asked.locator(".view-title")).toHaveText(
         "a question, \"A billing page for hosted customers\", raised by the Lead Product Manager about work it cannot place: it serves no goal it can find, waits for the operator's answer");
       await expect(asked.locator(".waiting-ids")).toHaveText("Its identifier: c4807.1; Its conversation: " + chat);
-      const step = area.locator(".view-entry", { hasText: found });
-      await expect(step.locator(".view-title")).toHaveText("the signing key needs your hand: load it (found by the developer; recorded in a report)");
-      await expect(step.locator(".waiting-ids")).toHaveText("The report it names: " + found);
-      await expect(area.locator(".view-title")).toHaveCount(7);
+      // A step's command and a batch's recommendations stand whole and
+      // unaltered under a heading that holds no identifier.
+      const step = area.locator(".view-entry", { hasText: loginRecorded });
+      await expect(step.locator(".view-title")).toHaveText("a report needs your hand: log in to the forge again, then type the command below so the stopped work goes on");
+      await expect(step.locator(".waiting-step")).toHaveText("Type " + resume + ": " + login);
+      await step.locator(".waiting-step code").click();
+      expect(await page.evaluate(() => String(window.getSelection())), "what one click on the command selects").toBe(resume);
+      await expect(step).toContainText("Found by the Lead Product Manager, handling the report.");
+      await expect(step).toContainText("Recorded in " + loginRecorded + ".");
+      const recommended = area.locator(".view-entry", { hasText: "the architect's batch" });
+      await expect(recommended.locator(".view-title")).toHaveText("the architect's batch of 2 proposed changes needs your hand: what to do is below, in full");
+      await expect(recommended.locator(".waiting-step")).toHaveText("What you can do: " + batch);
+      await expect(recommended).toContainText("Recorded in " + batchRecorded + ".");
+      // No identifier is listed again where the entry already shows it.
+      await expect(step.locator(".waiting-ids")).toHaveCount(0);
+      await expect(recommended.locator(".waiting-ids")).toHaveCount(0);
+      expect((await step.textContent()).split(found).length - 1, "the report is named once").toBe(1);
+      await expect(area.locator(".view-title")).toHaveCount(8);
       for (const title of await area.locator(".view-title").allTextContents()) {
-        expect(title).not.toMatch(/-[0-9a-f]{32}|document-\d+\.\d+|directive-|c\d+\.\d+/);
+        expect(title).not.toMatch(/-[0-9a-f]{16,}|document-\d+\.\d+|directive-|c\d+\.\d+/);
       }
       const document14 = area.locator(".view-entry", { hasText: "document-14.1" });
       await expect(document14.locator(".view-title")).toHaveText(/^a revision of documents-pass .* written by the Lead Product Manager, waits for the operator's approval/);

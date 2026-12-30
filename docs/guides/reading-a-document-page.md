@@ -796,7 +796,8 @@ the goals admit, which only you decide, or a step only a person can take. The
 identifier of a document, a proposed change, a question a role asked you or a
 directive is not in that line, and neither is that of its conversation, or of a
 report or run it names: they stand lower in the entry, after **Its identifier**
-and the like, to read or copy.
+and the like, to read or copy. A command that holds an identifier is "the
+command below" in that line, and stands whole lower down.
 
 - **A decision**, a document waiting for your approval, a proposed change, or
   a question a role asked you, carries **Approve**, **Decline** and **Ask
@@ -816,8 +817,10 @@ and the like, to read or copy.
   the decisions could not be read, the entry says it is decided from the main
   page instead.
 - **A step only a person can take** has no button, because nothing on the
-  page takes it. It says **What ends it** and **What that needs**, such as
-  the command that records it.
+  page takes it. It says **What ends it**, then the step whole, in the words
+  of whoever wrote it, with each command to type set apart so one click
+  selects it, and each answer where the step asks a question. A step a role
+  found also says who found it and where it is recorded.
 
 Then each entry says where it comes from:
 
