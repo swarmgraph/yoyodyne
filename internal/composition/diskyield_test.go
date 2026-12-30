@@ -27,11 +27,13 @@ func TestTheTestAndRaceTargetsGiveWayOnDiskUseOnlyWhereTheyCan(t *testing.T) {
 		"race": {"scripts/race-run.sh", "sh scripts/race-run.sh 'the-go-command' ", 1},
 	}
 	for name, machine := range map[string]struct {
+		// taskpolicy is what the stand-in does; empty is a machine without it.
 		system, taskpolicy string
 		yields             bool
 	}{
 		"macOS":                         {"Darwin", "exit 0", true},
 		"macOS that refuses taskpolicy": {"Darwin", "exit 1", false},
+		"macOS without taskpolicy":      {"Darwin", "", false},
 		"another system":                {"Linux", "exit 0", false},
 	} {
 		for target, suite := range targets {
@@ -39,14 +41,22 @@ func TestTheTestAndRaceTargetsGiveWayOnDiskUseOnlyWhereTheyCan(t *testing.T) {
 				t.Parallel()
 
 				bin := t.TempDir()
-				for program, body := range map[string]string{"uname": "echo " + machine.system, "taskpolicy": machine.taskpolicy} {
+				standIns := map[string]string{"uname": "echo " + machine.system, "taskpolicy": machine.taskpolicy}
+				path := bin + string(os.PathListSeparator) + os.Getenv("PATH")
+				if machine.taskpolicy == "" {
+					// A real Mac keeps taskpolicy in /usr/sbin, so that folder is
+					// left off the path as well as the stand-in.
+					delete(standIns, "taskpolicy")
+					path = strings.Join([]string{bin, "/usr/bin", "/bin"}, string(os.PathListSeparator))
+				}
+				for program, body := range standIns {
 					if err := os.WriteFile(filepath.Join(bin, program), []byte("#!/bin/sh\n"+body+"\n"), 0o755); err != nil {
 						t.Fatal(err)
 					}
 				}
 				command := exec.Command("make", "-n", target, "GO=the-go-command")
 				command.Dir = repositoryRoot
-				command.Env = append(os.Environ(), "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+				command.Env = append(os.Environ(), "PATH="+path)
 				output, err := command.CombinedOutput()
 				if err != nil {
 					t.Fatalf("make -n %s: %v: %s", target, err, output)
