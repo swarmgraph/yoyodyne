@@ -66,6 +66,18 @@
 # once every check passes it prints the commit they ran on and exits 0 with no tag
 # written.
 #
+# In that mode the harness may take GitHub's passing results for this commit in
+# place of running the same checks again (internal/releasecut/github.go). The
+# checks GitHub answers for are the ones scripts/release-checks.github names.
+# With YOYODYNE_RELEASE_CHECKS=listed the harness has settled those, so this
+# leaves out the walkthrough and make check and runs what GitHub cannot stand in
+# for: the macOS tests, the tests GitHub's machines skip, and the release build.
+# With YOYODYNE_RELEASE_CHECK naming one listed check, which GitHub gave no
+# result for, this runs that check and nothing else, leaving out of make test
+# and make race the tests GitHub's machines skip, because the harness has already
+# had them run on their own, once and not under the race detector. With neither
+# set, every check runs here.
+#
 # Requires git 1.9 or newer, for the `:(exclude)` pathspec the cleanliness
 # check uses. Also make, go, python3 -- which compares and stamps the readiness
 # result here as well as rendering the draft in scripts/release-notes.sh --
@@ -141,6 +153,13 @@ refuse_preparation() { printf '\ncut-release: %s\n' "$*" >&2; exit 3; }
 handed_notes="${YOYODYNE_RELEASE_NOTES:-}"
 # The harness's cut names the live tracker here, for the readiness check alone.
 readiness_beads_dir="${YOYODYNE_RELEASE_BEADS_DIR:-}"
+# Which checks the harness's cut leaves to be run here; see the header.
+listed_settled=0
+one_check=""
+if [ "$automatic" = "1" ]; then
+  [ "${YOYODYNE_RELEASE_CHECKS:-}" = "listed" ] && listed_settled=1
+  one_check="${YOYODYNE_RELEASE_CHECK:-}"
+fi
 # Every YOYODYNE_RELEASE_ setting has been read, so all of them are taken out of
 # the environment and nothing this starts inherits one: the walkthrough and
 # make check run this script's own suite, whose practice cuts would otherwise
@@ -153,9 +172,10 @@ unset ${!YOYODYNE_RELEASE_@}
 # the work items, does not. It also takes out the two settings the harness
 # narrows its own checks with -- the packages a change touched, and the tests
 # a repair reruns -- because make check reads them and a release is checked
-# whole.
+# whole. YOYODYNE_LEAVE_OUT_RELEASE_TESTS goes for the same reason, and is set
+# again only for one listed check, below.
 without_tracker() (
-  unset ${!BEADS_@} ${!BD_@} YOYODYNE_CHANGED_GO_PACKAGES YOYODYNE_FAILING_TESTS
+  unset ${!BEADS_@} ${!BD_@} YOYODYNE_LEAVE_OUT_RELEASE_TESTS YOYODYNE_CHANGED_GO_PACKAGES YOYODYNE_FAILING_TESTS
   "$@"
 )
 
@@ -186,6 +206,19 @@ if ! [[ $tag =~ $tag_pattern ]]; then
 fi
 if git -C "$repository" rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
   refuse "$tag already exists. A release is cut once; pick the next tag (latest tag: $latest)"
+fi
+
+if [ -n "$one_check" ]; then
+  if ! sed -n 's/^\([^#|][^|]*[^|[:space:]]\)[[:space:]]*|.*/\1/p' "$repository/scripts/release-checks.github" 2>/dev/null | grep -qxF -- "$one_check"; then
+    refuse "\"$one_check\" is not a check scripts/release-checks.github names, so it was not run and $tag was not cut"
+  fi
+  step "gate: $one_check"
+  if ! (cd "$repository" && without_tracker env YOYODYNE_LEAVE_OUT_RELEASE_TESTS=1 bash -c "$one_check"); then
+    refuse "$one_check is red, so $tag was not cut and nothing was written"
+  fi
+  printf '\n=== gates green\n'
+  printf 'checked commit: %s\n' "$(git -C "$repository" rev-parse HEAD)"
+  exit 0
 fi
 
 step "the commit $tag would name"
@@ -538,25 +571,37 @@ if [ "$stamp_current" != "1" ]; then
 fi
 printf 'docs/releases/%s.md carries this reading, so %s names a commit whose notes say what was true of it\n' "$tag" "$tag"
 
-step "gate: the getting-started walkthrough"
-printf 'A release is what the install path consumes, so the documented first hour\n'
-printf 'is walked before the tag exists rather than after it is published.\n\n'
-walk_log="$(mktemp "${TMPDIR:-/tmp}/cut-release-walk.XXXXXX")"
-if ! without_tracker bash "$walkthrough" 2>&1 | tee "$walk_log"; then
-  named="$(grep 'FAIL:' "$walk_log" || true)"
-  if [ -n "$named" ]; then
-    printf '\nwhat the walkthrough found:\n%s\n' "$named" >&2
-  else
-    printf '\nthe walkthrough did not finish:\n%s\n' "$(tail -5 "$walk_log")" >&2
+if [ "$listed_settled" != "1" ]; then
+  step "gate: the getting-started walkthrough"
+  printf 'A release is what the install path consumes, so the documented first hour\n'
+  printf 'is walked before the tag exists rather than after it is published.\n\n'
+  walk_log="$(mktemp "${TMPDIR:-/tmp}/cut-release-walk.XXXXXX")"
+  if ! without_tracker bash "$walkthrough" 2>&1 | tee "$walk_log"; then
+    named="$(grep 'FAIL:' "$walk_log" || true)"
+    if [ -n "$named" ]; then
+      printf '\nwhat the walkthrough found:\n%s\n' "$named" >&2
+    else
+      printf '\nthe walkthrough did not finish:\n%s\n' "$(tail -5 "$walk_log")" >&2
+    fi
+    refuse "the getting-started walkthrough is red, so $tag was not cut and nothing was written"
   fi
-  refuse "the getting-started walkthrough is red, so $tag was not cut and nothing was written"
-fi
 
-step "gate: make check"
-# The release workflow runs this after the tag push. Running it here means a
-# red check costs a rerun rather than a pushed tag with no release behind it.
-if ! without_tracker "$make_program" -C "$repository" check; then
-  refuse "make check is red, so $tag was not cut and nothing was written"
+  step "gate: make check"
+  # The release workflow runs this after the tag push. Running it here means a
+  # red check costs a rerun rather than a pushed tag with no release behind it.
+  if ! without_tracker "$make_program" -C "$repository" check; then
+    refuse "make check is red, so $tag was not cut and nothing was written"
+  fi
+else
+  step "gate: the macOS tests"
+  if ! without_tracker "$make_program" -C "$repository" test-macos; then
+    refuse "the macOS tests are red, so $tag was not cut and nothing was written"
+  fi
+
+  step "gate: the tests GitHub's machines skip"
+  if ! without_tracker "$make_program" -C "$repository" test-release; then
+    refuse "the tests GitHub's machines skip are red, so $tag was not cut and nothing was written"
+  fi
 fi
 
 step "build: the archives and their checksums for $tag"

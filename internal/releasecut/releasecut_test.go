@@ -233,6 +233,7 @@ func buildFixture(t *testing.T, notes, publishes bool) *fixture {
 	}
 	script := `#!/usr/bin/env bash
 mode="$(cat '` + f.mode + `' 2>/dev/null || echo green)"
+echo "$YOYODYNE_RELEASE_CHECKS:$YOYODYNE_RELEASE_CHECK" >> '` + f.mode + `.ran'
 [ "$YOYODYNE_RELEASE_CUT" = "automatic" ] || { echo "cut-release: not run in the harness's mode" >&2; exit 9; }
 case "$mode" in
   preparation) echo "cut-release: docs/releases/$1.md does not carry a readiness result matching this reading" >&2; exit 3 ;;
@@ -384,7 +385,7 @@ func TestADecidedReleaseIsCutPushedAndRecorded(t *testing.T) {
 	records := f.records(t)
 	if len(records) != 1 || records[0].State != runstate.ReleaseCutPushed || records[0].Commit != commit || records[0].MainCommit != main ||
 		records[0].ReadinessVerdict != "ready" || records[0].ReadinessDefinition != "release-readiness@abc123" ||
-		records[0].NotesDigest == "" || len(records[0].Gates) != len(gates) || !records[0].Noted || !records[0].Reported {
+		records[0].NotesDigest == "" || len(records[0].Gates) != len(gatesOf(checkPlan{})) || !records[0].Noted || !records[0].Reported {
 		t.Fatalf("records = %+v, want one pushed cut carrying its intent", records)
 	}
 	notes := f.tracker.noted()
@@ -564,7 +565,7 @@ func (f *fixture) intent(t *testing.T, commit string) runstate.ReleaseCut {
 		SchemaVersion: runstate.ReleaseCutSchemaVersion, ProductID: "calc", Version: "v0.6.0",
 		WorkItemID: "calc-fvn", Commit: commit, MainCommit: main, State: runstate.ReleaseCutIntent,
 		ReadinessVerdict: "ready", ReadinessDefinition: "release-readiness@abc123", NotesDigest: digest,
-		Gates: gates, CutBy: "an earlier pass", RecordedAt: f.now, UpdatedAt: f.now,
+		Gates: gatesOf(checkPlan{}), CutBy: "an earlier pass", RecordedAt: f.now, UpdatedAt: f.now,
 	}
 	if err := f.cuts.Put(recorded); err != nil {
 		t.Fatal(err)
