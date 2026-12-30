@@ -793,8 +793,10 @@ makes, a role's decision that only needs your hand to type it, and anything
 waiting on a role are never on it. Each entry says what sort of thing it is,
 what it is in one line of words, and **Why it is yours**, in words: a change to what
 the goals admit, which only you decide, or a step only a person can take. The
-identifier of a document, a proposed change or a directive is not in that line:
-it stands lower in the entry, after **Its identifier**, to read or copy.
+identifier of a document, a proposed change, a question a role asked you or a
+directive is not in that line, and neither is that of its conversation, or of a
+report or run it names: they stand lower in the entry, after **Its identifier**
+and the like, to read or copy.
 
 - **A decision**, a document waiting for your approval, a proposed change, or
   a question a role asked you, carries **Approve**, **Decline** and **Ask

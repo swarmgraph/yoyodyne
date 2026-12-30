@@ -4133,8 +4133,31 @@ for (const size of sizes) {
 
     test("an entry of what waits on you leaves its identifier out of its heading, keeps it below to copy, and nothing in the list runs past its edge", async ({ page }) => {
       const long = "amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d";
+      const chat = "chat-91253e0e070c17b0663651cc48602122";
+      const found = "report-0c3e4f197af5547b8b6e699ec0a056e2";
+      // A question a role asked, and a step a report found, beside the sample's
+      // own entries, each with its line as the read model words it
+      // (ConcernWait.Says and OperatorAction.Says, internal/readmodel).
+      const question = { kind: "concern", id: "c4807.1", agent: "product-manager", role: "product-manager", conversation_id: chat, subject: "A billing page for hosted customers" };
+      const added = [
+        { identity: "blocked:concern:" + chat + "/c4807.1:", decision: "concern:product-manager:c4807.1", entry: { kind: "concern", id: chat + "/c4807.1", label: "question waiting for your answer",
+          concern: { concern_id: "c4807.1", conversation_id: chat, agent: "product-manager", role: "product-manager", subject: question.subject },
+          what: "concern c4807.1, \"" + question.subject + "\", raised by the Lead Product Manager in conversation " + chat + " about work it cannot place: it serves no goal it can find, waits for the operator's answer" } },
+        { identity: "blocked:operator-action:" + found + ":", entry: { kind: "operator-action", id: found, label: "your hand",
+          what: "the signing key needs your hand: load it (found by the developer; recorded in " + found + ")" } },
+      ];
+      await page.route("**/api/standing", async (route) => {
+        const response = await route.fetch();
+        const body = await response.json();
+        body.operator_decisions.push(question);
+        added.forEach(({ identity, decision, entry }) => {
+          body.problems.push({ identity, entry });
+          body.blocked_groups.find((group) => group.key === "yours").entries.push({ identity, decision });
+        });
+        await route.fulfill({ response, json: body });
+      });
       await openDocument(page, "documents-pass", "documents-waiting");
-      await page.getByRole("button", { name: "What waits on you: 5" }).click();
+      await page.getByRole("button", { name: "What waits on you: 7" }).click();
       const area = page.locator("#waiting");
       const change = area.locator(".view-entry", { hasText: long });
       const heading = change.locator(".view-title");
@@ -4143,8 +4166,16 @@ for (const size of sizes) {
       await expect(change.locator(".waiting-ids")).toHaveText("Its identifier: " + long);
       await change.locator(".waiting-ids code").selectText();
       expect(await page.evaluate(() => String(window.getSelection())), "what a copy takes").toBe(long);
+      const asked = area.locator(".view-entry", { hasText: "c4807.1" });
+      await expect(asked.locator(".view-title")).toHaveText(
+        "a question, \"A billing page for hosted customers\", raised by the Lead Product Manager about work it cannot place: it serves no goal it can find, waits for the operator's answer");
+      await expect(asked.locator(".waiting-ids")).toHaveText("Its identifier: c4807.1; Its conversation: " + chat);
+      const step = area.locator(".view-entry", { hasText: found });
+      await expect(step.locator(".view-title")).toHaveText("the signing key needs your hand: load it (found by the developer; recorded in a report)");
+      await expect(step.locator(".waiting-ids")).toHaveText("The report it names: " + found);
+      await expect(area.locator(".view-title")).toHaveCount(7);
       for (const title of await area.locator(".view-title").allTextContents()) {
-        expect(title).not.toMatch(/(chat|amendment)-[0-9a-f]{32}|document-\d+\.\d+|directive-/);
+        expect(title).not.toMatch(/-[0-9a-f]{32}|document-\d+\.\d+|directive-|c\d+\.\d+/);
       }
       const document14 = area.locator(".view-entry", { hasText: "document-14.1" });
       await expect(document14.locator(".view-title")).toHaveText(/^a revision of documents-pass .* written by the Lead Product Manager, waits for the operator's approval/);

@@ -4041,6 +4041,37 @@
     return box;
   }
 
+  // waitingWords is what waits, in words, from the entry's own line, with every
+  // identifier its record gives left out: that of a proposed change, a
+  // document, a question or a directive, the conversation it was raised in, and
+  // any other of full length, such as the report a step was found in. ids is
+  // those, each with what it is of, for the entry's detail to show.
+  function waitingWords(entry) {
+    var says = entry.what || "";
+    var ids = [];
+    function leaveOut(of, number, words, instead) {
+      if (number) {
+        ids.push({ of: of, id: number });
+        says = says.replace(words, function () { return instead; });
+      }
+    }
+    var change = entry.amendment || {};
+    var written = entry.document_approval || {};
+    var asked = entry.concern || {};
+    var told = entry.directive || {};
+    leaveOut("Its identifier", change.id, " (" + change.id + ")", "");
+    leaveOut("Its identifier", written.write_id, "document " + written.write_id + ", ", "");
+    leaveOut("Its identifier", asked.concern_id, "concern " + asked.concern_id + ", ", "a question, ");
+    leaveOut("Its identifier", told.id, "directive " + told.id + " ", "a directive ");
+    var raisedIn = written.conversation_id || asked.conversation_id;
+    leaveOut("Its conversation", raisedIn, " in conversation " + raisedIn, "");
+    says = says.replace(/\b(?:(?:the|a) )?(?:([a-z]+) (?=\1-))?([a-z]+)-[0-9a-f]{32}\b/g, function (found, twice, kind) {
+      ids.push({ of: "The " + kind + " it names", id: found.split(" ").pop() });
+      return "a " + kind;
+    });
+    return { says: says, ids: ids };
+  }
+
   // drawWaiting lists only what waits on the owner, each with what it is,
   // why it is the owner's, what can be done about it, and where it comes
   // from, in one of the four states every list on the dashboard has, each
@@ -4048,31 +4079,6 @@
   // entry that has not changed is left on the page as it stands, with its work
   // item open and whatever is half written in it, and so is a changed entry
   // the owner is writing in, until what he wrote is sent.
-  // waitingWords is what waits, in words, from the entry's own line, with the
-  // identifiers its record gives a document, a proposed change or a directive
-  // left out: ids is those, for the entry's detail to show.
-  function waitingWords(entry) {
-    var says = entry.what || "";
-    var ids = [];
-    if (entry.amendment && entry.amendment.id) {
-      ids.push(entry.amendment.id);
-      says = says.replace(" (" + entry.amendment.id + ")", "");
-    }
-    if (entry.document_approval && entry.document_approval.write_id) {
-      ids.push(entry.document_approval.write_id);
-      says = says.replace("document " + entry.document_approval.write_id + ", ", "");
-      if (entry.document_approval.conversation_id) {
-        ids.push(entry.document_approval.conversation_id);
-        says = says.replace(" in conversation " + entry.document_approval.conversation_id, "");
-      }
-    }
-    if (entry.directive && entry.directive.id) {
-      ids.push(entry.directive.id);
-      says = says.replace("directive " + entry.directive.id + " ", "a directive ");
-    }
-    return { says: says, ids: ids };
-  }
-
   function drawWaiting(keep) {
     var area = document.getElementById("waiting");
     var into = document.getElementById("waiting-entries");
@@ -4136,12 +4142,12 @@
           : "Only you can take it, and nothing on this page takes it, so it has no button."));
       }
       if (words.ids.length > 0) {
-        var known = paragraph("view-line waiting-ids", words.ids.length === 1 ? "Its identifier: " : "Its identifier, and its conversation's: ");
+        var known = paragraph("view-line waiting-ids", "");
         words.ids.forEach(function (each, at) {
-          known.appendChild(document.createTextNode(at > 0 ? ", " : ""));
+          known.appendChild(document.createTextNode((at > 0 ? "; " : "") + each.of + ": "));
           var number = document.createElement("code");
           number.className = "item-id";
-          number.textContent = each;
+          number.textContent = each.id;
           known.appendChild(number);
         });
         item.appendChild(known);
