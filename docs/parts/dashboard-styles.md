@@ -224,11 +224,7 @@ In `internal/dashboard/assets`, `dashboard.css` holds the styles every dashboard
 
 The change that builds a rule takes its line off this list, and corrects the tables above and [the lists of state words, edges and parts](dashboard-state-words-and-parts.md).
 
-| Rules | Built by |
-|---|---|
-| 10, 11 and 12 | the dashboard's buttons (yoyodyne-8a8zs.7) |
-
-The document page item (yoyodyne-8a8zs.9) builds the document tree's short counts and the one line that opens to the lines about a document, and adds them to [the list of parts](dashboard-state-words-and-parts.md#the-parts).
+The list is empty: every rule is built on the dashboard's own pages. The document page item (yoyodyne-8a8zs.9) builds the document tree's short counts and the one line that opens to the lines about a document, and adds them to [the list of parts](dashboard-state-words-and-parts.md#the-parts).
 
 ## How to test it
 
@@ -239,7 +235,8 @@ The document page item (yoyodyne-8a8zs.9) builds the document tree's short count
 | 3, 4 and 9 | tests of folding and ten rows, moments without a zone, and nothing running off the page |
 | 8, 15 and 16 | `styles_test.go` reads the page files: only the named colours, type sizes and gaps, no label in capitals or spaced letters, and the contrast of each text and background pair in both schemes |
 | 13 and 14 | `page-words.test.js`: every value in the table of words has one of the five colours. `state-words.spec.js`, in the browser: the one shape, and each card's edge |
-| 6, 10, 11, 12 and 17 | browser tests: no movement when less motion is asked for; a button with no style is quiet and a panel has at most one solid one; heights at 390 pixels; the three looks; the line at the foot |
+| 10, 11 and 12 | `buttons.spec.js`, in the browser, on every page and panel: a button with no style is quiet and a panel has at most one solid one; heights at 390 pixels; the three looks, and the contrast of a button's words in each, in both schemes |
+| 6 and 17 | browser tests: no movement when less motion is asked for; the line at the foot |
 
 The reviewer judges rules 1, 2, 5 and 7, helped by the page copies saved with its tests.
 
