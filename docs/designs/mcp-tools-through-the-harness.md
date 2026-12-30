@@ -16,26 +16,26 @@ covers:
     - internal/review/mcpcalls.go
     - internal/readmodel/mcpcalls.go
     - internal/backend/conformance/mcp_test.go
-checked_at: 27c62a6eb713f509758cbb5ba867018fda3ac99f
+checked_at: 2639bbe3f810bb99ab6c78db0215b2a2fc866f23
 built: partly built
 parent: conversations
 status: active
-revision: 8
+revision: 9
 changed:
     action: amended
     by: architect
-    at: 2026-12-08T21:49:31.454094Z
-    reason: 'Moving links to failure accounts (yoyodyne-ezq6): this section named the second reading for tools and message intake by its old path under docs/diagnoses, which no longer exists on main; it now names docs/history/diagnoses/yoyodyne-ifd-437-84-9b.md, checked present at main 27c62a6e. Nothing else in the section changes, and the code list is restated unchanged.'
+    at: 2026-12-30T05:38:05.45524Z
+    reason: 'Document upkeep: section 1 and one line under Risks accepted still put MCP credentials in the keychain or in the product''s mcp/ folder, and a local server''s folder in mcp/<server>/. Checked against internal/mcpcredential/mcpcredential.go at main 2639bbe3: both stores name one file in the services folder, a local server''s folder is in the services folder, and the product''s start moves what earlier builds left. Nothing else changes.'
 approved:
     policy: approvals.designs
-    revision: 8
+    revision: 9
     by: harness
-    at: 2026-12-08T21:49:31.454094Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5730, for document-5730.1 under the automatic approval policy
+    at: 2026-12-30T05:38:05.45524Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 156, for document-156.1 under the automatic approval policy
 ---
 # MCP tools through the harness
 
-Part of: conversations
+Part of: overview > conversations
 
 ## What this is for
 
@@ -92,8 +92,8 @@ agents:
 - **A server with a `url` states `sign_in`,** one of `token`, where the operator puts a token in the store himself, `oauth`, where the harness signs in as section 8 says, or `connector`, where calls go through the Claude account's own connector for that service, as section 8 says for Slack. `connector` is accepted only for Slack's address in the first build, and such a server names no `credential`. One that states none of these is refused when the configuration loads.
 - **`tools` names every tool of that server the project will ever use, each marked `read` or `act`.** `read` means the call changes nothing outside the harness; `act` means it may. The project states this, because what a server says about its own tools is untrusted. A tool the server offers and this list does not name cannot be called by anyone.
 - **`agents.<name>.mcp_tools` lists exact names, written as server and tool.** There are no wildcards, and the default is empty, so a project that says nothing has no MCP calls at all.
-- **Credentials are named by store and never by path.** `credential` is `keychain`, the item `yoyo-mcp.<product id>.<server>` under the account `yoyo`, or `file`, `<server>.token` under the project's state directory in `mcp/`, readable only by the user the harness runs as. This follows `dashboard_token`. A free path was rejected because one line of configuration could then send any file on the machine to a remote server.
-- **A local server keeps its own login in its own directory.** It runs with `mcp/<server>/` under the project's state directory as both its working directory and its home, so its login files are there and nowhere an agent can read them. `credential`, where set for a command, is passed in the environment variable `credential_env` names.
+- **Credentials are named by store and never by path.** `credential` is `keychain` or `file`, and both name the same file: `services/secrets/yoyo-mcp.<product id>.<server>` under the state directory, readable only by the user the harness runs as. It is in the services folder, which every session the harness starts is refused. `keychain` is the name earlier builds used for the login keychain, and nothing is read from the keychain now. A `<server>.token` file an earlier build left in the product's `mcp/` folder is not read there; the product's next start moves it, or leaves it and says why where it is not safe to move. This follows `dashboard_token`. A free path was rejected because one line of configuration could then send any file on the machine to a remote server.
+- **A local server keeps its own login in its own directory.** It runs with `services/mcp/<product id>/<server>/` under the state directory as both its working directory and its home, so its login files are there and nowhere an agent can read them. The product's next start moves a folder an earlier build kept at `mcp/<server>/` under the product's state directory, or leaves it and says why where it is not safe to move. `credential`, where set for a command, is passed in the environment variable `credential_env` names.
 
 **Who may set it.** All of this is the operator's, as an account is. The typed write of section 6 of portable agent configuration refuses `mcp` and `mcp_tools`, and a developer's change cannot touch `.yoyodyne/`. A role may recommend a tool. The operator sets it once, and nothing is asked call by call.
 
@@ -286,7 +286,7 @@ This route is not meant to last. It holds only while Mason has no Slack app. If 
 - **Text in a result can try to steer an agent.** Framing it as data lowers this and cannot remove it. Read tools alone for developers and scheduled callers are what limit the harm.
 - **A role could copy a private result into the tracker,** whose export is in the repository. Role instructions say never to. The harness cannot tell, so this is left to instruction and is not enforced.
 - **The claude.ai account's connectors are not reused,** except Slack's, through section 8's route. Each other service needs its own server and login, set up once.
-- **A stored refresh token is a lasting key to the service.** It sits in the keychain or a file only the harness's user can read, as every credential here does. Anyone who can act as that user can use it.
+- **A stored refresh token is a lasting key to the service.** It sits in a file in the services folder that only the harness's user can read and that every session the harness starts is refused, as every MCP credential here does. Anyone who can act as that user can use it.
 - **A model stands between the decided Slack call and the call made.** Section 8 limits the session to one tool and checks its output against the decided call, so a different call is caught and recorded as failed; it is not prevented before it happens.
 
 ## Alternatives rejected
