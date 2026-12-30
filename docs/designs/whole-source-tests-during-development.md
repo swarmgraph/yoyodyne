@@ -4,21 +4,54 @@ kind: design
 title: Tests that read the whole checkout run in every change's checks before review
 supports:
     - v1-goals
-built: proposed
+built: built
 parent: checks-design
+passages:
+    - id: p1.1
+      at: how-a-project-declares-such-tests-in-any-language/1
+      words: The harness needs no new setting for this.
+      changed: 1
+    - id: p1.2
+      at: how-a-project-declares-such-tests-in-any-language/2
+      words: A path check (path_checks). This is a command,
+      changed: 1
+    - id: p1.3
+      at: how-a-project-declares-such-tests-in-any-language/3
+      words: The project's own check command, which can read
+      changed: 1
+    - id: p1.4
+      at: how-a-project-declares-such-tests-in-any-language/4
+      words: Once the checks design's one narrowing policy is
+      changed: 1
+    - id: p1.5
+      at: what-this-repository-does/1
+      words: This repository keeps its declaration where it already
+      changed: 1
+    - id: p1.6
+      at: what-this-repository-does/2
+      words: The second line keeps the word documents, so
+      changed: 1
+    - id: p1.7
+      at: what-this-repository-does/3
+      words: This also gives the effect the checks design
+      changed: 1
+    - id: p1.8
+      at: when-it-runs/1
+      words: It runs in the checks a run makes
+      changed: 1
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-25T22:49:33.887401Z
-    reason: 'yoyodyne-ifd.429.312: resends document-7116.1, refused because it covered two scripts outside its parent checks-design''s covers. It now names no code; the scripts and Makefile are covered by the running-the-checks guide, as a new paragraph says. Otherwise unchanged.'
+    at: 2026-12-30T21:50:20.788661Z
+    reason: 'yoyodyne-hczrn: the header said proposed, but the build landed on December 27 (yoyodyne-ifd.429.312). Checked against main c64a30b0a and marked built. The decision and the rejected alternatives are unchanged; the section on what happened before is put in the past, the measured cost is written in, and the build section says what was built.'
 approved:
     policy: approvals.designs
-    revision: 0
+    revision: 1
     by: harness
-    at: 2026-12-25T22:49:33.887401Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7118, for document-7118.1 under the automatic approval policy
+    at: 2026-12-30T21:50:20.788661Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 170, for document-170.1 under the automatic approval policy
 ---
 # Tests that read the whole checkout run in every change's checks before review
 
@@ -26,17 +59,17 @@ Part of: overview > checks > checks-design
 
 This design answers the item asking that tests which scan the whole source run while a change is developed (yoyodyne-ifd.429.312). It serves the goal that development runs nearly autonomously: a failure a developer could have been shown before review should not cost a repair round after it, and in the run on where each named epic stands (yoyodyne-9k1y.10) two of four repair attempts went on such tests and the stop left all three developer slots empty. It sits under [the checks design](checks-design.md), whose section on narrowing a run's checks it applies to this repository now, before that design's one narrowing policy is built.
 
-It was written against main at commit b3584d93.
+It was written against main at commit b3584d93, and checked again on December 30, 2026 against main at c64a30b0a, once it was built.
 
-It names no code of its own. The files its build changes, `scripts/check-scope.sh`, its test and the Makefile, are already covered by the guide on running the checks, `docs/guides/developing-yoyo/running-the-checks.md`, and that guide is the document a later change to them makes stale.
+It names no code of its own. The files its build changed, `scripts/check-scope.sh`, its test and the Makefile, are already covered by the guide on running the checks, `docs/guides/developing-yoyo/running-the-checks.md`, and that guide is the document a later change to them makes stale.
 
-## What happens today
+## What happened before this
 
-Before review, this repository's `make test` runs only the Go packages a change touches, with the packages that import them, as the harness hands them in `YOYODYNE_CHANGED_GO_PACKAGES`. `scripts/check-scope.sh` decides what runs. It prints a second line reading `documents` only when the change also touches a file outside every Go package, such as a document, the Makefile, a script or the configuration. Only then does the Makefile run `DOCUMENT_TESTS` beside the packages. `DOCUMENT_TESTS` is the list of every test that reads this checkout from outside its own package.
+Before review, this repository's `make test` runs only the Go packages a change touches, with the packages that import them, as the harness hands them in `YOYODYNE_CHANGED_GO_PACKAGES`. `scripts/check-scope.sh` decides what runs. It printed a second line reading `documents` only when the change also touched a file outside every Go package, such as a document, the Makefile, a script or the configuration. Only then did the Makefile run `DOCUMENT_TESTS` beside the packages. `DOCUMENT_TESTS` is the list of every test that reads this checkout from outside its own package.
 
-`DOCUMENT_TESTS` is already complete. A test in `internal/composition` finds every test that climbs out of its package to the top of the checkout and fails when one is missing from the list. Both tests from that run are on it: the audit of directive disposition reads in `internal/directive`, and the audit in `internal/runstate` of what writes a run's record from outside that package.
+`DOCUMENT_TESTS` was already complete. A test in `internal/composition` finds every test that climbs out of its package to the top of the checkout and fails when one is missing from the list. Both tests from that run were on it: the audit of directive disposition reads in `internal/directive`, and the audit in `internal/runstate` of what writes a run's record from outside that package.
 
-So the list exists and is held against the source. What is missing is that a change made only of Go files never runs it, and the check of the whole module on the merge candidate is the first to meet these tests.
+So the list existed and was held against the source. What was missing was that a change made only of Go files never ran it, and the check of the whole module on the merge candidate was the first to meet these tests.
 
 ## Decision
 
@@ -63,22 +96,26 @@ It runs in the checks a run makes before review, whose failure goes back to the 
 
 ## Cost
 
-The list includes the doccheck tests, and the audit that reads the types of every package in the module to find what writes a run's record. That adds time to every narrowed `make test`, and the time has not been measured. The build measures it. On this machine, it times a narrowed `make test` for a change touching one small package, three times before the change and three times after, and records the figures on the item. If the median adds more than five minutes, the developer reports it to the architect. The architect then decides whether to split the list into tests that read Go source and tests that read only documents. This was rejected for now, because nothing holds a shorter list complete, and a test missing from it is the failure this design removes.
+The list includes the doccheck tests, and the audit that reads the types of every package in the module to find what writes a run's record. That adds time to every narrowed `make test`.
 
-## Build piece
+The developer of the build measured it on this machine, for a change touching one small package. The median of three runs was 35 seconds before the change (35, 26 and 40) and 169 seconds after it (169, 138 and 175). So it adds about 2 minutes 14 seconds. The figures are recorded on the item.
 
-One item, about 200 changed lines. That is under the range, but there is no neighbour touching the same files in flight, and the change is checked on its own by the scope test.
+The limit set before measuring was five minutes. Had the median added more, the architect would have decided whether to split the list into tests that read Go source and tests that read only documents. It did not, so the list stays whole. Splitting it has a cost of its own: nothing holds a shorter list complete, and a test missing from it is the failure this design removes.
 
-1. `scripts/check-scope.sh` prints the second line for `test` for every change that touches a file other than only the tracker's exports, with its reason on standard error. Its comments, and the Makefile's comments above `test` and `DOCUMENT_TESTS`, are updated.
-2. `scripts/check-scope-test.sh`: the cases that expect a change touching only Go files to run no listed tests now expect them. A new case changes only a Go file in one scratch package and shows that `make test` runs that package and a listed test in another package. A further case has the stand-in `go` fail that listed test, and shows that `make test` exits with a failure.
-3. The running-the-checks guide says the list runs for every change.
-4. The measurement above, recorded on the item.
+## What was built
+
+One item, which landed on December 27, 2026 (yoyodyne-ifd.429.312):
+
+1. `scripts/check-scope.sh` prints the second line for `test` for every change that touches a file other than only the tracker's exports, with its reason on standard error. Its comments, and the Makefile's comments above `test` and `DOCUMENT_TESTS`, say so.
+2. `scripts/check-scope-test.sh` holds it. One case changes only a Go file in one scratch package, and shows that `make test` runs that package and the listed tests in other packages. Another has the stand-in `go` fail a listed test in another package, and shows that `make test` exits with a failure. A third shows that a change to only the tracker's export runs nothing.
+3. The guide on running the checks, and the guide on where checks run, say the list runs for every change.
+4. The measurement above.
 
 ## How a reviewer checks it
 
 - A change touching only Go files in one package runs, in its narrowed `make test`, every test `DOCUMENT_TESTS` names, and a failure there fails the check before review.
 - The race check selects exactly what it did before for every case in the scope test.
-- Nothing outside `scripts/`, the Makefile and the guide changes. No harness code reads a language, and no new setting exists.
+- No harness code reads a language, and no new setting exists.
 - The measurement is recorded on the item.
 - `make test` passes.
 
@@ -87,5 +124,5 @@ One item, about 200 changed lines. That is under the range, but there is no neig
 - **A new harness setting naming the tests that read the whole source.** Path checks and the project's own command already let any project say this. A third way would sit beside them and drift from them.
 - **A path check in `.yoyodyne/config.yaml` running the list on every source change.** It works, but this repository's check configuration is changed through its own reviewed path rather than by a developer run. The Makefile already holds the list and its guard.
 - **Adding the tests' packages to the narrowed packages.** That would run `internal/orchestrator` and `internal/runstate` whole on every change, which is the load narrowing exists to avoid. The list runs those tests by name.
-- **Leaving the tests to the merge candidate's check of the whole module.** That is today's behaviour, and it is the cost this design removes.
+- **Leaving the tests to the merge candidate's check of the whole module.** That was the behaviour before this design, and it is the cost this design removes.
 - **Having the harness find tests that read the whole source.** That would build Go into the harness, which the goal of supporting any language rules out.
