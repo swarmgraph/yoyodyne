@@ -21,7 +21,7 @@ approved:
 ---
 # How large a work item should be
 
-Part of: backlog-order-and-scheduler
+Part of: overview > backlog-order-and-scheduler
 
 Decided by the architect on November 22, 2026, for the operator's direction of about 09:35 PST that day (yoyodyne-ifd.437.86). It serves the goal that spend follows the work: the model, the context and the number of provider calls a task costs are chosen for that task. It must not break the goals that keep roles and policies configurable without making safety optional, that support any language, that keep surfaces in plain words, and that every change is independently reviewed.
 

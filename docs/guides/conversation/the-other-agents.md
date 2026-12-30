@@ -27,7 +27,7 @@ approved:
 
 # Talking to the other agents
 
-Part of: conversations
+Part of: overview > conversations
 
 For an operator who talks to a role other than the Lead Product Manager, or
 wants to know what each role may do. It answers how to reach each agent, what

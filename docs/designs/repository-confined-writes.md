@@ -8,7 +8,7 @@ covers:
     - internal/repowrite
     - internal/slack/launch.go
     - internal/slack/state.go
-checked_at: 500b84f18bb3d5b98c16cc95115ea820b97c0638
+checked_at: 779c822a2dc4322b09c93b00471f7f17eb506893
 built: partly built
 parent: developer-runs
 status: active

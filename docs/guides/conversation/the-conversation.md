@@ -27,7 +27,7 @@ approved:
 
 # The conversation
 
-Part of: conversations
+Part of: overview > conversations
 
 For an operator who talks to the Lead Product Manager in `yoyo chat`. It answers
 what that role reads, what it may change in the tracker and how, and how to

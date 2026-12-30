@@ -15,7 +15,7 @@ covers:
     - internal/runstate/provideroutage.go
     - internal/orchestrator/pipeline.go
     - internal/execution/event.go
-checked_at: 6a3d9c8a46bfca828993c7849b7fd82f064c6d13
+checked_at: 779c822a2dc4322b09c93b00471f7f17eb506893
 built: built
 parent: provider-adapters
 status: active
@@ -28,7 +28,7 @@ changed:
 ---
 # Waiting out a provider or a network
 
-Part of: provider-adapters
+Part of: overview > provider-adapters
 
 This guide is for the operator. It answers what the factory does when a provider refuses work or a network fails — how a run, a conversation turn and a watching session wait out a provider's usage limit or an overloaded provider, what clears such a wait early, what a run does when its provider dies mid-run, how everything waits on a provider that is not logged in, cannot be reached or cannot be found, and how the harness reads a provider that is refusing every role at once — and what you can do about it, such as releasing one run's wait with `yoyo resume`.
 

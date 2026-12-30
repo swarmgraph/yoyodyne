@@ -19,7 +19,7 @@ covers:
     - internal/orchestrator/conflictmodel.go
     - internal/config/conflictmodel.go
     - internal/runstate/conflictmodel.go
-checked_at: 58ca78e52d05b5f40ec90d7b9ec77a2be802c35f
+checked_at: a1689268b2dcb69be2709686a95de185418e7cf0
 built: partly built
 parent: merge-queue
 status: active

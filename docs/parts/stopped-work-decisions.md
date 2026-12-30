@@ -6,7 +6,7 @@ supports:
     - design-document-upkeep
 covers:
     - internal/triage/*.go
-checked_at: 7e749faaa6689139d7fcccb5e349e26b0fcb894d
+checked_at: 0e6fbb50d619429317ab8df8f740a4975af2d80f
 built: built
 parent: stopped-runs
 status: active

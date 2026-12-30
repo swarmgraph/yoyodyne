@@ -11,7 +11,7 @@ covers:
     - internal/teamclaim
     - internal/teamrecords
     - internal/workflow
-checked_at: 175fc56fe42f69cd84cb709e0cc170ec8a6bac5d
+checked_at: a1689268b2dcb69be2709686a95de185418e7cf0
 built: built
 parent: configuration
 status: active

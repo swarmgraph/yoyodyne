@@ -25,7 +25,7 @@ approved:
 ---
 # How fresh the conversation's picture is, and how to refresh it
 
-Part of: conversations
+Part of: overview > conversations
 
 For an operator who wonders whether a conversation knows about what landed since
 it opened. It answers how old the picture a role reasons from may be, when the

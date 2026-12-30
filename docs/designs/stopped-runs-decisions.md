@@ -6,7 +6,7 @@ supports:
     - v1-goals
 covers:
     - internal/runstate/triagedecision.go
-checked_at: 7945946d30307615c129fc2a919768185f9d2f36
+checked_at: 84bd3f56482fa5a4947344d74b1e3a52b9e2149b
 built: proposed
 parent: stopped-runs-design
 status: active

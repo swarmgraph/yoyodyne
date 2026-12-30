@@ -13,7 +13,7 @@ covers:
     - internal/slack/presence.go
     - internal/slack/socketmode.go
     - internal/slack/supervise.go
-checked_at: 8c7ed3f1f9dd3a1ab941f203bf9d5f1eff8b9a8d
+checked_at: 779c822a2dc4322b09c93b00471f7f17eb506893
 built: built
 parent: slack
 status: active

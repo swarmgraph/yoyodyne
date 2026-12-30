@@ -6,7 +6,7 @@ covers:
     - internal/artifact
     - internal/artifacthome
     - internal/governeddoc
-checked_at: 357ca67dc6cbfeaf3f61593b23d79a248d8d4eed
+checked_at: 49cda25b0e194652fde5b6ccddbb6ebf82447d51
 built: built
 parent: documents
 status: active
@@ -25,7 +25,7 @@ approved:
 ---
 # Repository Markdown is the human-readable source of truth
 
-Part of: documents
+Part of: overview > documents
 
 **Status:** Accepted. This decision was made and acted on during the v1 design;
 it was stated in [the v1 goals](../product/goals/v1-goals.md) until it was

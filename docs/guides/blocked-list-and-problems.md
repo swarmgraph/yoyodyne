@@ -9,7 +9,7 @@ covers:
     - internal/readmodel/capacityevidence.go
     - internal/readmodel/reportsline.go
     - internal/readmodel/addressedreports.go
-checked_at: 5239b95b9d896b01cead0208b690a2ac62be369f
+checked_at: 2978daa42e4643fa002f5329f07f0dced23fedd7
 built: built
 parent: status-and-factory-health
 status: active

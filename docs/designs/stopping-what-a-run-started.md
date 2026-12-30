@@ -15,7 +15,7 @@ covers:
     - internal/execution/runprocesses_systemread.go
     - internal/execution/runprocesses_inuse.go
     - internal/execution/startedby.go
-checked_at: d941adcaa2d91c346f403009860d136c3e5d8314
+checked_at: 4eeee8d5ba9a6db503cfe4bd5730fb2341d43a31
 built: built
 parent: developer-runs
 status: active
@@ -34,7 +34,7 @@ approved:
 ---
 # Stopping every process a run started when the run ends
 
-Part of: developer-runs
+Part of: overview > developer-runs
 
 This design answers the item on stopping every process a run started (yoyodyne-ifd.428.218). It serves the goal that implementation tasks are isolated in worktrees the harness manages: a run's work must not outlive the run and reach into later runs. Decision 6, on a process that something still alive is using, answers the item on the helper check (yoyodyne-ifd.428.233).
 

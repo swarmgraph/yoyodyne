@@ -12,7 +12,7 @@ covers:
     - internal/runstate/environment.go
     - internal/checks/developerrestrictions.go
     - internal/checks/environment.go
-checked_at: 84865505f09c1cabee30b4e368d012acbbc7c3c9
+checked_at: 4eeee8d5ba9a6db503cfe4bd5730fb2341d43a31
 built: built
 parent: developer-runs
 status: active
