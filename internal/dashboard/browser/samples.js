@@ -1,7 +1,19 @@
-// How a test opens the dashboard on one of the samples setup.js serves.
+// How a test opens the dashboard on one of the samples setup.js serves, and the
+// `test` a file uses where it answers the page's requests with route.fetch.
 "use strict";
 
-const { expect, test } = require("@playwright/test");
+const { expect, test: base } = require("@playwright/test");
+
+// The page asks for its readings again on a timer, so a request can still be
+// on its way through route.fetch when a test ends. Closing the page under it
+// fails a test that had passed, so this test's page stops answering requests
+// first and lets go of any still on its way.
+const test = base.extend({
+  page: async ({ page }, use) => {
+    await use(page);
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+  },
+});
 
 // The key the page keeps its token under in local storage
 // (internal/dashboard/assets/dashboard.js).
@@ -39,4 +51,4 @@ async function openLoaded(page, name) {
   return sample;
 }
 
-module.exports = { openSample, openLoaded, tokenKey };
+module.exports = { test, openSample, openLoaded, tokenKey };

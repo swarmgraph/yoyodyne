@@ -68,9 +68,9 @@
 // target branch (/api/document-changes); when he last looked is kept in this
 // browser. Conflicts is the contradictions with other documents the document's
 // own reading carries, and the open work whose link to a passage here needs its
-// role's attention (/api/documents/<id>/delivery). It says in words which agreed
-// passages have no evidence named for them, and leads to the verification panel
-// for the others.
+// role's attention (/api/documents/<id>/delivery). First come the agreed
+// passages the product breaks, and last, folded, the ones not checked, both read
+// from the evidence named for them (/api/documents/<id>/standings).
 //
 // What a change to a passage would affect, under the editor and in the impact
 // panel, is worked out from records as it is asked
@@ -95,7 +95,9 @@
 // ?panel=verification in the address opens it for the passage named.
 //
 // Words written about a passage and not sent are kept in this browser, as a
-// draft edit is, until they are sent or cleared.
+// draft edit is, until they are sent or cleared. A passage with an edit not
+// submitted has a mark of its own under its conversation's marker, and what came
+// of an edit whose editor is no longer open is said by the sidebar's button.
 //
 // The token is the main page's, held under the same local storage key on the
 // same origin, so a tab this page opens in already has it. The same rules
@@ -360,6 +362,7 @@
     setView(wanted(), false);
     keptDrafts();
     takeKeptMessages();
+    drawEditMarks();
     if (!keepPlace && !toHeading()) {
       returnToLastRead();
     }
@@ -1327,7 +1330,7 @@
   function drawMarks(passage) {
     var element = passage.element;
     Array.prototype.slice.call(element.children).forEach(function (child) {
-      if (child.classList.contains("passage-mark") && child !== passage.marker) {
+      if (child.classList.contains("passage-mark") && child !== passage.marker && child !== passage.editMark) {
         element.removeChild(child);
       } else if (child.classList.contains("passage-reworded")) {
         var before = child.previousSibling;
@@ -1355,7 +1358,7 @@
       var reworded = document.createElement("span");
       reworded.className = "passage-reworded";
       reworded.textContent = "Reworded in revision " + passage.reworded;
-      var actionsHere = element.querySelector(":scope > .passage-actions") || passage.marker || null;
+      var actionsHere = element.querySelector(":scope > .passage-actions") || passage.marker || passage.editMark || null;
       element.insertBefore(document.createTextNode(" "), actionsHere);
       element.insertBefore(reworded, actionsHere);
     }
@@ -1409,7 +1412,7 @@
     if (!passage.marker) {
       passage.marker = actionButton("", function () { openIts(passage); });
       passage.marker.className = "passage-mark passage-thread-mark";
-      element.appendChild(passage.marker);
+      element.insertBefore(passage.marker, passage.editMark || null);
     }
     var words = says.join(". ") + ". About " + passage.name;
     if (passage.marker.getAttribute("aria-label") === words) {
@@ -1423,6 +1426,56 @@
       passage.marker.appendChild(document.createTextNode(at > 0 ? " " : ""));
       passage.marker.appendChild(span);
     });
+  }
+
+  // drawEditMark puts a mark beside a passage whose edit is kept in this browser
+  // and not submitted, under its conversation's marker and drawn as that is. It
+  // says which edit it is about and how far it got, and pressing it opens the
+  // edit. It goes once there is no such edit.
+  function drawEditMark(passage) {
+    var draft = draftFor(passage);
+    var element = passage.element;
+    element.classList.toggle("passage-edited", draft !== null);
+    if (!draft) {
+      if (passage.editMark) {
+        element.removeChild(passage.editMark);
+        passage.editMark = null;
+      }
+      return;
+    }
+    if (!passage.editMark) {
+      passage.editMark = actionButton("", function () { openEdit(passage); });
+      passage.editMark.className = "passage-mark passage-thread-mark passage-edit-mark";
+      element.appendChild(passage.editMark);
+    }
+    var says = isSubmitting(passage) ? "sending…" : draft.sent ? "not known if sent" : "not submitted";
+    var words = "Your edit: " + says + ". Open your edit of " + passage.name;
+    if (passage.editMark.getAttribute("aria-label") === words) {
+      return;
+    }
+    passage.editMark.setAttribute("aria-label", words);
+    clear(passage.editMark);
+    ["Your edit:", says].forEach(function (line, at) {
+      var span = document.createElement("span");
+      span.textContent = line;
+      passage.editMark.appendChild(document.createTextNode(at > 0 ? " " : ""));
+      passage.editMark.appendChild(span);
+    });
+  }
+
+  function drawEditMarks() {
+    var edited = editsKept().map(passageOfDraft);
+    passages.forEach(function (passage) {
+      if (passage.editMark || edited.indexOf(passage) >= 0) {
+        drawEditMark(passage);
+      }
+    });
+  }
+
+  function openEdit(passage) {
+    select(passage);
+    follow();
+    startEdit();
   }
 
   // drawThreaded says, among the lines above the text, how many passages have a
@@ -1633,7 +1686,7 @@
       openMenu(passage, button, highlight && highlight.within && highlight.passage === passage ? highlight : null, { x: at.left, y: at.bottom + 4 });
     });
     actions.appendChild(button);
-    passage.element.insertBefore(actions, passage.marker || null);
+    passage.element.insertBefore(actions, passage.marker || passage.editMark || null);
     keep("last-read", passage.address);
     tellOfAnswers();
     if (!quietly) {
@@ -2614,12 +2667,14 @@
     passages.forEach(function (passage) { sayUnsent(passage, messageFor(passage)); });
   }
 
-  // settleNotKnown reads the thread of each passage with a message not known to
-  // be sent, which shows it if it arrived (settle).
+  // settleNotKnown reads the thread of each passage with a message or an edit not
+  // known to be sent, which shows it if it arrived (settle, settleEdit).
   function settleNotKnown() {
+    var edited = editsKept().filter(function (draft) { return draft.sent; }).map(passageOfDraft);
     passages.forEach(function (passage) {
       var kept = passage.unsent && messageFor(passage);
-      if (kept && kept.sent && !(panelKind === "thread" && panelFor === passage)) {
+      var unknown = kept && kept.sent || edited.indexOf(passage) >= 0 && !isSubmitting(passage);
+      if (unknown && !(panelKind === "thread" && panelFor === passage)) {
         readMarks(passage);
       }
     });
@@ -3100,52 +3155,108 @@
     return button;
   }
 
-  // drawUnchecked says which agreed passages have no test, check or review
-  // named for them, and leads to the verification panel for each that has.
-  function drawUnchecked(into, heading) {
-    var agreed = (shown.passages || []).filter(function (passage) { return passage.agreed; }).length;
-    var evidenced = shown.evidenced || [];
-    function say(words) { into.appendChild(paragraph("view-line", words)); }
-    if (shown.header_unread) {
-      heading("Agreed passages the product breaks: not known");
-      say("The document's header could not be read, so whether a test, check or review is named against any passage is not known.");
-      return;
+  // standingEntry is one agreed passage the product breaks, or one not checked:
+  // its state, its evidence with what each piece came to, what is not known, who
+  // moves it next, and the button that opens it. A passage with no identity is
+  // opened by its place, so not from a reading of another commit than the text's.
+  function standingEntry(entry, what, commit) {
+    var item = document.createElement("li");
+    item.className = "view-entry";
+    item.appendChild(paragraph("view-when", what));
+    item.appendChild(paragraph("view-title", (entry.heading ? "Under “" + entry.heading + "”: " : "") + "“" + entry.opens + "”"));
+    var state = paragraph("view-line", "This passage: ");
+    state.appendChild(checkWord(entry.state));
+    item.appendChild(state);
+    item.appendChild(paragraph("view-line", entry.says));
+    if (entry.evidence.length > 0) {
+      var heading = document.createElement("h5");
+      heading.className = "view-subheading";
+      heading.textContent = "Evidence";
+      item.appendChild(heading);
+      entry.evidence.forEach(function (each) { item.appendChild(checkedEntry("div", each)); });
     }
-    if (evidenced.length === 0) {
-      heading("Agreed passages the product breaks: not checked");
-      say("No test, check or review is named against a passage yet, so a failing one cannot be traced to the passage it breaks.");
-      heading("Passages not checked: all of them");
-      say("No test, check or review is named against any passage yet, so whether the product does what this document says is not known for any of its " +
-        plural((shown.passages || []).length, "passage") + ", " + agreed + " of them agreed.");
-      return;
-    }
-    heading("Agreed passages the product breaks: not listed here yet");
-    say("What came of the evidence named for a passage is in the panel saying how that passage is checked, below.");
-    heading("Agreed passages with evidence named: " + evidenced.length + " of " + agreed);
-    var box = document.createElement("div");
-    box.id = "conflicts-evidenced";
-    box.tabIndex = -1;
-    into.appendChild(box);
-    var list = document.createElement("ul");
-    list.className = "view-entries";
-    tenRows(box, list, evidenced.map(function (at) {
-      var item = document.createElement("li");
-      item.appendChild(seeChecked(at));
+    item.appendChild(listOf("Not known yet", entry.unknown));
+    item.appendChild(paragraph("view-line", "Who moves it next: " + entry.next));
+    if (commit !== shown.commit && !identityShape.test(entry.passage)) {
+      item.appendChild(paragraph("view-line", "The document's text has changed since this page read it, and this passage has no identity to find it by, so it cannot be opened from here until the new text is shown."));
       return item;
-    }), "passages");
-    if (agreed > evidenced.length) {
-      heading("Agreed passages with no evidence named: " + (agreed - evidenced.length) + " of " + agreed);
-      say("No test, check or review is named against " + (agreed - evidenced.length === 1 ? "it" : "them") + ", so whether the product does what " +
-        (agreed - evidenced.length === 1 ? "it says" : "they say") + " is not known.");
     }
+    if (entry.evidence.length > 0 && passageAt(entry.passage)) {
+      item.appendChild(seeChecked(entry.passage));
+    }
+    item.appendChild(opening(entry.passage, "Conflicts", false));
+    return item;
   }
 
-  // drawConflicts lists the contradictions recorded between this document and
-  // another, each with both passages, what is not known and who moves it next;
-  // then the open work that needs its role's attention, and which passages
-  // nothing is named to check. The line above them can be reached by
-  // Tab (document.html), as the one in Changes can, because a document with no
-  // contradiction has no button here.
+  // drawStandings draws the view's first list, the agreed passages the product
+  // breaks, and its last, the ones not checked, folded, and gives each side of a
+  // contradiction its state. Each list has a box already in its place, so a late
+  // answer reaches nothing once the view is drawn again. sides is the line of each
+  // side of a contradiction, by the name the reading gives its state under.
+  function drawStandings(brokenBox, uncheckedBox, sides) {
+    function place(into, title, boxID) {
+      var heading = document.createElement("h4");
+      var says = paragraph("view-line", "");
+      var box = document.createElement("div");
+      says.setAttribute("role", "status");
+      box.id = boxID;
+      box.tabIndex = -1;
+      heading.textContent = title;
+      [heading, says, box].forEach(function (part) { into.appendChild(part); });
+      return {
+        title: title,
+        say: function (count, words) {
+          heading.textContent = title + ": " + count;
+          says.textContent = words;
+          says.hidden = words === "";
+        },
+        list: function (rows, folded) {
+          if (rows.length > 0) {
+            foldingHeading(heading, boxID, title + ": " + rows.length, tenRows(box, entriesList(), rows, "passages"), folded);
+          }
+        }
+      };
+    }
+    var broken = place(brokenBox, "Agreed passages the product breaks", "conflicts-broken");
+    var unchecked = place(uncheckedBox, "Passages not checked", "conflicts-unchecked");
+    broken.say("being read", "Reading what the evidence named for this document's passages came to.");
+    unchecked.say("being read", "");
+    function eachSide(draw) {
+      Object.keys(sides).forEach(function (side) { sides[side].forEach(function (line) { draw(line, side); }); });
+    }
+    readOf("/standings").then(function (reading) {
+      eachSide(function (line, side) {
+        var standing = reading.contradicted[side];
+        if (standing) {
+          line.appendChild(document.createTextNode(" Its state is "));
+          line.appendChild(checkWord(standing.state));
+          line.appendChild(document.createTextNode(". " + standing.says));
+        } else {
+          line.appendChild(document.createTextNode(" Its state is not known: this list was read at a newer commit, where the passage or its evidence is no longer there."));
+        }
+      });
+      if (reading.header_unread) {
+        broken.say("not known", reading.says);
+        unchecked.say("not known", "");
+        return;
+      }
+      broken.say(reading.broken.length, reading.says);
+      unchecked.say(reading.not_checked.length, "");
+      broken.list(reading.broken.map(function (entry) { return standingEntry(entry, "An agreed passage the product breaks", reading.commit); }), false);
+      unchecked.list(reading.not_checked.map(function (entry) { return standingEntry(entry, "An agreed passage not checked", reading.commit); }), true);
+    }).catch(function (error) {
+      broken.say("could not be read", "What the evidence named for this document's passages came to could not be read: " + error.message + ". Opening this list again asks again.");
+      unchecked.say("could not be read", "");
+      eachSide(function (line) { line.appendChild(document.createTextNode(" Its state could not be read.")); });
+    });
+  }
+
+  // drawConflicts lists the agreed passages the product breaks; then the
+  // contradictions recorded between this document and another, each with both
+  // passages, what is not known and who moves it next; then the open work that
+  // needs its role's attention; and last the passages not checked. The line above
+  // them can be reached by Tab (document.html), as the one in Changes can, because
+  // a document with nothing listed has no button here.
   function drawConflicts() {
     var into = document.getElementById("conflicts-groups");
     clear(into);
@@ -3154,6 +3265,10 @@
       h.textContent = words;
       into.appendChild(h);
     }
+    var broken = document.createElement("div");
+    var unchecked = document.createElement("div");
+    var sides = {};
+    into.appendChild(broken);
     var conflicts = shown.conflicts || [];
     heading("Documents that disagree: " + conflicts.length);
     if (conflicts.length === 0) {
@@ -3173,7 +3288,10 @@
         String(conflict.commit).slice(0, 12) + " and found that they contradict each other."].concat(conflict.moved ? ["It was then placed on the document marked now, because: " + conflict.moved] : [])));
       item.appendChild(listOf("Not known yet", conflict.unknown || []));
       (conflict.evidence || []).forEach(function (side) {
-        item.appendChild(paragraph("view-line", side.says));
+        var line = paragraph("view-line", side.says);
+        var named = side.passage || side.address;
+        item.appendChild(line);
+        sides[named] = (sides[named] || []).concat([line]);
         if (side.passage) {
           item.appendChild(seeChecked(side.passage));
           return;
@@ -3200,7 +3318,8 @@
     });
     into.appendChild(list);
     drawFlagged(into);
-    drawUnchecked(into, heading);
+    into.appendChild(unchecked);
+    drawStandings(broken, unchecked, sides);
   }
 
   // drawFlagged lists the open work recorded against an older revision of a
@@ -3836,7 +3955,7 @@
   // The outcomes an edit can end with, in words, what each one names, and,
   // where it is not grey, the colour of its state word.
   var outcomeWords = {
-    "already-true": ["Satisfied, with evidence", "Evidence, as the role gave it (How it is checked says whether anything has checked it): ", "landed"],
+    "already-true": ["Satisfied, with evidence", "", "landed"],
     "existing-work": ["Covered by existing work", ""],
     "new-work": ["New work", ""],
     replaced: ["Superseded", "Replaced by "],
@@ -3957,6 +4076,8 @@
       var by = passageAt(names);
       item.appendChild(paragraph("view-line", words[1] + (by ? "the passage “" + by.text + "”" :
         /^[0-9]+$/.test(names) ? "revision " + names : "a passage the text shown does not hold (" + names + ")") + "."));
+    } else if (edit.outcome === "already-true") {
+      item.appendChild(evidenceGiven(edit, passage));
     } else if (edit.outcome === "open") {
       item.appendChild(paragraph("view-line", words[1] + "the " + edit.moves + ". It has been " + openFor(edit) + "."));
       item.appendChild(newsAsk(edit, passage));
@@ -3967,6 +4088,34 @@
       item.appendChild(paragraph("view-line", "It was open until revision " + edit.settled_in + " recorded this."));
     }
     return item;
+  }
+
+  // evidenceGiven is what an edit recorded as already true names: the evidence
+  // entries of the passage, each by its name with the way to the panel that says
+  // what it came to, or words, which nothing has checked.
+  function evidenceGiven(edit, passage) {
+    var box = document.createDocumentFragment();
+    if (!edit.evidence) {
+      box.appendChild(paragraph("view-line", "Evidence, in the role's words: “" + (edit.names || "") + "”. These words are as the role wrote them, and have not been checked."));
+      return box;
+    }
+    box.appendChild(paragraph("view-line", "Evidence named for this passage:"));
+    var list = document.createElement("ul");
+    edit.evidence.forEach(function (entry) {
+      var row = document.createElement("li");
+      row.textContent = entry.name + (entry.gone ? ". This piece of evidence has since been taken out of the document." : "");
+      list.appendChild(row);
+    });
+    box.appendChild(list);
+    if (edit.evidence.some(function (entry) { return !entry.gone; })) {
+      var button = actionButton("See what this evidence came to", function () {
+        select(passage, true);
+        openPanel("verification");
+      });
+      button.className = "view-open";
+      box.appendChild(button);
+    }
+    return box;
   }
 
   // newsAsk is the button that asks the role an open edit waits on for news of
@@ -4154,16 +4303,18 @@
   }
 
   // foldingHeading makes a list's heading the button that folds it. holds is
-  // the list's own id, and fold what tenRows returned for it.
-  function foldingHeading(heading, holds, words, fold) {
+  // the list's own id, and fold what tenRows returned for it. The list starts
+  // open unless folded is set.
+  function foldingHeading(heading, holds, words, fold, folded) {
     var button = actionButton(words, function () {
       var opening = button.getAttribute("aria-expanded") === "false";
       button.setAttribute("aria-expanded", String(opening));
       fold(opening);
     });
     button.className = "fold";
-    button.setAttribute("aria-expanded", "true");
+    button.setAttribute("aria-expanded", String(!folded));
     button.setAttribute("aria-controls", holds);
+    fold(!folded);
     clear(heading);
     heading.appendChild(button);
   }
@@ -4943,7 +5094,7 @@
   }
 
   function putEditBack(passage, message) {
-    var written = editing && editing.passage === passage ? { text: editing.box.value, meaning: editing.meaning.value, before: passage.text } : draftOf(passage.address);
+    var written = editing && editing.passage === passage ? { text: editing.box.value, meaning: editing.meaning.value, before: passage.text } : draftFor(passage);
     var meaning = message.meaning || "";
     if (written && (written.text !== written.before || (written.meaning || "").trim() !== "") &&
         (written.text !== message.text || (written.meaning || "").trim() !== meaning)) {
@@ -5019,6 +5170,7 @@
         tellOfAnswers();
       }
       settle(passage, messages);
+      settleEdit(passage, messages);
       passage.held = messages.map(messageKey);
       return body;
     }, function (error) {
@@ -5455,24 +5607,297 @@
     "A change of meaning in a document another role owns is that owner's to approve, and is reported to you afterwards."
   ];
 
-  function draftOf(address) {
+  // Each edit kept is a record of its own: the passage's identity, address and
+  // text as it was written against (before), the revision, the words, what is
+  // meant, and what it replaces; and sent, where it was submitted and what came of
+  // it is not known: the words and meaning as they were sent, when, and the
+  // messages the thread held before (settleEdit). said is why the last submitting
+  // of it was refused, for when it is next opened. unkept holds the ones the
+  // browser refuses to store.
+  var draftPrefix = "yoyo-document-draft:";
+  var unkept = {};
+
+  // isEdit is whether a record holds an edit: one that was not sent, changes
+  // nothing and says nothing of what is meant is none.
+  function isEdit(draft) {
+    return Boolean(draft.sent) || draft.meaning.trim() !== "" || oneLine(draft.text) !== draft.before;
+  }
+
+  // editsKept is the edits this browser keeps of this document. A record that
+  // holds no edit is passed over.
+  function editsKept() {
+    var suffix = ":" + id;
+    var all = Object.assign({}, unkept);
     try {
-      return JSON.parse(stored("draft:" + address) || "null");
+      for (var i = 0; i < window.localStorage.length; i += 1) {
+        var key = window.localStorage.key(i);
+        if (key && key.indexOf(draftPrefix) === 0 && key.slice(-suffix.length) === suffix) {
+          all[key.slice(draftPrefix.length, key.length - suffix.length)] = window.localStorage.getItem(key);
+        }
+      }
     } catch (error) {
-      return null;
+      // What could be read is what there is.
     }
+    return Object.keys(all).map(function (key) {
+      try {
+        var draft = JSON.parse(all[key]);
+        return draft && typeof draft.text === "string" ? Object.assign({ before: "", meaning: "", address: key }, draft, { key: key }) : null;
+      } catch (error) {
+        return null;
+      }
+    }).filter(function (draft) { return draft && isEdit(draft); });
   }
 
-  function keepDraft(passage, words, meaning, replaces) {
-    keep("draft:" + passage.address, JSON.stringify({ text: words, meaning: meaning, revision: revisionOf(shown), before: passage.text, replaces: replaces || undefined }));
+  // passageOfDraft is the passage a kept edit is of in the text shown: found as a
+  // kept message's is, and otherwise the one at its place, whose words have been
+  // changed since, unless their identities say it is another.
+  function passageOfDraft(draft) {
+    var found = passageKeptFor({ id: draft.id, address: draft.address, text: draft.before });
+    var there = found || passageAt(draft.address);
+    return !found && there && draft.id && there.id ? null : there;
   }
 
-  function forgetDraft(address) {
+  // draftFor is the edit of a passage this browser keeps and the reader has not
+  // submitted, or null.
+  function draftFor(passage) {
+    return editsKept().filter(function (draft) {
+      return passageOfDraft(draft) === passage;
+    })[0] || null;
+  }
+
+  function oneLine(words) {
+    return words.replace(/\s+/g, " ").trim();
+  }
+
+  // keepDraft keeps what is changed of a passage's edit. A new one takes a
+  // record no other passage's edit is in, and one that is left holding no edit
+  // is forgotten.
+  function keepDraft(passage, changed) {
+    var old = draftFor(passage);
+    var key = old ? old.key : passage.address;
+    var taken = old ? [] : editsKept().filter(function (draft) { return passageOfDraft(draft) !== passage; }).map(function (draft) { return draft.key; });
+    while (taken.indexOf(key) >= 0) {
+      key += "~";
+    }
+    var draft = Object.assign({ id: passage.id || undefined, address: passage.address, before: passage.text, revision: revisionOf(shown),
+      text: passage.text, meaning: "" }, old || {}, changed);
+    if (!isEdit(draft)) {
+      forgetDraft({ key: key });
+      return;
+    }
+    delete draft.key;
+    var words = JSON.stringify(draft);
+    keep("draft:" + key, words);
+    if (stored("draft:" + key) === words) {
+      delete unkept[key];
+    } else {
+      unkept[key] = words;
+    }
+    drawEditMark(passage);
+  }
+
+  // forgetDraft forgets one kept edit, and takes its passage's mark away.
+  function forgetDraft(draft) {
+    if (!draft) {
+      return;
+    }
+    delete unkept[draft.key];
     try {
-      window.localStorage.removeItem("yoyo-document-draft:" + address + ":" + id);
+      window.localStorage.removeItem(draftPrefix + draft.key + ":" + id);
     } catch (error) {
       // Nothing to forget where nothing could be kept.
     }
+    drawEditMarks();
+  }
+
+  // submitting is the passages of edits submitted that the dashboard has not
+  // answered for yet, as sending is of messages.
+  var submitting = [];
+
+  function isSubmitting(passage) {
+    return submitting.some(function (each) { return each === passage || passageKeptFor(each) === passage; });
+  }
+
+  // submitEdit submits one edit. From then until the dashboard answers it is kept
+  // as not known to be sent, so a page closed meanwhile still has it. What came
+  // of it is said in its editor where that is still open, and otherwise beside
+  // the sidebar's button. earlier is what was not known of a sending before this,
+  // which a refusal leaves as it was.
+  function submitEdit(passage, words, meaning, replaces, earlier) {
+    var body = { passage: passageOfAct(passage) };
+    body.passage.edit = words;
+    body.passage.change = changeInWords(passage.text, words);
+    body.passage.meaning = meaning;
+    if (replaces) {
+      body.passage.replaces = replaces;
+    }
+    var sent = { words: words, meaning: meaning, at: Date.now(), before: passage.held };
+    var sender = passage;
+    submitting.push(sender);
+    keepDraft(passage, { sent: sent, said: undefined });
+    tellEdit(passage, "");
+    editorSays(passage, "Sending…");
+    postAsk(body).then(function (outcome) {
+      submitting.splice(submitting.indexOf(sender), 1);
+      // A newer text taken meanwhile has passages of its own.
+      passage = passages.indexOf(passage) >= 0 ? passage : passageKeptFor(passage) || passage;
+      var here = selected === passage;
+      if (outcome.sent) {
+        var left = editSent(passage, sent);
+        if (here && !left) {
+          stopEdit();
+          openPanel("thread");
+          messageTaken();
+          text("thread-kept", outcome.said);
+          return;
+        }
+        var more = left ? " What you have written since is kept in this browser, and is not submitted." : "";
+        if (!editorSays(passage, outcome.said + more)) {
+          tellEdit(passage, "Your edit of " + called(passage) + " was submitted. " + outcome.said + more);
+        }
+        readMarks(passage);
+        return;
+      }
+      var said = (outcome.said || notKnownIfSent("The passage's thread, which Ask about this edit opens,")).replace(/([^.!?])$/, "$1.");
+      if (outcome.refused && earlier) {
+        said += " It is still not known whether an earlier sending of it arrived. The passage's thread shows it if it did.";
+      }
+      var kept = draftFor(passage);
+      if (kept) {
+        keepDraft(passage, outcome.refused ? { sent: earlier || undefined, said: said } : { sent: sent });
+        // Words put back as they were while it was being sent leave none.
+        kept = draftFor(passage);
+      }
+      if (!editorSays(passage, said + (kept ? " Your draft is kept in this browser." : ""))) {
+        tellEdit(passage, (outcome.refused ? "Your edit of " + called(passage) + " was not submitted. " + said :
+          "It is not known whether your edit of " + called(passage) + " was submitted. The passage's thread shows it if it was.") +
+          (kept ? " Your words are kept with the passage." : ""));
+      }
+      if (!outcome.refused) {
+        if (panelFor === passage && panelKind === "thread") {
+          drawThread();
+        } else {
+          readMarks(passage);
+        }
+      }
+    });
+  }
+
+  // readingFirst is said while the thread is read before an edit is sent again.
+  var readingFirst = "Reading the passage's thread first, to see whether your edit arrived…";
+
+  // editorSays says something under a passage's editor, whose button is off
+  // while the edit is being sent, and answers whether that editor is open.
+  function editorSays(passage, words) {
+    if (!editing || editing.passage !== passage) {
+      return false;
+    }
+    if (isSubmitting(passage) || passage.checkingEdit) {
+      pageWords.turnOff(editing.submit, "sending");
+    } else {
+      pageWords.turnOn(editing.submit);
+    }
+    editing.note.textContent = words;
+    return true;
+  }
+
+  // editSent forgets an edit that has been submitted, and answers whether words
+  // written since are left, which stay as an edit of their own.
+  function editSent(passage, sent) {
+    var kept = draftFor(passage);
+    if (!kept) {
+      return false;
+    }
+    if (editing && editing.passage === passage) {
+      editing.replaces = "";
+    }
+    if (oneLine(kept.text) === sent.words && kept.meaning.trim() === sent.meaning) {
+      forgetDraft(kept);
+      return false;
+    }
+    keepDraft(passage, { sent: undefined, said: undefined, replaces: undefined });
+    return draftFor(passage) !== null;
+  }
+
+  // settleEdit looks in a thread just read for the edit whose sending was not
+  // known, by the rule settle has for a message.
+  function settleEdit(passage, messages) {
+    var kept = draftFor(passage);
+    if (!kept || !kept.sent || isSubmitting(passage)) {
+      return;
+    }
+    var sent = kept.sent;
+    var arrived = messages.some(function (message) {
+      return message.from === "you" && message.kind === "edit" &&
+        (sent.before ? sent.before.indexOf(messageKey(message)) < 0 : Date.parse(message.accepted_at || message.at) >= sent.at) &&
+        sameWords(message.text, sent.words) && sameWords(message.meaning || "", sent.meaning);
+    });
+    if (!arrived) {
+      return;
+    }
+    var left = editSent(passage, sent);
+    if (!left && editing && editing.passage === passage) {
+      stopEdit(true);
+    }
+    var more = left ? " What you have written since is kept in this browser, and is not submitted." : "";
+    if (!editorSays(passage, "Your edit had arrived, and is in the passage's thread." + more)) {
+      tellEdit(passage, "Your edit of " + called(passage) + " was submitted, and is in the passage's thread." + more);
+    }
+  }
+
+  // told is what the page says of edits whose editor was no longer open, the
+  // latest for each passage. Each line leads to its passage, and goes once it has,
+  // or once it is closed.
+  var told = [];
+
+  // called names a passage by its heading and its first words.
+  function called(passage) {
+    return "the passage " + (passage.under ? "under “" + passage.under + "”" : "before the first heading") + ", “" + firstWords(passage.text) + "”,";
+  }
+
+  function tellEdit(passage, words) {
+    var before = told.length;
+    told = told.filter(function (each) { return each.address !== passage.address; });
+    if (words) {
+      told.push({ id: passage.id, address: passage.address, text: passage.text, words: words });
+    }
+    if (words || told.length !== before) {
+      drawTold();
+    }
+  }
+
+  function drawTold() {
+    var box = document.getElementById("side-edits");
+    clear(box);
+    told.forEach(function (each) {
+      var line = document.createElement("div");
+      line.className = "reading-notice side-edit";
+      line.appendChild(paragraph("side-edit-says", each.words));
+      function drop() {
+        told = told.filter(function (one) { return one !== each; });
+        drawTold();
+      }
+      line.appendChild(actionButton("Go to the passage", function () {
+        var passage = passageKeptFor(each) || passageAt(each.address);
+        drop();
+        if (window.innerWidth < 900) {
+          sideBar.show(false, true);
+        }
+        if (formattedView.hidden) {
+          setView("formatted", true);
+        }
+        if (passage) {
+          select(passage);
+          follow();
+          toPassage(passage);
+        }
+      }));
+      line.appendChild(actionButton("Close", function () {
+        drop();
+        sideSwitch.focus({ preventScroll: true });
+      }));
+      box.appendChild(line);
+    });
   }
 
   // movedOn reports a kept draft written against another revision, or
@@ -5504,9 +5929,7 @@
       return;
     }
     var passage = selected;
-    var kept = given || draftOf(passage.address);
-    // replaces is the failed message this edit is sent in place of.
-    var replaces = (kept && kept.replaces) || "";
+    var kept = given || draftFor(passage);
     var editor = document.createElement(passage.element.tagName === "LI" ? "li" : "div");
     editor.className = "passage-editor";
     var label = document.createElement("label");
@@ -5556,50 +5979,53 @@
       if (pageWords.isOff(submit)) {
         return;
       }
-      var words = box.value.replace(/\s+/g, " ").trim();
+      var words = oneLine(box.value);
       if (words === "" || words === passage.text) {
         note.textContent = "Nothing is changed yet, so there is nothing to submit.";
         return;
       }
-      pageWords.turnOff(submit, "sending");
-      note.textContent = "Sending…";
-      var body = { passage: passageOfAct(passage) };
-      body.passage.edit = words;
-      body.passage.change = changeInWords(passage.text, words);
-      body.passage.meaning = meaning.value.trim();
-      if (replaces !== "") {
-        body.passage.replaces = replaces;
+      saveDraft();
+      var meant = meaning.value.trim();
+      if (!draftFor(passage).sent) {
+        submitEdit(passage, words, meant, editing.replaces, null);
+        return;
       }
-      postAsk(body).then(function (outcome) {
-        pageWords.turnOn(submit);
-        if (!outcome.sent) {
-          note.textContent = (outcome.said || notKnownIfSent("The passage's thread, which Ask about this edit opens,")) + " Your draft is kept in this browser.";
-          if (!outcome.refused) {
-            if (panelFor === passage && panelKind === "thread") {
-              drawThread();
-            } else {
-              readMarks(passage);
-            }
-          }
-          return;
+      // The last one may have arrived after all, so the thread is read first, as
+      // it is for a message, and the edit is never put there twice.
+      passage.checkingEdit = true;
+      editorSays(passage, readingFirst);
+      readThread(passage).finally(function () {
+        passage.checkingEdit = false;
+        if (editing && editing.passage === passage) {
+          editorSays(passage, editing.note.textContent);
         }
-        forgetDraft(passage.address);
-        if (selected !== passage) {
-          // He has gone on to another passage, whose thread is left as it is.
-          readMarks(passage);
-          return;
+      }).then(function (thread) {
+        if ((thread.unread || []).length > 0) {
+          throw new Error("not all of her conversation could be read");
         }
-        stopEdit();
-        openPanel("thread");
-        messageTaken();
-        text("thread-kept", outcome.said);
+        // The reader may have gone to another passage since, or closed the editor.
+        passage = passages.indexOf(passage) >= 0 ? passage : passageKeptFor(passage) || passage;
+        var now = draftFor(passage);
+        if (now && now.sent && oneLine(now.text) === words && now.meaning.trim() === meant) {
+          submitEdit(passage, words, meant, now.replaces, now.sent);
+        } else if (now && now.sent) {
+          notSentAgain("your words have changed since you submitted them. Submit the edit sends them as they are now.");
+        }
+      }).catch(function (error) {
+        notSentAgain("it is not known whether your edit arrived: " + error.message + ". Try again in a moment.");
       });
+      function notSentAgain(why) {
+        // An edit cancelled meanwhile has nothing left to say.
+        if (draftFor(passage) && !editorSays(passage, "Nothing was sent again, because " + why)) {
+          tellEdit(passage, "Your edit of " + called(passage) + " was not sent again, because " + why + " Your words are kept with the passage.");
+        }
+      }
     });
     submit.className = "main-button";
     buttons.appendChild(submit);
     buttons.appendChild(editorButton("Ask about this edit", function () { openPanel("thread"); }));
     buttons.appendChild(editorButton("Cancel the edit", function () {
-      forgetDraft(passage.address);
+      forgetDraft(draftFor(passage));
       stopEdit();
     }));
     parts.appendChild(buttons);
@@ -5611,7 +6037,8 @@
     }
     function saveDraft() {
       drawChange();
-      keepDraft(passage, box.value, meaning.value, replaces);
+      keepDraft(passage, { id: passage.id || undefined, address: passage.address, before: passage.text, revision: revisionOf(shown),
+        text: box.value, meaning: meaning.value, replaces: editing.replaces || undefined });
       drawReceives();
     }
     box.addEventListener("input", saveDraft);
@@ -5665,7 +6092,7 @@
         box.focus();
       }));
       choices.appendChild(editorButton("Cancel the draft", function () {
-        forgetDraft(passage.address);
+        forgetDraft(kept);
         stopEdit();
       }));
       moved.appendChild(choices);
@@ -5676,9 +6103,17 @@
     drawChange();
     passage.element.hidden = true;
     passage.element.parentNode.insertBefore(editor, passage.element.nextSibling);
-    editing = { passage: passage, editor: editor, box: box, meaning: meaning, note: note };
+    // replaces is the failed message this edit is sent in place of.
+    editing = { passage: passage, editor: editor, box: box, meaning: meaning, note: note, submit: submit, replaces: (kept && kept.replaces) || "" };
     if (given) {
       saveDraft();
+      keepDraft(passage, { sent: undefined, said: undefined });
+    } else if (kept && isSubmitting(passage)) {
+      editorSays(passage, "Sending…");
+    } else if (kept && passage.checkingEdit) {
+      editorSays(passage, readingFirst);
+    } else if (kept && (kept.said || kept.sent)) {
+      note.textContent = (kept.said || notKnownIfSent("The passage's thread, which Ask about this edit opens,")) + " Your draft is kept in this browser.";
     }
     focus.focus();
     if (words && !kept) {
@@ -5686,7 +6121,9 @@
     }
   }
 
-  function stopEdit() {
+  // stopEdit closes the editor, whose passage gets the keyboard unless quietly
+  // says to leave it where it is.
+  function stopEdit(quietly) {
     if (!editing) {
       return;
     }
@@ -5694,7 +6131,9 @@
     editing.editor.parentNode.removeChild(editing.editor);
     passage.element.hidden = false;
     editing = null;
-    passage.element.focus();
+    if (!quietly) {
+      passage.element.focus();
+    }
   }
 
   // keptDrafts says, as the page opens, which drafts this browser keeps for
@@ -5702,25 +6141,11 @@
   // way to open each where its passage still is, or cancel it where it is not,
   // and which words not sent are about a passage no longer here.
   function keptDrafts() {
-    var prefix = "yoyo-document-draft:";
-    var suffix = ":" + id;
-    var found = [];
-    try {
-      for (var i = 0; i < window.localStorage.length; i += 1) {
-        var key = window.localStorage.key(i);
-        if (key && key.indexOf(prefix) === 0 && key.slice(-suffix.length) === suffix) {
-          found.push(key.slice(prefix.length, key.length - suffix.length));
-        }
-      }
-    } catch (error) {
-      return;
-    }
     var box = document.getElementById("document-drafts");
     clear(box);
-    found.forEach(function (address) {
-      var draft = draftOf(address);
-      var passage = passageAt(address);
-      if (!draft || (passage && !movedOn(draft, passage))) {
+    editsKept().forEach(function (draft) {
+      var passage = passageOfDraft(draft);
+      if (passage && !movedOn(draft, passage)) {
         return;
       }
       var line = document.createElement("li");
@@ -5736,7 +6161,7 @@
       } else {
         line.appendChild(document.createTextNode("No passage is at its place any more. "));
         line.appendChild(editorButton("Cancel that draft", function () {
-          forgetDraft(address);
+          forgetDraft(draft);
           keptDrafts();
         }));
       }

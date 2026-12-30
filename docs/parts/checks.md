@@ -113,7 +113,7 @@ It does six things:
 - Runs one list of checks in one directory, each under a time limit, and records what each spent against what it was given.
 - Tells every check which Go packages the change touches, so a check that wants to can run only those.
 - Reads what a failing check printed, for the names of its failing tests, where the project declares how its checks name them.
-- Runs the checks the project lists for the main branch on the head of that branch, on a schedule, and reports what it finds.
+- Runs the checks the project lists for the main branch on the head of that branch, on a schedule, and reports what it finds. The report of a failure, here or on the forge, also names each agreed passage a failing check is evidence for (`maincheck.Check.Passages`, answered by `readmodel.PassagesOfChecks` from the documents at the failing commit).
 - Where the project names `main_forge_checks`, reads the forge's result for those checks on the head of the branch every ten minutes instead of running them here, and keeps it in the same record, marked as from the forge ([the checks design](../designs/checks-design.md)). The branch's standing is worked out for each source separately, and `yoyo status` shows a line for each source in use.
 - Where the project turns on `execution.ci_checks`, runs the short local check a developer run gives before review. The wait for the forge's required checks that follows is described in [checks on the forge](checks-on-the-forge.md).
 

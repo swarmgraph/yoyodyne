@@ -54,7 +54,10 @@ type Watch struct {
 	// and the last landing seen stays where it was, so the first look after the
 	// move takes every landing made during it.
 	Moving runstate.MovingReader
-	Log    func(format string, args ...any)
+	// After, where wired, is what else each round does at the commit it was made
+	// at, once the checks have ended or where none could be made.
+	After func(ctx context.Context, head string)
+	Log   func(format string, args ...any)
 
 	held     runstate.MovingHold
 	mu       sync.Mutex
@@ -112,15 +115,18 @@ func (w *Watch) Look(ctx context.Context, now time.Time) {
 		if moved {
 			w.keep(head)
 		}
+		if w.After != nil {
+			w.checking = true
+			go func() {
+				defer w.ended()
+				w.After(ctx, head)
+			}()
+		}
 		return
 	}
 	w.checking = true
 	go func() {
-		defer func() {
-			w.mu.Lock()
-			w.checking = false
-			w.mu.Unlock()
-		}()
+		defer w.ended()
 		checks, err := checker.CheckRound(ctx, head, landings)
 		// A round ended by the supervisor stopping is not finished with, so
 		// the next start asks about these landings again.
@@ -137,7 +143,17 @@ func (w *Watch) Look(ctx context.Context, now time.Time) {
 		if moved {
 			w.keep(head)
 		}
+		if w.After != nil {
+			w.After(ctx, head)
+		}
 	}()
+}
+
+// ended lets the next round start.
+func (w *Watch) ended() {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.checking = false
 }
 
 // lastKept is the landing kept by an earlier start, empty where none is or it

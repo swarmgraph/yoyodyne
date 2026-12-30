@@ -94,6 +94,9 @@ type PassageEvidence struct {
 	Commit string    `json:"commit,omitempty"`
 	Of     string    `json:"of,omitempty"`
 	URL    string    `json:"url,omitempty"`
+	// again says a record it is read from could not be read this time, so
+	// another read may give its result.
+	again bool
 }
 
 // PassageConflict is a recorded contradiction this passage may be one side of.
@@ -176,7 +179,7 @@ func ReadPassageVerification(ctx context.Context, reading DesignDocuments, id, p
 	for _, edit := range outcomes.Edits {
 		if edit.Outcome == artifact.OutcomeAlreadyTrue && edit.Names != "" {
 			// An outcome that names entries is answered by their results above.
-			if named := artifact.EvidenceNamed(edit.Names); !slices.ContainsFunc(verification.Evidence, func(each PassageEvidence) bool { return slices.Contains(named, each.Name) }) {
+			if len(edit.Evidence) == 0 {
 				verification.InWords = fmt.Sprintf("Revision %d recorded this passage as already true and gave its evidence in words: “%s” Nothing checked that evidence, so it does not count toward the state.", edit.Revision, edit.Names)
 			}
 			break
@@ -204,14 +207,72 @@ type verifying struct {
 	landings func(ctx context.Context, commit, path string, limit int) ([]doccoverage.Commit, error)
 	read     func(ctx context.Context, commit, path string) ([]byte, error)
 	records  VerificationRecords
+	// versions is the documents read so far, by commit and path, and nil where
+	// they are not kept.
+	versions map[string]*documentVersion
 	// main is the record of the checks on main, once it has been asked for.
 	main    *RecordedMainChecks
 	mainErr error
-	// results and approved are the judgments, observations and approvals, once
-	// they have been asked for. One reading is of one passage, whose approvals
-	// these are.
+	// results is the judgments and observations, once they have been asked for,
+	// and approved the approvals for the passage whose evidence is being read.
 	results  readOnceFor[doccheck.EvidenceResult]
 	approved readOnceFor[PassageApproval]
+}
+
+// remembering is v answering each question to Git once, for a reading of many
+// passages.
+func (v verifying) remembering() *verifying {
+	landings, after := v.landings, v.records.AtOrAfter
+	type listed struct {
+		commits []doccoverage.Commit
+		err     error
+	}
+	histories := map[string]listed{}
+	v.landings = func(ctx context.Context, commit, path string, limit int) ([]doccoverage.Commit, error) {
+		key := fmt.Sprintf("%s %d %s", commit, limit, path)
+		if _, asked := histories[key]; !asked {
+			commits, err := landings(ctx, commit, path, limit)
+			histories[key] = listed{commits, err}
+		}
+		return histories[key].commits, histories[key].err
+	}
+	answers := map[[2]string]bool{}
+	v.records.AtOrAfter = func(ctx context.Context, given, commit string) (bool, error) {
+		key := [2]string{given, commit}
+		answer, asked := answers[key]
+		if asked {
+			return answer, nil
+		}
+		answer, err := after(ctx, given, commit)
+		if err == nil {
+			answers[key] = answer
+		}
+		return answer, err
+	}
+	v.read = readOnce(v.read)
+	v.versions = map[string]*documentVersion{}
+	return &v
+}
+
+// of is v reading another document's passages, with what it has been told of
+// the records kept.
+func (v *verifying) of(line TreeDocument, now *documentVersion) *verifying {
+	other := *v
+	other.line, other.now = line, now
+	return &other
+}
+
+// version is the document as commit left it.
+func (v *verifying) version(ctx context.Context, commit string) *documentVersion {
+	key := commit + " " + v.line.Path
+	if held := v.versions[key]; held != nil {
+		return held
+	}
+	version := readVersion(ctx, commit, v.line, v.read)
+	if v.versions != nil {
+		v.versions[key] = version
+	}
+	return version
 }
 
 // passageStanding is the state alone.
@@ -272,6 +333,7 @@ func (v *verifying) evidence(ctx context.Context, here artifact.PassageReading) 
 	if v.now.headerProblem != "" {
 		return evidence
 	}
+	v.approved = readOnceFor[PassageApproval]{}
 	entries := v.now.header.EvidenceFor(here.ID)
 	published := publishedWording{revision: here.Changed}
 	if slices.ContainsFunc(entries, func(entry artifact.EvidenceEntry) bool { return entry.Kind != artifact.EvidenceOutside }) {
@@ -320,7 +382,7 @@ func (v *verifying) published(ctx context.Context, revision int) publishedWordin
 	}
 	oldest := -1
 	for _, commit := range commits[:min(len(commits), MaxOutcomeCommits)] {
-		version := readVersion(ctx, commit.ID, v.line, v.read)
+		version := v.version(ctx, commit.ID)
 		if unread := version.problem + version.headerProblem; unread != "" {
 			published.problem = fmt.Sprintf("the document could not be read as the change at %s left it: %s", shortCommit(commit.ID), unread)
 			continue
@@ -339,6 +401,7 @@ func (v *verifying) published(ctx context.Context, revision int) publishedWordin
 // notRead marks a piece of evidence not checked because a source of its result
 // could not be read, or refused the read.
 func (e *PassageEvidence) notRead(source string, err error) {
+	e.again = true
 	e.State, e.Reason, e.Says = EvidenceNotChecked, ReasonUnread, source+" could not be read: "+err.Error()+"."
 	if errors.Is(err, fs.ErrPermission) {
 		e.Reason, e.Says = ReasonRefused, source+" refused the read: "+err.Error()+"."

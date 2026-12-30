@@ -155,6 +155,10 @@ type Check struct {
 	// starts: while the state is being moved to the new home, or whether it is
 	// cannot be read, neither starts and both stay due until the move has ended.
 	Moving runstate.MovingReader
+	// Passages, where wired, is each agreed passage that names one of the given
+	// checks as its evidence in the documents at a commit, in words, for the
+	// report of a failure to name. An error comes beside whatever could be read.
+	Passages func(ctx context.Context, commit string, failed []string) ([]string, error)
 
 	held    runstate.MovingHold
 	nextDue time.Time
@@ -755,8 +759,8 @@ func (c *Check) failureMessage(ctx context.Context, run runstate.MainCheckRun, s
 				check.Command, first.Took.Round(time.Second), strings.Join(first.FailingTests, ", "), check.Took.Round(time.Second), named))
 		}
 	}
-	message := fmt.Sprintf("The checks run on %s failed on commit %s, in the run started at %s%s: %s.",
-		run.Branch, run.Commit, runstate.LocalStamp(run.StartedAt), outputPointer(run), strings.Join(failed, "; "))
+	message := c.withPassages(ctx, run, fmt.Sprintf("The checks run on %s failed on commit %s, in the run started at %s%s: %s.",
+		run.Branch, run.Commit, runstate.LocalStamp(run.StartedAt), outputPointer(run), strings.Join(failed, "; ")))
 	if subject := c.subject(ctx, run.Commit); subject != "" {
 		message += fmt.Sprintf(" That commit is %q.", subject)
 	}
@@ -772,6 +776,54 @@ func (c *Check) failureMessage(ctx context.Context, run runstate.MainCheckRun, s
 	}
 	message += " It blocks reliable execution, so it is reliability work; its priority is the Lead Product Manager's to set under the operating rules. More work landing on this branch lands on it."
 	return message
+}
+
+// maxPassagesBytes bounds the passages a failure's report names, so the rest of
+// the report keeps its room.
+const maxPassagesBytes = 1500
+
+// withPassages is the opening of a failure's report, which says what failed,
+// with the agreed passages the failing checks are evidence for after it
+// (docs/designs/verification-made-real.md, ruling 7). A long opening is cut
+// rather than losing them.
+func (c *Check) withPassages(ctx context.Context, run runstate.MainCheckRun, opening string) string {
+	if c.Passages == nil {
+		return opening
+	}
+	var failed []string
+	for _, check := range run.Checks {
+		if check.Outcome == runstate.MainCheckFailed {
+			failed = append(failed, check.Command)
+		}
+	}
+	passages, err := c.Passages(ctx, run.Commit, failed)
+	said := ""
+	if len(passages) > 0 {
+		named := 0
+		list := ""
+		for _, passage := range passages {
+			next := oneline.Fold(passage, 400)
+			if named > 0 {
+				next = "; " + next
+			}
+			if len(list)+len(next) > maxPassagesBytes {
+				break
+			}
+			list += next
+			named++
+		}
+		if left := len(passages) - named; left > 0 {
+			list += fmt.Sprintf("; and %d more", left)
+		}
+		said = " What failed is the evidence for these agreed passages, which the product now breaks: " + list + "."
+	}
+	if err != nil {
+		said += " Which agreed passages it is evidence for could not all be read: " + strings.TrimSuffix(oneline.Fold(err.Error(), 300), ".") + "."
+	}
+	if room := report.MaxMessageBytes - len(oneline.Marker) - len(said); said != "" && len(opening) > room {
+		opening = oneline.Fold(opening, room-len(oneline.Marker))
+	}
+	return opening + said
 }
 
 // lastClean is the sentences every critical report of a run here ends its
