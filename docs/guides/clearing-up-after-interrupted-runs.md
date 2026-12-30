@@ -28,16 +28,22 @@ covers:
     - internal/cli/triage.go
     - internal/readmodel/unreadableruns.go
     - internal/runstate/runindex.go
-checked_at: 90d0fc815c3a035cba4d9a96c3a66c545928b415
+checked_at: 943128e4fbea3565b21e3edfe95fde5d3f9ce11f
 built: built
 parent: supervisor-passes
 status: active
-revision: 1
+revision: 2
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-13T12:00:00Z
-    reason: moved out of docs/operations.md into the guides folder, a piece of splitting the operations guide by reader; the part of 'Recovering interrupted runs' from the paragraph on which publications a pass asks about up to the paragraph on the requests the sweep cannot reach is moved as it was, with only its relative links fixed for the new folder and this opening paragraph added. It starts a second guide because the recovering guide would otherwise pass the size limit for a guide; the rest of the section follows in later pieces.
+    at: 2026-12-30T04:53:49.341349Z
+    reason: 'Contradiction with clearing-leftovers-of-finished-work: the guide said a kept pull request on a closed item is put on the development manager''s list to decide. internal/orchestrator/closeditems.go and internal/readmodel/attention.go at 9dadde116ca1 show the run is listed as theirs, but the harness clears it itself and they may only clear it sooner. Also replaces the unregistered term ''usage window'' with plain words.'
+approved:
+    policy: approvals.designs
+    revision: 2
+    by: harness
+    at: 2026-12-30T04:53:49.341349Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 143, for document-143.1 under the automatic approval policy
 ---
 # Clearing up after interrupted runs
 
@@ -342,7 +348,10 @@ whether a replacement is on record — and the rules are these:
   item that landed). Where neither holds it is **kept**, with its branch and
   checkout: an item can be closed while its work never reached the target, and
   that request is then the only copy. The reason is written on the item and the
-  run is put on the development manager's list to decide.
+  run is listed as the development manager's. No decision of theirs is needed:
+  the harness closes a kept request itself, as described below this list, and
+  the development manager may only close it sooner, although the words written
+  on the item still say the request is kept for them to decide.
 - A retired item's request with neither is kept the same way on the first pass,
   and closed on a later pass once the development manager has been shown it, with
   a comment saying the item was retired; its branches are kept.
@@ -500,8 +509,8 @@ no developer run has started or ended for `--stall-after` — ten minutes by
 default — some ready item has [no reason on
 record](why-work-is-not-starting.md#why-each-ready-item-has-not-started) for not
 having started, the scheduler's own records show work waiting that long too, and
-no hold, no still-moving run, no provider usage window and no move onto a new
-build within its limit accounts for it, that is recorded
+no hold, no still-moving run, no provider usage limit not yet reset and no move
+onto a new build within its time limit accounts for it, that is recorded
 against the product as a stall and said here. It counts only the items with no
 reason, so a queue whose every ready item has one records no stall.
 The stall is counted from the later of the last run start or end and when the
