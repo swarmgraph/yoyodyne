@@ -2021,10 +2021,12 @@ for (const size of sizes) {
       await expect(news).not.toContainText("on its way");
     });
 
-    // What sets the sidebars' widths is checked in short tests, so that none
-    // runs near its time limit on a busy machine.
+    // What sets the sidebars' widths is checked in short tests, each held to a
+    // shorter limit than this file's, so that none grows long again.
+    const sidebarLimit = 30000;
     if (size.width < 900) {
       test("no width chosen for a sidebar applies on a phone", async ({ page }) => {
+        test.setTimeout(sidebarLimit);
         await changedReading(page, "documents-pass", { change: withThreads({ [caret]: "" }) });
         await routeThread(page, { messages: [{ from: "you", kind: "question", revision: "16", at: "2026-12-27T18:00:00Z", text: "Why a caret?" }], waiting: false });
         await openDocument(page, "documents-pass");
@@ -2051,6 +2053,7 @@ for (const size of sizes) {
       });
     } else {
       test("each sidebar's width is changed by dragging and by keyboard, and is remembered", async ({ page }) => {
+        test.setTimeout(sidebarLimit);
         const { tree, side } = await besideText(page);
         await expect(tree).toHaveRole("separator");
         await expect(tree).toHaveAccessibleName("Width of the document tree");
@@ -2089,6 +2092,7 @@ for (const size of sizes) {
       });
 
       test("each sidebar's width stops at a narrowest and a widest, and the text can still be read beside both", async ({ page }) => {
+        test.setTimeout(sidebarLimit);
         await besideText(page);
         // Each stops at a narrowest and a widest, and with both at their widest
         // the text can still be read and nothing runs off the page.

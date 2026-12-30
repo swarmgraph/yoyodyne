@@ -571,6 +571,9 @@ test("what the states mean is one press away, with the five steps", async ({ pag
 });
 
 test("a run's row says when the run entered its phase in local time, and one with no such record says so", async ({ page }) => {
+  // The page adds the year to a time in another year than its clock's, so the
+  // clock is held on a day in the row's own year.
+  await page.clock.setFixedTime(new Date("2026-12-28T18:00:00Z"));
   await change(page, (body) => {
     const of = (detail) => body.items.find((item) => item.detail === detail);
     of("in-review").since = "2026-07-28T18:05:00Z";
