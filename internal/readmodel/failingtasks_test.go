@@ -79,11 +79,11 @@ func TestTheDocumentPassRefusedItsStartTwiceIsAProblemUntilItStarts(t *testing.T
 	}
 	try := func(at time.Time, refused error) {
 		t.Helper()
-		if err := record.AppendPassStart(at, refused); err != nil {
+		if err := record.AppendPassStart(at, refused, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
-	refusal := errors.New("the weekly header landing was not started")
+	refusal := errors.New("the documents could not be read")
 	try(first, refusal)
 	if got := problem(); got != nil {
 		t.Fatalf("after one refusal = %+v, want nothing said", got)
@@ -93,12 +93,53 @@ func TestTheDocumentPassRefusedItsStartTwiceIsAProblemUntilItStarts(t *testing.T
 	if got == nil || got.Kind != ProblemBroken || got.Since == nil || !got.Since.Equal(first) || got.Entry.Mover != MoverDevelopmentManager {
 		t.Fatalf("after two refusals = %+v, want a problem since %s that is the development manager's", got, first)
 	}
-	want := "the scheduled document upkeep pass was refused its start 2 times in a row since " + localMoment(first) + ": the weekly header landing was not started"
+	want := "the scheduled document upkeep pass was refused its start 2 times in a row since " + localMoment(first) + ": the documents could not be read"
 	if said := got.Entry.What(); said != want {
 		t.Fatalf("said %q, want %q", said, want)
 	}
 	try(first.Add(2*time.Hour), nil)
 	if got := problem(); got != nil {
 		t.Fatalf("once the pass started = %+v, want it gone", got)
+	}
+}
+
+// The weekly header landing refused on two passes in a row is a problem of its
+// own, which does not say the pass was refused, and goes once a pass runs
+// without that.
+func TestTheHeaderLandingRefusedTwiceIsAProblemUntilItIsNot(t *testing.T) {
+	t.Parallel()
+	record, err := doccheck.NewRecord(t.TempDir(), "yoyodyne")
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := time.Date(2026, 12, 29, 20, 14, 0, 0, time.UTC)
+	said := func() []string {
+		t.Helper()
+		var said []string
+		for _, problem := range ReadStanding(context.Background(), Sources{DocumentPassStarts: record}).Problems {
+			if problem.Entry.Kind == AttentionFailingTask {
+				if problem.Entry.Mover != MoverDevelopmentManager {
+					t.Fatalf("mover = %q, want the development manager", problem.Entry.Mover)
+				}
+				said = append(said, problem.Entry.What())
+			}
+		}
+		return said
+	}
+	for day, refused := range []error{errors.New("no reviewer"), errors.New("uncommitted changes"), nil} {
+		if err := record.AppendPassStart(first.AddDate(0, 0, day), nil, refused); err != nil {
+			t.Fatal(err)
+		}
+		got := said()
+		if day != 1 {
+			if len(got) != 0 {
+				t.Fatalf("day %d said %q, want nothing", day, got)
+			}
+			continue
+		}
+		want := "the weekly header landing, which the scheduled document upkeep pass makes, was refused or failed 2 times in a row since " + localMoment(first) + ": uncommitted changes"
+		if len(got) != 1 || got[0] != want {
+			t.Fatalf("said %q, want %q", got, want)
+		}
 	}
 }

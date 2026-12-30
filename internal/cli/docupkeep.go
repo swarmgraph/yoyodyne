@@ -585,6 +585,8 @@ func (l headerLander) LandDocumentHeaders(ctx context.Context, landing runstate.
 	return l.pipeline.LandDocumentHeaders(ctx, landing)
 }
 
+func (l headerLander) HeaderLandingNotMade() string { return l.pipeline.HeaderLandingNotMade() }
+
 func (l headerLander) Load(runID string) (runstate.State, error) { return l.runs.Load(runID) }
 
 func (l headerLander) RetireHeaderLanding(ctx context.Context, runID string, week time.Time) (string, error) {

@@ -43,6 +43,20 @@ const maxHeaderFileBytes = artifact.MaxFileBytes
 // check, in the bookkeeping item and in place of a developer's account.
 const headerReview = "In each file named, only these may change: the checked_at line in its header, to the commit named for that file; a built line, added where the header had none, with the value named for that file; and the Part of line under its title, rewritten to the chain of parents named for that file. Refuse the landing if anything else changed: any other line, any file not named, a checked_at moved to any other commit, a built line that was already there changed or given another value, or a Part of line that names another chain."
 
+// HeaderLandingNotMade is why this project's own settings mean the weekly
+// header landing is not made, and empty where it is. The scheduled document
+// pass asks before it works a landing out, so such a project is never refused
+// one.
+func (p Pipeline) HeaderLandingNotMade() string {
+	switch {
+	case p.Config.Product.HasIntentRepository():
+		return "this project keeps its documents in a companion intent repository, where the weekly header landing is not made"
+	case !p.automatic():
+		return "the weekly header landing is made only where the project integrates automatically"
+	}
+	return ""
+}
+
 // LandDocumentHeaders lands the week's header moves through a run of the
 // harness's own, and returns the run's record as it stands when this returns,
 // with false where no run was started: the landing has nothing to land here,
@@ -52,11 +66,8 @@ func (p Pipeline) LandDocumentHeaders(ctx context.Context, landing runstate.Head
 	if err := landing.Validate(); err != nil {
 		return runstate.State{}, false, err
 	}
-	switch {
-	case p.Config.Product.HasIntentRepository():
-		return runstate.State{}, false, errors.New("this project keeps its documents in a companion intent repository, where the weekly header landing is not made")
-	case !p.automatic():
-		return runstate.State{}, false, errors.New("the weekly header landing is made only where the project integrates automatically")
+	if why := p.HeaderLandingNotMade(); why != "" {
+		return runstate.State{}, false, errors.New(why)
 	}
 	if err := p.validateReviewPolicy(); err != nil {
 		return runstate.State{}, false, err

@@ -2025,6 +2025,11 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 		needs = append(needs, FailingTaskAttention(*refusedPass))
 	}
 	needsProblem = joinProblems(needsProblem, refusedPassProblem)
+	refusedLanding, refusedLandingProblem := ReadRefusedHeaderLanding(sources)
+	if refusedLanding != nil {
+		needs = append(needs, FailingTaskAttention(*refusedLanding))
+	}
+	needsProblem = joinProblems(needsProblem, refusedLandingProblem)
 	// A pass that reported findings and left no trace of them is the role's
 	// problem to move rather than a person's, and is said with the role as its
 	// mover until a pass of the same task takes a turn again.

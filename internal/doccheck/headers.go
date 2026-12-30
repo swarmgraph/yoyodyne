@@ -53,6 +53,10 @@ const (
 	HeaderHandedBack = "handed back"
 	// HeaderNothingToMove is a week whose first pass found no header to move.
 	HeaderNothingToMove = "nothing to move"
+	// HeaderNotMade is a week in which the project's own settings mean no
+	// landing is made. It is no refusal, and leaves the week free for a landing
+	// if the settings change.
+	HeaderNotMade = "not made"
 )
 
 // HeaderRecord is one line of the record of document checks about a weekly
@@ -66,7 +70,7 @@ type HeaderRecord struct {
 	At      time.Time `json:"at"`
 	RunID   string    `json:"run_id,omitempty"`
 	Outcome string    `json:"outcome"`
-	// Reason is why a landing was handed back.
+	// Reason is why a landing was handed back, or not made.
 	Reason string                `json:"reason,omitempty"`
 	Moves  []runstate.HeaderMove `json:"moves,omitempty"`
 }
@@ -115,6 +119,9 @@ func (r *Record) Headers() ([]HeaderRecord, error) {
 // HeaderLander lands the week's header moves and reads back a landing's run.
 // It is satisfied in internal/cli by the pipeline and the run store.
 type HeaderLander interface {
+	// HeaderLandingNotMade is why this project's settings mean no weekly header
+	// landing is made, and empty where one is.
+	HeaderLandingNotMade() string
 	// LandDocumentHeaders returns the run's record and whether a run was
 	// started or found; false with no error is a landing that waits, such as
 	// for a free document landing, and is tried again at the next pass.
@@ -139,18 +146,26 @@ type HeaderResult struct {
 	// Retired are the earlier weeks' stopped landings this pass retired, each
 	// with what retiring it did.
 	Retired []string
+	// NotMade is why the project's settings mean no landing is made, and empty
+	// where one is.
+	NotMade string
+	// Refused is why the step was refused or failed, and nil where it was not.
+	// The pass goes on to its checks and writing turns all the same.
+	Refused error
 }
 
 // landHeaders is the weekly step of the scheduled pass: it first records what
 // became of any earlier landing that has ended since, then, where this week
 // has no landing yet, works out the moves and starts the landing.
 func (p UpkeepPass) landHeaders(ctx context.Context, week time.Time, head string, documents, all []doccoverage.Document, latest map[string]doccoverage.CheckResult) (HeaderResult, error) {
-	var result HeaderResult
+	result := HeaderResult{NotMade: p.Headers.HeaderLandingNotMade()}
 	lines, err := p.Record.Headers()
 	if err != nil {
 		return result, err
 	}
-	fresh := !slices.ContainsFunc(lines, func(line HeaderRecord) bool { return line.Week.Equal(week) })
+	fresh := !slices.ContainsFunc(lines, func(line HeaderRecord) bool {
+		return line.Week.Equal(week) && line.Outcome != HeaderNotMade
+	})
 	if fresh {
 		// Retired before the earlier landings are settled, so a retired one is
 		// recorded as handed back in this same pass.
@@ -163,6 +178,15 @@ func (p UpkeepPass) landHeaders(ctx context.Context, week time.Time, head string
 	}
 	if !fresh {
 		return result, nil
+	}
+	if result.NotMade != "" {
+		// Said once a week, and again where the reason changes.
+		if slices.ContainsFunc(lines, func(line HeaderRecord) bool {
+			return line.Week.Equal(week) && line.Outcome == HeaderNotMade && line.Reason == result.NotMade
+		}) {
+			return result, nil
+		}
+		return result, p.Record.AppendHeader(HeaderRecord{Week: week, At: p.now(), Outcome: HeaderNotMade, Reason: result.NotMade})
 	}
 	moves, err := HeaderMoves(ctx, p.Git, documents, all, head, latest)
 	if err != nil {
@@ -228,7 +252,8 @@ func (p UpkeepPass) retireStoppedHeaders(ctx context.Context, lines []HeaderReco
 // settleHeaders records the ending of each landing started and not yet
 // settled whose run has since ended. A run left in flight with nothing behind
 // it, such as by a restart, is continued first, or ended where its change was
-// never committed, so it never holds a document landing for good.
+// never committed, so it never holds a document landing for good. Where the
+// project's settings now mean no landing is made, it is left as it stands.
 func (p UpkeepPass) settleHeaders(ctx context.Context, lines []HeaderRecord) ([]HeaderRecord, error) {
 	open := map[string]HeaderRecord{}
 	var order []string
@@ -257,7 +282,7 @@ func (p UpkeepPass) settleHeaders(ctx context.Context, lines []HeaderRecord) ([]
 		if err != nil {
 			return settled, fmt.Errorf("read the weekly header landing's run %s: %w", runID, err)
 		}
-		if !state.Status.Terminal() && state.Headers != nil {
+		if !state.Status.Terminal() && state.Headers != nil && p.Headers.HeaderLandingNotMade() == "" {
 			if continued, found, err := p.Headers.LandDocumentHeaders(ctx, *state.Headers); err != nil {
 				return settled, fmt.Errorf("continue the weekly header landing's run %s: %w", runID, err)
 			} else if found {
