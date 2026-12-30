@@ -41,8 +41,8 @@ passages:
       changed: 1
     - id: p1.9
       at: the-ruling/9
-      words: An impact found during development. A developer or
-      changed: 3
+      words: An impact found during development. A developer who
+      changed: 5
     - id: p1.10
       at: the-ruling/10
       words: Before work is admitted. Admitting work linked to
@@ -64,41 +64,64 @@ settled:
       passage: p1.8
       outcome: new-work
       names: yoyodyne-daaaq
+evidence:
+    - name: a proposal carries an account and one question
+      passage: p1.9
+      kind: check
+      names: test
+      test: TestAProposalCarriesAnAccountHeldToTheSameChecks
+    - name: a proposal's account is checked against what the change affects
+      passage: p1.9
+      kind: check
+      names: test
+      test: TestAProposalsAccountAnswersForWhatItsChangeAffects
+    - name: a revision starts from the proposal's account
+      passage: p1.9
+      kind: check
+      names: test
+      test: TestARevisionCarryingAProposalStartsFromItsAccount
+    - name: a revision without a whole account is handed back
+      passage: p1.9
+      kind: check
+      names: test
+      test: TestARevisionIsHandedBackNamingWhatItsAccountLeavesOut
+    - name: a reviewer's report is kept beside the verdict
+      passage: p1.9
+      kind: check
+      names: test
+      test: TestReviewCarriesWhatTheReviewerReportedWithoutMovingTheVerdict
+    - name: a report reaches the role it is addressed to
+      passage: p1.9
+      kind: check
+      names: test
+      test: TestAReportAddressedToARoleIsPutInFrontOfThatRolesPass
 status: active
-revision: 4
+revision: 5
 changed:
     action: amended
     by: architect
-    at: 2026-12-29T17:11:41.13032Z
-    reason: Two rulings described stages of the build that are over. Ruling 10 said nothing links work to the passage it serves; piece 8a built the link and the refusal this ruling asked for. Ruling 2 said the panel could not yet say how a passage stands; piece 9a built that where evidence is named. Read on main at 27605992c. No decision changes.
+    at: 2026-12-30T23:57:22.85637Z
+    reason: Ruling 9 said a developer or a reviewer proposes a change when they find an impact during development. Read at main 0c01b3f23cbf, only a developer's reply is read for proposals and the reviewer's permissions do not include proposing one, while a reviewer can address a report to the role that owns the document. The ruling now says that, the rejected alternatives say why a reviewer is not given the right, and six tests are named as evidence for the passage, which had none (yoyodyne-hczrn, step 4).
     outcomes:
-        - passage: p1.2
+        - passage: p1.9
           outcome: already-true
-          names: 'Read on main at 27605992c: noteChecked in internal/readmodel/passageimpact.go says how the passage stands where evidence is named for it, and otherwise that it is not known and why. It landed with the verification panel, owner document page piece 9a (yoyodyne-4pjvh).'
-        - passage: p1.10
-          outcome: already-true
-          names: 'Read on main at 27605992c: servedPassages and unansweredQuestion in internal/chat/passageserving.go refuse naming a passage on new or admitted work while a change to it asks the operator a question he has not answered, and quote the question. It landed with owner document page piece 8a (yoyodyne-0w6b5).'
+          names: a proposal carries an account and one question, a proposal's account is checked against what the change affects, a revision starts from the proposal's account, a revision without a whole account is handed back, a reviewer's report is kept beside the verdict, a report reaches the role it is addressed to
     impact:
         passages:
-            - passage: p1.2
+            - passage: p1.9
               answers:
+                - item: yoyodyne-hczrn
+                  why: 'This is the item that asks for it: name evidence for this passage, or say how the product differs. The passage now says what the product does, and names the tests that show it.'
                 - item: yoyodyne-k6p43
-                  why: The epic asks that what a change affects is shown before work starts and that what is not known is said. This describes the page as it already does both, and takes nothing away.
-                - item: yoyodyne-5hiji
-                  why: It splits and tracks the build pieces. Both pieces this names are already built beneath it, so no piece is added, removed or changed.
-                - item: yoyodyne-zgev7
-                  why: This piece lets roles name evidence for a passage. The panel already reads evidence where it is named, so what the piece builds is the same, and the wording is right before and after it lands.
-                - item: yoyodyne-vxx2w
-                  why: This piece reports failing checks and missed passages and adds kinds to Conflicts. It relies on the verification design, which does not change.
-            - passage: p1.10
+                  why: The epic asks that an impact found during development comes back to the owner before it is accepted. It still does, on the owning role's revision, whether a developer proposed it or a reviewer reported it.
         follows:
-            - 'Nothing is left to build: the code already does what both passages now say.'
+            - 'Nothing is left to build: a reviewer can already address a report to the role that owns a document, and that role''s revision already has to carry an account.'
 approved:
     policy: approvals.designs
-    revision: 4
+    revision: 5
     by: harness
-    at: 2026-12-29T17:11:41.13032Z
-    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 124, for document-124.1 under the automatic approval policy
+    at: 2026-12-30T23:57:22.85637Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 220, for document-220.1 under the automatic approval policy
 ---
 # Impact before work
 
@@ -110,7 +133,7 @@ This is the child design for piece 7 of [the owner document page design](documen
 
 It serves the v1 goal that the approved document tree is the product's specification, in the words "a requested change shows the commitments it affects and its consequences before it is built", and the goal of a traceable chain from the brief to verification. It is held to the standing goals of plain language and near autonomy: the owner is asked only the closed list of section 3, one question at a time, and every other judgment stays with the role that owns the document.
 
-It was written against main at 68ee9d6f on December 27, 2026. What exists today, and rulings 3 and 9, were last revised on December 28, 2026 against the change that builds piece 7b (yoyodyne-daaaq), read at e188402d6.
+It was written against main at 68ee9d6f on December 27, 2026. What exists today, and ruling 3, were last revised on December 28, 2026 against the change that builds piece 7b (yoyodyne-daaaq), read at e188402d6. Ruling 9 was corrected on December 30, 2026 against main at 0c01b3f23cbf: it said a reviewer proposes a change to a document, which the product does not let a reviewer do.
 
 ## What exists today
 
@@ -132,7 +155,7 @@ It was written against main at 68ee9d6f on December 27, 2026. What exists today,
 6. **A revision with a question waits for the operator, and nothing else does.** It is confirmed only by his approval, whatever its kind's approval setting says, on the path the overview's first version already takes. His approval is his answer, go ahead. His decline is no, and the revision is handed back to its role with his reason. The Lead Product Manager asks him the question, offering to discuss it first, as she asks him anything now. A revision whose account names no reason follows its kind's setting, and the change is reported afterwards with its outcome. The revision waiting on him is a document waiting on the operator, which is already a list, so the invariant on new waiting records asks for no new ruling.
 7. **What the harness checks when the role writes, refusing the document back with each problem named.** A changed agreed passage that needs an account and has none. A dependent passage or overlapping item the harness listed that the account does not answer; one that several changed passages share is answered once, under any of them, and that answer counts for all of them. A reason that is not one of the four words. A reason that applies with no question. A question with no reason, no wording or nothing it unblocks. More than one question. A question on a revision that also marks itself as consistent with intent, which would let it pass without the operator. The passage identity check and the outcome check come first, so an account always names passages the harness has matched.
 8. **Bounded.** An account answers at most 50 dependents and items, each counted once however many changed passages share it. A change to several passages with more than 50 between them is refused back, telling the role to split it. Where one changed passage alone has more than 50, a split cannot help. The account then answers the 50 its list shows, and must carry a line on what follows that speaks for the ones left out: that none of the four reasons applies to them and why, or which one does, with its question. Each line is held to the existing bound on a revision's reason, 1 KiB. The list the harness works out is cut at 50, with the number left out said.
-9. **An impact found during development.** A developer or reviewer who finds that work in flight would meet one of the four reasons proposes the change to the document's owner, and the proposal carries an account and its question under the same checks. The question is put to the owner on the revision that carries the proposal, before the change is treated as accepted, as section 3 asks. Where the proposal came with no account, the owning role's revision must give one, so the question is not lost.
+9. **An impact found during development.** A developer who finds that work in flight would meet one of the four reasons proposes the change to the document's owner, and the proposal carries an account and its question under the same checks. A reviewer who finds one reports it, addressed to the role that owns the document, because a reviewer cannot propose a change. The question is put to the owner on the revision that carries the proposal or acts on the report, before the change is treated as accepted, as section 3 asks. Where the proposal came with no account, or the impact came as a report, the owning role's revision must give one, so the question is not lost.
 10. **Before work is admitted.** Admitting work linked to a passage whose change waits on the owner's answer is refused, naming the question, and so is linking an item already admitted to that passage. [Delivery made real](delivery-made-real.md) (piece 8) links a work item to the passage it serves, and added the refusal (`internal/chat/passageserving.go`). Work that names only its goal is not held up, because nothing says which passage it serves. For that work, what holds is this: an outcome of `new-work` must name an item created after the edit (piece 6), and the revision recording that outcome cannot be confirmed before the operator answers.
 11. **Records written before this lands.** Revisions without an account are shown as made before impact was recorded, and are never treated as waiting on anyone.
 
@@ -181,6 +204,7 @@ The list of what a change affects is worked out again on every read and kept now
 
 - **Having the role write the whole account, affected passages included.** The harness already knows the links and the overlaps; a role copying them could leave one out, and the owner would be shown less than the records say.
 - **Refusing a proposal that gives no account.** The harness cannot tell from free text which passages a proposal would edit, so it could not say what was missing, and a useful proposal would be lost. The owning role's revision is refused until its account is whole, so nothing gets past.
+- **Letting a reviewer propose a change.** A report addressed to the owning role already reaches that role's next pass and stays on its list until the role says what became of it. A second way to say the same thing would need its own right, its own reading of the reviewer's reply and its own checks, and the owning role would still have to write the revision.
 - **Keeping the account as a note on the work item.** Most changes raise no work, and the account is needed before any work exists.
 - **A new list of questions waiting on the owner.** The revision waiting on his approval already is one, and a second would say the same thing twice.
 - **Several questions in one revision, answered together.** It bundles decisions into one approval, which the operator's rule forbids.
