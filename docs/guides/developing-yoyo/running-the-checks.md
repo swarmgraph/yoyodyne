@@ -78,11 +78,11 @@ not finish, is cancelled or never starts. Anything a run has to exercise has to
 reach one of those jobs or the local check, and for content that is not Go that
 means `make test`.
 
-On macOS `make test` starts the suite under `taskpolicy -d throttle`, so its disk
-use gives way to everything else's on the machine, the harness's readings of the
-real tracker first among them. Its processor time is left alone. Where
-`taskpolicy` is missing or refused, and on any other system, the suite starts
-without it.
+On macOS `make test` and `make race` start their tests under
+`taskpolicy -d throttle`, so their disk use gives way to everything else's on the
+machine, the harness's readings of the real tracker first among them. Their
+processor time is left alone. Where `taskpolicy` is missing or refused, and on
+any other system, the tests start without it.
 
 `make test` and `make race` take the Go packages a change touches as
 `CHANGED_GO_PACKAGES`, and are the whole module when nothing names them, which
