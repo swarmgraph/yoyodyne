@@ -565,8 +565,12 @@ type Sources struct {
 	RestartRequests RestartRequests
 	LaneReports     LaneReports
 	Passes          Passes
-	Exchanges       Exchanges
-	FirstSeen       FirstSeen
+	// DocumentPassStarts is the record of document checks, read for the
+	// scheduled document pass being refused its start. A reading without it
+	// says nothing about that.
+	DocumentPassStarts DocumentPassStarts
+	Exchanges          Exchanges
+	FirstSeen          FirstSeen
 	// PassRequests is the requests made for each instance's pass, so whoever
 	// asked can read what became of one. Optional: a reading without it carries
 	// no instance's requests.
@@ -2006,6 +2010,11 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 		}
 	}
 	needsProblem = joinProblems(needsProblem, failingProblem)
+	refusedPass, refusedPassProblem := ReadRefusedDocumentPass(sources)
+	if refusedPass != nil {
+		needs = append(needs, FailingTaskAttention(*refusedPass))
+	}
+	needsProblem = joinProblems(needsProblem, refusedPassProblem)
 	// A pass that reported findings and left no trace of them is the role's
 	// problem to move rather than a person's, and is said with the role as its
 	// mover until a pass of the same task takes a turn again.

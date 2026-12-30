@@ -22,6 +22,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/doccheck"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/ownership"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
@@ -40,8 +41,11 @@ type FailingTask struct {
 	ProductPass bool                   `json:"product_pass,omitempty"`
 	Ownership   *ownership.PassFailure `json:"ownership,omitempty"`
 	ReportID    string                 `json:"report_id,omitempty"`
-	Task        string                 `json:"task"`
-	Role        domain.AgentRole       `json:"role"`
+	// RefusedStart marks the scheduled document pass refused its start, read
+	// from the record of document checks rather than the sweep log.
+	RefusedStart bool             `json:"refused_start,omitempty"`
+	Task         string           `json:"task"`
+	Role         domain.AgentRole `json:"role"`
 	// Cause is the latest failed firing's, which is the one standing now.
 	Cause runstate.PreTurnCause `json:"cause"`
 	// Problem is what the latest failed firing's record says stopped it, which
@@ -68,6 +72,10 @@ type FailingTask struct {
 func (f FailingTask) Says() string {
 	if f.ProductPass {
 		return (runstate.PassFailure{Task: f.Task, Failures: f.Failures, FirstAt: f.FirstAt, WentWrong: f.WentWrong, Problem: f.Problem, FailureOutput: f.FailureOutput}).Says()
+	}
+	if f.RefusedStart {
+		return fmt.Sprintf("the scheduled %s was refused its start %d times in a row since %s: %s",
+			f.Task, f.Failures, localMoment(f.FirstAt), singleLine(f.Problem, maxRefusalBytes))
 	}
 	return fmt.Sprintf("the recurring task %s has failed before its first turn %d times in a row since %s: %s; latest: %s",
 		f.Task, f.Failures, localMoment(f.FirstAt), f.Cause.Describe(), singleLine(f.Problem, maxRefusalBytes))
@@ -147,6 +155,31 @@ func FailingTasksRead(passes []runstate.Sweep, err error) ([]FailingTask, string
 		problem = fmt.Sprintf("the recurring tasks' firings could only be read in part: %v", err)
 	}
 	return FailingTasksOf(passes), problem
+}
+
+// DocumentPassStarts is the tries to start the scheduled document pass refused
+// since it last started. It is satisfied by doccheck.Record.
+type DocumentPassStarts interface {
+	RefusedStarts() ([]doccheck.PassStart, error)
+}
+
+// ReadRefusedDocumentPass is the scheduled document pass refused its start
+// FailingTaskThreshold times in a row or more, and nil otherwise. It ends once
+// the pass starts.
+func ReadRefusedDocumentPass(sources Sources) (*FailingTask, string) {
+	if sources.DocumentPassStarts == nil {
+		return nil, ""
+	}
+	refused, err := sources.DocumentPassStarts.RefusedStarts()
+	if err != nil {
+		return nil, fmt.Sprintf("whether the scheduled document pass could start could not be read: %v", err)
+	}
+	if len(refused) < FailingTaskThreshold {
+		return nil, ""
+	}
+	latest := refused[len(refused)-1]
+	return &FailingTask{RefusedStart: true, Task: doccheck.PassName, Problem: latest.Refused, Failures: len(refused),
+		FirstAt: refused[0].At, RaisedAt: refused[FailingTaskThreshold-1].At, LatestAt: latest.At}, ""
 }
 
 // FailingTaskAttention is a task failing before its first turn, as the
