@@ -13,22 +13,22 @@ covers:
     - internal/epiccheck
     - internal/epicwake
     - internal/epiccost
-checked_at: 3d67bc6a2eaaa1e9e34afacdba35a3465db58c57
+checked_at: 5da0ae07eb7629553b7a2305837dc57f39c9118a
 built: partly built
 parent: epic-mode
 status: active
-revision: 12
+revision: 13
 changed:
     action: amended
     by: architect
-    at: 2026-12-30T03:53:06.426776Z
-    reason: 'yoyodyne-x3ma4: the operator asked on December 29, 2026 to answer their own decisions where they meet them, which later includes adding an item to an open epic, keeping one out and setting an epic''s budget from the dashboard. This section said only a command writes the record of named epics. It now says that one other way in is decided and not built, and the limits it keeps: a person''s own token and grant, no change to what the commands refuse, and naming or ending an epic still only at the command line. Nothing the code does today changes.'
+    at: 2026-12-30T17:04:45.937148Z
+    reason: 'yoyodyne-umo5l: this design is the parent of the decision on who decides what joins an epic and did not link to it. Adds it to the list of what is not built, with a link and one line on what it covers. No code for it is on main at 5da0ae07e. Nothing else changes.'
 approved:
     policy: approvals.designs
-    revision: 12
+    revision: 13
     by: harness
-    at: 2026-12-30T03:53:06.426776Z
-    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 215, for document-215.1 under the automatic approval policy
+    at: 2026-12-30T17:04:45.937148Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 95, for document-95.1 under the automatic approval policy
 ---
 # Epic mode
 
@@ -58,6 +58,7 @@ Not built:
 
 1. **Documents landed with no run, kept in each conversation's record** (under when a member is done). Status still reads every conversation's event log to find such a landing.
 2. **Managing work as epics** (section 10), which is in a design of its own.
+3. **The role that makes a piece decides whether it joins an epic, and no reviewer does.** [Who decides what joins an epic](../decisions/roles-decide-what-joins-an-epic.md) holds the decision, its build pieces and what happens to pieces already judged. Until they land, section 5 says what the code does.
 
 The first is a build piece at the end of this design.
 
