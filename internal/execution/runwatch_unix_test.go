@@ -281,9 +281,25 @@ func TestACommandUnderTheLimitIsLeftToFinish(t *testing.T) {
 	}
 }
 
+// The session starts its next command only once it is told of the last stop.
+// One started sooner can pass the limit itself while the stop is still counting
+// what is left, on a machine slow to list its processes, and the session is
+// then rightly ended as still over at its first stop.
 func TestASessionThatPassesTheLimitThreeTimesIsEnded(t *testing.T) {
-	grow := "( " + growing(60) + " ) & wait $!; "
-	result, err := (OSProcessRunner{watch: quickWatch()}).Run(context.Background(), watchedSession(strings.Repeat(grow, 3)+"sleep 60", 12), nil)
+	told := filepath.Join(t.TempDir(), "told")
+	script := ""
+	for number := 1; number <= 3; number++ {
+		script += "( " + growing(60) + ` ) & wait $!; while [ ! -e "${TOLD}` + strconv.Itoa(number) + `" ]; do sleep 0.02; done; `
+	}
+	command, stops := watchedSession(script+"sleep 60", 12), 0
+	command.Env = append(command.Env, "TOLD="+told)
+	command.Watch.Stopped = func(ProcessStop) {
+		stops++
+		if err := os.WriteFile(told+strconv.Itoa(stops), nil, 0o600); err != nil {
+			t.Error(err)
+		}
+	}
+	result, err := (OSProcessRunner{watch: quickWatch()}).Run(context.Background(), command, nil)
 	if err != nil || result.Status != ProcessFailed || !result.EndedForProcesses || len(result.Stops) != 3 {
 		t.Fatalf("result = %+v, %v, want it ended at its third stop", result, err)
 	}

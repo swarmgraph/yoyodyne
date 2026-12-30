@@ -47,6 +47,8 @@ var releaseSteps = []struct{ heading, name string }{
 	{"=== gate: release readiness", "release readiness"},
 	{"=== gate: the getting-started walkthrough", walkthroughStep},
 	{"=== gate: make check", "make check"},
+	{"=== gate: the macOS tests", "the macOS tests"},
+	{"=== gate: the tests GitHub's machines skip", "the tests GitHub's machines skip"},
 	{"=== build: the archives and their checksums", "the release build"},
 }
 
@@ -56,9 +58,12 @@ const walkthroughStep = "the getting-started walkthrough"
 // they arrived. It is an observer rather than the process result because the
 // result keeps the two apart and keeps the beginning when it is cut.
 type cutOutput struct {
-	mask  execution.Redactor
-	lines []execution.Output
-	bytes int
+	mask execution.Redactor
+	// checks are the listed checks launched here one at a time, each of which
+	// the script heads with its own command.
+	checks []string
+	lines  []execution.Output
+	bytes  int
 	// dropped counts the lines let go at the bound.
 	dropped int
 	// step is the check that started last, from where in lines it began, and
@@ -80,6 +85,11 @@ func (o *cutOutput) observe(line execution.Output) {
 		for _, step := range releaseSteps {
 			if line.Text == step.heading || (strings.HasPrefix(step.heading, "=== build") && strings.HasPrefix(line.Text, step.heading+" for ")) {
 				o.step, o.from, o.started = step.name, len(o.lines), line.Timestamp
+			}
+		}
+		for _, check := range o.checks {
+			if line.Text == "=== gate: "+check {
+				o.step, o.from, o.started = check, len(o.lines), line.Timestamp
 			}
 		}
 	}

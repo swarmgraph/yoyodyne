@@ -140,6 +140,12 @@ var Classes = []Class{
 		Exercised:  "the lists of what a path check vouches for, which the harness reads to decide whether a change runs that check. internal/checks reads this repository's own through the same parser the harness uses, so a line that is not a pattern fails there rather than at the check stage of whatever run touches it, and holds the getting-started walk's list to covering the README and the program it documents and to leaving out what is neither.",
 	},
 	{
+		ID:         "release-checks-list",
+		Extensions: []string{".github"},
+		Checks:     []string{"make test"},
+		Exercised:  "the list of the checks GitHub answers for when the harness cuts a release, which the release step reads from the commit it tags. internal/composition reads it through the release step's own parser, so a line that is not a check, a workflow and a job fails there, and holds each line to a job of that workflow running that check on a push to main, and the list to naming everything make check runs.",
+	},
+	{
 		ID:         "sandbox-profile",
 		Extensions: []string{".sb"},
 		Checks:     []string{"make test"},
