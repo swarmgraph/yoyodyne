@@ -329,10 +329,14 @@ var conversationAuthorities = map[domain.AgentRole]conversationAuthority{
 // agreed passages an admitted item serves, as "passages" on a creation does
 // (docs/designs/delivery-made-real.md, rulings 2 and 3). It is part of saying
 // what work is for, so it is held under work.decompose, which only the two hold.
+//
+// Every conversational role's `observed` records what it found for a document's
+// evidence entry that names it as the reader (docs/designs/verification-made-real.md,
+// ruling 3). It is held under outside.observe and writes nothing in the tracker.
 var grantedSinceTheConversion = map[domain.AgentRole][]string{
-	domain.RoleProductManager:     {"repair", "label", "inflight", "withdraw", "directive", "amendment", "place", "unplace", "put-first", "drop-first", "grant", "operator_raised", "send-back", "intake.test", "intake.answer", "serves"},
-	domain.RoleArchitect:          {"handle", "amendment", "agree", "finished"},
-	domain.RoleDevelopmentManager: {"brake", "held_document", "keep_version", "label", "queue", "team_conflict", "handle", "finished", "serves"},
+	domain.RoleProductManager:     {"repair", "label", "inflight", "withdraw", "directive", "amendment", "place", "unplace", "put-first", "drop-first", "grant", "operator_raised", "send-back", "intake.test", "intake.answer", "serves", "observed"},
+	domain.RoleArchitect:          {"handle", "amendment", "agree", "finished", "observed"},
+	domain.RoleDevelopmentManager: {"brake", "held_document", "keep_version", "label", "queue", "team_conflict", "handle", "finished", "serves", "observed"},
 }
 
 func TestConversationAuthorityDecidesWhatItDecidedBeforeTheConversion(t *testing.T) {

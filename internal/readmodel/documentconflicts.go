@@ -9,6 +9,7 @@ package readmodel
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -46,9 +47,77 @@ type DocumentConflict struct {
 	// Unmarked says neither document is marked as needing an update, because
 	// both are product documents.
 	Unmarked bool `json:"unmarked,omitempty"`
+	// Evidence is each side whose passage has evidence named for it, for the
+	// page to link to how it is checked. The side with none is said in Unknown.
+	Evidence []ConflictEvidence `json:"evidence,omitempty"`
 	// Unknown is what is still not known, and Next who moves it next, in words.
 	Unknown []string `json:"unknown"`
 	Next    string   `json:"next"`
+}
+
+// ConflictEvidence is one side of a contradiction whose passage has evidence
+// named for it. Passage is its identity where it is this document's own, and
+// Address the page that shows how it is checked where it is the other's.
+type ConflictEvidence struct {
+	Says    string `json:"says"`
+	Passage string `json:"passage,omitempty"`
+	Address string `json:"address,omitempty"`
+}
+
+// evidencedPassage is a document's header as read at the reading's commit, asked
+// whether the passage at an address has evidence named for it. It gives that
+// passage's identity, and empty where none is named.
+func evidencedPassage(ctx context.Context, reading DesignDocuments, line TreeDocument, address string, read func(ctx context.Context, commit, path string) ([]byte, error)) (string, error) {
+	version := readVersion(ctx, reading.Commit, line, read)
+	if problem := version.problem + version.headerProblem; problem != "" {
+		return "", errors.New(problem)
+	}
+	passage, found := version.passageNamed(address)
+	if !found || len(version.header.EvidenceFor(passage.ID)) == 0 {
+		return "", nil
+	}
+	return passage.ID, nil
+}
+
+// evidenceNamed records which side of a contradiction has evidence named for
+// its passage, and says of the others that none is. A side whose words its text
+// no longer holds, and an invariant, have no passage evidence could be named
+// for. other is empty where the other document is not in the tree.
+func (c *DocumentConflict) evidenceNamed(ctx context.Context, reading DesignDocuments, line, other TreeDocument, there string, read func(ctx context.Context, commit, path string) ([]byte, error)) {
+	var without []string
+	side := func(of TreeDocument, title, address string, link func(identity string) ConflictEvidence) {
+		if address == "" {
+			without = append(without, title)
+			return
+		}
+		identity, err := evidencedPassage(ctx, reading, of, address, read)
+		switch {
+		case err != nil:
+			c.Unknown = append(c.Unknown, fmt.Sprintf("Whether a test, check or review is named against the passage in %s: its header could not be read.", title))
+		case identity == "":
+			without = append(without, title)
+		default:
+			named := link(identity)
+			named.Says = fmt.Sprintf("Evidence is named for the passage in %s.", title)
+			c.Evidence = append(c.Evidence, named)
+		}
+	}
+	side(line, shortTitle(line), c.Passage, func(identity string) ConflictEvidence { return ConflictEvidence{Passage: identity} })
+	side(other, c.Other, there, func(identity string) ConflictEvidence {
+		return ConflictEvidence{Address: passageCheckedAddress(other, identity)}
+	})
+	switch len(without) {
+	case 1:
+		c.Unknown = append(c.Unknown, fmt.Sprintf("What the product does about the passage in %s: no test, check or review is named against it.", without[0]))
+	case 2:
+		c.Unknown = append(c.Unknown, "What the product does: no test, check or review is named against either passage.")
+	}
+}
+
+// passageCheckedAddress is the page for a document with one passage open and
+// the panel saying how it is checked beside it.
+func passageCheckedAddress(line TreeDocument, identity string) string {
+	return line.Address + "?panel=verification#" + identity
 }
 
 // documentConflicts is every contradiction the reading records with line on
@@ -56,6 +125,7 @@ type DocumentConflict struct {
 // the reading kept, or read at its commit.
 func documentConflicts(ctx context.Context, reading DesignDocuments, line TreeDocument, passages []artifact.PassageReading, read func(ctx context.Context, commit, path string) ([]byte, error)) []DocumentConflict {
 	conflicts := []DocumentConflict{}
+	read = readOnce(read)
 	for _, found := range reading.contradictions() {
 		if found.Lower == line.ID || found.Upper == line.ID {
 			conflicts = append(conflicts, documentConflict(ctx, reading, line, passages, found, read))
@@ -123,6 +193,7 @@ func documentConflict(ctx context.Context, reading DesignDocuments, line TreeDoc
 	} else {
 		gone(shortTitle(line))
 	}
+	otherPassage := ""
 	if !known {
 		conflict.Other = otherID
 		conflict.Unknown = append(conflict.Unknown, fmt.Sprintf("Whether it still matters: %s is no longer in the document tree.", otherID))
@@ -145,7 +216,7 @@ func documentConflict(ctx context.Context, reading DesignDocuments, line TreeDoc
 			if passage, held := passageQuoted(artifact.ReadPassages(artifact.Kind(other.Kind), text), there); !held {
 				gone(conflict.Other)
 			} else if !invariant {
-				conflict.OtherAddress = passageAddress(other, passage.Address)
+				otherPassage, conflict.OtherAddress = passage.Address, passageAddress(other, passage.Address)
 			}
 		}
 	}
@@ -163,8 +234,8 @@ func documentConflict(ctx context.Context, reading DesignDocuments, line TreeDoc
 		which = "neither is marked as the one to update, because both are product documents"
 	}
 	conflict.Unknown = append(conflict.Unknown,
-		"Which of the two is meant: "+which+", and nobody has settled it yet.",
-		"What the product does: no test, check or review is named against either passage.")
+		"Which of the two is meant: "+which+", and nobody has settled it yet.")
+	conflict.evidenceNamed(ctx, reading, line, other, otherPassage, read)
 	if found.Unmarked {
 		conflict.Next = fmt.Sprintf("The %s, who owns both.", domain.RoleProductManager.Title())
 		return conflict

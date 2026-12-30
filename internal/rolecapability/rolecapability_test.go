@@ -192,6 +192,9 @@ func TestTheProgramManagerHoldsItsDesignsSetExactly(t *testing.T) {
 		// The reading helper, given by section 7 of
 		// docs/designs/reducing-what-the-factory-costs.md.
 		"repository.ask",
+		// Recording what it observed for evidence naming its role as the
+		// reader, given by ruling 3 of docs/designs/verification-made-real.md.
+		"outside.observe",
 	}
 	got := slices.Clone(bundle.Holds)
 	slices.Sort(got)

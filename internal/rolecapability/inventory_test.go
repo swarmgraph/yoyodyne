@@ -144,6 +144,7 @@ var expresses = map[string]expression{
 			capability.WorkItemLabel, capability.WorkItemReprioritize, capability.WorkItemPark,
 			capability.WorkItemUnpark, capability.WorkItemLink, capability.WorkItemUnlink,
 			capability.WorkItemReparent, capability.WorkItemAgreementNote, capability.WorkItemFinishedNote,
+			capability.OutsideObserve,
 		},
 		gap: "which named tracker action falls under which capability is a mapping this registry does not carry; the conversion wrote it down where the actions are, as `trackerCapabilities`",
 	},
@@ -228,6 +229,11 @@ var expresses = map[string]expression{
 		question: "does the role hold the right to record an item carried in its own conversation as finished?",
 		asks:     []capability.Capability{capability.WorkItemFinishedNote},
 		gap:      "which role's conversation carries an item, and whether it is closed or already waits to be closed, is state read off the item and the follow-ups as the act runs, and no bundle carries state",
+	},
+	"conversation.observed-own-evidence": {
+		question: "does the role hold the right to record what it observed for evidence outside the repository?",
+		asks:     []capability.Capability{capability.OutsideObserve},
+		gap:      "which role an evidence entry names as its reader, and whether the conversation's record holds the read named, are state read as the act runs, and no bundle carries state",
 	},
 	"conversation.admission-gate": {
 		question: "does the role hold admission?",

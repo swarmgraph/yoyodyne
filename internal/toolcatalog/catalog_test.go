@@ -110,6 +110,29 @@ func TestTheToolsSectionUsesOrdinaryWords(t *testing.T) {
 	}
 }
 
+// What holds for most tools is said once, before the entries, and a tool with
+// words of its own still says them.
+func TestTheToolsSectionSaysWhatIsSharedOnce(t *testing.T) {
+	t.Parallel()
+	for _, role := range domain.Roles() {
+		section := Contract(role)
+		opening, _, _ := strings.Cut(section, "\n## ")
+		for _, shared := range []string{mostTools().Gates, mostTools().Framing} {
+			if strings.Count(section, shared) != 1 || !strings.Contains(opening, shared) {
+				t.Errorf("%s tools section does not say %q once, before its entries", role, shared)
+			}
+		}
+		for _, entry := range Granted(role) {
+			if entry.Tool.Block == mcpcall.Block {
+				continue
+			}
+			if !strings.Contains(section, entry.Tool.Gates) || !strings.Contains(section, entry.Tool.Framing) {
+				t.Errorf("%s tools section leaves out what %s says for itself", role, entry.Name)
+			}
+		}
+	}
+}
+
 // A capability set narrower than a role's bundle is granted exactly the tools
 // whose every required capability it holds, and its whole bundle is granted
 // exactly the role's tools.

@@ -118,7 +118,9 @@ and a decision carried out leaves the list at once.
 A document's own page takes the same decisions, by the same rules, from
 [its list of what waits on you](reading-a-document-page.md#what-waits-on-you).
 That page also sends questions about one passage, and edits to it, which decide
-nothing and need the `own-intent` grant.
+nothing and need the `own-intent` grant, and records [your judgment of whether a
+passage holds](reading-a-document-page.md#whether-a-passage-has-been-checked), as
+`yoyo document judge` does.
 
 ## When the answer is lost
 
@@ -133,6 +135,8 @@ reason. What you wrote stays in its box either way.
 - **After a question**, look in the conversation it was put to before you send
   it again. The page names the command that shows it: `yoyo chat` for the Lead
   Product Manager's, or `yoyo agent chat <agent>` for another role's.
+- **After a judgment of a passage**, open the panel saying how it is checked
+  again. It shows the judgment if it was recorded.
 
 ## How a decision is recorded
 
@@ -229,7 +233,8 @@ name any that cannot read it.
 
 A person acts only where they hold the grant the decision needs:
 
-- `own-intent` for a document, proposed work, or a role's question;
+- `own-intent` for a document, proposed work, a role's question, or a judgment of
+  whether a document's passage holds;
 - `decide-amendments` for a proposed change, with `own-intent` beside it for a
   change to a document the Lead Product Manager owns.
 
@@ -249,6 +254,8 @@ policy, reflects nothing of the request, and does nothing:
   the move, or in a few minutes;
 - an act on a decision no longer waiting, decided since the page last read, or
   on a proposed change the line gives to its owning role, as not waiting on you;
+- a judgment of evidence the document no longer names, of a passage whose words
+  changed since the page showed them, or without your own words;
 - an act on a document whose conversation was replaced or whose text changed
   since the page showed it, or sent without the conversation and the digest it
   was shown with;

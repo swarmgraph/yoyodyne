@@ -305,6 +305,11 @@ const (
 	// it back (docs/designs/finished-conversation-work.md). It closes nothing and
 	// writes nothing else on the item.
 	WorkItemFinishedNote Capability = "work-item.finished-note"
+	// OutsideObserve is recording what the role observed for an evidence entry
+	// that names it as the reader, resting on a read the harness made for it
+	// (docs/designs/verification-made-real.md, ruling 3). It adds one line to
+	// the record of document checks and writes nothing in the tracker.
+	OutsideObserve Capability = "outside.observe"
 	// ReadModelRead is being handed the one read model's queries: the standing,
 	// the throughput windows, the capacity state, the docket and the reports pile
 	// as counts, and the other instances' status lines. It reads the record the
@@ -434,6 +439,7 @@ var declared = []Capability{
 	WorkItemReparent,
 	WorkItemAgreementNote,
 	WorkItemFinishedNote,
+	OutsideObserve,
 	ReadModelRead,
 	ForgeSettingsRead,
 	LaneReportWrite,

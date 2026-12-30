@@ -33,6 +33,9 @@ func bundles() []Bundle {
 			Owns: "the brief, the goals, and what is admitted to the backlog and in what order",
 			Holds: []capability.Capability{
 				capability.WorkItemRead,
+				// Recording what the role observed for evidence that names it as the
+				// reader (docs/designs/verification-made-real.md, ruling 3).
+				capability.OutsideObserve,
 				capability.ReportFile,
 				capability.WorkItemMutate,
 				capability.RepositoryRead,
@@ -127,6 +130,7 @@ func bundles() []Bundle {
 				// conversation, so the Lead Product Manager is handed it to close
 				// (docs/designs/finished-conversation-work.md). It closes nothing.
 				capability.WorkItemFinishedNote,
+				capability.OutsideObserve,
 				capability.ReportFile,
 				// Recording what became of a report addressed to the architect by
 				// name, so one she has answered leaves her own list without the Lead
@@ -166,6 +170,7 @@ func bundles() []Bundle {
 			Owns: "decomposition, dependency structure, and triage of work that has stopped moving",
 			Holds: []capability.Capability{
 				capability.WorkItemRead,
+				capability.OutsideObserve,
 				capability.ReportFile,
 				// Recording what became of a report addressed to her by name, as the
 				// architect and the program manager do for theirs.
@@ -281,6 +286,7 @@ func bundles() []Bundle {
 			Owns: "one outcome across the line, watched on a schedule: the work admitted inside its own lane, and its lane report",
 			Holds: []capability.Capability{
 				capability.WorkItemRead,
+				capability.OutsideObserve,
 				capability.ReportFile,
 				// Recording what became of a report addressed to the program
 				// manager role ("Reports addressed to the role" in

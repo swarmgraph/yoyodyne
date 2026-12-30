@@ -93,6 +93,7 @@ printf '%s\n' '{"type":"result","subtype":"success","session_id":"claude-fixture
 						// Opening and serving a primary turn must work before the
 						// next turn actually launches the configured fallback.
 						reply, err := session.Send(context.Background(), message)
+						argumentsFitLinux(t, runner)
 						if err != nil || reply.Text != "Claude fixture reply." {
 							t.Fatalf("primary turn = %+v, %v", reply, err)
 						}
@@ -194,6 +195,21 @@ func openInstructedFixtureSession(t *testing.T, cfg config.Config, role domain.A
 		t.Fatal(err)
 	}
 	return session, limits
+}
+
+// argumentsFitLinux fails where a command carried an argument Linux refuses to
+// start a program with: one of 128 KiB or more, its closing zero byte counted.
+// A role's instructions go to Claude Code as one argument, and macOS allows
+// far more, so without this the instructions outgrow Linux unseen there.
+func argumentsFitLinux(t *testing.T, runner *providerFixtureRunner) {
+	t.Helper()
+	for _, command := range runner.commands {
+		for _, argument := range command.Args {
+			if len(argument) >= 128<<10 {
+				t.Fatalf("%s was given one argument of %d bytes, and Linux allows less than %d: the role's instructions have to be shorter", filepath.Base(command.Name), len(argument), 128<<10)
+			}
+		}
+	}
 }
 
 type providerFixtureRunner struct{ commands []execution.Command }

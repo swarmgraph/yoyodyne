@@ -70,6 +70,7 @@ func TestConfigAcceptsAProgramManagerAndShowsItsSetExactly(t *testing.T) {
 		"run.inspect", "run.verify", "health.observe", "health.follow",
 		"mcp.read",
 		"repository.ask",
+		"outside.observe",
 	}
 	got := slices.Clone(agent.Capabilities)
 	slices.Sort(got)

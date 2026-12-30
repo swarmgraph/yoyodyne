@@ -74,8 +74,18 @@ func (t Tool) Validate(name string, requires []capability.Capability) error {
 // and names the grant only after them. A heading that opened with the grant's
 // name read like the name of something to call, and roles called it as a tool
 // (docs/designs/block-sent-as-a-tool-call.md).
+//
+// Empty Gates or Framing is left out, for a section that says it once for all
+// its entries.
 func (t Tool) Contract(summary string) string {
-	return fmt.Sprintf("%s\n\n%s\n\nLimits: %s\n\nWhat it reaches: %s.\n\nWhat the harness still checks: %s\n\n%s\n", t.Heading(summary), t.Parameters, t.Bounds.words(), t.Scope, t.Gates, t.Framing)
+	said := fmt.Sprintf("%s\n\n%s\n\nLimits: %s\n\nWhat it reaches: %s.\n", t.Heading(summary), t.Parameters, t.Bounds.words(), t.Scope)
+	if t.Gates != "" {
+		said += "\nWhat the harness still checks: " + t.Gates + "\n"
+	}
+	if t.Framing != "" {
+		said += "\n" + t.Framing + "\n"
+	}
+	return said
 }
 
 // Heading is the line an entry of the generated section opens with: what it

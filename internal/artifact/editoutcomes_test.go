@@ -229,7 +229,7 @@ func TestADocumentGainingItsIdentitiesIsAskedOnlyForWhatChanged(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "decision/3, added") || strings.Contains(err.Error(), "decision/1") {
 		t.Fatalf("CheckWrite() = %v, want an entry asked for the added passage alone", err)
 	}
-	amendLending(t, store, reviseLending([]string{week, fetched, insured}, PassageOutcome{"decision/3", OutcomeAlreadyTrue, "the insurer's letter"}))
+	amendLending(t, store, reviseLending([]string{week, fetched, insured}, PassageOutcome{"decision/3", OutcomeDeclined, "the insurer asks for nothing yet"}))
 }
 
 // manyPassages is a design of this many agreed passages, all different.

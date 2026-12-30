@@ -51,6 +51,8 @@ func runDocument(ctx context.Context, args []string, stdout, stderr io.Writer) i
 		return documentCommand(ctx, "due", args[1:], 0, stdout, stderr, documentDue)
 	case "check":
 		return documentCommand(ctx, "check", args[1:], 1, stdout, stderr, documentCheckOne)
+	case "judge":
+		return runDocumentJudge(ctx, args[1:], stdout, stderr)
 	case "update":
 		return runDocumentUpdate(ctx, args[1:], stdout, stderr)
 	case "help", "-h", "--help":
@@ -81,8 +83,12 @@ Commands:
   update <document>
                   have the architect revise one document, by id or path, to match
                   the code it covers
+  judge <id> <entry>
+                  record your own judgment of what one judgment entry of the
+                  document's evidence names: --holds or --does-not-hold, with
+                  --words saying what you found
 
-All but check, update and tree read only the documents' headers, the record of
+All but check, update, judge and tree read only the documents' headers, the record of
 document checks and the target branch's history, and spend nothing; tree also
 reads the documents' text, and spends nothing either. Check asks
 the lightest model of the architect's provider about the one document named and
@@ -91,7 +97,14 @@ nothing else; epic mode never refuses it. Options: --config <path>, --json.
 update takes one turn of the architect's conversation kept for document
 upkeep, on the cheaper model, charged against the week's budget for document
 upkeep. What it writes is checked, confirmed and landed through a reviewed run
-like anything the architect writes. Options: --config <path>.`)
+like anything the architect writes. Options: --config <path>.
+
+judge records your judgment beside the document's other check results, against
+the document as the main branch holds it now, and spends nothing. It changes no
+document. The document's page shows it, and a revision that changes the passage's
+words afterwards ends it. A judgment given again counts in place of the earlier
+one. It is refused from a process the harness launched for a role. Options:
+--config <path>.`)
 }
 
 func runDocumentUpdate(ctx context.Context, args []string, stdout, stderr io.Writer) int {

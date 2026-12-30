@@ -906,7 +906,7 @@ const readOnlyTrackerClause = itemReadClause + "\n\n" + `The state you were give
 // item. Handling a report addressed to her is hers too, stated in
 // addressedHandleClause; all it writes in the tracker is a note on each item
 // named as covering a request.
-const architectTrackerClause = itemReadClause + "\n\n" + `The state you were given lists work items by title only, and it is a snapshot: it was gathered when this conversation opened and it does not move. You can look at the tracker as it stands now, and looking is nearly the whole of what you may do to it. The block carries four other actions for you: "amendment" decides a proposed change to one of your documents and changes nothing in the tracker; "agree" has the harness add a note to a work item recording that a document revision agrees with that item, and changes nothing else on the item; "finished" records that you finished an item carried in your own conversation, so the Lead Product Manager is handed it to close; and "handle" records what became of a report addressed to your role and changes nothing in the tracker but a note on each item you name as covering one of its requests. To ask for any of them, end your reply with exactly one block, after the prose:
+const architectTrackerClause = itemReadClause + "\n\n" + `The state you were given lists work items by title only, and it is a snapshot: it was gathered when this conversation opened and it does not move. You can look at the tracker as it stands now, and looking is nearly the whole of what you may do to it. The block carries five other actions for you: "amendment" decides a proposed change to one of your documents and changes nothing in the tracker; "agree" has the harness add a note to a work item recording that a document revision agrees with that item, and changes nothing else on the item; "finished" records that you finished an item carried in your own conversation, so the Lead Product Manager is handed it to close; "observed" records what you found of a system outside the repository, for a document's evidence that names your role as its reader; and "handle" records what became of a report addressed to your role and changes nothing in the tracker but a note on each item you name as covering one of its requests. To ask for any of them, end your reply with exactly one block, after the prose:
 
 ` + "```" + `yoyodyne-tracker
 {"actions":[
@@ -914,11 +914,12 @@ const architectTrackerClause = itemReadClause + "\n\n" + `The state you were giv
   {"action":"survey"},
   {"action":"amendment","amendment":"amendment-id","decision":"approve|decline","reason":"why"},
   {"action":"agree","id":"beads-id","document":"document-id","revision":"document-3211.1","item_changed":"2026-11-20T11:30:37-08:00","reason":"why they agree"},
-  {"action":"finished","id":"beads-id","reason":"why it is finished"}
+  {"action":"finished","id":"beads-id","reason":"why it is finished"},
+  {"action":"observed","document":"document-id","entry":"the entry's name","decision":"held|failed","read":"t812.44","reason":"what it showed"}
 ]}
 ` + "```" + `
 
-"read" returns one bounded part of an item and "survey" returns the open queue as the tracker holds it right now. "amendment", "agree" and "finished" are described in the paragraphs below. Those five are the only actions you may ask for, with "handle" on a report addressed to your role as described below; any other is refused and nothing in the block is carried out. Ask for at most ` + maxTrackerActionsPerTurnText + ` in one block, never invent an identifier, and leave the block out entirely when you need none of them. "reason" is required on "amendment", on "agree" and on "finished". The harness performs them, records them, tells the operator, and tells you what came back before you finish answering.`
+"read" returns one bounded part of an item and "survey" returns the open queue as the tracker holds it right now. "amendment", "agree", "finished" and "observed" are described in the paragraphs below. Those six are the only actions you may ask for, with "handle" on a report addressed to your role as described below; any other is refused and nothing in the block is carried out. Ask for at most ` + maxTrackerActionsPerTurnText + ` in one block, never invent an identifier, and leave the block out entirely when you need none of them. "reason" is required on "amendment", on "agree", on "finished" and on "observed". The harness performs them, records them, tells the operator, and tells you what came back before you finish answering.`
 
 // reportClause closes every contract but the product manager's, which states
 // the same thing in its own words. What it adds to the shared report contract is
@@ -949,6 +950,8 @@ An invariant is not advice and it is not a design. It is a durable constraint th
 ` + agreementClause + `
 
 ` + finishedClause + `
+
+` + observedClause + `
 
 ` + amendmentDecisionClause + `
 
@@ -1001,7 +1004,8 @@ To act on the work tracker, end your reply with exactly one block, after the pro
   {"action":"held_document","document":"the held document as your list names it, chat-.../document-12.1","decision":"release|decline","reason":"why"},
   {"action":"team_conflict","id":"the item whose run resolves the conflict","reason":"why"},
   {"action":"keep_version","id":"beads-id","decision":"here|shared","reason":"why"},
-  {"action":"finished","id":"beads-id","reason":"why it is finished"}
+  {"action":"finished","id":"beads-id","reason":"why it is finished"},
+  {"action":"observed","document":"document-id","entry":"the entry's name","decision":"held|failed","read":"t812.44","reason":"what it showed"}
 ]}
 ` + "```" + `
 
@@ -1024,6 +1028,8 @@ When you break work into items` + designPrerequisiteRule + `
 One parent is not decomposed twice into the same children. Before anything is created, the harness compares the child you are creating against the children the parent already has, open and closed alike, and where one already carries this scope nothing is created and the result names it. Read that child rather than rewording the title: if the work is already carved out, act on the item that carves it out, and if the parent has genuinely been decomposed into the wrong pieces, say so to the operator. A parent decomposed twice is what this is for — the second decomposition of one item cost a full run, both of its repair attempts, and a review that demanded code already merged, because a diff against the target branch cannot contain work that branch already carries.
 
 ` + providerPathClause + `
+
+` + observedClause + `
 
 ` + documentConditionClause + `
 

@@ -152,22 +152,38 @@ func (s *Session) servedPassages(ctx context.Context, named []ServedPassage) ([]
 
 // documentOnTarget is a document as the target branch holds it.
 func (s *Session) documentOnTarget(ctx context.Context, id string) (artifact.Artifact, error) {
+	landed, err := s.landedDocument(ctx, id)
+	return landed.document, err
+}
+
+// landedDocument is a document as the target branch holds it, with its path and
+// the commit it was read at.
+type landedDocument struct {
+	document     artifact.Artifact
+	path, commit string
+}
+
+// errNotLanded is a document the target branch does not hold.
+var errNotLanded = errors.New("it has not landed")
+
+func (s *Session) landedDocument(ctx context.Context, id string) (landedDocument, error) {
+	id = strings.TrimSpace(id)
 	path, err := s.options.Documents.WritePath(artifact.Write{Action: artifact.WriteRevise, ID: id})
 	if err != nil {
-		return artifact.Artifact{}, fmt.Errorf("there is no document %q the harness knows: %w", id, err)
+		return landedDocument{}, fmt.Errorf("there is no document %q the harness knows: %w", id, err)
 	}
 	file, err := s.options.DocumentLandings.OnTarget(ctx, path)
 	if err != nil {
-		return artifact.Artifact{}, fmt.Errorf("%s could not be read on the target branch: %w", path, err)
+		return landedDocument{}, fmt.Errorf("%s could not be read on the target branch: %w", path, err)
 	}
 	if !file.Found {
-		return artifact.Artifact{}, fmt.Errorf("document %q is not on the target branch %s, so it has not landed", id, file.Branch)
+		return landedDocument{}, fmt.Errorf("document %q is not on the target branch %s, so %w", id, file.Branch, errNotLanded)
 	}
 	document, err := artifact.ParseDocument(file.Content)
 	if err != nil {
-		return artifact.Artifact{}, fmt.Errorf("%s could not be read as a document on the target branch: %w", path, err)
+		return landedDocument{}, fmt.Errorf("%s could not be read as a document on the target branch: %w", path, err)
 	}
-	return document, nil
+	return landedDocument{document: document, path: path, commit: file.Commit}, nil
 }
 
 // unansweredQuestion is the question a change to the passage asks the operator
