@@ -8,22 +8,47 @@ covers:
     - internal/chat/documentreturns.go
     - internal/runstate/documentreturns.go
     - internal/runstate/conversation.go
-checked_at: 72f22efd51b0aacd9216e1fc167c87ca00eb0522
-built: proposed
+checked_at: d08a969a6cf7d130c3b97381614394c24f6b79d4
+built: built
 parent: document-landing-route
+passages:
+    - id: p2.1
+      at: decision/1
+      words: Her decision is kept in a file of
+      changed: 2
+    - id: p2.2
+      at: decision/2
+      words: She is told at once that it was
+      changed: 2
+    - id: p2.3
+      at: decision/3
+      words: The writer's conversation carries it out under its
+      changed: 2
+    - id: p2.4
+      at: decision/4
+      words: A kept decision is never offered back as
+      changed: 2
+    - id: p2.5
+      at: decision/5
+      words: She is told what became of it. At
+      changed: 2
+    - id: p2.6
+      at: decision/6
+      words: Bounds. Her file keeps at most 16 kept
+      changed: 2
 status: active
-revision: 1
+revision: 2
 changed:
     action: amended
     by: architect
-    at: 2026-12-26T10:50:55.992548Z
-    reason: 'The independent reviewer refused document-7263.1: the file named <agent>.held-decisions.json would be read as a conversation record by ConversationStore.recorded and StreamStore.currentConversations on every build. Renamed to <agent>.held-decisions, temporary save files start with a dot, and a test checks that every reader of the conversation folder passes the file by. Checked at main 72f22efd.'
+    at: 2026-12-30T18:40:45.827754Z
+    reason: 'yoyodyne-hczrn: corrects the mark, which still said proposed. The one build piece (yoyodyne-5kylu) landed on December 26, 2026, and every point of the decision, the section on restarts and each listed test was read against main at 1ffa263dc. Adds how much is built and where the code is, puts what was wrong in the past tense, and corrects which piece of records shared across builds moves conversation records. Notes that a kept decision follows a revision a new conversation took over. No point of the decision changes.'
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-26T10:50:55.992548Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7264, for document-7264.1 under the automatic approval policy
+    at: 2026-12-30T18:40:45.827754Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 131, for document-131.1 under the automatic approval policy
 ---
 Part of: overview > writing-and-publishing-documents > document-landing-route
 
@@ -31,11 +56,19 @@ Decided on December 26, 2026 by the architect, for keeping a development manager
 
 It serves the goal that development runs nearly autonomously: a decision a role has made must take effect without anybody making it again. It changes one step of rule 7 of [the route for landing confirmed documents](document-landing-route.md), the hold after returned runs, and nothing else in that design.
 
-## What is wrong
+## How much is built
 
-After three returned runs of one document in one conversation, the writer's next revision is held for the development manager. She releases it for one reviewed run or declines it with the `held_document` action. Her session calls `DecideReturnedDocument` (`internal/runstate/documentreturns.go`), which writes her decision onto the held revision in the writer's conversation record. To write there it takes the hold on that conversation, waits up to one minute for it, and otherwise refuses and records nothing.
+All of it, by yoyodyne-5kylu, on main since December 26, 2026. Each point of the decision, the section on restarts and each test under Build piece was read against main at 1ffa263dc on December 30, 2026.
 
-In the document trees epic the architect's conversation is nearly always in the middle of a turn. On December 26 her release of the tool-interface revision and her decline of a stopped-runs revision were refused on every try across two hourly passes, and both came back to her each hour as undecided (report b4d30470).
+The code is in `internal/chat/helddecisions.go` (keeping a decision, carrying it out and telling the decider), `internal/runstate/helddecisions.go` (the file), `DecideReturnedDocument` in `internal/runstate/documentreturns.go`, and `HeldDocuments` in `internal/readmodel/documentreturns.go`.
+
+One thing has changed since. When a new conversation replaces the writer's, it now takes over the revisions the old one had not finished (yoyodyne-krmuo). A kept decision follows such a revision, and is carried out in the conversation that holds it now. She is told that the conversation was replaced only where nothing took the revision over.
+
+## What was wrong
+
+After three returned runs of one document in one conversation, the writer's next revision is held for the development manager. She releases it for one reviewed run or declines it with the `held_document` action. Before this design, her session wrote her decision straight onto the held revision in the writer's conversation record. To write there it took the hold on that conversation, waited up to one minute for it, and otherwise refused and recorded nothing.
+
+In the document trees epic the architect's conversation was nearly always in the middle of a turn. On December 26 her release of the tool-interface revision and her decline of a stopped-runs revision were refused on every try across two hourly passes, and both came back to her each hour as undecided (report b4d30470).
 
 ## Decision
 
@@ -52,7 +85,7 @@ The rule that new records of waiting work need a ruling ([new waiting records ne
 
 ## Rejected
 
-- **A new field on her conversation record, and a carried-out time on the writer's.** A conversation record is read strictly when the conversation is resumed (`ConversationStore.Load`, `internal/runstate/conversation.go`). Conversation records have not moved onto the shared reader that keeps fields an older build does not know; that move is the unfinished third piece of the decision on [records shared across builds](../decisions/records-shared-across-builds.md). During a held move onto a new build, an older build would refuse to load both conversations, and a move can be held for hours.
+- **A new field on her conversation record, and a carried-out time on the writer's.** A conversation record is read strictly when the conversation is resumed (`ConversationStore.Load`, `internal/runstate/conversation.go`). Conversation records have not moved onto the shared reader that keeps fields an older build does not know; that move is the fourth build piece of the decision on [records shared across builds](../decisions/records-shared-across-builds.md), and it is not built. During a held move onto a new build, an older build would refuse to load both conversations, and a move can be held for hours.
 - **Moving conversation records onto the shared reader first and adding the field second.** Nothing makes sure a move onto a new build happens between the two landings.
 - **Naming the file `<agent>.held-decisions.json`.** `ConversationStore.recorded` and `StreamStore.currentConversations` (`internal/runstate/stream.go`) read every file in the folder that ends in `.json` and does not start with a dot as a conversation record, on this build and older ones. The file would stop the listing of conversations or show as an unreadable conversation.
 - **A follow-up with a new check that the conversation is no longer in a turn.** A follow-up tells whoever waits and then ends; it carries out no act. The check runner would have to start writing the writer's conversation record, a second writer racing that conversation's own save.
@@ -74,15 +107,9 @@ The temporary file of a save starts with a dot, so the first two skip it as well
 
 ## Build piece
 
-One piece, about 450 changed lines with its tests, for keeping a development manager's decision on a held document (yoyodyne-5kylu). It touches:
+One piece, built by yoyodyne-5kylu. It was kept whole because splitting it would have left a recorded decision that nothing carries out, which cannot be checked on its own. Its tests are in `internal/chat/helddecisions_test.go`, `internal/runstate/helddecisions_test.go` and `internal/orchestrator/documentreturns_test.go`.
 
-- `internal/runstate/documentreturns.go` and `conversation.go`;
-- `internal/chat/documentreturns.go` and `documentpublication.go`;
-- `internal/readmodel/documentreturns.go`.
-
-Splitting it would leave a recorded decision that nothing carries out, which cannot be checked on its own.
-
-Tests show:
+The tests show:
 
 - a decision made while the writer's conversation is held is kept in her file, her result says so, and the held document leaves her list;
 - the writer's next `PublishDocuments` writes it onto the revision with her decider and decision time, and a release starts its run there;
