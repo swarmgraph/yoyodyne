@@ -209,8 +209,8 @@ func RunContract(role domain.AgentRole) string { return contract(RunGranted(role
 
 // mostTools carries what most tools say about the checks the harness still makes
 // and about what a request returns. The generated section says it once, before
-// its entries, and an entry carries only words of its own: a role's instructions
-// reach Claude Code as one argument, and Linux refuses one of 128 KiB or longer.
+// its entries, and an entry carries only words of its own, because what is
+// repeated takes up room in every role's instructions.
 func mostTools() action.Tool {
 	return *declaration("", "", "", "", "", "", "", action.ToolBounds{}).Tool
 }

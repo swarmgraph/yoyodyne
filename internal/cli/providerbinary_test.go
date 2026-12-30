@@ -199,14 +199,14 @@ func openInstructedFixtureSession(t *testing.T, cfg config.Config, role domain.A
 
 // argumentsFitLinux fails where a command carried an argument Linux refuses to
 // start a program with: one of 128 KiB or more, its closing zero byte counted.
-// A role's instructions go to Claude Code as one argument, and macOS allows
-// far more, so without this the instructions outgrow Linux unseen there.
+// A role's instructions go to Claude Code in a file for that reason, and macOS
+// allows far more, so a return to an argument would go unseen there.
 func argumentsFitLinux(t *testing.T, runner *providerFixtureRunner) {
 	t.Helper()
 	for _, command := range runner.commands {
 		for _, argument := range command.Args {
 			if len(argument) >= 128<<10 {
-				t.Fatalf("%s was given one argument of %d bytes, and Linux allows less than %d: the role's instructions have to be shorter", filepath.Base(command.Name), len(argument), 128<<10)
+				t.Fatalf("%s was given one argument of %d bytes, and Linux allows less than %d: it has to go in a file", filepath.Base(command.Name), len(argument), 128<<10)
 			}
 		}
 	}
