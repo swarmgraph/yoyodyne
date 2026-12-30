@@ -78,11 +78,12 @@ The edge takes the colour of the card's first state word, and is neutral on a ca
 | Part and its use | Style names |
 |---|---|
 | Page header: which factory, how fresh, the other pages | `brand`, `observed`, `freshness-stale`, `header-links`, `page-link` |
-| Main button: the one act a panel is for | the plain `button` |
-| Quiet button: every other choice, and ways out | `decide-quiet`, `switch-token-button` |
-| Pick one of two views; the chosen one is tinted, bold and underlined | `document-view-switch` |
+| Main button: the one act a panel is for. Each question on a list of them is a panel of its own, and its act is Approve | `main-button` |
+| Quiet button, outlined: every other choice, and ways out | the plain `button` |
+| Button that stays chosen, such as one of two views or the summary's period: tinted, bold and underlined | any `button` with `aria-pressed`; `document-view-switch` and `summary-periods` set two side by side |
+| Button that is off while its act is sent: dashed and grey, and the one pressed adds "(sending…)" to its words. It keeps the keyboard's focus | `aria-disabled`, set by `pageWords.turnOff` |
 | Icon button: hides a sidebar; its name shows on hover | `tree-switch` |
-| Text that opens something: a title, or a count | `item-open`, `grouping-open` |
+| Text that opens something: a title, a work item's name in any panel, or a count | `item-open`, `grouping-open` |
 | Field: its label above, in bold | `reader-search`, `backlog-controls`, `work-items-sort`, `check` |
 | Box a person writes more than a line in | the plain `textarea` |
 | Reason box, under a decision | `decide-form`, `decide-actions` |
@@ -91,7 +92,7 @@ The edge takes the colour of the card's first state word, and is neutral on a ca
 | Line at the foot naming the front page's empty sections; present notes sit in a panel | `empty-sections` |
 | Reading mark; error and what to do | `reading-line`, `pulse`; `problem`, `remedy` |
 | Notice, above what it affects | `summary-stopped`, `banner`, `stale`, `degraded` |
-| Outcome of an act, under its buttons | `decide-outcome`, `decide-refused` |
+| Outcome of an act, under its buttons, on a document's page too | `decide-outcome`, `decide-refused` |
 | Floating notice: the text changed while being read | `reading-notice` |
 | State word | `state-word` and its `tone-` name |
 | Card, in one column; only epics sit side by side | `cards`, `card`, `held`, `epic-card`, `document-entry` |

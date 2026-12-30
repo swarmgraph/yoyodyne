@@ -27,7 +27,7 @@
     <form id="signin">
       <label for="token">Token</label>
       <input id="token" name="token" type="password" autocomplete="off" required>
-      <button type="submit">Open the dashboard</button>
+      <button type="submit" class="main-button">Open the dashboard</button>
     </form>
   </section>
   <section class="state state-loading" aria-live="polite">
@@ -400,7 +400,7 @@
           <p id="decide-session" class="decide-session"></p>
           <dl id="decide-fields" class="card-fields"></dl>
           <div id="decide-actions" class="decide-actions"></div>
-          <p id="decide-outcome" class="decide-outcome" role="status" hidden></p>
+          <p id="decide-outcome" class="decide-outcome" role="status" tabindex="-1" hidden></p>
           <p id="decide-switch" class="decide-switch" hidden><button type="button" id="decide-switch-token">Use a different token</button></p>
         </div>
       </div>
