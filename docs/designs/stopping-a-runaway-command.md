@@ -11,7 +11,7 @@ covers:
     - internal/execution/afterreply.go
     - internal/execution/runwatch.go
     - internal/execution/processstop.go
-checked_at: 9b22b17fe7881f21d2ce92388fc3987c36fc7d8b
+checked_at: 0c01b3f23cbf6e6f8fd5879a85dcbe65ccde7409
 built: partly built
 parent: developer-runs
 passages:
@@ -208,32 +208,18 @@ passages:
       words: The field is one an older build can
       changed: 0
 status: active
-revision: 1
+revision: 2
 changed:
     action: amended
     by: architect
-    at: 2026-12-30T23:09:55.163497Z
-    reason: 'The work on out-of-date built marks (yoyodyne-hczrn): this design was marked proposed, but its first piece (yoyodyne-2hhyz) is on main, read at 9b22b17fe. It is now partly built, and says that telling a developer whose session went on (yoyodyne-bvf17) is not built. Section 4 now states one exception the built code makes: a process in a group the stopped command made for itself is stopped with it, even where nothing else shows whose it is. The text on which document decides is brought up to date, and covers names the files the first piece added.'
-    outcomes:
-        - passage: p0.26
-          outcome: existing-work
-          names: yoyodyne-2hhyz
-    impact:
-        passages:
-            - passage: p0.26
-              answers:
-                - item: yoyodyne-bvf17
-                  why: That item tells a developer whose session went on what was stopped. It works from the stop's entry in the run's record, which this change leaves as it is, so it loses nothing and nothing in it contradicts the change.
-                - item: yoyodyne-hczrn
-                  why: 'That item asks for documents to match what is built. This change does that: it writes down what the code on main already does, and takes nothing from the item.'
-        follows:
-            - 'Nothing new has to be built: the first piece, already on main, stops such a process. The design on stopping what a run started is still to be revised to name the exceptions this document makes to it, this one included.'
+    at: 2026-12-30T23:47:09.872578Z
+    reason: The work on documents that no longer match what is built (yoyodyne-hczrn). The design on stopping what a run started now names its exceptions for a run over its process limit, so the text saying it does not, and that this document decides until it does, is removed. The exception to its Decision 4 no longer mentions a signal to the whole group, which that design does not send. No rule changes.
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-30T23:09:55.163497Z
-    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 201, for document-201.1 under the automatic approval policy
+    at: 2026-12-30T23:47:09.872578Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 216, for document-216.1 under the automatic approval policy
 ---
 # One run cannot use up the machine's processes
 
@@ -272,13 +258,15 @@ Not built, the second build piece (yoyodyne-bvf17): telling a developer whose se
 
 ## Exceptions to two older designs
 
+Both designs name these exceptions themselves, so a reader of either one finds them there too.
+
 ### To the design on stopping what a run started
 
-[That design](stopping-what-a-run-started.md) holds for every run, with one set of exceptions for a run that is over its process limit, and only while it is over it:
+[That design](stopping-what-a-run-started.md#exceptions-for-a-run-over-its-process-limit) holds for every run, with one set of exceptions for a run that is over its process limit, and only while it is over it:
 
 - **Decision 2, which processes are the run's.** It stops a process only on one of its three signs. For a run over its limit, a process in the group the harness made for that run's session or check may also be stopped on that sign alone, even where its parents have all ended and its environment cannot be read. Section 1 says why that sign is safe. A process in a group the stopped command made for itself may be stopped with that command too, as section 4 says.
-- **Decision 3, when a process is stopped.** It says: "A process is never stopped while a session or check of its own run is going." The processes of a run over its limit may be stopped while its session or check is going, as sections 3 to 5 below say.
-- **Decision 4, how it is stopped.** They are paused and killed as section 4 below says, in place of the stop signal, the ten seconds, and the group signal.
+- **Decision 3, when a process is stopped.** Ordinarily a process is never stopped while a session or check of its own run is going. The processes of a run over its limit may be, as sections 3 to 5 below say.
+- **Decision 4, how it is stopped.** They are paused and killed as section 4 below says, in place of the stop signal and the ten seconds.
 - **Decision 6, on leaving a process running while something is connected to it,** does not apply.
 
 Everything else in that design stays as it is. The reason for its rule is that a session's own work should not be cut off under it. A run over its limit is about to cut off everybody's work, its own included, because no session can start a command on a machine with no room.
@@ -286,10 +274,6 @@ Everything else in that design stays as it is. The reason for its rule is that a
 ### To the rule for a machine that could not start a program
 
 [That rule](waiting-out-failures.md#a-check-that-failed-because-the-machine-could-not-start-a-program) makes a failed check the machine's failure when its output has the words and the harness read the machine as short. Its first exception is a check that held more than half of the user's processes. This design adds a second: a check the harness stopped under section 3 below is the change's failure, whatever its output says, whatever the machine's reading was, and however small a share of the processes it held. It is not waited out and not run again. The harness knows why that check failed, because the harness ended it. Any other check that failed at the same time, of this run or another, still falls under that rule.
-
-### Which document decides
-
-The design on what is waited out names the second exception itself. The design on stopping what a run started does not name its exceptions yet. Until the architect revises it to do so, this document decides for a run over its limit.
 
 ## The ruling
 
