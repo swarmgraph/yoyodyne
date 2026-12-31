@@ -669,7 +669,7 @@ for (const size of sizes) {
       await changedReading(page, "documents-pass", holder);
       await openDocument(page, "documents-pass");
       const line = page.locator("#about-switch");
-      await expect(line).toHaveText("Unsettled in this document: 1. Checked against the code: needs update Threads: 1 passage.");
+      await expect(line).toHaveText("Unsettled in this document: 1. Checked against the code: Behind the code Threads: 1 passage.");
       await expect(line.locator(".state-word")).toHaveClass("state-word tone-wrong");
       await expect(line).toHaveAttribute("aria-expanded", "false");
       expect(await tallOf(line)).toBeGreaterThanOrEqual(24);
@@ -705,7 +705,7 @@ for (const size of sizes) {
       for (const [state, due, never] of [["needs review", undefined, true], ["needs update", "2026-12-06T14:00:00Z", true], ["needs review", undefined, false]]) {
         Object.assign(set, { state, code_state: state, due_since: due, never_checked: never });
         await openDocument(page, "dashboard");
-        await expect(line).toHaveText("Unsettled in this document: 2. Checked against the code: " + state + (never ? " (never checked)" : "") + " Threads: none.");
+        await expect(line).toHaveText("Unsettled in this document: 2. Checked against the code: " + (state === "needs update" ? "Behind the code" : state) + (never ? " (never checked)" : "") + " Threads: none.");
       }
 
       // Where the documents reading fails, the line claims nothing it does not know.
@@ -738,7 +738,7 @@ for (const size of sizes) {
 
       // A contradiction's passage, the check, an edit's passage, a tree problem.
       await openDocument(page, "documents-pass");
-      await list.getByRole("button", { name: "See what its check found" }).click();
+      await list.getByRole("button", { name: "See what was found" }).click();
       await expect(page.locator("#document-check")).toBeFocused();
       await list.getByRole("link", { name: "Open the passage that contradicts Dashboard (part)" }).press("Enter");
       await expect(page.locator('.passage[data-address="17-the-tree-page/1"]')).toBeFocused();
@@ -944,7 +944,7 @@ for (const size of sizes) {
       await expect(page.locator("#document-stage")).toHaveText(
         "Stage: merged. The text below is what the target branch holds at commit 8f2c4e1a9b7d, and no revision of it waits to land. The target branch holds revision 16.");
       await expect(page.locator("#document-check")).toHaveText(
-        "Checked against the code: needs update, because the last check found the tree page described as unbuilt.");
+        "Behind the code: the last check found the tree page described as unbuilt.");
       await expect(page.locator("#document-passages")).toHaveText(
         "Its passages: select an agreed one and choose How it is checked to see whether it has been.");
       await openDocument(page, "sample-goals");
@@ -2152,7 +2152,7 @@ for (const size of sizes) {
         expect(box.line).toBe("solid");
         expect(box.padding).toBeGreaterThanOrEqual(8);
         expect(box.below).toBeGreaterThanOrEqual(8);
-        for (const [id, label] of [["parent", "Part of:"], ["stage", "Stage:"], ["check", "Checked against the code:"],
+        for (const [id, label] of [["parent", "Part of:"], ["stage", "Stage:"], ["check", "Behind the code:"],
           ["passages", "Its passages:"], ["unsettled", "Unsettled in this document:"]]) {
           const line = page.locator("#document-" + id);
           const drawn = await look(line);
@@ -3185,7 +3185,7 @@ for (const size of sizes) {
       await expect(entry.getByText(neither, { exact: true })).toBeVisible();
       await expect(entry).toContainText("Why the two were compared: Product brief (brief) is above Sample goals (goals) in the tree.");
       await expect(entry).toContainText("Who moves it next: The Lead Product Manager, who owns both.");
-      await expect(entry).not.toContainText("marked as needing an update");
+      await expect(entry).not.toContainText("the one marked to change");
     });
 
     test("a conflict with an invariant says what it is and where it is filed, with no link to a page", async ({ page }) => {

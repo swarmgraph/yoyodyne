@@ -12,11 +12,13 @@ package readmodel
 import (
 	"context"
 	"fmt"
+	"net/url"
 	"path/filepath"
 	"slices"
 	"sort"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/artifact"
 	"github.com/mason-bryant/yoyodyne/internal/doccheck"
 	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
 	"github.com/mason-bryant/yoyodyne/internal/maystart"
@@ -71,6 +73,10 @@ type DesignDocumentSources struct {
 	// Conversations says every document is merged.
 	Conversations func() ([]runstate.Conversation, error)
 	Landed        runstate.LandedDocument
+	// Confirmations says which of those revisions the harness confirms by
+	// itself, so a revision is said to be the operator's to approve only where
+	// what waits on him says so (readDocumentApprovals).
+	Confirmations DocumentConfirmations
 	// Scope reads the open epics and the code their members touch while epic
 	// mode is on, the same reading `yoyo document due` marks documents by, so
 	// the page can say which documents due can be worked now. Nil, or a scope
@@ -208,6 +214,9 @@ type DesignDocument struct {
 	// PlanFinding is why a planned document is due, which the pages say in
 	// place of CodeFinding.
 	PlanFinding string `json:"plan_finding,omitempty"`
+	// Found is what the check that found it untrue recorded, nil where none
+	// did.
+	Found *FoundUntrue `json:"found,omitempty"`
 	// Changes is how many commits to the code it covers have landed since it
 	// was last checked.
 	Changes int `json:"changes"`
@@ -226,6 +235,40 @@ type DesignDocument struct {
 	// Contradictions are what the document was found to contradict, each with
 	// both passages and the commit they were read at; empty for most.
 	Contradictions []doccoverage.Contradiction `json:"contradictions,omitempty"`
+}
+
+// FoundUntrue is what a check that found a document untrue recorded, as a page
+// says it: the reason in a sentence, or that none was recorded, when, and a link
+// to the part of the document it is about, its words and its address both empty
+// where no part was recorded.
+type FoundUntrue struct {
+	Says    string    `json:"says"`
+	At      time.Time `json:"at,omitzero"`
+	Link    string    `json:"link,omitempty"`
+	Address string    `json:"address,omitempty"`
+}
+
+// foundUntrue is found for the page of the document id names.
+func foundUntrue(id string, found *doccoverage.Found) *FoundUntrue {
+	if found == nil {
+		return nil
+	}
+	page := &FoundUntrue{Says: found.Reason(), At: found.At}
+	switch {
+	case found.OneSection():
+		page.Link = "Open the section it is about, “" + found.FirstSection + "”"
+	case found.FirstSection != "":
+		page.Link = "Open where the part it is about begins: it runs from “" + found.FirstSection + "” to “" + found.LastSection + "”"
+	case found.LastSection != "":
+		page.Link = "Open where the part it is about begins: it runs from the top to “" + found.LastSection + "”"
+	default:
+		return page
+	}
+	page.Address = DocumentAddress(id)
+	if found.FirstSection != "" {
+		page.Address += "#" + url.PathEscape(artifact.HeadingAnchor(found.FirstSection))
+	}
+	return page
 }
 
 // ReadDesignDocuments takes the reading. An error is the documents or the
@@ -312,7 +355,7 @@ func ReadDesignDocuments(ctx context.Context, sources DesignDocumentSources) (De
 		reading.Unmarked = unmarkedShown(documents, checks, reading.texts)
 		reading.graph = &keptGraph{}
 		Step(ctx, "reading each document's stage from the conversations' waiting revisions")
-		stageTree(reading.Tree, head, sources.Conversations, sources.Landed)
+		stageTree(reading.Tree, head, sources)
 	}
 	var scope maystart.Scope
 	if sources.Scope != nil {
@@ -345,6 +388,7 @@ func ReadDesignDocuments(ctx context.Context, sources DesignDocumentSources) (De
 			CodeState:    standing.CodeState,
 			CodeFinding:  standing.CodeFinding,
 			PlanFinding:  standing.PlanFinding,
+			Found:        foundUntrue(standing.Document.ID, standing.Found),
 			Changes:      len(standing.Changes),
 			// What the document contradicts is shown beside it.
 			Contradictions: standing.Contradictions,
@@ -457,9 +501,9 @@ func ReadDesignDocuments(ctx context.Context, sources DesignDocumentSources) (De
 	return reading, nil
 }
 
-// LabelTree sets each tree line's labels from its own mark and where the
-// document stands in Documents. A mark whose document could not be read at the
-// reading's commit says so.
+// LabelTree sets each tree line's labels from its own mark, where the document
+// stands in Documents, and the revision of it on its way, if any. A mark whose
+// document could not be read at the reading's commit says so.
 func (d *DesignDocuments) LabelTree() {
 	standing := make(map[string]DesignDocument, len(d.Documents))
 	for _, document := range d.Documents {
@@ -471,6 +515,9 @@ func (d *DesignDocuments) LabelTree() {
 		line.Labels = doccoverage.Labels(line.Kind, line.Built, len(stands.Contradictions) > 0, stands.CodeState == doccoverage.StateNeedsUpdate, line.Moved)
 		if line.SizeProblem != "" {
 			line.Labels = markNotRead(line.Labels, line.SizeProblem)
+		}
+		if step := newVersionSteps[line.Stage.Stage]; step != "" || line.Stage.Yours {
+			line.Labels = append(line.Labels, doccoverage.NewVersion(step, line.Stage.Yours))
 		}
 	}
 }
@@ -487,14 +534,18 @@ func markNotRead(labels []doccoverage.Label, why string) []doccoverage.Label {
 // stageTree sets each tree line's stage: the furthest along of the revisions
 // the conversations hold for it, or merged where they hold none. Records that
 // cannot be read leave every stage unknown, saying why, rather than merged.
-func stageTree(tree []TreeDocument, head string, conversations func() ([]runstate.Conversation, error), landed runstate.LandedDocument) {
+// A document with a revision the operator has to approve says so whatever the
+// furthest along is.
+func stageTree(tree []TreeDocument, head string, sources DesignDocumentSources) {
 	stages := map[string]DocumentStage{}
+	yours := map[string]bool{}
 	problem := ""
-	if conversations != nil {
-		if recorded, err := conversations(); err != nil {
+	if sources.Conversations != nil {
+		if recorded, err := sources.Conversations(); err != nil {
 			problem = err.Error()
 		} else {
-			stages = documentStages(recorded, landed)
+			stages = documentStages(recorded, sources.Landed)
+			yours = documentsToApprove(recorded, sources.Confirmations)
 		}
 	}
 	for i := range tree {
@@ -505,6 +556,7 @@ func stageTree(tree []TreeDocument, head string, conversations func() ([]runstat
 		case !found:
 			stage = mergedStage(head)
 		}
+		stage.Yours = yours[tree[i].ID]
 		tree[i].Stage = stage
 	}
 }

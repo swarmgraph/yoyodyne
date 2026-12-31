@@ -44,6 +44,12 @@
           <input id="search-words" type="search" autocomplete="off">
         </form>
         <div id="search-results" aria-live="polite"></div>
+        <div class="work-items-bar document-filter">
+          <button type="button" id="document-filter" aria-expanded="false" aria-controls="document-filter-menu">Filter</button>
+          <button type="button" id="document-filter-clear" hidden>Clear the filter</button>
+          <div id="document-filter-menu" class="work-items-menu" role="group" aria-label="Which documents to show" hidden></div>
+        </div>
+        <p id="document-filter-says" class="work-items-says" role="status"></p>
         <p id="tree-note" class="note note-problem"></p>
         <ul id="tree" class="reader-tree-list"></ul>
       </section>
@@ -206,6 +212,7 @@
 {{end}}<script src="../assets/page-address.js"></script>
 <script src="../assets/page-words.js"></script>
 <script src="../assets/machine-bar.js" data-build="{{.Build}}"></script>
+<script src="../assets/document-filter.js"></script>
 <script src="../assets/document.js"></script>
 </body>
 </html>

@@ -56,14 +56,19 @@ type DocumentFound struct {
 // elsewhere keeps none, it is read with read at the reading's commit, and one
 // that cannot be read is searched by its title alone and counted under Unread.
 // Documents whose title holds the words come first, then those with the most
-// passages holding them.
-func SearchDocuments(ctx context.Context, reading DesignDocuments, words string, read func(ctx context.Context, commit, path string) ([]byte, error)) DocumentSearch {
+// passages holding them. shown is the filter in force on the tree
+// (FilterDocuments), and only documents it shows are looked through.
+func SearchDocuments(ctx context.Context, reading DesignDocuments, words, shown string, read func(ctx context.Context, commit, path string) ([]byte, error)) DocumentSearch {
 	search := DocumentSearch{Words: words, Commit: reading.Commit, Found: []DocumentFound{}}
 	wanted := strings.ToLower(strings.TrimSpace(words))
 	if wanted == "" {
 		return search
 	}
+	filter := FilterDocuments(reading, shown)
 	for _, line := range reading.Tree {
+		if !filter.Holds(line.ID) {
+			continue
+		}
 		search.Searched++
 		text, kept := reading.texts[line.ID]
 		if !kept {

@@ -31,7 +31,7 @@ func TestSearchFindsAWordOnlyAnotherDocumentsTextHolds(t *testing.T) {
 		return nil, errors.New("not there")
 	}
 
-	search := SearchDocuments(context.Background(), reading, "Lock", read)
+	search := SearchDocuments(context.Background(), reading, "Lock", "", read)
 	if search.Searched != 4 || search.Unread != 1 || search.Commit != "abc" {
 		t.Fatalf("searched %d with %d unread at %q, want 4, 1 and abc", search.Searched, search.Unread, search.Commit)
 	}
@@ -45,13 +45,13 @@ func TestSearchFindsAWordOnlyAnotherDocumentsTextHolds(t *testing.T) {
 	}
 
 	// A title match comes ahead of documents whose text alone holds the words.
-	search = SearchDocuments(context.Background(), reading, "queue", read)
+	search = SearchDocuments(context.Background(), reading, "queue", "", read)
 	if len(search.Found) != 1 || !search.Found[0].InTitle || search.Found[0].Matches != 1 {
 		t.Fatalf("queue finds %#v", search.Found)
 	}
 
 	// No words find nothing, and a long passage is quoted around the words.
-	if search := SearchDocuments(context.Background(), reading, "  ", read); len(search.Found) != 0 || search.Searched != 0 {
+	if search := SearchDocuments(context.Background(), reading, "  ", "", read); len(search.Found) != 0 || search.Searched != 0 {
 		t.Fatalf("no words find %#v", search)
 	}
 	long := strings.Repeat("word ", 200) + "needle " + strings.Repeat("word ", 200)

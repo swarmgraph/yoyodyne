@@ -119,7 +119,7 @@ A page uses the name, never the value.
 |---|---|---|---|
 | `ink` | #1b1f24 | #e8eaed | text |
 | `ink-soft` | #3d444d | #c5cad1 | supporting text |
-| `muted` | #5c6470 | #9aa3ad | notes, small labels |
+| `muted` | #5c6470 | #9aa3ad | notes, small labels, a document the filter keeps only for one below it |
 | `paper` | #f6f6f3 | #131619 | the page behind everything |
 | `panel` | #ffffff | #1b1f24 | panels, fields, menus |
 | `panel-inset` | #f1f2ee | #22272d | cards and boxes inside a panel |
