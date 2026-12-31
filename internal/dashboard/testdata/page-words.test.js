@@ -19,7 +19,7 @@ const fs = require("fs");
 const path = require("path");
 
 const words = require(path.join(__dirname, "..", "assets", "page-words.js"));
-const { stored: lists, labels } = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+const { stored: lists, labels, passages } = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
 
 const checks = [];
 function check(name, run) {
@@ -63,6 +63,14 @@ check("every value in the table of words has one of the five colours, and no oth
 check("every label on a document has one of the five colours, and no other has one", () => {
   assert.deepStrictEqual(Object.keys(words.labelTones).sort(), labels.slice().sort());
   Object.values(words.labelTones).forEach((tone) => assert.ok(["working", "waiting", "wrong", "landed", "plain"].includes(tone), tone));
+});
+
+check("the word beside a passage has one of the five colours in every state, and an edge of its own", () => {
+  assert.deepStrictEqual(Object.keys(words.passageTones).sort(), passages.slice().sort());
+  Object.values(words.passageTones).forEach((tone) => assert.ok(["working", "waiting", "wrong", "landed", "plain"].includes(tone), tone));
+  const css = fs.readFileSync(path.join(__dirname, "..", "assets", "dashboard.css"), "utf8");
+  // Built has the solid edge every one of them starts from.
+  passages.filter((state) => state !== "built").forEach((state) => assert.ok(css.includes(".passage-word-" + state + " {"), state));
 });
 
 check("a value with no words is said so, never shown as its code", () => {

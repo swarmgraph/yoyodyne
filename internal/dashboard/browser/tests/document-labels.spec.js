@@ -15,11 +15,12 @@ const behind = ["Behind the code", "wrong"];
 const onItsWay = (step) => ["New version on its way: " + step, "working"];
 const yours = ["New version for you to approve", "wrong"];
 
-// Each document's title, its labels in order, and its word in the tree.
+// Each document's title, its labels in order, its word in the tree, and, for
+// one partly built with agreed passages, how many have each word.
 const documents = {
   "lending-goals": ["Lending goals", [yours], ""],
   "lending": ["Lending", [built, onItsWay("in the merge queue")], "Built"],
-  "reminders": ["Reminders", [partly, onItsWay("being written")], "Partly"],
+  "reminders": ["Reminders", [partly, onItsWay("being written")], "Partly", "1 built, 1 partly built, 1 planned, 1 not known yet"],
   "waiting-list": ["The waiting list", [planned, disagrees], "Planned"],
   "deposits": ["Deposits", [planned], "Planned"],
   "repairs": ["Repairs", [["Not stated", "plain"]], "Not stated"],
@@ -73,18 +74,19 @@ for (const size of [{ width: 1366, height: 850 }, { width: 390, height: 844 }]) 
     test.use({ viewport: size });
 
     test("every document has its labels under its title with everything folded, and nothing runs off the side", async ({ page }) => {
-      for (const [id, [, labels]] of Object.entries(documents)) {
+      for (const [id, [, labels, , counts]] of Object.entries(documents)) {
         await openDocument(page, id);
         await expect(page.locator("#about-lines"), id).toBeHidden();
         const line = page.locator("#document-labels");
-        await expect(line.locator("li"), id).toHaveCount(labels.length);
+        await expect(line.locator("li"), id).toHaveCount(labels.length + (counts ? 1 : 0));
         expect(await boxes(line), id).toEqual(labels);
         if (labels.length === 0) {
           await expect(line, id).toBeHidden();
           continue;
         }
         // Read out in order as one list, straight after the title.
-        await expect(line, id).toMatchAriaSnapshot("- list \"How much is built, and where it stands\":\n" + labels.map(([says]) => says === yours[0] ? `  - listitem:\n    - button "${says}"` : `  - listitem: "${says}"`).join("\n"));
+        await expect(line, id).toMatchAriaSnapshot("- list \"How much is built, and where it stands\":\n" + labels.map(([says]) => says === yours[0] ? `  - listitem:\n    - button "${says}"` : `  - listitem: "${says}"`)
+          .flatMap((item, at) => at === 0 && counts ? [item, `  - listitem: "${counts}"`] : [item]).join("\n"));
         expect(await line.evaluate((element) => element.previousElementSibling.id), id).toBe("document-heading");
         for (const box of await line.locator(".state-word").all()) {
           await expect(box, id).toBeInViewport({ ratio: 1 });
@@ -181,9 +183,10 @@ test("a disagreement and being behind the code are told apart, alone and togethe
   }
 });
 
-test("a partly built document points to its own text, and a mark that cannot be read says why", async ({ page }) => {
+test("a partly built document says what is missing, or points to its own text, and a mark that cannot be read says why", async ({ page }) => {
   for (const [id, says] of [
-    ["reminders", "How much is built: Partly built. The document's own text says which parts are built."],
+    ["reminders", "How much is built: Partly built. Nobody can ask for a reminder by post yet."],
+    ["late-fees", "How much is built: Partly built. The document's own text says which parts are built."],
     ["repairs", "How much is built: Not stated. Its header does not say how much of it is built."],
     ["donations", "How much is built: How much is built could not be read. The reason: its header says \"half done\", which is none of the values it may hold."],
   ]) {

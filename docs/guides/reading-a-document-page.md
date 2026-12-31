@@ -63,10 +63,17 @@ in the header. While it is in question, the line about the document says why:
 | Label | What it means | In the tree |
 |---|---|---|
 | **Planned, not built yet** (grey) | nothing it describes is built | Planned |
-| **Partly built** (amber) | some of it is built; the document's own text says which parts | Partly |
+| **Partly built** (amber) | some of it is built; [the words beside its agreed passages](#which-passages-are-built) say which parts, and the open line says what is missing once a reading of the code has said it | Partly |
 | **Built** (green) | what it describes is built | Built |
 | **Not stated** (grey) | its header should say how much is built, and does not | Not stated |
 | **How much is built could not be read** (red) | its header holds a value that is none of the three, or cannot be read; the open line says why, and nothing checks it against the code until it is corrected | Not read |
+
+Straight after **Partly built** stand counts of its agreed passages, such as
+"4 built, 2 planned, 1 not known yet". Where the work items or what landed could
+not be read, **May be out of date** (amber) stands there too, on a document
+planned, partly built or built. It is about the label, the counts and the words
+beside the passages, and the open line gives the reason. It goes by itself once
+a later reading succeeds.
 
 Beside it stand up to four more, each only where it is true:
 
@@ -129,6 +136,41 @@ was last said, and the list, `yoyo status` and the page say so.
 
 When a mark is in question, and how the daily pass settles it, is in
 [keeping documents true](documents/keeping-documents-true.md#how-much-of-a-document-is-built).
+
+### Which passages are built
+
+On a document partly built, each agreed passage has one of four words beside
+**Agreed**, each with an edge of its own:
+
+| Word | Edge |
+|---|---|
+| **Built** (green) | solid |
+| **Partly built** (amber) | dashed |
+| **Planned** (grey) | dotted |
+| **Not known yet** (grey) | a line beneath it only |
+
+Rest the pointer on the word, tap it, or reach it with Tab, to see what it rests
+on. A word is worked out each time from what was recorded since the latest of
+three points: the passage last changed in more than wording, a check found the
+document untrue, or the daily pass read the code for how much is built. The
+first of these that applies decides:
+
+1. All its evidence holds, by results given since then: Built.
+2. Work that serves it has landed since then: Built, or Partly built while some
+   of that work is unfinished.
+3. That point is a reading of the code, and it gave the passage a word: that
+   word.
+4. The owner has since said the whole document is built, or is planned with
+   nothing landed for it since: Built or Planned.
+5. Otherwise: Not known yet.
+
+A reading made before the passages were asked about gave none of them a word, so
+they may read Not known yet until the next one. Built does not mean verified:
+[how it is checked](#whether-a-passage-has-been-checked) says that, and says what failed.
+The page reads the words from `/api/documents/<id>/words` with the token, as
+often as it reads the document. Where they cannot be read again it keeps the last
+ones and says May be out of date. A document with no agreed passages has no
+words and no counts.
 
 ### Showing only some documents
 

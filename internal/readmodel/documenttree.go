@@ -48,6 +48,9 @@ type TreeDocument struct {
 	Covers   []string `json:"covers,omitempty"`
 	// marked is the addresses of the passages its header marks agreed.
 	marked []string
+	// Mark is how the document's mark was worked out, which the words beside its
+	// agreed passages start from (documentwords.go).
+	Mark *doccoverage.Mark `json:"-"`
 	// Level is its level in the tree, and Limit the most text that level may
 	// hold below the header (decision 12).
 	Level int `json:"level"`
@@ -167,7 +170,7 @@ func readTree(ctx context.Context, git doccoverage.Git, documents []doccoverage.
 		level := doctree.LevelOf(document.Kind, doctree.Chain(parents, document.ID), overview)
 		line := TreeDocument{
 			ID: document.ID, Title: document.Title, Kind: document.Kind, Path: document.Path,
-			Parent: document.Parent, Built: document.BuiltLabel(),
+			Parent: document.Parent, Built: document.BuiltLabel(), Mark: document.Mark,
 			Supports: document.Supports, Covers: document.Covers,
 			Level: level, Limit: doctree.Limit(level), Bytes: -1,
 			Address: DocumentAddress(document.ID),

@@ -303,6 +303,77 @@ func TestADesignWithAPieceNeverAdmittedStaysPartlyBuiltAfterTheAnswer(t *testing
 	w.expect("queue", "partly built", "")
 }
 
+func (w *world) mark(id string) doccoverage.Mark {
+	w.t.Helper()
+	documents, _, err := w.pass.marked(context.Background(), w.documents(), w.repo.git("rev-parse", "HEAD"))
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	for _, document := range documents {
+		if document.ID == id {
+			return *document.Mark
+		}
+	}
+	w.t.Fatalf("no document %s", id)
+	return doccoverage.Mark{}
+}
+
+func TestAReadingGivesAWordForEachAgreedPassage(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	const rulings = "\n## The ruling\n\n- It orders by age.\n- It says who waits.\n- It sends a letter.\n\n## Why\n\nIt was asked for.\n"
+	created := w.lands(map[string]string{pathOf("queue"): w.text("queue", "proposed", 0, 0, "") + rulings})
+	w.admit("queue", "first")()
+	w.reads = func(Request) string {
+		return "Built: partly built\nNot built: Nobody sends a letter\n**Passage p0.1:** built\nPassage the-ruling/2: Planned.\nPassage the-ruling/3: cannot tell\nPassage why/1: built"
+	}
+	read := w.run().Read
+	if len(read) != 1 || len(read[0].Passages) != 2 || read[0].Passages["p0.1"] != "built" || read[0].Passages["the-ruling/2"] != "proposed" {
+		t.Fatalf("read = %+v", read)
+	}
+	if prompt := w.readings[0].Prompt; !strings.Contains(prompt, "- p0.1: It orders by age.\n- the-ruling/2: It says who waits.\n- the-ruling/3: It sends a letter.\n") || strings.Contains(prompt, "- why/1") {
+		t.Fatalf("prompt = %q", prompt)
+	}
+	mark := w.mark("queue")
+	if mark.NotBuilt != "Nobody sends a letter." || mark.Read == nil || mark.Read.Passages["p0.1"] != "built" || mark.LastUntrue != nil ||
+		mark.Stated == nil || mark.Stated.Commit != created || mark.Stated.Built != "proposed" || !mark.Stated.LandedSince {
+		t.Fatalf("mark = %+v, stated %+v, read %+v", mark, mark.Stated, mark.Read)
+	}
+	// What the owner says next is newer than the sentence.
+	w.lands(map[string]string{pathOf("queue"): w.text("queue", "built", 1, 0, "") + rulings})
+	if mark = w.mark("queue"); mark.NotBuilt != "" || mark.Stated.Built != "built" || mark.Stated.LandedSince || mark.Read == nil {
+		t.Fatalf("mark = %+v, stated %+v", mark, mark.Stated)
+	}
+}
+
+// A design that records no identities names its passages by address, which a
+// long heading makes long, and a line too long for the record would end the pass.
+func TestAReadingOfManyPassagesUnderALongHeadingFitsTheRecord(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	rulings := "\n## The ruling\n\n### " + strings.Repeat("what a neighbour is told ", 6) + "\n\n" + strings.Repeat("- It says who waits.\n", 290)
+	header, _, _ := strings.Cut(w.text("queue", "proposed", 0, 0, ""), "passages:")
+	w.lands(map[string]string{pathOf("queue"): header + "status: active\n---\n# The queue\n" + rulings})
+	w.reads = func(request Request) string {
+		var out strings.Builder
+		long := strings.Repeat("Nobody sends a letter. ", 100)
+		fmt.Fprintf(&out, "Built: partly built\nNot built: %s\nUntrue: %s\n", long, long)
+		_, listed, _ := strings.Cut(request.Prompt, "# Its agreed passages\n\n")
+		listed, _, _ = strings.Cut(listed, "\n\n")
+		for _, line := range strings.Split(listed, "\n") {
+			name, _, _ := strings.Cut(strings.TrimPrefix(line, "- "), ":")
+			fmt.Fprintf(&out, "Passage %s: partly built\n", name)
+		}
+		return out.String()
+	}
+	if read := w.run().Read; len(read) != 1 || len(read[0].Passages) == 0 || len(read[0].Passages) >= 290 {
+		t.Fatalf("read = %+v", read)
+	}
+	if kept, err := w.pass.Record.Readings(); err != nil || len(kept) != 1 {
+		t.Fatalf("kept = %+v, %v", kept, err)
+	}
+}
+
 func TestABuiltDesignGivenANewPieceReadsBuiltOnlyAfterANewAnswer(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)

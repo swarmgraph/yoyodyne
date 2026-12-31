@@ -43,9 +43,9 @@ func storedValueLists() map[string][]string {
 
 func TestThePagesWordsCoverTheReadModelsValues(t *testing.T) {
 	node := renderer(t)
-	// A label's words are the read model's own, so the page holds only its
-	// colour.
-	values, err := json.Marshal(map[string]any{"stored": storedValueLists(), "labels": doccoverage.LabelStates()})
+	// A label's words, and those beside a passage, are the read model's own, so
+	// the page holds only their colours.
+	values, err := json.Marshal(map[string]any{"stored": storedValueLists(), "labels": doccoverage.LabelStates(), "passages": readmodel.PassageWordStates()})
 	if err != nil {
 		t.Fatal(err)
 	}

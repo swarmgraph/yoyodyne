@@ -14,6 +14,7 @@ import (
 	"math"
 	"slices"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/artifact"
@@ -97,6 +98,14 @@ type PassageEdit struct {
 	// landing is the commit that landed the edit, empty for one the history read
 	// does not reach.
 	landing string
+}
+
+// work is the work item the edit's outcome names, empty where it names none.
+func (e PassageEdit) work() string {
+	if e.Outcome != artifact.OutcomeExistingWork && e.Outcome != artifact.OutcomeNewWork {
+		return ""
+	}
+	return strings.TrimSpace(e.Names)
 }
 
 // OutcomeEvidence is one evidence entry an already-true outcome names. Gone

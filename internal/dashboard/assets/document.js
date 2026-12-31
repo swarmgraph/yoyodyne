@@ -353,6 +353,9 @@
   function draw(reading, documents, keepPlace) {
     letGo(keepPlace);
     tree = documents || {};
+    marksProblem = tree.marks_problem || "";
+    words = null;
+    wordsFailed = "";
     drawHeader(reading);
     text("document-text", reading.text);
     formatted = format(reading);
@@ -361,6 +364,7 @@
     drawTree(documents || {});
     filter.read();
     passages = formatted ? markPassages(reading) : [];
+    readWords();
     takeAnsweredUpTo(reading);
     setView(wanted(), false);
     keptDrafts();
@@ -406,12 +410,16 @@
 
   // drawLabels writes the document's labels under its title, in the read
   // model's words (doccoverage.Labels), and, in the folded lines, how much of
-  // it is built with what the read model says of that.
+  // it is built with what the read model says of that. Straight after how much is
+  // built stand how many passages have each word, and a warning where that or the
+  // label may be out of date, whose reason is in the folded lines.
   function drawLabels(labels) {
     var line = document.getElementById("document-labels");
+    var counts = isPartly(labels) && words ? words.counts || "" : "";
+    var old = outOfDate(labels) !== "";
     labels = labels.concat(work && work.being_built ? [work.being_built] : []);
     // Drawn again only when it says something else, so focus on one stays.
-    var holds = JSON.stringify(labels);
+    var holds = JSON.stringify([labels, counts, old]);
     if (line.getAttribute("data-holds") === holds) {
       return;
     }
@@ -428,12 +436,110 @@
         place.addEventListener("click", function () { openPanel("waiting", place); });
       }
       place.appendChild(pageWords.label(label));
+      if (label.short && counts) {
+        line.appendChild(document.createElement("li")).textContent = counts;
+      }
+      if (label.short && old) {
+        line.appendChild(document.createElement("li")).appendChild(pageWords.stateWord("May be out of date", "waiting"));
+      }
     });
     var mark = labels.find(function (label) { return label.short; });
     document.getElementById("document-built").hidden = !mark;
     if (mark) {
       labelled("document-built", "How much is built:", " " + mark.says + "." + (mark.detail ? " " + mark.detail : ""));
     }
+  }
+
+  // words is how much of each agreed passage of a document partly built is built,
+  // as last read (readmodel.DocumentWords), wordsFailed why the latest reading of
+  // it failed, and marksProblem why the documents' marks may be out of date.
+  var words = null;
+  var wordsFailed = "";
+  var wordsReads = 0;
+  var marksProblem = "";
+
+  function isPartly(labels) {
+    return labels.some(function (label) { return label.state === "partly-built"; });
+  }
+
+  // outOfDate is why how much of the document is built may be out of date, and
+  // empty where it is not, or where no label says how much is.
+  function outOfDate(labels) {
+    if (!labels.some(function (label) { return ["planned", "partly-built", "built"].indexOf(label.state) >= 0; })) {
+      return "";
+    }
+    var partly = isPartly(labels);
+    var problem = (partly && words && words.problem) || "";
+    return [
+      // What the words could not be told from holds the marks' own problem.
+      problem.indexOf(marksProblem) >= 0 ? "" : marksProblem,
+      problem,
+      partly && wordsFailed ? "how much of each agreed passage is built could not be read: " + wordsFailed : ""
+    ].filter(Boolean).map(function (why) { return why.replace(/\.$/, ""); }).join("; ");
+  }
+
+  // sayOutOfDate draws the warning beside the label, and its reason, again.
+  function sayOutOfDate() {
+    drawLabels(shown.labels || []);
+    drawMarkUnread(shown);
+  }
+
+  // readWords reads the words, as often as the document is read. One that fails
+  // leaves the words last read. Words of another commit than the text shown are
+  // about passages that may stand elsewhere, so only what they say could not be
+  // read is taken.
+  function readWords() {
+    wordsReads += 1;
+    var asked = wordsReads;
+    if (!isPartly(shown.labels || [])) {
+      words = null;
+      wordsFailed = "";
+      drawWords();
+      return Promise.resolve();
+    }
+    return readOf("/words").then(function (body) {
+      if (asked !== wordsReads) {
+        return;
+      }
+      words = body.commit === shown.commit ? body : Object.assign({}, words, { problem: body.problem });
+      wordsFailed = "";
+    }, function (error) {
+      if (asked === wordsReads) {
+        wordsFailed = error.message;
+      }
+    }).then(function () {
+      if (asked === wordsReads) {
+        drawWords();
+        sayOutOfDate();
+      }
+    });
+  }
+
+  // drawWords puts each word beside its passage, after Agreed. One that says what
+  // it said is left alone, so the keyboard stays on it.
+  function drawWords() {
+    var said = {};
+    ((words && words.passages) || []).forEach(function (each) { said[each.address] = each; });
+    passages.forEach(function (passage) {
+      var each = passage.agreed ? said[passage.address] : null;
+      var holds = each ? JSON.stringify(each) : "";
+      if (passage.wordMark && passage.wordMark.getAttribute("data-holds") === holds) {
+        return;
+      }
+      var focused = !!passage.wordMark && passage.wordMark === document.activeElement;
+      if (passage.wordMark) {
+        passage.element.removeChild(passage.wordMark);
+        passage.wordMark = null;
+      }
+      if (each) {
+        passage.wordMark = pageWords.passageWord(each);
+        passage.wordMark.setAttribute("data-holds", holds);
+        passage.element.insertBefore(passage.wordMark, passage.element.querySelector(":scope > .state-word").nextSibling);
+        if (focused) {
+          passage.wordMark.focus({ preventScroll: true });
+        }
+      }
+    });
   }
 
   // work is the epics this document belongs to and whether it is being built now,
@@ -1012,13 +1118,13 @@
   markUnread.hidden = true;
   document.getElementById("document-built").insertAdjacentElement("afterend", markUnread);
 
-  // drawMarkUnread says there what could not be read for the documents' marks,
-  // so a label that may be out of date is not passed off as settled. A document
-  // whose label says no such thing, or that has none, shows nothing.
-  function drawMarkUnread(reading, documents) {
-    var says = (reading.labels || []).some(function (label) { return ["planned", "partly-built", "built"].indexOf(label.state) >= 0; });
-    var why = (says && documents.marks_problem) || "";
-    markUnread.textContent = why && "This may be out of date: " + why.replace(/\.$/, "") + ".";
+  // drawMarkUnread says there what could not be read for the documents' marks
+  // or for the words beside the passages, which the warning beside the label is
+  // about. A document whose label says no such thing, or that has none, shows
+  // nothing.
+  function drawMarkUnread(reading) {
+    var why = outOfDate(reading.labels || []);
+    markUnread.textContent = why && "This may be out of date: " + why + ".";
     markUnread.hidden = !why;
   }
 
@@ -1137,7 +1243,7 @@
       text("document-stage", stage.says + holds);
     }
     document.getElementById("document-stage").setAttribute("data-stage", stage.stage || "not known");
-    drawMarkUnread(reading, documents);
+    drawMarkUnread(reading);
     var standing = standingOf(documents, reading.id);
     var place = !documents.problem && (documents.tree || []).find(function (line) { return line.id === reading.id; });
     // One that covers code and is not in the reading's list was not checked,
@@ -1813,11 +1919,12 @@
 
   // drawMarks puts on a passage the marks its reading gives it, Agreed, its
   // identity and the revision that reworded it, in place of any it carried,
-  // so a later reading of the same text changes the marks and nothing else.
+  // so a later reading of the same text changes the marks and nothing else. The
+  // word for how much of it is built is drawn apart from them (drawWords).
   function drawMarks(passage) {
     var element = passage.element;
     Array.prototype.slice.call(element.children).forEach(function (child) {
-      if (child.classList.contains("passage-mark") && child !== passage.marker && child !== passage.editMark) {
+      if (child.classList.contains("passage-mark") && child !== passage.marker && child !== passage.editMark && child !== passage.wordMark) {
         element.removeChild(child);
       } else if (child.classList.contains("passage-reworded")) {
         var before = child.previousSibling;
@@ -2194,7 +2301,7 @@
     }
   });
   formattedView.addEventListener("click", function (event) {
-    if (event.target.closest("a, button, textarea, input, select, .passage-actions, .passage-editor, .highlight-actions")) {
+    if (event.target.closest("a, button, textarea, input, select, .passage-word, .passage-actions, .passage-editor, .highlight-actions")) {
       return;
     }
     // A click that ends a highlight leaves it to the highlight's own menu.
@@ -7178,11 +7285,14 @@
       }
       notice(behind, "");
       var documents = both[1].problem ? tree : both[1];
+      marksProblem = documents.marks_problem || "";
       if (reading.text !== shown.text) {
         newer = { reading: reading, documents: documents };
         if (reading.text !== setAside) {
           sayMoved(reading);
         }
+        sayOutOfDate();
+        readWords();
         return takeThreadsByIdentity(reading);
       }
       newer = null;
@@ -7193,6 +7303,7 @@
       drawHeader(reading);
       drawStanding(reading, tree);
       remarkPassages(reading);
+      readWords();
       if (revisionOf(reading) !== revisionOf(against)) {
         keptDrafts();
       }
