@@ -69,6 +69,20 @@ type PassageChange struct {
 	Passage string `json:"passage,omitempty"`
 }
 
+// changedPassage is what the version a landed change left, or for a removed
+// passage the one before it, records of a passage in its list: its identity,
+// whether it is agreed, and why that version's header could not be read, empty
+// where it could.
+type changedPassage struct {
+	identity      string
+	agreed        bool
+	headerProblem string
+}
+
+func changedIn(version *documentVersion, at int) changedPassage {
+	return changedPassage{identity: version.passages[at].ID, agreed: version.passages[at].Agreed, headerProblem: version.headerProblem}
+}
+
 // documentVersion is the document as one landed change left it.
 type documentVersion struct {
 	body     string
@@ -91,15 +105,25 @@ type documentVersion struct {
 func ReadDocumentChanges(ctx context.Context, reading DesignDocuments, id string,
 	landings func(ctx context.Context, commit, path string, limit int) ([]doccoverage.Commit, error),
 	read func(ctx context.Context, commit, path string) ([]byte, error)) (DocumentChanges, error) {
+	changes, _, err := readChanges(ctx, reading, id, landings, read)
+	return changes, err
+}
+
+// readChanges is ReadDocumentChanges with, for each landed change it lists and
+// in the same order, what is recorded of each passage in the change's list.
+func readChanges(ctx context.Context, reading DesignDocuments, id string,
+	landings func(ctx context.Context, commit, path string, limit int) ([]doccoverage.Commit, error),
+	read func(ctx context.Context, commit, path string) ([]byte, error)) (DocumentChanges, [][]changedPassage, error) {
 	line, found := reading.FindTreeDocument(id)
 	if !found {
-		return DocumentChanges{}, ErrNoSuchDocument
+		return DocumentChanges{}, nil, ErrNoSuchDocument
 	}
 	commits, err := landings(ctx, reading.Commit, line.Path, MaxDocumentLandings+1)
 	if err != nil {
-		return DocumentChanges{}, fmt.Errorf("read the history of %s at %s: %w", line.Path, shortCommit(reading.Commit), err)
+		return DocumentChanges{}, nil, fmt.Errorf("read the history of %s at %s: %w", line.Path, shortCommit(reading.Commit), err)
 	}
 	changes := DocumentChanges{Commit: reading.Commit, Landings: []DocumentLanding{}, Earlier: len(commits) > MaxDocumentLandings}
+	var changed [][]changedPassage
 	versions := make([]*documentVersion, len(commits))
 	// readable is the oldest version read so far, which the next is compared
 	// with to follow each passage to where it stands now.
@@ -131,11 +155,12 @@ func ReadDocumentChanges(ctx context.Context, reading DesignDocuments, id string
 		if i+1 < len(versions) {
 			before = versions[i+1]
 		}
-		if landing, said := landingOf(commit, before, versions[i]); said {
+		if landing, passages, said := landingOf(commit, before, versions[i]); said {
 			changes.Landings = append(changes.Landings, landing)
+			changed = append(changed, passages)
 		}
 	}
-	return changes, nil
+	return changes, changed, nil
 }
 
 func readVersion(ctx context.Context, commit string, line TreeDocument, read func(ctx context.Context, commit, path string) ([]byte, error)) *documentVersion {
@@ -167,12 +192,13 @@ func readVersion(ctx context.Context, commit string, line TreeDocument, read fun
 }
 
 // landingOf is one landed change, from the document before it, nil where there
-// was none, and after it. It is false for one that changed the header alone.
-func landingOf(commit doccoverage.Commit, before, after *documentVersion) (DocumentLanding, bool) {
+// was none, and after it, with what is recorded of each passage in its list. It
+// is false for one that changed the header alone.
+func landingOf(commit doccoverage.Commit, before, after *documentVersion) (DocumentLanding, []changedPassage, bool) {
 	landing := DocumentLanding{Commit: commit.ID, At: commit.At, Revision: after.revision, Passages: []PassageChange{}}
 	if after.problem != "" {
 		landing.Problem = "the document's text could not be read as this change left it: " + after.problem
-		return landing, true
+		return landing, nil, true
 	}
 	if before == nil || !before.changed.At.Equal(after.changed.At) {
 		landing.By, landing.Why = after.changed.By.Title(), after.changed.Reason
@@ -180,15 +206,16 @@ func landingOf(commit doccoverage.Commit, before, after *documentVersion) (Docum
 	switch {
 	case before == nil:
 		landing.First = true
-		return landing, true
+		return landing, nil, true
 	case before.problem != "":
 		landing.Problem = "the document's text could not be read as it was before this change: " + before.problem
-		return landing, true
+		return landing, nil, true
 	case strings.TrimSpace(before.body) == strings.TrimSpace(after.body):
-		return landing, false
+		return landing, nil, false
 	}
 	continues := artifact.ContinuedPassages(before.passages, after.passages)
 	kept := map[int]bool{}
+	var changed []changedPassage
 	for n, passage := range after.passages {
 		change := PassageChange{What: PassageAdded, Heading: passage.Heading, After: passage.Words, Passage: after.now[n]}
 		if earlier, continued := continues[n]; continued {
@@ -199,11 +226,13 @@ func landingOf(commit doccoverage.Commit, before, after *documentVersion) (Docum
 			change.What, change.Before = PassageReworded, before.passages[earlier].Words
 		}
 		landing.Passages = append(landing.Passages, change)
+		changed = append(changed, changedIn(after, n))
 	}
 	for o, passage := range before.passages {
 		if !kept[o] {
 			landing.Passages = append(landing.Passages, PassageChange{What: PassageRemoved, Heading: passage.Heading, Before: passage.Words})
+			changed = append(changed, changedIn(before, o))
 		}
 	}
-	return landing, true
+	return landing, changed, true
 }

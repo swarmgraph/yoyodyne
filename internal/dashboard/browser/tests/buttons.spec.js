@@ -127,6 +127,7 @@ const places = [
     await ready(page, "documents", "/documents/sample-goals");
     await page.locator("#open-changes").click();
     await expect(page.locator("#changes")).toHaveAttribute("data-state", "ready");
+    await expect(page.locator("#changes").getByRole("button", { name: /^Its delivery: / })).toBeVisible();
   } },
   { name: "the conflicts view", solid: 0, open: async (page) => {
     const standing = { passage: "p1.1", heading: "Goals", opens: goal, says: "Made up.", evidence: [], unknown: ["Made up."], next: "The architect." };

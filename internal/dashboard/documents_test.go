@@ -417,10 +417,11 @@ func TestThePassagesDeliveryIsReadBehindTheToken(t *testing.T) {
 		texts:    map[string]string{reading.Commit + ":" + path: text("2", "lease"), "two:" + path: text("2", "lease"), "one:" + path: text("1", "lock")}})
 	const address = "/api/documents/merge-queue/delivery"
 	for asked, expected := range map[string]string{
-		address + "?passage=p1.1":            `"title":"Hold one lease"`,
-		address + "?passage=decision/1":      `"says":"Recorded by the work item, at revision 1."`,
-		address + "?passage=p1.1&revision=1": `"words":"One promotion holds a lock.","says":"Its words have changed since."`,
-		address:                              `"state":"Based on an older revision"`,
+		address + "?passage=p1.1":                    `"title":"Hold one lease"`,
+		address + "?passage=decision/1":              `"says":"Recorded by the work item, at revision 1."`,
+		address + "?passage=p1.1&revision=1":         `"words":"One promotion holds a lock.","says":"Its words have changed since."`,
+		address:                                      `"state":"Based on an older revision"`,
+		"/api/documents/merge-queue/change-outcomes": `"landings":{"one":[],"two":[{"agreed":true,"edit":{"revision":2,`,
 	} {
 		if response, body := w.get(asked, nil); response.StatusCode != http.StatusUnauthorized || strings.Contains(body, "lease") {
 			t.Fatalf("%s without the token: %d %s", asked, response.StatusCode, body)
@@ -433,7 +434,7 @@ func TestThePassagesDeliveryIsReadBehindTheToken(t *testing.T) {
 		}
 	}
 	for asked, want := range map[string]int{
-		"/api/documents/nobody/delivery?passage=p1.1": http.StatusNotFound, "/api/documents/nobody/delivery": http.StatusNotFound,
+		"/api/documents/nobody/delivery?passage=p1.1": http.StatusNotFound, "/api/documents/nobody/delivery": http.StatusNotFound, "/api/documents/nobody/change-outcomes": http.StatusNotFound,
 		address + "?passage=p9.9": http.StatusNotFound, address + "?passage=x": http.StatusBadRequest, address + "?revision=1": http.StatusBadRequest,
 		address + "?passage=p1.1&revision=-1": http.StatusBadRequest, address + "?passage=p1.1&revision=x": http.StatusBadRequest,
 		address + "?passage=decision/1&revision=1": http.StatusBadRequest,
@@ -567,7 +568,7 @@ func TestThePageForOneDocumentLoadsNothingFromAnywhereElse(t *testing.T) {
 		}
 	}
 	for _, read := range regexp.MustCompile(`readOf\("([^"]*)"`).FindAllStringSubmatch(script, -1) {
-		if !slices.Contains([]string{"/impact?passage=", "/outcomes?passage=", "/delivery?passage=", "/delivery", "/verification?passage=", "/standings"}, read[1]) {
+		if !slices.Contains([]string{"/impact?passage=", "/outcomes?passage=", "/delivery?passage=", "/delivery", "/verification?passage=", "/standings", "/change-outcomes"}, read[1]) {
 			t.Fatalf("document.js reads %s of the document", read[1])
 		}
 	}

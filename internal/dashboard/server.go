@@ -61,7 +61,8 @@
 // title and text at /api/document-search, which that page's search asks, which of
 // them the pages' filter shows at /api/document-filter, and what changed
 // in one document at /api/document-changes, which that page's Changes view
-// asks, what a change to one passage would affect at
+// asks, with what became of each edit in it at
+// /api/documents/<id>/change-outcomes, what a change to one passage would affect at
 // /api/documents/<id>/impact, which that page's editor and impact panel ask,
 // what became of each edit to one passage at
 // /api/documents/<id>/outcomes, which that page's outcome panel asks,
@@ -938,6 +939,10 @@ func (s *Server) serveDocument(writer http.ResponseWriter, request *http.Request
 		s.serveDocumentDelivery(writer, request, document)
 		return
 	}
+	if document, isChanges := strings.CutSuffix(id, documentChangeOutcomesSuffix); isChanges {
+		s.serveChangeOutcomes(writer, request, document)
+		return
+	}
 	if document, isStandings := strings.CutSuffix(id, documentStandingsSuffix); isStandings {
 		s.serveDocumentStandings(writer, request, document)
 		return
@@ -1106,6 +1111,34 @@ func (s *Server) serveDocumentChanges(writer http.ResponseWriter, request *http.
 		return
 	}
 	s.serveReading(writer, request, func(context.Context) (any, error) { return changes, err })
+}
+
+// documentChangeOutcomesSuffix is where the Changes view on the page for one
+// document reads what became of every edit in its list, in one request, after
+// the document's own address. It is cut as documentDeliverySuffix is.
+const documentChangeOutcomesSuffix = "/change-outcomes"
+
+// serveChangeOutcomes is what became of each edit in one document's changes up
+// to the commit of the latest documents reading (readmodel.ReadChangeOutcomes).
+func (s *Server) serveChangeOutcomes(writer http.ResponseWriter, request *http.Request, id string) {
+	if !readmodel.ValidDocumentID(id) {
+		refuse(writer, request, http.StatusNotFound, "nothing is served at that path")
+		return
+	}
+	latest, err := s.documents.latest(request.Context())
+	if err != nil {
+		refuseReading(writer, request, err)
+		return
+	}
+	reading, _ := latest.(readmodel.DesignDocuments)
+	records := s.reader.DeliveryRecords()
+	records.Placed = s.placed.rows()
+	outcomes, err := readmodel.ReadChangeOutcomes(request.Context(), reading, id, s.reader.DocumentLandings, s.reader.DocumentText, records)
+	if errors.Is(err, readmodel.ErrNoSuchDocument) {
+		refuse(writer, request, http.StatusNotFound, "nothing is served at that path")
+		return
+	}
+	s.serveReading(writer, request, func(context.Context) (any, error) { return outcomes, err })
 }
 
 // documentOutcomesSuffix is where the page for one document reads what became
