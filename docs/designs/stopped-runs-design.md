@@ -35,22 +35,22 @@ covers:
     - internal/orchestrator/docketsupersededruns.go
     - internal/orchestrator/forgewait.go
     - internal/orchestrator/leasewait.go
-checked_at: 87eb52385efed518bc7cfc4770d737be55b7b28a
+checked_at: b3657a08e7493eb029c342dba755f37b8d65ee3f
 built: partly built
 parent: stopped-runs
 status: active
-revision: 15
+revision: 16
 changed:
     action: amended
     by: architect
-    at: 2026-12-30T22:55:20.426511Z
-    reason: 'yoyodyne-hczrn: the design still listed finished work as not built. Read against main 87eb52385: the rule for a check that failed because the machine could not start a program (yoyodyne-6878g) and the narrowed reading of the two old logs (yoyodyne-ifd.428.99.4.4) are built, so both move to Built and the second leaves the build pieces. A rerun is now described as the code carries it out, from the change the stopped run kept where its branch remains, and from the target branch otherwise. Section 4 names the second exception for a check the harness itself stopped (yoyodyne-2hhyz). No other rule changes.'
+    at: 2026-12-31T00:07:46.059622Z
+    reason: 'yoyodyne-hczrn: the design read as if a wait the development manager decides already wrote a follow-up. Read against main b3657a08e, only the wait after an unknown result writes one, so her wait moves to Not built, naming the follow-ups design whose piece 3 carries it. The account of what is built now also names the closures the harness makes by itself when an entry''s question was answered elsewhere, which the short account in section 5 leaves out. No rule changes.'
 approved:
     policy: approvals.designs
-    revision: 15
+    revision: 16
     by: harness
-    at: 2026-12-30T22:55:20.426511Z
-    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 194, for document-194.1 under the automatic approval policy
+    at: 2026-12-31T00:07:46.059622Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 225, for document-225.1 under the automatic approval policy
 ---
 # Stopped runs
 
@@ -81,7 +81,7 @@ Three designs sit under this one and hold detail split out of it:
 
 ## What is built and what is not
 
-Read in the code at main 84a8baf3, except where an entry says otherwise. The entries marked December 30 were read at main 87eb52385 on December 30, 2026. No test was run for either reading. What is built of the rules on waiting out failures is listed in [What is waited out](waiting-out-failures.md#what-is-built-and-what-is-not).
+Read in the code at main 84a8baf3, except where an entry says otherwise. The entries marked December 30 were read on December 30, 2026, at main 87eb52385, and the two about waits and about the harness's own closures at main b3657a08e. No test was run for any of these readings. What is built of the rules on waiting out failures is listed in [What is waited out](waiting-out-failures.md#what-is-built-and-what-is-not).
 
 Built:
 
@@ -93,14 +93,17 @@ Built:
 - Up to three attempts to bring level an approved change that conflicts when it lands, apart from its repair attempts (yoyodyne-ifd.429.298).
 - Raising an item's limit on attempts: five by the development manager, five more by the Lead Product Manager, none past ten.
 - The development manager's list worked out from run records (slice 2), and every decision and wait on a stop of a run with a run record written on that record (slice 3, `internal/runstate/stopdecisionrecord.go`).
+- The harness's own closures of an entry whose question was answered elsewhere (December 30). Section 5 names a decision carried out, the harness taking the run on, and a wait. The harness also closes an entry when its item is closed, when a later run of the item holds an approved change or has landed one, when any later run of the item follows a cancelled run, and when a cancelled run has neither its branch nor its checkout left (`internal/orchestrator/triage.go`, `docketsupersededruns.go`, `docketnothingkept.go`). Each is recorded as the harness's closure, with its reason. [The development manager's list of stopped runs](stopped-runs-list.md) is the design that holds what takes an entry off the list.
 - Reading the two old logs only for what a run record cannot say, as [the decisions design](stopped-runs-decisions.md#7-the-last-small-step) rules (yoyodyne-ifd.428.99.4.4; December 30). A stop the run record keeps is listed from the record, and its old line gives only when it was written, the item's counters as read then, and what the repository was found to hold (`internal/runstate/docketstops.go`).
 - `run.recover` for continue, repair, rerun, finish the merge, wait, the unresolved hold and release. The hold is recorded as a wait that keeps the stop listed. A repair or rerun is recorded as her decision on the stop and carried out by the work session through `run.recover`, which is the only way any decision on the list is repaired or rerun.
+- The follow-up for a wait after an unknown result (December 30). It is owned by the development manager and ends once the run's record has been read again (`internal/runrecover/unknownwait.go`).
 - A rerun starting from the change the stopped run kept, where its branch remains (`liftOf` in `internal/orchestrator/rerun.go`; December 30).
 - The harness's own continues, finished merges and holds while the development manager is unavailable, within `execution.harness_recovery_per_hour` (`internal/runstate/harnessact.go`, yoyodyne-ifd.428.99.6.1, yoyodyne-ifd.428.99.43).
 - Settling a start failure whose cause has cleared (`cause-cleared`).
 
 Not built:
 
+- The follow-up for a wait the development manager decides (December 30). Sections 5 and 6 say that her decision to wait writes a follow-up in the same act, that it is refused without one, and that the wait lasts only while the follow-up is open and before its first deadline. Today her wait is recorded as a decision and writes no follow-up. It ends at a set time to look again, or when the work item it names closes. This is part of piece 3 of [the follow-ups design](follow-ups.md), so it has no build piece here.
 - Giving the item back and asking the Lead Product Manager through `run.recover` (December 30). Each is refused as not yet built (`internal/runrecover/recover.go`); until then she asks with the ask block.
 - Ending a flaky test's entry when a fix for it lands: nothing records a fix as being for a named test, so the entry ends only after seven quiet days.
 
