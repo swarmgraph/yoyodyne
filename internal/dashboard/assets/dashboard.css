@@ -1828,7 +1828,9 @@ span.tree-caret {
 .tree-counts:hover > .tree-heard,
 .tree-counts:focus-visible > .tree-heard,
 .tree-mark:hover > .tree-heard,
-.tree-mark:focus-visible > .tree-heard {
+.tree-mark:focus-visible > .tree-heard,
+.passage-word:hover > .tree-heard,
+.passage-word:focus > .tree-heard {
   top: calc(100% + var(--gap-2));
   left: 0;
   z-index: 10;
@@ -2480,6 +2482,50 @@ span.tree-caret {
 
 .passage-mark {
   margin-right: 0.5em;
+}
+
+/* How much of an agreed passage is built, on a document partly built: a boxed
+   word whose edge is its own for each of the four, so they are told apart without
+   colour. What it rests on is drawn under it, as wide as its passage, while the
+   pointer or the keyboard is on it. */
+.passage-word {
+  display: inline-block;
+  box-sizing: border-box;
+  min-height: 1.5rem;
+  padding: 0 var(--gap-4);
+  color: var(--tone);
+  background: var(--tone-paper);
+  border: 2px solid var(--tone);
+  border-radius: 4px;
+  font-size: var(--size-13);
+  font-weight: 600;
+  line-height: 1.25rem;
+}
+
+.passage-word-partly-built {
+  border-style: dashed;
+}
+
+.passage-word-planned {
+  border-style: dotted;
+}
+
+.passage-word-not-known {
+  border-width: 0 0 1px;
+  border-radius: 0;
+}
+
+.passage-word:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* With no top of its own the sentence stands where the word does, and is moved
+   down by the word's height. */
+.passage-word:hover > .tree-heard,
+.passage-word:focus > .tree-heard {
+  top: auto;
+  margin-top: 1.5rem;
 }
 
 /* The marker of a passage with a thread, or with words not sent: a button with

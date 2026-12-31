@@ -10,6 +10,7 @@ package doccheck
 // clears nothing.
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -45,6 +46,12 @@ const (
 	maxReadingFiles       = 12
 	maxReadingFileBytes   = 48 << 10
 	maxReadingPromptBytes = 512 << 10
+	// maxReadingPassages bounds the agreed passages a reading is asked about, so
+	// its line stays under maxRecordLineBytes.
+	maxReadingPassages = 300
+	// maxPassageOpeningBytes bounds how much of a passage names it in the list
+	// of them. The document above the list holds the whole.
+	maxPassageOpeningBytes = 160
 )
 
 // Reading is one reading of the code for how much of one document is built:
@@ -66,6 +73,10 @@ type Reading struct {
 	Built    string `json:"built,omitempty"`
 	NotBuilt string `json:"not_built,omitempty"`
 	Reason   string `json:"reason,omitempty"`
+	// Passages is how much of each agreed passage is built, a built value by the
+	// passage's identity, or its address where the document records none. One the
+	// reading could not tell is left out.
+	Passages map[string]string `json:"passages,omitempty"`
 	// Untrue is what the document says of what is built that the reading found
 	// false. It leaves the document at needs update.
 	Untrue string `json:"untrue,omitempty"`
@@ -141,7 +152,7 @@ func WithMarks(ctx context.Context, git doccoverage.Git, record *Record, documen
 		}
 		for _, line := range readings {
 			records.Readings[line.DocumentID] = append(records.Readings[line.DocumentID], doccoverage.MarkReading{
-				ID: line.ID, Answered: answered[line.ID], Commit: line.Commit, At: line.At, Built: line.Built, NotBuilt: line.NotBuilt, Reason: line.Reason, Untrue: line.Untrue, TooLarge: line.TooLarge})
+				ID: line.ID, Answered: answered[line.ID], Commit: line.Commit, At: line.At, Built: line.Built, NotBuilt: line.NotBuilt, Passages: line.Passages, Reason: line.Reason, Untrue: line.Untrue, TooLarge: line.TooLarge})
 		}
 		for _, each := range records.Readings {
 			sort.SliceStable(each, func(i, j int) bool { return each[i].At.Before(each[j].At) })
@@ -259,7 +270,8 @@ func (r *readingTurns) read(ctx context.Context, document doccoverage.Document) 
 
 // ask makes the calls of one reading and writes its answer into line.
 func (r *readingTurns) ask(ctx context.Context, permit budget.Permission, document doccoverage.Document, text string, line *Reading) error {
-	prompt := r.prompt(ctx, document, text)
+	passages := agreedPassages(document, text)
+	prompt := r.prompt(ctx, document, text, passages)
 	for call := 1; ; call++ {
 		if call > 1 {
 			var ok bool
@@ -277,7 +289,7 @@ func (r *readingTurns) ask(ctx context.Context, permit budget.Permission, docume
 		if err != nil {
 			return err
 		}
-		wanted, err := line.answer(reply.Text)
+		wanted, err := line.answer(reply.Text, passages)
 		if err != nil {
 			return err
 		}
@@ -292,21 +304,68 @@ func (r *readingTurns) ask(ctx context.Context, permit budget.Permission, docume
 	}
 }
 
+// agreedPassage is one agreed passage a reading is asked about, by the name its
+// answer gives it, and what it says.
+type agreedPassage struct{ name, words string }
+
+// agreedPassages is the document's agreed passages in reading order, each named
+// as Reading.Passages names it.
+func agreedPassages(document doccoverage.Document, text string) []agreedPassage {
+	body, err := artifact.DocumentBody([]byte(text))
+	if err != nil {
+		return nil
+	}
+	found := artifact.ReadPassages(artifact.Kind(document.Kind), body)
+	plain := make([]artifact.Passage, len(found))
+	for i, passage := range found {
+		plain[i] = passage.Passage
+	}
+	if recorded, err := artifact.ParseDocument([]byte(text)); err == nil {
+		plain = artifact.WithIdentities(plain, recorded.Passages, recorded.RevisionNumber())
+	}
+	var agreed []agreedPassage
+	for i, passage := range plain {
+		if passage.Agreed && len(agreed) < maxReadingPassages {
+			agreed = append(agreed, agreedPassage{name: cmp.Or(passage.ID, passage.Address), words: found[i].Words})
+		}
+	}
+	return agreed
+}
+
+// builtValue is a built value as an answer writes it, which may say planned for
+// proposed.
+func builtValue(says string) artifact.Built {
+	built := artifact.Built(strings.TrimSuffix(strings.ToLower(says), "."))
+	if built == "planned" {
+		return artifact.BuiltProposed
+	}
+	return built
+}
+
 // answer reads one reply into the line, or gives the files it asks for. A mark
-// it gives is the answer, whatever else it asks.
-func (l *Reading) answer(text string) (wanted []string, err error) {
+// it gives is the answer, whatever else it asks. A passage it was not asked
+// about, or gives no built value for, is one it did not tell.
+func (l *Reading) answer(text string, passages []agreedPassage) (wanted []string, err error) {
 	for _, each := range strings.Split(text, "\n") {
 		label, says, found := strings.Cut(strings.Trim(strings.TrimSpace(each), "*-` "), ":")
 		says = strings.Trim(oneLine(says), "*` ")
 		if !found || says == "" {
 			continue
 		}
-		switch strings.ToLower(strings.Trim(label, "* ")) {
-		case "built":
-			built := artifact.Built(strings.TrimSuffix(strings.ToLower(says), "."))
-			if built == "planned" {
-				built = artifact.BuiltProposed
+		label = strings.ToLower(strings.Trim(label, "* "))
+		if name, isPassage := strings.CutPrefix(label, "passage "); isPassage {
+			at := slices.IndexFunc(passages, func(each agreedPassage) bool { return strings.ToLower(each.name) == strings.Trim(name, "*` ") })
+			if built := builtValue(says); at >= 0 && built.Valid() {
+				if l.Passages == nil {
+					l.Passages = map[string]string{}
+				}
+				l.Passages[passages[at].name] = string(built)
 			}
+			continue
+		}
+		switch label {
+		case "built":
+			built := builtValue(says)
 			if !built.Valid() {
 				return nil, fmt.Errorf("the reading answered that the document is %q, which is not proposed, partly built or built", says)
 			}
@@ -360,9 +419,9 @@ func (r *readingTurns) files(ctx context.Context, wanted []string, room int) str
 	return out.String()
 }
 
-// prompt is the document, what is recorded of the work that builds it, and
-// where to look.
-func (r *readingTurns) prompt(ctx context.Context, document doccoverage.Document, text string) string {
+// prompt is the document, its agreed passages by name, what is recorded of the
+// work that builds it, and where to look.
+func (r *readingTurns) prompt(ctx context.Context, document doccoverage.Document, text string, passages []agreedPassage) string {
 	var out strings.Builder
 	marked := document.Built
 	if marked == "" {
@@ -375,7 +434,14 @@ func (r *readingTurns) prompt(ctx context.Context, document doccoverage.Document
 	if document.DescribesCode() {
 		fmt.Fprintf(&out, " The code it covers: %s.", strings.Join(document.Covers, ", "))
 	}
-	fmt.Fprintf(&out, "\n\n%s\n\n# The work recorded as building it\n\n", text)
+	fmt.Fprintf(&out, "\n\n%s\n\n# Its agreed passages\n\n", text)
+	for _, passage := range passages {
+		fmt.Fprintf(&out, "- %s: %s\n", passage.name, bound(oneLine(passage.words), maxPassageOpeningBytes))
+	}
+	if len(passages) == 0 {
+		out.WriteString("It has none.\n")
+	}
+	out.WriteString("\n# The work recorded as building it\n\n")
 	var changed []string
 	if document.Mark != nil {
 		for _, item := range document.Mark.Builds {
@@ -418,6 +484,7 @@ When you have read enough, answer with these lines and nothing else:
 Built: "proposed" where none of what it describes is built, "partly built" where some of it is, or "built" where the code does all it says
 Not built: only where it is partly built, one plain sentence saying what is missing
 Untrue: only where the document itself says something false about what is built, one or two plain sentences saying what
+Passage NAME: one line for each passage in the list of its agreed passages, with NAME as the list gives it, saying "proposed", "partly built" or "built" for that passage alone, or "cannot tell"
 
 Where you cannot tell how much is built from what you can read, answer instead with one line beginning "Cannot tell:" and why, in plain words.`
 

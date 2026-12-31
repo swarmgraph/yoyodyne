@@ -45,8 +45,11 @@ func TestLabelsSayHowMuchIsBuiltThenWhatIsWrong(t *testing.T) {
 	if planned := Labels("design", "proposed", false, false, moved)[0]; planned.Short != "Planned" || planned.Detail != moved {
 		t.Errorf("planned = %#v", planned)
 	}
-	if partly := Labels("design", "partly built", false, false, moved)[0]; partly.Short != "Partly" || partly.Detail != "The document's own text says which parts are built." {
+	if partly := Labels("design", "partly built", false, false, "")[0]; partly.Short != "Partly" || partly.Detail != "The document's own text says which parts are built." {
 		t.Errorf("partly built = %#v", partly)
+	}
+	if missing := Labels("design", "partly built", false, false, "Nobody has started the page.")[0]; missing.Detail != "Nobody has started the page." {
+		t.Errorf("partly built with a sentence on what is missing = %#v", missing)
 	}
 	if odd := Labels("design", "half done", false, false, "")[0]; !strings.Contains(odd.Detail, `"half done"`) {
 		t.Errorf("a mark that cannot be read = %#v", odd)

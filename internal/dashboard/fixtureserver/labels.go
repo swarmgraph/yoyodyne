@@ -32,6 +32,10 @@ type labelledDocument struct {
 	parent, stage string
 	yours         bool
 	found         *readmodel.FoundUntrue
+	// notBuilt is what a reading of the code found missing, words what it gave
+	// each agreed passage, which decision holds.
+	notBuilt, decision string
+	words              map[string]string
 }
 
 const (
@@ -47,7 +51,11 @@ var labelFoundAt = time.Date(2026, 12, 5, 18, 30, 0, 0, time.UTC)
 var labelledDocuments = []labelledDocument{
 	{id: "lending-goals", title: "Lending goals", kind: "goals", stage: readmodel.StageWaitingForApproval, yours: true},
 	{id: "lending", title: "Lending", kind: "design", built: "built", stage: readmodel.StageInMergeQueue, code: doccoverage.StateCurrent, finding: "still true at 8f2c4e1a9b7d"},
-	{id: "reminders", title: "Reminders", kind: "design", built: "partly built", stage: readmodel.StageDraft, code: doccoverage.StateCurrent, finding: "still true at 8f2c4e1a9b7d"},
+	{id: "reminders", title: "Reminders", kind: "design", built: "partly built", stage: readmodel.StageDraft, code: doccoverage.StateCurrent, finding: "still true at 8f2c4e1a9b7d",
+		notBuilt: "Nobody can ask for a reminder by post yet.",
+		words:    map[string]string{"decision/1": "built", "decision/2": "proposed", "decision/3": "partly built"},
+		decision: "- A neighbour is reminded the day before a tool is due back, by a note through the door that names the tool and who lent it.\n- A neighbour is reminded by post.\n" +
+			"- A neighbour who is late is reminded each week.\n- A neighbour can say how they would like to be reminded.\n"},
 	{id: "waiting-list", title: "The waiting list", kind: "design", built: "proposed", disagrees: true, code: doccoverage.StateNeedsUpdate, finding: behindFound,
 		moved: "The code it plans to change has moved since this was written.",
 		found: &readmodel.FoundUntrue{Says: "A reminder is planned by post.", At: labelFoundAt, Link: "Open the section it is about, “How long”", Address: "/documents/waiting-list#how-long"}},
@@ -73,6 +81,9 @@ func labelledReading() readmodel.DesignDocuments {
 	line("overview", "The tool library", "overview", "", "", "")
 	for _, each := range labelledDocuments {
 		line(each.id, each.title, each.kind, each.built, cmp.Or(each.parent, "overview"), each.moved)
+		if each.words != nil {
+			reading.Tree[len(reading.Tree)-1].Mark = &doccoverage.Mark{NotBuilt: each.notBuilt, Read: &doccoverage.MarkReading{Commit: labelCommit, At: at, Built: each.built, Passages: each.words}}
+		}
 		reading.Tree[len(reading.Tree)-1].Stage = readmodel.DocumentStage{Stage: cmp.Or(each.stage, readmodel.StageMerged), Says: "Made up for this sample.", Yours: each.yours}
 		if each.covers != "" {
 			reading.Tree[len(reading.Tree)-1].Covers = []string{each.covers}
@@ -134,6 +145,9 @@ func labelledText(file string) ([]byte, error) {
 		built := ""
 		if each.built != "" && each.built != doccoverage.BuiltNotStated {
 			built = "built: " + each.built + "\n"
+		}
+		if each.decision != "" {
+			words += "\n\n## Decision\n\n" + strings.TrimSuffix(each.decision, "\n")
 		}
 		return fmt.Appendf(nil, "---\nid: %s\nkind: %s\ntitle: %s\nparent: overview\n%s---\n\n# %s\n\n## How long\n\n%s\n", id, each.kind, each.title, built, each.title, words), nil
 	}

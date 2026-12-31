@@ -388,8 +388,7 @@ func (d *deliveryReading) links(ctx context.Context, here artifact.PassageReadin
 	d.unread = append(d.unread, outcomes.Unread...)
 	for i := range outcomes.Edits {
 		edit := &outcomes.Edits[i]
-		named := strings.TrimSpace(edit.Names)
-		if named != "" && (edit.Outcome == artifact.OutcomeExistingWork || edit.Outcome == artifact.OutcomeNewWork) && of(named).edit == nil {
+		if named := edit.work(); named != "" && of(named).edit == nil {
 			of(named).edit = edit
 		}
 	}

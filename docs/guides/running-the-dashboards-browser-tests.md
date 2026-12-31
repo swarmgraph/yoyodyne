@@ -184,6 +184,12 @@ what it found:
   read, so the line says for every choice, and where nothing matches, that one
   could not be told and why; its name opens from the line by the keyboard, as a
   link that keeps the filter. Where every header is read, nothing is said of it.
+- `tests/document-words.spec.js`: on the partly built document Reminders of the
+  same sample, at 1366 and at 390 pixels wide: the word beside each agreed
+  passage and its edge, with the counts seen while the lines are folded; a
+  passage with a thread and a word, and what the word rests on from the keyboard
+  and under the pointer; and the warning that how much is built may be out of
+  date, which goes without a reload.
 - `tests/document-epics.spec.js`: on the `documents-epics` sample, which is
   `documents-labels` in epic mode with the epics its documents belong to
   (`nameEpicSample` in `internal/dashboard/fixtureserver/labels.go`), the lines

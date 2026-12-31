@@ -288,6 +288,8 @@ type Server struct {
 	// placed is the last list of work items a standing could work out
 	// (workitems.go).
 	placed placedWorkItems
+	// words is the words last worked out for the documents' agreed passages.
+	words heldWords
 	// hosts is every Host header that names the bound address or an allowed
 	// host, and origins every Origin header that does, lower-cased. The bound
 	// address is fixed at Listen; the allowed hosts (allowed) are replaced by
@@ -952,6 +954,10 @@ func (s *Server) serveDocument(writer http.ResponseWriter, request *http.Request
 		s.serveDocumentWork(writer, request, document)
 		return
 	}
+	if document, isWords := strings.CutSuffix(id, documentWordsSuffix); isWords {
+		s.serveDocumentWords(writer, request, document)
+		return
+	}
 	if document, isVerification := strings.CutSuffix(id, documentVerificationSuffix); isVerification {
 		s.serveDocumentVerification(writer, request, document)
 		return
@@ -1298,6 +1304,74 @@ func (s *Server) serveDocumentStandings(writer http.ResponseWriter, request *htt
 		return
 	}
 	s.serveReading(writer, request, func(context.Context) (any, error) { return standings, err })
+}
+
+// documentWordsSuffix is where the page for one document reads how much of each
+// agreed passage of it is built, after the document's own address.
+const documentWordsSuffix = "/words"
+
+// heldWords is the words last worked out for each document from one documents
+// reading. Working them out follows a document's whole history, and every page
+// showing the document asks again and again, so each is worked out once for a
+// reading. One with something unread is not held, so it is put right as soon as
+// that can be read.
+type heldWords struct {
+	mu       sync.Mutex
+	observed time.Time
+	commit   string
+	words    map[string]readmodel.DocumentWords
+}
+
+func (h *heldWords) get(reading readmodel.DesignDocuments, id string) (readmodel.DocumentWords, bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if !h.observed.Equal(reading.ObservedAt) || h.commit != reading.Commit {
+		return readmodel.DocumentWords{}, false
+	}
+	words, held := h.words[id]
+	return words, held
+}
+
+func (h *heldWords) keep(reading readmodel.DesignDocuments, id string, words readmodel.DocumentWords) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if reading.ObservedAt.Before(h.observed) || words.Problem != "" {
+		return
+	}
+	if h.words == nil || !h.observed.Equal(reading.ObservedAt) || h.commit != reading.Commit {
+		h.observed, h.commit, h.words = reading.ObservedAt, reading.Commit, map[string]readmodel.DocumentWords{}
+	}
+	h.words[id] = words
+}
+
+// serveDocumentWords is the word beside each agreed passage of a document partly
+// built, and their counts, at the commit of the latest documents reading
+// (readmodel.ReadDocumentWords).
+func (s *Server) serveDocumentWords(writer http.ResponseWriter, request *http.Request, id string) {
+	if !readmodel.ValidDocumentID(id) {
+		refuse(writer, request, http.StatusNotFound, "nothing is served at that path")
+		return
+	}
+	latest, err := s.documents.latest(request.Context())
+	if err != nil {
+		refuseReading(writer, request, err)
+		return
+	}
+	reading, _ := latest.(readmodel.DesignDocuments)
+	words, held := s.words.get(reading, id)
+	if !held {
+		records := s.reader.DeliveryRecords()
+		records.Verification = s.reader.VerificationRecords()
+		words, err = readmodel.ReadDocumentWords(request.Context(), reading, id, s.reader.DocumentLandings, s.reader.DocumentText, records)
+		if errors.Is(err, readmodel.ErrNoSuchDocument) {
+			refuse(writer, request, http.StatusNotFound, "nothing is served at that path")
+			return
+		}
+		if err == nil {
+			s.words.keep(reading, id, words)
+		}
+	}
+	s.serveReading(writer, request, func(context.Context) (any, error) { return words, err })
 }
 
 // documentWorkSuffix is where the page for one document reads the epics the
