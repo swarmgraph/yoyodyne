@@ -5,7 +5,7 @@ title: 'Dashboard: the local web page that shows what the harness is doing and t
 covers:
     - internal/dashboard
     - internal/machinedash/assets
-checked_at: 5da0ae07eb7629553b7a2305837dc57f39c9118a
+checked_at: b75f047bb98350f28333e57976b27ed81efb38d1
 parent: overview
 passages:
     - id: p12.1
@@ -53,39 +53,18 @@ passages:
       words: The rules on readiness, the one dashboard's port
       changed: 12
 status: active
-revision: 16
+revision: 17
 changed:
     action: amended
     by: architect
-    at: 2026-12-30T02:52:30.84342Z
-    reason: Carries the approved change amendment-0e800d9abb2883cb63b4a82d3d258cb0. A document's page takes a fourth act once yoyodyne-zgev7 lands, the owner's judgment of an agreed passage, and the code refuses it to a person without the grant to own intent. Rule 9 named the grants only for deciding and asking. No other rule changes.
-    outcomes:
-        - passage: p12.9
-          outcome: existing-work
-          names: yoyodyne-zgev7
-    impact:
-        passages:
-            - passage: p12.9
-              answers:
-                - item: yoyodyne-zgev7
-                  why: That work builds the judgment act and already holds it to the grant to own intent, so the rule states what it does and asks nothing more of it.
-                - item: yoyodyne-5hiji
-                  why: 'The owner document page gains no new requirement: the rule records the grant its judgment act already checks.'
-                - item: yoyodyne-8a8zs.2
-                  why: It builds the diagram of work item states and its page, which takes no act and needs no grant.
-                - item: yoyodyne-s1x5e
-                  why: It changes the reasons shown for ready work that has not started. It adds no act, so who may judge a passage does not touch it.
-                - item: yoyodyne-vxx2w
-                  why: It lists more kinds of conflict and corrects how outcomes and edits are shown. It relies on judgments being recorded, not on changing who may give one, and the grant for sending an edit is unchanged.
-        follows:
-            - 'Nothing further has to be built: the change that adds the judgment act already checks this grant.'
-            - 'Nothing further to build: the change for yoyodyne-zgev7 already holds judging to this grant, and the rule would describe it.'
+    at: 2026-12-31T02:21:22.713057Z
+    reason: The list of readings left out which documents the filter shows, served at /api/document-filter since the filter on the pages of documents landed (yoyodyne-g0827), as the reviewer reported in report-7ef8f8e60c29a8843b140198be8bd5b4. It is now named. Nothing else in the section changes. Read in internal/dashboard/server.go at main b75f047bb.
 approved:
     policy: approvals.designs
-    revision: 16
+    revision: 17
     by: harness
-    at: 2026-12-30T02:52:30.84342Z
-    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 194, for document-194.1 under the automatic approval policy
+    at: 2026-12-31T02:21:22.713057Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 298, for document-298.1 under the automatic approval policy
 ---
 # Dashboard
 
@@ -101,7 +80,7 @@ The dashboard is a web server on this machine that shows the harness's read mode
 
 It reads, and takes exactly four acts besides: judge, which records whether an agreed passage of a document holds where its evidence is a judgment; and approve, decline, and ask, about one thing waiting on the operator's decision or, from a document's page, about one passage or with an edit to it, sent to the Lead Product Manager as his own message, or for news of an open edit, sent to the role that moves it next. Every act is carried out by the same code the command line runs for the same decision, and recorded the same way. The dashboard owns no workflow, conversation, provider, or configuration state. It keeps on disk each message sent from a document's page until the conversation holds it. In memory it holds its tokens, the latest copy of each reading, and what it has read for the standing between builds: the run records, the sweep log, the cost log's lines charged to a branch review call, the report pile, the watch log, the docket, and each epic run's price. A run in progress is held whole, an ended one as its file's stamp and its record less the text the standing never reads, so this grows with the work in flight, not run history. Hourly at most, its log says how many records are held each way. Restarting it loses nothing: all of these are read again from disk.
 
-The readings it serves are: the standing (what is running and waiting), the owner summary for today or the last seven days, the throughput, the spend, the delivery measures, what the spend accomplished, every document in the document tree and where each that covers code stands against the target branch, one document's header, text and stage from Git at that reading's commit on the target branch, with its parent, its passages, which are agreed or have a thread and each one's identity (`artifact.Passages`, `artifact.WithIdentities`), and every document in the tree by its path, a search of every document's title and text, what one passage connects to (`readmodel.ReadPassageLinks`), what a change to it would affect (`readmodel.ReadPassageImpact`), what changed in one document (`readmodel.ReadDocumentChanges`), what became of each edit to one passage (`readmodel.ReadPassageOutcomes`), whether it has been checked and why not (`readmodel.ReadPassageVerification`), which of a document's agreed passages the product breaks and which are not checked (`readmodel.ReadDocumentStandings`), the work that carries out one passage (`readmodel.ReadPassageDelivery`), every work item for the backlog page and with its state for the main page, one work item whole for its card, one program manager instance's lane report, and the thread beside one passage, read from the Lead Product Manager's conversation (`readmodel.ReadPassageThread`) through a saved reading of each of her logs that keeps what the thread shows and reads what was added since (`runstate.ConversationStore.TurnsAsked`).
+The readings it serves are: the standing (what is running and waiting), the owner summary for today or the last seven days, the throughput, the spend, the delivery measures, what the spend accomplished, every document in the document tree and where each that covers code stands against the target branch, one document's header, text and stage from Git at that reading's commit on the target branch, with its parent, its passages, which are agreed or have a thread and each one's identity (`artifact.Passages`, `artifact.WithIdentities`), and every document in the tree by its path, a search of every document's title and text, which documents the filter on both pages of documents shows, at `/api/document-filter` (`readmodel.FilterDocuments`), what one passage connects to (`readmodel.ReadPassageLinks`), what a change to it would affect (`readmodel.ReadPassageImpact`), what changed in one document (`readmodel.ReadDocumentChanges`), what became of each edit to one passage (`readmodel.ReadPassageOutcomes`), whether it has been checked and why not (`readmodel.ReadPassageVerification`), which of a document's agreed passages the product breaks and which are not checked (`readmodel.ReadDocumentStandings`), the work that carries out one passage (`readmodel.ReadPassageDelivery`), every work item for the backlog page and with its state for the main page, one work item whole for its card, one program manager instance's lane report, and the thread beside one passage, read from the Lead Product Manager's conversation (`readmodel.ReadPassageThread`) through a saved reading of each of her logs that keeps what the thread shows and reads what was added since (`runstate.ConversationStore.TurnsAsked`).
 
 Whom it serves, its own port, the one dashboard, or both, is set by `services.dashboard.serve`, as [the part on tokens, readiness and the one dashboard](dashboard-tokens-and-the-one-dashboard.md) says.
 
