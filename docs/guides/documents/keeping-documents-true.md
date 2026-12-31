@@ -146,6 +146,10 @@ writes a revision, and is described with the scheduled pass below):
   it answers. A held document stays on the list, and the scheduled pass still
   checks it but does not revise it until then; the list closes by counting how
   many can be worked now and how many are held.
+- `yoyo document builds` lists the work items that name a document marked
+  proposed or partly built and do not say
+  [whether they build it](../configuration/goals.md#the-documents-an-item-builds),
+  for the Lead Product Manager to settle.
 
 `yoyo document judge` is the owner's: it records whether an agreed passage holds
 ([whether a passage has been

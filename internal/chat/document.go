@@ -358,6 +358,9 @@ func (s *Session) refuseWrites(ctx context.Context, writes []artifact.Write) err
 	if err := s.joinSettles(writes); err != nil {
 		return err
 	}
+	if err := refuseWrittenLines(writes); err != nil {
+		return err
+	}
 	// Refused before anything is checked, so a role whose document is outside
 	// every open epic spends no check on it (epicdocuments.go).
 	if err := s.refuseOutsideEpics(ctx, writes); err != nil {
