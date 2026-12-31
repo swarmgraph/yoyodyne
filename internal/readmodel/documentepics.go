@@ -10,6 +10,7 @@ import (
 	"cmp"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
@@ -25,7 +26,8 @@ type DocumentWork struct {
 	// BeingBuilt is the label shown while a run that has not ended, or the merge
 	// queue, holds an item that belongs to the document.
 	BeingBuilt *doccoverage.Label `json:"being_built,omitempty"`
-	// Problem says what could not be read, as a whole sentence.
+	// Problem says what could not be read, and when what is shown was read where
+	// the latest reading failed, in whole sentences.
 	Problem string `json:"problem,omitempty"`
 }
 
@@ -44,13 +46,17 @@ type DocumentEpic struct {
 }
 
 // documentsWork is the work on every document that has any, by document, and
-// problem what is said on every document where that could not be read.
+// problem what is said on every document where that could not be read. unlisted
+// is no listing of the items being held, not even an older one.
 type documentsWork struct {
-	of      map[string]DocumentWork
-	problem string
+	of       map[string]DocumentWork
+	problem  string
+	unlisted bool
 }
 
-// WorkOn is what the page for one document says of the work on it.
+// WorkOn is what the page for one document says of the work on it. Where the
+// tracker's latest listing failed and the last good one stands in for it, the
+// work is that listing's, and Problem says so.
 func (s Standing) WorkOn(document string) DocumentWork {
 	work := s.worksOn.of[document]
 	if work.Epics == nil {
@@ -59,7 +65,28 @@ func (s Standing) WorkOn(document string) DocumentWork {
 	if s.worksOn.problem != "" {
 		work.Problem = s.worksOn.problem
 	}
+	if listing := s.TrackerListing; listing != nil && listing.Failure != "" && !s.worksOn.unlisted {
+		work = work.keptFrom("the tracker's last good listing", "listing", listing.TakenAt, listing.FailedAt, listing.Failure)
+	}
 	return work
+}
+
+// FromLastReading is the work as the dashboard's last good reading had it,
+// saying so because its latest reading failed.
+func (w DocumentWork) FromLastReading(takenAt time.Time, failedAt *time.Time, failure string) DocumentWork {
+	return w.keptFrom("the dashboard's last good reading", "reading", takenAt, failedAt, failure)
+}
+
+// keptFrom adds to Problem that the work is from source, an older reading of
+// the kind named, when that was taken, and when and why the latest one failed.
+// It gives moments and no age, so the sentence stays the same between readings.
+func (w DocumentWork) keptFrom(source, kind string, takenAt time.Time, failedAt *time.Time, failure string) DocumentWork {
+	said := "The epics this document belongs to, and whether it is being built now, are from " + source + ", taken " + localMoment(takenAt) + ", because the latest " + kind + " failed"
+	if failedAt != nil && !failedAt.IsZero() {
+		said += " at " + localMoment(*failedAt)
+	}
+	w.Problem = joinSentences(w.Problem, said+": "+singleLine(failure, maxEpicReasonBytes)+".")
+	return w
 }
 
 // documentsOf is every document an item belongs to: each its notes say it
@@ -84,6 +111,7 @@ func documentsOf(item beads.WorkItem) []string {
 func (s *Standing) NameDocumentWork(items []beads.WorkItem, itemsErr error, members []EpicItems, membersErr error) {
 	s.worksOn = documentsWork{of: map[string]DocumentWork{}}
 	if itemsErr != nil {
+		s.worksOn.unlisted = true
 		s.worksOn.problem = "Which epic this document belongs to, and whether it is being built now, could not be read: " + singleLine(itemsErr.Error(), maxEpicReasonBytes) + "."
 		return
 	}

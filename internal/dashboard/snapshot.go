@@ -199,12 +199,19 @@ func (s *snapshot) get(ctx context.Context) ([]byte, SnapshotAge, error) {
 // latest is the latest reading as it was built, waiting for a first build as
 // get does, and refused as get refuses.
 func (s *snapshot) latest(ctx context.Context) (any, error) {
+	value, _, err := s.latestWithAge(ctx)
+	return value, err
+}
+
+// latestWithAge is latest with the reading's age, for an answer that says when
+// it is from a reading the latest build failed to replace.
+func (s *snapshot) latestWithAge(ctx context.Context) (any, SnapshotAge, error) {
 	if _, _, err := s.get(ctx); err != nil {
-		return nil, err
+		return nil, SnapshotAge{}, err
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.value, nil
+	return s.value, s.age(), nil
 }
 
 // age is the latest reading's age as of now. The caller holds mu.

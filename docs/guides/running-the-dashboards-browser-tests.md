@@ -200,7 +200,8 @@ what it found:
   item, says nothing of epics; Being built now is blue, goes and comes back as
   the page reads again by itself, leaves how much is built and the focus as they
   were, and is not shown where only another piece of the epic is under way; and
-  the line says so where the tracker could not be read or the reading failed.
+  the line says so where the tracker could not be read or the reading failed, and
+  keeps the epics beside that where they are from an older listing.
 - `tests/epics.spec.js`: on the `epics` sample, in both windows, the Open
   epics cards: an epic with work running shows its bar, its counts and the
   members running now by title; a finished epic is a short card whose history

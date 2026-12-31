@@ -5,9 +5,11 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
+	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
 const (
@@ -137,5 +139,55 @@ func TestADocumentsEpicsAreTheOnesTheListOfEpicsHoldsFromTheSameReading(t *testi
 	unread.NameDocumentWork(nil, nil, nil, errors.New("no record"))
 	if got := unread.WorkOn("returns").Problem; got != "Every epic this document belongs to could not be read: no record. Whether this document is being built now could not be read: the run records could not be read." {
 		t.Errorf("with neither the epics nor the runs = %q", got)
+	}
+}
+
+func TestADocumentsEpicsAreKeptAndSaidToBeOlderWhereTheTrackersLatestListingFailed(t *testing.T) {
+	t.Parallel()
+
+	_, named := epicFixture(t)
+	items := []beads.WorkItem{{ID: "yoyodyne-ep", Title: "Epic mode", Status: "in_progress"},
+		{ID: "yoyodyne-ep.1", Status: "closed"}, {ID: "yoyodyne-ep.2", Status: "in_progress", Notes: buildsLending}}
+	sources := placingSources(nil, runstate.State{RunID: "run-1", WorkItemID: "yoyodyne-ep.2", Status: runstate.StatusRunning, StartedAt: moment.Add(-time.Hour)})
+	sources.Epics = named.Epics
+	tracker := &failingTracker{changingTracker: newChangingTracker(items...)}
+	clock := moment
+	now := func() time.Time { return clock }
+	sources.Tracker, sources.TrackerReadings, sources.Now = tracker, &clockedReadings{now: now}, now
+
+	first := ReadStanding(context.Background(), sources).WorkOn("lending")
+	if len(first.Epics) != 1 || first.BeingBuilt == nil || first.Problem != "" {
+		t.Fatalf("from a listing that answered = %+v", first)
+	}
+
+	tracker.fail(true)
+	clock = moment.Add(sharedReadingFresh + time.Minute)
+	failedAt := clock
+	standing := ReadStanding(context.Background(), sources)
+	held := standing.WorkOn("lending")
+	if epicsSaid(held) != epicsSaid(first) || held.BeingBuilt == nil {
+		t.Errorf("after a failed listing = %+v, want the last good listing's %+v", held, first)
+	}
+	want := "The epics this document belongs to, and whether it is being built now, are from the tracker's last good listing, taken " + localMoment(moment) +
+		", because the latest listing failed at " + localMoment(failedAt) + ": the listing of every item: " + errStoreHeld.Error()
+	if !strings.HasPrefix(held.Problem, want) {
+		t.Errorf("after a failed listing the line says %q, want it to begin %q", held.Problem, want)
+	}
+	// A document with no work on record says it too, because newer work may exist.
+	if other := standing.WorkOn("returns"); other.Problem != held.Problem || len(other.Epics) != 0 {
+		t.Errorf("a document with no work after a failed listing = %+v", other)
+	}
+
+	tracker.fail(false)
+	clock = clock.Add(sharedReadingFresh + time.Minute)
+	if back := ReadStanding(context.Background(), sources).WorkOn("lending"); back.Problem != "" || len(back.Epics) != 1 {
+		t.Errorf("once the tracker answers again = %+v", back)
+	}
+
+	// With no listing ever kept there is nothing older to show.
+	tracker.fail(true)
+	sources.TrackerReadings = &clockedReadings{now: now}
+	if never := ReadStanding(context.Background(), sources).WorkOn("lending"); len(never.Epics) != 0 || !strings.Contains(never.Problem, "could not be read: ") || strings.Contains(never.Problem, "last good") {
+		t.Errorf("with no listing ever kept = %+v", never)
 	}
 }

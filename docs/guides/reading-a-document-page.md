@@ -88,10 +88,10 @@ so. The brief, goals, non-goals and rules have only the last two, because they s
 what is wanted.
 
 Under the labels is a line for each epic holding such an item: its title, which
-opens the epic, then its state and how many of its pieces have landed, as Open
-epics shows them. One being worked on comes first, then one not started, then one
-over; past two, a button shows all. With no such epic, or with epic mode off,
-there is no line. What could not be read is said there.
+opens it, then its state and how many pieces have landed, as Open epics
+does. Those being worked on come first, then those not started, then the rest;
+past two, a button shows all. With none, or epic mode off, there is no line. It
+says what could not be read, and when older figures were read.
 
 ### Showing only some documents
 

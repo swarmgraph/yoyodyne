@@ -120,6 +120,16 @@ test("where the tracker could not be read, or the reading fails, the line says s
   await page.route("**/documents/lending/work", (route) => route.fulfill({ json: { epics: [], problem } }));
   await open(page, "lending", "Lending");
   await expect(page.locator("#document-epics")).toHaveText(problem);
+  // An older listing standing in for one that failed keeps its epics, and says so.
+  const older = "The epics this document belongs to, and whether it is being built now, are from the tracker's last good listing, taken 2026-12-30 09:00 PST, because the latest listing failed at 2026-12-30 09:20 PST: the tracker is locked.";
+  await page.route("**/documents/lending/work", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...await response.json(), problem: older } });
+  });
+  await open(page, "lending", "Lending");
+  await expect(lines(page)).toHaveText([line(going)]);
+  await expect(page.locator("#document-epics .note-problem")).toHaveText(older);
+  expect(await offTheSide(page)).toBeLessThanOrEqual(0);
   await page.route("**/documents/lending/work", (route) => route.fulfill({ status: 500, json: { error: "a made-up failure" } }));
   await open(page, "lending", "Lending");
   await expect(page.locator("#document-epics")).toHaveText("The epics this document belongs to, and whether it is being built now, could not be read: a made-up failure.");
