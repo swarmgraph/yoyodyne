@@ -13,22 +13,22 @@ covers:
     - internal/epiccheck
     - internal/epicwake
     - internal/epiccost
-checked_at: 5da0ae07eb7629553b7a2305837dc57f39c9118a
+checked_at: fac24758a83e6cf25c41a0e38dcd7cc63ba825d1
 built: partly built
 parent: epic-mode
 status: active
-revision: 13
+revision: 14
 changed:
     action: amended
     by: architect
-    at: 2026-12-30T17:04:45.937148Z
-    reason: 'yoyodyne-umo5l: this design is the parent of the decision on who decides what joins an epic and did not link to it. Adds it to the list of what is not built, with a link and one line on what it covers. No code for it is on main at 5da0ae07e. Nothing else changes.'
+    at: 2026-12-31T18:13:23.160087Z
+    reason: 'yoyodyne-56z8w: the last correction that item lists. Section 9 left out the pass started for the owner of a parent document when a link to a child has been missing for a day, and when a role''s next pass starts within a minute (internal/orchestrator/quickstart.go, built by yoyodyne-075y2). Both are added. The rest of the section is shortened to stay within the document''s size limit, with no rule changed. Read on main at fac24758a. No test was run.'
 approved:
     policy: approvals.designs
-    revision: 13
+    revision: 14
     by: harness
-    at: 2026-12-30T17:04:45.937148Z
-    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 95, for document-95.1 under the automatic approval policy
+    at: 2026-12-31T18:13:23.160087Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 414, for document-414.1 under the automatic approval policy
 ---
 # Epic mode
 
@@ -307,7 +307,7 @@ There is no limit unless he sets one. A limit refuses only new starts: ready wor
 
 ## 9. When each role runs: pieces 13 and 14
 
-While epic mode is on, the clock starts no role pass. A pass of a management role starts only for an event of an open epic that the role owes a step for, and every event is a step status names as owed, built from a record and never from words:
+While epic mode is on, the clock starts no role pass. A management role's pass starts only for an event of an open epic that it owes a step for, and every event is a step status names as owed, built from a record and never from words:
 
 - **Lead Product Manager:** a question about scope; a cannot be told whose evidence is hers to name; a third failed check; a cancelled or given up member; a pull request closed unmerged; feedback on a delivered epic while some epic is open; a member whose description and acceptance criteria are both empty; a closed member without a landed change; a member held in a role's conversation whose broken out pieces have all finished.
 - **Development manager:** a stopped member, including one too large to review as one change; a piece to write or rewrite; a call or start whose result cannot be known; a follow-up naming a member that has fallen due; an automatic hold on new work.
@@ -315,17 +315,19 @@ While epic mode is on, the clock starts no role pass. A pass of a management rol
 - **Each of those three:** a report or question naming a member and waiting on it; his answer to something it asked about the epic.
 - **Reviewer:** each candidate, check, joining judgment and comment judgment as it comes. **Program managers:** none.
 
-Outside those events, while any epic is open: a critical report waiting on one of the three starts that role's pass; one waiting on a program manager starts the Lead Product Manager's, as does any report naming a member that waits on a program manager; an intake question waiting on her starts hers, under rule 10 of section 2; and a design or ruling landing that names build pieces wakes her to admit them.
+Outside those events, while any epic is open: a critical report waiting on one of the three starts that role's pass; one waiting on a program manager, or any report that names a member and waits on one, starts the Lead Product Manager's, as do an intake question waiting on her (rule 10 of section 2) and a landed design or ruling that names build pieces; and a parent document without a link to one of its children for a day starts its owner's, again a day after each pass that completed while [the link is missing](missing-child-links-reach-their-owner.md).
 
 **The steps that needed a record:**
 
-1. A member held in a role's conversation that waits on unfinished pieces broken out of it, or on items it or its source depends on, waits on that work and wakes nobody. Once it has finished, one with pieces is the Lead Product Manager's to close; any other goes back to its role.
-2. An unknown paid call: the harness writes the unknown result and a report's identifier beside the reservation, then files the report to the development manager. Once her handling is recorded it makes the call once more under the same reservation, renewed, keeping the earlier unknown result. A second unknown goes to the Lead Product Manager and nothing more is sent until her handling.
-3. A step only the operator can take, asked for by a role: the role files a report addressed to no role that names the epic and carries one whole `yoyo epic add` or `yoyo epic remove` command in a field of its own. The harness checks it as it files it, and refuses one that does not name that epic or that carries a placeholder. Status reads the latest such report the role owing the step filed about the epic since it was named; where its command names the member, the step moves to the operator, which wakes no role and is not put on status as a problem, and status quotes the command and says when it was asked. It stops being his when he runs the command, when the role files a newer such report about the epic that does not name the member, or when the Lead Product Manager records what became of the report. What a reply says is never read for this: a reply that only quotes a command moves nothing.
+1. A member held in a role's conversation that waits on unfinished pieces broken out of it, or on items it or its source depends on, wakes nobody. Once that work has finished, one with pieces is the Lead Product Manager's to close; any other goes back to its role.
+2. An unknown paid call: the harness writes the unknown result and a report's identifier beside the reservation, then files the report to the development manager. Once it is handled, the call is made once more under the same reservation, renewed, keeping the earlier unknown result. A second unknown goes to the Lead Product Manager, and nothing more is sent until it is handled.
+3. A step only the operator can take: the role that owes it files a report addressed to no role, carrying in a field of its own one whole `yoyo epic add` or `yoyo epic remove` command for that epic; the harness refuses any other. Status reads the latest such report that role filed about the epic since it was named. Where its command names the member, the step is the operator's: it wakes no role and is no problem on status, which quotes the command and when it was asked. It stops being his when he runs the command, the role files a newer such report without the member, or the Lead Product Manager records what became of the report. A reply that only quotes a command moves nothing.
 
-**Pacing.** Events gather for ten minutes so several cost one pass. A pass that does not settle its event is followed after an hour; after two such passes the event goes to the next role up, and from the Lead Product Manager to status as a problem, where nothing more starts for it. A pass that ends having recorded a document for its events is followed about ten minutes after it ended and does not count toward those two. Sending work back needs a reason of at most 1000 bytes and starts the count again. When every open epic waits on the operator or outside, nobody runs unless a critical report or an automatic hold says so. With no open epic nothing is started. The harness's own detection of stops and unhealthy services uses no model and runs as always.
+**Pacing.** Events gather for ten minutes so several cost one pass. A pass that does not settle its event is followed after an hour; after two such passes the event goes to the next role up, and from the Lead Product Manager to status as a problem, where nothing more starts for it. A pass that recorded a document for its events is followed about ten minutes after it ended and does not count toward those two. Sending work back needs a reason of at most 1000 bytes and starts the count again. When every open epic waits on the operator or outside, nobody runs unless a critical report or an automatic hold says so. With no open epic nothing is started. Detecting stops and unhealthy services uses no model and always runs.
 
-**What a woken role is sent (piece 14).** An event's pass starts in a session of its own with the role's instructions and memory, its previous pass's account, the product intent whole, the epic's description, the event, the members it concerns and the reports that are the event. The rest of the queue and the shipped documentation are read by name.
+**The next pass within a minute.** A role's next pass starts within a minute instead where two or more events wait on it, or where one does and its last pass left more to do and did not fail: at most three times in a row, and not after such a pass that carried nothing out. It counts toward those two like any other.
+
+**What a woken role is sent (piece 14).** An event's pass starts in a session of its own with the role's instructions and memory, its previous pass's account, the whole product intent, the epic's description, the event, the members it concerns and its reports. The rest of the queue and the shipped documentation are read by name.
 
 ## 10. Managing work as epics
 
