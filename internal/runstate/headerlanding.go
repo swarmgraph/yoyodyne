@@ -53,8 +53,7 @@ type HeaderLanding struct {
 // HeaderMove is what the landing changes in one document's header
 // (docs/designs/documents-pass.md, decisions 3 and 4): its checked_at moved
 // from one commit to a later one, where the record of document checks found it
-// still true; built written where the header has none and the record holds the
-// value an upkeep turn found; and the "Part of" line under its title rewritten
+// still true; built written where the record holds a value the header does not; and the "Part of" line under its title rewritten
 // where it no longer matches the chain of parents. From and To are the same,
 // or both empty for a header that records no checked_at, where checked_at
 // does not move.
@@ -63,9 +62,11 @@ type HeaderMove struct {
 	Path       string `json:"path"`
 	From       string `json:"from"`
 	To         string `json:"to"`
-	// Built is the value written into a header that records none, empty where
-	// built is left as it is.
-	Built string `json:"built,omitempty"`
+	// Built is the value written into the header, empty where built is left as
+	// it is, and BuiltFrom the value it replaces, empty for a header that
+	// records none.
+	Built     string `json:"built,omitempty"`
+	BuiltFrom string `json:"built_from,omitempty"`
 	// RewritePartOf says the "Part of" line is written afresh from PartOf, the
 	// chain of parents from the top of the tree down; an empty chain removes it.
 	RewritePartOf bool     `json:"rewrite_part_of,omitempty"`
@@ -147,6 +148,8 @@ func (l HeaderLanding) Validate() error {
 			return fmt.Errorf("the landing changes nothing in the header of %s", move.Path)
 		case move.Built != "" && !artifact.Built(move.Built).Valid():
 			return fmt.Errorf("the landing writes built %q into %s, which is not proposed, partly built or built", move.Built, move.Path)
+		case move.BuiltFrom != "" && (!artifact.Built(move.BuiltFrom).Valid() || move.Built == "" || move.Built == move.BuiltFrom):
+			return fmt.Errorf("the landing replaces built %q with %q in %s, and each has to be one of the three values and not the other", move.BuiltFrom, move.Built, move.Path)
 		case len(move.PartOf) > 0 && !move.RewritePartOf:
 			return fmt.Errorf("the landing names a chain of parents for %s without rewriting its Part of line", move.Path)
 		case len(move.PartOf) > MaxHeaderChain:

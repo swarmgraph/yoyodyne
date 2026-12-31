@@ -192,8 +192,9 @@ type behindDocument struct {
 // check, the later of its header's checked_at and its latest recorded check,
 // changed code it covers. Left out are a document whose own file one of
 // landings changed, because its revision was written from that code; and one
-// whose latest answer is untrue, which the daily pass takes straight to a
-// writing turn. A document never checked has no last check to start from: it
+// whose latest answer is untrue, or that the daily reading of what is built
+// found untrue (doccoverage.Document.FoundUntrue), which the daily pass takes
+// straight to a writing turn. A document never checked has no last check to start from: it
 // is taken where one of landings changed code it covers, handed the change
 // since the first of them, and is otherwise left to the daily pass, which
 // hands it its covered files whole.
@@ -219,6 +220,9 @@ func (c Checker) behindAt(ctx context.Context, head string, landings []string, d
 	for _, standing := range standings {
 		document := standing.Document
 		if !document.DescribesCode() || changed[document.Path] {
+			continue
+		}
+		if untrue, _ := document.FoundUntrue(); untrue != "" {
 			continue
 		}
 		if standing.TooLarge {

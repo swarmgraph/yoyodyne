@@ -46,8 +46,8 @@ A planned document's line says nothing of the code, because it does not describe
 it yet.
 Where you have words not sent, it says that too. Press it to open the rest, and again to fold it; this browser remembers which. Open, it says the document's parent, its stage, how much of it
 is built, each document it disagrees with, by title, with a link and both
-passages, where it stands against the code and why, with the date a check found
-it untrue and a link to the part of the document that is about, where one is recorded, what is unsettled, its threads, and each problem with
+passages, where it stands against the code and why, with the date it was found
+untrue and a link to the part of the document that is about, where one is recorded, what is unsettled, its threads, and each problem with
 its place in the tree as the tree check finds it, with who fixes it. Under what
 is unsettled is a list of each thing with a way to its place: the passage a
 contradiction or an open edit is about, what the check found, or the problem in
@@ -56,7 +56,9 @@ the tree.
 ### The labels under the title
 
 The labels say what is wanted and what exists. They are always seen, whether the
-line under them is open or folded. How much is built always comes first:
+line under them is open or folded. How much is built always comes first, as
+[worked out below](#how-the-mark-is-worked-out), so it can differ from the value
+in the header. While it is in question, the line about the document says why:
 
 | Label | What it means | In the tree |
 |---|---|---|
@@ -71,8 +73,8 @@ Beside it stand up to four more, each only where it is true:
 - **Disagrees with another document** (amber): a check found that a passage here
   and one in another document cannot both be right, and this is the one marked to
   change. The open line names the other document and quotes both.
-- **Behind the code** (red): the last check found it untrue of the code it
-  covers. The open line starts with the same words, then says what the check
+- **Behind the code** (red): the last check, or a reading of how much of it is
+  built, found it untrue of the code it covers. The open line starts with the same words, then says what the check
   found and when. A long document is checked in parts, and there the line also has
   a link: to the section it is about where the part is a single section, and
   otherwise to where the part begins, naming the sections it runs from and to,
@@ -111,6 +113,22 @@ without being done, or items an open epic you named holds. An item under several
 shows the nearest. The Lead Product Manager or the development manager says which
 items count as epics; a heading that only collects work, or one nobody has
 answered for, adds no line. With epic mode off, every epic is shown this way.
+
+### How the mark is worked out
+
+The mark a page or a list shows, Planned, Partly built or Built, is worked out
+each time from the last answer and what has happened since. The last answer is
+the newer of the value the owner last set in a revision and the newest one the
+scheduled pass found by reading the code. A planned document reads Partly built
+once work recorded as building it
+([which items those are](configuration/goals.md#the-documents-an-item-builds))
+has landed since. A built one reads Partly built while such work admitted since
+is unfinished or has landed, and Built again where it closed with nothing
+landed. Where the work items or what landed cannot be read, each mark is what
+was last said, and the list, `yoyo status` and the page say so.
+
+When a mark is in question, and how the daily pass settles it, is in
+[keeping documents true](documents/keeping-documents-true.md#how-much-of-a-document-is-built).
 
 ### Showing only some documents
 

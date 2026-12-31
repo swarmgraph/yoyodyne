@@ -34,7 +34,8 @@ const maxUnansweredTitleBytes = 160
 var buildsAskedFrom = time.Date(2026, time.December, 30, 23, 0, 0, 0, time.UTC)
 
 // NotWhollyBuilt reports a document in force whose mark is proposed or partly
-// built. It reads the mark from the header.
+// built. The mark is the document's Built, which Marked sets to the one worked
+// out.
 func NotWhollyBuilt(document artifact.Artifact) bool {
 	return document.InForce() && artifact.CarriesBuilt(document.Kind) &&
 		(document.Built == artifact.BuiltProposed || document.Built == artifact.BuiltPartly)
@@ -46,6 +47,18 @@ func BuiltSays(document artifact.Artifact) string {
 		return label.Says
 	}
 	return string(document.Built)
+}
+
+// Marked is documents with Built set to the mark worked out for each, by id. One
+// the marks leave out keeps what its header says.
+func Marked(documents []artifact.Artifact, marks map[string]string) []artifact.Artifact {
+	marked := slices.Clone(documents)
+	for index := range marked {
+		if built := marks[marked[index].ID]; built != "" {
+			marked[index].Built = artifact.Built(built)
+		}
+	}
+	return marked
 }
 
 // UnansweredBuild is one item on the list: the documents it names, where that is
@@ -136,6 +149,9 @@ type UnansweredBuildsSources struct {
 		List(ctx context.Context, status string) ([]beads.WorkItem, error)
 	}
 	Documents func() (artifact.Set, error)
+	// Marks is how much of each document is built as it is worked out, by id. Nil
+	// reads the headers.
+	Marks func(ctx context.Context) (map[string]string, error)
 	// Epics is the open epics while epic mode is on, which only order the list.
 	Epics func(ctx context.Context) (maystart.Scope, error)
 	// Named is the record of every epic the operator named, whatever the mode.
@@ -154,9 +170,17 @@ func (s UnansweredBuildsSources) Read(ctx context.Context) (list []UnansweredBui
 	if err != nil {
 		return nil, "", fmt.Errorf("list the work items: %w", err)
 	}
+	documents := set.Artifacts
+	if s.Marks != nil {
+		marks, err := s.Marks(ctx)
+		if err != nil {
+			problem = "how much of each document is built could not be worked out, so it is read from the headers: " + err.Error()
+		}
+		documents = Marked(documents, marks)
+	}
 	scope, err := s.Epics(ctx)
 	if err != nil {
-		problem = "which items are in an open epic could not be read, so none is listed ahead for it: " + err.Error()
+		problem = joinProblems(problem, "which items are in an open epic could not be read, so none is listed ahead for it: "+err.Error())
 	}
 	record, err := s.Named()
 	if err != nil {
@@ -166,7 +190,7 @@ func (s UnansweredBuildsSources) Read(ctx context.Context) (list []UnansweredBui
 		_, found := record.Named(id)
 		return found || err != nil
 	}
-	return UnansweredBuilds(items, set.Artifacts, scope, named), problem, nil
+	return UnansweredBuilds(items, documents, scope, named), problem, nil
 }
 
 // RenderUnansweredBuilds is the first MaxUnansweredBuildsShown of the list, one

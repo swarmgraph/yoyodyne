@@ -151,6 +151,7 @@ func coveredFileParts(ctx context.Context, git doccoverage.Git, head string, cov
 func filesPrompt(document doccoverage.Document, head string, part documentPart, files changePart) string {
 	var out strings.Builder
 	fmt.Fprintf(&out, "# The document: %s (%s)\n\nIt covers %s.\n\n", document.Path, document.Title, strings.Join(document.Covers, ", "))
+	out.WriteString(markNote(document))
 	out.WriteString(part.note())
 	out.WriteString(part.Text)
 	fmt.Fprintf(&out, "\n\n# The code the document covers, whole as commit %s holds it, rather than a change\n\n", head)
