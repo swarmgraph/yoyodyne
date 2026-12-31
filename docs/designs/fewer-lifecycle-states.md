@@ -7,22 +7,22 @@ supports:
 covers:
     - internal/followup
     - internal/runstate
-checked_at: 2065fc965abcaf1aa1eef0aa6dd91eb8699463fb
-built: proposed
+checked_at: 51611ec0fba511a2f3eab9496001b78988b23b04
+built: partly built
 parent: stopped-runs
 status: active
-revision: 10
+revision: 11
 changed:
     action: amended
     by: architect
-    at: 2026-12-15T15:55:44.393106Z
-    reason: 'Merging the stopped run designs (yoyodyne-lssw.3): the two designs read on October 24 are being retired into the merged stopped runs design. The list records what was read, so it keeps their names, says they were merged, and links to the merged design so the old files can be retired. Nothing anyone builds changes.'
+    at: 2026-12-31T01:23:04.416872Z
+    reason: 'yoyodyne-hczrn: the design was marked proposed, and parts of pieces 2, 4, 7 and 11 are built. The Build section now says, piece by piece, what is built and what is not, read at main 755d820826cd. The pieces themselves are unchanged.'
 approved:
     policy: approvals.designs
-    revision: 10
+    revision: 11
     by: harness
-    at: 2026-12-15T15:55:44.393106Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6095, for document-6095.1 under the automatic approval policy
+    at: 2026-12-31T01:23:04.416872Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 262, for document-262.1 under the automatic approval policy
 ---
 # Fewer lifecycle states: one record for every wait and hold, one meaning for each recovery decision, one writer for each store
 
@@ -403,6 +403,32 @@ These are the pieces; turning them into work items is the development manager's.
 11. **The tests in the section on what is enforced.** Each goes in with the piece it covers.
 
 Pieces 7 and 8 can start at once. Pieces 2 and 3 follow piece 2 of follow-ups, piece 1 follows piece 4, piece 10 follows piece 8, and the rest follow piece 3.
+
+### What was found built
+
+Read on December 30, 2026 at main 755d820826cd. The inventory above is as it stood on December 4 and was not read again. No test was run. Whoever turns a piece into work reads the code first and does not ask for finished work again.
+
+Four places in the code write a follow-up: a hold on new work for a cause the harness recognises, the wait an unknown result leaves on a run, a missing link down to a child document, and work a role finished in its own conversation. The first two are part of this design.
+
+- **Piece 1, the brake: not built.** Tripping writes no follow-up. The brake keeps its own record, its own schedule for trial runs and its own escalation (`internal/runstate/intakebrake.go`), and `execution.brake_probe_overdue_after` is still read.
+- **Piece 2, a cause outside the work: partly built.** Three holds wait on a follow-up whose environment check the check runner runs: checks the machine could not start, where the harness recognises the cause; a lapsed provider login; and [low disk space](low-disk-space.md). Still missing:
+  - where the harness does not recognise why the checks could not start, the session starts one run after its own interval to find out (`internal/orchestrator/nocheckran.go`);
+  - a session with no check runner asks the provider about its login itself;
+  - the launch settings hold and the reading guard hold write no follow-up, and keep their own ways of lifting.
+- **Piece 3, the endpoint pause: not built.** The check that a provider can be used again is on the closed list, and nothing runs it.
+- **Piece 4, the unresolved hold: partly built.**
+  - Built: when the harness carries out a decision on a stopped run and cannot read back what it wrote, it leaves a follow-up owned by the development manager. That follow-up keeps the stop on her list, and the harness carries out nothing more on that run until the run's record reads again (`internal/runrecover/unknownwait.go`). A request sent from a conversation with an unknown result leaves none; the next request on that run settles it.
+  - Built: the list of decisions on a stop has no entry for an unresolved hold. One recorded through `run.recover` on a stop is recorded as a wait that names no work item.
+  - Not built: `run.recover` still offers the act of recording an unresolved hold, that act writes no follow-up, and `run.verify` still has it as an expected state.
+- **Piece 5, the readiness check's hold: not built.** An item the check holds is an entry on the development manager's list, not a parked item.
+- **Piece 6, the waits that give a slot back: not built.** None writes a follow-up. The code now has five: on the item's dependencies, on the item's epic, on the reading guard hold, on GitHub's checks of a pushed commit, and on GitHub being reachable again at the merge step.
+- **Piece 7, the tracker's progress fields: partly built.**
+  - Built: the scheduler's claim audit gives back an item marked in progress whose run has died, deciding from the run records that it has; and a clean-up the scheduler runs once clears the assignees that ended runs left.
+  - Not built: readers still decide from the status. The scheduler chooses only among items marked open or blocked, and the claim audit looks only at items marked in progress.
+- **Piece 8, the inventory: not built.** The code also has files for waits the inventory does not name, `conflictwait.go` and `machinewait.go` in `internal/runstate` among them, so piece 8 starts from a fresh listing and not only from the names above.
+- **Piece 9, the development manager's wait: not built.** It is still a closed entry on her list, and the sweep that reopens waits that cannot end still runs.
+- **Piece 10** follows piece 8 and has not begun.
+- **Piece 11, the tests: partly built.** Tests in `internal/followup/checkrun/onlyrunner_test.go` fail where code outside the check runner runs a follow-up's check, or where the scheduler's package gains a new way of checking a hold's cause again. They allow the eleven that existed when the check runner landed, by name, and that list may only get shorter. The reading guard and launch settings entries are still on the separate list of checks that are not re-checks. The other tests were not looked for.
 
 ## What a reviewer can check
 
