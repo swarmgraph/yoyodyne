@@ -14,29 +14,28 @@ covers:
     - internal/dashboard/assets/dashboard.js
     - internal/dashboard/assets/shell.html
     - internal/dashboard/assets/work-items.js
-    - internal/dashboard/assets/work-items.html
-checked_at: d08a969a6cf7d130c3b97381614394c24f6b79d4
+checked_at: 7596b2cf119ca05d5235736ba2b513c7a03c1f6e
 built: partly built
 parent: dashboard-design
 status: active
-revision: 6
+revision: 7
 changed:
     action: amended
     by: architect
-    at: 2026-12-30T18:27:59.168895Z
-    reason: Carries the approved change that marks piece 4, The times, as built (yoyodyne-8a8zs.3), read in the finished change at commit e11eb2bc8. Also says the correction of what needs a decision (yoyodyne-15vri) is built, which landed on December 30, 2026, and names the items for 7a and 8, which now have one each. No piece changes what it asks for.
+    at: 2026-12-31T03:07:06.834355Z
+    reason: 'Carries the approved change from the piece that put the view on the front page (yoyodyne-8a8zs.4, on main as d896ef1a9): the view is on the front page and the old address leads to it, Documents being published stands directly under the view and before Roles at work, and the deleted page file leaves the list of covered files. Also says what the code on main at 7596b2cf1 does and this design left out: an item whose handed back change the development manager decided to split is covered by its smaller pieces while one is open, and goes back to Handed back when the last one closes; and entries about one unfinished item are left out of Waiting on a decision and shown whole on that item''s card. The account of what is built is brought up to date. No piece that is left changes what it asks for. No test was run.'
 approved:
     policy: approvals.designs
-    revision: 6
+    revision: 7
     by: harness
-    at: 2026-12-30T18:27:59.168895Z
-    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 84, for document-84.1 under the automatic approval policy
+    at: 2026-12-31T03:07:06.834355Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 321, for document-321.1 under the automatic approval policy
 ---
 Part of: overview > dashboard > dashboard-design
 
 ## What this is for
 
-On December 27, 2026, at about 17:27 PST, the operator looked at the dashboard and asked why it said nothing was running. Three items were under way: two at GitHub's checks and one landing. The page is divided by stage, so an item moves from section to section as it goes, and `yoyo status` called an ordinary wait a stall in the same minute.
+On December 27, 2026, at about 17:27 PST, the operator looked at the dashboard and asked why it said nothing was running. Three items were under way: two at GitHub's checks and one landing. The page was then divided by stage, so an item moved from section to section as it went, and `yoyo status` called an ordinary wait a stall in the same minute.
 
 He then asked for this, in his own words: "I think instead of the "Running now" panel (and probably some others), I'd like a view of all work items in the system, with their states. It should have a pop up filter menu which, by default, hides items in 1,2, and 6. [...] It should have a link at the top with that state diagram for users to get an explanation."
 
@@ -44,11 +43,11 @@ His assistant made a prototype, and that evening his answer on it was passed on:
 
 On December 29, 2026 the operator used the view and wrote of one item's card: "This is confusing -- can you say why it's stopped? It says 'needs a decision' but there's no context on what the decision is. If it's my decision, I should be able to answer it inline." The section on answering a decision on its item, and what this design says of an item marked in progress with no run, come from that.
 
-This design answers the front page item (yoyodyne-nznjq) and the item on false stalls (yoyodyne-s1x5e) together, because both need the same states and the same reasons. It serves the goals that the harness's surfaces read clearly and that the operator can see what the system does on their behalf, and the milestone measure of useful software for each hour of the owner's attention. It sits under [the dashboard design](dashboard-design.md), whose rules hold here except where this design names one it changes. It was written from the code on main at bd36f0f4, and the states and moves were read again at 2e411c6e and 9c9dce54. The parts added on December 29 were read at 49cda25b0 and 3d67bc6a2.
+This design answers the front page item (yoyodyne-nznjq) and the item on false stalls (yoyodyne-s1x5e) together, because both need the same states and the same reasons. It serves the goals that the harness's surfaces read clearly and that the operator can see what the system does on their behalf, and the milestone measure of useful software for each hour of the owner's attention. It sits under [the dashboard design](dashboard-design.md), whose rules hold here except where this design names one it changes. It was written from the code on main at bd36f0f4, and the states and moves were read again as it was revised, last at 7596b2cf1 on December 30, 2026.
 
 The operator was told the main differences between this design and the prototype. He did not object to them, and he did not rule on them one by one.
 
-**How much is built,** on December 29, 2026: the view on a page of its own (yoyodyne-8a8zs.1), its choice of order by state, priority or time in state (yoyodyne-8a8zs.16), and one reason for each ready item (yoyodyne-s1x5e). The section on build pieces names the item for each of the rest where one is admitted.
+**How much is built,** on December 30, 2026: the view, first on a page of its own (yoyodyne-8a8zs.1) and now on the front page (yoyodyne-8a8zs.4); its choice of order by state, priority or time in state (yoyodyne-8a8zs.16); one reason for each ready item (yoyodyne-s1x5e); what a decision is and who makes it (yoyodyne-15vri); and the times, with the list of documents being published (yoyodyne-8a8zs.3). The diagram and the moves, the two later orders, the list on the command line, the two acts on the card, and answering a decision on its item are not built. The section on build pieces names the item for each.
 
 ## The view
 
@@ -109,6 +108,7 @@ Stopped is not a step, because a run can stop at more than one of them. The word
 | at one of the five steps | filled to that step | Step 3 of 5 |
 | stopped (state 4) | filled to the step it had reached | Stopped at step 3 of 5 |
 | held back after a run that stopped, such as one parked or split with that run's work kept | filled to the step that run had reached | Held at step 3 of 5 |
+| split after the merge queue handed its approved change back | filled to step 4 | Held at step 4 of 5 |
 | stopped, with no record of the step it had reached | none | Stopped, step not known |
 | marked as taken by hand, with no run on record | none | Step not known |
 | its record cannot be read | none | Step not known |
@@ -128,17 +128,17 @@ Tests cover the bars and the words for an item at each of the five steps, for ea
 
 ## Answering a decision on its item
 
-Where a decision about an item is the operator's, they answer it on the item's row or its card, without going to another section or to the command line. The Lead Product Manager set out what this must do on December 29, 2026 (yoyodyne-x3ma4), and this section says how. Today the page takes the operator's decisions only under Waiting on you, and a question from a role gives a command to type.
+Where a decision about an item is the operator's, they answer it on the item's row or its card, without going to another section or to the command line. The Lead Product Manager set out what this must do on December 29, 2026 (yoyodyne-x3ma4), and this section says how. None of it is built yet: today the page takes the operator's decisions only under Waiting on you, and a question from a role gives a command to type.
 
 ### What this changes in the dashboard design
 
-This section changes three statements in the section Acting from the dashboard of [the dashboard design](dashboard-design.md):
+This section changed three statements in the section Acting from the dashboard of [the dashboard design](dashboard-design.md):
 
-1. Starting a run and releasing a hold are the only acts an item's card offers. The card also offers the answers below, and an item's row offers them too.
-2. The page offers three controls on a decision: Approve, Decline and Ask about it first. A question from a role, a step only a person can take, a question of joining an epic, and an epic's budget each have controls of their own, in the table below.
-3. Any act not named there is refused. The dashboard design names each new act, the grant it needs and the record it writes.
+1. Starting a run and releasing a hold were the only acts an item's card offers. The card also offers the answers below, and an item's row offers them too.
+2. The page offered three controls on a decision: Approve, Decline and Ask about it first. A question from a role, a step only a person can take, a question of joining an epic, and an epic's budget each have controls of their own, in the table below.
+3. Any act not named there is refused. The dashboard design now names each new act, the grant it needs and the record it writes.
 
-Everything else in that section stands, its rules on who may act above all. The architect revises the dashboard design to match, and build pieces 7a, 7b and 8 below start only after that revision is on main.
+Everything else in that section stands, its rules on who may act above all. The dashboard design has been revised to match and is on main. It also says what build piece 8 waits for before its acts about epics may be built.
 
 ### Which decisions belong to an item
 
@@ -218,7 +218,7 @@ Neither refusal changes. On the page, the person's own token is what shows that 
 The read model works out each item's state once, in one new reading, and every surface shows that answer. The page's script works out nothing. The tests below are asked in this order, and the first that holds decides.
 
 1. Closed in the tracker: state 6, or Closed with no merge recorded.
-2. Carried by a run that has not ended, or by an approved change in a merge queue: state 3 or 5.
+2. Carried by a run that has not ended, or by an approved change in a merge queue or handed back by one: state 3 or 5, with one exception. An item whose change was handed back, and which the development manager decided to split, is in state 1 while any of its smaller pieces is open.
 3. Held after a run that stopped, or marked in progress by a run that ended with nobody having decided what follows: state 4, with two exceptions. An item parked for a reason of its own is in state 1. So is an item the development manager decided to split, while any of its smaller pieces is open.
 4. Parked, done in a role's conversation, in need of a design, or in need of a step only the operator can take: state 1, whether or not the item is also marked in progress.
 5. Marked in progress in the tracker, with no run ever recorded: state 1, covered by its smaller pieces, while any item under it is open, at any depth; otherwise state 3, marked as taken by hand.
@@ -227,7 +227,7 @@ The read model works out each item's state once, in one new reading, and every s
 
 An item no test can place, because a record could not be read, is shown in state 1 as cannot be read, with the reason, and is never left out.
 
-The second exception in test 3 is needed because a decision to split leaves the stopped run holding its item for as long as its kept change exists. Without it, a split item would read as stopped although its pieces carry the work and nobody owes a decision. An item with open pieces whose stop nobody has decided stays in state 4, because a decision is owed. When the last piece closes and the stop still holds the item, it returns to state 4.
+The exception in test 2 and the second one in test 3 are needed because a decision to split leaves the run holding its item for as long as its kept change exists. Without them, a split item would read as stopped, or as an approved change somebody has to deal with, although its pieces carry the work and nobody owes a decision. An item with open pieces whose stop nobody has decided stays in state 4, and one whose handed back change nobody has decided about stays in state 5, because a decision is owed. When the last piece closes and the run still holds the item, it returns to the state it came from: state 4 after a stop, and state 5, Handed back, after the queue handed the change back.
 
 Test 4 comes before test 5 by the Lead Product Manager's decision of December 29, 2026 (yoyodyne-15vri). What holds such an item is said, with who moves it, and the mark in progress is not. Otherwise an item a role is working on in its conversation would say that nobody the harness knows of moves it.
 
@@ -252,7 +252,7 @@ Test 4 comes before test 5 by the Lead Product Manager's decision of December 29
 | 2 No free slot | the scheduler's account that every slot is taken | the date on that account | the harness |
 | 2 New work is stopped for everything | the hold, limit or outage that is stopping it | when it began | as that record says |
 | 2 Nothing is starting | no current reason, as the section on reasons says | when the wait began | the harness |
-| 3 Starting, being developed, back for repair, in review | the run's phase, and its count of repair rounds | the new field below | the harness |
+| 3 Starting, being developed, back for repair, in review | the run's phase, and its count of repair rounds | the field for this on the run record, described below | the harness |
 | 3 In checks here | the run's check stage | when the stage started | the harness |
 | 3 In GitHub's checks | the run's wait on the forge, with no answer recorded | when the commit was pushed | GitHub |
 | 3 GitHub's checks have answered, and nothing has taken the change up yet | the answer recorded on that wait, while the run has not taken a developer slot back | when the harness first read the answer | the harness |
@@ -290,9 +290,9 @@ An item is merged where it is closed and at least one of these is recorded: a la
 
 The wording of a close reason is never read. A closed item with none of these records is shown as Closed with no merge recorded, which says exactly what is known. Some work from before the harness kept run records will be there although it did merge.
 
-### What has to be recorded that is not today
+### What has to be recorded that was not before
 
-One field on the run record: when the run entered its current phase, written by the save that changes the phase. A run started before the field exists says not recorded until its next phase. It is a field on an existing record with the same writer, so it needs no ruling under [the rule on new waiting records](../decisions/invariants/new-waiting-records-need-a-ruling.md). The scheduler already dates every reason it keeps on an item, its account of the slots is dated, and the run record already dates GitHub's answer.
+One field on the run record, now built: when the run entered its current phase, written by the save that changes the phase. A run started before the field existed says not recorded until its next phase. It is a field on an existing record with the same writer, so it needed no ruling under [the rule on new waiting records](../decisions/invariants/new-waiting-records-need-a-ruling.md). The scheduler already dates every reason it keeps on an item, its account of the slots is dated, and the run record already dates GitHub's answer.
 
 Answering decisions adds the item a role's question is about, and who took the later acts and where, as that section says. They too are fields on existing records. The only other thing kept is the small file of last states described under keeping the diagram true.
 
@@ -307,6 +307,7 @@ The allowed moves are part of the same list as the states and their details. Eac
 | 2 | 1 | something holds it |
 | 1 | 3 | a person names it for a run although it is held |
 | 1 | 4 | it is unparked, or its last smaller piece closes, and its stopped run still needs an answer |
+| 1 | 5 | its last smaller piece closes, and the change the merge queue handed back still holds it |
 | 2 | 3 | a developer slot takes it |
 | 1 or 2 | 3 | somebody marks it as taken by hand; or, for an item so marked, its last open piece closes, or the last of the four reasons of test 4 that held it ends |
 | 3 | 1 or 2 | the mark that it is taken by hand is cleared, or an item so marked gains an open piece or comes to be held for one of the four reasons of test 4 |
@@ -320,7 +321,7 @@ The allowed moves are part of the same list as the states and their details. Eac
 | 3 | 6 | the change lands in a project with no merge queue |
 | 5 | 3 | the change is handed back and repaired |
 | 5 | 4 | the approved change cannot land, and its run stops |
-| 5 | 1 | the change lands but does not finish the item, which is parked or waits for the rest |
+| 5 | 1 | the change lands but does not finish the item, which is parked or waits for the rest; or the change was handed back and the development manager decides to split the item |
 | 5 | 6 | the change lands and finishes the item |
 | 1, 2 or 4 | 6 | another item's landed change, or a landed document, did its work |
 | any but 6 | Closed with no merge recorded | it is retired, or done with no merge on record |
@@ -347,7 +348,7 @@ Within state 5 they are from the merge queue to checked and reviewed again or la
 
 The diagram has one box for each main state, holding its details, and one for Closed with no merge recorded. In checks is one box that stands for three details: here, at GitHub, and answered by GitHub with nothing having taken the change up yet. The box names all three, and the filter offers them apart.
 
-The usual moves are arrows. A less common move may be a line of words under the picture instead, under the heading Less common moves, where an arrow for it would make the picture hard to read. The picture the operator's assistant drew on December 27 does this for three rows of the table: 5 to 1; 1, 2 or 4 to 6; and 6 or closed back to 1 or 2. The moves of an item marked as taken by hand, 4 to 5, and the two into and out of cannot be read belong there too. The words `Any state but 6 can end here` in the Closed box stand for every move that ends there. That picture is the starting point, with the third detail of In checks added.
+The usual moves are arrows. A less common move may be a line of words under the picture instead, under the heading Less common moves, where an arrow for it would make the picture hard to read. The picture the operator's assistant drew on December 27 does this for three rows of the table: 5 to 1; 1, 2 or 4 to 6; and 6 or closed back to 1 or 2. The moves of an item marked as taken by hand, 1 to 5, 4 to 5, and the two into and out of cannot be read belong there too. The words `Any state but 6 can end here` in the Closed box stand for every move that ends there. That picture is the starting point, with the third detail of In checks added.
 
 It is one picture kept in the dashboard's files, with no script library. When [the drawing component](workflow-diagrams.md) is built, the picture may be drawn by it instead.
 
@@ -392,19 +393,21 @@ With a developer working, it says what it says today. With none, it says so and 
 
 ## What becomes of each section of the front page
 
-| Section today | What becomes of it |
+The view took its place on the front page on December 30, 2026 (yoyodyne-8a8zs.4). The address of the page it had before, `/work-items`, now leads to it there. This is what became of each section:
+
+| Section before | What became of it |
 |---|---|
-| Waiting on you | stays first; a decision about an item is also on that item's row and card |
+| Waiting on you | stays first; once answering on the item is built, a decision about an item is also on that item's row and card |
 | Open epics, Summary | stay, in that order, unchanged |
-| Running now and Waiting | replaced by the view; a run's cost, slot, model and newest result move to the item's card |
-| Role conversations, now listed in Running now | a short section, Roles at work, below the view |
+| Running now and Waiting | replaced by the view; a run's cost, slot, model and newest result moved to the item's card |
+| Role conversations, once listed in Running now | a short section, Roles at work, below the view and the documents being published |
 | Where the work stands | replaced by the view and the counts in its filter |
-| Waiting on a decision | keeps only entries about no single work item, such as a proposed change to a document; an entry about an item is that item's row |
+| Waiting on a decision | keeps only entries about no single unfinished work item, such as a proposed change to a document; an entry about one is on that item's row and card |
 | Problems, and every section after it | stay, in the same order |
 
-So the order is: Waiting on you, Open epics, Summary, Work items, Roles at work, Waiting on a decision, Problems, and the rest as they are. The read model's groups of blocked work and what `yoyo status` prints of them do not change.
+So the order is: Waiting on you, Open epics, Summary, Work items, Documents being published, Roles at work, Waiting on a decision, Problems, and the rest as they are. The read model's groups of blocked work and what `yoyo status` prints of them did not change, and their counts still hold every entry. The read model marks each entry that is about one unfinished item in the view. The page leaves the marked ones out of Waiting on a decision, and the item's card shows each of them whole, because a row has room for one sentence. Where the view could not be read nothing is marked, so no entry is left out for a row nobody can see. An entry about a finished item stays in the section, and so does one that only names an item, such as a report.
 
-**Document publications** are not work items, so they are not rows. Those under way are listed under the view in a short list, Documents being published, each with its title, its step and since when. An item that was filed to publish a document is a work item and has its own row.
+**Document publications** are not work items, so they are not rows. Those under way are listed directly under the view in a short list, Documents being published, each with its title, its step and since when. An item that was filed to publish a document is a work item and has its own row.
 
 **The planned work queue page is not built.** This view in the scheduler's order, with state 2 shown, is that page (yoyodyne-ifd.432.56). Its two acts, starting a run on an item and releasing a hold the operator placed, move to the item's card, under the rules the dashboard design gives them: the grant to direct work, one confirmation, and the command line's own code. They are beside the answers to the operator's decisions there, and are not the only acts the card offers.
 
@@ -432,13 +435,13 @@ The view is served at `/api/work-items` under the dashboard's existing token rul
 
 ## Build pieces
 
-The view comes first, on what the records already give, as the operator asked for the document pages and his assistant suggested here. It needs no sample data, because its rows are real from the start: anything not worked out yet says so in the row. Each piece can be used when it lands. They belong to the dashboard epic the operator asked for (yoyodyne-8a8zs). The numbers are names and not an order: what is left is built as 7a, 5, 7b, 6 and 8, with 2 whenever it is reached.
+The view came first, on what the records already gave, as the operator asked for the document pages and his assistant suggested here. It needed no sample data, because its rows were real from the start: anything not worked out yet says so in the row. Each piece can be used when it lands. They belong to the dashboard epic the operator asked for (yoyodyne-8a8zs). The numbers are names and not an order: what is left is built as 7a, 7b, 6 and 8, with 2 whenever it is reached.
 
 1. **The view on a page of its own. Built** (yoyodyne-8a8zs.1). The list of states, details and sentences; the reading, with its tests; and the page with its rows, filter, search, priority order and count of hidden items. The choice of order by state, priority or time in state followed it (yoyodyne-8a8zs.16). So did the correction of what needs a decision, which also wrote the question and the choices for each kind of stop (yoyodyne-15vri). Both are built.
 2. **The moves, the diagram and what keeps it true** (yoyodyne-8a8zs.2). The moves in the list, the diagram's page, the two tests, and the comparison in the maintenance pass with its report. Follows piece 1. About 550 changed lines.
 3. **One reason for each ready item, and what counts as a stall. Built** (yoyodyne-s1x5e).
-4. **The times. Built** (yoyodyne-8a8zs.3). The run record says when the run entered its current phase, and a run started before the field existed says not recorded until its phase next changes. Documents being published are listed below the view, each with its title, its step and since when. The two other orders and `yoyo status --items`, which prints the unfinished items by state, or every item with `--all`, and gives the reading whole with `--json`, are an item of their own after piece 5 (yoyodyne-8a8zs.15), and are not built.
-5. **The view on the front page** (yoyodyne-8a8zs.4). It takes its place there, the replaced sections go, Roles at work is added, the run's details move to the card, and the recorded order of sections changes with it. It follows piece 4 and the correction of what needs a decision, which are both built. About 600 changed lines.
+4. **The times. Built** (yoyodyne-8a8zs.3). The run record says when the run entered its current phase, and a run started before the field existed says not recorded until its phase next changes. Documents being published are listed below the view, each with its title, its step and since when. The two other orders and `yoyo status --items`, which prints the unfinished items by state, or every item with `--all`, and gives the reading whole with `--json`, are an item of their own that follows piece 5 (yoyodyne-8a8zs.15), and are not built.
+5. **The view on the front page. Built** (yoyodyne-8a8zs.4). It took its place there, the replaced sections went, Roles at work was added, the run's details moved to the card, and the recorded order of sections changed with it.
 6. **The two acts on the item's card** (yoyodyne-8a8zs.5). Follows piece 5. About 400 changed lines.
 7. **The operator's decisions answered in place, the first group.** It is built as two items, because the first half waits for neither the front page nor the view, and gives the operator something at once:
    - **7a, a question answered under Waiting on you** (yoyodyne-hc6st). The item a role's question names, in the block a role writes, in the conversation's record and in the read model; the ties and the digests; the answer act; and the sending, failing and keeping of typed words, for all three kinds, under Waiting on you. About 400 changed lines, in `internal/chat`, `internal/runstate`, `internal/cli/dashboardacts.go`, `internal/readmodel`, `internal/dashboard` and the guide on deciding from the page.
@@ -459,6 +462,7 @@ For the states and the view:
 
 - Every item in the tracker is in exactly one state, and the counts in the filter add up to the number of items.
 - An item whose stopped run the development manager decided to split is in state 1 while a piece is open, and in state 4 once the last piece closes with the stop still holding it. The same item with no decision on its stop is in state 4 throughout.
+- An item whose change the merge queue handed back, and which the development manager decided to split, is in state 1 at Held at step 4 of 5 while a piece is open, and in state 5 as Handed back once the last piece closes with that change still holding it. With no decision it is in state 5 throughout.
 - An item marked in progress that never had a run, and that is parked, done in a role's conversation, in need of a design, or in need of a step only the operator can take, is in state 1. Its row gives that reason and who moves it, and does not give the mark, whether or not the item has an open piece. Each of the four is checked by itself.
 - An item marked in progress that never had a run, and that none of those four reasons holds, is in state 1, covered by its pieces, where it has an open piece, and in state 3, marked as taken by hand, where it has none. When one of the four reasons starts on such an item it takes the item to state 1 under that reason, and when the last of them ends the item is where this check says.
 - An item marked in progress whose run ended with nobody having decided what follows, and which is not parked for a reason of its own, is in state 4. While a run of an item is going, the item is where its run is, whatever else holds it.
@@ -474,6 +478,7 @@ For the states and the view:
 - Changing the wording of a close reason changes no item's state.
 - An item whose time is not recorded says so.
 - With the first filter setting, an item that waits on the operator is still shown in Waiting on you.
+- An entry about one unfinished item is not under Waiting on a decision, and is whole on that item's card. `yoyo status` still counts it.
 - The page, `yoyo status` and `yoyo status --items` give the same state and reason for the same item.
 - The browser tests cover the view at both window sizes: the first order, the hidden count, a search that matches only hidden items, and the filter by keyboard.
 
@@ -504,8 +509,8 @@ For the diagram:
 - **Writing a reason on every ready item at every look for work.** While every slot is taken that would be hundreds of tracker writes to say one thing the account of the slots already says.
 - **Working out states in the page's script.** The page and `yoyo status` would then disagree, which is the fault this ends.
 - **Reading merged from the close reason for old items only.** Two rules for one word would leave nobody able to say what a count means.
-- **Building the view on the front page at once.** The sections it replaces would go before the operator had used what replaces them.
-- **Building the reasons and the whole reading before any page.** The operator would wait for two pieces before seeing anything.
+- **Building the view on the front page at once.** The sections it replaces would have gone before the operator had used what replaces them.
+- **Building the reasons and the whole reading before any page.** The operator would have waited for two pieces before seeing anything.
 - **Finding a question's item from the identifiers in its words.** A question may name an item only to compare with it, and the operator would then be asked on the wrong item.
 - **A state of its own for an item that waits on the operator.** An item with a run going would leave Being worked on because of a proposed change that stops nothing. The decision is said beside the state instead.
 - **Taking decisions away from Waiting on you once they are on the rows.** The filter hides most items, so a decision on a hidden one would be lost, and some decisions are about no item.
