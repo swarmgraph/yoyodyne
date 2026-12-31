@@ -4,21 +4,21 @@ kind: design
 title: The harness runs the live provider sandbox checks itself, as a step of its maintenance pass
 supports:
     - v1-goals
-built: proposed
+built: partly built
 parent: provider-adapters-and-endpoints
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-26T00:25:59.049997Z
-    reason: 'yoyodyne-ifd.435.32: rules on developer report 28d39d2a. The live sandbox checks become harness code run by a maintenance pass step, due on a version change or daily, with the result kept on the step''s existing record and failures reported to the development manager. It says why none of the four lists in the rule on new waiting records fits, and names four build pieces.'
+    at: 2026-12-31T00:28:16.754349Z
+    reason: 'yoyodyne-hczrn: the design was still marked proposed and said the live checks existed only as opt-in tests that nothing runs. Build pieces 1 and 2 landed on December 27, 2026 (yoyodyne-ifd.435.32). Read against main 7cbf0e1cd: internal/backend/claudecode/sandboxchecks.go, internal/maintain/sandboxchecks.go, internal/cli/sandboxcheck.go and the supervisor passes guide. The mark becomes partly built, and pieces 3 and 4 are named as not built with their open items. No decision changes.'
 approved:
     policy: approvals.designs
-    revision: 0
+    revision: 1
     by: harness
-    at: 2026-12-26T00:25:59.049997Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7129, for document-7129.1 under the automatic approval policy
+    at: 2026-12-31T00:28:16.754349Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 233, for document-233.1 under the automatic approval policy
 ---
 # The harness runs the live provider sandbox checks itself, as a step of its maintenance pass
 
@@ -30,9 +30,21 @@ It serves the goal that development runs nearly autonomously: no person is asked
 
 ## What is there today
 
-The live checks against the installed Claude Code program exist only as tests. They check that a developer run can read a file outside its worktree, that it can write inside its repository's Git directory but not beside it, that `mktemp -d` lands in the run's own scratch folder, that it cannot write the install cache, and that a reviewer session starts with the flags it is given. Each runs only when `YOYODYNE_CLAUDE_CONFORMANCE=1` is set, and nothing sets it, so none has run against a real program. Separately, [the keychain decision](../decisions/harness-secrets-out-of-the-keychain.md), point 3, gives this item a further check: that a session is refused a listening socket, a file and a keychain entry the harness made for the check.
+Read at main 7cbf0e1cd on December 30, 2026. No test was run for this reading. Before this design, the live checks against the installed Claude Code program existed only as tests that ran when `YOYODYNE_CLAUDE_CONFORMANCE=1` was set. Nothing set it, so none had run against a real program.
 
-Before every developer invocation, the harness already asks the installed CLI whether it applies the settings a run is launched with (`settingscheck.go`, `subagentcheck.go`). That check sends no prompt, so it costs no model call. What it cannot show is how the sandbox behaves when a session actually tries something. The live checks show that, and each one costs a model call.
+Build pieces 1 and 2 landed on December 27, 2026 with the item asking the harness to run these checks itself (yoyodyne-ifd.435.32).
+
+Built:
+
+- **The Claude Code checks as harness code** (`internal/backend/claudecode/sandboxchecks.go`). There are six: a developer session starts; a reviewer session starts; a developer reads a file outside its worktree; a developer writes in its repository's Git directory and not beside it; `mktemp -d` lands in the run's own scratch folder, which is checked on macOS only; and a developer cannot write the install cache. The opt-in tests call the same function.
+- **The maintenance step**, named `sandbox` (`internal/maintain/sandboxchecks.go`, with the provider, model and spending check it uses in `internal/cli/sandboxcheck.go`): when it is due, the spending check, the reading kept on the step's own entry, and one warning report to the development manager for each version and set of failing checks. A round that could not be taken, such as one where nobody is logged in, is recorded as failed and tried again an hour later. [What the supervisor's passes do](../guides/supervisor-passes.md) describes the step and how to read the last result.
+
+Not built:
+
+- **The checks of the services folder**, build piece 3, which [the keychain decision](../decisions/harness-secrets-out-of-the-keychain.md), point 3, asks for: that a session is refused a listening socket, a file and a keychain entry the harness made for the check. Its item is open (yoyodyne-ifd.435.113). Until it lands no report from this step is critical, because the checks that would make one so do not exist.
+- **The same checks for Codex**, build piece 4. Its item is open (yoyodyne-ifd.435.114). Until it lands the step checks Claude Code only, and is skipped, saying why, in a project where no agent runs on it.
+
+Before every developer invocation, the harness also asks the installed CLI whether it applies the settings a run is launched with (`settingscheck.go`, `subagentcheck.go`). That check sends no prompt, so it costs no model call. What it cannot show is how the sandbox behaves when a session actually tries something. The live checks show that, and each one costs a model call.
 
 ## The decisions
 
