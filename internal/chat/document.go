@@ -349,9 +349,6 @@ func (s *Session) refuseWrites(ctx context.Context, writes []artifact.Write) err
 	if err := refuseMaskedValues(writes); err != nil {
 		return err
 	}
-	if err := refuseWrittenLines(writes); err != nil {
-		return err
-	}
 	// A settle joined to a waiting revision leaves that revision's account as
 	// it was checked when it was written.
 	settles := map[int]bool{}
@@ -359,6 +356,9 @@ func (s *Session) refuseWrites(ctx context.Context, writes []artifact.Write) err
 		settles[index] = write.Action == artifact.WriteSettle
 	}
 	if err := s.joinSettles(writes); err != nil {
+		return err
+	}
+	if err := refuseWrittenLines(writes); err != nil {
 		return err
 	}
 	// Refused before anything is checked, so a role whose document is outside

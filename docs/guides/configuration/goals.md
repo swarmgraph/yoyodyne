@@ -567,7 +567,9 @@ document in `builds_ended`, which adds `No longer builds document: lending-tools
 A `serves` gives at least one of its four lists: `passages`, `ended`, `builds` and
 `builds_ended`. The newest line for a document decides. An empty `builds` is
 refused on an item that says it builds a document, because that link is ended by
-name. Any other text that holds one of these lines is refused.
+name. Any other text a role gives in a conversation for an item's notes, such as a
+note, a reason, or a document that answers the item, is refused where it holds one
+of these lines.
 
 Some items are never asked: one made from a proposal, one the harness filed or a
 person created by hand, one whose description was changed afterwards, and one whose

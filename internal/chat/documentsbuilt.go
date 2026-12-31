@@ -71,15 +71,23 @@ func writtenLineProblem(text string) error {
 	return nil
 }
 
-// refuseWrittenLines refuses a document whose text goes into the notes of the
-// items it answers and holds one of those lines.
+// refuseWrittenLines refuses a document that answers items where anything the
+// role wrote that goes into their notes (rulingNote) holds one of those lines:
+// its title, its reason, its hold's reason or its text. It is asked once settles
+// are joined, because a settle can name items a waiting document did not answer.
 func refuseWrittenLines(writes []artifact.Write) error {
 	for _, write := range writes {
 		if len(trimmedItems(write.Answers)) == 0 {
 			continue
 		}
-		if err := writtenLineProblem(write.Body); err != nil {
-			return fmt.Errorf("document %s goes into the notes of the items it answers: %w", strings.TrimSpace(write.ID), err)
+		texts := []struct{ field, text string }{{"title", write.Title}, {"reason", write.Reason}, {"body", write.Body}}
+		if write.Hold != nil {
+			texts = append(texts, struct{ field, text string }{"hold.reason", write.Hold.Reason})
+		}
+		for _, each := range texts {
+			if err := writtenLineProblem(each.text); err != nil {
+				return fmt.Errorf("the %s of document %s goes into the notes of the items it answers: %w", each.field, strings.TrimSpace(write.ID), err)
+			}
 		}
 	}
 	return nil

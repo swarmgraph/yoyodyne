@@ -299,12 +299,36 @@ func TestTextHoldingALineAboutWhatAnItemBuildsIsRefused(t *testing.T) {
 		if err := proposal.Validate(); err == nil || !strings.Contains(err.Error(), "only the harness writes") {
 			t.Errorf("a proposal's rationale holding %q: %v", line, err)
 		}
-		write := artifact.Write{ID: "lending", Body: "# Lending\n\n" + line + "\n", Answers: []string{"yoyodyne-a1"}}
-		if refuseWrittenLines([]artifact.Write{write}) == nil {
-			t.Errorf("a document answering an item and holding %q was taken", line)
+		text := "Seen.\n" + line
+		for field, write := range map[string]artifact.Write{
+			"title":       {Title: text},
+			"reason":      {Reason: text},
+			"body":        {Body: text},
+			"hold.reason": {Hold: &artifact.SendingHold{UntilClosed: "yoyodyne-b2", Reason: text}},
+		} {
+			write.ID, write.Answers = "lending", []string{"yoyodyne-a1"}
+			if err := refuseWrittenLines([]artifact.Write{write}); err == nil || !strings.Contains(err.Error(), "the "+field+" of document lending") {
+				t.Errorf("a document answering an item, with %q in its %s: %v", line, field, err)
+			}
+			if write.Answers = nil; refuseWrittenLines([]artifact.Write{write}) != nil {
+				t.Errorf("a document that goes into no item's notes was refused over %q in its %s", line, field)
+			}
 		}
-		if write.Answers = nil; refuseWrittenLines([]artifact.Write{write}) != nil {
-			t.Errorf("a document that goes into no item's notes was refused over %q", line)
-		}
+	}
+}
+
+// A waiting revision that answered nothing was free to hold such a line. A settle
+// that joins it and names an item would carry the line into that item's notes.
+func TestASettleDoesNotCarryAWrittenLineIntoAnItemsNotes(t *testing.T) {
+	t.Parallel()
+
+	session := settlingSession(t)
+	revise := rewording(artifact.OutcomeWordingOnly, "")
+	revise.Reason = "Clearer.\n" + noneBuilt + "\nThat is all."
+	writeJoined(t, session, revise)
+	settle := settling(artifact.OutcomeDeclined, "not wanted")
+	settle.Answers = []string{"yoyodyne-a1"}
+	if err := session.refuseWrites(t.Context(), []artifact.Write{settle}); err == nil || !strings.Contains(err.Error(), "only the harness writes") {
+		t.Fatalf("the joined settle was not refused for the line: %v", err)
 	}
 }
