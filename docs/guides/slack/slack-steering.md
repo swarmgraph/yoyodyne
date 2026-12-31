@@ -10,22 +10,22 @@ covers:
     - internal/slack/decision.go
     - internal/slack/dm.go
     - internal/slack/stranger.go
-checked_at: 56cdf07802d8c630af06b09e0b3227525e6460a1
+checked_at: d9142b5f047c033ec0e5cd6a38b8f1967c9e5691
 built: built
 parent: slack
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
-    at: 2026-12-26T05:18:32.747775Z
-    reason: The guide promised the thread says back the identifier of the work. The code says back the outcome as the carrier recorded it, and the Slack channel rule is that messages name work in words. Only that paragraph changes.
+    at: 2026-12-31T06:24:34.56667Z
+    reason: 'The check after the landing of 3507dc35f8e6 found the guide untrue: while the harness''s state is being moved to the new home, every message to the Lead Product Manager is queued and none is passed on until the move ends, and `yoyo chat` refuses a typed message. Only the passages that said otherwise change.'
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-26T05:18:32.747775Z
-    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 75, for document-75.1 under the automatic approval policy
+    at: 2026-12-31T06:24:34.56667Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 173, for document-173.1 under the automatic approval policy
 ---
 # Talking to the harness from Slack
 
@@ -224,7 +224,8 @@ Seven things are refused, visibly:
   Manager's conversation. Nothing is recorded, and the refusal says to ask at
   `yoyo chat`. A question that arrives while the Lead Product Manager is in the
   middle of another turn is not refused: it is queued behind that turn and
-  answered in the thread once the turn ends.
+  answered in the thread once the turn ends, or, where the harness's state is
+  being moved to the new home by then, once the move has ended.
 - **a reply from somebody the `operators` mapping does not name at all**, which
   is refused differently: they are told once in that thread that this app does
   not know them and who to reach out to instead, and everything they say in it
@@ -400,14 +401,26 @@ is a turn, and a turn ends on its own.
 **One at a time, and the rest queued.** A message that arrives while a turn is
 running — the channel answering something else, your terminal answering, or the
 harness delivering something — is queued rather than refused, and its thread
-says so. It is passed on as soon as that turn ends, in the order such messages
-arrived; the thread is told when it has been, and the answer follows there as
-usual. The queue is kept in the sink's own state directory, so a sink restarted
-meanwhile delivers it once it is running again. A queued message the
-conversation keeps refusing for some other reason — an exhausted usage limit,
-say — is tried three times, ten seconds apart, and then taken off the queue,
-with the reason said once in its thread. While another client's turn holds the
-conversation, the sink checks every ten seconds whether it has ended.
+says so. It is passed on as soon as that turn ends, unless a move of the
+harness's state is under way, in the order such messages arrived; the thread is
+told when it has been, and the answer follows there as usual. The queue is kept
+in the sink's own state directory, so a sink restarted meanwhile delivers it
+once it is running again. A queued message the conversation keeps refusing for
+some other reason — an exhausted usage limit, say — is tried three times, ten
+seconds apart, and then taken off the queue, with the reason said once in its
+thread. While another client's turn holds the conversation, the sink checks
+every ten seconds whether it has ended.
+
+**While the harness's state is being moved to the new home, nothing is passed
+on.** Every message for the Lead Product Manager sent during the move is queued,
+whether or not the conversation is free, and its thread says the move is why.
+Nothing in the queue is delivered until the move has ended, including a message
+that was already waiting behind a turn when the move began. The sink then passes
+them on in the order they arrived. Where the sink cannot read whether a move is
+under way, it keeps messages queued and says why in its log. Where it cannot
+save a message to the queue during a move, the thread says that nothing was said
+to the Lead Product Manager, and to send it again after the move. Asking where
+things stand is still answered.
 
 **The wait is bounded.** A turn gets ten minutes, or what the Lead Product
 Manager's agent sets as `time_limits.slack_turn`
@@ -425,9 +438,12 @@ the meantime is answered with the Lead Product Manager being busy. `yoyo chat` i
 refused and does not show you a turn that is still being written: it queues
 behind the turn, prints that another process is mid-turn with the Lead Product
 Manager and that it is waiting, and continues the same conversation from
-wherever that turn got to once it has landed. `yoyo agent list` says whether the
-Lead Product Manager is still mid-turn without waiting on it, so that is the reading
-to take before deciding whether the wait is worth sitting through.
+wherever that turn got to once it has landed. The exception is a move of the
+harness's state to the new home: while that is under way, `yoyo chat` refuses a
+message you type and asks you to send it again after the move. `yoyo agent list`
+says whether the Lead Product Manager is still mid-turn without waiting on it,
+so that is the reading to take before deciding whether the wait is worth sitting
+through.
 
 **Who may.** Talking to the Lead Product Manager admits work, reorders the queue, and
 spends your money, so it is held to the same `direct-work` grant a thread reply
