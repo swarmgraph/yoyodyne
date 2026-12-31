@@ -17,22 +17,22 @@ covers:
     - internal/orchestrator/ciconflict.go
     - internal/orchestrator/heavychecks.go
     - internal/orchestrator/heavychecksqueued.go
-checked_at: 9ff2e71c266185dc339d84af0b391cfe816aad18
+checked_at: e9a669b8cc25f18bc43cb009b9d9820d0e5c8c4a
 built: partly built
 parent: checks
 status: active
-revision: 5
+revision: 6
 changed:
     action: amended
     by: architect
-    at: 2026-12-30T18:56:44.618607Z
-    reason: 'Answers both findings on document-134.1. The new piece, a release leaving the line for heavy checks instead of holding back a new build, is now piece 3 under Build pieces still owed (the old piece 3, the total and this repository''s counts, is built and set) and is listed under Not built. The opening now says why a release''s checks fall outside guarantee 9 and the rule on one owner for each guarantee: they judge a commit that has already landed, prove nothing about a change or main, and share only the machine. The statements on what the count covers and what a reviewer checks are corrected to match. Also corrected from .yoyodyne/config.yaml at main d08a969a6: main''s race, test and vet results are read from GitHub, only make race-macos runs on main here, and the counts are set.'
+    at: 2026-12-31T02:37:52.242154Z
+    reason: 'yoyodyne-hczrn: the section said a release taking its turn among heavy checks was still being built. It landed on December 30, 2026 as 7c5768641 (yoyodyne-y4xba). Read at main e9a669b8c; the section now says it is built and that the design''s sentences waiting on that item hold now. The three rules for a waiting release stay under Not built: nothing in internal/releasecut reads the hold for low disk space or limits the wait in line. No rule changes. No test was run.'
 approved:
     policy: approvals.designs
-    revision: 5
+    revision: 6
     by: harness
-    at: 2026-12-30T18:56:44.618607Z
-    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 136, for document-136.1 under the automatic approval policy
+    at: 2026-12-31T02:37:52.242154Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 307, for document-307.1 under the automatic approval policy
 ---
 # Checks: what runs where, when a check waits, and when one may be narrowed or kept
 
@@ -298,11 +298,11 @@ Every decision to leave a run out falls back to running the check when anything 
 
 ## What is built and what is not
 
-The total across heavy checks was checked at main 4898111a by reading `internal/config/heavychecks.go` and `internal/runstate/heavycheck.go`. This repository's configuration was read at main d08a969a6, and how a release takes its turn at commit 8d9068a88, the release step's work before it landed. The rest was checked at main fdb7c07c by reading the forge reading's limits, and is otherwise carried from the five merged designs, each of which says which code it read.
+The total across heavy checks was checked at main 4898111a by reading `internal/config/heavychecks.go` and `internal/runstate/heavycheck.go`. This repository's configuration was read at main d08a969a6. How a release takes its turn was read again at main e9a669b8c on December 30, 2026, after it landed, in `internal/releasecut/github.go`, `internal/releasecut/releasecut.go` and `internal/orchestrator/heavychecks.go`. The rest was checked at main fdb7c07c by reading the forge reading's limits, and is otherwise carried from the five merged designs, each of which says which code it read.
 
 Built: the switch for checks on CI with its refusals, the push, the draft pull request and reading results for a commit, the wait as a recorded state with the slot given back, the conflict check during the wait, a CI failure handed back with its output, an unreadable log handed back with a warning, the fallback and the later reading for the same commit, passing results recorded with their workflow digest, the queue stage with the narrowed race check where owed, this repository's settings for it; the run of main's checks here with its second run of failing tests; the forge reading of main's checks, its record fields and its status lines, and this repository's settings for it; places for heavy checks with their own record and lock, the release rule, the order of granting, the kept place for a landing check in each check's own count, limits measured from launch, recovery after a restart and the waiting state on surfaces; `execution.heavy_checks_total`, which is the sum of the counts when unset, is refused below one, above that sum, or when no heavy check is named, gives a place only while fewer than the total hold one, and keeps a place in the total free for a landing check while an entry in the merge queue still has a heavy check to pass; this repository's counts and its total of three; the Go narrowing and the path checks as separate filters; the merge candidate's cases 1, 2 and 4 and the `checks_passed.whole_by` record; and the second run of a failure in untouched tests.
 
-Being built, and not on main when this was written: a release taking its turn among heavy checks (yoyodyne-y4xba).
+Also built, and on main since December 30, 2026: a release taking its turn among heavy checks (yoyodyne-y4xba). Everything a release runs here waits for a place, under the project's own name for a heavy check or under `release`, and waits with the landing checks after half an hour in line. A project that names no heavy check has no line, so its release waits for nothing. Where this design says that something holds once that item lands, it holds now.
 
 Not built: the warning for a required check that never starts on three runs; whether integration outside the merge queue relies on the recorded CI evidence; the flow at the replay stage with the queue off; the three rules that stop a waiting release holding back a new build, which are no start while the disk is low, leaving the line when the hold is placed, and at most two hours in line; places held in the shared reservation store; listing a long wait for a place as a problem; the one narrowing policy, the analyser interface, the path rule for `internal/runstate`, the record for each check, the rollout and its switch; case 3's declarations; keeping a result for a later commit; and the first removal.
 
