@@ -13,22 +13,22 @@ covers:
     - internal/epiccheck
     - internal/epicwake
     - internal/epiccost
-checked_at: fac24758a83e6cf25c41a0e38dcd7cc63ba825d1
+checked_at: 3b633ff2038bc77ba38f941cefea6011f93269a2
 built: partly built
 parent: epic-mode
 status: active
-revision: 14
+revision: 15
 changed:
     action: amended
     by: architect
-    at: 2026-12-31T18:13:23.160087Z
-    reason: 'yoyodyne-56z8w: the last correction that item lists. Section 9 left out the pass started for the owner of a parent document when a link to a child has been missing for a day, and when a role''s next pass starts within a minute (internal/orchestrator/quickstart.go, built by yoyodyne-075y2). Both are added. The rest of the section is shortened to stay within the document''s size limit, with no rule changed. Read on main at fac24758a. No test was run.'
+    at: 2026-12-31T19:12:37.593661Z
+    reason: 'yoyodyne-8a8zs.17: section 1 said the record of named epics itself says who took an act from the dashboard and where. The design for answering a decision on its item, on main, rules that this record gains no field and that who acted is kept in a file beside it, because an older build refuses a record with a field it does not know. The section now says that and links to it. It also no longer says the acts wait for the dashboard design to name them: only building is left. No rule on who may act changes. Read on main at 3b633ff20. No test was run.'
 approved:
     policy: approvals.designs
-    revision: 14
+    revision: 15
     by: harness
-    at: 2026-12-31T18:13:23.160087Z
-    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 414, for document-414.1 under the automatic approval policy
+    at: 2026-12-31T19:12:37.593661Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 435, for document-435.1 under the automatic approval policy
 ---
 # Epic mode
 
@@ -70,12 +70,12 @@ It holds whether epic mode is on, and one entry for each naming of an epic: the 
 
 Only a command the operator runs writes it. Each command is refused to a process the harness launched for a role or started itself, no block a role can write reaches the record, and the scheduler has no call that writes it. A test holds the folder to the list of files that do.
 
-**One other way in is decided and not built: the operator's own act on the dashboard.** On December 29, 2026 the operator asked to answer their own decisions where they meet them (yoyodyne-x3ma4). Once [the dashboard design](dashboard-design.md) names these acts and they are built, the operator may add an item to an open epic, keep one out, and set an epic's budget from the page. Until then the paragraph above is the whole rule. These limits hold for it:
+**One other way in is decided and not built: the operator's own act on the dashboard.** On December 29, 2026 the operator asked to answer their own decisions where they meet them (yoyodyne-x3ma4). Once it is built (yoyodyne-8a8zs.17), the operator may add an item to an open epic, keep one out, and set an epic's budget from the page. Until then the paragraph above is the whole rule. These limits hold for it:
 
 - It is taken only for a request that carries a person's own dashboard token, where that person holds the grant to own intent. The shared token and every role are refused.
-- What the commands refuse does not change. A dashboard the supervisor started is a process the harness started itself, so it could not run the commands. The page calls the function that the command calls after its own refusal, and the token shows that a person is acting.
+- What the commands refuse does not change, and a dashboard the supervisor started could not run them. The page calls the function that the command calls after its own refusal, and the token shows that a person is acting.
 - Every other refusal of these commands, such as an item that open work outside the epic could block, holds on the page in the same words.
-- The record says who took the act and where. The test that holds the folder to its list of writers gains the one file that carries these acts.
+- This record gains no field. Who took the act, and where, is kept in [a file beside it](answering-a-decision-on-its-item.md#what-is-recorded). The test that holds the folder to its list of writers gains the one file that carries these acts.
 - Naming an epic, ending one, and turning epic mode on or off stay at the command line.
 
 **Membership is the recorded list of members and the pieces recorded as joined, and nothing else.** It is never worked out from the tracker: an item's type, a parent link made or moved later, a shared prerequisite and an item a role attaches all leave the scope as it was. The epic itself is not a member and is not run as work of its own. An item belongs to at most one epic the operator has not ended; a delivered epic keeps its items until he ends it.
