@@ -12,22 +12,22 @@ covers:
     - internal/authority
     - internal/separation
     - internal/agentcontext
-checked_at: 943128e4fbea3565b21e3edfe95fde5d3f9ce11f
+checked_at: bcf0ac61c932ea28e7764b662424aacf76aae5d1
 built: partly built
 parent: configuration
 status: active
-revision: 22
+revision: 23
 changed:
     action: amended
     by: architect
-    at: 2026-12-30T05:13:06.701022Z
-    reason: 'Brings the document into line with configuration and the code at 943128e4: recurring task schedules, their enablement and account pools are project configuration, not operator-local policy, and are re-read before every pull rather than at an explicit reload. A recurring task names a role and a prompt, not a workflow. Changes the Recurring tasks passage and settled question 16 only.'
+    at: 2026-12-31T01:56:30.397287Z
+    reason: Corrects the section against the code at main bcf0ac61c and the workflow picture's design. Fixed descriptions of intake, the merge queue and what follows a landing are not added to the picture. The commands yoyo workflow validate and show do not exist, so they are marked planned and the two that do exist are named. A project's definition is found by its place beside the configuration, not named by a binding. Part of correcting documents whose built marks or text are wrong.
 approved:
     policy: approvals.designs
-    revision: 22
+    revision: 23
     by: harness
-    at: 2026-12-30T05:13:06.701022Z
-    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 151, for document-151.1 under the automatic approval policy
+    at: 2026-12-31T01:56:30.397287Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 283, for document-283.1 under the automatic approval policy
 ---
 # Configurable workflows: a declarative runtime over trusted actions
 
@@ -45,9 +45,13 @@ A capability is authority the harness exercises on the role's behalf, never auth
 
 ## Definitions and validation
 
-The schema is a state machine, not a DAG: sequential steps, conditional transitions on typed action outcomes, bounded loops, durable waits (`$wait`, a runtime destination no definition can replace), and named terminals. No expressions, no parallel joins, no arbitrary code; action parameters are typed literals and configuration references only. Loading produces a compiled, normalized, digest-pinned definition or a complete failure before any work is claimed. Validation covers the structural set (known schema and actions, every outcome handled, every destination real, no unreachable steps, every cycle crossing a declared budget or trusted wait) and the safety set (capability compatibility, automatic integration requiring checks and an independent reviewer, no project shell outside the configured-check action, bounded size). `yoyo workflow validate` and `show --effective` are the inspection surface; a binding names a project file or a built-in template explicitly, and nothing is silently merged.
+The schema is a state machine, not a DAG: sequential steps, conditional transitions on typed action outcomes, bounded loops, durable waits (`$wait`, a runtime destination no definition can replace), and named terminals. No expressions, no parallel joins, no arbitrary code; action parameters are typed literals and configuration references only. Loading produces a compiled, normalized, digest-pinned definition or a complete failure before any work is claimed. Validation covers the structural set (known schema and actions, every outcome handled, every destination real, no unreachable steps, every cycle crossing a declared budget or trusted wait) and the safety set (capability compatibility, automatic integration requiring checks and an independent reviewer, no project shell outside the configured-check action, bounded size).
 
-A definition can also be drawn. [Drawing a project's workflows](workflow-diagrams.md) sets `yoyo workflow draw` and a dashboard page that draw the effective definitions, and adds fixed descriptions of intake, the merge queue and what happens after a change lands, which are still Go code rather than definitions. A fixed description is not a workflow: it carries `describes: code`, the loader for runnable definitions refuses it, only the description loader accepts its extra fields, and no code chooses a step from it. Drawing adds nothing a definition may configure, and it is not the visual authoring the conversion order below leaves for demonstrated need: it shows a definition and never edits one.
+A project that keeps its own copy of a delivery definition, such as `workflows/delivery.yaml` beside its configuration, has its runs follow that copy. A project that keeps none follows the definition the build ships. Nothing is merged between the two.
+
+Two commands show something of a definition today. `yoyo config drift` shows where a project's own copy of a delivery definition differs from the one the build ships. `yoyo conformance --workflow` runs a release readiness definition from a named file. Two more are planned and not built: `yoyo workflow validate`, to check a definition without starting a run, and `yoyo workflow show --effective`, to print the definition a run would follow.
+
+A project's workflow can also be drawn. [A picture of the workflow](workflow-diagrams.md) describes `yoyo workflow draw` and a dashboard page, neither of them built yet. Both show first the project's roles, their models and who hands work to whom, and then the steps of the definition a run follows. Each fact is read from the place the running code acts on, and nothing outside a definition is described as though it were one. Drawing adds nothing a definition may configure, and it is not the visual authoring the conversion order below leaves for demonstrated need: it shows how the project is set up.
 
 ## Actions and evidence
 
