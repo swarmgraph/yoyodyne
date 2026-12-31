@@ -463,10 +463,7 @@ func (p UpkeepPass) Run(ctx context.Context) (PassResult, error) {
 			return stopAt(0, Check{limit: read.closed})
 		}
 	}
-	lastRead := map[string]Reading{}
-	for _, line := range readings {
-		lastRead[line.DocumentID] = line
-	}
+	lastRead := lastReadings(readings)
 	// permitCheck is the permission for the pass's next call checking a
 	// document, granted where the pass's bound on checks and the budget both
 	// leave room for it. calls is how many this document has already made: a
@@ -628,8 +625,8 @@ func (p UpkeepPass) Run(ctx context.Context) (PassResult, error) {
 		var handed *Reading
 		if line, done := read.done[id]; done && !line.TooLarge {
 			handed = &line
-		} else if line, found := lastRead[id]; found && !line.TooLarge && !line.At.Before(latest[id].At) {
-			handed = &line
+		} else {
+			handed = readingFor(standing.Document, lastRead, latest)
 		}
 		written, settled, refusal, wrote, err := p.write(ctx, allowed, head, standing, finding, untrue, against, doccoverage.ProductDocuments(documents), why[id], true, handed)
 		if err != nil {
@@ -721,6 +718,15 @@ func (p UpkeepPass) UpdateOne(ctx context.Context, name string) (Check, error) {
 	if err != nil {
 		return Check{}, err
 	}
+	head, err := p.Git.Head(ctx)
+	if err != nil {
+		return Check{}, fmt.Errorf("read where the target branch stands: %w", err)
+	}
+	// Work that cannot be read leaves what a reading found untrue as it is, and
+	// that is all the turn needs of the marks.
+	if documents, _, err = p.marked(ctx, documents, head); err != nil {
+		return Check{}, err
+	}
 	var chosen []doccoverage.Document
 	for _, document := range documents {
 		if document.ID == name || document.Path == strings.Trim(name, "/") {
@@ -736,15 +742,16 @@ func (p UpkeepPass) UpdateOne(ctx context.Context, name string) (Check, error) {
 	// Where the document is inside an open epic, the turn is still told why, as
 	// the pass's turns are; where it is not, it is written all the same.
 	_, placed := insideOf(ctx, p.MayStart, p.Scope)(chosen[0])
-	head, err := p.Git.Head(ctx)
-	if err != nil {
-		return Check{}, fmt.Errorf("read where the target branch stands: %w", err)
-	}
 	checks, err := p.Record.List()
 	if err != nil {
 		return Check{}, err
 	}
-	standings, err := doccoverage.Stand(ctx, p.Git, chosen, head, Latest(checks))
+	readings, err := p.Record.Readings()
+	if err != nil {
+		return Check{}, err
+	}
+	latest := Latest(checks)
+	standings, err := doccoverage.Stand(ctx, p.Git, chosen, head, latest)
 	if err != nil {
 		return Check{}, err
 	}
@@ -771,10 +778,10 @@ func (p UpkeepPass) UpdateOne(ctx context.Context, name string) (Check, error) {
 	}
 	decision := budget.Decide(budget.Spent{}, budget.Limits{Turns: 1})
 	finding := standing.Finding
-	if finding == "" {
+	if finding == "" || standing.MarkOnly {
 		finding = "yoyo document update asked for this document to be brought up to date with the code it covers"
 	}
-	check, settled, _, wrote, err := p.write(ctx, decision.Permission, head, standing, finding, latestParts(checks)[standing.Document.ID], standing.Contradictions, doccoverage.ProductDocuments(documents), placed, false, nil)
+	check, settled, _, wrote, err := p.write(ctx, decision.Permission, head, standing, finding, latestParts(checks)[standing.Document.ID], standing.Contradictions, doccoverage.ProductDocuments(documents), placed, false, readingFor(chosen[0], lastReadings(readings), latest))
 	if err != nil {
 		return Check{}, err
 	}
@@ -801,6 +808,27 @@ func (p UpkeepPass) UpdateOne(ctx context.Context, name string) (Check, error) {
 	return check, nil
 }
 
+// lastReadings is each document's newest reading, by document id.
+func lastReadings(readings []Reading) map[string]Reading {
+	last := map[string]Reading{}
+	for _, line := range readings {
+		last[line.DocumentID] = line
+	}
+	return last
+}
+
+// readingFor is the recorded reading a writing turn on the document is handed:
+// its newest, where no check is later or where what a reading found untrue is
+// still to be answered, and nil otherwise.
+func readingFor(document doccoverage.Document, last map[string]Reading, latest map[string]doccoverage.CheckResult) *Reading {
+	line, found := last[document.ID]
+	untrue, _ := document.FoundUntrue()
+	if !found || line.TooLarge || untrue == "" && line.At.Before(latest[document.ID].At) {
+		return nil
+	}
+	return &line
+}
+
 // write runs one writing turn on one document and says whether a turn was
 // taken. What it came to is recorded as a check marked Writing: a revision
 // written leaves the document untrue until the revision lands, a turn that
@@ -816,7 +844,10 @@ func (p UpkeepPass) UpdateOne(ctx context.Context, name string) (Check, error) {
 // settled the line that carries its answer to them, for the caller to record
 // after check (settleContradictions); product names the product documents no
 // contradiction is moved onto. reading is what the turn is told of how much is
-// built, nil where nothing was read.
+// built, nil where nothing was read. What a reading found untrue and nothing
+// has answered is added to finding, so the turn is always told of it, and a turn
+// that then finds the document still true answers it (Check.AnswersReading). A
+// turn taken for a contradiction answers only the contradiction, so it does not.
 //
 // A large document that cannot be revised one section at a time gets no turn:
 // the check returned is marked Writing but not Spent, says why in plain
@@ -824,6 +855,13 @@ func (p UpkeepPass) UpdateOne(ctx context.Context, name string) (Check, error) {
 // update and keeps the pass from trying it again until its code changes.
 func (p UpkeepPass) write(ctx context.Context, permit budget.Permission, head string, standing doccoverage.Standing, finding string, untrue *CheckedPart, against []doccoverage.Contradiction, product map[string]bool, inside maystart.Inside, scheduled bool, reading *Reading) (check Check, settled *Check, refusal string, wrote bool, err error) {
 	document := standing.Document
+	untold, answers := document.FoundUntrue()
+	if untold != "" && !strings.Contains(finding, untold) {
+		finding = strings.TrimSuffix(finding, ".") + ". The daily reading of what is built also found it untrue: " + untold
+	}
+	if reading != nil && reading.Untrue != "" {
+		answers = reading.ID
+	}
 	text, err := p.Git.Show(ctx, head, document.Path)
 	if err != nil {
 		return Check{}, nil, "", false, nil
@@ -856,6 +894,9 @@ func (p UpkeepPass) write(ctx context.Context, permit budget.Permission, head st
 	}
 	check = WritingCheck(id, document, head, p.now(), scheduled, written, err)
 	check.From, check.Whole = from, whole
+	if check.Answer == doccoverage.AnswerStillTrue && len(against) == 0 {
+		check.AnswersReading = answers
+	}
 	if err == nil && written.WriteID == "" && !written.StillTrue && !written.OtherWrong {
 		refusal = written.EpicRefusal
 	}

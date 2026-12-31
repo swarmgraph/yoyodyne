@@ -214,8 +214,8 @@ landing found while one runs is taken by the next.
 
 A round leaves out a document whose own file one of its landings changed,
 because that revision was written from the code, and a document whose latest
-answer is untrue, because the scheduled pass takes it straight to a writing
-turn. A document a landing changed is compared instead with the documents it is
+answer is untrue, or that a reading found untrue, because the scheduled pass
+takes it straight to a writing turn. A document a landing changed is compared instead with the documents it is
 joined to, as [the section on contradictions
 below](#contradictions-between-a-document-and-those-it-is-joined-to) says. The documents behind
 are checked longest behind first, by when the first commit since its last check
@@ -496,7 +496,8 @@ calls, handed the document, the work recorded as building it and up to 12 files
 at a time that it asks for. It answers Planned, Partly built with a sentence on
 what is missing, or Built, and that is the mark from then on. An answer clears
 nothing else. Where the reading finds the document says something false about
-what is built, the document needs an update. Where it cannot tell, the mark
+what is built, the document needs an update until it is revised or a writing
+turn told of it finds it still true; no check clears it. Where it cannot tell, the mark
 stays and the document is left for its owner with the reason, until something
 new puts the mark in question. A document over 64 KiB is not read, and is left
 for its owner until it is revised.

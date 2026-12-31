@@ -419,6 +419,102 @@ func TestAReadingThatFindsTheTextUntrueAsksForNoOther(t *testing.T) {
 	}
 }
 
+// readsUntrue lands a design that covers code, checked and then found untrue by
+// a reading, and leaves it waiting for its writing turn.
+func (w *world) readsUntrue(id string) {
+	w.t.Helper()
+	w.lands(map[string]string{"internal/" + id + "/a.go": "one\n"})
+	w.design(id, "proposed", "internal/"+id)
+	w.readAs("Built: built\nUntrue: It says ordering is not built.")
+	w.stillUntrue(id)
+}
+
+func (w *world) stillUntrue(id string) {
+	w.t.Helper()
+	standings, _ := w.stands()
+	if standing := standings[id]; standing.State != doccoverage.StateNeedsUpdate || !strings.Contains(standing.Finding, "It says ordering is not built.") {
+		w.t.Fatalf("standing = %+v", standing)
+	}
+}
+
+// No check answers what a reading found untrue: the round after a landing in
+// the document's code leaves the document out, and a check that says still true
+// all the same, or a later reading that does not repeat it, changes nothing.
+func TestACheckAfterALandingDoesNotClearWhatAReadingFoundUntrue(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	w.readsUntrue("queue")
+	landing := w.lands(map[string]string{"internal/queue/a.go": "two\n"})
+	round := Checker{Git: w.pass.Git, Asker: w, Record: w.pass.Record, Now: w.tick, Documents: func() ([]doccoverage.Document, []string, error) {
+		documents, _, err := w.pass.marked(context.Background(), w.documents(), landing)
+		return documents, []string{"docs/designs"}, err
+	}}
+	if checks, err := round.CheckRound(context.Background(), landing, []string{landing}); err != nil || len(checks) != 0 || len(w.checked) != 0 {
+		t.Fatalf("CheckRound() = %+v, %v", checks, err)
+	}
+	w.stillUntrue("queue")
+	if err := w.pass.Record.Append(Check{ID: "document-check-a", DocumentID: "queue", Path: pathOf("queue"), Commit: landing, At: w.tick(), Answer: doccoverage.AnswerStillTrue, Reason: "Nothing changed.", Spent: true}); err != nil {
+		t.Fatal(err)
+	}
+	w.stillUntrue("queue")
+	w.admit("queue", "second")()
+	w.reads = func(Request) string { return "Built: built" }
+	if result := w.run(); len(result.Read) != 1 {
+		t.Fatalf("result = %+v", result)
+	}
+	w.stillUntrue("queue")
+}
+
+// Every writing turn is told what a reading found untrue, and one that then
+// finds the document still true answers it.
+func TestAWritingTurnAnswersWhatAReadingFoundUntrue(t *testing.T) {
+	t.Parallel()
+	for name, turn := range map[string]func(*world) error{
+		"the daily pass":       func(w *world) error { _, err := w.pass.Run(context.Background()); return err },
+		"yoyo document update": func(w *world) error { _, err := w.pass.UpdateOne(context.Background(), "queue"); return err },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			w := newWorld(t)
+			w.readsUntrue("queue")
+			w.pass.Writer = w.writer
+			w.writer.answer = Written{StillTrue: true, Reason: "It says so of another queue."}
+			if err := turn(w); err != nil {
+				t.Fatal(err)
+			}
+			if len(w.writer.asked) != 1 {
+				t.Fatalf("wrote %d", len(w.writer.asked))
+			}
+			asked := w.writer.asked[0]
+			if !strings.Contains(asked.Finding, "It says ordering is not built.") || asked.Reading == nil || asked.Reading.Untrue != "It says ordering is not built." {
+				t.Fatalf("asked = %+v", asked)
+			}
+			if standing := w.expect("queue", "built", ""); standing.State != doccoverage.StateCurrent {
+				t.Fatalf("standing = %+v", standing)
+			}
+		})
+	}
+}
+
+// A turn taken for a contradiction is told of it too, but answers only the
+// contradiction.
+func TestATurnOnAContradictionDoesNotAnswerTheReading(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	w.design("epics", "built")
+	w.readsUntrue("queue")
+	w.pass.Writer = w.writer
+	w.writer.answer = Written{StillTrue: true, Agree: true, Reason: "They say the same."}
+	if err := w.pass.Record.Append(Check{ID: "document-check-b", DocumentID: "epics", Path: pathOf("epics"), Commit: w.repo.git("rev-parse", "HEAD"), At: w.tick(), Answer: doccoverage.AnswerUntrue, Reason: "They disagree.", Spent: true,
+		Contradiction: &ContradictionQuestion{Asked: []string{"queue"}, Found: []doccoverage.Contradiction{{Lower: "queue", Upper: "epics", LowerPassage: "a", UpperPassage: "b", At: w.clock}}}}); err != nil {
+		t.Fatal(err)
+	}
+	if result := w.run(); len(result.Written) != 1 || len(w.writer.asked[0].Contradictions) != 1 || !strings.Contains(w.writer.asked[0].Finding, "It says ordering is not built.") {
+		t.Fatalf("result = %+v", result)
+	}
+	w.stillUntrue("queue")
+}
+
 func TestOnePassReadsTwentyAndTheNextTheOneLeft(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)

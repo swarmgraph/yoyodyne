@@ -81,6 +81,10 @@ type Check struct {
 	// value here rather than writing a revision, and the weekly header landing
 	// writes it into the header (headers.go).
 	Built string `json:"built,omitempty"`
+	// AnswersReading names the reading of how much is built (reading.go) whose
+	// finding that the document is untrue this writing turn was told of and
+	// answered still true, which settles that finding. No other line does.
+	AnswersReading string `json:"answers_reading,omitempty"`
 	// Contradiction says the line records the question asked after the
 	// document landed, whether it and a document it is joined to contradict
 	// each other, rather than a check against the code. Answer is then untrue where a contradiction was found and still

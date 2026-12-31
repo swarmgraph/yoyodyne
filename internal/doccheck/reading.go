@@ -125,8 +125,12 @@ func WithMarks(ctx context.Context, git doccoverage.Git, record *Record, documen
 		if err != nil {
 			return nil, "", err
 		}
+		answered := map[string]bool{}
 		for _, check := range checks {
 			id := check.DocumentID
+			if check.AnswersReading != "" {
+				answered[check.AnswersReading] = true
+			}
 			if artifact.Built(check.Built).Valid() {
 				records.Readings[id] = append(records.Readings[id], doccoverage.MarkReading{Commit: check.Commit, At: check.At, Built: check.Built, ByCheck: true})
 			}
@@ -137,7 +141,7 @@ func WithMarks(ctx context.Context, git doccoverage.Git, record *Record, documen
 		}
 		for _, line := range readings {
 			records.Readings[line.DocumentID] = append(records.Readings[line.DocumentID], doccoverage.MarkReading{
-				Commit: line.Commit, At: line.At, Built: line.Built, NotBuilt: line.NotBuilt, Reason: line.Reason, Untrue: line.Untrue, TooLarge: line.TooLarge})
+				ID: line.ID, Answered: answered[line.ID], Commit: line.Commit, At: line.At, Built: line.Built, NotBuilt: line.NotBuilt, Reason: line.Reason, Untrue: line.Untrue, TooLarge: line.TooLarge})
 		}
 		for _, each := range records.Readings {
 			sort.SliceStable(each, func(i, j int) bool { return each[i].At.Before(each[j].At) })

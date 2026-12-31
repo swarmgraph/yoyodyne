@@ -135,7 +135,7 @@ Run the Go tests of the two folders. They work on a small Git repository made fo
 ## Known traps
 
 - **`Document.Built` is the mark worked out, and `Mark.Header` what the header holds.** They differ until a header landing carries the answer over. Code that asks whether the header lacks a value uses `BuiltMissing`.
-- **A reading is not a check.** It has a line and a version of its own, so code that lists checks never sees one, and what it finds untrue is read from that line.
+- **A reading is not a check.** It has a line and a version of its own, so code that lists checks never sees one, and what it finds untrue is read from that line. Only a revision, or a writing turn told of it, answers that finding; a check that says still true does not.
 - **Only the readings obey the operator's pause.** The checks and the writing turns of the pass do not read it yet.
 - **Two files are called evidence.go.** The one in `internal/doccoverage` is about what a check of a document was handed. The one in `internal/doccheck` keeps the owner's judgments and the roles' observations of the evidence named for agreed passages.
 - **A line about a contradiction is a check line with one more field.** Code that lists checks has to leave it out before reading its answer as one about the code.

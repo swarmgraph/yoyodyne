@@ -23,6 +23,8 @@ import (
 
 // MarkReading is one answer about how much of a document is built.
 type MarkReading struct {
+	// ID names the reading in the record.
+	ID     string
 	Commit string
 	At     time.Time
 	// Built is the answer, empty where the reading could not tell or was not
@@ -31,6 +33,9 @@ type MarkReading struct {
 	// Untrue is what the reading found the document says of what is built that
 	// is false.
 	Untrue string
+	// Answered says a writing turn told of what it found untrue answered that
+	// the document is still true.
+	Answered bool
 	// TooLarge says the document was too large to read, so nothing was asked.
 	TooLarge bool
 	// ByCheck says a check against the code gave the value, for a document whose
@@ -81,8 +86,9 @@ type Mark struct {
 	NeverRead bool      `json:"never_read,omitempty"`
 	// Left is why the last question is left for the document's owner.
 	Left string `json:"left,omitempty"`
-	// untrue is the newest reading where it found the text untrue and the
-	// document has not been revised since.
+	// untrue is what readings found untrue that neither a revision nor a
+	// writing turn told of it has answered: the words of each, under the newest
+	// one's id and since the oldest.
 	untrue *MarkReading
 	// Builds is the work recorded as building the document.
 	Builds []BuildingItem `json:"-"`
@@ -140,6 +146,7 @@ func workOutMark(ctx context.Context, git Git, document Document, head string, s
 	everRead := false
 	var newest *MarkReading
 	for _, reading := range records.Readings[document.ID] {
+		mark.found(reading, document.Revised)
 		if reading.TooLarge && document.Revised.After(reading.At) {
 			// Its size may have changed with it, so it is looked at again.
 			continue
@@ -163,14 +170,8 @@ func workOutMark(ctx context.Context, git Git, document Document, head string, s
 		last.built = document.Built
 	}
 	mark.Last, mark.LastByReading, mark.LastCommit = last.built, last.reading && !last.byCheck, last.commit
-	if newest != nil && !document.Revised.After(newest.At) {
-		if newest.Untrue != "" {
-			mark.untrue = newest
-		}
-		if newest.Built == "" {
-			mark.Left = newest.Reason
-			mark.Since = newest.At
-		}
+	if newest != nil && newest.Built == "" && !document.Revised.After(newest.At) {
+		mark.Left, mark.Since = newest.Reason, newest.At
 	}
 	if last.built == "" {
 		// A document that says nothing of how much is built is due for that.
@@ -242,6 +243,34 @@ func workOutMark(ctx context.Context, git Git, document Document, head string, s
 		mark.NeverRead = true
 	}
 	return mark, asked, built, nil
+}
+
+// found adds what one reading, taken oldest first, found untrue to what is
+// still to be answered. Only a revision or a writing turn told of it answers it
+// (ruling 7): no check does, nor a later reading that does not repeat it.
+func (m *Mark) found(reading MarkReading, revised time.Time) {
+	switch {
+	case reading.Untrue == "" || revised.After(reading.At):
+	case reading.Answered:
+		m.untrue = nil
+	case m.untrue == nil:
+		m.untrue = &reading
+	default:
+		m.untrue.ID = reading.ID
+		if !strings.Contains(m.untrue.Untrue, reading.Untrue) {
+			m.untrue.Untrue += " " + reading.Untrue
+		}
+	}
+}
+
+// FoundUntrue is what the daily reading found the document says that is false
+// and nothing has answered yet, and the newest reading that found it, both
+// empty where there is none.
+func (d Document) FoundUntrue() (says, reading string) {
+	if d.Mark == nil || d.Mark.untrue == nil {
+		return "", ""
+	}
+	return d.Mark.untrue.Untrue, d.Mark.untrue.ID
 }
 
 // ask puts the mark in question for one more reason, from at.
@@ -512,8 +541,9 @@ func builtIn(content []byte) string {
 // asked puts a document whose mark is in question, or was left for its owner,
 // on the list of documents due with that as a reason, and one whose text a
 // reading found untrue at needs update (rulings 4, 7 and 14). It is applied
-// after CodeState is set, because none of it is a check against the code.
-func (s Standing) asked(listed bool, document Document, check CheckResult) (Standing, bool) {
+// after CodeState is set, because none of it is a check against the code. Where
+// a check found it untrue too, the standing keeps saying what the check found.
+func (s Standing) asked(listed bool, document Document) (Standing, bool) {
 	mark := document.Mark
 	if mark == nil {
 		return s, listed
@@ -521,8 +551,7 @@ func (s Standing) asked(listed bool, document Document, check CheckResult) (Stan
 	if !listed {
 		s = Standing{Document: document, CheckedAt: document.CheckedAt}
 	}
-	if found := mark.untrue; found != nil && s.State != StateNeedsUpdate &&
-		!(check.At.After(found.At) && (check.Answer == AnswerStillTrue || check.Answer == AnswerUntrue)) {
+	if found := mark.untrue; found != nil && s.State != StateNeedsUpdate {
 		s.State, s.DueSince, s.UntrueByReading, listed = StateNeedsUpdate, found.At, true, true
 		s.Finding = "the daily reading of what is built found it untrue: " + found.Untrue
 		s.Found = &Found{Says: found.Untrue, At: found.At}
