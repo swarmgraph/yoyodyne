@@ -13,22 +13,22 @@ covers:
     - internal/checks
     - internal/maincheck
     - internal/developerslot
-checked_at: 30dbe07d1a15722f164114380fe55b6ed237b6ea
+checked_at: d3e92173776a2cf583da9e1cd18fcf5b236b8fb8
 built: partly built
 parent: checks
 status: active
-revision: 31
+revision: 32
 changed:
     action: amended
     by: architect
-    at: 2026-12-31T02:32:53.35727Z
-    reason: 'yoyodyne-hczrn: guarantees 3, 4, 8 and 9 and race check point 4 said fixes were not built that have landed: the recovery''s slot (yoyodyne-msvzi), the account check (yoyodyne-rnjew), the pause before a fallback (yoyodyne-2ulus), account choice past an unreadable record (yoyodyne-rin3i), results for another commit (yoyodyne-nad6x) and the checks on main (yoyodyne-ifd.429.279). Read at main 267b1186a; the section now says what is built and what is still missing. Guarantee 9 also says a release''s checks are outside it, as the checks design already rules. No rule changes. The design had no built mark and is marked partly built. No test was run.'
+    at: 2026-12-31T20:11:08.991248Z
+    reason: 'Guarantee 4 still said the permission for a paid call decides on the account alone and does not read the operator''s pause. The change that makes it read the pause (yoyodyne-aknuu) landed on December 31, 2026, so the section now says so, and names the one part not built: a run that cannot read the pause ends as failed instead of waiting. No rule changes. Read at main d3e921737; no test was run.'
 approved:
     policy: approvals.designs
-    revision: 31
+    revision: 32
     by: harness
-    at: 2026-12-31T02:32:53.35727Z
-    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 304, for document-304.1 under the automatic approval policy
+    at: 2026-12-31T20:11:08.991248Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 453, for document-453.1 under the automatic approval policy
 ---
 # Guarantees the whole system relies on: one owning component and one way in for each
 
@@ -157,10 +157,10 @@ It decides four kinds of thing:
   - The decision is asked just before the call starts, never earlier. It is asked with the account that will actually be charged, after any fallback or account choice has been made, and it reads the pause on spending as it stands at that moment.
   - A decision taken earlier, for another account, or before a pause began does not carry over. A caller that chose the account, then waited, then changed it asks again.
   - The provider adapters start a call only with a permission the decision returns, so a call started without asking does not compile.
-  - The December 15 review found calls that spent money after spending was paused, and fallbacks charged to an account that was never checked. What is built since is read at main 267b1186a on December 30, 2026:
+  - The December 15 review found calls that spent money after spending was paused, and fallbacks charged to an account that was never checked. What is built since is read at main d3e921737 on December 31, 2026:
     - The account is checked on every path (yoyodyne-rnjew). Both adapters ask with the account the call finally carries, and the one function that starts a process (`internal/execution/process.go`) starts no provider call whose permission was never asked, was refused, or was asked for another account. That is a refusal when the call is made. It is not yet a failure to compile.
-    - The pause is read before every attempt, a fallback included, by a conversation, by a turn in a side thread, and by the answer to a question another role asked (yoyodyne-2ulus). A run reads it before each developer attempt and each review.
-    - Not built: the permission the adapters ask for decides on the account alone and does not read the pause. So any other caller stops for a pause only where it reads the pause itself. Which of them do was not read.
+    - The pause is read on every path, by the same question (yoyodyne-aknuu). Whoever builds the question hands it a way to read the pause, and the decision reads it as each call is about to start. A pause that stands, or that cannot be read, refuses the call, and a call refused that way was never started, so it is not a failure. Conversations and runs also read the pause earlier (yoyodyne-2ulus), which saves preparing a call that would be refused.
+    - Not built: a run that cannot read the pause ends as failed, where it should wait and read it again. [The decision on the December 15 failures](../decisions/guarantees-checked-where-the-act-happens.md) rules this under its third finding.
 - **A paid conversation turn.**
   - Each message has one budget: provider turns and elapsed time, and spend where the provider reports it.
   - After any tool's limit is spent, the message ends with one closing turn and no more. That is what the log, run and health tools already do. The repository read, research and recovery tools, and every tool added later, go through the same decision.
