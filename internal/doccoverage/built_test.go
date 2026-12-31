@@ -61,11 +61,11 @@ func TestADocumentMissingBuiltIsDueAsNeedsReview(t *testing.T) {
 		t.Fatalf("standings = %#v; only the two missing built are listed", standings)
 	}
 	unstated := got["unstated"]
-	if unstated.State != StateNeedsReview || !strings.HasPrefix(unstated.Finding, BuiltNotStated) || !unstated.DueSince.Equal(revised) {
+	if unstated.State != StateNeedsReview || unstated.Finding != builtNotSaid || !unstated.DueSince.Equal(revised) {
 		t.Fatalf("unstated = %#v", unstated)
 	}
 	// A part current against its code is still due for its missing value.
-	if covering := got["covering"]; covering.State != StateNeedsReview || !strings.Contains(covering.Finding, BuiltNotStated) || covering.Document.BuiltLabel() != BuiltNotStated {
+	if covering := got["covering"]; covering.State != StateNeedsReview || !strings.Contains(covering.Finding, builtNotSaid) || covering.Document.BuiltLabel() != BuiltNotStated {
 		t.Fatalf("covering = %#v", covering)
 	}
 }

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"fmt"
 	"path"
 	"strings"
@@ -22,6 +23,12 @@ type labelledDocument struct {
 	disagrees              bool
 	code                   doccoverage.State
 	finding, moved, covers string
+	// parent is the document above it, the overview where it names none, stage
+	// and yours the revision of it on its way, and found what the check that
+	// found it untrue recorded.
+	parent, stage string
+	yours         bool
+	found         *readmodel.FoundUntrue
 }
 
 const (
@@ -32,16 +39,23 @@ const (
 	behindFound  = "the last check found the reminder described as sent by post"
 )
 
+var labelFoundAt = time.Date(2026, 12, 5, 18, 30, 0, 0, time.UTC)
+
 var labelledDocuments = []labelledDocument{
-	{id: "lending-goals", title: "Lending goals", kind: "goals"},
-	{id: "lending", title: "Lending", kind: "design", built: "built", code: doccoverage.StateCurrent, finding: "still true at 8f2c4e1a9b7d"},
-	{id: "reminders", title: "Reminders", kind: "design", built: "partly built", code: doccoverage.StateCurrent, finding: "still true at 8f2c4e1a9b7d"},
+	{id: "lending-goals", title: "Lending goals", kind: "goals", stage: readmodel.StageWaitingForApproval, yours: true},
+	{id: "lending", title: "Lending", kind: "design", built: "built", stage: readmodel.StageInMergeQueue, code: doccoverage.StateCurrent, finding: "still true at 8f2c4e1a9b7d"},
+	{id: "reminders", title: "Reminders", kind: "design", built: "partly built", stage: readmodel.StageDraft, code: doccoverage.StateCurrent, finding: "still true at 8f2c4e1a9b7d"},
 	{id: "waiting-list", title: "The waiting list", kind: "design", built: "proposed", disagrees: true, code: doccoverage.StateNeedsUpdate, finding: behindFound,
-		moved: "The code it plans to change has moved since this was written."},
+		moved: "The code it plans to change has moved since this was written.",
+		found: &readmodel.FoundUntrue{Says: "A reminder is planned by post.", At: labelFoundAt, Link: "Open the section it is about, “How long”", Address: "/documents/waiting-list#how-long"}},
+	{id: "deposits", title: "Deposits", kind: "design", built: "proposed", parent: "waiting-list", code: doccoverage.StateNeedsUpdate, finding: behindFound,
+		found: &readmodel.FoundUntrue{Says: doccoverage.NoReasonRecorded, At: labelFoundAt}},
 	{id: "repairs", title: "Repairs", kind: "design", built: doccoverage.BuiltNotStated, code: doccoverage.StateNeedsReview, finding: "its header does not say how much of it is built"},
-	{id: "returns", title: "Returns", kind: "part", built: "built", disagrees: true},
-	{id: "notices", title: "Notices", kind: "part", built: "built", code: doccoverage.StateNeedsUpdate, finding: behindFound},
-	{id: "late-fees", title: "Late fees", kind: "part", built: "partly built", disagrees: true, code: doccoverage.StateNeedsUpdate, finding: behindFound},
+	{id: "returns", title: "Returns", kind: "part", built: "built", disagrees: true, stage: readmodel.StageWaitingForApproval},
+	{id: "notices", title: "Notices", kind: "part", built: "built", stage: readmodel.StageApprovedNotLanded, code: doccoverage.StateNeedsUpdate, finding: behindFound,
+		found: &readmodel.FoundUntrue{Says: "A reminder is described as sent by post.", At: labelFoundAt, Link: "Open the section it is about, “How long”", Address: "/documents/notices#how-long"}},
+	{id: "late-fees", title: "Late fees", kind: "part", built: "partly built", parent: "returns", disagrees: true, code: doccoverage.StateNeedsUpdate, finding: behindFound,
+		found: &readmodel.FoundUntrue{Says: "A late fee is described as a flat sum.", At: labelFoundAt, Link: "Open where the part it is about begins: it runs from “How long” to “What is owed”", Address: "/documents/late-fees#how-long"}},
 	{id: "donations", title: "Donations", kind: "design", built: "half done", covers: "internal/donations"},
 }
 
@@ -55,7 +69,8 @@ func labelledReading() readmodel.DesignDocuments {
 	}
 	line("overview", "The tool library", "overview", "", "", "")
 	for _, each := range labelledDocuments {
-		line(each.id, each.title, each.kind, each.built, "overview", each.moved)
+		line(each.id, each.title, each.kind, each.built, cmp.Or(each.parent, "overview"), each.moved)
+		reading.Tree[len(reading.Tree)-1].Stage = readmodel.DocumentStage{Stage: cmp.Or(each.stage, readmodel.StageMerged), Says: "Made up for this sample.", Yours: each.yours}
 		if each.covers != "" {
 			reading.Tree[len(reading.Tree)-1].Covers = []string{each.covers}
 		}
@@ -63,7 +78,7 @@ func labelledReading() readmodel.DesignDocuments {
 			continue
 		}
 		document := readmodel.DesignDocument{ID: each.id, Title: each.title, Kind: each.kind, Path: "docs/" + each.id + ".md", Built: each.built,
-			State: each.code, Finding: each.finding, CodeState: each.code, CodeFinding: each.finding}
+			State: each.code, Finding: each.finding, CodeState: each.code, CodeFinding: each.finding, Found: each.found}
 		if doccoverage.Planned(each.built) {
 			document.PlanFinding = planFound
 		}

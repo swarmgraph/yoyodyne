@@ -49,12 +49,18 @@
           <select id="documents-filter">
             <option value="all">every document</option>
             <option value="needs review">only documents needing review</option>
-            <option value="needs update">only documents needing an update</option>
-            <option value="either">documents needing review or an update</option>
+            <option value="needs update">only documents found wrong</option>
+            <option value="either">documents needing review or found wrong</option>
           </select>
         </label>
         <label class="check"><input id="documents-workable" type="checkbox"> only what can be worked now</label>
       </form>
+      <div class="work-items-bar document-filter">
+        <button type="button" id="document-filter" aria-expanded="false" aria-controls="document-filter-menu">Filter</button>
+        <button type="button" id="document-filter-clear" hidden>Clear the filter</button>
+        <div id="document-filter-menu" class="work-items-menu" role="group" aria-label="Which documents to show" hidden></div>
+      </div>
+      <p id="document-filter-says" class="work-items-says" role="status"></p>
       <div id="documents-groups"></div>
       <h3 id="tree-heading">The document tree</h3>
       <p class="footnote">Each name opens that document in a tab of its own. A caret opens or closes the documents under it.</p>
@@ -65,6 +71,7 @@
 <script src="assets/page-address.js"></script>
 <script src="assets/page-words.js"></script>
 <script src="assets/machine-bar.js" data-build="{{.Build}}"></script>
+<script src="assets/document-filter.js"></script>
 <script src="assets/documents.js"></script>
 </body>
 </html>

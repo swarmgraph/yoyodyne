@@ -32,6 +32,41 @@ type DocumentStage struct {
 	Stage     string `json:"stage"`
 	Says      string `json:"says"`
 	NotOnMain bool   `json:"not_on_main,omitempty"`
+	// Yours says a revision of it waits for the operator to approve it.
+	Yours bool `json:"yours,omitempty"`
+}
+
+// newVersionSteps is the step a new version is at, as its label says it, by
+// the stage; a merged document has none on its way.
+var newVersionSteps = map[string]string{
+	StageDraft:              "being written",
+	StageWaitingForApproval: "in review",
+	StageApprovedNotLanded:  "approved and not landed",
+	StageInMergeQueue:       "in the merge queue",
+}
+
+// recordedConversations is conversations already read, as readDocumentApprovals
+// takes them.
+type recordedConversations []runstate.Conversation
+
+func (r recordedConversations) Recorded() ([]runstate.Conversation, error) { return r, nil }
+
+func (r recordedConversations) InFlight(runstate.ConversationIdentity) (bool, error) {
+	return false, nil
+}
+
+// documentsToApprove is each document, by id, with a revision what waits on
+// the operator lists as his to approve. One already approved, waiting to be put
+// in place by hand, is not.
+func documentsToApprove(conversations []runstate.Conversation, confirmations DocumentConfirmations) map[string]bool {
+	waiting, _ := readDocumentApprovals(Sources{Conversations: recordedConversations(conversations), DocumentConfirmations: confirmations})
+	yours := map[string]bool{}
+	for _, each := range waiting {
+		if each.Mover.IsOperator() && each.DocumentApproval != nil && each.DocumentApproval.Placement == nil {
+			yours[each.DocumentApproval.Document] = true
+		}
+	}
+	return yours
 }
 
 // stageRank orders the stages a waiting revision can be in, the furthest

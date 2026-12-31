@@ -367,11 +367,8 @@ func documentBehind(ctx context.Context, loaded documentMap, _ []string, jsonOut
 		if standing.Behind() {
 			late = fmt.Sprintf(", %s late", plural(standing.LateDays(now), "day", "days"))
 		}
-		finding := standing.Finding
-		if doccoverage.Planned(standing.Document.Built) {
-			finding = strings.Join(standing.DueReasons(doccoverage.MovedSinceWritten(ctx, loaded.git, standing, head)), "\n  ")
-		}
-		fmt.Fprintf(stdout, "%s%s: %s%s\n  %s\n  %s\n", builtFirst(standing.Document), standing.Document.ID, standing.State, late, standing.Document.Path, finding)
+		reasons := strings.Join(standing.DueReasons(doccoverage.MovedSinceWritten(ctx, loaded.git, standing, head)), "\n  ")
+		fmt.Fprintf(stdout, "%s%s: %s%s\n  %s\n  %s\n", labelFirst(standing.Document), standing.Document.ID, standing.StandsSays(), late, standing.Document.Path, reasons)
 	}
 	counts := doccoverage.Count(standings)
 	if len(standings) == 0 {
@@ -382,7 +379,7 @@ func documentBehind(ctx context.Context, loaded documentMap, _ []string, jsonOut
 		fmt.Fprintf(stdout, "every one of the %s that cover code is current\n", countOf(len(standings), "document"))
 		return 0
 	}
-	fmt.Fprintf(stdout, "\n%d need an update, %d need a review, and %d are current\n",
+	fmt.Fprintf(stdout, "\n%d found wrong, %d need a review, and %d are current\n",
 		counts[doccoverage.StateNeedsUpdate], counts[doccoverage.StateNeedsReview], counts[doccoverage.StateCurrent])
 	return 0
 }
@@ -488,13 +485,13 @@ func listDocumentsDue(ctx context.Context, loaded documentMap, scope maystart.Sc
 			mark = ", " + doccoverage.HeldLabel
 			release = "\n  " + entry.HeldReason + "\n  " + doccoverage.HeldRelease(entry.Document.ID, entry.Document.Covers)
 		}
-		fmt.Fprintf(stdout, "%s%s: %s%s%s\n  %s\n  %s%s\n", builtFirst(entry.Document), entry.Document.ID, entry.State, late, mark, entry.Document.Path, strings.Join(entry.Reasons, "\n  "), release)
+		fmt.Fprintf(stdout, "%s%s: %s%s%s\n  %s\n  %s%s\n", labelFirst(entry.Document), entry.Document.ID, entry.StandsSays(), late, mark, entry.Document.Path, strings.Join(entry.Reasons, "\n  "), release)
 	}
 	if len(listed) == 0 {
 		fmt.Fprintln(stdout, "no document is due")
 	} else {
 		counts := doccoverage.Count(standings)
-		fmt.Fprintf(stdout, "\n%d need an update and %d need a review\n", counts[doccoverage.StateNeedsUpdate], counts[doccoverage.StateNeedsReview])
+		fmt.Fprintf(stdout, "\n%d found wrong and %d need a review\n", counts[doccoverage.StateNeedsUpdate], counts[doccoverage.StateNeedsReview])
 	}
 	if outside > 0 {
 		verb, pronoun := "are", "them"
@@ -654,6 +651,16 @@ func chainUp(document doccoverage.Document, chain []string, overview string) str
 		line += "; this chain does not reach the overview"
 	}
 	return line
+}
+
+// labelFirst is how much of the document is built in the words its label has on
+// the dashboard, ahead of everything else on its line, or nothing for a kind
+// that does not carry it.
+func labelFirst(document doccoverage.Document) string {
+	if says := document.BuiltSays(); says != "" {
+		return says + " · "
+	}
+	return ""
 }
 
 // builtFirst is the document's built value in square brackets, ahead of

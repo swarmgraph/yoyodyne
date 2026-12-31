@@ -12,23 +12,36 @@ const partly = ["Partly built", "waiting"];
 const built = ["Built", "landed"];
 const disagrees = ["Disagrees with another document", "waiting"];
 const behind = ["Behind the code", "wrong"];
+const onItsWay = (step) => ["New version on its way: " + step, "working"];
+const yours = ["New version for you to approve", "wrong"];
 
 // Each document's title, its labels in order, and its word in the tree.
 const documents = {
-  "lending-goals": ["Lending goals", [], ""],
-  "lending": ["Lending", [built], "Built"],
-  "reminders": ["Reminders", [partly], "Partly"],
+  "lending-goals": ["Lending goals", [yours], ""],
+  "lending": ["Lending", [built, onItsWay("in the merge queue")], "Built"],
+  "reminders": ["Reminders", [partly, onItsWay("being written")], "Partly"],
   "waiting-list": ["The waiting list", [planned, disagrees], "Planned"],
+  "deposits": ["Deposits", [planned], "Planned"],
   "repairs": ["Repairs", [["Not stated", "plain"]], "Not stated"],
-  "returns": ["Returns", [built, disagrees], "Built"],
-  "notices": ["Notices", [built, behind], "Built"],
+  "returns": ["Returns", [built, disagrees, onItsWay("in review")], "Built"],
+  "notices": ["Notices", [built, behind, onItsWay("approved and not landed")], "Built"],
   "late-fees": ["Late fees", [partly, disagrees, behind], "Partly"],
   "donations": ["Donations", [["How much is built could not be read", "wrong"]], "Not read"],
 };
 
 const movedSays = "The code it plans to change has moved since this was written.";
 
-const planFound = "This was found wrong with the plan by the check after the landing of 8f2c4e1a9b7d: a reminder is planned by post.";
+// The page adds the year to a date in another year than its own clock's, so the
+// clock is set to the year of the sample's records before any page opens.
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-28T18:00:00Z"));
+});
+
+const openPassage = "Open the section it is about, “How long”";
+const foundOn = " Found Dec 5, 10:30 PST.";
+const planFound = "Found wrong with the plan: A reminder is planned by post." + foundOn + " " + openPassage;
+const partFound = "Behind the code: A late fee is described as a flat sum." + foundOn + " Open where the part it is about begins: it runs from “How long” to “What is owed”";
+const behindFound = "Behind the code: A reminder is described as sent by post." + foundOn + " " + openPassage;
 
 async function openDocument(page, id) {
   await openSample(page, "documents-labels", "/documents/" + id);
@@ -39,6 +52,14 @@ async function openDocument(page, id) {
 // boxes is each state word in a place, as its words and its colour.
 function boxes(place) {
   return place.locator(".state-word").evaluateAll((all) => all.map((word) => [word.textContent, word.className.match(/tone-(\w+)/)[1]]));
+}
+
+// openBranches opens every closed branch of a tree, so every document is drawn.
+async function openBranches(tree) {
+  const closed = tree.locator('button.tree-caret[aria-expanded="false"]:visible');
+  while (await closed.count() > 0) {
+    await closed.first().click();
+  }
 }
 
 async function openLines(page) {
@@ -63,7 +84,7 @@ for (const size of [{ width: 1366, height: 850 }, { width: 390, height: 844 }]) 
           continue;
         }
         // Read out in order as one list, straight after the title.
-        await expect(line, id).toMatchAriaSnapshot("- list \"How much is built, and where it stands\":\n" + labels.map(([says]) => "  - listitem: " + says).join("\n"));
+        await expect(line, id).toMatchAriaSnapshot("- list \"How much is built, and where it stands\":\n" + labels.map(([says]) => says === yours[0] ? `  - listitem:\n    - button "${says}"` : `  - listitem: "${says}"`).join("\n"));
         expect(await line.evaluate((element) => element.previousElementSibling.id), id).toBe("document-heading");
         for (const box of await line.locator(".state-word").all()) {
           await expect(box, id).toBeInViewport({ ratio: 1 });
@@ -76,13 +97,15 @@ for (const size of [{ width: 1366, height: 850 }, { width: 390, height: 844 }]) 
     test("the Design Documents page shows the same labels", async ({ page }) => {
       await openSample(page, "documents-labels", "/documents");
       await expect(page.locator("#page")).toHaveAttribute("data-state", "ready");
+      await openBranches(page.locator("#documents-tree"));
       for (const [title, labels] of Object.values(documents)) {
         const entry = page.locator(".document-entry").filter({ has: page.getByRole("link", { name: title, exact: true }) });
+        await expect(entry, title).toHaveCount(1);
         expect(await boxes(entry), title).toEqual(labels);
       }
       const plan = page.locator(".document-entry").filter({ has: page.getByRole("link", { name: "The waiting list", exact: true }) });
       await expect(plan).toContainText(movedSays);
-      await expect(plan).toContainText("It needs an update. " + planFound);
+      await expect(plan).toContainText(planFound);
       const refused = page.locator(".document-entry").filter({ has: page.getByRole("link", { name: "Donations", exact: true }) });
       await expect(refused).toContainText("its header says \"half done\", which is none of the values it may hold");
       await expect(refused).toContainText("Where it stands against the code is not known, because its header could not be read.");
@@ -98,6 +121,7 @@ test("the tree says how much of each is built in one word, with the whole phrase
   if (await tree.isHidden()) {
     await page.locator("#tree-switch").click();
   }
+  await openBranches(tree);
   for (const [title, labels, short] of Object.values(documents)) {
     const says = tree.locator(".tree-entry-says").filter({ has: page.getByRole("link", { name: title, exact: true }) });
     await expect(says, title).toHaveCount(1);
@@ -133,7 +157,8 @@ test("a planned document names what it disagrees with, and says nothing about be
   await expect(page.locator("#about-switch")).not.toContainText("Checked against the code");
   await openLines(page);
   await expect(page.locator("#document-built")).toHaveText("How much is built: Planned, not built yet. " + movedSays);
-  await expect(page.locator("#document-unsettled-list li").first()).toContainText("It needs an update. " + planFound.replace(/\.$/, "; 1 contradiction with another document."));
+  await expect(page.locator("#document-unsettled-list li").first()).toContainText("Found wrong with the plan; 1 contradiction with another document.");
+  await expect(page.locator("#document-check")).toHaveText(planFound);
   const row = page.locator("#document-disagrees-list li");
   await expect(row).toHaveText("Lending (design) says “A tool is lent for a week.”, where this document says “A tool is lent for a month.”");
   await expect(row.getByRole("link", { name: "Lending (design)" })).toHaveAttribute("href", /\/documents\/lending#/);
@@ -144,8 +169,8 @@ test("a planned document names what it disagrees with, and says nothing about be
 test("a disagreement and being behind the code are told apart, alone and together", async ({ page }) => {
   for (const [id, disagreement, check] of [
     ["returns", true, "Checked against the code: it covers no code"],
-    ["notices", false, "Checked against the code: needs update, because the last check found the reminder described as sent by post."],
-    ["late-fees", true, "Checked against the code: needs update, because the last check found the reminder described as sent by post."],
+    ["notices", false, behindFound],
+    ["late-fees", true, partFound],
   ]) {
     await openDocument(page, id);
     await openLines(page);
@@ -167,4 +192,48 @@ test("a partly built document points to its own text, and a mark that cannot be 
     await expect(page.locator("#document-built"), id).toHaveText(says);
   }
   await expect(page.locator("#document-check")).toHaveText("Checked against the code: not known, because its header could not be read.");
+});
+
+test("a planned document a check found untrue gives the reason, the date and the passage, and says where no reason was recorded", async ({ page }) => {
+  for (const [id, says] of [["waiting-list", planFound], ["deposits", "Found wrong with the plan: The check that found this recorded no reason." + foundOn]]) {
+    await openDocument(page, id);
+    await openLines(page);
+    await expect(page.locator("#document-check"), id).toHaveText(says);
+    expect(await page.locator("#document-about").innerText(), id).not.toMatch(/checked against the code|its check|never checked|behind|needs? (an )?update/i);
+  }
+  await openDocument(page, "waiting-list");
+  await openLines(page);
+  await page.locator("#document-check").getByRole("link", { name: openPassage }).click();
+  await expect(page).toHaveURL(/\/documents\/waiting-list#how-long$/);
+  await expect(page.locator('#document-formatted [data-anchor="how-long"]')).toBeInViewport();
+});
+
+test("a document behind the code has one wording for it, folded and open, on both pages", async ({ page }) => {
+  await openDocument(page, "notices");
+  const whole = () => page.locator("#page").innerText();
+  await expect(page.locator("#about-switch")).toContainText("Behind the code");
+  expect(await whole()).not.toMatch(/needs? (an )?update/i);
+  await openLines(page);
+  await expect(page.locator("#document-check")).toHaveText(behindFound);
+  await expect(page.locator("#document-unsettled")).toHaveText("Unsettled in this document: 1. Behind the code.");
+  await expect(page.locator("#document-unsettled-list li").first()).toContainText("Behind the code.");
+  expect(await whole()).not.toMatch(/needs? (an )?update/i);
+  await openSample(page, "documents-labels", "/documents");
+  const entry = page.locator(".document-entry").filter({ has: page.getByRole("link", { name: "Notices", exact: true }) });
+  await expect(entry.locator(".document-check")).toHaveText(behindFound);
+  expect(await whole()).not.toMatch(/needs? (an )?update/i);
+});
+
+test("a new version he has to approve opens the place where he does it, from both pages", async ({ page }) => {
+  await openSample(page, "documents-waiting", "/documents/documents-pass");
+  await page.locator("#document-labels").getByRole("button", { name: "New version for you to approve" }).click();
+  await expect(page.locator("#waiting")).toBeVisible();
+  await expect(page.locator("#waiting-entries").getByRole("button", { name: /^Approve/ }).first()).toBeVisible();
+  await openSample(page, "documents-waiting", "/documents");
+  await expect(page.locator("#page")).toHaveAttribute("data-state", "ready");
+  await openBranches(page.locator("#documents-tree"));
+  const goals = page.getByRole("link", { name: "New version for you to approve" }).first();
+  await page.goto(new URL(await goals.getAttribute("href"), page.url()).toString());
+  await expect(page.locator("#waiting")).toBeVisible();
+  await expect(page.locator("#waiting-entries").getByRole("button", { name: /^Approve/ }).first()).toBeVisible();
 });

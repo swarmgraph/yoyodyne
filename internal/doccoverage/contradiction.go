@@ -55,7 +55,7 @@ func (c Contradiction) Says() string {
 		said += "; " + c.Related.Says(c.Lower, c.Upper)
 	}
 	if c.Unmarked {
-		said += "; neither is marked as needing an update, because both are product documents"
+		said += "; neither is marked to change, because both are product documents"
 	}
 	if c.Moved != "" {
 		said += fmt.Sprintf(", and the document upkeep turn on %s found %s the one that is wrong: %s", c.Upper, c.Lower, c.Moved)
