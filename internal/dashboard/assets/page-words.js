@@ -323,6 +323,13 @@ var pageWords = (function () {
     return count;
   }
 
+  // unreachable and unreadable are what each page says when its own reading gets
+  // no answer from the dashboard, and when it gets one the page cannot read:
+  // what happened, then what to do. Each starts in lower case and has no full stop,
+  // because the pages put it inside sentences of their own.
+  var unreachable = "the dashboard could not be reached, so it may have stopped; start it again with `yoyo start`, or the way you last started it, and if this page then asks for a token, paste your own or the one the dashboard printed when it started";
+  var unreadable = "the dashboard answered, but this page could not read the answer; reload the page, and if that does not help, stop the dashboard and start it again";
+
   // actOutcome is the one rule for reading what became of an act, given the
   // fetch that sent it (docs/designs/one-dashboard.md, "When a request is sent
   // to a factory again"). It answers one of three: taken, the dashboard's
@@ -415,6 +422,7 @@ var pageWords = (function () {
   return {
     stored: stored, tones: tones, said: said, epicState: epicState, tone: tone, itemTones: itemTones, itemTone: itemTone, stateWord: stateWord, labelTones: labelTones, label: label, passageTones: passageTones, passageWord: passageWord, shortLabel: shortLabel, isYours: isYours, behindTheCode: behindTheCode, wrongWithThePlan: wrongWithThePlan, foundUntrue: foundUntrue, moment: moment, duration: duration,
     underIt: underIt, shortCount: shortCount, stepLines: stepLines,
+    unreachable: unreachable, unreadable: unreadable,
     actOutcome: actOutcome, decisionNotKnown: decisionNotKnown, questionNotKnown: questionNotKnown,
     turnOff: turnOff, turnOn: turnOn, isOff: isOff
   };

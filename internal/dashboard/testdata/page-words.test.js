@@ -120,6 +120,27 @@ check("a duration is said in words, in its two largest units", () => {
   cases.forEach(([seconds, said]) => assert.strictEqual(words.duration(seconds), said, `${seconds} seconds`));
 });
 
+check("a dashboard that cannot be reached, or read, is said in ordinary words with what to do", () => {
+  assert.match(words.unreachable, /^the dashboard could not be reached, so it may have stopped; start it again with `yoyo start`/);
+  assert.match(words.unreachable, /if this page then asks for a token, paste your own/);
+  assert.match(words.unreadable, /^the dashboard answered, but this page could not read the answer; reload the page/);
+  [words.unreachable, words.unreadable].forEach((said) => assert.doesNotMatch(said, /services\.|JSON|process|fetch/));
+});
+
+// The pages take those words from the table, so none says it its own way.
+check("no page words an unreachable or unreadable dashboard for itself", () => {
+  const assets = path.join(__dirname, "..", "assets");
+  fs.readdirSync(assets).filter((name) => name.endsWith(".js") && name !== "page-words.js" && name !== "chart.umd.js").forEach((name) => {
+    const script = fs.readFileSync(path.join(assets, name), "utf8");
+    assert.doesNotMatch(script, /could not be reached \(|was not JSON|dashboard process may have stopped/, name);
+  });
+  ["dashboard", "backlog", "delivery", "documents", "document"].forEach((name) => {
+    const script = fs.readFileSync(path.join(assets, name + ".js"), "utf8");
+    assert.match(script, /pageWords\.unreachable/, name);
+    assert.match(script, /pageWords\.unreadable/, name);
+  });
+});
+
 let failed = 0;
 checks.forEach(({ name, run }) => {
   try {

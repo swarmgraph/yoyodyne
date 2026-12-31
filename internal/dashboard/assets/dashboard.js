@@ -4367,7 +4367,7 @@ var standingWarningAgeSeconds = 5 * 60;
         decision.options.forEach(function (option) { list.appendChild(el("li", null, option.trim())); });
         offered.appendChild(list);
       }
-      offered.appendChild(el("p", "decide-needs", "To answer it here, or ask about it first, use your own dashboard token, held by a person granted " + (decision.needs || []).join(" and ") + "."));
+      offered.appendChild(el("p", "decide-needs", "To answer it here, or ask about it first, you need your own dashboard token and permission to decide what this product is for."));
       actions.appendChild(offered);
       return;
     }
@@ -5082,7 +5082,7 @@ var standingWarningAgeSeconds = 5 * 60;
           }
           return body;
         }, function () {
-          onFailure(response.status + " " + response.statusText + ", and the answer was not JSON", response.status);
+          onFailure(pageWords.unreadable, response.status);
           return null;
         });
       })
@@ -5091,8 +5091,8 @@ var standingWarningAgeSeconds = 5 * 60;
           onBody(body);
         }
       })
-      .catch(function (error) {
-        onFailure("the dashboard could not be reached (" + error.message + "); the yoyo dashboard process may have stopped, and starting it again prints a new token unless services.dashboard.token names a stored one");
+      .catch(function () {
+        onFailure(pageWords.unreachable);
       });
   }
 

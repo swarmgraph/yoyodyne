@@ -228,7 +228,7 @@
         }
         return waitingIn(body);
       }, function () {
-        return { state: "error", problem: response.status + " " + response.statusText + ", and the answer was not JSON" };
+        return { state: "error", problem: pageWords.unreadable };
       });
     }).catch(function (error) {
       return { state: "error", problem: error.message };
@@ -328,7 +328,7 @@
           }
           return body;
         }, function () {
-          throw new Error(response.status + " " + response.statusText + ", and the answer was not JSON");
+          throw new Error(pageWords.unreadable);
         });
       })
       .then(function (body) {
@@ -341,7 +341,7 @@
       })
       .catch(function (error) {
         failed(error.name === "TypeError"
-          ? "the dashboard could not be reached (" + error.message + "); the yoyo dashboard process may have stopped"
+          ? pageWords.unreachable
           : error.message, "Reloading this page asks again.");
       });
   }
@@ -6097,7 +6097,7 @@
         }
         return body;
       }, function () {
-        throw new Error(response.status + " " + response.statusText + ", and the answer was not JSON");
+        throw new Error(pageWords.unreadable);
       });
     }).then(function (body) {
       threadReads -= 1;
@@ -7275,7 +7275,7 @@
         }
         return body;
       }, function () {
-        throw new Error(response.status + " " + response.statusText + ", and the answer was not JSON");
+        throw new Error(pageWords.unreadable);
       });
     });
     return Promise.all([later, readTree(current)]).then(function (both) {

@@ -164,7 +164,7 @@
           }
           return body;
         }, function () {
-          throw new Error(response.status + " " + response.statusText + ", and the answer was not JSON");
+          throw new Error(pageWords.unreadable);
         });
       })
       .then(function (body) {
@@ -179,7 +179,7 @@
           return;
         }
         failed(error.message.indexOf("Failed to fetch") >= 0 || error.name === "TypeError"
-          ? "the dashboard could not be reached (" + error.message + "); the yoyo dashboard process may have stopped"
+          ? pageWords.unreachable
           : error.message);
         schedule(current);
       });

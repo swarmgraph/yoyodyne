@@ -37,7 +37,7 @@ func TestAJudgmentIsRefusedFromAnyoneElseAndWhereItSaysTooLittle(t *testing.T) {
 		says                    string
 	}{
 		{"the shared token", decidePath, judgmentOf, w.server.Token(), http.StatusForbidden, "needs your own dashboard token"},
-		{"a person without the grant", decidePath, judgmentOf, readerToken, http.StatusForbidden, "own-intent"},
+		{"a person without the grant", decidePath, judgmentOf, readerToken, http.StatusForbidden, "recording whether a passage holds needs it"},
 		{"at the ask address", askPath, judgmentOf, ownerToken, http.StatusBadRequest, "is judged at"},
 		{"beside a verdict", decidePath, strings.Replace(judgmentOf, `{"judgment"`, `{"verdict":"approve","judgment"`, 1), ownerToken, http.StatusBadRequest, "nothing else"},
 		{"no revision", decidePath, strings.Replace(judgmentOf, `"changed":3,`, "", 1), ownerToken, http.StatusBadRequest, "the revision"},
