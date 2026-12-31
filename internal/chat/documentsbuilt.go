@@ -192,6 +192,7 @@ func (s *Session) unbuiltNamed(ctx context.Context, text string) []artifact.Arti
 		return nil
 	}
 	var unbuilt []artifact.Artifact
+	var marks map[string]string
 	for _, document := range set.InForce() {
 		if !artifact.CarriesBuilt(document.Kind) || !document.NamedIn(text) {
 			continue
@@ -206,6 +207,12 @@ func (s *Session) unbuiltNamed(ctx context.Context, text string) []artifact.Arti
 				document = landed
 			}
 		}
+		if marks == nil && s.options.DocumentMarks != nil {
+			if marks, err = s.options.DocumentMarks(ctx); err != nil || marks == nil {
+				marks = map[string]string{}
+			}
+		}
+		document = readmodel.Marked([]artifact.Artifact{document}, marks)[0]
 		if readmodel.NotWhollyBuilt(document) {
 			unbuilt = append(unbuilt, document)
 		}

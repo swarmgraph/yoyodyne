@@ -1005,6 +1005,23 @@
     }
   }
 
+  // markUnread is the line under how much of the document is built. It is kept
+  // apart from that line, which is written again whenever the labels are.
+  var markUnread = document.createElement("p");
+  markUnread.id = "document-built-unread";
+  markUnread.hidden = true;
+  document.getElementById("document-built").insertAdjacentElement("afterend", markUnread);
+
+  // drawMarkUnread says there what could not be read for the documents' marks,
+  // so a label that may be out of date is not passed off as settled. A document
+  // whose label says no such thing, or that has none, shows nothing.
+  function drawMarkUnread(reading, documents) {
+    var says = (reading.labels || []).some(function (label) { return ["planned", "partly-built", "built"].indexOf(label.state) >= 0; });
+    var why = (says && documents.marks_problem) || "";
+    markUnread.textContent = why && "This may be out of date: " + why.replace(/\.$/, "") + ".";
+    markUnread.hidden = !why;
+  }
+
   // dueAgainstCode is what is unsettled in the document because of the code
   // alone, in words, and empty where nothing is.
   function dueAgainstCode(reading, standing) {
@@ -1023,12 +1040,15 @@
     var things = [];
     var due = dueAgainstCode(reading, standing);
     var untrue = !!due && standing.code_state === "needs update";
-    if (due || contradictions.length > 0) {
+    // A question about its mark is no result of a check against the code.
+    var marks = [standing && standing.untrue_by_reading, standing && standing.mark_question].filter(Boolean);
+    if (due || contradictions.length > 0 || marks.length > 0) {
       var why = due && !untrue && planned(reading) && standing.plan_finding;
       var says = due ? [due + (why ? ". " + why.replace(/\.$/, "") : "")] : [];
       if (contradictions.length > 0) {
         says.push(contradictions.length === 1 ? "1 contradiction with another document" : contradictions.length + " contradictions with other documents");
       }
+      marks.forEach(function (mark) { says.push(mark.replace(/\.$/, "")); });
       var links = due && (untrue || !planned(reading)) ? [{ words: "See what was found", check: true }] : [];
       var placed = (reading.conflicts || []).filter(function (conflict) {
         return conflict.passage && (conflict.unmarked || contradictions.some(function (found) {
@@ -1117,6 +1137,7 @@
       text("document-stage", stage.says + holds);
     }
     document.getElementById("document-stage").setAttribute("data-stage", stage.stage || "not known");
+    drawMarkUnread(reading, documents);
     var standing = standingOf(documents, reading.id);
     var place = !documents.problem && (documents.tree || []).find(function (line) { return line.id === reading.id; });
     // One that covers code and is not in the reading's list was not checked,
@@ -1156,6 +1177,9 @@
       (reading.conflicts || []).filter(function (conflict) { return conflict.unmarked; }));
     if (contradictions.length > 0) {
       unsettled.push(plural(contradictions.length, "contradiction") + " with another document");
+    }
+    if (standing && (standing.mark_question || standing.untrue_by_reading)) {
+      unsettled.push("How much of it is built is in question");
     }
     var problems = reading.problems || [];
     if (problems.length > 0) {

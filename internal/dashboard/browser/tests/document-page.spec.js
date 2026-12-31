@@ -718,6 +718,52 @@ for (const size of sizes) {
       await expect(page.locator("#document-unsettled-list li")).toHaveCount(1);
     });
 
+    test("a document that covers no code still says so while how much of it is built is in question", async ({ page }) => {
+      const why = "How much of it is built has to be read from the code, because nobody has read the code for it yet.";
+      await settledOverview(page);
+      await page.route("**/api/documents", async (route) => {
+        const response = await route.fetch();
+        const body = await response.json();
+        body.unmarked = [];
+        body.documents = body.documents.filter((listed) => listed.id !== "overview").concat({ id: "overview", title: "Overview", state: "needs review", finding: why, mark_question: why });
+        Object.assign(body.tree.find((line) => line.id === "overview"), { unsettled: 1 });
+        await route.fulfill({ response, json: body });
+      });
+      await openDocument(page, "overview");
+      await openLines(page);
+      await expect(page.locator("#about-switch")).toHaveText("Unsettled in this document: 1. Checked against the code: covers no code Threads: none.");
+      await expect(page.locator("#document-check")).toHaveText("Checked against the code: it covers no code, so it is not checked against the code.");
+      await expect(page.locator("#document-unsettled-list li")).toHaveText([why]);
+    });
+
+    test("a document's page says when how much of it is built may be out of date, and why", async ({ page }) => {
+      const why = "how much of each document is built is shown as it was last said, because the work recorded as building it could not be read: the tracker is locked";
+      const line = page.locator("#document-built-unread");
+      await openDocument(page, "dashboard");
+      await openLines(page);
+      await expect(page.locator("#document-built")).toBeVisible();
+      await expect(line).toBeHidden();
+      await page.route("**/api/documents", async (route) => {
+        const response = await route.fetch();
+        await route.fulfill({ response, json: { ...(await response.json()), marks_problem: why } });
+      });
+      await openDocument(page, "dashboard");
+      await openLines(page);
+      await expect(page.locator("#document-built")).toBeVisible();
+      await expect(line).toHaveText("This may be out of date: " + why + ".");
+      await expect(line).toBeVisible();
+      // One whose header could not be read has no answer to be out of date, and
+      // the goals say what is wanted, so nothing says how much of them is built.
+      await openDocument(page, "documents-pass");
+      await openLines(page);
+      await expect(page.locator("#document-built")).toContainText("could not be read");
+      await expect(line).toBeHidden();
+      await openDocument(page, "sample-goals");
+      await openLines(page);
+      await expect(page.locator("#document-built")).toBeHidden();
+      await expect(line).toBeHidden();
+    });
+
     test("each unsettled thing is listed with a way to its place, as many as the folded line and the tree count", async ({ page }) => {
       const list = page.locator("#document-unsettled-list");
       // The folded line shows the read model's count for the document, which is
