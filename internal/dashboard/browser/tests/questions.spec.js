@@ -251,7 +251,7 @@ test("a session that may not answer is shown the question, its choices and what 
     await questions.openAs(token);
     await expect(page.locator("#decide-fields")).toContainText("Should the goals admit hosted billing");
     await expect(page.locator("#decide-actions")).toContainText("Leave it out of scope");
-    await expect(page.locator("#decide-actions")).toContainText("use your own dashboard token, held by a person granted own-intent");
+    await expect(page.locator("#decide-actions")).toContainText("you need your own dashboard token and permission to decide what this product is for");
     await expect(page.locator("#decide-switch-token")).toBeVisible();
     for (const name of ["Send this answer", "Ask first"]) {
       await expect(act(page, name)).toHaveCount(0);

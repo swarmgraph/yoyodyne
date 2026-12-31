@@ -174,9 +174,10 @@ role's conversation is taking a turn: send it again once the turn has ended. It
 never reaches the role twice.
 
 Where your token may not answer, the window shows the question and its choices
-with what is needed: your own dashboard token, held by a person granted
-`own-intent`. It shows no button that would be refused. On a document's own page
-a question can be asked about, and is answered from the main page.
+with what is needed: your own dashboard token, and permission to decide what the
+product is for, which is the `own-intent` grant. It shows no button that would
+be refused. On a document's own page a question can be asked about, and is
+answered from the main page.
 
 A document's own page takes the same decisions, by the same rules, from
 [its list of what waits on you](reading-a-document-page.md#what-waits-on-you).
@@ -309,7 +310,12 @@ A person acts only where they hold the grant the decision needs:
   change to a document the Lead Product Manager owns.
 
 Asking first is held to the same grant as deciding, because it is the first
-half of deciding. A person without it is refused naming the grant.
+half of deciding. A person without it is refused in words that say which
+permission is missing and what to do, and not the grant's name:
+
+- `own-intent` reads as permission to decide what this product is for;
+- `decide-amendments` reads as permission to decide changes proposed to this
+  product's documents.
 
 ## What the page refuses
 

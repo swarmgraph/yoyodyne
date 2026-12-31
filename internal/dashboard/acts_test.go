@@ -340,7 +340,7 @@ func TestAPersonAnswersAQuestionFromThePage(t *testing.T) {
 	w, actor := acting(t)
 	for name, each := range map[string]struct{ token, says string }{
 		"the shared token":            {w.server.Token(), "cannot answer a question"},
-		"a person without own-intent": {readerToken, "own-intent"},
+		"a person without own-intent": {readerToken, "answering this question, or asking about it, needs it"},
 	} {
 		response, body := w.act(decidePath, answerTo("1"), bearer(each.token))
 		if response.StatusCode != http.StatusForbidden || !strings.Contains(body, each.says) {
@@ -368,7 +368,7 @@ func TestAPersonWithoutTheGrantIsRefusedWithIt(t *testing.T) {
 	w, actor := acting(t)
 	for _, decision := range []readmodel.OperatorDecision{architectDoc, document} {
 		response, body := w.act(decidePath, approveOf(decision), bearer(readerToken))
-		if response.StatusCode != http.StatusForbidden || !strings.Contains(body, "colleague does not hold") {
+		if response.StatusCode != http.StatusForbidden || !strings.Contains(body, "You are signed in as colleague, who does not have permission to decide ") {
 			t.Fatalf("%s: %d %s", decision.ID, response.StatusCode, body)
 		}
 	}
@@ -380,12 +380,40 @@ func TestAPersonWithoutTheGrantIsRefusedWithIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	response, body := partial.act(decidePath, approveOf(goalsChange), bearer(ownerToken))
-	if response.StatusCode != http.StatusForbidden || !strings.Contains(body, `own-intent`) {
+	if response.StatusCode != http.StatusForbidden {
 		t.Fatalf("a change to the goals without own-intent: %d %s", response.StatusCode, body)
+	}
+	if want := "You are signed in as reviewer, who does not have permission to decide what this product is for, and approving, declining, or asking about this needs it. Nothing was done. Ask the person who has that permission to do this. If that is not you, choose Use a different token and paste your own."; !strings.Contains(body, want) {
+		t.Fatalf("the refusal reads %s, want %q", body, want)
 	}
 	if response, body := partial.act(decidePath, approveOf(architectDoc), bearer(ownerToken)); response.StatusCode != http.StatusOK {
 		t.Fatalf("a change to a design with decide-amendments: %d %s", response.StatusCode, body)
 	}
+}
+
+// A person refused for want of a permission reads it in ordinary words, never
+// as the configuration writes it, whichever grant and act it is.
+func TestTheRefusalForAMissingPermissionNamesNoStoredValue(t *testing.T) {
+	t.Parallel()
+	w, actor := acting(t)
+	for name, each := range map[string]struct{ path, body, says string }{
+		"a document":              {decidePath, approveOf(document), "permission to decide what this product is for"},
+		"a proposed change":       {decidePath, approveOf(architectDoc), "permission to decide changes proposed to this product's documents"},
+		"a question":              {decidePath, answerTo("1"), "permission to decide what this product is for"},
+		"a judgment of a passage": {decidePath, judgmentOf, "Nothing was recorded."},
+		"a question on a passage": {askPath, passageQuestion, "Nothing was sent."},
+	} {
+		response, body := w.act(each.path, each.body, bearer(readerToken))
+		if response.StatusCode != http.StatusForbidden || !strings.Contains(body, each.says) || !strings.Contains(body, "Ask the person who has that permission") {
+			t.Errorf("%s: %d %s, want it refused saying %q and what to do", name, response.StatusCode, body, each.says)
+		}
+		for _, grant := range []config.Grant{config.GrantOwnIntent, config.GrantDirectWork, config.GrantDecideAmendments} {
+			if strings.Contains(body, string(grant)) {
+				t.Errorf("%s: the refusal names the stored permission %q: %s", name, grant, body)
+			}
+		}
+	}
+	actor.nothingDone(t)
 }
 
 // Anything but the acts the page takes is refused with the reason, and nothing about

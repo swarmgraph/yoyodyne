@@ -516,7 +516,7 @@ func (s *Server) serveJudgment(writer http.ResponseWriter, request *http.Request
 		return
 	}
 	if !person.Holds(config.GrantOwnIntent) {
-		refuse(writer, request, http.StatusForbidden, fmt.Sprintf("%s does not hold %q, which judging a document's passage needs; nothing was recorded", person.Name, config.GrantOwnIntent))
+		refuse(writer, request, http.StatusForbidden, noPermission(person, config.GrantOwnIntent, "recording whether a passage holds", "recorded"))
 		return
 	}
 	judgment := act.Judgment
@@ -564,7 +564,7 @@ func (s *Server) servePassageAsk(writer http.ResponseWriter, request *http.Reque
 		return
 	}
 	if !person.Holds(config.GrantOwnIntent) {
-		refuse(writer, request, http.StatusForbidden, fmt.Sprintf("%s does not hold %q, which asking about or editing a document's passage needs; nothing was sent", person.Name, config.GrantOwnIntent))
+		refuse(writer, request, http.StatusForbidden, noPermission(person, config.GrantOwnIntent, "asking about a passage or suggesting an edit to it", "sent"))
 		return
 	}
 	passage := *act.Passage
@@ -705,16 +705,35 @@ func (a actRequest) problem(path string) string {
 // where they may. Asking about a decision is held to the same grant as making
 // it, because the ask is the first half of making it.
 func missingGrant(person Person, decision readmodel.OperatorDecision) string {
-	deciding := "deciding"
+	act := "approving, declining, or asking about this"
 	if decision.Kind.Answered() {
-		deciding = "answering"
+		act = "answering this question, or asking about it,"
 	}
 	for _, grant := range decision.NeededGrants() {
 		if !person.Holds(grant) {
-			return fmt.Sprintf("%s does not hold %q, which %s a %s needs; nothing was done", person.Name, grant, deciding, decision.Label)
+			return noPermission(person, grant, act, "done")
 		}
 	}
 	return ""
+}
+
+// noPermission is the refusal for a person without the grant an act needs. It
+// is read by the person at the page, so it says the permission in ordinary
+// words rather than as the configuration writes it, and what they can do.
+// undone is what did not happen: "done", "recorded" or "sent".
+func noPermission(person Person, grant config.Grant, act, undone string) string {
+	return fmt.Sprintf("You are signed in as %s, who does not have permission to %s, and %s needs it. Nothing was %s. Ask the person who has that permission to do this. If that is not you, choose Use a different token and paste your own.", person.Name, permissionWords(grant), act, undone)
+}
+
+// permissionWords is what a grant lets a person do, to follow "permission to".
+func permissionWords(grant config.Grant) string {
+	switch grant {
+	case config.GrantOwnIntent:
+		return "decide what this product is for"
+	case config.GrantDecideAmendments:
+		return "decide changes proposed to this product's documents"
+	}
+	return "do this"
 }
 
 func describeKinds() string {

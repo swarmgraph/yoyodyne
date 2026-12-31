@@ -163,7 +163,7 @@ func TestAnAskAboutAPassageIsRefusedWithItsReason(t *testing.T) {
 		says             string
 	}{
 		{"the shared token", askPath, passageQuestion, w.server.Token(), http.StatusForbidden, "needs your own dashboard token"},
-		{"a person without the grant", askPath, passageQuestion, readerToken, http.StatusForbidden, `colleague does not hold \"own-intent\"`},
+		{"a person without the grant", askPath, passageQuestion, readerToken, http.StatusForbidden, "asking about a passage or suggesting an edit to it needs it"},
 		{"at the decide address", decidePath, passageQuestion, ownerToken, http.StatusBadRequest, "nothing about it is decided"},
 		{"with a decision named", askPath, strings.Replace(passageQuestion, `{"passage"`, `{"kind":"document","passage"`, 1), ownerToken, http.StatusBadRequest, "nothing waiting on a decision"},
 		{"a document not of an id's shape", askPath, strings.Replace(passageQuestion, `"documents-pass"`, `"../brief"`, 1), ownerToken, http.StatusBadRequest, "by its id"},
