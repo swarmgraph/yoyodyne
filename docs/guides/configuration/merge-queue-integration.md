@@ -612,12 +612,14 @@ candidate's own event stream under the product's merge queues.
 the dashboard has a section for them, both from the shared read model: each
 entry in the order it is worked, named by its work item's identifier and title,
 with its queue mode, where it stands — waiting, verifying, failed, waiting on the
-target, verified, landing, waiting for GitHub to be ready to merge it, held by
-the forge, uncertain, landed, handed back, or
+target, verified, landing, waiting for GitHub to be ready to merge it, merging,
+merging but held by GitHub, uncertain, landed, handed back, or
 released — and why, and what the queue's last pass found. Only a landing the
 queue confirmed on the target reads as landed: an approval, or a candidate that
-passed its checks and review, never does, and a merge asked of the target or the forge whose
-outcome nothing has established reads as uncertain.
+passed its checks and review, never does. A merge asked of GitHub reads as
+merging until GitHub reports the pull request merged and the target holds it, and
+nothing records the change as landed before that; a move of the local target
+whose outcome nothing has established reads as uncertain.
 
 Each entry the queue has not finished with also says what the queue is doing
 with it now — which check is running, its review, landing, waiting on GitHub —

@@ -152,6 +152,61 @@ func TestEachQueueStepIsShownWithTheMomentItBegan(t *testing.T) {
 	}
 }
 
+// From the harness asking GitHub to merge until the landing is confirmed the
+// entry is merging, never landed, whatever GitHub has answered so far; a merge
+// GitHub refused is neither.
+func TestAMergeAskedForIsShownAsMergingUntilItsLandingIsConfirmed(t *testing.T) {
+	t.Parallel()
+	entry := fixtureEntry(1, "yoyodyne-ifd.429.274", "Say merging", runstate.MergeQueueHarness)
+	generation := stepGeneration(entry, stepMoment)
+	asked, answered := stepMoment.Add(time.Minute), stepMoment.Add(2*time.Minute)
+	show := func(settled *runstate.MergeQueueSettlement, change func(*runstate.MergeQueuePromotionAttempt)) QueueEntryStanding {
+		landing := runstate.NewMergeQueueLanding(entry)
+		landing.Attempts = []runstate.MergeQueuePromotionAttempt{{
+			Number: 1, Path: runstate.MergeQueueLandThroughPullRequest, Generation: 1, PullRequest: 1697, IntendedAt: stepMoment,
+			Mutations: []runstate.MergeQueueMutationRecord{{Mutation: runstate.MergeQueueRequestMerge, RequestedAt: asked, Settled: settled}},
+		}}
+		if change != nil {
+			change(&landing.Attempts[0])
+		}
+		return readQueueOf(t, entry, []runstate.MergeQueueGeneration{generation}, &landing, nil)
+	}
+	settledAs := func(result runstate.MergeQueueMutationResult) *runstate.MergeQueueSettlement {
+		return &runstate.MergeQueueSettlement{Result: result, At: answered}
+	}
+	foundMerged := func(attempt *runstate.MergeQueuePromotionAttempt) {
+		attempt.Withdrawal = &runstate.MergeQueueWithdrawal{PullRequest: 1697,
+			Settled: &runstate.MergeQueueWithdrawalSettlement{Result: runstate.MergeQueueWithdrawalLanded, At: answered}}
+	}
+	for name, got := range map[string]QueueEntryStanding{
+		"asked and unanswered":         show(nil, nil),
+		"accepted":                     show(settledAs(runstate.MergeQueueMutationDone), nil),
+		"merged before its withdrawal": show(settledAs(runstate.MergeQueueMutationQueued), foundMerged),
+	} {
+		if got.State != QueueEntryMerging || got.Landed != "" || got.Finished() {
+			t.Errorf("%s: entry = %#v, want it merging and not landed", name, got)
+		}
+		assertStep(t, name, got, "merging pull request 1697", asked)
+	}
+	if held := show(settledAs(runstate.MergeQueueMutationQueued), nil); held.State != QueueEntryForgeHolds {
+		t.Errorf("held merge is %q, want %q", held.State, QueueEntryForgeHolds)
+	}
+	for _, state := range []QueueEntryState{QueueEntryMerging, QueueEntryForgeHolds} {
+		if label := state.Label(); !strings.HasPrefix(label, "merging") || !strings.HasSuffix(label, "not landed yet") {
+			t.Errorf("%s is labelled %q, want it said as merging and not landed", state, label)
+		}
+	}
+	if refused := show(settledAs(runstate.MergeQueueMutationNotMade), nil); refused.State != QueueEntryLanding || refused.Landed != "" || !strings.Contains(refused.Why, "GitHub did not make the merge of pull request 1697") {
+		t.Errorf("refused merge = %#v, want it said as not made", refused)
+	}
+	landed := show(settledAs(runstate.MergeQueueMutationDone), func(attempt *runstate.MergeQueuePromotionAttempt) {
+		attempt.Landed = &runstate.MergeQueueLanded{Commit: generation.Candidate, ConfirmedAt: answered}
+	})
+	if landed.State != QueueEntryRecording || landed.Landed != generation.Candidate {
+		t.Errorf("confirmed landing = %#v, want it landed", landed)
+	}
+}
+
 // The head of the queue waiting for its candidate has waited since the entry
 // ahead of it left, not since it was admitted; an entry admitted before the
 // one the queue chose first is shown as passed over, with the rule that chose

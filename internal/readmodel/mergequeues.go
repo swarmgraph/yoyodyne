@@ -62,6 +62,10 @@ const (
 	QueueEntryVerified QueueEntryState = "verified"
 	// QueueEntryLanding is a promotion under way.
 	QueueEntryLanding QueueEntryState = "landing"
+	// QueueEntryMerging is a merge asked of the forge that nothing has confirmed
+	// yet: the forge has not answered, or it took the request and the pull
+	// request has not been read as merged with the target holding it.
+	QueueEntryMerging QueueEntryState = "merging"
 	// QueueEntryForgeHolds is a merge the forge accepted and holds.
 	QueueEntryForgeHolds QueueEntryState = "forge-holds"
 	// QueueEntryAwaitsForge is a candidate whose pull request is open and whose
@@ -106,8 +110,10 @@ func (s QueueEntryState) Label() string {
 		return "verified, not landed yet"
 	case QueueEntryLanding:
 		return "landing, not confirmed yet"
+	case QueueEntryMerging:
+		return "merging, not landed yet"
 	case QueueEntryForgeHolds:
-		return "held by the forge, not landed yet"
+		return "merging, held by GitHub until its requirements are met, not landed yet"
 	case QueueEntryAwaitsForge:
 		return "waiting for GitHub to be ready to merge it, not landed yet"
 	case QueueEntryUncertain:
@@ -844,6 +850,10 @@ func placedByLanding(read *QueueEntryStanding, landing runstate.MergeQueueLandin
 	}
 	read.Generation = attempt.Generation
 	if record, unsettled := attempt.Unsettled(); unsettled {
+		if record.Mutation == runstate.MergeQueueRequestMerge {
+			read.State, read.Why = QueueEntryMerging, fmt.Sprintf("GitHub was asked to merge pull request %d and its answer is not recorded yet; nothing has landed until GitHub reports it merged", attempt.PullRequest)
+			return true
+		}
 		read.State, read.Why = QueueEntryUncertain, fmt.Sprintf("landing attempt %d asked for %s, and nothing has established what became of it yet", attempt.Number, stepWords(record.Mutation, landing.TargetBranch, attempt.PullRequest))
 		return true
 	}
@@ -855,9 +865,21 @@ func placedByLanding(read *QueueEntryStanding, landing runstate.MergeQueueLandin
 		read.State, read.Landed, read.Why = QueueEntryRecording, attempt.Landed.Commit, fmt.Sprintf("landed as %s; recording the landing is not finished", shortened(attempt.Landed.Commit))
 		return true
 	}
-	if requested, asked := attempt.Mutation(runstate.MergeQueueRequestMerge); asked && requested.Settled != nil && requested.Settled.Result == runstate.MergeQueueMutationQueued {
-		read.State, read.Why = QueueEntryForgeHolds, fmt.Sprintf("the forge holds the merge of pull request %d until its own requirements are met; nothing has landed yet", attempt.PullRequest)
-		return true
+	if requested, asked := attempt.Mutation(runstate.MergeQueueRequestMerge); asked && requested.Settled != nil {
+		// A withdrawal the forge's merge got to first says the merge was made,
+		// whatever the request's own answer was.
+		found := attempt.Withdrawal != nil && attempt.Withdrawal.Settled.Result == runstate.MergeQueueWithdrawalLanded
+		switch {
+		case found || requested.Settled.Result == runstate.MergeQueueMutationDone:
+			read.State, read.Why = QueueEntryMerging, fmt.Sprintf("GitHub accepted the merge of pull request %d; it is recorded as landed once GitHub reports it merged and %s holds it", attempt.PullRequest, landing.TargetBranch)
+			return true
+		case requested.Settled.Result == runstate.MergeQueueMutationQueued:
+			read.State, read.Why = QueueEntryForgeHolds, fmt.Sprintf("the forge holds the merge of pull request %d until its own requirements are met; nothing has landed yet", attempt.PullRequest)
+			return true
+		case requested.Settled.Result == runstate.MergeQueueMutationNotMade:
+			read.State, read.Why = QueueEntryLanding, fmt.Sprintf("GitHub did not make the merge of pull request %d that landing attempt %d asked for; nothing has landed", attempt.PullRequest, attempt.Number)
+			return true
+		}
 	}
 	if n := len(attempt.Mutations); n > 0 && attempt.Next() == runstate.MergeQueueRequestMerge && attempt.PullRequest > 0 &&
 		attempt.Mutations[n-1].Settled != nil && attempt.Mutations[n-1].Settled.Result == runstate.MergeQueueMutationDone {
