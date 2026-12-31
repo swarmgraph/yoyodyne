@@ -94,6 +94,9 @@ type PassageEdit struct {
 	ImpactState string         `json:"impact_state,omitempty"`
 	Impact      *ImpactAccount `json:"impact,omitempty"`
 	account     *artifact.Impact
+	// landing is the commit that landed the edit, empty for one the history read
+	// does not reach.
+	landing string
 }
 
 // OutcomeEvidence is one evidence entry an already-true outcome names. Gone
@@ -206,6 +209,17 @@ type passageHistory struct {
 	notRead    int
 	unread     []string
 	textUnread bool
+	// pairs is which passage of the next older version each passage of a version
+	// continues, by the version's index, kept because one history is followed
+	// back for many passages.
+	pairs map[int]map[int]int
+}
+
+func (h passageHistory) continued(i int) map[int]int {
+	if h.pairs[i] == nil {
+		h.pairs[i] = artifact.ContinuedPassages(h.versions[i+1].passages, h.versions[i].passages)
+	}
+	return h.pairs[i]
 }
 
 // readHistory is the history of the document line names up to commit, for
@@ -219,7 +233,7 @@ func readHistory(ctx context.Context, commit string, line TreeDocument, newest *
 	if err != nil {
 		return passageHistory{}, fmt.Errorf("read the history of %s at %s: %w", line.Path, shortCommit(commit), err)
 	}
-	history := passageHistory{newest: newest, notRead: max(0, len(commits)-MaxOutcomeCommits)}
+	history := passageHistory{newest: newest, pairs: map[int]map[int]int{}, notRead: max(0, len(commits)-MaxOutcomeCommits)}
 	for _, landed := range commits[:len(commits)-history.notRead] {
 		version := readVersion(ctx, landed.ID, line, read)
 		switch {
@@ -253,11 +267,11 @@ func (h passageHistory) edits(at int) []PassageEdit {
 		revised := h.broughtItsChangedLine(i)
 		before := -1
 		if older != nil && at >= 0 {
-			if earlier, continued := artifact.ContinuedPassages(older.passages, version.passages)[at]; continued {
+			if earlier, continued := h.continued(i)[at]; continued {
 				before = earlier
 			}
 		}
-		edit := PassageEdit{Revision: version.revision, At: h.commits[i].At, State: EditNotRecorded}
+		edit := PassageEdit{Revision: version.revision, At: h.commits[i].At, State: EditNotRecorded, landing: h.commits[i].ID}
 		if at >= 0 {
 			edit.After = version.passages[at].Words
 		}

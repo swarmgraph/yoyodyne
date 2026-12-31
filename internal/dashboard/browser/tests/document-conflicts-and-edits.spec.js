@@ -1,7 +1,8 @@
 // On a document's page: the Conflicts view's lists of agreed passages the
 // product breaks and passages not checked, the evidence an edit recorded as
 // already true names, what the editor says of changes already waiting to the
-// passage, the document's title being shown once, and what the page says of an
+// passage, what the Changes view says each change set in motion, the document's
+// title being shown once, and what the page says of an
 // edit submitted from a passage the reader has since left. It runs in the desktop project, at 1366 by
 // 850 and at 390 by 844, as document-page.spec.js does, on the documents
 // sample. The document is made as long as docs/overview.md, and what the tests
@@ -217,6 +218,149 @@ for (const size of sizes) {
       await show();
       await expect(entry).toContainText("Evidence, in the role's words: “the loan check passed”. These words are as the role wrote them, and have not been checked.");
       await expect(entry.getByRole("button")).toHaveCount(0);
+    });
+
+    // changed answers the Changes list with one change of the passages given, each
+    // as [what the change says, what became of it], and counts what is asked.
+    async function changed(page, passages, more = {}) {
+      const landed = "a1".repeat(20);
+      const asked = [];
+      await page.route("**/api/document-changes?*", (route) => route.fulfill({ json: { commit, landings: [{ commit: landed, at: "2026-12-20T18:00:00Z", revision: 9, passages: passages.map(([change]) => ({ what: "reworded", before: "x", after: "y", ...change })) }] } }));
+      await page.route(`**/api/documents/${id}/change-outcomes`, (route) => {
+        asked.push(route.request().url());
+        return route.fulfill(more.answer || { json: { commit, landings: { [landed]: passages.map(([, entry]) => entry) }, ...more } });
+      });
+      await opened(page);
+      await page.locator("#open-changes").click();
+      await expect(page.locator("#changes")).toHaveAttribute("data-state", "ready");
+      return asked;
+    }
+    const recorded = (outcome, names, more) => ({ agreed: true, edit: { revision: 9, state: "recorded", outcome, names }, ...more });
+    const work = (identifier, title, landed) => ({ id: identifier, title, state: "Not finished", says: "", landed });
+
+    test("Changes says under each passage what became of the edit, the work it names and whether that landed, in one request and ten passages at a time", async ({ page }) => {
+      const lent = { passage: "p1.1" };
+      const passages = [
+        [lent, { agreed: true, edit: { revision: 9, state: "recorded", outcome: "open", moves: "architect", opened: "2026-12-20T10:00:00Z" } }],
+        [lent, recorded("already-true", "the loan check passed")],
+        [lent, recorded("existing-work", "ex-1", { item: work("ex-1", "Lend a tool for a week", [{ commit: "b".repeat(40), at: "2026-12-21T18:30:00Z", says: "" }]) })],
+        [lent, recorded("new-work", "ex-2", { item: work("ex-2", "Remind a neighbour the day before " + "a tool is due ".repeat(8)) })],
+        [lent, recorded("replaced", "10")],
+        [lent, recorded("declined", "too long a loan")],
+        [lent, recorded("wording-only")],
+        [lent, { agreed: true, edit: { revision: 1, state: "before-outcomes" } }],
+        [lent, { agreed: true, edit: { revision: 8, state: "not-recorded" } }],
+        [{ passage: "sample-goals/1" }, { agreed: false }],
+        [lent, { agreed: true, unread: "the document as the change at 5a5a5a5a5a5a left it: not held" }],
+        [{ what: "removed", after: "" }, recorded("declined", "nobody asked for it")],
+        [{ what: "removed", after: "" }, recorded("new-work", "ex-2", { item: work("ex-2", "Remind a neighbour") })],
+      ];
+      const asked = await changed(page, passages, { merges_not_read: 4704 });
+      const became = page.locator("#changes-new .view-became");
+      await expect(became).toHaveCount(10);
+      await page.getByRole("button", { name: "Show all 13 changed passages" }).click();
+      await expect(became).toHaveCount(13);
+      const says = [
+        ["Outcome: Open, with no outcome yet. Who moves it next: the architect."], ["Outcome: Satisfied, with evidence"],
+        ["Outcome: Covered by existing work", "Lend a tool for a week (ex-1)", "State: Not finished", "A change for it landed Dec 21, 10:30 PST."],
+        ["Outcome: New work", "(ex-2)", "State: Not finished", "No landed change for it was found. 4704 older merge commits were not read."],
+        ["Outcome: Superseded. Replaced by revision 10."], ["Outcome: Declined, with a reason"], ["Outcome: Wording only"],
+        ["Outcome: Made before outcomes were kept"], ["Outcome: None recorded"], ["This is not an agreed passage, so no outcome is kept for it."],
+        ["What became of this edit is not known. This could not be read: the document as the change at 5a5a5a5a5a5a left it: not held."],
+        ["Outcome: Declined, with a reason", "Why it was declined: nobody asked for it"], ["Outcome: New work", "Remind a neighbour (ex-2)"],
+      ];
+      for (const [at, lines] of says.entries()) {
+        for (const line of lines) {
+          await expect(became.nth(at)).toContainText(line);
+        }
+      }
+      for (const at of [7, 8, 9]) {
+        await expect(became.nth(at)).not.toContainText("Open");
+        await expect(became.nth(at)).not.toContainText("Satisfied");
+      }
+      // Only an outcome that names work leads to a delivery, and only where the
+      // passage is still there.
+      await expect(became.getByRole("button", { name: /^Its delivery: / })).toHaveCount(2);
+      await expect(became.last().getByRole("button")).toHaveCount(1);
+      expect(asked, "one request for every passage").toHaveLength(1);
+
+      // Every button in the lines is reached by Tab, and nothing runs off the page.
+      const buttons = became.locator("button");
+      const count = await buttons.count();
+      expect(count).toBe(5);
+      const reached = new Set();
+      await page.locator("#changes-new").focus();
+      for (let press = 0; press < 40 && reached.size < count; press += 1) {
+        await page.keyboard.press("Tab");
+        const at = await buttons.evaluateAll((all) => all.indexOf(document.activeElement));
+        if (at >= 0) {
+          reached.add(at);
+        }
+      }
+      expect(reached.size, "buttons Tab reaches").toBe(count);
+      expect(await nothingOffTheSide(page), "nothing runs off the side").toBe(true);
+      expect(await page.locator("#side").evaluate((side) => side.scrollWidth <= side.clientWidth), "nothing runs off the list").toBe(true);
+
+      // The title opens the item's card.
+      await page.route("**/api/items/ex-1", (route) => route.fulfill({ json: { id: "ex-1", title: "Lend a tool for a week", status: "open", priority: 2, description: "A week is enough." } }));
+      await became.nth(2).getByRole("button", { name: "Lend a tool for a week (ex-1)" }).press("Enter");
+      await expect(became.nth(2).locator(".waiting-item")).toContainText("Description: A week is enough.");
+    });
+
+    test("Changes names what could not be read of an edit and its work, and still lists the changes", async ({ page }) => {
+      const named = [{ passage: "p1.1" }, recorded("new-work", "ex-1", { item: { id: "ex-1", title: "A work item whose title could not be read", state: "State could not be read", detail_key: "unreadable", says: "" } })];
+      const more = { items_unread: "the work items: the tracker did not answer", landings_unread: "the merge queue's record of what landed: a made-up failure" };
+      await changed(page, [named, [{ passage: "p2.1" }, recorded("wording-only")]], more);
+      const became = page.locator("#changes-new .view-became");
+      for (const line of ["Outcome: New work", "A work item whose title could not be read (ex-1)",
+        "Its title and state are not known, because this could not be read: the work items: the tracker did not answer.",
+        "Whether a change for it has landed is not known, because this could not be read: the merge queue's record of what landed: a made-up failure."]) {
+        await expect(became.first()).toContainText(line);
+      }
+      await expect(became.last()).toHaveText("Outcome: Wording only");
+
+      more.answer = { status: 503, json: { error: "git log did not answer" } };
+      await page.locator("#side-switch").press("Escape");
+      await page.locator("#open-changes").click();
+      await expect(page.locator("#changes-new .view-change")).toHaveCount(2);
+      await expect(became.first()).toHaveText("What became of this edit is not known. The outcomes could not be read: git log did not answer. Opening this list again asks again.");
+    });
+
+    test("Changes leads from an edit to its passage's delivery, and closing that goes back to the entry", async ({ page }) => {
+      await opened(page);
+      await page.locator("#open-changes").click();
+      const entries = page.locator("#changes-new > .view-entries > .view-entry");
+      // The sample's own records: one edit open, two settled, one older than outcomes.
+      await expect(entries.nth(0).locator(".view-became")).toHaveText(["Outcome: Open, with no outcome yet. Who moves it next: the architect."]);
+      await expect(entries.nth(1).locator(".view-became").first()).toHaveText("Outcome: Satisfied, with evidence");
+      await expect(entries.nth(2).locator(".view-became")).toHaveText(["Outcome: Made before outcomes were kept"]);
+      const offered = entries.nth(1).locator(".view-became").last();
+      await expect(offered).toContainText("Offer a tool first to the one who asked first (yoyodyne-ifd.432.1)");
+      const button = offered.getByRole("button", { name: /^Its delivery: / });
+      const opens = async () => {
+        await button.press("Enter");
+        await expect(page.locator("#delivery")).toHaveAttribute("data-state", "ready");
+        await expect(page.locator("#changes")).toBeHidden();
+        await expect(page.locator("#side-quote")).toContainText("When two neighbours ask for the same tool");
+        await expect(page.locator("#side-switch")).toHaveAttribute("aria-label", "Close this and go back to Changes");
+      };
+      for (const close of [() => page.keyboard.press("Escape"), () => page.locator("#side-switch").click()]) {
+        await opens();
+        await close();
+        await expect(page.locator("#delivery")).toBeHidden();
+        await expect(page.locator("#changes")).toBeVisible();
+        await expect(button).toBeFocused();
+        await expect(button).toBeInViewport();
+        await expect(page.locator("#side-switch")).toHaveAttribute("aria-label", "Hide the conversation");
+      }
+      // From there, and from a delivery opened from the passage itself, closing
+      // goes to the text.
+      await page.keyboard.press("Escape");
+      await expect(page.locator("#side")).toBeHidden();
+      await expect(passageAt(page, queue)).toBeFocused();
+      await choose(page, "Its delivery");
+      await page.locator("#side-switch").press("Escape");
+      await expect(page.locator("#side")).toBeHidden();
     });
 
     // submitted opens the editor on one passage, submits an edit, and clicks

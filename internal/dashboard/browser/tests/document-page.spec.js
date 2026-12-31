@@ -2994,7 +2994,7 @@ for (const size of sizes) {
       await expect(fresh.nth(1).locator(".view-open")).toHaveCount(1);
       await expect(fresh.nth(1)).toContainText("It was removed later, and is no longer in the document");
       await expect(fresh.nth(2)).toContainText("The document first appears here in the history read");
-      await expect(changes).toContainText("What each set in motion, such as the work admitted for it, is not shown here yet.");
+      await expect(changes).not.toContainText("not shown here yet");
       // No passage was selected, so none is quoted, and nothing names a
       // passage by its address.
       await expect(page.locator("#side-quote")).toBeHidden();
