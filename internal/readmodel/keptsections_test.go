@@ -1,8 +1,14 @@
 package readmodel
 
 import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/mason-bryant/yoyodyne/internal/home"
 )
 
 // Every section kept is put back whole after a failure and left alone where
@@ -58,5 +64,66 @@ func TestEverySectionKeepsItsLastGoodFigures(t *testing.T) {
 	kept.Keep(partly)
 	if health := partly.SectionHealth["not_startable"]; health.Failure != "" || partly.Admitted != 2 || partly.NotStartableProblem != "one source" {
 		t.Fatalf("a section read in part was replaced: %+v", health)
+	}
+}
+
+// keptOf is the entries put back that one kind of attention holds.
+func keptOf(standing Standing, is func(Attention) bool) []KeptProblem {
+	var kept []KeptProblem
+	for _, problem := range standing.KeptProblems {
+		if is(problem.Entry) {
+			kept = append(kept, problem)
+		}
+	}
+	return kept
+}
+
+// A step no pass will take is kept where the record of epic events cannot be
+// read on disk, though the epics themselves can.
+func TestAStepNotTakenIsKeptWhenTheEpicEventsCannotBeRead(t *testing.T) {
+	t.Parallel()
+	root, sources := epicFixture(t)
+	raiseEveryStep(t, root, stepEvents(ReadStanding(context.Background(), sources)))
+	step := func(entry Attention) bool { return entry.Kind == AttentionEpicStepNotTaken }
+	var kept KeptSections
+	good := ReadStanding(context.Background(), sources)
+	steps := len(good.Epics.stepsNotTaken())
+	kept.Keep(&good)
+	if steps == 0 || len(keptOf(good, step)) != 0 {
+		t.Fatalf("%d steps not taken, and %d kept, before anything failed", steps, len(keptOf(good, step)))
+	}
+
+	path := filepath.Join(home.ProductDirectory(root, "yoyodyne"), "epic-wakes.json")
+	if err := os.Rename(path, path+"-aside"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(path, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	lost := ReadStanding(context.Background(), sources)
+	kept.Keep(&lost)
+	back := keptOf(lost, step)
+	if len(back) != steps || !back[0].LastReadAt.Equal(good.ObservedAt) || lost.SectionHealth["problems"].Failure == "" {
+		t.Fatalf("with the epic events unreadable, %d of %d steps are kept: %+v", len(back), steps, lost.SectionHealth["problems"])
+	}
+}
+
+// A stall on parked epic work is kept where how long the slots have been idle
+// cannot be read.
+func TestAParkedStallIsKeptWhenTheIdleTimeCannotBeRead(t *testing.T) {
+	t.Parallel()
+	b := parkedBench(t, hours(3))
+	parked := func(entry Attention) bool { return entry.parkedStall() != nil }
+	var kept KeptSections
+	good := b.standing()
+	if _, found := parkedStallEntry(good); !found {
+		t.Fatal("the fixture has no stall on parked work")
+	}
+	kept.Keep(&good)
+	b.sources.Sessions = fakeSessions{fail: errors.New("disk")}
+	lost := b.standing()
+	kept.Keep(&lost)
+	if back := keptOf(lost, parked); len(back) != 1 || !back[0].LastReadAt.Equal(good.ObservedAt) {
+		t.Fatalf("with the idle time unreadable the stall is kept as %+v", back)
 	}
 }

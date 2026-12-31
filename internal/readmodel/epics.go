@@ -227,6 +227,8 @@ type Epics struct {
 	record epicscope.Record
 	view   epicprogress.View
 	read   bool
+	// wakesProblem is why the events no pass settled could not be read.
+	wakesProblem string
 	// namedFirst is each unfinished item the Lead Product Manager named first for
 	// a role's next pass, and documentsHeld each revision held for the development
 	// manager, as this reading read them: EpicWakeEvents wakes that role for the
@@ -400,6 +402,22 @@ func (e *Epics) unread() string {
 	return e.RecordProblem
 }
 
+// entriesUnread is why this reading may lack an entry about the named epics:
+// their record, their items, their events or where one of them stands could not
+// be read.
+func (e *Epics) entriesUnread() string {
+	if e == nil {
+		return ""
+	}
+	problem := joinProblems(joinProblems(e.RecordProblem, e.ItemsProblem), e.wakesProblem)
+	for _, open := range e.Open {
+		if open.Problem != "" {
+			problem = joinNew(problem, open.Problem)
+		}
+	}
+	return problem
+}
+
 func readEpicLines(ctx context.Context, sources Sources, standing Standing, needs []Attention, needsProblem string, listed []beads.WorkItem, listedErr error) *Epics {
 	if sources.Epics == nil {
 		return nil
@@ -507,7 +525,9 @@ func readEpicLines(ctx context.Context, sources Sources, standing Standing, need
 	if wakes, readable := sources.Epics.(EpicWakesRaised); readable && record.On() {
 		raised, err := wakes.Raised()
 		if err != nil {
-			epics.Problems = append(epics.Problems, fmt.Sprintf("Which events of the named epics no pass settled could not be read (%s).", singleLine(err.Error(), maxEpicReasonBytes)))
+			why := singleLine(err.Error(), maxEpicReasonBytes)
+			epics.wakesProblem = fmt.Sprintf("the events of the named epics no pass settled could not be read (%s)", why)
+			epics.Problems = append(epics.Problems, fmt.Sprintf("Which events of the named epics no pass settled could not be read (%s).", why))
 		}
 		for _, event := range raised {
 			if standings.answered[event.Key] {

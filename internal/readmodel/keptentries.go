@@ -32,10 +32,11 @@ type KeptProblem struct {
 	OnLine bool `json:"on_line,omitempty"`
 }
 
-// Two records several entries come from, named at more than one place.
+// The records several entries come from, named at more than one place.
 const (
 	entriesOfSwitches = "holds and directives"
 	entriesOfQueue    = "admitted work"
+	entriesOfRuns     = "run records"
 )
 
 // entrySource is one record a reading's entries come from: why it could not be
@@ -60,12 +61,15 @@ func (s *Standing) readEntries(name, problem string, entries ...Attention) {
 	}
 }
 
-// joinNew is joinProblems without saying again what the first already says.
+// joinNew is joinProblems without saying again any part of the second that the
+// first already says.
 func joinNew(first, second string) string {
-	if strings.Contains(first, second) {
-		return first
+	for _, part := range strings.Split(second, "; ") {
+		if !strings.Contains(first, part) {
+			first = joinProblems(first, part)
+		}
 	}
-	return joinProblems(first, second)
+	return first
 }
 
 // keptEntries is the entries one record gave when it was last read whole.

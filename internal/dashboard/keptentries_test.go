@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -50,6 +51,29 @@ func (l listedItems) List(context.Context, string) ([]beads.WorkItem, error) {
 
 func (l listedItems) Ready(ctx context.Context) ([]beads.WorkItem, error) { return l.List(ctx, "") }
 
+// storesOnDisk is the stores under one root that a standing is read whole from,
+// holding nothing yet.
+func storesOnDisk(t *testing.T, root string, product domain.ProductID) readmodel.Sources {
+	t.Helper()
+	sources := readmodel.Sources{OperatorHolds: nothingPaused{}}
+	runs, runsErr := runstate.NewStore(root, product)
+	conversations, conversationsErr := runstate.NewConversationStore(root, product)
+	reports, reportsErr := runstate.NewReportStore(root, product)
+	amendments, amendmentsErr := runstate.NewAmendmentStore(root, product)
+	directives, directivesErr := runstate.NewDirectiveStore(root, product)
+	intake, intakeErr := runstate.NewIntakeHoldStore(root, product)
+	sweeps, sweepsErr := runstate.NewSweepStore(root, product)
+	sessions, sessionsErr := runstate.NewWatchStore(root, product)
+	refusals, refusalsErr := runstate.NewUsageLimitStore(root, product)
+	if err := errors.Join(runsErr, conversationsErr, reportsErr, amendmentsErr, directivesErr, intakeErr, sweepsErr, sessionsErr, refusalsErr); err != nil {
+		t.Fatal(err)
+	}
+	sources.Runs, sources.Conversations, sources.Reports, sources.Amendments = runs, conversations, reports, amendments
+	sources.Directives, sources.IntakeHolds, sources.Sessions = directives, intake, sessions
+	sources.Sweeps, sources.Passes, sources.UsageLimits = sweeps, sweeps, refusals
+	return sources
+}
+
 // What waits on you, the program managers and the open epics are each made
 // from many records. With the conversations unreadable on disk after a good
 // reading, the document waiting on the operator is still listed with when it
@@ -69,23 +93,7 @@ func TestEntriesAreKeptWhenTheRecordTheyComeFromCannotBeReadOnDisk(t *testing.T)
 	root := t.TempDir()
 	start := time.Date(2026, 12, 30, 20, 0, 0, 0, time.UTC)
 	clock := &heldClock{at: start, asleep: make(chan struct{}), tick: make(chan bool)}
-	runs, err := runstate.NewStore(root, product)
-	must(err)
 	conversations, err := runstate.NewConversationStore(root, product)
-	must(err)
-	reports, err := runstate.NewReportStore(root, product)
-	must(err)
-	amendments, err := runstate.NewAmendmentStore(root, product)
-	must(err)
-	directives, err := runstate.NewDirectiveStore(root, product)
-	must(err)
-	intake, err := runstate.NewIntakeHoldStore(root, product)
-	must(err)
-	sweeps, err := runstate.NewSweepStore(root, product)
-	must(err)
-	sessions, err := runstate.NewWatchStore(root, product)
-	must(err)
-	refusals, err := runstate.NewUsageLimitStore(root, product)
 	must(err)
 	lanes, err := runstate.NewLaneReportStore(root, product, readmodel.CheckLaneReportMover)
 	must(err)
@@ -110,9 +118,11 @@ func TestEntriesAreKeptWhenTheRecordTheyComeFromCannotBeReadOnDisk(t *testing.T)
 		{ID: "yoyodyne-piece", Title: "Its piece", Status: "open", IssueType: "task"},
 	}}
 
-	w := serve(t, sourcesReader{sources: readmodel.Sources{Runs: runs, Conversations: conversations, Reports: reports, Amendments: amendments,
-		Directives: directives, IntakeHolds: intake, OperatorHolds: nothingPaused{}, Sessions: sessions, UsageLimits: refusals, Sweeps: sweeps, Passes: sweeps, LaneReports: lanes, Tracker: tracker,
-		ProgramManagers: []readmodel.ProgramManagerInstance{{Agent: "factory-pgm", Lane: "factory"}}, Epics: readmodel.NewEpicRecords(root, product), Now: clock.now}})
+	sources := storesOnDisk(t, root, product)
+	sources.Conversations, sources.LaneReports, sources.Tracker, sources.Now = conversations, lanes, tracker, clock.now
+	sources.ProgramManagers = []readmodel.ProgramManagerInstance{{Agent: "factory-pgm", Lane: "factory"}}
+	sources.Epics = readmodel.NewEpicRecords(root, product)
+	w := serve(t, sourcesReader{sources: sources})
 	life, stop := context.WithCancel(context.Background())
 	t.Cleanup(stop)
 	reading := w.server.standing
@@ -235,4 +245,103 @@ func TestEntriesAreKeptWhenTheRecordTheyComeFromCannotBeReadOnDisk(t *testing.T)
 	must(os.WriteFile(trackerDown, nil, 0o600))
 	again()
 	shown("with the tracker not answering", clock.now(), clock.now(), read, read)
+}
+
+// One run record that cannot be read is a problem of its own. With the whole
+// folder of run records then unreadable on disk, that problem is still listed
+// with when it was last read, apart from what this reading found. It is current
+// again once the folder is back, and gone, not kept, once the record reads.
+func TestAProblemWithARunRecordIsKeptWhenTheRunRecordsCannotBeReadOnDisk(t *testing.T) {
+	t.Parallel()
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	start := time.Date(2026, 12, 30, 20, 0, 0, 0, time.UTC)
+	clock := &heldClock{at: start, asleep: make(chan struct{}), tick: make(chan bool)}
+	root := t.TempDir()
+	runs, err := runstate.NewStore(root, "yoyodyne")
+	must(err)
+	id, err := runstate.NewRunID()
+	must(err)
+	must(runs.Create(runstate.State{SchemaVersion: runstate.StateSchemaVersion, RunID: id, ProductID: "yoyodyne", RepositoryID: "yoyodyne",
+		WorkItemID: "yoyodyne-ifd.2", Backend: "claude-code", Status: runstate.StatusRunning, StartedAt: start, UpdatedAt: start}))
+	path := filepath.Join(runs.Root(), id+".json")
+	readable, err := os.ReadFile(path)
+	must(err)
+	must(os.WriteFile(path, []byte(`{"schema_version": `+strconv.Itoa(runstate.StateSchemaVersion)+`, "run_id": "`+id+
+		`", "product_id": "yoyodyne", "work_item_id": "yoyodyne-ifd.2", "status": "running", "stop_class": "a-stop-class-from-a-newer-build"}`), 0o600))
+
+	sources := storesOnDisk(t, root, "yoyodyne")
+	sources.Now = clock.now
+	w := serve(t, sourcesReader{sources: sources})
+	life, stop := context.WithCancel(context.Background())
+	t.Cleanup(stop)
+	reading := w.server.standing
+	reading.now, reading.sleep, reading.firstWait = clock.now, clock.sleep, time.Hour
+	reading.live(life)
+	reading.start()
+	<-clock.asleep
+	again := func() {
+		clock.advance(time.Minute)
+		clock.tick <- true
+		<-clock.asleep
+	}
+	// found is how often the record is among this reading's own problems, and
+	// when each one kept was last read.
+	found := func() (int, []time.Time, readmodel.SectionHealth) {
+		t.Helper()
+		response, body := w.get("/api/standing", bearer(w.server.Token()))
+		if response.StatusCode != http.StatusOK {
+			t.Fatalf("GET /api/standing = %d %s", response.StatusCode, body)
+		}
+		var standing readmodel.Standing
+		must(json.Unmarshal([]byte(body), &standing))
+		listed := 0
+		var kept []time.Time
+		for _, problem := range standing.Problems {
+			if problem.Entry.Kind == readmodel.AttentionUnreadableRun && problem.Entry.ID == id {
+				listed++
+			}
+		}
+		for _, problem := range standing.KeptProblems {
+			if problem.Entry.Kind == readmodel.AttentionUnreadableRun && problem.Entry.ID == id {
+				kept = append(kept, problem.LastReadAt)
+			}
+		}
+		return listed, kept, standing.SectionHealth["problems"]
+	}
+	if listed, kept, _ := found(); listed != 1 || len(kept) != 0 {
+		t.Fatalf("the record is listed %d times and kept %v at first", listed, kept)
+	}
+
+	must(os.Rename(runs.Root(), runs.Root()+"-aside"))
+	must(os.WriteFile(runs.Root(), nil, 0o600))
+	for range 2 {
+		again()
+		listed, kept, health := found()
+		if listed != 0 || len(kept) != 1 || !kept[0].Equal(start) {
+			t.Fatalf("with the run records unreadable the record is listed %d times and kept %v, not from %v", listed, kept, start)
+		}
+		if !health.Partly || !health.TakenAt.Equal(start) || !health.FailedAt.Equal(clock.now()) || !strings.Contains(health.Failure, "could not be read") {
+			t.Fatalf("with the run records unreadable the problems say %+v", health)
+		}
+	}
+	must(os.Remove(runs.Root()))
+	must(os.Rename(runs.Root()+"-aside", runs.Root()))
+	again()
+	if listed, kept, health := found(); listed != 1 || len(kept) != 0 || health.Failure != "" {
+		t.Fatalf("with the run records back the record is listed %d times and kept %v: %+v", listed, kept, health)
+	}
+
+	must(os.WriteFile(path, readable, 0o600))
+	again()
+	must(os.Rename(runs.Root(), runs.Root()+"-aside"))
+	must(os.WriteFile(runs.Root(), nil, 0o600))
+	again()
+	if listed, kept, _ := found(); listed != 0 || len(kept) != 0 {
+		t.Fatalf("a record since repaired is listed %d times and kept %v", listed, kept)
+	}
 }

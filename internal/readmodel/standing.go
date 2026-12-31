@@ -1929,7 +1929,7 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	// nobody who will move it, so it is a problem of that role's, said where
 	// the operator looks first (epicstepnottaken.go).
 	epicEntries = append(epicEntries, standing.Epics.stepNotTakenAttention()...)
-	standing.readEntries("named epics", standing.Epics.unread(), epicEntries...)
+	standing.readEntries("named epics", standing.Epics.entriesUnread(), epicEntries...)
 	needs = append(needs, epicEntries...)
 	// A conversation whose turn cannot be made small enough to send takes no
 	// turn until the harness is fixed, and nothing else says so
@@ -1937,13 +1937,13 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	tooLarge := readConversationsTurnTooLarge(sources)
 	standing.readEntries("conversations stopped", documents.problem, tooLarge...)
 	needs = append(needs, tooLarge...)
-	standing.readEntries("epics held by parked work", joinProblems(runningProblem, standing.Epics.unread()))
+	standing.readEntries("epics held by parked work", joinProblems(runningProblem, standing.Epics.entriesUnread()))
 	if runningProblem == "" {
 		standing.settleEmptySlotsForEpics(slots.free, stall.Reason == ReasonOperatorHold)
 		// Epic work held only by parked items past the idle limit is a stall of
 		// the whole factory, said here and woken for (epicparked.go).
-		parkedStall := standing.settleParkedStall(sources, now)
-		standing.readEntries("epics held by parked work", standing.Epics.unread(), parkedStall...)
+		parkedStall, idleProblem := standing.settleParkedStall(sources, now)
+		standing.readEntries("epics held by parked work", idleProblem, parkedStall...)
 		needs = append(needs, parkedStall...)
 	}
 	// Each ready item is put under its own reason, and only what has none is
@@ -2192,9 +2192,13 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	// attention line so `yoyo status` names it too: it is left out of every
 	// section that lists runs, so saying nothing would hide it. It is said once
 	// every section has read, whichever of them met it first.
+	// Any of the reading's listings of the runs may be the one that names a
+	// record, so any of them failing may be why one is no longer named.
 	Step(ctx, "reading the run records that will not read")
+	standing.readEntries(entriesOfRuns, joinProblems(runningProblem, standing.CapacityBlocked.RunsProblem))
 	for _, run := range readPastRuns(sources.Runs, unreadableRuns) {
 		entry := unreadableRunAttention(run)
+		standing.readEntries(entriesOfRuns, "", entry)
 		standing.FactoryProblems = append(standing.FactoryProblems, entry)
 		standing.NeedsHuman = append(standing.NeedsHuman, entry)
 	}
@@ -3644,6 +3648,7 @@ func readNeedsHuman(sources Sources, held switches, actions []Attention, amendme
 	var owed []Attention
 	if outstanding, err := sources.Runs.Outstanding(); err != nil {
 		owedProblem = fmt.Sprintf("the runs that owe a step could not be read: %v", err)
+		read(entriesOfRuns, owedProblem)
 	} else {
 		for _, state := range outstanding {
 			if !state.Status.Terminal() {
@@ -3685,6 +3690,7 @@ func readNeedsHuman(sources Sources, held switches, actions []Attention, amendme
 	var publishing []Attention
 	if recorded, err := sources.Runs.Recorded(); err != nil {
 		forgeProblem = fmt.Sprintf("the promotions awaiting the forge could not be read: %v", err)
+		read(entriesOfRuns, forgeProblem)
 	} else {
 		for _, state := range recorded {
 			if len(state.ReconcileFindings) > 0 && (!state.Status.Terminal() || !state.Outstanding()) && !state.AwaitingForge() {
