@@ -5,21 +5,142 @@ title: 'Reports and asks: how a role says what it noticed, and how one role asks
 covers:
     - internal/report
     - internal/exchange
-checked_at: 8d624d9633fc2ec2c73ff43742e62e041f9b66b5
+checked_at: 6cecdb594a4b884712041a010a130ee4a0dc781f
+built: partly built
 parent: overview
+passages:
+    - id: p4.1
+      at: rules-that-must-hold/1
+      words: 'Reports:'
+      changed: 4
+    - id: p4.2
+      at: rules-that-must-hold/2
+      words: One block per reply, at most 5 reports,
+      changed: 4
+    - id: p4.3
+      at: rules-that-must-hold/3
+      words: An unknown field or trailing text refuses the
+      changed: 4
+    - id: p4.4
+      at: rules-that-must-hold/4
+      words: A report may be for the Lead Product
+      changed: 4
+    - id: p4.5
+      at: rules-that-must-hold/5
+      words: A handling needs a reason of at most
+      changed: 4
+    - id: p4.6
+      at: rules-that-must-hold/6
+      words: Waiting reports are worked through oldest first, by
+      changed: 4
+    - id: p4.7
+      at: rules-that-must-hold/7
+      words: Status and the reports listing count the waiting
+      changed: 4
+    - id: p4.8
+      at: rules-that-must-hold/8
+      words: A listing says, for each report, how many
+      changed: 4
+    - id: p4.9
+      at: rules-that-must-hold/9
+      words: A report that says again what a standing
+      changed: 4
+    - id: p4.10
+      at: rules-that-must-hold/10
+      words: A report the harness files itself names its
+      changed: 4
+    - id: p4.11
+      at: rules-that-must-hold/11
+      words: A digest is filed only by a program
+      changed: 4
+    - id: p4.12
+      at: rules-that-must-hold/12
+      words: 'Asks:'
+      changed: 4
+    - id: p4.13
+      at: rules-that-must-hold/13
+      words: One ask per block, read as strictly as
+      changed: 4
+    - id: p4.14
+      at: rules-that-must-hold/14
+      words: Opening an exchange names the role asked, and
+      changed: 4
+    - id: p4.15
+      at: rules-that-must-hold/15
+      words: An ask naming the operator opens no exchange.
+      changed: 4
+    - id: p4.16
+      at: rules-that-must-hold/16
+      words: Each exchange copies its round limit when it
+      changed: 4
+    - id: p4.17
+      at: rules-that-must-hold/17
+      words: At most 4 exchanges across a product have
+      changed: 4
+    - id: p4.18
+      at: rules-that-must-hold/18
+      words: An exchange names at most 32 records, each
+      changed: 4
+    - id: p4.19
+      at: rules-that-must-hold/19
+      words: Records a round may name are a closed
+      changed: 4
+    - id: p4.20
+      at: rules-that-must-hold/20
+      words: A round is written down before the answering
+      changed: 4
+    - id: p4.21
+      at: rules-that-must-hold/21
+      words: An answer with any harness block opening a
+      changed: 4
+    - id: p4.22
+      at: rules-that-must-hold/22
+      words: Each exchange is carried by one process at
+      changed: 4
+    - id: p4.23
+      at: rules-that-must-hold/23
+      words: Each round records what it cost and what
+      changed: 4
+    - id: p4.24
+      at: rules-that-must-hold/24
+      words: Wherever an exchange is shown, its rounds and
+      changed: 4
+evidence:
+    - name: report refusal reasons
+      passage: p4.3
+      kind: judgment
+      names: The reasons listed match Entry.problems in internal/report/report.go and epicCommandProblems in internal/report/epiccommand.go.
 status: active
-revision: 3
+revision: 4
 changed:
     action: amended
     by: architect
-    at: 2026-12-12T08:09:49.760032Z
-    reason: 'Places the part under the overview, and writes approved amendment-486c8943: the rule that the harness''s repeated filings of one finding count as one entry moves from ''What the part does'' into the report rules, word for word. The code it describes (internal/report/findings.go) is unchanged since the last revision. Part of placing documents in the document tree (yoyodyne-huoe).'
+    at: 2026-12-31T06:00:20.200597Z
+    reason: The list of reasons a report is refused left out the epic and epic_command checks in internal/report/epiccommand.go and the missing-message check, as read at 6cecdb594a4b. Other rules are shortened only to stay within the size limit.
+    outcomes:
+        - passage: p4.3
+          outcome: already-true
+          names: report refusal reasons
+        - passage: p4.7
+          outcome: wording-only
+        - passage: p4.8
+          outcome: wording-only
+        - passage: p4.11
+          outcome: wording-only
+    impact:
+        passages:
+            - passage: p4.3
+              answers:
+                - item: yoyodyne-xqysy
+                  why: 'None of the four reasons applies: the passage now states refusals the code already makes, so the document piece covering Slack and reporting loses nothing it depends on and no running work changes.'
+        follows:
+            - 'Nothing follows: the text now states refusals the code already makes.'
 approved:
     policy: approvals.designs
-    revision: 3
+    revision: 4
     by: harness
-    at: 2026-12-12T08:09:49.760032Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5852, for document-5852.1 under the automatic approval policy
+    at: 2026-12-31T06:00:20.200597Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 160, for document-160.1 under the automatic approval policy
 ---
 # Reports and asks between roles
 
@@ -40,15 +161,15 @@ Asks. An ask is one role putting a question to another through the harness, and 
 Reports:
 
 - One block per reply, at most 5 reports, the block at most 16 KiB, a message at most 4 KiB. Severity is critical, warning or note. In plain text a critical report is marked with two exclamation marks, a warning with one, and a note with nothing.
-- The block is read strictly: an unknown field or trailing text refuses it. A report is refused only for what cannot be accepted as written: a message past the limit, a severity not on the list, or an addressee that is not a role. Nothing is refused for lack of a reader. Inside a run a refused report is refused alone, and what it said, cut to 4 KiB with the cut said, is printed in the run's closing lines and kept in the work item's notes beside the reason. A filed report that no pass will read is printed there too, whole.
+- An unknown field or trailing text refuses the block. A report is refused only for what cannot be accepted as written: no message or one past the limit, an unlisted severity, an addressee that is not a role, or a faulty epic step: `epic` or `epic_command` alone, a command that is not a complete, placeholder-free `yoyo epic add` or `remove` for that epic, or either on a report with a digest or addressee. Nothing is refused for lack of a reader. In a run it is refused alone, and its text, cut to 4 KiB with the cut said, goes with the reason into the closing lines and the item's notes. A filed report that no pass will read is printed there too, whole.
 - A report may be for the Lead Product Manager, the architect, the development manager or a program manager, and never the operator. A report naming none waits on the Lead Product Manager, and so does one for a program manager. Where the role a report waits on has no recurring pass enabled, the Lead Product Manager's pass reads it instead and is told why. Where she has none either, status names it as waiting on a person.
 - A handling needs a reason of at most 4 KiB. It may map up to 10 requests, each one line of at most 512 bytes with exactly one answer: covered by an item, admitted as one, or declined. A handling may say the operator has to act, and then needs a reason from his closed list; under credential it also says which secret or account. A missing ability to read an outside system is a defect for the Lead Product Manager and never his. Where a report has been handled more than once, the latest handling counts.
 - Waiting reports are worked through oldest first, by filing time and then identifier. Each reader keeps a position and a record of what it was shown. The position moves only over what the walk showed. A critical report is shown wherever it sits. When the walk reaches the end it starts again from the beginning for anything the reader no longer remembers being shown. The start of a recurring pass shows again everything shown before and still undecided.
-- Status and the reports listing count the waiting reports from one summary, so they cannot disagree: how many are collected and unhandled, how old the oldest is, the worst severity, how many are critical, and how many wait on each role.
-- A listing says, for each report, how many changes the target branch holds that the report's build did not, so a reader can check whether a fix has landed since before admitting work from it. It asks Git once per build. A build that could not be counted is marked on its report, and the reason is given once for the whole listing. A report with no build recorded says so rather than reading as current.
+- Status and the reports listing count the waiting reports from one summary: how many are collected and unhandled, how old the oldest is, the worst severity, how many are critical, and how many wait on each role.
+- A listing says, for each report, how many changes the target branch holds that the report's build did not, to show whether a fix may have landed since. It asks Git once per build. A build that could not be counted is marked on its report, and the reason is given once for the whole listing. A report with no build recorded says so rather than reading as current.
 - A report that says again what a standing unhandled report says is kept as a repeat of it, and the standing report counts its repeats. It is a repeat only in the same project, for the same role or both for none, at the same severity or lower, and either named by the run from the list it was handed or equal to the standing one once case, spacing, identifiers, hashes, dates, times and numbers are set aside. The list a run is handed holds at most 10 reports, most repeated first and then newest, each cut to 160 bytes, at most 2 KiB together.
 - A report the harness files itself names its finding. Wherever the waiting reports are read, the harness's undecided filings of one finding, for the same role, at the same severity, about the same work item, and from the same factory, are one entry: the latest filing, with its figures, saying how many times it was filed and when the first and latest were. Filings copied from different factories stay separate entries. Status, the dashboard and the count of what waits on each role count that entry once. Handling it records the same handling against every filing in it, each copy naming the report that was handled, and a filing after that starts a new entry. Warnings from the limits step filed before reports named their finding are named from their words. The full listing of reports still shows every filing.
-- A digest is filed only by a program manager, one per pass. It lists the items the pass admitted, requests outside the lane (each with the work, the goal, a priority from 0 to 4, and why), objections to admissions (each an item and a concern), earlier requests still open by identifier, and one line per repeated cause of stopped runs. Each list holds at most 20 entries, each field at most 1 KiB, each identifier at most 128 bytes and a single word, and the whole digest at most 12 KiB. It is filed at note, or at warning where it carries an objection, and never at critical. The harness stamps the lane and the pass; a digest naming either is refused. An empty digest is refused. Two digests in one reply file neither. A refused digest is dropped alone, so the reports beside it are still filed. A digest never repeats and is never repeated, and it is shown as ordinary report text, so every surface reads it without knowing it is one.
+- A digest is filed only by a program manager, one per pass. It lists the items the pass admitted, requests outside the lane (each with the work, the goal, a priority from 0 to 4, and why), objections to admissions (each an item and a concern), earlier requests still open by identifier, and one line per repeated cause of stopped runs. Each list holds at most 20 entries, each field at most 1 KiB, each identifier at most 128 bytes and a single word, and the whole digest at most 12 KiB. It is filed at note, or at warning where it carries an objection, and never at critical. The harness stamps the lane and the pass; a digest naming either is refused. An empty digest is refused. Two digests in one reply file neither. A refused digest is dropped alone. A digest never repeats or is repeated, and is shown as ordinary report text.
 
 Asks:
 
