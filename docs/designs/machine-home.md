@@ -9,22 +9,22 @@ covers:
     - internal/runstate/stateroot.go
     - internal/runstate/homemigrate.go
     - internal/runstate/machineidentity.go
-checked_at: fdf10349aaf2701612827449f6c9d22a6950b211
+checked_at: d9142b5f047c033ec0e5cd6a38b8f1967c9e5691
 built: partly built
 parent: configuration
 status: active
-revision: 24
+revision: 25
 changed:
     action: amended
     by: architect
-    at: 2026-12-28T07:22:15.319075Z
-    reason: 'Report df550efc from the reviewer of the change that stops new work while the state is being moved (yoyodyne-ifd.434.29.2): commands that only read still settle a run whose process has died, which writes its record and the tracker, while yoyo reconcile is refused. Ruled: no command settles such a run until the move is done or has given up. Read in internal/cli/statusprocessgone.go at 2c000c30b609 and internal/runstate/homemigrate.go at main eac1a331.'
+    at: 2026-12-31T06:18:36.960071Z
+    reason: 'Brought true of the code at d9142b5f047c: the settlement of a run whose process has died now reads moving.json; the old home also keeps moving.lock; the record of the move and the shared steps are built, and no supervisor starts a move yet.'
 approved:
     policy: approvals.designs
-    revision: 24
+    revision: 25
     by: harness
-    at: 2026-12-28T07:22:15.319075Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7496, for document-7496.1 under the automatic approval policy
+    at: 2026-12-31T06:18:36.960071Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 169, for document-169.1 under the automatic approval policy
 ---
 # The machine home
 
@@ -424,9 +424,9 @@ start.
   step 5, because only it knows that its own children are stopped.
 
 All three write through one function in the code that owns the file, which
-holds a lock on it, reads it, checks the condition its caller names, and writes
-only if that condition holds, reporting whether it did. There are four
-conditions, and each write names exactly one:
+holds a lock on it (the file `moving.lock` beside it), reads it, checks the
+condition its caller names, and writes only if that condition holds, reporting
+whether it did. There are four conditions, and each write names exactly one:
 
 1. No file, or one in the phase `ended`: creating an attempt, or starting a
    new one.
@@ -449,8 +449,8 @@ under a condition other than the one listed for that write.
 instead of deleting it, so the count of attempts in a row that gave up, and
 the time of the next attempt, stay in the one record that every product
 already reads, rather than in a second record beside it. Every reader treats
-`ended` exactly as no file. The old home holds only this file and the marker
-once the move is done.
+`ended` exactly as no file. Of the harness's own files, the old home holds
+only this file, its lock file and the marker once the move is done.
 
 **Messages during the move are not a new record.** A Slack message waits in
 the Slack sink's existing queue of messages, which already keeps a message
@@ -485,15 +485,17 @@ again after any interruption changes nothing that is done.
 6. Move `operator-hold.json`, `machine-identity.json`, `heavy-checks/`,
    `accounts/`, and the logs to the top. The machine's identity moves with the
    rest, so the machine keeps the identity it had and is never made a new one
-   by the move. The permits for heavy checks move too, so nothing of the
-   harness's is left in the old home; because the move happens only when
-   nothing is in flight, no permit is held while they move.
+   by the move. The permits for heavy checks move too, so none of the
+   product's records are left in the old home; because the move happens only
+   when nothing is in flight, no permit is held while they move.
 7. Leave a marker in the old home naming the new one, so an older `yoyo`
    started there says where the state went rather than making an empty root,
    and the two-roots guard refuses it as it refuses any second home.
 
-Nothing is deleted by any step: the move renames, and the old home is left
-holding only `moving.json` and the marker.
+No step deletes anything that was there to be moved: the move renames, and of
+the harness's own files the old home is left holding only `moving.json`, its
+lock file `moving.lock`, and the marker. Anything else still there is named to
+whoever ran the move as left behind.
 
 ### If the move is interrupted or fails
 
@@ -582,14 +584,8 @@ other command says it on standard error, where it reports a settlement today.
   lock shared with the move, because the wait costs nothing that a second lock
   would save.
 
-Not built: the settlement (`internal/cli/statusprocessgone.go`) does not read
-`moving.json`. The check belongs in the one function every such command goes
-through to settle, not in each command. It is part of piece 2 of What is built,
-the supervisor's move (yoyodyne-ifd.434.29.3), at about 60 changed lines, and it
-lands no later than the first build whose supervisor moves anything. Its tests:
-with the file in the phase `draining` and a run whose process is gone,
-`yoyo status` and one other command each write nothing and say the run is
-settled after the move; with the file `ended`, the same run is settled.
+Built: the one function every such command goes through to settle
+(`internal/cli/statusprocessgone.go`) reads `moving.json` first.
 
 ### Moving it by hand
 
@@ -639,7 +635,10 @@ starts work.
 ### What is built
 
 This section asks for code, for the development manager to admit as build work
-against this item:
+against this item. So far the record of the move with its readers and refusals
+(piece 1), and the shared steps with their record, retries, undoing and reports
+(in piece 3), are in the code. No supervisor starts, takes over or finishes a
+move yet.
 
 1. `moving.json`: created only if absent, read by the scheduler, the
    dispatchers, the conversations, and every act that writes state before each
