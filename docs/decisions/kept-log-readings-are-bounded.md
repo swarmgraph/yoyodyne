@@ -10,7 +10,7 @@ covers:
     - internal/runstate/turnsasked.go
     - internal/runstate/turnsasked_test.go
     - internal/readmodel/passagethread.go
-checked_at: 43885e2159413bc60849b6c9f4e31d1bf5550ff0
+checked_at: 1438a436b3466762277c0b51d2b61bee05ed6d3d
 built: built
 parent: dashboard
 passages:
@@ -54,23 +54,44 @@ passages:
       at: decision/10
       words: The limits are held in code, as limits
       changed: 5
+evidence:
+    - name: the thread is read in steps and only what was added is read
+      passage: p5.8
+      kind: check
+      names: test
+      test: TestAReadingOfTurnsInStepsReadsOnlyWhatWasAppendedAndAnswersAsTheWholeLog
+    - name: the thread read in steps is the thread of the whole log
+      passage: p5.8
+      kind: check
+      names: test
+      test: TestAThreadReadThroughTheStoreInStepsIsTheThreadOfTheWholeLog
+    - name: a new process takes up the copy of the thread kept on disk
+      passage: p5.8
+      kind: check
+      names: test
+      test: TestANewProcessTakesUpTheSavedReadingOfTurns
+    - name: every turn of an answer and every unanswered message is kept
+      passage: p5.8
+      kind: check
+      names: test
+      test: TestAReadingOfTurnsKeepsEveryTurnOfAnAnswerAndMarksWhereItEnds
+    - name: the thread is held to the same memory and disk limits
+      passage: p5.8
+      kind: judgment
+      names: turnsAsked in internal/runstate/turnsasked.go reads through keptRead in internal/runstate/eventsoftype.go, the function the readings of event types use, which applies the memory and disk limits. Look for a way of reading the thread that goes round it.
 status: active
-revision: 6
+revision: 7
 changed:
     action: amended
     by: architect
-    at: 2026-12-29T05:30:32.526941Z
-    reason: Section 6 of the design for a message sent from a document's page (yoyodyne-s59m1) has the thread's saved reading also keep the lines saying a message went unanswered, and leaves this record to be revised. Rule 7 now says so. No limit changes.
-    outcomes:
-        - passage: p5.8
-          outcome: existing-work
-          names: yoyodyne-s59m1
+    at: 2026-12-31T02:11:25.163021Z
+    reason: 'Names what shows rule 7 true, the thread beside a passage, which had no evidence named: four tests, and one place to look in the code for the shared limits. Read at main 1438a436b. The text is unchanged. Part of step 4 of correcting the documents whose built marks or text are wrong (yoyodyne-hczrn).'
 approved:
     policy: approvals.designs
-    revision: 6
+    revision: 7
     by: harness
-    at: 2026-12-29T05:30:32.526941Z
-    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 2, for document-2.1 under the automatic approval policy
+    at: 2026-12-31T02:11:25.163021Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 292, for document-292.1 under the automatic approval policy
 ---
 # Saved readings of conversation logs are limited by age and size in every process
 
