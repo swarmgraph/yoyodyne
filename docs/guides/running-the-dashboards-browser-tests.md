@@ -49,8 +49,9 @@ stylesheet or lay the page out. The browser tests under
 two sizes: a desktop window 1440 by 900 pixels and a phone window 390 by 844
 pixels with a touch screen. `tests/document-page.spec.js`,
 `tests/document-threads.spec.js`, `tests/document-highlight.spec.js`,
-`tests/document-conflicts-and-edits.spec.js`, and the delivery panel's test in
-`tests/state-words.spec.js`, set their own two sizes, as below.
+`tests/document-conflicts-and-edits.spec.js`, the delivery panel's test in
+`tests/state-words.spec.js`, and the first three tests of
+`tests/document-epics.spec.js`, set their own two sizes, as below.
 
 ## Installing what they need
 
@@ -179,7 +180,28 @@ what it found:
 - `tests/document-filter.spec.js`: on the same sample, in both windows, the
   filter in the tree beside a document and on the Design Documents list: each
   choice and two together, search with it, nothing matching, clearing, a reload,
-  a link, and the keyboard.
+  a link, and the keyboard. The sample has one document whose header cannot be
+  read, so the line says for every choice, and where nothing matches, that one
+  could not be told and why; its name opens from the line by the keyboard, as a
+  link that keeps the filter. Where every header is read, nothing is said of it.
+- `tests/document-epics.spec.js`: on the `documents-epics` sample, which is
+  `documents-labels` in epic mode with the epics its documents belong to
+  (`nameEpicSample` in `internal/dashboard/fixtureserver/labels.go`), the lines
+  under a document's labels. Three tests set the window to 1366 by 850 and to 390
+  by 844 pixels themselves, and run at both in each project:
+  - a document of an epic being worked on, of one not started, of one delivered,
+    and of two says each epic's state and count as its card on the main page
+    does, with nothing off the side;
+  - past two epics, a button that the keyboard can press shows them all;
+  - the link, pressed from the keyboard, opens the epic's card, and coming back
+    returns to the same place with the focus on the link.
+
+  The rest run in both windows: a document with no epic, or only mentioned by an
+  item, says nothing of epics; Being built now is blue, goes and comes back as
+  the page reads again by itself, leaves how much is built and the focus as they
+  were, and is not shown where only another piece of the epic is under way; and
+  the line says so where the tracker could not be read or the reading failed, and
+  keeps the epics beside that where they are from an older listing.
 - `tests/epics.spec.js`: on the `epics` sample, in both windows, the Open
   epics cards: an epic with work running shows its bar, its counts and the
   members running now by title; a finished epic is a short card whose history

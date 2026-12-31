@@ -384,8 +384,8 @@ func documentBehind(ctx context.Context, loaded documentMap, _ []string, jsonOut
 		fmt.Fprintf(stdout, "every one of the %s that cover code is current\n", countOf(len(standings), "document"))
 		return 0
 	}
-	fmt.Fprintf(stdout, "\n%d found wrong, %d need a review, and %d are current\n",
-		counts[doccoverage.StateNeedsUpdate], counts[doccoverage.StateNeedsReview], counts[doccoverage.StateCurrent])
+	fmt.Fprintf(stdout, "\n%s, %s, and %d are current\n",
+		doccoverage.FoundWrongSays(counts[doccoverage.StateNeedsUpdate]), doccoverage.NeedReviewSays(counts[doccoverage.StateNeedsReview]), counts[doccoverage.StateCurrent])
 	return 0
 }
 
@@ -496,7 +496,7 @@ func listDocumentsDue(ctx context.Context, loaded documentMap, scope maystart.Sc
 		fmt.Fprintln(stdout, "no document is due")
 	} else {
 		counts := doccoverage.Count(standings)
-		fmt.Fprintf(stdout, "\n%d found wrong and %d need a review\n", counts[doccoverage.StateNeedsUpdate], counts[doccoverage.StateNeedsReview])
+		fmt.Fprintf(stdout, "\n%s and %s\n", doccoverage.FoundWrongSays(counts[doccoverage.StateNeedsUpdate]), doccoverage.NeedReviewSays(counts[doccoverage.StateNeedsReview]))
 	}
 	if outside > 0 {
 		verb, pronoun := "are", "them"

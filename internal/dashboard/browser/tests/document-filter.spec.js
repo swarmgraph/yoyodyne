@@ -56,16 +56,16 @@ for (const place of places) {
       await expect(page.locator("#document-filter-menu .check")).toHaveText(
         ["Planned2", "Partly built2", "Built3", "Not stated1", "Disagrees with another document3", "Behind the code2"]);
       await page.keyboard.press("Escape");
-      const unread = ". How much is built could not be read for 1 more, so it is shown too.";
+      const untold = ". 1 more could not be told, because its header could not be read.";
       for (const [choices, line, matches, parents] of [
-        [["Planned"], "Planned: 2 of 11" + unread, ["The waiting list", "Deposits", "Donations"], [top]],
-        [["Partly built"], "Partly built: 2 of 11" + unread, ["Reminders", "Late fees", "Donations"], [top, "Returns"]],
-        [[/^Built/], "Built: 3 of 11" + unread, ["Lending", "Returns", "Notices", "Donations"], [top]],
-        [["Not stated"], "Not stated: 1 of 11" + unread, ["Repairs", "Donations"], [top]],
-        [["Disagrees"], "Disagrees with another document: 3 of 11.", ["The waiting list", "Returns", "Late fees"], [top]],
-        [["Behind the code"], "Behind the code: 2 of 11.", ["Notices", "Late fees"], [top, "Returns"]],
-        [["Planned", "Partly built"], "Planned or Partly built: 4 of 11" + unread, ["The waiting list", "Deposits", "Reminders", "Late fees", "Donations"], [top, "Returns"]],
-        [["Partly built", "Behind the code"], "Partly built, and Behind the code: 1 of 11.", ["Late fees"], [top, "Returns"]],
+        [["Planned"], "Planned: 2 of 11" + untold, ["The waiting list", "Deposits", "Donations"], [top]],
+        [["Partly built"], "Partly built: 2 of 11" + untold, ["Reminders", "Late fees", "Donations"], [top, "Returns"]],
+        [[/^Built/], "Built: 3 of 11" + untold, ["Lending", "Returns", "Notices", "Donations"], [top]],
+        [["Not stated"], "Not stated: 1 of 11" + untold, ["Repairs", "Donations"], [top]],
+        [["Disagrees"], "Disagrees with another document: 3 of 11" + untold, ["The waiting list", "Returns", "Late fees", "Donations"], [top]],
+        [["Behind the code"], "Behind the code: 2 of 11" + untold, ["Notices", "Late fees", "Donations"], [top, "Returns"]],
+        [["Planned", "Partly built"], "Planned or Partly built: 4 of 11" + untold, ["The waiting list", "Deposits", "Reminders", "Late fees", "Donations"], [top, "Returns"]],
+        [["Partly built", "Behind the code"], "Partly built, and Behind the code: 1 of 11" + untold, ["Late fees", "Donations"], [top, "Returns"]],
       ]) {
         await choose(page, ...choices);
         await expect(says(page)).toHaveText(line);
@@ -85,8 +85,8 @@ for (const place of places) {
       expect(folded.map((each) => each[1]).sort()).toEqual(["false", "true", "true"]);
 
       await choose(page, "Not stated", "Behind the code");
-      await expect(says(page)).toHaveText("Not stated, and Behind the code: 0 of 11. No document matches.");
-      await shows(page, place, [], place.here.length > 0 ? [top] : []);
+      await expect(says(page)).toHaveText("Not stated, and Behind the code: 0 of 11. No document matches. 1 could not be told, because its header could not be read.");
+      await shows(page, place, ["Donations"], [top]);
       await expect(page.getByRole("button", { name: "Clear the filter" })).toBeVisible();
       await page.getByRole("button", { name: "Clear the filter" }).click();
       await expect(says(page)).toHaveText("Every document: 11.");
@@ -100,7 +100,7 @@ for (const place of places) {
       await expect.poll(carets).toEqual(folded);
 
       await choose(page, "Partly built", "Disagrees");
-      const line = "Partly built, and Disagrees with another document: 1 of 11.";
+      const line = "Partly built, and Disagrees with another document: 1 of 11. 1 more could not be told, because its header could not be read.";
       await expect(says(page)).toHaveText(line);
       const link = page.url();
       expect(link).toContain("show=partly-built,disagrees");
@@ -116,7 +116,7 @@ for (const place of places) {
       await page.evaluate((key) => window.localStorage.removeItem(key), place.key);
       await open(page, place, new URL(link).search);
       await expect(says(page)).toHaveText(line);
-      await shows(page, place, ["Late fees"], [top, "Returns"]);
+      await shows(page, place, ["Late fees", "Donations"], [top, "Returns"]);
     });
 
     test("it works from the keyboard and for a screen reader", async ({ page }) => {
@@ -143,6 +143,33 @@ for (const place of places) {
       await page.keyboard.press("Tab");
       await page.keyboard.press("Enter");
       await expect(says(page)).toHaveText("Every document: 11.");
+    });
+
+    test("the names of the documents that could not be told open from the line, by keyboard, and nothing is said where every header is read", async ({ page }) => {
+      await open(page, place, "?show=behind");
+      const opens = page.locator("#document-filter-says").getByRole("button", { name: "1 more could not be told, because its header could not be read." });
+      const link = page.locator("#document-filter-untold").getByRole("link", { name: "Donations", exact: true });
+      await expect(link).toBeHidden();
+      await opens.focus();
+      await page.keyboard.press("Enter");
+      await expect(opens).toHaveAttribute("aria-expanded", "true");
+      await page.keyboard.press("Tab");
+      await expect(link).toBeFocused();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+      await page.keyboard.press("Enter");
+      await expect(page.locator("#document-title")).toHaveText("Donations");
+      expect(page.url()).toContain("show=behind");
+
+      await page.route("**/api/document-filter*", async (route) => {
+        const response = await route.fetch();
+        const body = await response.json();
+        delete body.untold;
+        delete body.untold_says;
+        await route.fulfill({ response, json: body });
+      });
+      await open(page, place, "?show=behind");
+      await expect(says(page)).toHaveText("Behind the code: 2 of 11.");
+      await expect(page.locator("#document-filter-untold")).toBeHidden();
     });
 
     test("where the filter cannot be read it says so and hides nothing", async ({ page }) => {

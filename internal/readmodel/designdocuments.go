@@ -195,6 +195,9 @@ type DesignDocument struct {
 	// The page shows it first.
 	Built string            `json:"built,omitempty"`
 	State doccoverage.State `json:"state"`
+	// StandsSays is State in the words `yoyo document behind` prints
+	// (doccoverage.Standing.StandsSays), for the line Line says.
+	StandsSays string `json:"-"`
 	// LateDays is how many whole days it has been behind the code.
 	LateDays int `json:"late_days"`
 	// DueSince is when it came to need an update or a review, the zero time
@@ -381,6 +384,7 @@ func ReadDesignDocuments(ctx context.Context, sources DesignDocumentSources) (De
 			Path:         standing.Document.Path,
 			Built:        standing.Document.BuiltLabel(),
 			State:        standing.State,
+			StandsSays:   standing.StandsSays(),
 			LateDays:     standing.LateDays(reading.ObservedAt),
 			DueSince:     standing.DueSince,
 			NeverChecked: standing.NeverChecked,
@@ -623,8 +627,9 @@ func (d DesignDocuments) UpkeepLine() string {
 	return ""
 }
 
-// Line is the reading in one line for `yoyo status`: how many documents need
-// an update and how many a review, the one that has waited longest, how many
+// Line is the reading in one line for `yoyo status`: how many documents were
+// found wrong and how many need a review, in the words `yoyo document behind`
+// uses, the one that has waited longest, how many
 // are held until epic mode ends and where each is named, how many contradict
 // another document, and how many code files no part description
 // covers.
@@ -636,13 +641,13 @@ func (d DesignDocuments) Line() string {
 	case d.Due == 0:
 		said = fmt.Sprintf("documents due: none; all %d that cover code are current", d.Current)
 	default:
-		said = fmt.Sprintf("documents due: %d need an update, %d need a review", d.NeedsUpdate, d.NeedsReview)
+		said = "documents due: " + doccoverage.FoundWrongSays(d.NeedsUpdate) + ", " + doccoverage.NeedReviewSays(d.NeedsReview)
 		if d.Oldest != nil {
 			since := "with no record of when it was last true"
 			if !d.Oldest.DueSince.IsZero() {
 				since = "since " + d.Oldest.DueSince.Local().Format("Jan 2, 2006 15:04 MST")
 			}
-			said += fmt.Sprintf("; the longest waiting is %s, %s (%s)", d.Oldest.ID, d.Oldest.State, since)
+			said += fmt.Sprintf("; the longest waiting is %s, %s (%s)", d.Oldest.ID, d.Oldest.StandsSays, since)
 		}
 		said += "; `yoyo document behind` lists them"
 	}

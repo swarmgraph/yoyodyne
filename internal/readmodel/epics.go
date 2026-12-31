@@ -486,7 +486,7 @@ func readEpicLines(ctx context.Context, sources Sources, standing Standing, need
 			epics.Open = append(epics.Open, counted)
 			continue
 		}
-		epics.Ended = append(epics.Ended, EndedEpic{WorkItemID: epic.WorkItemID, Title: facts.title(epic.WorkItemID, ""), EpicStanding: standings.of(epic)})
+		epics.Ended = append(epics.Ended, EndedEpic{WorkItemID: epic.WorkItemID, Title: facts.title(epic.WorkItemID, ""), EpicStanding: standings.of(epic), counted: facts.count(epic)})
 	}
 	epics.Suggestions, epics.SuggestionsProblem = facts.suggestions(sources)
 	if wakes, readable := sources.Epics.(EpicWakesRaised); readable && record.On() {
