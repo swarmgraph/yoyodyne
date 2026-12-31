@@ -1519,6 +1519,9 @@ type Standing struct {
 	// WorkItems is every work item in its one state (workitemplaces.go), served
 	// at an address of its own rather than with these lines.
 	WorkItems *WorkItemList `json:"-"`
+	// worksOn is the work on each document (WorkOn, documentepics.go),
+	// served with the document rather than with these lines.
+	worksOn documentsWork
 }
 
 // maxUndecidedReportAge is how long the oldest report nobody has decided about
@@ -2236,6 +2239,12 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	standing.sayWorkItemPlaces()
 	standing.MarkItemEntries()
 	standing.NameServedPassages(listed)
+	var members []EpicItems
+	var membersErr error
+	if sources.Epics != nil {
+		members, membersErr = NamedEpicItems(sources.Epics)
+	}
+	standing.NameDocumentWork(listed, listedErr, members, membersErr)
 	standing.TrackerListing = shared.listingAge()
 	standing.TrackerReach = reach
 	return standing

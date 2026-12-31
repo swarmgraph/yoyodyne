@@ -172,8 +172,8 @@ it is your own command rather than something the harness starts.
 ([the scheduled document pass](#the-scheduled-document-pass-and-the-weekly-budget)). The dashboard's Design Documents page lists the same
 states and the same count of code with no part description
 ([the guide on running the dashboard](../running-the-dashboard.md#the-design-documents-page)), and
-`yoyo status` says in one line how many documents need an update and how many
-a review, which has waited longest, while epic mode is on how many of them can
+`yoyo status` says in one line, in the words `yoyo document behind` uses, how many
+documents were found wrong and how many need a review, which has waited longest, while epic mode is on how many of them can
 be worked now and how many are held until epic mode ends, pointing to
 `yoyo document due` and the Design Documents page for which, and how many code
 files no part description covers. Under it, beside the budget, one more line

@@ -136,7 +136,8 @@ var pageWords = (function () {
   // (doccoverage.LabelStates). The words are the read model's.
   var labelTones = {
     planned: "plain", "partly-built": "waiting", built: "landed", "not-stated": "plain", "not-read": "wrong",
-    disagrees: "waiting", behind: "wrong", "new-version": "working", "new-version-yours": "wrong"
+    disagrees: "waiting", behind: "wrong", "new-version": "working", "new-version-yours": "wrong",
+    "being-built": "working"
   };
 
   function label(each) {
@@ -192,6 +193,16 @@ var pageWords = (function () {
       return words[value];
     }
     return "a value the page has no words for";
+  }
+
+  // epicState is where an epic stands in one state word, as its card on the main
+  // page and the page of a document it builds both say it. An epic whose state
+  // could not be worked out is drawn as anything that could not be read.
+  function epicState(epic) {
+    var words = said("epic", epic.state);
+    return epic.state
+      ? stateWord(words.charAt(0).toUpperCase() + words.slice(1) + ".", tone("epic", epic.state))
+      : stateWord("Where it stands could not be worked out", "wrong");
   }
 
   var months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -386,7 +397,7 @@ var pageWords = (function () {
   }
 
   return {
-    stored: stored, tones: tones, said: said, tone: tone, itemTones: itemTones, itemTone: itemTone, stateWord: stateWord, labelTones: labelTones, label: label, shortLabel: shortLabel, isYours: isYours, behindTheCode: behindTheCode, wrongWithThePlan: wrongWithThePlan, foundUntrue: foundUntrue, moment: moment, duration: duration,
+    stored: stored, tones: tones, said: said, epicState: epicState, tone: tone, itemTones: itemTones, itemTone: itemTone, stateWord: stateWord, labelTones: labelTones, label: label, shortLabel: shortLabel, isYours: isYours, behindTheCode: behindTheCode, wrongWithThePlan: wrongWithThePlan, foundUntrue: foundUntrue, moment: moment, duration: duration,
     underIt: underIt, shortCount: shortCount, stepLines: stepLines,
     actOutcome: actOutcome, decisionNotKnown: decisionNotKnown, questionNotKnown: questionNotKnown,
     turnOff: turnOff, turnOn: turnOn, isOff: isOff

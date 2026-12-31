@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 )
@@ -135,4 +136,32 @@ func labelledText(file string) ([]byte, error) {
 		return fmt.Appendf(nil, "---\nid: %s\nkind: %s\ntitle: %s\nparent: overview\n%s---\n\n# %s\n\n## How long\n\n%s\n", id, each.kind, each.title, built, each.title, words), nil
 	}
 	return nil, fmt.Errorf("the labels sample has no document at %s", file)
+}
+
+// nameEpicSample gives the labels sample's documents their epics, those of the
+// epics sample and one not started: Lending has the one being worked on, and a
+// run holds its item; Reminders the one not started; Notices the delivered one;
+// Returns two; Late fees all three; and Repairs is only mentioned by an item.
+func nameEpicSample(standing *readmodel.Standing) {
+	standing.Epics.Open = append(standing.Epics.Open, readmodel.OpenEpic{WorkItemID: "yoyodyne-ep4", Title: "A picture of the lending rules, drawn from the rules themselves",
+		Ready: 7, OpenMembers: 7, EpicStanding: readmodel.EpicStanding{State: readmodel.EpicWorking}})
+	builds := func(document string) string { return "Builds document: " + document + " at revision 1\n" }
+	items := []beads.WorkItem{
+		{ID: "yoyodyne-ep1.1", Notes: builds("late-fees")},
+		{ID: "yoyodyne-ep1.4", Notes: builds("lending") + builds("returns")},
+		{ID: "yoyodyne-ep2.1", Notes: builds("notices") + builds("late-fees")},
+		{ID: "yoyodyne-ep4.1", Notes: builds("reminders") + builds("returns") + builds("late-fees")},
+		{ID: "yoyodyne-ep4.2", Description: "See docs/repairs.md.", Notes: "Goal served: repairs"},
+	}
+	list := noWorkItems(standing.ObservedAt)
+	list.Items = []readmodel.WorkItemRow{{ID: "yoyodyne-ep1.4", State: readmodel.WorkItemWorkedOn, Detail: readmodel.DetailDeveloping}}
+	named := *standing
+	named.WorkItems = list
+	named.NameDocumentWork(items, nil, []readmodel.EpicItems{
+		{ID: "yoyodyne-ep1", Items: []string{"yoyodyne-ep1.1", "yoyodyne-ep1.4"}},
+		{ID: "yoyodyne-ep2", Items: []string{"yoyodyne-ep2.1"}},
+		{ID: "yoyodyne-ep4", Items: []string{"yoyodyne-ep4.1", "yoyodyne-ep4.2"}},
+	}, nil)
+	named.WorkItems = standing.WorkItems
+	*standing = named
 }

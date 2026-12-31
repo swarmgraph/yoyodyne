@@ -26,11 +26,13 @@ const (
 	// LabelNewVersionYours one that waits for the operator to approve it.
 	LabelNewVersion      LabelState = "new-version"
 	LabelNewVersionYours LabelState = "new-version-yours"
+	// LabelBeingBuilt is work on the document under way now.
+	LabelBeingBuilt LabelState = "being-built"
 )
 
 // LabelStates lists every state a label can have.
 func LabelStates() []LabelState {
-	return []LabelState{LabelPlanned, LabelPartly, LabelBuilt, LabelNotStated, LabelNotRead, LabelDisagrees, LabelBehind, LabelNewVersion, LabelNewVersionYours}
+	return []LabelState{LabelPlanned, LabelPartly, LabelBuilt, LabelNotStated, LabelNotRead, LabelDisagrees, LabelBehind, LabelNewVersion, LabelNewVersionYours, LabelBeingBuilt}
 }
 
 // The words of the two labels that stand beside how much is built.
@@ -81,6 +83,12 @@ func NewVersion(step string, yours bool) Label {
 		return Label{State: LabelNewVersionYours, Says: "New version for you to approve"}
 	}
 	return Label{State: LabelNewVersion, Says: "New version on its way: " + step}
+}
+
+// BeingBuilt is the label of a document a run, or the merge queue, holds a piece
+// of now. It stands beside how much is built and does not change it.
+func BeingBuilt() Label {
+	return Label{State: LabelBeingBuilt, Says: "Being built now"}
 }
 
 // BuiltSays is how much of the document is built in the words its label has,
@@ -202,6 +210,12 @@ func (f Found) said() string {
 
 // planWrongSays opens the reason a planned document found untrue is due.
 const planWrongSays = "Found wrong with the plan"
+
+// FoundWrongSays is how many documents a check found wrong, and NeedReviewSays
+// how many need a review, in the words every list and line of documents due uses.
+func FoundWrongSays(count int) string { return fmt.Sprintf("%d found wrong", count) }
+
+func NeedReviewSays(count int) string { return fmt.Sprintf("%d need a review", count) }
 
 // StandsSays is where the document stands in the words a person reads: its
 // labels' own where it disagrees with another document or is behind the code.

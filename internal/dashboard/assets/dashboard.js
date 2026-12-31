@@ -419,7 +419,9 @@ var standingWarningAgeSeconds = 5 * 60;
       return;
     }
     var same = sameControls(held.panel, held.key).filter(isShown);
-    focusOn(same[held.at] || same[0] || document.getElementById(held.panel.id + "-heading"));
+    // An epic's card a link led to is no button, and is found by its id.
+    var card = cardNamed.test(held.control.id) ? document.getElementById(held.control.id) : null;
+    focusOn(same[held.at] || same[0] || card || document.getElementById(held.panel.id + "-heading"));
   }
 
   // ---- keeping the reader's place ----------------------------------------------
@@ -511,11 +513,14 @@ var standingWarningAgeSeconds = 5 * 60;
   var following = "";
   // The sections the work items took the place of lead to them.
   var replaced = { live: "work-items", paused: "work-items", pipeline: "work-items" };
+  // An epic's card, which an address can name too, is drawn only once the
+  // standing is read, so its name is followed before there is a card.
+  var cardNamed = /^epic-/;
 
   function followAddress() {
     var id = ((window.location && window.location.hash) || "").slice(1);
     id = replaced[id] || id;
-    following = id && document.getElementById(id) ? id : "";
+    following = id && (cardNamed.test(id) || document.getElementById(id)) ? id : "";
     follow();
   }
 
@@ -523,7 +528,13 @@ var standingWarningAgeSeconds = 5 * 60;
     if (!following || page.getAttribute("data-state") !== "ready") {
       return;
     }
-    document.getElementById(following).scrollIntoView();
+    var named = document.getElementById(following);
+    if (named) {
+      named.scrollIntoView();
+      if (cardNamed.test(following) && document.activeElement === document.body) {
+        focusOn(named);
+      }
+    }
     var loading = Array.prototype.some.call(page.getElementsByTagName("section"), function (node) {
       return node.getAttribute("data-state") === "loading" && node.getAttribute("hidden") === null;
     });
@@ -997,10 +1008,6 @@ var standingWarningAgeSeconds = 5 * 60;
     section("epics", "ready");
   }
 
-  function capitalised(text) {
-    return text ? text.charAt(0).toUpperCase() + text.slice(1) : text;
-  }
-
   // namedRow is a row naming one work item by its title, with its identifier
   // after it in smaller type, and what follows it.
   function namedRow(id, title, after) {
@@ -1043,12 +1050,12 @@ var standingWarningAgeSeconds = 5 * 60;
     // Its state, always in words: the colour and the edge only repeat them.
     var state = el("p", "epic-state");
     if (epic.state) {
-      state.appendChild(pageWords.stateWord(capitalised(pageWords.said("epic", epic.state)) + ".", tone));
+      state.appendChild(pageWords.epicState(epic));
       if (epic.budget) {
         state.appendChild(el("span", null, " The next start is refused by its budget: " + epic.budget));
       }
     } else {
-      state.appendChild(pageWords.stateWord("Where it stands could not be worked out", tone));
+      state.appendChild(pageWords.epicState(epic));
       state.appendChild(el("span", null, ": " + (epic.state_problem || "the reading says no more")));
     }
     card.appendChild(state);

@@ -20,6 +20,13 @@ var documentFilter = (function () {
     var menu = document.getElementById("document-filter-menu");
     var says = document.getElementById("document-filter-says");
     var clearIt = document.getElementById("document-filter-clear");
+    // The names of the documents that could not be told, which the line's own
+    // last words open.
+    var untold = document.createElement("ul");
+    untold.id = "document-filter-untold";
+    untold.className = "document-filter-untold";
+    untold.hidden = true;
+    says.parentNode.insertBefore(untold, says.nextSibling);
     var boxes = {};
     var asked = 0;
     var answer = null;
@@ -116,17 +123,50 @@ var documentFilter = (function () {
         keep();
       }
       var words = body ? body.says + "." : "The filter could not be read (" + problem + "), so nothing is hidden.";
-      if (says.textContent !== words) {
-        says.textContent = words;
-      }
+      say(words, (body && body.untold) || [], body ? body.untold_says : "");
       clearIt.hidden = chosen.length === 0;
       button.textContent = chosen.length > 0 ? "Filter (" + chosen.length + " chosen)" : "Filter";
       draw();
-      var now = JSON.stringify([words, body && body.shown, body && body.matches, body && body.unread]);
+      var now = JSON.stringify([words, body && body.shown, body && body.matches, body && body.untold]);
       if (now !== drawn) {
         drawn = now;
         page.changed();
       }
+    }
+
+    // say writes the line, and how many documents could not be told as a button
+    // that opens their names. It is left alone while it says the same, so it is
+    // not heard twice and the keyboard stays where it is.
+    var said = "";
+    function say(words, documents, why) {
+      var now = JSON.stringify([words, documents, why]);
+      if (now === said) {
+        return;
+      }
+      said = now;
+      says.textContent = words;
+      untold.textContent = "";
+      untold.hidden = true;
+      if (documents.length === 0) {
+        return;
+      }
+      var opens = document.createElement("button");
+      opens.type = "button";
+      opens.className = "fold";
+      opens.textContent = why + ".";
+      opens.setAttribute("aria-expanded", "false");
+      opens.setAttribute("aria-controls", untold.id);
+      opens.addEventListener("click", function () {
+        untold.hidden = !untold.hidden;
+        opens.setAttribute("aria-expanded", String(!untold.hidden));
+      });
+      says.appendChild(document.createTextNode(" "));
+      says.appendChild(opens);
+      documents.forEach(function (each) {
+        var link = untold.appendChild(document.createElement("li")).appendChild(document.createElement("a"));
+        link.href = address(pageAddress.under(page.root, each.address));
+        link.textContent = each.title || each.id;
+      });
     }
 
     // draw brings the menu up to date in place, so the keyboard stays where it is.
@@ -186,9 +226,11 @@ var documentFilter = (function () {
       // shown is what is chosen, as an address says it.
       shown: function () { return chosen.join(","); },
       on: on,
-      // holds says a document is shown for itself: it matches, or its mark
-      // could not be read.
-      holds: function (id) { return !on() || among(answer.matches, id) || among(answer.unread, id); }
+      // holds says a document is shown for itself: it matches, or whether it
+      // does could not be told.
+      holds: function (id) {
+        return !on() || among(answer.matches, id) || (answer.untold || []).some(function (each) { return each.id === id; });
+      }
     };
   }
 
