@@ -131,11 +131,10 @@ names no document in the tree is answered as any path the dashboard does not
 serve.
 
 For a few seconds after the dashboard starts, its first reading of the
-documents may still be under way. The page then says so in ordinary words,
-as it says it is loading rather than as an error, asks again by itself every
-few seconds, and shows the document as soon as that reading is done, with no
-need to reload. A reading that has really failed is said as an error, with
-its reason, and reloading the page asks again.
+documents may still be under way. The page then says it is loading, asks again
+by itself every few seconds, and shows the document once that reading is done. A
+reading that has failed is said as an error, with its reason, and reloading the
+page asks again.
 
 Among the lines about the document, in either view, one names the document's
 parent: "Part of:" and the parent's title, linked to the parent's
@@ -708,20 +707,18 @@ that is not agreed has no recorded outcomes, and the panel says so.
 This lists the changes to the document you are reading that landed on the main
 branch, newest first. It is read from the document's history in Git, at
 `/api/document-changes?document=<id>` with the token, each time you open it.
-Each change says when it landed, the revision, who wrote it and why, and then
-each passage it reworded, added or removed, with the words before and after.
-**Open the passage** closes the list and selects that passage where it stands
-now, even if it has moved or been reworded since. A passage no longer in the
-document says so and opens nothing.
+Each change says when it landed, the revision, who wrote it and why, and each
+passage it reworded, added or removed, with the words before and after. **Open
+the passage** closes the list and selects the passage where it stands now. One no
+longer in the document says so and opens nothing.
 
-Above the changes is each edit to an agreed passage with no outcome yet, seen or
-not, with the role that moves it next, how long it has been open, and a button
-that opens its passage.
+Above the changes is each edit with no outcome yet, seen or not, with who moves
+it next, how long it has been open, and a button that opens its passage.
 
-**Mark these as seen** keeps the time and the latest change in this browser, for
-this document only. From then on the list shows what landed after that change,
-with the earlier ones folded under it. Opening the list marks nothing, and until
-you have marked a document once, every change read is listed.
+**Mark these as seen** keeps the latest change in this browser, for this document
+only. The list then shows what landed after it, the earlier ones folded under it.
+Opening the list marks nothing, and until you have marked a document once, every
+change read is listed.
 
 - Only the document's latest 20 landed changes are read, and the list says when
   there are older ones. A list shows at most 10 changed passages until you press
@@ -729,14 +726,23 @@ you have marked a document once, every change read is listed.
 - A change to the document's header alone is left out. One that changed only a
   heading, a table, a code block or where a link leads says so, and names no
   passage.
-- History is read at the file's present path, so changes made before the
-  document was moved or renamed are not shown.
+- Changes made before the document's file was moved or renamed are not shown.
 - A passage reworded by more than half its words is shown as one removed and one
   added, unless its identity says it is the same passage.
-- Where the text has changed since the page read it, an entry offers **Show the
-  new text and open the passage**.
-- What a change set in motion, such as the work admitted for it, is not shown
-  yet.
+- Where the text has changed since, an entry offers **Show the new text and open
+  the passage**.
+
+Under each passage is what became of the edit, in the words of [What became of
+its edits](#what-became-of-a-passages-edits), read in one request at
+`/api/documents/<id>/change-outcomes` with the token:
+
+- **An open edit** names the role that moves it next.
+- **An outcome that names a work item** gives its title and number, which open
+  its card, its state, and whether a change for it has landed. **Its delivery**
+  opens [that panel](#the-delivery-of-a-passage) for the passage; closing it, by
+  Escape or the sidebar's button, goes back to the entry.
+- **An edit made before outcomes were kept**, one with none recorded and a
+  passage that is not agreed say so, and what could not be read is named.
 
 ## The delivery of a passage
 
@@ -949,12 +955,10 @@ section](#the-page-keeps-itself-up-to-date) says.
 
 ## The page keeps itself up to date
 
-The thread reads as a text message exchange. Your messages sit on the right,
-tinted, with a rule down their right edge; the Lead Product Manager's sit on
-the left, untinted, with a rule down their left edge. Each opens with who said
-it, such as "You asked" or "The Lead Product Manager replied", so sent and
-received differ by side, by rule and in words, and stay apart where colour is
-turned off or forced.
+Your messages in the thread sit on the right, tinted, with a rule down their
+right edge; the Lead Product Manager's sit on the left, untinted, with a rule
+down their left edge. Each opens with who said it, such as "You asked", so they
+stay apart where colour is turned off or forced.
 
 Once a document is shown, the page reads again by itself, with no reload, while
 its tab is in view; nothing is read while the tab is hidden. Every 10 seconds
@@ -997,8 +1001,8 @@ itself:
 - where the document could not be read, a notice says that a change to its
   text would not show yet, until a reading succeeds.
 
-Where there is no earlier reading to keep, the list or the thread says only
-that it could not be read. Where the dashboard refuses the page's token, as
+With no earlier reading to keep, the list or the thread says that it could not be
+read. Where the dashboard refuses the page's token, as
 after it is started again with a new one, a notice says that the page has
 stopped updating itself. **Enter the new token** takes the new one and brings
 you back to the passage you last read; a new token entered in another tab of

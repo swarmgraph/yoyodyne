@@ -66,7 +66,8 @@
 // records too, and each entry opens its passage in place. Changes is what
 // landed in this document since the owner last looked, from its history on the
 // target branch (/api/document-changes); when he last looked is kept in this
-// browser. Conflicts is the contradictions with other documents the document's
+// browser. Under each passage changed is what became of that edit, all read in
+// one request (/api/documents/<id>/change-outcomes). Conflicts is the contradictions with other documents the document's
 // own reading carries, and the open work whose link to a passage here needs its
 // role's attention (/api/documents/<id>/delivery). First come the agreed
 // passages the product breaks, and last, folded, the ones not checked, both read
@@ -2776,6 +2777,9 @@
       bringBack();
       return;
     }
+    if (backToChanges()) {
+      return;
+    }
     sideBar.show(false, true);
     if (window.innerWidth < 900 && panelFor) {
       panelFor.element.scrollIntoView({ block: "center" });
@@ -2799,6 +2803,7 @@
   // bringBack shows the sidebar with what its button brings back (heldPanel),
   // with anything written in it still there.
   function bringBack() {
+    fromChange = null;
     var held = heldPanel();
     if (!held.open) {
       openPanel(held.kind, null, { passage: held.passage });
@@ -3089,9 +3094,11 @@
   // selected passage; Changes and Conflicts from the buttons above the text,
   // with the selected passage, where there is one, quoted at the top of the
   // panel and given the focus back on closing.
-  // back is set where bringBack opens it, with the passage it is about.
+  // back is set where bringBack opens it, with the passage it is about, and
+  // back.drawn where the area still holds what it is to show.
   function openPanel(kind, from, back) {
     closeMenu(false);
+    fromChange = null;
     emptyBox();
     panelKind = kind;
     panelFor = back ? back.passage : selected;
@@ -3134,7 +3141,9 @@
     // The panel opens at its top, with the quoted passage in view, however
     // far it was scrolled when it last closed.
     side.scrollTop = 0;
-    panelDrawers[kind]();
+    if (!back || !back.drawn) {
+      panelDrawers[kind]();
+    }
     if (back && back.quiet) {
       return;
     }
@@ -3161,11 +3170,38 @@
     side.parentNode.scrollIntoView({ block: "start" });
   }
 
+  // fromChange is the button in the Changes list that opened the delivery panel
+  // now shown, and null where it was opened from anywhere else.
+  var fromChange = null;
+
+  // deliveryFrom opens the delivery of a passage from its entry in Changes. The
+  // sidebar's button then says that it goes back there.
+  function deliveryFrom(button, passage) {
+    select(passage, true);
+    openPanel("delivery");
+    fromChange = button;
+    sideSwitch.title = "Close this and go back to Changes";
+    sideSwitch.setAttribute("aria-label", sideSwitch.title);
+  }
+
+  // backToChanges closes a delivery opened from an entry in Changes, which shows
+  // that list again as it was left, with the keyboard on the entry.
+  function backToChanges() {
+    if (panelKind !== "delivery" || !fromChange || !fromChange.isConnected) {
+      return false;
+    }
+    var entry = fromChange;
+    openPanel("changes", null, { passage: panelFor, quiet: true, drawn: true });
+    entry.scrollIntoView({ block: "center" });
+    entry.focus({ preventScroll: true });
+    return true;
+  }
+
   // closePanel hides the sidebar, with the passage it is about in view and
   // focused, or the button that opened it where there was none. What it held
   // stays in it, and its thread is still read, so an answer is heard of.
   function closePanel() {
-    if (side.hidden) {
+    if (side.hidden || backToChanges()) {
       return;
     }
     sideBar.show(false, true);
@@ -3270,6 +3306,10 @@
   var changesOfNewer = false;
   var changesWhole = {};
   var changesReads = 0;
+  // became is the reading of what became of the edits in those changes, or why
+  // there is none, and becameBoxes what draws each line that waits for it.
+  var became = null;
+  var becameBoxes = [];
   // changeRows is how many changed passages a list shows before "Show all".
   var changeRows = 10;
 
@@ -3296,6 +3336,7 @@
     changesWhole = {};
     showChanges("loading", "Reading this document's history on the main branch.");
     listOpenEdits();
+    readBecame(asked);
     fetch(root + "api/document-changes?document=" + encodeURIComponent(id), {
       headers: { Accept: "application/json", Authorization: "Bearer " + waitingToken },
       cache: "no-store"
@@ -3431,7 +3472,11 @@
       } else if (landing.passages.length === 0) {
         item.appendChild(paragraph("view-line", "No passage's words changed: a heading, a table, a code block or where a link leads did."));
       }
-      landing.passages.slice(0, room).forEach(function (change) { item.appendChild(changedPassage(change)); });
+      landing.passages.slice(0, room).forEach(function (change, at) {
+        var entry = changedPassage(change);
+        entry.appendChild(becameOf(change, landing.commit, at));
+        item.appendChild(entry);
+      });
       room -= rowsOf(landing);
       list.appendChild(item);
     });
@@ -3464,6 +3509,93 @@
       box.appendChild(paragraph("view-line", (change.what === "removed" ? "It" : "It was removed later, and") + " is no longer in the document, so there is no passage to open."));
     }
     return box;
+  }
+
+  // readBecame reads what became of every edit in the list, in one request beside
+  // the list's own, so the list shows whether or not this is read.
+  function readBecame(asked) {
+    became = null;
+    becameBoxes = [];
+    function take(reading) {
+      if (asked === changesReads) {
+        became = reading;
+        becameBoxes.forEach(function (draw) { draw(); });
+        becameBoxes = [];
+      }
+    }
+    readOf("/change-outcomes").then(take, function (error) { take({ problem: error.message }); });
+  }
+
+  // becameOf is what became of one edit in the list: the at-th passage of the
+  // change that landed as commit.
+  function becameOf(change, commit, at) {
+    var box = document.createElement("div");
+    box.className = "view-became";
+    function draw() {
+      clear(box);
+      drawBecame(box, change, ((became.landings || {})[commit] || [])[at]);
+    }
+    if (became) {
+      draw();
+    } else {
+      box.appendChild(paragraph("view-line", "Reading what became of this edit."));
+      becameBoxes.push(draw);
+    }
+    return box;
+  }
+
+  // drawBecame says what became of one edit in the outcome panel's words, and,
+  // where the outcome names a work item, the item, its state, whether a change
+  // for it has landed, and the way to the passage's delivery. What could not be
+  // read is named. The rest of an outcome is in the outcome panel, but a passage
+  // no longer in the document has no panel, so there it is said here.
+  function drawBecame(box, change, entry) {
+    if (!entry || entry.unread) {
+      box.appendChild(paragraph("view-line", "What became of this edit is not known. " + (became.problem ? "The outcomes could not be read: " + became.problem :
+        entry ? "This could not be read: " + entry.unread : "The document changed while this list was being read") + ". Opening this list again asks again."));
+      return;
+    }
+    if (!entry.agreed) {
+      box.appendChild(paragraph("view-line", "This is not an agreed passage, so no outcome is kept for it."));
+      return;
+    }
+    var edit = entry.edit;
+    var says = outcomeSays(edit);
+    var line = lineWithState("Outcome: ", says[0], says[2]);
+    box.appendChild(line);
+    if (edit.outcome === "open") {
+      line.appendChild(document.createTextNode(". " + says[1] + "the " + edit.moves + "."));
+    } else if (edit.outcome === "replaced") {
+      line.appendChild(document.createTextNode(". " + says[1] + replacedBy(edit.names || "") + "."));
+    } else if (!change.passage && !entry.item && edit.names) {
+      box.appendChild(paragraph("view-line", (says[1] || "Evidence, as it was recorded: ") + edit.names));
+    }
+    if (entry.item) {
+      drawBecameWork(box, change, entry.item);
+    }
+  }
+
+  function drawBecameWork(box, change, item) {
+    box.appendChild(itemCard(item.id, item.title));
+    box.appendChild(became.items_unread ? paragraph("view-line", "Its title and state are not known, because this could not be read: " + became.items_unread + ".") : stateLine(item));
+    var landing = (item.landed || [])[0];
+    var older = became.merges_not_read || 0;
+    box.appendChild(paragraph("view-line", landing ? "A change for it landed " + (landing.at ? pageWords.moment(landing.at) : "at a time that was not recorded") + "." :
+      became.landings_unread ? "Whether a change for it has landed is not known, because this could not be read: " + became.landings_unread + "." :
+        older ? "No landed change for it was found. " + plural(older, "older merge commit") + (older === 1 ? " was" : " were") + " not read." :
+          "No change for it has landed."));
+    if (!change.passage) {
+      return;
+    }
+    // An address read at a newer text may be another passage in the text shown.
+    var passage = changesOfNewer && !identityShape.test(change.passage) ? null : passageAt(change.passage);
+    if (!passage) {
+      box.appendChild(paragraph("view-line", "The text shown does not hold this passage, so its delivery cannot be opened from here."));
+      return;
+    }
+    var button = actionButton("Its delivery: " + passage.name, function () { deliveryFrom(button, passage); });
+    button.className = "view-open";
+    box.appendChild(button);
   }
 
   // Marking the changes as seen is kept in this browser only. The focus stays
@@ -4436,6 +4568,20 @@
   };
   var outcomeReads = 0;
 
+  // outcomeSays is an edit's entry above, with words for one that has none.
+  function outcomeSays(edit) {
+    if (edit.state !== "recorded") {
+      return [edit.state === "before-outcomes" ? "Made before outcomes were kept" : "None recorded", ""];
+    }
+    return outcomeWords[edit.outcome] || ["Not known: this outcome has no words on this page", ""];
+  }
+
+  // replacedBy is what a superseded edit's outcome names, in words.
+  function replacedBy(names) {
+    var by = passageAt(names);
+    return by ? "the passage “" + by.text + "”" : /^[0-9]+$/.test(names) ? "revision " + names : "a passage the text shown does not hold (" + names + ")";
+  }
+
   // openFor says how long an edit has been open, and since when.
   function openFor(edit) {
     return "open for " + pageWords.duration((Date.now() - Date.parse(edit.opened)) / 1000) + ", since " + pageWords.moment(edit.opened);
@@ -4534,19 +4680,16 @@
     if (edit.why) {
       item.appendChild(paragraph("view-line", "Why, as it was recorded: " + edit.why));
     }
-    if (edit.state !== "recorded") {
-      item.appendChild(lineWithState("Outcome: ", edit.state === "before-outcomes" ? "Made before outcomes were kept" : "None recorded"));
-      return item;
-    }
-    var words = outcomeWords[edit.outcome] || ["Not known: this outcome has no words on this page", ""];
+    var words = outcomeSays(edit);
     var names = edit.names || "";
     item.appendChild(lineWithState("Outcome: ", words[0], words[2]));
+    if (edit.state !== "recorded") {
+      return item;
+    }
     if (edit.outcome === "existing-work" || edit.outcome === "new-work") {
       item.appendChild(itemCard(names));
     } else if (edit.outcome === "replaced") {
-      var by = passageAt(names);
-      item.appendChild(paragraph("view-line", words[1] + (by ? "the passage “" + by.text + "”" :
-        /^[0-9]+$/.test(names) ? "revision " + names : "a passage the text shown does not hold (" + names + ")") + "."));
+      item.appendChild(paragraph("view-line", words[1] + replacedBy(names) + "."));
     } else if (edit.outcome === "already-true") {
       item.appendChild(evidenceGiven(edit, passage));
     } else if (edit.outcome === "open") {

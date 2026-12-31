@@ -290,7 +290,11 @@ what it found:
   `sample-goals` made as long as the overview: that Conflicts lists the agreed
   passages the product breaks first and the ones not checked last, folded with
   their count, and that an entry opens its passage; the evidence an edit recorded
-  as already true names, one since taken out, and one in words; an edit refused,
+  as already true names, one since taken out, and one in words; what Changes says
+  under each passage of the edit's outcome, the work it names and what landed, for
+  every outcome, a passage not agreed or gone, and each record that could not be
+  read, with one request for all, every button reached by Tab, and the way to the
+  delivery panel and back; an edit refused,
   lost and taken after another passage was clicked, with what is said and where;
   a lost one submitted again, whose thread is read first;
   the mark of an edit not submitted, over a reload, by keyboard and in both
