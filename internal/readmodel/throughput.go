@@ -180,6 +180,10 @@ func (t *Throughput) NameWorkItems(titles *WorkItemTitles) {
 	t.WorkItemNames = titles.Names(ids...)
 }
 
+// Unread is why the run records could not be read, as Spend.Unread. Records
+// skipped one at a time leave the counts short rather than unread.
+func (t Throughput) Unread() error { return unreadBecause(t.RunsProblem) }
+
 // ReadThroughput assembles the two windows from the durable records.
 func ReadThroughput(ctx context.Context, sources ThroughputSources) Throughput {
 	now := sources.now()

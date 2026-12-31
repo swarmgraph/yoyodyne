@@ -93,6 +93,15 @@ type SnapshotAge struct {
 	FailedAt *time.Time `json:"failed_at,omitempty"`
 }
 
+// health is the age as a summary made from the reading says it.
+func (a SnapshotAge) health(what string) readmodel.SectionHealth {
+	health := readmodel.SectionHealth{What: what, TakenAt: a.TakenAt, Failure: a.Failure}
+	if a.FailedAt != nil {
+		health.FailedAt = *a.FailedAt
+	}
+	return health
+}
+
 // snapshot is one reading kept for every request. Its builder runs on its own
 // goroutine, started by the first request that asks and stopping itself once
 // nobody has asked for idleAfter, or when the server stops — so the load it

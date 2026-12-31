@@ -475,6 +475,18 @@ type deliveryRead struct {
 	eventsErr       []string
 }
 
+// Unread is why the run records could not be read, as Spend.Unread: every
+// measure but the recovery and the check times is counted from them. Any other
+// source that could not be read costs only its own measures, which say so.
+func (d Delivery) Unread() error {
+	for _, source := range d.Sources {
+		if source.Name == sourceRuns && !source.Read {
+			return unreadBecause(source.Problem)
+		}
+	}
+	return nil
+}
+
 // ReadDelivery assembles the delivery reading from the durable records.
 func ReadDelivery(ctx context.Context, sources DeliverySources) Delivery {
 	now := time.Now()

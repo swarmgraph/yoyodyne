@@ -218,7 +218,7 @@ func TestTheIdleStretchForParkedWorkStartsAgainAtARunsStart(t *testing.T) {
 		}},
 		Runs: startedRuns{started: hours(8)},
 	}
-	since, idle := idleSince(sources)
+	since, idle, _ := idleSince(sources)
 	if !idle || !since.Equal(hours(8)) {
 		t.Fatalf("idleSince() = %v, %t; want the stretch counted from the run's start at %v", since, idle, hours(8))
 	}

@@ -245,6 +245,40 @@ of 117 one build took 6.4 seconds, and under more load it passed the tracker's
 thirty-second timeout and the page hung or showed errors exactly when the
 harness was busiest.
 
+A reading that cannot read the records it is made from is a failed build: the
+spend without the event logs, the throughput and the delivery measures without
+the run records, and what the spend accomplished without the spend log. The
+standing is made from many records, so one that cannot be read costs only its
+own section, or its own entries in one. That section goes on showing what it last read while the others
+keep updating, and `section_health` says of each such section when its figures
+were read (`taken_at`) and, where the latest reading of it failed, what the
+failure said (`failure`) and when (`failed_at`). The sections kept this way are
+`running`, `working`, `not_startable`, `reports`, `epics`, `merge_queues`, `mcp_calls`,
+`intake_queries`, `waiting_for_team_merge`, `batch_pull_request`,
+`records_not_shared`, `team_branch_updates`, `usage_windows`,
+`owner_interventions` and `raised_items`. Where the reports are kept, the entries
+that `report_groups` lists are under `kept_reports` rather than in `problems`,
+which holds only what this reading found. A section never read since the
+dashboard started has no `taken_at`, and its problem field, such as
+`running_problem`, says why in place of figures. Otherwise a problem field means
+the figures beside it are this reading's and incomplete. `/api/summary` says
+`out of date, read at …` on each answer made from an earlier reading, with the
+failure in that answer's detail.
+
+Some sections are each made from many records: what waits on a decision
+(`needs_human`), the problems (`problems`), `program_managers`,
+`role_availability`, and the cards of `epics`. Where one record of them cannot
+be read, the rest of the section is this reading's, its `section_health` carries
+`partly`, and its `taken_at` is when all of it was last read. What came from the
+unreadable record is put back as it was last read. A program manager, a role or
+an epic's card carries `last_read_at`. An entry that waited or a problem is under
+`kept_problems`, never in `problems` or `blocked_groups`, with its
+`last_read_at` and the group it was in. It may have been settled since, so no
+count of this reading holds it, and the summary names it with the time it was
+read. A record read only in part puts back every entry missing from it, because
+nothing says which of them were settled. All of this is held in memory, so a
+restarted dashboard starts without it.
+
 The open and ready work a standing shows comes from one listing of the
 tracker shared by every dashboard tab, `yoyo status`, Slack, and the passes on
 the machine, and the tracker is asked for it at most once a minute however many

@@ -1018,6 +1018,9 @@ func (r dashboardReader) Throughput(ctx context.Context) (readmodel.Throughput, 
 		return readmodel.Throughput{}, err
 	}
 	reading := readmodel.ReadThroughput(ctx, throughputSources(stateRoot, productID))
+	if err := reading.Unread(); err != nil {
+		return readmodel.Throughput{}, err
+	}
 	// The landed items are named from the tracker as the reading is made, as
 	// every item the page shows is; a tracker that cannot be listed marks them.
 	readmodel.Step(ctx, "naming the landed items from the tracker")
@@ -1043,7 +1046,8 @@ func (r dashboardReader) Spend(ctx context.Context) (readmodel.Spend, error) {
 	if err != nil {
 		return readmodel.Spend{}, err
 	}
-	return readmodel.ReadSpend(ctx, spendSources(stateRoot, productID)), nil
+	reading := readmodel.ReadSpend(ctx, spendSources(stateRoot, productID))
+	return reading, reading.Unread()
 }
 
 // Accomplishment is what the spend of the current week and the three before it
@@ -1060,7 +1064,8 @@ func (r dashboardReader) Accomplishment(ctx context.Context) (readmodel.Accompli
 	if err != nil {
 		return readmodel.Accomplishment{}, err
 	}
-	return readmodel.ReadAccomplishment(ctx, accomplishmentSources(r.configPath, stateRoot, productID), readmodel.AccomplishmentRange{}), nil
+	reading := readmodel.ReadAccomplishment(ctx, accomplishmentSources(r.configPath, stateRoot, productID), readmodel.AccomplishmentRange{})
+	return reading, reading.Unread()
 }
 
 // Delivery is the factory's delivery measures, day by day and week by week in
@@ -1078,7 +1083,8 @@ func (r dashboardReader) Delivery(ctx context.Context) (readmodel.Delivery, erro
 	}
 	sources := deliverySources(resolved)
 	sources.CheckLaunches = r.checkLaunches
-	return readmodel.ReadDelivery(ctx, sources), nil
+	reading := readmodel.ReadDelivery(ctx, sources)
+	return reading, reading.Unread()
 }
 
 // deliverySources opens every record the delivery measures are read from. A

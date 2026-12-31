@@ -29,6 +29,7 @@ package readmodel
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -195,6 +196,19 @@ type Spend struct {
 	// read and are in no window's cost by kind. Each window's CostKindsText says
 	// so too, since a skipped line has no moment to place it in one window.
 	CostKindsSkipped int `json:"cost_kinds_skipped,omitempty"`
+}
+
+// Unread is why the spend could not be read, and nil where it was. A reader
+// that hands the reading on returns it as its failure, so a reading with no
+// figures is never taken for one.
+func (s Spend) Unread() error { return unreadBecause(s.Problem) }
+
+// unreadBecause is a reading's reason for having no figures as an error.
+func unreadBecause(problem string) error {
+	if problem == "" {
+		return nil
+	}
+	return errors.New(problem)
 }
 
 // ReadSpend assembles the windows and the month from the recorded spend. One

@@ -68,6 +68,9 @@ type RoleAvailability struct {
 	Reason      UnavailableReason    `json:"reason,omitempty"`
 	Because     []UnavailableBecause `json:"because,omitempty"`
 	Says        string               `json:"says"`
+	// LastReadAt is when this was read, where it is an earlier reading's
+	// (KeptSections).
+	LastReadAt *time.Time `json:"last_read_at,omitempty"`
 }
 
 // RoleAvailabilityInputs is everything the decision reads. Owed and Paced are

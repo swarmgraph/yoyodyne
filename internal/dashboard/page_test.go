@@ -941,16 +941,15 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 	// A section shown only where there is something to list is hidden, ready,
 	// or unreadable; it is never shown loading or empty, because then there is
 	// nothing it could say that the page does not already. Open epics is the
-	// exception: it is shown while epic mode is on, is empty in its place only
-	// where no epic was open in a reading now out of date, and is never unreadable, because a record of the epics that
-	// cannot be read says no mode, and the section is then not shown at all.
+	// exception: it is shown while epic mode is on, and is empty in its place
+	// only where no epic was open in a reading now out of date.
 	for _, id := range shownWhenPresent {
 		if id == "publishing" {
 			continue
 		}
 		reaches, never := []string{"hidden", "error", "ready"}, []string{"loading", "empty"}
 		if id == "epics" {
-			reaches, never = []string{"hidden", "empty", "ready"}, []string{"loading", "error"}
+			reaches, never = []string{"hidden", "empty", "error", "ready"}, []string{"loading"}
 		}
 		for _, state := range reaches {
 			if !reached[id][state] {
@@ -1090,6 +1089,35 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			"mail.send (act): 1 refused, 1 outcome not known",
 			"asked for a tool not on the caller's list: 1 refused",
 			"1 act call(s) in the record may or may not have happened",
+		},
+		// A section shown from an earlier reading says when it was read and why
+		// nothing newer is shown, beside its figures or its having nothing in it.
+		"sections-out-of-date": {
+			`<p class="stale" id="mcp-out-of-date" role="status">The latest reading of the MCP calls failed at 14:05 UTC — the record of MCP calls could not be read: permission denied — so what is shown was read at 13:50 UTC and may be out of date.</p>`,
+			"1 act call(s) in the record may or may not have happened",
+			"The latest reading of the conversations with a turn in flight failed at 14:05 UTC",
+			"No conversation has a turn in flight.",
+			"The latest reading of the records not yet shared with the team failed at 14:05 UTC",
+		},
+		"reports-out-of-date": {
+			"The latest reading of the reports failed at 14:05 UTC — the collected reports could not be read: permission denied — so what is shown was read at 13:50 UTC and may be out of date.",
+			"For the development manager: 1", "the merge queue has stopped landing",
+		},
+		// An entry whose record could not be read is shown as it was last read,
+		// marked so and out of the counts of what this reading found.
+		"entries-out-of-date": {
+			"Part of what waits on a decision could not be read at 14:05 UTC — the documents waiting for the operator's approval could not be read: permission denied",
+			"All of it was last read at 13:50 UTC.",
+			"Last read at 13:50 UTC. Its record could not be read since, so it may have changed or been settled.",
+			"from an earlier reading</a>", "From an earlier reading: ",
+			"Part of the program managers could not be read at 14:05 UTC", "Part of which management roles are unavailable could not be read",
+			"The latest reading of the open epics failed at 14:05 UTC", "; last read at 13:50 UTC, and it could not be read since",
+			"the architect is unavailable since 05:00 PDT Last read at 13:50 UTC.",
+			"Not everything could be read: the documents waiting",
+		},
+		"entries-out-of-date-none": {
+			"Nothing waits on you in what could be read, and the rest held nothing when it was last read.",
+			"Could not be read: the record of the epics you named could not be read (permission denied)",
 		},
 		"mcp-calls-unreadable": {"Could not be read: the record of MCP calls could not be read: read the MCP call record 20260919-4242.jsonl: permission denied"},
 		// Each intake query by its name and the line the read model writes for
@@ -1256,6 +1284,10 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			`<span class="grouping-title grouping-day">2026-08-21</span>`, "no priced record reaches this far back",
 			"$4.25 from 2 invocations whose moment could not be read, counted in every window above and on no day here",
 			"1 exchange record could not be read, so every figure here and above is at least what it says",
+		},
+		"accomplished-out-of-date": {
+			"The dashboard's last reading of what the spend accomplished failed — the spend log could not be read: permission denied — so what is shown is the reading taken 30 minutes ago. It was read at 13:35 UTC.",
+			"By role, with what each management role's passes led to",
 		},
 		"spend-days-empty": {`<h2 id="grouping-heading" class="popup-title">Spend by day</h2>`, `<p id="grouping-empty" class="empty">Nothing is recorded as spent: no run, conversation, branch review, side thread, or exchange here has a priced record.</p>`},
 		"spend-days-error": {`<h2 id="grouping-heading" class="popup-title">Spend by day</h2>`, "the spend could not be read: open streams: input/output error", "yoyo status --spend 30 prices the same records"},

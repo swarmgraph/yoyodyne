@@ -284,11 +284,12 @@ type RunStartsSince interface {
 // entry. Where the parked work is also held by a step only a person can take,
 // the free slots' line says that is the person's step. A limit the operator
 // set holding a ready member, or an epic some role, the harness or something
-// outside can still move, is no stall.
-func (s *Standing) settleParkedStall(sources Sources, now time.Time) []Attention {
+// outside can still move, is no stall. The words returned are why how long the
+// slots have been idle could not be read, where that is why none is said.
+func (s *Standing) settleParkedStall(sources Sources, now time.Time) ([]Attention, string) {
 	slots := s.EmptySlotsForEpics
 	if slots == nil || slots.Held > 0 || !s.Epics.readWhole() {
-		return nil
+		return nil, ""
 	}
 	var parked []ParkedHolder
 	moving := false
@@ -313,46 +314,46 @@ func (s *Standing) settleParkedStall(sources Sources, now time.Time) []Attention
 	}
 	defer func() { slots.Said = slots.Says() }()
 	if moving || len(parked) == 0 {
-		return nil
+		return nil, ""
 	}
-	since, idle := idleSince(sources)
+	since, idle, problem := idleSince(sources)
 	limit := sources.ParkedStallAfter
 	if limit <= 0 {
 		limit = DefaultParkedStallAfter
 	}
 	if !idle || now.Before(since.Add(limit)) {
-		return nil
+		return nil, problem
 	}
 	stall := &EpicParkedStall{IdleSince: since, Limit: limit, Parked: parked}
 	stall.Said = stall.Says()
 	slots.ParkedStall, s.Epics.ParkedStall = stall, stall
 	return []Attention{resolved(Attention{Kind: AttentionHeldWork, ID: "parked-epic-work@" + since.UTC().Format(time.RFC3339),
-		HeldWork: &HeldWork{Awaiting: HeldAwaitingRelease, Count: len(parked), ParkedStall: stall}})}
+		HeldWork: &HeldWork{Awaiting: HeldAwaitingRelease, Count: len(parked), ParkedStall: stall}})}, ""
 }
 
 // idleSince is when the stretch of developer idleness standing now began, as
 // the review of unmet goals reads it (CurrentIdleStretch), and false where none
-// stands or the watch log could not be read.
-func idleSince(sources Sources) (time.Time, bool) {
+// stands or it could not be read, with why it could not.
+func idleSince(sources Sources) (time.Time, bool, string) {
 	if sources.Sessions == nil {
-		return time.Time{}, false
+		return time.Time{}, false, ""
 	}
 	sessions, err := sources.Sessions.List()
 	if err != nil {
-		return time.Time{}, false
+		return time.Time{}, false, fmt.Sprintf("how long the developer slots have been idle could not be read: %v", err)
 	}
 	stretch, standing := CurrentIdleStretch(sessions)
 	if !standing {
-		return time.Time{}, false
+		return time.Time{}, false, ""
 	}
 	if starts, ok := sources.Runs.(RunStartsSince); ok {
 		started, err := starts.LastRunStartedSince(stretch.Since)
 		if err != nil {
-			return time.Time{}, false
+			return time.Time{}, false, fmt.Sprintf("when a developer run last started could not be read: %v", err)
 		}
 		stretch = stretch.After(started)
 	}
-	return stretch.Since, true
+	return stretch.Since, true, ""
 }
 
 // ParkedStallEvent opens the key of the event that wakes the Lead Product
