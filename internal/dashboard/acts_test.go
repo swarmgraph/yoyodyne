@@ -26,15 +26,17 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 )
 
-// Two people's own tokens, long enough to be bound, and the three decisions
-// the actor holds as waiting: a change to a design, a change to the goals, and
-// a document written in the Lead Product Manager's conversation.
+// Two people's own tokens, long enough to be bound, and the four decisions the
+// actor holds as waiting: a change to a design, a change to the goals, and a
+// document written and a question asked in the Lead Product Manager's
+// conversation.
 var (
 	ownerToken   = strings.Repeat("a1", tokenBytes)
 	readerToken  = strings.Repeat("b2", tokenBytes)
-	architectDoc = readmodel.OperatorDecision{Kind: readmodel.DecisionAmendment, ID: "amendment-3f9a1c2e8b7d4f6a9c1e2b3d4f5a6b7c", Label: "proposed document change", Role: domain.RoleDeveloper, Owner: domain.RoleArchitect, AskRole: domain.RoleDeveloper, AskAgent: "developer"}
-	goalsChange  = readmodel.OperatorDecision{Kind: readmodel.DecisionAmendment, ID: "amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d", Label: "proposed document change", Role: domain.RoleArchitect, Owner: domain.RoleProductManager}
+	architectDoc = readmodel.OperatorDecision{Kind: readmodel.DecisionAmendment, ID: "amendment-3f9a1c2e8b7d4f6a9c1e2b3d4f5a6b7c", Label: "proposed document change", Role: domain.RoleDeveloper, Owner: domain.RoleArchitect, AskRole: domain.RoleDeveloper, AskAgent: "developer", Digest: "sha256:3f"}
+	goalsChange  = readmodel.OperatorDecision{Kind: readmodel.DecisionAmendment, ID: "amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d", Label: "proposed document change", Role: domain.RoleArchitect, Owner: domain.RoleProductManager, Digest: "sha256:7c"}
 	document     = readmodel.OperatorDecision{Kind: readmodel.DecisionDocument, ID: "document-41.1", Label: "document to approve", Role: domain.RoleProductManager, Agent: "product-manager", ConversationID: "chat-41", Digest: "sha256:41"}
+	question     = readmodel.OperatorDecision{Kind: readmodel.DecisionConcern, ID: "c41.1", Label: "question to answer", Role: domain.RoleProductManager, Agent: "product-manager", ConversationID: "chat-41", Digest: "sha256:c4"}
 )
 
 // recordingActor is an Actor that holds what it was asked to do.
@@ -81,6 +83,13 @@ func (a *recordingActor) Decide(_ context.Context, decision readmodel.OperatorDe
 	return verb + " " + decision.ID, nil
 }
 
+func (a *recordingActor) Answer(_ context.Context, decision readmodel.OperatorDecision, answer string) (string, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.decided = append(a.decided, "answered "+decision.ConversationID+" "+decision.ID+" "+decision.Digest+" "+answer)
+	return "answered " + decision.ID, nil
+}
+
 func (a *recordingActor) Ask(_ context.Context, decision readmodel.OperatorDecision, question string) (string, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -105,12 +114,12 @@ func (a *recordingActor) nothingDone(t *testing.T) {
 	}
 }
 
-// acting is a server with an actor holding the three decisions, a person who
+// acting is a server with an actor holding the four decisions, a person who
 // owns intent and decides amendments, and a person granted only direct-work.
 func acting(t *testing.T) (*world, *recordingActor) {
 	t.Helper()
 	w := serve(t, stubReader{standing: standingWith("title")})
-	actor := &recordingActor{waiting: []readmodel.OperatorDecision{architectDoc, goalsChange, document}}
+	actor := &recordingActor{waiting: []readmodel.OperatorDecision{architectDoc, goalsChange, document, question}}
 	w.server.SetActor(actor)
 	if err := w.server.BindPerson(ownerToken, Person{Name: "mason", Grants: []config.Grant{config.GrantOwnIntent, config.GrantDirectWork, config.GrantDecideAmendments}}); err != nil {
 		t.Fatal(err)
@@ -136,9 +145,9 @@ func (w *world) act(path, body string, shapes ...func(*http.Request)) (*http.Res
 }
 
 func approveOf(decision readmodel.OperatorDecision) string {
-	shown := ""
-	if decision.Kind == readmodel.DecisionDocument {
-		shown = `"conversation_id":"` + decision.ConversationID + `","digest":"` + decision.Digest + `",`
+	shown := `"digest":"` + decision.Digest + `",`
+	if decision.ConversationID != "" {
+		shown += `"conversation_id":"` + decision.ConversationID + `",`
 	}
 	return `{"kind":"` + string(decision.Kind) + `","agent":"` + decision.Agent + `","id":"` + decision.ID + `",` + shown + `"verdict":"approve"}`
 }
@@ -170,7 +179,7 @@ func TestAPersonApprovesDeclinesAndAsksFromThePage(t *testing.T) {
 	}
 	// A decline's reason is optional here; the verb carrying it out decides
 	// whether the record needs one.
-	bare := `{"kind":"amendment","agent":"","id":"` + goalsChange.ID + `","verdict":"decline"}`
+	bare := `{"kind":"amendment","agent":"","id":"` + goalsChange.ID + `","digest":"sha256:7c","verdict":"decline"}`
 	if response, body := w.act(decidePath, bare, bearer(ownerToken)); response.StatusCode != http.StatusOK {
 		t.Fatalf("decline with no reason: %d %s", response.StatusCode, body)
 	}
@@ -256,11 +265,12 @@ func TestTheSharedTokensRefusalNamesTheActTried(t *testing.T) {
 		{"approve", decidePath, `{` + decision + `,"verdict":"approve"}`, "approve"},
 		{"decline", decidePath, `{` + decision + `,"verdict":"decline","reason":"no"}`, "decline"},
 		{"ask", askPath, `{` + decision + `,"question":"why?"}`, "ask a question"},
+		{"answer", decidePath, answerTo("1"), "answer a question"},
 		{"judge", decidePath, judgmentOf, "record a judgment"},
 		{"passage ask", askPath, passage(""), "ask about a passage"},
 		{"passage edit", askPath, passage(`,"edit":"other words"`), "suggest an edit to a passage"},
 		{"news of an edit", askPath, passage(`,"news_of":2`), "ask what became of an edit"},
-		{"an act nobody has", decidePath, `{"verdict":"delete everything"}`, "approve, decline, or record a judgment"},
+		{"an act nobody has", decidePath, `{"verdict":"delete everything"}`, "approve, decline, answer, or record a judgment"},
 		{"a body that does not read", askPath, `{"question":`, "ask a question"},
 		{"a body past its bound", askPath, `{"question":"` + strings.Repeat("a", maxActBytes) + `"}`, "ask a question"},
 	} {
@@ -317,6 +327,39 @@ func TestTheSharedTokensRefusalSaysWhatToDoWithoutAConfigurationKey(t *testing.T
 	}
 }
 
+// answerTo is an answer to the question the actor holds, as the page sends it.
+func answerTo(answer string) string {
+	return `{"kind":"concern","agent":"product-manager","id":"c41.1","conversation_id":"chat-41","digest":"sha256:c4","answer":"` + answer + `"}`
+}
+
+// A question is answered with the conversation and the text it was shown from,
+// for a person granted own-intent alone: the shared token and a person without
+// the grant are refused, and nothing reaches the actor.
+func TestAPersonAnswersAQuestionFromThePage(t *testing.T) {
+	t.Parallel()
+	w, actor := acting(t)
+	for name, each := range map[string]struct{ token, says string }{
+		"the shared token":            {w.server.Token(), "cannot answer a question"},
+		"a person without own-intent": {readerToken, "own-intent"},
+	} {
+		response, body := w.act(decidePath, answerTo("1"), bearer(each.token))
+		if response.StatusCode != http.StatusForbidden || !strings.Contains(body, each.says) {
+			t.Fatalf("%s: %d %s", name, response.StatusCode, body)
+		}
+	}
+	actor.nothingDone(t)
+	response, body := w.act(decidePath, answerTo("1"), bearer(ownerToken))
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("answer: %d %s", response.StatusCode, body)
+	}
+	if answer := answerOf(t, body); !answer.Decided || answer.Person != "mason" || answer.Done != "answered c41.1" {
+		t.Fatalf("answer answered %+v", answer)
+	}
+	if want := "answered chat-41 c41.1 sha256:c4 1"; len(actor.decided) != 1 || actor.decided[0] != want {
+		t.Fatalf("the actor was given %q, want %q", actor.decided, want)
+	}
+}
+
 // A person acts only where they hold the grant the decision needs: own-intent
 // for a document, and decide-amendments for a proposed change, with own-intent
 // beside it for a change to a document the Lead Product Manager owns.
@@ -345,7 +388,7 @@ func TestAPersonWithoutTheGrantIsRefusedWithIt(t *testing.T) {
 	}
 }
 
-// Anything but the four acts is refused with the reason, and nothing about
+// Anything but the acts the page takes is refused with the reason, and nothing about
 // the request is reflected back.
 func TestEveryOtherActIsRefusedWithTheReason(t *testing.T) {
 	t.Parallel()
@@ -358,13 +401,20 @@ func TestEveryOtherActIsRefusedWithTheReason(t *testing.T) {
 		status int
 		says   string
 	}{
-		{"a decision no longer waiting", decidePath, `{"kind":"amendment","agent":"","id":"amendment-00000000000000000000000000000000","verdict":"approve"}`, nil, http.StatusConflict, "no longer waiting"},
+		{"a decision no longer waiting", decidePath, `{"kind":"amendment","agent":"","id":"amendment-00000000000000000000000000000000","digest":"sha256:00","verdict":"approve"}`, nil, http.StatusConflict, "no longer waiting"},
 		{"a kind the page does not decide", decidePath, `{"kind":"directive","agent":"","id":"directive-4f2c","verdict":"approve"}`, nil, http.StatusBadRequest, "is not something the dashboard decides"},
-		{"a verdict that is neither", decidePath, `{"kind":"amendment","agent":"","id":"` + architectDoc.ID + `","verdict":"later"}`, nil, http.StatusBadRequest, "is not one the dashboard takes"},
+		{"a verdict that is neither", decidePath, `{"kind":"amendment","agent":"","id":"` + architectDoc.ID + `","digest":"sha256:3f","verdict":"later"}`, nil, http.StatusBadRequest, "is not one the dashboard takes"},
 		{"an ask that decides", askPath, `{"kind":"amendment","agent":"","id":"` + architectDoc.ID + `","question":"why?","verdict":"approve"}`, nil, http.StatusBadRequest, "decides nothing"},
 		{"an ask with no question", askPath, `{"kind":"amendment","agent":"","id":"` + architectDoc.ID + `"}`, nil, http.StatusBadRequest, "carries the question"},
 		{"a field the act does not carry", decidePath, `{"kind":"amendment","agent":"","id":"` + architectDoc.ID + `","verdict":"approve","by":"operator"}`, nil, http.StatusBadRequest, "could not be read"},
-		{"a concern approved rather than answered", decidePath, `{"kind":"concern","agent":"product-manager","id":"c41.1","verdict":"approve"}`, nil, http.StatusBadRequest, "is answered in the conversation that raised it"},
+		{"a concern approved rather than answered", decidePath, approveOf(question), nil, http.StatusBadRequest, "is answered, not approved or declined"},
+		{"an empty answer", decidePath, answerTo("  "), nil, http.StatusBadRequest, "leaves the question open"},
+		{"an answer that does not name the text shown", decidePath, strings.Replace(answerTo("1"), question.Digest, "", 1), nil, http.StatusBadRequest, "names the digest"},
+		{"an answer that does not name the conversation", decidePath, strings.Replace(answerTo("1"), "chat-41", "", 1), nil, http.StatusBadRequest, "the conversation it was shown from"},
+		{"an answer to a question reworded since", decidePath, strings.Replace(answerTo("1"), question.Digest, "sha256:old", 1), nil, http.StatusConflict, "reads differently"},
+		{"an answer to a question answered elsewhere", decidePath, strings.Replace(answerTo("1"), "c41.1", "c41.2", 1), nil, http.StatusConflict, "no longer waiting"},
+		{"a proposed change reworded since", decidePath, strings.Replace(approveOf(architectDoc), architectDoc.Digest, "sha256:old", 1), nil, http.StatusConflict, "reads differently"},
+		{"a proposed change answered", decidePath, `{"kind":"amendment","agent":"","id":"` + architectDoc.ID + `","digest":"sha256:3f","answer":"yes"}`, nil, http.StatusBadRequest, "not answered"},
 		{"a document named without its conversation", decidePath, `{"kind":"document","agent":"","id":"document-41.1","verdict":"approve"}`, nil, http.StatusBadRequest, "names the agent"},
 		{"a form post", decidePath, approveOf(architectDoc), func(r *http.Request) { r.Header.Set("Content-Type", "application/x-www-form-urlencoded") }, http.StatusUnsupportedMediaType, "application/json"},
 		{"another path", "/api/acts/release", approveOf(architectDoc), nil, http.StatusMethodNotAllowed, "takes nothing but approve and decline"},
@@ -392,7 +442,7 @@ func TestEveryOtherActIsRefusedWithTheReason(t *testing.T) {
 		}
 	}
 	// An id carrying markup is refused without the markup coming back.
-	response, body := w.act(decidePath, `{"kind":"amendment","agent":"","id":"`+strings.ReplaceAll(injected, `"`, `\"`)+`","verdict":"approve"}`, bearer(ownerToken))
+	response, body := w.act(decidePath, `{"kind":"amendment","agent":"","id":"`+strings.ReplaceAll(injected, `"`, `\"`)+`","digest":"sha256:3f","verdict":"approve"}`, bearer(ownerToken))
 	if response.StatusCode != http.StatusConflict || strings.Contains(body, "<script>") {
 		t.Fatalf("an id carrying markup: %d %s", response.StatusCode, body)
 	}
@@ -452,7 +502,7 @@ func TestADocumentIsDecidedOnlyAsThePageShowedIt(t *testing.T) {
 		name, body, says string
 		status           int
 	}{
-		{"no conversation", `{"kind":"document","agent":"product-manager","id":"document-41.1","digest":"sha256:41","verdict":"approve"}`, "names the conversation it was shown from", http.StatusBadRequest},
+		{"no conversation", `{"kind":"document","agent":"product-manager","id":"document-41.1","digest":"sha256:41","verdict":"approve"}`, "the conversation it was shown from", http.StatusBadRequest},
 		{"no digest", `{"kind":"document","agent":"product-manager","id":"document-41.1","conversation_id":"chat-41","verdict":"decline"}`, "digest of the text shown", http.StatusBadRequest},
 		{"a replaced conversation", `{"kind":"document","agent":"product-manager","id":"document-41.1","conversation_id":"chat-40","digest":"sha256:41","verdict":"approve"}`, "a later revision took its place", http.StatusConflict},
 		{"changed text", `{"kind":"document","agent":"product-manager","id":"document-41.1","conversation_id":"chat-41","digest":"sha256:40","verdict":"approve"}`, "reads differently", http.StatusConflict},

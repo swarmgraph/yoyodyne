@@ -1185,6 +1185,13 @@ type PendingConcern struct {
 	// enumerated any. They are kept because an answer sent from the command line
 	// may pick one by its number, exactly as the prompt lets it.
 	Options []string `json:"options,omitempty"`
+	// WorkItemID is the one work item the agent said the question is about, and
+	// empty where it named none. The harness checked the tracker holds it before
+	// recording the question.
+	WorkItemID string `json:"work_item_id,omitempty"`
+	// RaisedAt is when the question was put. It is zero on one recorded by a
+	// build that did not keep it.
+	RaisedAt time.Time `json:"raised_at,omitzero"`
 	// WrittenIn is the conversation this was taken over from, and empty where it
 	// was written in the one whose record holds it; see takeover.go.
 	WrittenIn string `json:"written_in,omitempty"`

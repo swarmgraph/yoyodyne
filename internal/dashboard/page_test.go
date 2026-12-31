@@ -1054,14 +1054,25 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			`data-decide="amendment::amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d" data-decide-step="decline">Decline</button>`,
 			`data-decide="document:product-manager:document-2328.1" data-decide-step="ask">Ask about it first</button>`,
 		},
-		// A concern, the second decision in the window's list, is shown whole,
-		// with the command that answers it, and offers no approve or decline.
+		// A question, the second decision in the window's list, is shown whole,
+		// with the answers it offers as choices and a box for his own words.
 		"decide-next": {
-			"How to answer",
-			"answer c4807.1 &lt;your answer&gt;",
-			"The whole concern",
-			"It asks: Should the goals admit hosted billing, or is it out of scope?",
+			"<dt>Question</dt>",
+			"<dd>Should the goals admit hosted billing, or is it out of scope?</dd>",
+			"<dt>Waiting since</dt>",
+			"<dd>Whether the Lead Product Manager goes on to propose: A billing page for hosted customers. It is told your answer at its next turn; an answer starts no turn.</dd>",
+			"1. Add a goal for hosted billing",
+			"In my own words",
+			`<textarea id="decide-answer" data-words-of="answer"></textarea>`,
+			"Choose an answer, or write your own.",
 		},
+		"decide-answer": {"(c4807.1): Leave it out of scope", "This is recorded.", "2 more wait on your decision"},
+		// A session that may not answer is shown the choices and what is
+		// needed.
+		"decide-answer-unbound": {"<li>Leave it out of scope</li>", "held by a person granted own-intent"},
+		"decide-elsewhere":      {"This no longer waits on you: it was already decided or answered elsewhere, or withdrawn."},
+		// What was done stands beside the words saying nothing else waits.
+		"decide-empty": {"waits on your decision, as of", "Done as mason-bryant: approved the proposed change"},
 		// The document's pop-up opens with its account above the whole text.
 		"decide-document": {
 			"<dt>Before</dt>",
@@ -1350,7 +1361,7 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 		// A poll after the card was opened finds the entry settled, and the
 		// list empty; and one that finds the line unreadable says so on both.
 		// Decline on a Blocked entry opens that decision with its reason asked for.
-		"decide-from-blocked":  {`<textarea id="decide-reason"></textarea>`, "amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d"},
+		"decide-from-blocked":  {`<textarea id="decide-reason" data-words-of="decline"></textarea>`, "amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d"},
 		"attention-settled":    {`<p id="grouping-empty" class="empty">Nothing waits on the operator or anybody else.</p>`, "This entry is no longer waiting: it was settled since the page last read where the harness stands, at 14:15 UTC."},
 		"attention-unreadable": {`<p id="grouping-problem" class="problem">Could not be read: the recorded directives could not be read`, `<p id="card-problem" class="problem">Could not be read: the recorded directives could not be read`},
 		// The count of work outside the open epics is the Blocked list's

@@ -124,7 +124,8 @@ With every epic ended the section is named in the line at the foot.
    whole and open when the page loads, its count in the section's heading.
    Each entry shows the command or the answers it takes, and an entry that is
    a decision the page can take carries **Approve**, **Decline**, and **Ask
-   about it first**, each opening [the decisions window](#deciding-from-the-page)
+   about it first**, or **Answer it** in place of the first two on a role's
+   question, each opening [the decisions window](#deciding-from-the-page)
    at that decision. Where any decision waits, or the record of them could not
    be read, one button — *Read each decision whole and decide, one at a time* —
    opens the window on the first. With nothing waiting on the operator the

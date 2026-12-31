@@ -11,12 +11,15 @@ package chat
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"strings"
+	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/console"
 	"github.com/mason-bryant/yoyodyne/internal/goal"
 	"github.com/mason-bryant/yoyodyne/internal/report"
@@ -165,6 +168,10 @@ type Concern struct {
 	// own words as well — so what this decides is how cheap the common answer
 	// is to give, not which answers are allowed.
 	Options []string `json:"options,omitempty"`
+	// WorkItem is the one work item the question is about, by its identifier,
+	// where it is about one. It is what ties the question to that item: nothing
+	// reads the tie out of the subject or the question's words.
+	WorkItem string `json:"work_item,omitempty"`
 }
 
 // PendingConcern is a raised concern awaiting the operator's answer, together
@@ -176,6 +183,8 @@ type PendingConcern struct {
 	ConversationID string  `json:"conversation_id"`
 	Turn           int     `json:"turn"`
 	Concern        Concern `json:"concern"`
+	// RaisedAt is when the question was put, and zero where no record says.
+	RaisedAt time.Time `json:"raised_at,omitzero"`
 }
 
 // recorded is the concern as the conversation's durable record keeps it: what
@@ -183,14 +192,16 @@ type PendingConcern struct {
 // an answer sent from the command line to it.
 func (c PendingConcern) recorded() runstate.PendingConcern {
 	return runstate.PendingConcern{
-		ID:       c.ID,
-		Turn:     c.Turn,
-		Kind:     string(c.Concern.Kind),
-		Subject:  c.Concern.Subject,
-		Goal:     c.Concern.Goal,
-		Detail:   c.Concern.Detail,
-		Question: c.Concern.Question,
-		Options:  c.Concern.Options,
+		ID:         c.ID,
+		Turn:       c.Turn,
+		Kind:       string(c.Concern.Kind),
+		Subject:    c.Concern.Subject,
+		Goal:       c.Concern.Goal,
+		Detail:     c.Concern.Detail,
+		Question:   c.Concern.Question,
+		Options:    c.Concern.Options,
+		WorkItemID: strings.TrimSpace(c.Concern.WorkItem),
+		RaisedAt:   c.RaisedAt,
 	}
 }
 
@@ -203,6 +214,7 @@ func restoredConcern(conversationID string, recorded runstate.PendingConcern) Pe
 		ID:             recorded.ID,
 		ConversationID: conversationID,
 		Turn:           recorded.Turn,
+		RaisedAt:       recorded.RaisedAt,
 		Concern: Concern{
 			Kind:     ConcernKind(recorded.Kind),
 			Subject:  recorded.Subject,
@@ -210,6 +222,7 @@ func restoredConcern(conversationID string, recorded runstate.PendingConcern) Pe
 			Detail:   recorded.Detail,
 			Question: recorded.Question,
 			Options:  recorded.Options,
+			WorkItem: recorded.WorkItemID,
 		},
 	}
 }
@@ -313,6 +326,9 @@ func (c Concern) Validate() error {
 	problems = append(problems, boundConcernText("detail", c.Detail))
 	problems = append(problems, boundConcernText("question", c.Question))
 	problems = append(problems, boundConcernOptions(c.Options)...)
+	if item := strings.TrimSpace(c.WorkItem); item != "" && !beads.ValidIssueID(item) {
+		problems = append(problems, fmt.Errorf("work_item %q is not a work item's identifier; name one item, or leave it out", item))
+	}
 	if question := strings.TrimSpace(c.Question); question != "" && !strings.HasSuffix(question, "?") {
 		// A question that does not ask anything is the failure this whole block
 		// exists to prevent: it reads as a remark the operator scrolls past.
@@ -351,14 +367,38 @@ func (s *Session) verifyConcernGoals(concerns []Concern) error {
 	return errors.Join(problems...)
 }
 
+// verifyConcernItems checks that every work item a concern names is one the
+// tracker holds, as a proposal's placement is checked and for the reason
+// verifyProposalReferences gives: a lookup the tracker refused leaves the item
+// unconfirmed, and a question tied to an unconfirmed item is not put.
+func (s *Session) verifyConcernItems(ctx context.Context, concerns []Concern) error {
+	var problems []error
+	for i, concern := range concerns {
+		item := strings.TrimSpace(concern.WorkItem)
+		if item == "" {
+			continue
+		}
+		err := errors.New("no work tracker is configured")
+		if s.options.Tracker != nil {
+			_, err = s.options.Tracker.Show(ctx, item)
+		}
+		if err != nil {
+			problems = append(problems, fmt.Errorf("concerns[%d] about %q names the work item %s, which could not be confirmed: %w",
+				i, strings.TrimSpace(concern.Subject), item, err))
+		}
+	}
+	return errors.Join(problems...)
+}
+
 // renderConcernRefusal is what the role is told when its concerns were refused
-// for naming a goal nothing records. Like a refused document it is a result
-// handed back rather than a failed turn: nothing in the block reached the
-// operator, the rest of the reply is carried out, and the role can raise the
-// concerns again naming the goal as it is recorded.
+// for naming a goal nothing records or a work item the tracker does not hold.
+// Like a refused document it is a result handed back rather than a failed turn:
+// nothing in the block reached the operator, the rest of the reply is carried
+// out, and the role can raise the concerns again naming what is recorded.
 func renderConcernRefusal(problem error) string {
 	return fmt.Sprintf("# Concerns refused\n\n%s\n\nNothing in the concern block was put to the operator. "+
-		"Name each goal by its identifier where its goals document states one, or otherwise in the words that document states it in, and raise the concerns again. "+
+		"Name each goal by its identifier where its goals document states one, or otherwise in the words that document states it in, "+
+		"name a work item only by the identifier the tracker holds it under or leave \"work_item\" out, and raise the concerns again. "+
 		"Other actions in the reply continue.\n\n", problem)
 }
 
@@ -463,6 +503,9 @@ func (c PendingConcern) render(theme console.Theme, withOptions bool) string {
 	if goal := strings.TrimSpace(c.Concern.Goal); goal != "" {
 		rendered.WriteString(indent("goal: " + goal))
 	}
+	if item := strings.TrimSpace(c.Concern.WorkItem); item != "" {
+		rendered.WriteString(indent("work item: " + item))
+	}
 	rendered.WriteString(indent(c.Concern.Detail))
 	rendered.WriteString(indent(strings.TrimSpace(c.Concern.Question)))
 	if withOptions {
@@ -499,6 +542,9 @@ func (c PendingConcern) answeredBriefing(answer string) string {
 	told.WriteString("Subject:\n" + verbatim(c.Concern.Subject) + "\n")
 	if goal := strings.TrimSpace(c.Concern.Goal); goal != "" {
 		told.WriteString("Goal:\n" + verbatim(goal) + "\n")
+	}
+	if item := strings.TrimSpace(c.Concern.WorkItem); item != "" {
+		told.WriteString("Work item:\n" + verbatim(item) + "\n")
 	}
 	told.WriteString("Detail:\n" + verbatim(c.Concern.Detail) + "\n")
 	told.WriteString("Question:\n" + verbatim(c.Concern.Question) + "\n")
@@ -578,4 +624,7 @@ func verbatim(text string) string {
 type answeredConcern struct {
 	PendingConcern
 	Answer string `json:"answer"`
+	// GivenOn names the surface the answer was given on where that was not the
+	// conversation or the command, as "the dashboard".
+	GivenOn string `json:"given_on,omitempty"`
 }

@@ -600,6 +600,8 @@ func TestContractStatesTheConcernProtocolItEnforces(t *testing.T) {
 		"\"options\" is optional",
 		"between 2 and " + maxConcernOptionsText,
 		"always offers their own words as the last choice",
+		"\"work_item\" is optional",
+		"naming an item the tracker does not hold",
 	} {
 		if !strings.Contains(prompt, required) {
 			t.Fatalf("system prompt does not state %q", required)

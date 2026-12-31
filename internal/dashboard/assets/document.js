@@ -4057,13 +4057,14 @@
     });
   }
 
-  // shownAs is what an approve or decline carries of a document: the
-  // conversation it was shown from and the digest of its text.
+  // shownAs is what an approve or decline carries of what was shown: the
+  // conversation it was shown from, where it is held in one, and the digest of
+  // its text.
   function shownAs(decision, body) {
-    if (decision.kind === "document") {
-      body.conversation_id = decision.conversation_id || "";
-      body.digest = decision.digest || "";
+    if (decision.conversation_id) {
+      body.conversation_id = decision.conversation_id;
     }
+    body.digest = decision.digest || "";
     return body;
   }
 

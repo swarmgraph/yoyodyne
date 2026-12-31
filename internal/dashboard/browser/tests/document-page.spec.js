@@ -4306,7 +4306,7 @@ for (const size of sizes) {
       await change.getByLabel(/Why you decline it/).fill("The brief already says who may borrow.");
       await change.getByRole("button", { name: "Decline it" }).click();
       await expect(page.locator("#waiting-outcome")).toHaveText("Done as mason: it is recorded");
-      expect(posted[1].body).toEqual({ kind: "amendment", agent: "", id: "amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d", verdict: "decline", reason: "The brief already says who may borrow." });
+      expect(posted[1].body).toEqual({ kind: "amendment", agent: "", id: "amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d", digest: "sha256:7c2b01", verdict: "decline", reason: "The brief already says who may borrow." });
 
       const goals = area.locator(".view-entry", { hasText: "document-12.1" });
       await goals.getByRole("button", { name: "Ask about it first" }).click();

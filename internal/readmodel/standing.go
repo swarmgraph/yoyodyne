@@ -2262,6 +2262,9 @@ func (s Standing) namedItems() []string {
 	for _, entry := range s.NeedsHuman {
 		ids = append(ids, entry.WorkItemID)
 	}
+	for _, decision := range s.OperatorDecisions {
+		ids = append(ids, decision.WorkItems...)
+	}
 	if s.WaitingPullRequests != nil {
 		for _, request := range s.WaitingPullRequests.Waiting {
 			ids = append(ids, request.WorkItemID)

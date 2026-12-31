@@ -3,6 +3,7 @@ package readmodel
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
@@ -27,6 +28,13 @@ type ConcernWait struct {
 	Question string   `json:"question"`
 	Options  []string `json:"options,omitempty"`
 	Turn     int      `json:"turn"`
+	// WorkItemID is the item the role said the question is about, RaisedAt when
+	// it was asked, and Digest the digest of what is shown of it
+	// (runstate.PendingConcern.ShownDigest). The first two are absent where the
+	// record holds none.
+	WorkItemID string    `json:"work_item_id,omitempty"`
+	RaisedAt   time.Time `json:"raised_at,omitzero"`
+	Digest     string    `json:"digest"`
 }
 
 // concernWaitID is what identifies a waiting concern across every
@@ -41,7 +49,7 @@ func concernWait(conversation runstate.Conversation, agent string, concern runst
 		ConcernID: concern.ID, ConversationID: concern.WrittenInConversation(conversation.ConversationID), Agent: agent, Role: conversation.Role,
 		Kind: strings.TrimSpace(concern.Kind), Subject: strings.TrimSpace(concern.Subject), Goal: strings.TrimSpace(concern.Goal),
 		Detail: strings.TrimSpace(concern.Detail), Question: strings.TrimSpace(concern.Question), Options: concern.Options,
-		Turn: concern.Turn,
+		Turn: concern.Turn, WorkItemID: strings.TrimSpace(concern.WorkItemID), RaisedAt: concern.RaisedAt, Digest: concern.ShownDigest(),
 	}
 }
 
@@ -91,6 +99,23 @@ func (c ConcernWait) reach() string {
 // answerCommand is what the operator types to answer it.
 func (c ConcernWait) answerCommand() string {
 	return fmt.Sprintf("%s --message \"answer %s <your answer>\"", c.reach(), c.ConcernID)
+}
+
+// letsGo is what the answer lets go ahead, in a sentence.
+func (c ConcernWait) letsGo() string {
+	work := "the work it stopped to ask about"
+	if c.Subject != "" {
+		work = c.Subject
+	}
+	return "Whether the " + c.Role.Title() + " goes on to propose: " + work
+}
+
+// AnsweredSays is what a person is told once their answer to a question is
+// recorded: what was answered, and what happens next. An answer starts no turn.
+func AnsweredSays(question OperatorDecision, answer string) string {
+	role := question.Role.Title()
+	return fmt.Sprintf("answered the %s's question about %s (%s): %s\nThe %s is told your answer at its next turn. An answer starts no turn by itself, so nothing changes until then.",
+		role, question.Subject, question.ID, strings.TrimSpace(answer), role)
 }
 
 // whose is whose move the waiting concern is and what settles it.

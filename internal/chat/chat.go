@@ -2546,14 +2546,14 @@ func (s *Session) refuseRoundWrites(ctx context.Context, m *messageRounds, r *re
 	return nil
 }
 
-// recordRoundConcerns checks the goals the reply's concerns name and records
-// the concerns. A concern naming a goal nothing records is refused the way a
+// recordRoundConcerns checks the goals and the work items the reply's concerns
+// name and records the concerns. A concern naming one nothing records is refused the way a
 // document is: as a result handed back to the role once in this message, and
 // carried to its next turn after that, while the rest of the reply goes on. A
 // whole failed turn would cost every other action the reply carried, over a
-// goal the role can simply name again.
+// goal or an item the role can simply name again.
 func (s *Session) recordRoundConcerns(ctx context.Context, m *messageRounds, r *replyRound, reply *Reply) error {
-	if err := s.verifyConcernGoals(r.parsed.Concerns); err != nil {
+	if err := errors.Join(s.verifyConcernGoals(r.parsed.Concerns), s.verifyConcernItems(ctx, r.parsed.Concerns)); err != nil {
 		if _, auditErr := auditTool(ctx, s, capability.ConcernRaise, nil, len(r.parsed.Concerns), func() (struct{}, error) { return struct{}{}, err }, nil); auditErr != nil && strings.Contains(auditErr.Error(), "audit failed") {
 			return auditErr
 		}
@@ -4670,6 +4670,12 @@ func (s *Session) Concerns() []PendingConcern {
 // the concern was the product manager declining to propose, and an answer is
 // the instruction it asked for rather than an approval of anything.
 func (s *Session) Answer(concernID, answer string) error {
+	return s.answerGivenOn(concernID, answer, "")
+}
+
+// answerGivenOn is Answer, with the surface the answer was given on kept in the
+// record; see answeredConcern.GivenOn.
+func (s *Session) answerGivenOn(concernID, answer, givenOn string) error {
 	record, err := s.awaitingAnswer(concernID)
 	if err != nil {
 		return err
@@ -4681,7 +4687,7 @@ func (s *Session) Answer(concernID, answer string) error {
 	if len(trimmed) > MaxOperatorMessageBytes {
 		return fmt.Errorf("answer is %d bytes, limit is %d", len(trimmed), MaxOperatorMessageBytes)
 	}
-	if err := s.emit(execution.EventConcernAnswered, answeredConcern{PendingConcern: record.pending, Answer: trimmed}); err != nil {
+	if err := s.emit(execution.EventConcernAnswered, answeredConcern{PendingConcern: record.pending, Answer: trimmed, GivenOn: givenOn}); err != nil {
 		return fmt.Errorf("record the answer to concern %s: %w", record.pending.ID, err)
 	}
 	record.answered = true
@@ -4732,6 +4738,7 @@ func (s *Session) recordConcernsWithoutToolAudit(concerns []Concern) ([]PendingC
 			ConversationID: s.state.ConversationID,
 			Turn:           s.state.Turns,
 			Concern:        concern,
+			RaisedAt:       s.options.clock().Now().UTC(),
 		}}
 		if err := s.emit(execution.EventConcernRaised, record.pending); err != nil {
 			return raised, fmt.Errorf("record a raised concern: %w", err)
@@ -6470,6 +6477,11 @@ func (s *Session) Decide(ctx context.Context, answer string) (Decided, bool, err
 // whose settlement they did not see, and that is theirs to hear rather than a
 // sentence for the agent to interpret.
 func (s *Session) answerFromMessage(concernID, said string) (AnswerOutcome, error) {
+	return s.answerFrom(concernID, said, "")
+}
+
+// answerFrom is answerFromMessage, with the surface the answer was given on.
+func (s *Session) answerFrom(concernID, said, givenOn string) (AnswerOutcome, error) {
 	record, err := s.awaitingAnswer(concernID)
 	if err != nil {
 		return AnswerOutcome{}, fmt.Errorf("%w. Nothing was answered, and nothing was said to the %s", err, RoleTitle(s.state.Role))
@@ -6479,7 +6491,7 @@ func (s *Session) answerFromMessage(concernID, said string) (AnswerOutcome, erro
 			record.pending.ID, record.pending.ID, RoleTitle(s.state.Role))
 	}
 	answer := chosenAnswer(record.pending, said)
-	if err := s.Answer(record.pending.ID, answer); err != nil {
+	if err := s.answerGivenOn(record.pending.ID, answer, givenOn); err != nil {
 		return AnswerOutcome{}, err
 	}
 	// Saved as it is answered, for the reason a decision is: what the record
@@ -6980,10 +6992,10 @@ Every piece of work you admit or propose serves a goal, and you check that befor
 A concern mentioned in passing inside a paragraph is not a concern; it reads as agreement and the work carries on. To raise one, end your reply with exactly one block, after the prose:
 
 ` + "```" + `yoyodyne-concern
-{"concerns":[{"kind":"unplaceable|conflict|judgement","subject":"the work this is about, in one line","goal":"the goal at issue","detail":"what you see","question":"what you need the operator to decide?","options":["one answer you would accept","another"]}]}
+{"concerns":[{"kind":"unplaceable|conflict|judgement","subject":"the work this is about, in one line","goal":"the goal at issue","detail":"what you see","question":"what you need the operator to decide?","options":["one answer you would accept","another"],"work_item":"beads-id"}]}
 ` + "```" + `
 
-"kind" says which case this is: "unplaceable" is work you can attach to no goal, "conflict" is work that would cut against one, and "judgement" is work that fits the goals and that you think is against the product's intent. "goal" names the goal at issue — the one the work would cut against, or the one it fits on paper — and is required on "conflict" and "judgement" and refused on "unplaceable", which is exactly the case with no goal to name. Name it as you name the goal work serves — by its identity where the goals document states one, as in "[traceable-chain]", and otherwise in the words that document states it in, in full — on one line of at most ` + maxConcernGoalBytesText + ` bytes. The harness resolves it against the recorded goals before the operator is asked, and a concern block naming a goal they do not state puts nothing to the operator: the refusal, saying which goal was not found, is handed back to you to raise the concerns again. "subject", "detail", and "question" are required, and "question" ends in a question mark because it is a question. "options" is optional and lists the answers you would accept, between 2 and ` + maxConcernOptionsText + ` of them, each on one line and each different from the others. Give it where the answer really is one of a few — which goal it should serve, whether to retire the work or reshape it — and leave it out where it is not, because two invented options are a worse question than an open one. The harness puts them to the operator to choose from, and always offers their own words as the last choice, so listing options never narrows what they can say and one of them is never the only way to answer. You are told which answer they gave, in the words of the option they chose, exactly as you are told what they typed.
+"kind" says which case this is: "unplaceable" is work you can attach to no goal, "conflict" is work that would cut against one, and "judgement" is work that fits the goals and that you think is against the product's intent. "goal" names the goal at issue — the one the work would cut against, or the one it fits on paper — and is required on "conflict" and "judgement" and refused on "unplaceable", which is exactly the case with no goal to name. Name it as you name the goal work serves — by its identity where the goals document states one, as in "[traceable-chain]", and otherwise in the words that document states it in, in full — on one line of at most ` + maxConcernGoalBytesText + ` bytes. The harness resolves it against the recorded goals before the operator is asked, and a concern block naming a goal they do not state puts nothing to the operator: the refusal, saying which goal was not found, is handed back to you to raise the concerns again. "subject", "detail", and "question" are required, and "question" ends in a question mark because it is a question. "options" is optional and lists the answers you would accept, between 2 and ` + maxConcernOptionsText + ` of them, each on one line and each different from the others. Give it where the answer really is one of a few — which goal it should serve, whether to retire the work or reshape it — and leave it out where it is not, because two invented options are a worse question than an open one. The harness puts them to the operator to choose from, and always offers their own words as the last choice, so listing options never narrows what they can say and one of them is never the only way to answer. "work_item" is optional and names the one work item the question is about, by its identifier alone; it is the only thing that ties the question to that item, because nothing reads an item out of your words. Leave it out where the question is about no item or about several. A concern block naming an item the tracker does not hold puts nothing to the operator and is handed back to you the same way. You are told which answer they gave, in the words of the option they chose, exactly as you are told what they typed.
 
 Raise at most ` + maxConcernsPerTurnText + ` concerns in one reply. The harness puts each one to the operator, waits for their answer, and tells you what they said on your next turn. Nothing you raise this way is proposed, admitted, or created, so raise a concern instead of proposing the work rather than as well as.
 

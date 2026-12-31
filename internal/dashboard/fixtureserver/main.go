@@ -76,6 +76,9 @@ type scenario struct {
 	// oneDashboard serves the scenario through the one dashboard
 	// (onedashboard.go), and says that dashboard's address and token.
 	oneDashboard bool
+	// questions serves questions a role asked in a real conversation kept in a
+	// folder of its own, and takes answers to them (questions.go).
+	questions bool
 }
 
 // scenarios are the same pairings testdata/render.js renders, so a capture and
@@ -120,7 +123,11 @@ var scenarios = map[string]scenario{
 	// one-dashboard is the work-items dashboard as the factory yoyodyne of a
 	// real one dashboard, at /factories/yoyodyne/.
 	"one-dashboard": {standing: "standing-quiet", throughput: "throughput-quiet", spend: "spend-quiet", workItems: true, oneDashboard: true},
-	"refused":       {refused: "the state root could not be resolved: open /Users/somebody/Library/Application Support/Yoyodyne/state: permission denied"},
+	// questions is the quiet dashboard with two questions waiting on the
+	// operator in a real conversation, answered from the page by a person whose
+	// token the served line gives.
+	"questions": {standing: "standing-quiet", throughput: "throughput-quiet", spend: "spend-quiet", questions: true},
+	"refused":   {refused: "the state root could not be resolved: open /Users/somebody/Library/Application Support/Yoyodyne/state: permission denied"},
 }
 
 // fixtureReader is a read model that answers from fixtures. A work item is
@@ -645,6 +652,12 @@ type served struct {
 	Scenario string `json:"scenario"`
 	URL      string `json:"url"`
 	Token    string `json:"token"`
+	// Owner and Colleague are the tokens of two people of the questions
+	// scenario, the second without the grant answering needs, and State the
+	// folder its conversation is kept in.
+	Owner     string `json:"owner,omitempty"`
+	Colleague string `json:"colleague,omitempty"`
+	State     string `json:"state,omitempty"`
 }
 
 // run serves every scenario opts names until ctx ends, saying where each is on
@@ -675,6 +688,14 @@ func run(ctx context.Context, opts options, out io.Writer) error {
 		if err != nil {
 			return fail(fmt.Errorf("%s: %w", name, err))
 		}
+		var asked *questions
+		if scenarios[name].questions {
+			if asked, err = askQuestions(ctx, model.(fixtureReader)); err != nil {
+				return fail(fmt.Errorf("%s: %w", name, err))
+			}
+			defer asked.remove()
+			model = asked
+		}
 		server, err := dashboard.New("yoyodyne", model)
 		if err != nil {
 			return fail(err)
@@ -696,8 +717,14 @@ func run(ctx context.Context, opts options, out io.Writer) error {
 			go func() { stopped <- through.Serve(ctx) }()
 			serving++
 		}
+		line := served{Scenario: name, URL: url, Token: token}
+		if asked != nil {
+			if err := asked.serveOn(server, &line); err != nil {
+				return fail(fmt.Errorf("%s: %w", name, err))
+			}
+		}
 		if opts.json {
-			err = encoder.Encode(served{Scenario: name, URL: url, Token: token})
+			err = encoder.Encode(line)
 		} else {
 			_, err = fmt.Fprintf(out, "%-11s %s  token %s\n", name, url, token)
 		}

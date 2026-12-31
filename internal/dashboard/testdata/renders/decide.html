@@ -19,7 +19,8 @@
           <button type="button" id="decide-close" class="popup-close">Close</button>
         </div>
         <div class="section-ready">
-          <p id="decide-session" class="decide-session">this session is mason-bryant, and an approve, decline, or ask from here is recorded as theirs</p>
+          <p id="decide-session" class="decide-session">this session is mason-bryant, and an approve, decline, answer, or ask from here is recorded as theirs</p>
+          <p id="decide-moved" class="decide-outcome decide-refused" role="status" hidden></p>
           <dl id="decide-fields" class="card-fields">
             <div class="card-field card-field-prose">
               <dt>What</dt>
@@ -89,11 +90,11 @@
             <button type="button" data-act="decline">Decline</button>
             <button type="button" data-act="ask">Ask first</button>
           </div>
-          <p id="decide-outcome" class="decide-outcome" role="status" tabindex="-1" hidden></p>
           <p id="decide-switch" class="decide-switch" hidden>
             <button type="button" id="decide-switch-token">Use a different token</button>
           </p>
         </div>
+        <p id="decide-outcome" class="decide-outcome" role="status" tabindex="-1" hidden></p>
       </div>
     </div>
   </body>

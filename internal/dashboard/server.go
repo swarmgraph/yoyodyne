@@ -695,7 +695,7 @@ func (s *Server) allowedMethod(writer http.ResponseWriter, request *http.Request
 		return false
 	}
 	if request.Method == http.MethodPost && request.URL.Path != decidePath && request.URL.Path != askPath {
-		refuse(writer, request, http.StatusMethodNotAllowed, "this dashboard takes nothing but approve and decline, and a judgment of a passage, at "+decidePath+" and ask at "+askPath)
+		refuse(writer, request, http.StatusMethodNotAllowed, "this dashboard takes nothing but approve and decline, an answer to a question, and a judgment of a passage, at "+decidePath+" and ask at "+askPath)
 		return false
 	}
 	return true

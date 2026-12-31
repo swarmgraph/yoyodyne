@@ -51,8 +51,29 @@ func (w PendingWrite) ShownDigest() string {
 		Intent: w.Intent, Answers: w.Answers, EstablishedBy: w.EstablishedBy, Scope: w.Scope,
 		Outcomes: w.Outcomes, Settle: w.Settle, Impact: w.Impact, Evidence: w.Evidence,
 	}
-	// Marshalling a struct of strings, and of slices, structs and pointers made
-	// of them, cannot fail.
+	return DigestOfShown(shown)
+}
+
+// ShownDigest is the same digest for a question: over what the operator is
+// shown of it and answers from. When it was asked and which conversation it
+// was taken over from are outside it, so a takeover leaves it the same.
+func (c PendingConcern) ShownDigest() string {
+	return DigestOfShown(struct {
+		Kind       string   `json:"kind"`
+		Subject    string   `json:"subject"`
+		Goal       string   `json:"goal,omitempty"`
+		Detail     string   `json:"detail"`
+		Question   string   `json:"question"`
+		Options    []string `json:"options,omitempty"`
+		WorkItemID string   `json:"work_item_id,omitempty"`
+	}{c.Kind, c.Subject, c.Goal, c.Detail, c.Question, c.Options, c.WorkItemID})
+}
+
+// DigestOfShown is the digest of one waiting decision's shown fields, for
+// every kind of decision shown to the operator.
+// Marshalling a struct of strings, and of slices, structs and pointers made of
+// them, cannot fail.
+func DigestOfShown(shown any) string {
 	encoded, _ := json.Marshal(shown)
 	sum := sha256.Sum256(encoded)
 	return "sha256:" + hex.EncodeToString(sum[:])
