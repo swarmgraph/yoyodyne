@@ -55,9 +55,9 @@ A state word is one box: the page's ordinary typeface at `--size-13`, semibold, 
 
 | Colour | What it means | States that get it |
 |---|---|---|
-| Blue | being worked on, and moving | every stage of a run in hand; a turn in flight; an item being worked on; an approved change on its way to landing; a program manager or an epic that is working; a message being answered |
+| Blue | being worked on, and moving | every stage of a run in hand; a turn in flight; an item being worked on; an approved change on its way to landing; a new version of a document on its way, with its step; a program manager or an epic that is working; a message being answered |
 | Amber | waiting or slowed, with nothing wrong | a run nothing is working on now, or held for a limit; an item marked as taken by hand; waiting on a decision by anyone but the operator; slowed; a program manager blocked by others only; an epic blocked outside the factory; a document that is partly built, disagrees with another document, needs review, is kept waiting, is held until epic mode ends, or is kept by the operator's answer; a report not yet handled; partly met; could not tell; a possible conflict; an edit with no outcome yet; open work based on an older revision of its passage or serving a removed one; a message on its way |
-| Red | wrong or stopped, or waiting on the operator | not working; stalled; stopped; a run with no process behind it; a run that is blocked rather than asleep; a wait GitHub has decided that nothing has taken up; a program manager behind on its passes; an epic out of budget; a document behind the code, which its folded line calls needs update; a document whose mark for how much is built could not be read; a critical report not yet handled; not met; failed; a description found out of date; anything that could not be read; anything that waits on the operator; a message not sent, not known if sent or not answered |
+| Red | wrong or stopped, or waiting on the operator | not working; stalled; stopped; a run with no process behind it; a run that is blocked rather than asleep; a wait GitHub has decided that nothing has taken up; a program manager behind on its passes; an epic out of budget; a document behind the code; a document whose mark for how much is built could not be read; a critical report not yet handled; not met; failed; a description found out of date; anything that could not be read; anything that waits on the operator, a new version of a document for him to approve included; a message not sent, not known if sent or not answered |
 | Green | landed, done or current | finished; merged; delivered; a document that is built; a document current against its code; verified; passed; satisfied, with evidence; an answered message |
 | Grey | says nothing good or bad | not started, ready or held back; deferred; closed with no merge recorded; cancelled; cleanup after finished work; a document that is planned, or does not state how much of it is built; a document that covers no code; not checked; checked as a description only; the other outcomes of an edit; the word Agreed beside a passage |
 
@@ -99,7 +99,7 @@ The edge takes the colour of the card's first state word, and is neutral on a ca
 | Line of plain words above the work items: the developer slots taken and what is under way. It states facts and warns of nothing, so it is no notice | `under-way` |
 | Work item row, in columns no present part has | `work-items-table`, `work-item-bars` |
 | Heading over a group of work item rows, with their number; a folding list's heading is a button, and these rows stay in one table | `work-items-heading` |
-| Filter menu: boxes to tick, with counts no present part has | `work-items-menu` |
+| Filter menu: boxes to tick, with counts no present part has. The work items page and both lists of documents use it, the documents' with a line saying what is shown and a button that clears it | `work-items-menu`; `document-filter`, `work-items-says` |
 | Small label, then plain words | `figure-row`, `card-field` |
 | Choices on a work item's card, each with what follows from it. It is a plain list inside one field: a folding list hides its rows, and a panel is for something the reader acts on | `card-choices` |
 | Document being published, one line of a folding list. It is no work item, so it has no state word, bars or row in that table | `publishing` |
@@ -107,11 +107,12 @@ The edge takes the colour of the card's first state word, and is neutral on a ca
 | Detail behind a line: run numbers, stop causes | `detail-toggle`, `detail-lines` |
 | Window over the page; Escape, Close or a click outside shuts it | `popup`, `popup-card`, `popup-head`, `grouping-items` |
 | Document tree: the document being read is bold on a tint | `reader-tree-list`, `tree-entry`, `tree-caret` |
+| Document kept in the tree by the filter for one below it, or because it is being read: its name in quieter text, and the one being read says in a grey state word that it does not match | `tree-quiet` |
 | Count in few words, such as `2 under it, 5 unsettled in all`, in both document trees; its whole sentence shows under the pointer or the keyboard. No other count has a sentence behind it | `tree-counts`, `tree-heard` |
 | One-line note in the document tree, for a problem or an open edit: a button that opens to its sentence. A folding list has a count and rows, and this has neither | `fold` with `tree-short`, `tree-problem`, `tree-open`, `tree-whole` |
 | Edge you drag, or move by arrow keys | `sidebar-width` |
 | Title of a document, once, with its kind | `document-heading` (an id), `document-kind` |
-| Labels under a document's title: state words on a line of their own, always seen. The title holds only its name and kind, and the lines about a document can be folded | `document-labels` |
+| Labels under a document's title: state words on a line of their own, always seen. The title holds only its name and kind, and the lines about a document can be folded. The one for the operator to approve opens where he does it, so it is underlined | `document-labels`, `item-open` |
 | How much of a document is built, in one short word by its name in the tree beside the text: a state word with its whole phrase under the pointer or the keyboard. A count has no colour, and the whole phrase leaves too little room for the name | `state-word` with `tree-mark`, `tree-heard` |
 | Lines about a document: one line that says how much is unsettled, how it stands against the code unless it is only planned, and how many passages have a thread, and opens to the rest. A folding list's heading names one list, and this sums up several lines | `reading-about`, `fold` with `about-switch`, `about-lines`, `reading-threads` |
 | Passage, its marks and its menu | `passage`, `passage-mark`, `passage-thread-mark`, `passage-actions`, `passage-menu`, `passage-menu-about` |

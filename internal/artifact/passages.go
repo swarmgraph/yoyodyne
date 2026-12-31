@@ -217,6 +217,9 @@ func passageTexts(kind Kind, text string) []passageText {
 	return found
 }
 
+// HeadingAnchor is the anchor the page gives the first heading with these words.
+func HeadingAnchor(words string) string { return headingAnchor(words, map[string]int{}) }
+
 // headingAnchor is the anchor the page gives a heading: its words in lower
 // case, with letters, digits, underscores and hyphens kept, every space made a
 // hyphen and everything else left out, numbered where an earlier heading took

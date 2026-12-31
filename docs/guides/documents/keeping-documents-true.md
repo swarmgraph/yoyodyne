@@ -116,20 +116,24 @@ writes a revision, and is described with the scheduled pass below):
   design covering a folder says how a feature was meant to be built rather than
   how its part works now ([part descriptions](#part-descriptions)).
 - `yoyo document behind` lists the documents due and how many are
-  **current**. A document is **needs update** where the last check found it
-  untrue, and **needs review** where the last check could not tell, where a
+  **current**. Each line opens with how much of the document is built, in the
+  words its label has on the dashboard, such as "Partly built". It then says
+  **Behind the code** where the last check found the document untrue, **Found
+  wrong with the plan** where it is only planned, **Disagrees with another
+  document** where it does, and **needs review** where the last check could not tell, where a
   commit after its last check changed code it covers, or where it was never
   checked, with how many days late it is. Code no part description covers is
   due a part description, so it closes by counting those code files, which
   `yoyo document uncovered` names.
-- `yoyo document due` lists the documents due in the order the scheduled pass
-  takes them, needs update first and then needs review, the longest waiting
+- `yoyo document due` lists the documents due, each line opening the same way, in
+  the order the scheduled pass takes them, those found wrong first and then those
+  that need review, the longest waiting
   first in each, except that a document due only because its header does not
   say whether it is built comes after every other document due for review,
   with why each one is due, and closes with the
   week's budget for document upkeep and the line on checks missed that
   `yoyo status` shows ([below](#the-quick-check-after-each-landing)). It says the
-  two reasons for an update apart, each on a line of its own: "Disagrees with
+  reasons apart, each on a line of its own and only those that hold: "Disagrees with
   another document", with both passages, and "Behind the code", with what the
   last check found. A planned document gives its reason in words about the plan,
   because it does not describe the code yet. While epic mode is on it marks each

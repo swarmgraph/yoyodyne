@@ -58,7 +58,8 @@
 // against the target branch at /api/documents, which is what the Design
 // Documents page lists, and one document's text at /api/documents/<id>, which
 // is what the page for one document shows, and a search of every document's
-// title and text at /api/document-search, which that page's search asks, and what changed
+// title and text at /api/document-search, which that page's search asks, which of
+// them the pages' filter shows at /api/document-filter, and what changed
 // in one document at /api/document-changes, which that page's Changes view
 // asks, what a change to one passage would affect at
 // /api/documents/<id>/impact, which that page's editor and impact panel ask,
@@ -740,7 +741,7 @@ func (s *Server) route(writer http.ResponseWriter, request *http.Request, presen
 		s.serveShell(writer, request)
 	case strings.HasPrefix(request.URL.Path, pages.Assets):
 		s.serveAsset(writer, request)
-	case request.URL.Path == "/api/standing", request.URL.Path == summaryPath, request.URL.Path == "/api/throughput", request.URL.Path == "/api/spend", request.URL.Path == "/api/backlog", request.URL.Path == workItemsPath, request.URL.Path == "/api/delivery", request.URL.Path == "/api/accomplishment", request.URL.Path == "/api/documents", strings.HasPrefix(request.URL.Path, "/api/documents/"), request.URL.Path == documentSearchPath, request.URL.Path == passageThreadPath, request.URL.Path == passageLinksPath, request.URL.Path == documentChangesPath, request.URL.Path == sessionPath, strings.HasPrefix(request.URL.Path, "/api/items/"), strings.HasPrefix(request.URL.Path, "/api/program-managers/"):
+	case request.URL.Path == "/api/standing", request.URL.Path == summaryPath, request.URL.Path == "/api/throughput", request.URL.Path == "/api/spend", request.URL.Path == "/api/backlog", request.URL.Path == workItemsPath, request.URL.Path == "/api/delivery", request.URL.Path == "/api/accomplishment", request.URL.Path == "/api/documents", strings.HasPrefix(request.URL.Path, "/api/documents/"), request.URL.Path == documentSearchPath, request.URL.Path == documentFilterPath, request.URL.Path == passageThreadPath, request.URL.Path == passageLinksPath, request.URL.Path == documentChangesPath, request.URL.Path == sessionPath, strings.HasPrefix(request.URL.Path, "/api/items/"), strings.HasPrefix(request.URL.Path, "/api/program-managers/"):
 		// The routes that read state, and so the ones the token guards. A
 		// person's own token reads everything the shared one does.
 		person, accepted := presenter(request)
@@ -765,6 +766,8 @@ func (s *Server) route(writer http.ResponseWriter, request *http.Request, presen
 			s.serveDocumentOutcomes(writer, request)
 		case strings.HasPrefix(request.URL.Path, "/api/documents/"):
 			s.serveDocument(writer, request)
+		case request.URL.Path == documentFilterPath:
+			s.serveDocumentFilter(writer, request)
 		case request.URL.Path == documentSearchPath:
 			s.serveDocumentSearch(writer, request)
 		case request.URL.Path == passageThreadPath:
@@ -1005,7 +1008,8 @@ const documentSearchPath = "/api/document-search"
 
 // serveDocumentSearch is a search of every document in the latest documents
 // reading's tree, at the commit that reading names (readmodel.SearchDocuments).
-// Words longer than the search takes are refused rather than cut.
+// Words longer than the search takes are refused rather than cut. ?show= holds
+// the filter on the tree, as documentFilterPath takes it.
 func (s *Server) serveDocumentSearch(writer http.ResponseWriter, request *http.Request) {
 	words := request.URL.Query().Get("words")
 	if len(words) > readmodel.MaxSearchWordsBytes {
@@ -1018,8 +1022,25 @@ func (s *Server) serveDocumentSearch(writer http.ResponseWriter, request *http.R
 		return
 	}
 	reading, _ := latest.(readmodel.DesignDocuments)
-	search := readmodel.SearchDocuments(request.Context(), reading, words, s.reader.DocumentText)
+	search := readmodel.SearchDocuments(request.Context(), reading, words, request.URL.Query().Get("show"), s.reader.DocumentText)
 	s.serveReading(writer, request, func(context.Context) (any, error) { return search, nil })
+}
+
+// documentFilterPath is where both pages of documents read which documents
+// their filter shows, as ?show=<choices, separated by commas>.
+const documentFilterPath = "/api/document-filter"
+
+// serveDocumentFilter is the filter over the latest documents reading
+// (readmodel.FilterDocuments).
+func (s *Server) serveDocumentFilter(writer http.ResponseWriter, request *http.Request) {
+	latest, err := s.documents.latest(request.Context())
+	if err != nil {
+		refuseReading(writer, request, err)
+		return
+	}
+	reading, _ := latest.(readmodel.DesignDocuments)
+	filter := readmodel.FilterDocuments(reading, request.URL.Query().Get("show"))
+	s.serveReading(writer, request, func(context.Context) (any, error) { return filter, nil })
 }
 
 // passageLinksPath is where the page for one document reads what a passage,

@@ -765,3 +765,20 @@ func TestAContradictionMarkingAnInvariantEndsWhenTheInvariantIsRevised(t *testin
 		})
 	}
 }
+
+// Latest carries both ends of the part a check found untrue, so nothing takes
+// the first of several sections as the one the finding is about.
+func TestLatestCarriesBothEndsOfThePartFoundUntrue(t *testing.T) {
+	t.Parallel()
+
+	latest := Latest([]Check{
+		{DocumentID: "several", Commit: "abc", Answer: doccoverage.AnswerUntrue, Spent: true, Part: &CheckedPart{Index: 1, Count: 2, First: "A", Last: "D"}},
+		{DocumentID: "whole", Commit: "abc", Answer: doccoverage.AnswerUntrue, Spent: true},
+	})
+	if got := latest["several"]; got.FirstSection != "A" || got.LastSection != "D" {
+		t.Errorf("several sections = %+v", got)
+	}
+	if got := latest["whole"]; got.FirstSection != "" || got.LastSection != "" {
+		t.Errorf("a document checked whole = %+v", got)
+	}
+}

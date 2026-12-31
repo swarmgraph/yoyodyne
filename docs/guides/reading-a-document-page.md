@@ -36,7 +36,7 @@ formatted view leaves that heading out.
 
 The line always says how many things are unsettled in this document, or
 "nothing", how it
-stands against the code (needs update, needs review, current, or covers no code,
+stands against the code (Behind the code, needs review, current, or covers no code,
 with "never checked" where it never was), and how many passages have a thread.
 A planned document's line says nothing of the code, because it does not describe
 it yet.
@@ -44,7 +44,8 @@ Where you have words not sent, it says that too. Press it, or press Enter on it,
 to open the rest, and again to fold it; this browser remembers which, for every
 document's page. Open, it says the document's parent, its stage, how much of it
 is built, each document it disagrees with, by title, with a link and both
-passages, where it stands against the code and why, what is unsettled, its threads, and each problem with
+passages, where it stands against the code and why, with the date a check found
+it untrue and a link to the part of the document that is about, where one is recorded, what is unsettled, its threads, and each problem with
 its place in the tree as the tree check finds it, with who fixes it. Under what
 is unsettled is a list of each thing with a way to its place: the passage a
 contradiction or an open edit is about, what the check found, or the problem in
@@ -64,21 +65,54 @@ line under them is open or folded. How much is built always comes first:
 | **Not stated** (grey) | its header should say how much is built, and does not | Not stated |
 | **How much is built could not be read** (red) | its header holds a value that is none of the three, or cannot be read; the open line says why, and nothing checks it against the code until it is corrected | Not read |
 
-Beside it stand up to two more, each only where it is true:
+Beside it stand up to three more, each only where it is true:
 
 - **Disagrees with another document** (amber): a check found that a passage here
   and one in another document cannot both be right, and this is the one marked to
   change. The open line names the other document and quotes both.
 - **Behind the code** (red): the last check found it untrue of the code it
-  covers. The open line says what the check found. A planned document never has
+  covers. The open line starts with the same words, then says what the check
+  found and when. A long document is checked in parts, and there the line also has
+  a link: to the section it is about where the part is a single section, and
+  otherwise to where the part begins, naming the sections it runs from and to,
+  because the check records no more than that. A planned document never has
   this label. Where the code it covers has changed since its last revision, the
   open line says "The code it plans to change has moved since this was written."
-  Where it is due an update or a review, the open line says what was found wrong
-  with the plan, or that it has not been reviewed.
+  Where a check found the plan itself untrue, the open line starts "Found wrong
+  with the plan" and gives the reason, the date and the same link, or says that no
+  reason was recorded. Where the plan needs a review, it says so.
+- **New version on its way** (blue): a revision of it has not landed. The label
+  says the step: being written, in review, approved and not landed, or in the
+  merge queue. Where the step is yours it says **New version for you to approve**
+  (red) instead, and pressing it opens What waits on you, where you do that.
 
 A document that needs review gets no label for it; the line under the title says
-so. The brief, goals, non-goals and rules have no labels, because they say what
-is wanted rather than describe what is built.
+so. The brief, goals, non-goals and rules have only the label for a new version,
+because they say what is wanted rather than describe what is built.
+
+### Showing only some documents
+
+**Filter**, above the tree, opens a menu of boxes to tick, each with how many
+documents it is: Planned, Partly built, Built, Not stated, Disagrees with another
+document, and Behind the code. Tick one or more of the first four to see
+documents that are any of them; the last two narrow that to documents that also
+have the label. With nothing ticked, every document is shown. Escape or a click
+outside closes the menu.
+
+One line under it says what is shown, such as "Partly built: 53 of 272", and
+**Clear the filter** beside it shows everything again, with the branches open or
+closed as you had them. While the filter is on, every branch holding a match is
+open, and the parents of a match stay, in quieter text and not counted. The
+document you are reading stays too, and says "Does not match the filter" where it
+does not. Where nothing matches, the line says so. A document whose mark for how
+much is built could not be read is never hidden for it, and the line says how many
+there are; where the filter itself cannot be read, it says so and hides nothing.
+
+Search looks only through the documents the filter shows. Opening another
+document keeps the filter. This browser remembers what you ticked, and it is in
+the page's address as `?show=partly-built,behind`, so a link shows the same. The
+Design Documents list has the same filter and remembers its own choice. Both read
+it from `/api/document-filter`.
 
 ### The stage, and what the page reads
 
@@ -790,7 +824,7 @@ Each shows both passages as they were quoted, why the two documents were
 compared (one is above or below the other in the tree, one says in its header
 that it supports the other, or one links to the other), when and at which commit
 they were read, what is not known yet, and who moves it next: the owner of the
-document marked as needing an update. Between two product documents (the brief,
+document marked to change. Between two product documents (the brief,
 goals, non-goals and rules) neither is marked, and the entry says so and that the
 Lead Product Manager, who owns both, moves it next. Such an entry is left out
 once either document has been revised since and no longer holds the words quoted

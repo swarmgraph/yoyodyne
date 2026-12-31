@@ -22,11 +22,15 @@ const (
 	LabelNotRead   LabelState = "not-read"
 	LabelDisagrees LabelState = "disagrees"
 	LabelBehind    LabelState = "behind"
+	// LabelNewVersion is a revision of the document that has not landed, and
+	// LabelNewVersionYours one that waits for the operator to approve it.
+	LabelNewVersion      LabelState = "new-version"
+	LabelNewVersionYours LabelState = "new-version-yours"
 )
 
 // LabelStates lists every state a label can have.
 func LabelStates() []LabelState {
-	return []LabelState{LabelPlanned, LabelPartly, LabelBuilt, LabelNotStated, LabelNotRead, LabelDisagrees, LabelBehind}
+	return []LabelState{LabelPlanned, LabelPartly, LabelBuilt, LabelNotStated, LabelNotRead, LabelDisagrees, LabelBehind, LabelNewVersion, LabelNewVersionYours}
 }
 
 // The words of the two labels that stand beside how much is built.
@@ -67,6 +71,25 @@ func Labels(kind, built string, disagrees, behind bool, moved string) []Label {
 		labels = append(labels, Label{State: LabelBehind, Says: behindSays})
 	}
 	return labels
+}
+
+// NewVersion is the label of a document with a revision on its way to the
+// target branch, for the step it is at, such as "in review", or for the
+// operator to approve where it waits on him. Any kind of document can have it.
+func NewVersion(step string, yours bool) Label {
+	if yours {
+		return Label{State: LabelNewVersionYours, Says: "New version for you to approve"}
+	}
+	return Label{State: LabelNewVersion, Says: "New version on its way: " + step}
+}
+
+// BuiltSays is how much of the document is built in the words its label has,
+// and empty for a kind that does not carry it.
+func (d Document) BuiltSays() string {
+	for _, label := range Labels(d.Kind, d.BuiltLabel(), false, false, "") {
+		return label.Says
+	}
+	return ""
 }
 
 // Planned says a built value is that of a document nothing of which is built.
@@ -132,27 +155,106 @@ func (g Git) changedAfter(ctx context.Context, to string, paths []string, since 
 	return len(commits) > 0 && commits[0].At.After(since), err
 }
 
+// Found is what the check, or the review of every design, that found a
+// document untrue recorded: what it found, empty where no reason was recorded,
+// when, and the headings the part of the document it is about begins and ends
+// with (CheckResult), which are the same where that part is one section.
+type Found struct {
+	Says         string    `json:"says,omitempty"`
+	At           time.Time `json:"at,omitzero"`
+	FirstSection string    `json:"first_section,omitempty"`
+	LastSection  string    `json:"last_section,omitempty"`
+}
+
+// OneSection says the part it is about is known to be a single section. A part
+// of several says no more than that the fault is somewhere in it.
+func (f Found) OneSection() bool { return f.FirstSection != "" && f.FirstSection == f.LastSection }
+
+// NoReasonRecorded is what is said where a check found a document untrue and
+// recorded nothing of why.
+const NoReasonRecorded = "The check that found this recorded no reason."
+
+// Reason is what was found as a sentence, or that no reason was recorded.
+func (f Found) Reason() string {
+	says := strings.TrimSpace(f.Says)
+	if says == "" {
+		return NoReasonRecorded
+	}
+	return strings.TrimSuffix(says, ".") + "."
+}
+
+// said is the reason with the part it is about and the date, for a list with no links.
+func (f Found) said() string {
+	said := f.Reason()
+	switch {
+	case f.OneSection():
+		said += fmt.Sprintf(" It is about the section %q.", f.FirstSection)
+	case f.FirstSection != "":
+		said += fmt.Sprintf(" It is about the part from %q to %q.", f.FirstSection, f.LastSection)
+	case f.LastSection != "":
+		said += fmt.Sprintf(" It is about the part from the top to %q.", f.LastSection)
+	}
+	if !f.At.IsZero() {
+		said += " Found " + f.At.Local().Format("Jan 2, 2006 15:04 MST") + "."
+	}
+	return said
+}
+
+// planWrongSays opens the reason a planned document found untrue is due.
+const planWrongSays = "Found wrong with the plan"
+
+// StandsSays is where the document stands in the words a person reads: its
+// labels' own where it disagrees with another document or is behind the code.
+func (s Standing) StandsSays() string {
+	var says []string
+	if len(s.Contradictions) > 0 {
+		says = append(says, disagreesSays)
+	}
+	switch {
+	case s.BehindTheCode() && Planned(s.Document.Built):
+		says = append(says, planWrongSays)
+	case s.BehindTheCode():
+		says = append(says, behindSays)
+	case s.CodeState == StateNeedsReview:
+		says = append(says, "needs review")
+	}
+	if len(says) == 0 {
+		return "current"
+	}
+	return strings.Join(says, "; ")
+}
+
 // DueReasons is why the document is on the list of documents due, one sentence
-// for each reason, a disagreement told apart from how it stands against the
-// code. A planned document gives its reason in words about the plan, followed by
-// moved, MovedSinceWritten's sentence.
+// for each reason and nothing that is no reason: a disagreement, then how it
+// stands against the code where that is not current. A planned document gives
+// its reason in words about the plan, followed by moved, MovedSinceWritten's
+// sentence, where the plan itself is due.
 func (s Standing) DueReasons(moved string) []string {
 	var reasons []string
 	for _, found := range s.Contradictions {
 		reasons = append(reasons, disagreesSays+": "+found.Says())
 	}
+	if s.CodeState == "" || s.CodeState == StateCurrent {
+		return reasons
+	}
+	planned := Planned(s.Document.Built)
 	switch {
-	case Planned(s.Document.Built):
-		for _, says := range []string{s.PlanFinding, moved} {
-			if says != "" {
-				reasons = append(reasons, says)
-			}
+	case s.BehindTheCode() && s.Found != nil:
+		opens := behindSays
+		if planned {
+			opens = planWrongSays
 		}
-	case s.CodeFinding == "":
+		reasons = append(reasons, opens+": "+s.Found.said())
+	case planned && s.PlanFinding != "":
+		reasons = append(reasons, s.PlanFinding)
+	case planned || s.CodeFinding == "":
 	case s.BehindTheCode():
 		reasons = append(reasons, behindSays+": "+s.CodeFinding)
 	default:
 		reasons = append(reasons, s.CodeFinding)
+	}
+	if planned && moved != "" {
+		reasons = append(reasons, moved)
 	}
 	return reasons
 }

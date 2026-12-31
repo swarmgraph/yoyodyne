@@ -46,7 +46,7 @@ type DocumentConflict struct {
 	// Related says in words how the two documents are joined, which is why
 	// they were compared.
 	Related string `json:"related"`
-	// Unmarked says neither document is marked as needing an update, because
+	// Unmarked says neither document is marked to change, because
 	// both are product documents.
 	Unmarked bool `json:"unmarked,omitempty"`
 	// MarksThis says the document being read is the one marked, so it is the
@@ -255,9 +255,9 @@ func documentConflict(ctx context.Context, reading DesignDocuments, line TreeDoc
 		conflict.Next = fmt.Sprintf("The %s, who owns both.", domain.RoleProductManager.Title())
 		return conflict
 	}
-	conflict.Next = fmt.Sprintf("The owner of %s, which is marked as needing an update.", markedTitle)
+	conflict.Next = fmt.Sprintf("The owner of %s, which is the one marked to change.", markedTitle)
 	if owner, owned := artifact.Owner(artifact.Kind(marked.Kind)); owned {
-		conflict.Next = fmt.Sprintf("The %s, who owns %s, which is marked as needing an update.", owner.Title(), markedTitle)
+		conflict.Next = fmt.Sprintf("The %s, who owns %s, which is the one marked to change.", owner.Title(), markedTitle)
 	}
 	return conflict
 }

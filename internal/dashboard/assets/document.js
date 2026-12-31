@@ -357,6 +357,7 @@
     show("ready");
     drawStanding(reading, documents || {});
     drawTree(documents || {});
+    filter.read();
     passages = formatted ? markPassages(reading) : [];
     takeAnsweredUpTo(reading);
     setView(wanted(), false);
@@ -368,6 +369,8 @@
     }
     if (!keepPlace && selected && new URLSearchParams(window.location.search).get("panel") === "verification") {
       openPanel("verification", null, { passage: selected });
+    } else if (!keepPlace && new URLSearchParams(window.location.search).get("panel") === "waiting") {
+      openPanel("waiting", openWaiting);
     } else if (!keepPlace && readRecord(sideBar.choice) === "shown" && wholeDocument[stored("beside")]) {
       openPanel(stored("beside"), null, { passage: selected, quiet: true });
     }
@@ -405,7 +408,15 @@
     clear(line);
     line.hidden = labels.length === 0;
     labels.forEach(function (label) {
-      line.appendChild(document.createElement("li")).appendChild(pageWords.label(label));
+      var place = line.appendChild(document.createElement("li"));
+      // A new version he has to approve opens what waits on him, where he does.
+      if (pageWords.isYours(label)) {
+        place = place.appendChild(document.createElement("button"));
+        place.type = "button";
+        place.className = "item-open";
+        place.addEventListener("click", function () { openPanel("waiting", place); });
+      }
+      place.appendChild(pageWords.label(label));
     });
     var mark = labels.find(function (label) { return label.short; });
     document.getElementById("document-built").hidden = !mark;
@@ -496,8 +507,11 @@
     text("document-text-heading", raw ? "Text, as it is written" : "Text, formatted");
     page.setAttribute("data-view", raw ? "raw" : "formatted");
     if (remember) {
-      var address = window.location.pathname + (view === "raw" ? "?view=raw" : "") + window.location.hash;
-      window.history.replaceState(null, "", address);
+      var query = new URLSearchParams(window.location.search);
+      query.delete("view");
+      var rest = query.toString().replace(/%2C/g, ",");
+      var asks = (view === "raw" ? ["view=raw"] : []).concat(rest ? [rest] : []).join("&");
+      window.history.replaceState(null, "", window.location.pathname + (asks ? "?" + asks : "") + window.location.hash);
     }
   }
 
@@ -862,10 +876,13 @@
     }
   }
 
-  // dueAgainstCode is what the document needs because of the code alone, in
-  // words, and empty where it needs nothing.
-  function dueAgainstCode(standing) {
-    return { "needs update": "needs an update", "needs review": "needs a review" }[standing && standing.code_state] || "";
+  // dueAgainstCode is what is unsettled in the document because of the code
+  // alone, in words, and empty where nothing is.
+  function dueAgainstCode(reading, standing) {
+    return {
+      "needs update": planned(reading) ? pageWords.wrongWithThePlan : pageWords.behindTheCode,
+      "needs review": "It needs a review"
+    }[standing && standing.code_state] || "";
   }
 
   // unsettledIn is each thing unsettled in the document, in words, with the
@@ -875,14 +892,15 @@
   // with its place and each open edit.
   function unsettledIn(reading, standing, contradictions) {
     var things = [];
-    var due = dueAgainstCode(standing);
+    var due = dueAgainstCode(reading, standing);
+    var untrue = !!due && standing.code_state === "needs update";
     if (due || contradictions.length > 0) {
-      var why = due && planned(reading) && standing.plan_finding;
-      var says = due ? ["It " + due + (why ? ". " + why.replace(/\.$/, "") : "")] : [];
+      var why = due && !untrue && planned(reading) && standing.plan_finding;
+      var says = due ? [due + (why ? ". " + why.replace(/\.$/, "") : "")] : [];
       if (contradictions.length > 0) {
         says.push(contradictions.length === 1 ? "1 contradiction with another document" : contradictions.length + " contradictions with other documents");
       }
-      var links = due && !planned(reading) ? [{ words: "See what its check found", check: true }] : [];
+      var links = due && (untrue || !planned(reading)) ? [{ words: "See what was found", check: true }] : [];
       var placed = (reading.conflicts || []).filter(function (conflict) {
         return conflict.passage && (conflict.unmarked || contradictions.some(function (found) {
           return found.commit === conflict.commit && (found.lower === id ? found.lower_passage : found.upper_passage) === conflict.here;
@@ -986,14 +1004,23 @@
       check = "current against the code as of " + pageWords.moment(documents.observed_at) +
         (standing.code_finding ? "; the last check found it " + standing.code_finding : "") + ".";
     } else {
-      check = standing.code_state + (standing.code_finding ? ", because " + standing.code_finding : "") + ".";
+      check = standing.code_state === "needs update" ? standing.code_finding + "." : standing.code_state + (standing.code_finding ? ", because " + standing.code_finding : "") + ".";
     }
-    labelled("document-check", "Checked against the code:", " " + check);
-    document.getElementById("document-check").hidden = planned(reading);
+    // One found untrue goes straight to what the check found, and one only
+    // planned has this line for that alone.
+    var untrue = !documents.problem && !!standing && standing.code_state === "needs update";
+    if (untrue && planned(reading)) {
+      check = standing.plan_finding || "";
+    }
+    labelled("document-check", untrue ? dueAgainstCode(reading, standing) + ":" : "Checked against the code:", " " + (untrue && standing.found ? "" : check));
+    if (untrue && standing.found) {
+      document.getElementById("document-check").appendChild(pageWords.foundUntrue(standing.found, function (to) { return pageAddress.under(root, to); }));
+    }
+    document.getElementById("document-check").hidden = planned(reading) && !untrue;
     labelled("document-passages", "Its passages:", " select an agreed one and choose How it is checked to see whether it has been.");
     var unsettled = [];
-    if (dueAgainstCode(standing)) {
-      unsettled.push("it " + dueAgainstCode(standing));
+    if (dueAgainstCode(reading, standing)) {
+      unsettled.push(dueAgainstCode(reading, standing));
     }
     // One that marks neither of two product documents is unsettled in both.
     var contradictions = ((standing && standing.contradictions) || []).concat(
@@ -1011,7 +1038,7 @@
     }
     // How many there are is the read model's to say (TreeDocument.Unsettled).
     aboutSays.unsettled = place ? String(place.unsettled || "nothing") : "not known";
-    aboutSays.check = documents.problem || refused ? "not known" : (standing && standing.code_state) || "covers no code";
+    aboutSays.check = documents.problem || refused ? "not known" : untrue ? pageWords.behindTheCode : (standing && standing.code_state) || "covers no code";
     aboutSays.checkTone = documents.problem || refused ? "wrong" : (standing && aboutTones[standing.code_state]) || "plain";
     aboutSays.planned = planned(reading);
     aboutSays.neverChecked = !documents.problem && !!standing && !!standing.never_checked;
@@ -1046,6 +1073,30 @@
   var treeList = document.getElementById("tree");
   var lines = [];
   var opened = {};
+  // closedFiltered is the branches the reader closed while the filter is on. It
+  // is kept apart from opened, so clearing the filter puts the tree back.
+  var closedFiltered = {};
+  var filter = documentFilter.make({
+    root: root, place: "yoyo-document-tree-filter", token: token,
+    changed: function () {
+      closedFiltered = {};
+      if (shown) {
+        drawTree(tree);
+        if (searchWords.value.trim() !== "") {
+          search();
+        }
+      }
+    }
+  });
+
+  function isOpen(at) {
+    return filter.on() ? !closedFiltered[at] : !!opened[at];
+  }
+
+  function turnBranch(at) {
+    var map = filter.on() ? closedFiltered : opened;
+    map[at] = !map[at];
+  }
   // toldWhole is which one-line notes in the tree are open, by document and place.
   var toldWhole = {};
 
@@ -1212,9 +1263,9 @@
   }
 
   function caretSays(caret, line) {
-    caret.setAttribute("aria-expanded", String(!!opened[line.id]));
-    caret.setAttribute("aria-label", (opened[line.id] ? "Close " : "Open ") + (line.title || line.id));
-    caret.textContent = opened[line.id] ? "▾" : "▸";
+    caret.setAttribute("aria-expanded", String(isOpen(line.id)));
+    caret.setAttribute("aria-label", (isOpen(line.id) ? "Close " : "Open ") + (line.title || line.id));
+    caret.textContent = isOpen(line.id) ? "▾" : "▸";
   }
 
   // noCaret holds the triangle's place on a line with nothing under it, so
@@ -1256,6 +1307,7 @@
   // problem among the lines about the document is gone to instead.
   function showProblem(at) {
     toldWhole[id + "-problem-" + at] = true;
+    closedFiltered = {};
     treeBar.show(true, false);
     drawTree(tree);
     var sentence = document.getElementById("tree-whole-" + id + "-problem-" + at);
@@ -1274,7 +1326,10 @@
   // (directly_under_says) and how much is unsettled at it and below
   // (unsettled_below), as the read model counted them, in short beside its name
   // and as a whole sentence (pageWords.shortCount), and the problems with
-  // its place, each one line. The page counts nothing itself
+  // its place, each one line. While the filter is on, it draws the documents
+  // the filter shows with every branch that holds one open, their parents in
+  // quieter text, and the document being read whether or not it matches, said
+  // where it does not. The page counts nothing itself
   // (docs/designs/documents-pass-what-is-shown.md).
   function drawTree(documents) {
     lines = documents.tree || [];
@@ -1305,12 +1360,18 @@
     for (var at = byID[id]; at && at.parent && byID[at.parent]; at = byID[at.parent]) {
       opened[at.parent] = true;
     }
+    // stays says a document is drawn: for itself, as the one being read, or for
+    // one below it.
+    function stays(line) {
+      return filter.holds(line.id) || line.id === id || (children[line.id] || []).some(stays);
+    }
     function branch(line, into) {
+      var quiet = !filter.holds(line.id);
       var item = document.createElement("li");
       item.className = "tree-entry";
       var head = document.createElement("div");
-      head.className = "tree-entry-head";
-      var kids = children[line.id] || [];
+      head.className = "tree-entry-head" + (quiet ? " tree-quiet" : "");
+      var kids = (children[line.id] || []).filter(stays);
       var nested = null;
       if (kids.length > 0) {
         var caret = document.createElement("button");
@@ -1318,9 +1379,9 @@
         caret.className = "tree-caret";
         caretSays(caret, line);
         caret.addEventListener("click", function () {
-          opened[line.id] = !opened[line.id];
+          turnBranch(line.id);
           caretSays(caret, line);
-          nested.hidden = !opened[line.id];
+          nested.hidden = !isOpen(line.id);
         });
         head.appendChild(caret);
       } else {
@@ -1331,7 +1392,7 @@
       head.appendChild(says);
       var name = document.createElement("a");
       name.className = "tree-name";
-      name.setAttribute("href", pageAddress.under(root, line.address));
+      name.setAttribute("href", filter.address(pageAddress.under(root, line.address)));
       name.textContent = line.title || line.id;
       if (line.id === id) {
         name.setAttribute("aria-current", "page");
@@ -1344,6 +1405,10 @@
       }
       if (line.id === id) {
         head.setAttribute("data-here", "true");
+        if (quiet) {
+          says.appendChild(document.createTextNode(" "));
+          says.appendChild(pageWords.stateWord("Does not match the filter", "plain"));
+        }
       }
       // The count takes in the documents below, so where there are any it says
       // "in all": the document's own page may say that nothing in it is unsettled.
@@ -1351,7 +1416,8 @@
       says.appendChild(pageWords.shortCount(
         (line.directly_under_says ? pageWords.underIt(line.directly_under_says) + ", " : "") + (line.unsettled_below || 0) + " unsettled" + (kids.length > 0 ? " in all" : ""),
         (line.id === id ? "you are reading this; " : "") + (line.directly_under_says ? line.directly_under_says + "; " : "") +
-        (line.unsettled_below ? line.unsettled_below + " unsettled here and below" : "nothing unsettled here or below")));
+        (line.unsettled_below ? line.unsettled_below + " unsettled here and below" : "nothing unsettled here or below") +
+        (quiet && line.id !== id ? "; it does not match the filter, and is here because a document below it is shown" : "")));
       item.appendChild(head);
       (line.problems || []).forEach(function (problem, at) {
         item.appendChild(treeNote(line.id + "-problem-" + at, "tree-problem", "Problem: " + problemInShort(problem),
@@ -1363,7 +1429,7 @@
       }
       if (kids.length > 0) {
         nested = document.createElement("ul");
-        nested.hidden = !opened[line.id];
+        nested.hidden = !isOpen(line.id);
         kids.forEach(function (child) {
           branch(child, nested);
         });
@@ -1371,9 +1437,10 @@
       }
       into.appendChild(item);
     }
-    if (byID[documents.overview]) {
+    if (byID[documents.overview] && stays(byID[documents.overview])) {
       branch(byID[documents.overview], treeList);
     }
+    unplaced = unplaced.filter(stays);
     if (unplaced.length > 0) {
       var stray = document.createElement("li");
       stray.className = "tree-entry";
@@ -1407,7 +1474,8 @@
   // also lists this document's own passages that hold them, each named in
   // words, and a passage found here is selected where it stands. A search
   // starts once typing pauses, and an answer to words since changed is
-  // dropped.
+  // dropped. While the filter on the tree is on, only documents it shows are
+  // looked through.
   var searchAsked = 0;
   var searchPause = null;
 
@@ -1428,7 +1496,7 @@
     said.className = "search-count";
     said.textContent = "Searching every document in the tree…";
     searchResults.appendChild(said);
-    fetch(root + "api/document-search?words=" + encodeURIComponent(words), {
+    fetch(root + "api/document-search?words=" + encodeURIComponent(words) + "&show=" + encodeURIComponent(filter.shown()), {
       headers: { Accept: "application/json", Authorization: "Bearer " + token() },
       cache: "no-store"
     }).then(function (response) {
@@ -1460,7 +1528,7 @@
     said.className = "search-count";
     said.textContent = (problem
       ? "The other documents could not be searched: " + problem + ". "
-      : plural(found.length, "document") + " in the tree with these words in the title or text" +
+      : plural(found.length, "document") + " in the tree with these words in the title or text" + (filter.on() ? " and shown by the filter" : "") +
         (answer.more ? ", the first " + found.length + " shown" : "") +
         (answer.unread ? ", and " + plural(answer.unread, "document") + " searched by title only, because its text could not be read" : "") + "; ") +
       plural(here.length, "passage") + " in this document with them in the text.";
@@ -1470,7 +1538,7 @@
     found.forEach(function (each) {
       var item = document.createElement("li");
       var a = document.createElement("a");
-      a.setAttribute("href", pageAddress.under(root, each.address));
+      a.setAttribute("href", filter.address(pageAddress.under(root, each.address)));
       a.textContent = each.title + " (" + each.kind + ")";
       item.appendChild(a);
       var where = document.createElement("span");
@@ -6750,6 +6818,7 @@
       setAside = null;
       notice(moved, "");
       tree = documents;
+      filter.read();
       drawHeader(reading);
       drawStanding(reading, tree);
       remarkPassages(reading);
