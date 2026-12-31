@@ -12,22 +12,22 @@ covers:
     - internal/cli/dashboardacts.go
     - internal/cli/dashboardchild.go
     - internal/maystart/inside.go
-checked_at: 755d820826cd0f000ed352e0cab9e1a2939a6215
+checked_at: 575fea716704a06554ea5e45e94a219bf123f29a
 built: partly built
 parent: dashboard
 status: active
-revision: 11
+revision: 12
 changed:
     action: amended
     by: architect
-    at: 2026-12-31T01:04:51.857813Z
-    reason: 'yoyodyne-hczrn: the section said a person''s own token is kept in the keychain or under the state root and written by a command, yoyo operator token, that does not exist. Read at main 755d8208: internal/cli/dashboard.go and dashboardaccess.go keep it as a file in the services folder, and the dashboard creates the one for the setting file where there is none. Shortened to fit the design''s size limit.'
+    at: 2026-12-31T01:52:32.948747Z
+    reason: 'The section named the wrong place for the generated token: dashboard/token under the product''s state root, which every session can read. Read at main 575fea716: TokenPath in internal/runstate/dashboard.go and DashboardSecretsFolder in internal/runstate/secretfile.go keep it at services/dashboard-<product id>/token under the harness''s state root. Only that fact, and the folders the mode applies to, change. Part of correcting the documents whose text or built marks are wrong (yoyodyne-hczrn).'
 approved:
     policy: approvals.designs
-    revision: 11
+    revision: 12
     by: harness
-    at: 2026-12-31T01:04:51.857813Z
-    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 255, for document-255.1 under the automatic approval policy
+    at: 2026-12-31T01:52:32.948747Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 280, for document-280.1 under the automatic approval policy
 ---
 # The dashboard
 
@@ -332,7 +332,7 @@ The dashboard is its own command. It reads the durable records and answers healt
 
 **Under the supervisor.** The dashboard is one part of the product: it is started, stopped, restarted and moved onto a new build with the rest of the product. The supervisor takes over a running dashboard only when its build matches the product's and its start matches the supervisor's own record of starting it. Moving to a new build starts the new dashboard, waits until it is ready, and only then stops the old one. The two share the port while that happens, as the part description says. A dashboard on an old build is a Slowed problem until it is replaced.
 
-**The generated token.** The token the dashboard generates each time it starts is published only to `dashboard/token` under the product's state root. The directory has mode 0700 and the file 0600, both owned by the user the dashboard runs as. Neither is followed through a symbolic link. A link, a wrong owner or permissions that are too wide are refused, never repaired. The file is written to a new file and renamed over the old one, so a reader never sees half a token. The dashboard becomes ready only after the file is published and the supervisor's own request using that token has been accepted, and until then it answers only health requests. A new token is generated only when a new dashboard process starts. A clean stop removes the file. If the file cannot be written safely, the dashboard never becomes ready and is a Not working problem; it never prints the token anywhere else instead. `yoyo dashboard token` prints the token for a person and is refused to agents. `yoyo status` names the file and that command, never the value. A dashboard a person starts by hand prints its token to their own terminal; a supervised one prints none, because its output goes to logs.
+**The generated token.** The token the dashboard generates each time it starts is published only to `services/dashboard-<product id>/token` under the harness's state root, in the services folder that every session the harness starts is refused. Both folders have mode 0700 and the file 0600, all owned by the user the dashboard runs as. None is followed through a symbolic link. A link, a wrong owner or permissions that are too wide are refused, never repaired. The file is written to a new file and renamed over the old one, so a reader never sees half a token. The dashboard becomes ready only after the file is published and the supervisor's own request using that token has been accepted, and until then it answers only health requests. A new token is generated only when a new dashboard process starts. A clean stop removes the file. If the file cannot be written safely, the dashboard never becomes ready and is a Not working problem; it never prints the token anywhere else instead. `yoyo dashboard token` prints the token for a person and is refused to agents. `yoyo status` names the file and that command, never the value. A dashboard a person starts by hand prints its token to their own terminal; a supervised one prints none, because its output goes to logs.
 
 ## Browser tests
 
