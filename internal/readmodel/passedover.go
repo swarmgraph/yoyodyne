@@ -405,6 +405,8 @@ var passedOverClauses = map[runstate.PassedOverClass]string{
 	runstate.PassedOverHeldForAPerson:          "stopped, waiting on the development manager's decision or the harness carrying it out",
 	runstate.PassedOverAwaitingDecision:        "awaiting the development manager's decision",
 	runstate.PassedOverAwaitingCarryOut:        "awaiting carry-out of decisions already recorded",
+	runstate.PassedOverAwaitingWork:            "waiting on admitted work the development manager decided to wait for",
+	runstate.PassedOverAwaitingTime:            "waiting until a time the development manager set",
 	runstate.PassedOverWaitingOnAPerson:        "waiting on a step only a person can take, which no item's closure passes",
 	runstate.PassedOverWaitingOnOtherWork:      "waiting on work that has not landed yet",
 	runstate.PassedOverAlreadyTried:            "already tried by this session and waiting out its cooling",
@@ -454,6 +456,8 @@ var passedOverOwned = map[runstate.PassedOverClass]struct {
 	runstate.PassedOverWaitingOnDesign:   {ownership.KindHeldWork, ownership.Record{NeedsDesign: true}, "an item labelled needs-design is passed over at every pull until her design for it lands and the development manager, for now, removes the label"},
 	runstate.PassedOverAwaitingDecision:  {ownership.KindHeldWork, ownership.Record{}, "nothing pulls a stopped item until she decides what happens to it"},
 	runstate.PassedOverAwaitingCarryOut:  {ownership.KindHeldWork, ownership.Record{AwaitingCarryOut: true}, "the decisions are recorded, and what is outstanding is the harness acting on them"},
+	runstate.PassedOverAwaitingWork:      {ownership.KindHeldWork, ownership.Record{AwaitingWork: true}, "once the work each waits on is closed, it puts the stoppage back on the development manager's docket for a decision"},
+	runstate.PassedOverAwaitingTime:      {ownership.KindHeldWork, ownership.Record{AwaitingTime: true}, "once the time set for each has come, it puts the stoppage back on the development manager's docket for a decision"},
 	runstate.PassedOverWaitingOnAPerson:  {ownership.KindHumanGate, ownership.Record{}, "the item declares a step only a person can take, and `yoyo gate record` is the only thing that records it"},
 	runstate.PassedOverPausedByDirective: {ownership.KindDirective, ownership.Record{}, "the work stays paused until the directive is resolved; she ends it, or carries it into a document or a work item"},
 }

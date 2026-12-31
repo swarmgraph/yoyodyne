@@ -158,9 +158,15 @@ const (
 	// operator whether the gap is a decision or its execution.
 	PassedOverAwaitingDecision PassedOverClass = "awaiting a decision"
 	PassedOverAwaitingCarryOut PassedOverClass = "awaiting carry-out of a decision"
+	// PassedOverAwaitingWork is a stoppage the development manager decided to
+	// wait on a work item for, and PassedOverAwaitingTime one she decided to leave
+	// until a set time. She owes no decision about either while the wait stands,
+	// and the harness puts the stoppage back in front of her when it ends.
+	PassedOverAwaitingWork PassedOverClass = "waiting on work the development manager decided to wait for"
+	PassedOverAwaitingTime PassedOverClass = "waiting until a time the development manager set"
 	// PassedOverWaitingOnAPerson is an item holding a step only a person can take
 	// and nobody has recorded taking. It is its own class rather than one of the
-	// two above because its next mover is neither the development manager nor the
+	// four above because its next mover is neither the development manager nor the
 	// harness: nothing machinery does passes it, an item's closure included, and
 	// the act that does is the operator's own.
 	PassedOverWaitingOnAPerson   PassedOverClass = "waiting on a person"
@@ -215,6 +221,8 @@ func PassedOverClasses() []PassedOverClass {
 		PassedOverHeldForAPerson,
 		PassedOverAwaitingDecision,
 		PassedOverAwaitingCarryOut,
+		PassedOverAwaitingWork,
+		PassedOverAwaitingTime,
 		PassedOverWaitingOnAPerson,
 		PassedOverWaitingOnOtherWork,
 		PassedOverAlreadyTried,
