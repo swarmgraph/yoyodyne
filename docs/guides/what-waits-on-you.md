@@ -14,16 +14,22 @@ covers:
     - internal/readmodel/usagewindows.go
     - internal/readmodel/ownerinterventions.go
     - internal/readmodel/programmanagers.go
-checked_at: bd17ba69d85ec44d085a0e386b419945e3ca200f
+checked_at: 7c12100858052c0bc770cd53dc0f10d1dd76db78
 built: built
 parent: status-and-factory-health
 status: active
-revision: 1
+revision: 2
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-13T20:00:00Z
-    reason: "moved out of docs/operations.md into the guides folder, a piece of splitting the operations guide by reader; of 'Where the harness stands: the four lines', the bullet on the Needs a human line with the paragraphs and the table of dashboard labels after it, and the whole subsection 'What each decision says', are moved as they were, with only their relative links fixed for the new folder, two headings added, and this opening paragraph added."
+    at: 2026-12-31T06:34:20.706341Z
+    reason: 'The guide said only the provider pause or the limit on waiting pull requests is ever put above the four lines, which contradicts status-and-factory-health and the code (internal/readmodel/standing.go at d9142b5f047c): the move to the new home, the team pause and a run waiting for GitHub are said there too.'
+approved:
+    policy: approvals.designs
+    revision: 2
+    by: harness
+    at: 2026-12-31T06:34:20.706341Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 179, for document-179.1 under the automatic approval policy
 ---
 # What waits on you, and who owns it: the Needs a human line
 
@@ -405,8 +411,9 @@ state.
 
 ## What is printed above and under the four lines
 
-**One thing is printed above them, and only one.** While the harness is waiting
-out the provider's usage window, the reading opens with that and nothing else:
+**One banner can be printed above them.** It is for a cause that holds back more than one item, and it is printed only while such a cause stands. Where more than one stands, it says the first of these: the provider pausing the harness; the state being moved to the new home; the team pause; as many pull requests waiting for a person to merge as the limit allows; and a run waiting for GitHub at its merge step. A move to the new home is the one that is added after a provider pause rather than left out.
+
+While the harness is waiting on the provider's usage limit until it resets, the reading opens with that:
 
 ```text
 Paused on the provider's usage limit until 2026-09-05 06:43 PDT
@@ -415,6 +422,8 @@ Working: nothing
 Not startable (3 of 7 admitted items):
   ...
 ```
+
+A provider that cannot be reached, is not logged in, or has no program on this machine to run is said there the same way.
 
 While the harness's state is being moved to the new home, the banner says so,
 naming the supervisor that began the move and when. Where a provider wait is
@@ -425,7 +434,7 @@ It is a banner rather than a fifth line — the four are unchanged and are all
 still printed — and it is there because a reading is one of the messages that
 reaches you when you want to know why nothing is happening, and the reason for it
 should be the first thing you read rather than the third line down beside one
-item. It is the same sentence the channel says and the same one the refusals
+item. The provider's sentence is the same one the channel says and the same one the refusals
 carry, from the one derivation, and it is off the moment the window lifts.
 
 The same place carries the other capacity state, which the session choosing
@@ -470,7 +479,9 @@ session's own window and this are both true, the session's is the banner —
 it is the same fact with less inference — and the hold is still on the
 attention line.
 
-Where nothing pauses the harness on the provider, the same place says why **no
+Where neither the provider nor a move is said there, a project in team mode says there that [the team pause](choosing-what-the-factory-works-on.md#pausing-everything-and-resuming-it) is set, and who set it.
+
+Where none of those is said, the same place says why **no
 new work is starting because pull requests are waiting for a person to merge**,
 once as many are waiting as
 [`execution.max_waiting_pull_requests`](configuration/watching-and-waiting.md#pull-requests-waiting-for-a-person-to-merge)
@@ -481,8 +492,11 @@ Not starting new work because 5 pull requests are waiting for a person to merge 
 Running: ...
 ```
 
-It goes once the count falls below the limit, with nothing to release. Nothing
-else is ever put above the four lines: every other reason the harness is
+It goes once the count falls below the limit, with nothing to release.
+
+Where nothing else is said there, a run waiting at its merge step for GitHub to answer is said there: the first such run's work item and what it is waiting for, and how many more runs are waiting too. The merge carries on by itself once GitHub answers.
+
+Nothing other than these is put above the four lines: every other reason the harness is
 choosing nothing is inside them.
 
 **Under the four lines, each account's provider usage**, as Claude Code or Codex
