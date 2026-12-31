@@ -94,7 +94,7 @@ func TestTheWholeSuiteRuleNamesTheProjectsOwnChecks(t *testing.T) {
 	project.Config.MergeQueueRaceCheck = "npm run stress"
 	project.Config.PathChecks = []config.PathCheck{{Command: "npm run e2e", Paths: "ci/e2e.paths"}}
 	project.Config.Environments = []config.Environment{{Name: "phone", Test: "npm run phone"}}
-	project.Config.Approvals.Publishing = domain.ApprovalAutomatic
+	project.Config.Approvals.Publishing, project.Config.Approvals.Integration = domain.ApprovalAutomatic, domain.ApprovalAutomatic
 	project.Config.Execution.MergeQueue = true
 	project.Config.Execution.CIChecks = config.CIChecks{Enabled: true, Local: []string{"npm run lint"}, Required: []string{"test"}}
 

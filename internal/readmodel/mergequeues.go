@@ -182,38 +182,44 @@ func handbackWords(continuation runstate.MergeQueueContinuation) string {
 }
 
 // givenWords is who the queue gave a sent-back change to and when, or that
-// nobody has it and why, from the queue's record of what became of it. It never
-// says who was expected to move next: until the queue's step has finished,
-// nobody has been given the change. A record from before what became of a
-// change was kept still says where the change was put on the development
-// manager's list.
+// nobody has it and why.
 func givenWords(handback runstate.MergeQueueHandback) string {
-	given := handback.GivenAt()
-	if given == nil {
-		return "not given to anybody yet"
+	if given := handback.GivenAt(); given != nil {
+		return givenTo(handback, " at "+localMoment(*given))
 	}
-	at := localMoment(*given)
-	if handback.Became == nil {
-		if handback.AwaitsDevelopmentManager() {
-			return "given to the development manager at " + at
-		}
+	return givenTo(handback, "")
+}
+
+// givenTo is givenWords with the moment already in words, or empty where the
+// reader is shown it beside. It reads the queue's record of what became of the
+// change and never who was expected to move next: until the queue's step has
+// finished, nobody has been given the change. A record from before that was
+// kept still says where the change was put on the development manager's list.
+func givenTo(handback runstate.MergeQueueHandback, at string) string {
+	became := handback.Became
+	switch {
+	case handback.GivenAt() == nil:
+		return "not given to anybody yet"
+	case became == nil && handback.AwaitsDevelopmentManager():
+		return "given to the development manager" + at
+	case became == nil:
 		return "who was given it is not recorded"
 	}
-	switch handback.Became.Answer {
+	switch became.Answer {
 	case runstate.HandbackToDeveloper:
-		return "given to the developer at " + at + " to bring it up to date"
+		return "given to the developer" + at + " to bring it up to date"
 	case runstate.HandbackToDevelopmentManager:
-		return "given to the development manager at " + at
+		return "given to the development manager" + at
 	case runstate.HandbackToDocumentOwner:
-		return fmt.Sprintf("given to the %s, who owns the document, at %s", handback.Became.Owner.Title(), at)
+		return fmt.Sprintf("given to the %s, who owns the document,%s to revise it", became.Owner.Title(), at)
 	case runstate.HandbackBackInQueue:
-		return "put back in the queue at " + at + ", because it merges again as it is"
+		return "put back in the queue" + at + " because it merges again as it is"
 	case runstate.HandbackTakenUpByHarness:
-		return "taken up again by the harness at " + at
+		return "taken up again by the harness" + at
 	case runstate.HandbackItemClosed:
 		return "given to nobody, because its work item was already closed"
 	}
-	return "given to somebody this build does not know at " + at
+	return "given to somebody this build does not know" + at
 }
 
 // modeWords is a queue mode in ordinary words.
@@ -854,12 +860,12 @@ func placedByLanding(read *QueueEntryStanding, landing runstate.MergeQueueLandin
 		}
 		if handback.DecidedSetAside() {
 			read.State, read.SetAsideBy, read.SetAsideWhy = QueueEntrySetAside, handback.SetAsideBy, handback.SetAside
-			listed := "is on the development manager's list of stopped runs"
+			given := givenWords(*handback)
 			if handback.DocketedAt == nil {
-				listed = "is not on the development manager's list of stopped runs yet; the queue's next pass puts it there"
+				given += "; the queue's next pass puts it on the development manager's list"
 			}
-			read.Why = fmt.Sprintf("set aside by %s: %s; nothing was written to run %s, which keeps its approved commit %s and its approval, and %s",
-				handback.SetAsideBy, handback.SetAside, read.RunID, shortened(handback.ApprovedHead), listed)
+			read.Why = fmt.Sprintf("set aside by %s: %s; nothing was written to run %s, which keeps its approved commit %s and its approval; %s",
+				handback.SetAsideBy, handback.SetAside, read.RunID, shortened(handback.ApprovedHead), given)
 			return true
 		}
 		defer func() {

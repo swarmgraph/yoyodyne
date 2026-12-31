@@ -98,8 +98,8 @@ Summary, today, since 00:00 PDT on Sunday October 25 (read at 20:00 PDT):
   runs come the approved changes waiting to land in a merge queue, each with
   its place, such as "waiting to land: number 2 of 13 in the merge queue for
   main", and where the queue is in the middle of verifying or landing it, that
-  too. A change the queue handed back is not listed: the run or role it went
-  back to has it.
+  too. A change the queue sent back is not listed: status's lines for the queue
+  name who was given it.
 - **Blocked** is everything waiting on somebody other than you, each with who
   it waits on and what happens next, as [the ownership
   registry](what-waits-on-you.md#who-owns-each-kind-of-entry) answers for it. While epic mode is

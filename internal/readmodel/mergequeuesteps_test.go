@@ -255,7 +255,7 @@ func TestTheHeadWaitsSinceTheEntryAheadLeftAndAPassedOverEntrySaysWhy(t *testing
 		steps[entry.WorkItemID] = entry
 	}
 	assertStep(t, "passed over", steps["run-49f3"], "passed over: the queue's rule (code, by priority) chose yoyodyne-ifd.4 first, because the last change the queue landed was a document", built)
-	assertStep(t, "handed back", steps["yoyodyne-ifd.5"], "sent back to its run for repair", handedAt)
+	assertStep(t, "handed back", steps["yoyodyne-ifd.5"], "sent back; not given to anybody yet", handedAt)
 	rendered := Standing{MergeQueues: read}.RenderMergeQueues()
 	if !strings.Contains(rendered, "now: passed over") || !strings.Contains(rendered, "now: starting its checks, since "+localMoment(built)) {
 		t.Fatalf("rendered queue does not say each entry's step and since when:\n%s", rendered)

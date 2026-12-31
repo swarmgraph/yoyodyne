@@ -1690,7 +1690,20 @@ func (h MergeQueueRunHandback) Report(ctx context.Context, entry runstate.MergeQ
 			return fmt.Errorf("docket merge queue entry %d: %w", entry.Order, err)
 		}
 	}
-	_, err := h.Tracker.RecordOutcome(ctx, entry.WorkItemID, failure+" "+mergeQueueHandbackMarker(entry, handback)+".")
+	return h.noteOnce(ctx, entry, failure, mergeQueueHandbackMarker(entry, handback))
+}
+
+// noteOnce says on the item what became of a change the development manager
+// was given, unless its notes already carry this hand-back's marker.
+func (h MergeQueueRunHandback) noteOnce(ctx context.Context, entry runstate.MergeQueueEntry, said, marker string) error {
+	item, err := h.Tracker.Show(ctx, entry.WorkItemID)
+	if err != nil {
+		return fmt.Errorf("read %s: %w", entry.WorkItemID, err)
+	}
+	if strings.Contains(item.Notes, marker) {
+		return nil
+	}
+	_, err = h.Tracker.RecordOutcome(ctx, entry.WorkItemID, said+" "+marker+".")
 	return err
 }
 
@@ -1700,8 +1713,6 @@ func (h MergeQueueRunHandback) Report(ctx context.Context, entry runstate.MergeQ
 // keys the entry on the run and the item's note carries the hand-back marker,
 // so asking twice writes each once.
 func (h MergeQueueRunHandback) reportSetAside(ctx context.Context, entry runstate.MergeQueueEntry, handback runstate.MergeQueueHandback) error {
-	marker := mergeQueueHandbackMarker(entry, handback)
-	said := runstate.SetAsideSays(entry, handback)
 	if h.Docket != nil {
 		if h.Store == nil {
 			return errors.New("putting the run of an entry that was set aside on the development manager's list needs the run store")
@@ -1714,15 +1725,7 @@ func (h MergeQueueRunHandback) reportSetAside(ctx context.Context, entry runstat
 			return fmt.Errorf("put run %s on the development manager's list: %w", entry.RunID, err)
 		}
 	}
-	item, err := h.Tracker.Show(ctx, entry.WorkItemID)
-	if err != nil {
-		return fmt.Errorf("read %s: %w", entry.WorkItemID, err)
-	}
-	if strings.Contains(item.Notes, marker) {
-		return nil
-	}
-	_, err = h.Tracker.RecordOutcome(ctx, entry.WorkItemID, said+" "+marker+".")
-	return err
+	return h.noteOnce(ctx, entry, runstate.SetAsideSays(entry, handback), mergeQueueHandbackMarker(entry, handback))
 }
 
 func (h MergeQueueRunHandback) docket(state runstate.State) error {

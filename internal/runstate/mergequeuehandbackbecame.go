@@ -76,7 +76,7 @@ func (h MergeQueueHandback) validateBecame() error {
 	case h.GivenAt() == nil || h.Continuation == MergeQueueLandedOutside:
 		return errors.New("what became of a change is recorded only with when it was given back")
 	case h.AwaitsDevelopmentManager() && became.Answer != HandbackToDevelopmentManager:
-		return fmt.Errorf("a change on the development manager's list is recorded as given to her, not %q", became.Answer)
+		return fmt.Errorf("a change on the development manager's list is recorded as given to them, not %q", became.Answer)
 	case (became.Answer == HandbackToDocumentOwner) != became.Owner.Valid():
 		return fmt.Errorf("a change given to the owner of a document names the role that owns it, and no other does (%q)", became.Owner)
 	}
