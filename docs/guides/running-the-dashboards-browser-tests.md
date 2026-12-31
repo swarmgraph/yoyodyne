@@ -208,7 +208,8 @@ what it found:
   while it is open; the shared token and a person without the grant; the
   keyboard alone. Each of these starts the `questions` sample for itself, whose
   questions wait in a real conversation in a temporary folder
-  (`internal/dashboard/fixtureserver/questions.go`). On the `documents-waiting`
+  (`internal/dashboard/fixtureserver/questions_test.go`). That sample is part of
+  the server package's test binary, which the setup builds beside the server. On the `documents-waiting`
   sample it checks the line left by the last document approved and the last
   proposed change declined, and the words kept for each.
 - `tests/front-page-items.spec.js`: in both windows, the work items in their place

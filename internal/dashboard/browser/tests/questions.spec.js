@@ -22,8 +22,10 @@ const test = base.extend({
     testInfo.annotations.push({ type: "sample", description: "questions" });
     // It stops when its standard input closes, so it ends with this process
     // however the test does.
-    const server = spawn(path.join(process.env.DASHBOARD_BROWSER_OUTPUT, "fixtureserver"),
-      ["-json", "-scenario", "questions", path.join(checkout, "internal", "dashboard", "testdata", "fixtures")], { stdio: ["pipe", "pipe", "inherit"] });
+    const server = spawn(path.join(process.env.DASHBOARD_BROWSER_OUTPUT, "questions-sample"), [], {
+      stdio: ["pipe", "pipe", "inherit"],
+      env: { ...process.env, YOYO_QUESTIONS_SAMPLE: path.join(checkout, "internal", "dashboard", "testdata", "fixtures") },
+    });
     const ended = new Promise((resolve) => server.once("exit", resolve));
     const served = await new Promise((resolve, reject) => {
       server.once("error", reject);
