@@ -7,22 +7,22 @@ supports:
     - configurable-workflows
 covers:
     - internal/workflow
-checked_at: 4734f657c3e69c0d0e143dedf93b2b45bb62644a
+checked_at: 575fea716704a06554ea5e45e94a219bf123f29a
 built: proposed
 parent: configuration
 status: active
-revision: 4
+revision: 5
 changed:
     action: amended
     by: architect
-    at: 2026-12-30T21:17:19.04485Z
-    reason: 'The review of where each fact in the workflow picture comes from (yoyodyne-7i1g6.5). The picture reads each fact from the place the running code acts on, and one is made where there is none. One short list of handoffs replaces three tables kept by hand, and the merge queue gets no description of its own. It answers the review that refused document-150.1: who got a change the merge queue sent back is recorded by the queue''s own handBack step, which every such change goes through, and not by MergeQueueRunHandback.HandBack, which several never reach. The short account now says exactly when status can name the wrong role. Every way out of the queue was read at main 67b81a843, and the fourth place that names the architect for an item waiting for a design was confirmed there.'
+    at: 2026-12-31T01:43:42.169645Z
+    reason: 'Two changes to the section on the roles, cut further because the last try was 241 bytes over the size a design may be. (1) The approved change about who proposes a change to a document: with the change that makes one edit made in chat and on the document page end as one proposal (yoyodyne-6iudq), a conversation''s reply is read for proposals too, so the list of handoffs gains those entries and the picture draws the Lead Product Manager''s proposals to the architect. (2) The operator''s direction of December 30, 2026: changing supported settings from the picture later has to stay possible. A short part says what keeps it possible, and no editor is designed. Some rows are joined, with a sentence saying that a joined row is one entry for each giver or taker.'
 approved:
     policy: approvals.designs
-    revision: 4
+    revision: 5
     by: harness
-    at: 2026-12-30T21:17:19.04485Z
-    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 160, for document-160.1 under the automatic approval policy
+    at: 2026-12-31T01:43:42.169645Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 277, for document-277.1 under the automatic approval policy
 ---
 # A picture of the workflow, drawn from the configuration
 
@@ -229,8 +229,6 @@ These were the reviewing agent's suggestions, not the operator's.
 - **The reader of outside messages,** with its model, only where the intake section has a query that is on.
 - **How a change lands:** one box, worded from the settings as the next section says.
 
-No setting turns one program manager off today. A change that adds one adds its words to the box, and the test described under Models fails until it does.
-
 **Not in the picture:** short sessions the harness runs for itself, such as the helper that answers a question about the repository. They take no work from a role and hand none on. The outline names them in one line.
 
 ### How a change lands
@@ -272,7 +270,7 @@ A setting that names a kind, such as `cheaper`, is shown as the model that kind 
 
 ### Where the list of handoffs starts
 
-These are the rows piece 2 begins from. They stay in this document only until that piece is on main, and are then taken out of it, because the list in the code is the one place from then on. The first column gives a role, or the permission an act needs; the entry in the code names the act. Where the registry has a rule for a row's taker, the entry names the kind and not the role shown here. Piece 2 checks each function again and corrects a row that is wrong.
+These are the rows piece 2 begins from. They leave this document once that piece is on main, because the list in the code is the one place from then on. The first column gives a role, or the permission an act needs; the entry in the code names the act. A row that names several givers or takers is one entry for each. Where the registry has a rule for a row's taker, the entry names the kind and not the role shown here. Piece 2 checks each function again and corrects a row that is wrong.
 
 **To and from the operator:**
 
@@ -282,12 +280,11 @@ These are the rows piece 2 begins from. They stay in this document only until th
 | the operator | a program manager | a request to look at something now | `internal/cli/agentpass.go` |
 | `concern.raise` | the operator | a question only they can answer | `(*Session).recordConcerns` |
 | `artifact.product.mutate` | the operator | a change to what the product is for, to approve | `(*Session).recordWrites` |
-| `artifact.design.mutate` | the operator | a question that a change to a design raises | `(*Session).recordWrites` |
-| `artifact.design.mutate`, where designs or landing need a person | the operator | a design to approve | `(*Session).recordWrites` |
-| developer | the operator | a proposed change to what the product is for | `(*activeRun).collectAmendments` |
+| `artifact.design.mutate` | the operator | a question that a change to a design raises; and, where designs or landing need a person, a design to approve | `(*Session).recordWrites` |
+| developer; `amendment.propose` | the operator | a proposed change to what the product is for, from a run; from a conversation | `(*activeRun).collectAmendments`; `(*Session).proposeAmendments` |
 | `work.triage` | the operator | a stopped item that needs a step only a person can take | `(*Session).carryOutTriage` |
-| `backlog.admit`, and `report.handle-addressed` | the operator | a report that needs a step only a person can take | `(*Session).recordReportHandling` |
-| `work.decompose`, and `work-item.admit` | the operator | a step in a work item that only a person can take | `humanGateAttention` |
+| `backlog.admit`; `report.handle-addressed` | the operator | a report that needs a step only a person can take | `(*Session).recordReportHandling` |
+| `work.decompose`; `work-item.admit` | the operator | a step in a work item that only a person can take | `humanGateAttention` |
 | `lane-report.write` | the operator | work in its lane that only a person can move | `laneHumanBlockAttention` |
 | the reader of outside messages, where a query's `questions` is `person` | the operator | a message that no rule covers | `(*readerPass).ask` |
 
@@ -298,13 +295,11 @@ These are the rows piece 2 begins from. They stay in this document only until th
 | the reader of outside messages | Lead Product Manager | a message that may be work | `(Scheduler).startIntakeRuns` |
 | `backlog.admit` | a role with work of its own | work to carry out in its own conversation | `readmodel.ConversationWork` |
 | `work-item.finished-note` | Lead Product Manager | that work, finished | `(*Session).recordFinished` |
-| `work-item.mutate`, and `work-item.label` | architect | an item that waits for a design | `(Trigger).needsDesignWake` |
+| `work-item.mutate`; `work-item.label` | architect | an item that waits for a design | `(Trigger).needsDesignWake` |
 | developer | architect | a question the design has to answer | `(*activeRun).returnForDesign` |
 | architect | Lead Product Manager | a landed design that names pieces to build | `(Trigger).wakeForDesignLandings` |
 | architect, where the daily review is set up | Lead Product Manager | what holds back each goal not yet met | `(Trigger).goalReviewWired` |
-| `backlog.admit` | developer | work to build | `(Scheduler).Schedule` |
-| `work.decompose` | developer | pieces of larger work | `(Scheduler).Schedule` |
-| `work-item.admit` | developer | work it admits inside its own lane | `(Scheduler).Schedule` |
+| `backlog.admit`; `work.decompose`; `work-item.admit` | developer | work to build; pieces of larger work; work it admits inside its own lane | `(Scheduler).Schedule` |
 | `lane-report.write` | Lead Product Manager | requests, and a summary of each pass | `(*Session).recordReports` |
 | `pass.request` | a program manager | a request to look at something now | `(*Session).performPassRequest` |
 | developer | reviewer | a change to judge | `(*activeRun).reviewChange` |
@@ -315,12 +310,11 @@ These are the rows piece 2 begins from. They stay in this document only until th
 | the owner of a document | development manager | a new version of a document sent back too many times | `(*Session).holdForReturns` |
 | `work.triage` | the owner of the document | whether that version is sent | `(*Session).decideHeldDocument` |
 | `work.triage` | reviewer | a stopped document, to be published again | `(DocumentDecider).RetryDocument` |
-| developer | the owner of the document | a proposed change to a document | `(*activeRun).collectAmendments` |
+| developer; `amendment.propose` | the owner of the document | a proposed change to a document, from a run; from a conversation | `(*activeRun).collectAmendments`; `(*Session).proposeAmendments` |
 | developer | development manager | a run that stopped | `(Docketer).Build` |
-| developer, and reviewer | development manager | an item that cannot be met as it is written | `(*activeRun).escalate` |
+| developer; reviewer | development manager | an item that cannot be met as it is written | `(*activeRun).escalate` |
 | `work.triage` | developer | a decision to repair it, run it again, or start an item next | `(CarryOut).Carry` |
-| `work.triage` | Lead Product Manager | a stopped item whose purpose is in question | `(*Session).carryOutTriage` |
-| `work.triage` | architect | a stopped item whose design is in question | `(*Session).carryOutTriage` |
+| `work.triage` | Lead Product Manager; architect | a stopped item whose purpose is in question; whose design is | `(*Session).carryOutTriage` |
 | `backlog.admit` | development manager | what was decided about that item | `(*Session).returnAnsweredEscalation` |
 | `backlog.admit` | development manager | a decision that work under way is no longer wanted as it stands | `(*Session).carryOutInFlightDecision` |
 | `work.triage`, where runs stopped in a row hold new work | Lead Product Manager | whether new work may start again | `(*Session).decideBrake` |
@@ -337,8 +331,7 @@ These are the rows piece 2 begins from. They stay in this document only until th
 | the harness lands it, with pull requests | `work.triage` | the box | a decision to ask GitHub again to merge it | `(CarryOut).CarryRearms` |
 | the harness lands it | the box | the owner of the document | a document that no longer applies there | `documentDelivery` |
 | the merge queue lands it | the box | reviewer | the change combined with the target branch, to judge | `(MergeQueueWorker).ask` |
-| the merge queue lands it | the box | development manager | a change the queue sent back | `(*queuePromotion).handBack` |
-| the merge queue lands it | the box | developer | a change to bring up to date | `(*queuePromotion).handBack` |
+| the merge queue lands it | the box | development manager; developer | a change the queue sent back; a change to bring up to date | `(*queuePromotion).handBack` |
 | the merge queue lands it | the box | the owner of the document | a document that was refused there | `(*queuePromotion).handBack`, and then `documentDelivery` tells the owner |
 | a person merges its pull request | the box | developer | changes a person asked for on the pull request | `(Reconciler).takeUpFeedback` |
 | a person merges its pull request | the box | developer | a change to bring up to date | `(*activeRun).handUpToDateConflict` |
@@ -355,12 +348,11 @@ Two more rows run from `work.triage` to the developer because of what comes back
 
 - **No approval setting decides whether a change to what the product is for reaches the operator** (`PrepareConfirmation` in `internal/artifact/publication.go`). One the Lead Product Manager records as consistent with intent is approved as hers. Every other one is the operator's, whatever `approvals.brief` and `approvals.goals` say.
 - **A design can reach the operator where designs are approved automatically:** when its change raises a question only he can answer, and once for the first real version of the overview. Where a person merges changes, he is asked for each design (`confirmDocument` in `internal/chat/documentpublication.go`).
-- **Where a person merges a change's branch, no arrow about a pull request is drawn,** and with no team's branch named nothing comes back from that box.
-- **Nothing brings the architect's answer about a stopped item back to the development manager.** `Return` in `internal/orchestrator/triage.go` looks only for what was sent to the Lead Product Manager. So no arrow says it does.
-- **A reviewer proposes no change to a document.** The harness reads proposals from a developer's reply and from no other. A program manager holds the permission, but nothing reads a proposal from its conversation yet.
-- **A failed check, and a conflict met while a run waits for GitHub's checks, are not arrows.** No box stands for the checks. They are shown in the steps of a run.
+- **Nothing brings the architect's answer about a stopped item back to the development manager,** so no arrow says it does. `Return` in `internal/orchestrator/triage.go` looks only for what was sent to the Lead Product Manager.
+- **A reviewer proposes no change to a document.** The harness reads proposals from a developer's run, and from the conversation of an agent that holds `amendment.propose`: the Lead Product Manager, a program manager or a developer. So the Lead Product Manager has an arrow to the architect for them. No arrow is drawn for a document the giver's own role owns. The entries for a conversation were read on the branch of the change that builds them (yoyodyne-6iudq), and join the list only once it is on main.
+- **A failed check, and a conflict met while a run waits for GitHub's checks, are not arrows.** They are shown in the steps of a run.
 
-What an agent puts to the operator comes back to it as an approval, a refusal or an answer. The outline says so once, under the operator's box, and no arrow is drawn for it. Which agents may ask an agent a question, and that any role's reports reach the Lead Product Manager, are written inside the box, because they would draw a line between almost every pair. Work handed over only while the operator has named an epic is not drawn, because naming an epic is not a setting.
+What an agent puts to the operator comes back to it as an approval, a refusal or an answer. The outline says so once, and no arrow is drawn for it. Which agents may ask an agent a question, and that any role's reports reach the Lead Product Manager, are written inside the box, because they would draw a line between almost every pair. Work handed over only while the operator has named an epic is not drawn, because naming an epic is not a setting.
 
 ### How it is laid out
 
@@ -369,9 +361,16 @@ Go works out every position. The browser only highlights and opens what is there
 - **Wide:** the operator is at the top, then the roles that decide, then the roles that work inside a run, and last how a change lands. An agent works inside a run if it holds `worktree.mutate` or `review.verdict`. Program managers share a row, which wraps after four. A longer arrow runs in a channel of its own at the side, so that no two lie on each other.
 - **One column,** for a window under 640 pixels: the same boxes in the same order. The arrows that leave a box are lines of text under it, such as "to reviewer: a change to judge".
 
-Two boxes with more than one arrow between them in the same direction get one line. It carries the words of each, up to three. Where there are more, it carries the first two and how many more there are, and the panel and the outline give them all.
+Two boxes with more than one arrow between them in the same direction get one line. It carries the words of each, up to three. Where there are more, it carries the first two and how many more there are, and the panel and the outline give them all. The line keeps the identifier of every handoff it stands for.
 
 Long names wrap inside their box and are never cut. A test lays out a configuration with twelve program managers and names of sixty characters, in both arrangements, and fails if two boxes overlap, if text leaves its box, if two labels touch, or if an arrow crosses a box. The same input always gives the same bytes.
+
+### Leaving room to change settings from the picture later
+
+On December 30, 2026 the operator asked that changing supported settings from the picture stay possible later. No editor is designed or approved here, and "drawing changes nothing" does not rule one out. From piece 3, two things keep it possible:
+
+- The reading gives each box, model line and handoff a lasting identifier, and names the setting it came from, where there is one.
+- The drawing works only from the reading. A later editor would change the configuration through the harness's own checked way of writing it, and the picture would be drawn again from the result.
 
 ## The page and the command
 
