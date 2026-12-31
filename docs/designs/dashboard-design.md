@@ -12,22 +12,22 @@ covers:
     - internal/cli/dashboardacts.go
     - internal/cli/dashboardchild.go
     - internal/maystart/inside.go
-checked_at: 7c12100858052c0bc770cd53dc0f10d1dd76db78
+checked_at: 3b633ff2038bc77ba38f941cefea6011f93269a2
 built: partly built
 parent: dashboard
 status: active
-revision: 14
+revision: 15
 changed:
     action: amended
     by: architect
-    at: 2026-12-31T06:39:38.003092Z
-    reason: 'Carries the approved change from the piece that lets the operator answer a role''s question on the dashboard (yoyodyne-hc6st, on main as cb55cef06): that piece, 7a, is built, and 7b and 8 are not. The list of what is built, the controls under Waiting on you, the acts and the grants they need now say so. Also says what that change did to every decision and not only to a document: each names a digest of the text shown, and one that differs is refused. Corrects the two points the reviewer refused in the last version: the page for one document lists everything that waits on the operator, not only what is about that document, and the pointer to a layout the other design does not hold is gone. Read on main at d9142b5f0. No rule on security, grouping or who may act changes. No test was run.'
+    at: 2026-12-31T19:01:53.805284Z
+    reason: The section on acting from the dashboard still described an earlier plan. It said the record of named epics and the record of a step each gain a field for who took an act from the page, and that the acts about epics wait for rule 2 of the epic mode part to change. The design for answering a decision on its item, on main, rules that neither record gains a field and that who acted is kept in a file of its own, and rule 2 already allows the three acts. The section now says both, names that design as the one that holds the rules and the build pieces, and links down to the design of the decisions window, which this document did not do. No act, grant or refusal changes. It replaces the whole revision document-426.1, which was refused for being over the size limit; this one is shorter than that. Read on main at 8ec26f87e. No test was run.
 approved:
     policy: approvals.designs
-    revision: 14
+    revision: 15
     by: harness
-    at: 2026-12-31T06:39:38.003092Z
-    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 350, for document-350.1 under the automatic approval policy
+    at: 2026-12-31T19:01:53.805284Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 432, for document-432.1 under the automatic approval policy
 ---
 # The dashboard
 
@@ -252,7 +252,7 @@ These are the repository's rules for any web service it runs, set here. The part
 
 ## Acting from the dashboard
 
-The dashboard is a view of the read model, never the thing that runs the work. It owns no workflow, conversation, provider or configuration state. The only writes it makes are the operator's own decisions, each carried out by the same code the command line runs for the same act and recorded the same way. It offers no act the command line does not. This is the limit [the v1 non-goals](../product/goals/v1-non-goals.md) have set since the operator's change of October 11, 2026.
+The dashboard is a view of the read model, never the thing that runs the work. It owns no workflow, conversation, provider or configuration state. The only writes it makes are the operator's own decisions, each carried out by the same code the command line runs for the same act, and the record of who took one. It offers no act the command line does not. This is the limit [the v1 non-goals](../product/goals/v1-non-goals.md) have set since the operator's change of October 11, 2026.
 
 ### Who a session is
 
@@ -260,7 +260,7 @@ The shared token reads everything and belongs to nobody, so every act it asks fo
 
 ### What the operator may decide from the page
 
-The page lists every entry in Waiting on you that is a decision: documents waiting for the operator's approval, proposed changes waiting on them, and the other decisions the resolver names them for. Each shows what it is, which role put it there, what each choice would do, and the item it serves.
+The page lists every entry in Waiting on you that is a decision: documents waiting for the operator's approval, proposed changes waiting on them, and the other decisions the resolver names them for. Each shows what it is, which role put it there, what each choice would do, and the item it serves. [The decisions window](the-decisions-window.md) is the design of the window these are answered in: the order an open decision shows its parts, and what the window says when a decision was settled somewhere else. It is not built yet.
 
 A document, a proposed change and proposed work have three controls. Approve and Decline are one click each and take the command line's own act. Ask about it first asks the role a question about that entry and takes no act. A role's question has Answer it in place of the first two. The other kinds of decision have controls of their own, in the table under the operator's decisions on a work item.
 
@@ -276,7 +276,7 @@ Any further act the command line offers comes by a revision of this design that 
 
 On December 29, 2026 the operator asked to answer their own decisions on the work item they are about (yoyodyne-x3ma4). Until then this design allowed only two acts on an item's card, starting a run and releasing a hold, and only three controls on any decision. This section replaces both limits. Of what it sets, answering a role's question under Waiting on you is built (yoyodyne-hc6st), and the rest is not.
 
-A decision tied to a work item may be answered in three places: under Waiting on you, on the item's row in the view of every work item, and on the item's card. It is one decision wherever it is shown. It is counted once, and an answer in one place clears it from all of them. [The design of that view](every-work-item-and-its-state.md) says how a decision is tied to its item, what the row and the card show, and what happens when a decision is answered elsewhere, changes while it is open, or fails to send. This section says which acts are allowed:
+A decision tied to a work item may be answered in three places: under Waiting on you, on the item's row in the view of every work item, and on the item's card. It is one decision wherever it is shown. It is counted once, and an answer in one place clears it from all of them. [Answering a decision on its item](answering-a-decision-on-its-item.md) says how a decision is tied to its item, what the row and the card show, and what happens when a decision is answered elsewhere, changes while it is open, or fails to send. This section says which acts are allowed:
 
 | The decision | The act | What carries it out | The grant it needs | The record it writes |
 |---|---|---|---|---|
@@ -293,9 +293,9 @@ A decision tied to a work item may be answered in three places: under Waiting on
 - **A decision a role owes offers no act.** It is shown with who decides it.
 - **There is no button that merges a pull request.** The command line has no such act. It would merge with the harness's account, so the record would show the harness where a person was required.
 
-**The acts about epics change a rule, and wait for it.** Rule 2 of [the epic mode part](../parts/epic-mode.md#rules-that-must-hold) says the record of named epics is written only through the operator's acts, which only a command the operator runs may open, and that a test holds the folder to the list of files that do. Adding to an epic, keeping out of one and changing a budget from the page write that record without such a command, so while that rule reads so it forbids them. What the rule protects does not change: only the operator's own act writes the record, and no role and no scheduler can. What changes is that a request carrying a person's own token, with the grant to own intent, counts as the operator's own act beside a command they run. Section 1 of [the epic mode design](epic-mode-design.md) already allows this, from when this design names the acts and they are built, and states the limits on it. The architect revises rule 2 of the part to match, and build piece 8 does not start until that revision is on main. Naming an epic, ending one, and turning epic mode on or off stay at the command line.
+**The acts about epics are allowed by the rules of epic mode.** Rule 2 of [the epic mode part](../parts/epic-mode.md#rules-that-must-hold) allows adding an item to an open epic, keeping one out and setting an epic's budget from the page, and nothing else, for a request that carries a person's own token with the grant to own intent. Section 1 of [the epic mode design](epic-mode-design.md#1-the-record-of-named-epics-pieces-1-and-8) states the limits. No role, no scheduler and no session with the shared token can write the record of named epics. Naming an epic, ending one, and turning epic mode on or off stay at the command line.
 
-The pieces that build this are 7a, 7b and 8 in the design of the view. 7a, which answers a role's question under Waiting on you, is built. 7b puts the first two kinds of decision in the table on the row and the card, and 8 is the rest of the table; neither is built. Each lands with tests that its acts write the command's own record, that the shared token and a person without the grant are refused, and that a decision whose text changed is refused with nothing done.
+The pieces that build this are 7a, 7b and 8, listed with their sizes under [the build pieces of that design](answering-a-decision-on-its-item.md#build-pieces). 7a, which answers a role's question under Waiting on you, is built. 7b puts the first two kinds of decision in the table on the row and the card, and 8 is the rest of the table; neither is built. Each lands with tests that its acts write the command's own record, that the shared token and a person without the grant are refused, and that a decision whose text changed is refused with nothing done.
 
 ### Two acts on an item's card, not yet built
 
@@ -312,7 +312,7 @@ The two acts are piece 6 in that design. It lands with tests for the records the
 
 ### What an act records
 
-An act records the person who took it (their name, the `dashboard` namespace and the start of a digest of their token) on the same record the command line writes, so the two differ only in who took the act and where. The record of named epics and the record of a step have no place for all of that today, so piece 8 adds one optional field to each. A session may never direct work beyond the acts named here, never reach anything an agent could reach, and never write anything but the records of those acts.
+An act writes the record the command line writes, and the person who took it is recorded too: their name, the `dashboard` namespace and the start of a digest of their token. A document, a proposed change and a role's question have a place for that in their own records. The record of named epics and the record of a step have none and gain none, because a build that meets a field it does not know refuses the whole record. For an act on either of those two, who took it and where is kept beside them in a file of its own, as [Answering a decision on its item](answering-a-decision-on-its-item.md#what-is-recorded) rules. A session may never direct work beyond the acts named here, never reach anything an agent could reach, and never write anything but the records of those acts.
 
 ## How it runs
 
