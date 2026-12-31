@@ -138,61 +138,18 @@ evidence:
       names: test
       test: TestTheLeadProductManagersPassIsHandedTheItemsNotYetSettled
 status: active
-revision: 1
+revision: 2
 changed:
     action: amended
     by: architect
-    at: 2026-12-31T03:26:47.93975Z
-    reason: 'The first of this design''s four build pieces is on main, so its mark becomes partly built and its account of what exists today says so. Ruling 15 now says what the code does when a program manager''s answer is not carried into a proposal, ruling 2 names the function that holds the rule today and the two checks here that use it, and the three built rulings name the tests that check them. It answers the one finding on document-327.1, which said that function decides every check of whether an item names a document: the check on protected documents has a rule of its own.'
-    outcomes:
-        - passage: p0.2
-          outcome: wording-only
-        - passage: p0.15
-          outcome: existing-work
-          names: yoyodyne-mz9ah
-    impact:
-        passages:
-            - passage: p0.15
-              answers:
-                - document: delivery-made-real
-                  passage: p1.3
-                  why: 'It says serves records which documents an item builds. That is unchanged: only what a program manager is told about a proposal is said more exactly.'
-                - item: yoyodyne-5a7lt
-                  why: It shows a document's epics from the lines ruling 1 adds. Those lines and who settles the list are as they were.
-                - item: yoyodyne-k48nt
-                  why: It has the list read the mark it works out. Which items are on the list does not change.
-                - item: yoyodyne-8sd3b
-                  why: It builds the word on each passage from rulings 8 and 9, which this leaves alone.
-                - item: yoyodyne-wk3ma.4
-                  why: It asks documents that name no code which code they describe. Ruling 14 speaks of it and does not change, and ruling 15 has no bearing on it.
-                - item: yoyodyne-hczrn
-                  why: It asks for documents that say truly what is built, and this is one of those corrections.
-                - item: yoyodyne-k6p43
-                  why: The epic needs links between documents and work. Every link stays as it was.
-                - item: yoyodyne-0ufz5
-                  why: It is the publication of the version before this one, which the reviewer refused, and builds nothing.
-                - item: yoyodyne-fw1vm
-                  why: It is an earlier publication of this same document and builds nothing.
-                - item: yoyodyne-7ra81
-                  why: It is an earlier publication of this same document and builds nothing.
-                - item: yoyodyne-hb7pp
-                  why: It is an earlier publication of this same document and builds nothing.
-                - item: yoyodyne-anrhf
-                  why: It is an earlier publication of this same document and builds nothing.
-                - item: yoyodyne-80wsy
-                  why: It is an earlier publication of this same document and builds nothing.
-                - item: yoyodyne-uyvqj
-                  why: It is an earlier publication of this same document and builds nothing.
-                - item: yoyodyne-s7qvw
-                  why: It is an earlier publication of this same document and builds nothing.
-        follows:
-            - 'Nothing further has to be built: the code on main already tells a program manager which of the two follows.'
+    at: 2026-12-31T18:46:46.160772Z
+    reason: 'All four build pieces are on main, and the design said three of them were not built. Its account of what exists now says what the code does. This answers the one finding on document-391.1: the opening said the label shows what the header says, and it now says the label shows the mark worked out by ruling 3, which can differ from the header until the weekly header landing. The openings of the sections on build pieces and on other documents no longer speak of the pieces as still to come. Read on main at 61bb56364. No test was run. No ruling changes.'
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-31T03:26:47.93975Z
-    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 330, for document-330.1 under the automatic approval policy
+    at: 2026-12-31T18:46:46.160772Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 423, for document-423.1 under the automatic approval policy
 ---
 Part of: overview > documents > design-document-upkeep
 
@@ -204,26 +161,32 @@ It serves the v1 goal that the approved document tree is the product's specifica
 
 It answers two items: how a document's mark is put right, and what a reader sees of a document that is partly built (yoyodyne-igcme); and which work belongs to a document, so that its epic can be shown (yoyodyne-5a7lt). They are answered together because both rest on one record, which did not exist when this was first written and is the first piece built. It sits under [design document upkeep](design-document-upkeep.md), which owns the mark and the daily pass that reads documents, and it is a document of its own because that design has little room left.
 
-The mark is the `built` value in a document's header: proposed, partly built or built. A label under the document's title says it in words: Planned, not built yet; Partly built; or Built. Wherever this design speaks of the label under the title, it means that one. The change that put it there is on main (yoyodyne-pilry). It shows what the header says, so it is only as right as the header is, and that is what this design is about.
+The mark says how much of a document is built: proposed, partly built or built. The `built` value in the document's header holds it, and a label under the document's title says it in words: Planned, not built yet; Partly built; or Built. Wherever this design speaks of the label under the title, it means that one. The change that put it there is on main (yoyodyne-pilry). The label first showed only what the header said, so it was only as right as the header was, and that is what this design set out to mend. It now shows the mark worked out by ruling 3, which can differ from the header until the weekly header landing writes the newer answer there.
 
 ## What exists today
 
-**How much of this design is built.** Piece 1 is on main (yoyodyne-mz9ah, December 30, 2026): work items say which document they build, a role that creates an item naming an unbuilt document is asked, and the Lead Product Manager has the list of items nobody answered for. That is rulings 1, 2, 15 and 16. Pieces 2, 3 and 4 are not built, and each has an open item: a document's epics and Being built now (yoyodyne-5a7lt), the mark that stays right by itself (yoyodyne-k48nt), and a word on each agreed passage (yoyodyne-8sd3b).
+**How much of this design is built.** All four build pieces are on main: items that say which documents they build (yoyodyne-mz9ah), a document's epics and Being built now (yoyodyne-5a7lt), the mark that stays right by itself (yoyodyne-k48nt), and a word on each agreed passage (yoyodyne-8sd3b). One thing is left. A partly built document whose last reading of the code was made before readings gave passages a word is to be read once more, and an open item carries that (yoyodyne-nofk5). Until then such a document can show Not known yet on most of its passages. The section on build pieces below keeps each piece as it was planned.
 
-What is said below about work items and the documents they build was read on main at 96b65caf0. The rest was read at 1ffa263dc, for what the pages show at 6f03b55c5, and for how work items are created at 6dc2e0665.
+[An epic nobody has named, on a document's page](epics-nobody-has-named.md) sits under this design and is on main too (yoyodyne-70dbx). Where it differs from rulings 11 and 15 here, on the state and count of an epic and on what the Lead Product Manager's list asks, the code follows it.
 
-- The page for one document shows its labels under the title, always seen: how much of it is built, and beside it Disagrees with another document and Behind the code, each where it is true. The page of the whole document tree shows the same labels first on each document's line. In the tree beside a document's text one short word stands for the mark: Planned, Partly or Built. All of these words come from `internal/doccoverage/labels.go`, and the brief, goals, non-goals and rules documents have none.
-- For a document partly built, both pages say only that the document's own text says which parts are built.
-- The mark is set by the role that owns the document. The weekly header landing writes one only where a header has none (`internal/doccheck/headers.go`), so nothing corrects a wrong one. Four designs were reported marked proposed after all their pieces had landed.
-- A work item says which documents it builds, or that it builds none, in lines of its notes (`internal/goal/builds.go`). A role gives the answer when it creates the item or later with `serves`, and only the harness writes the line, once it has checked the document (`internal/chat/documentsbuilt.go`). Nothing yet works out a mark, an epic or a passage's word from these lines.
-- The items that name a document marked proposed or partly built and hold none of those lines are listed by `yoyo document builds`, and in every pass of the Lead Product Manager but one that an event of a named epic started (`internal/readmodel/unansweredbuilds.go`). An item that closed before 15:00 PST on December 30, 2026 is never listed.
-- A work item records each agreed passage it serves, as a line in its notes, through the `passages` field and the `serves` action of [delivery made real](delivery-made-real.md). Few documents have such a link.
-- Work items are created in more ways than one. The Lead Product Manager and the development manager use the tracker block's create action, and a program manager uses it inside its own lane, where it may not name a passage (`refusePassages` in `internal/chat/passageserving.go`). A proposal becomes an item when the operator approves it or the harness admits it (`createFromProposal` in `internal/chat/chat.go`). A program manager's creation that the project's rules on admitting work do not let through is put to the operator as such a proposal (`internal/chat/lane.go`). The harness files items itself: for a check failing on main, for feedback that arrives after an epic was delivered, and for a message from outside that is decided to start work. A person can also create one by hand with the tracker's own command.
-- A document written to answer an item leaves its text in that item's notes. That says who asked for the document, not what builds it: the correction of one design's mark is noted on an item about four designs.
-- The daily document pass can give a mark for a document that has none, on a line beginning `Built:` (`internal/cli/docupkeep.go`), and the record of document checks keeps it.
-- The daily document pass skips a document that names no code, unless that document contradicts another (`internal/doccheck/upkeep.go`).
-- The daily document pass makes at most 40 calls for checks and takes at most 20 writing turns, each counted apart.
-- A passage's evidence, the work serving it and what landed for that work are read afresh each time the page is opened. An owner's judgment that a passage holds keeps counting until the passage's wording changes, whatever happens to the code.
+What follows was read on main at 61bb56364.
+
+- **The mark.** How much of a document is built is worked out in one place, `internal/doccoverage/mark.go`, from the last answer and what landed since, by ruling 3. The labels on both pages, the tree, the lists of documents and their filters, the question asked when an item is created, and the Lead Product Manager's list all use it. Where it cannot be worked out, the question and that list read the header instead.
+- **The labels.** The page for one document shows them under the title, always seen: how much of it is built, then Disagrees with another document and Behind the code, each where it is true. A new version on its way, and Being built now, stand after them. The words come from `internal/doccoverage/labels.go`. In the tree beside a document's text one short word stands for the mark: Planned, Partly or Built. The brief, goals, non-goals and rules documents carry no mark.
+- **The word on each passage.** On a document partly built, each agreed passage has one of the four words of ruling 8 beside Agreed, worked out in `internal/readmodel/documentwords.go` and stored nowhere. Each has its own edge, and what it rests on is reached by pointer or keyboard.
+- **The counts and the warning.** The counts of those words stand beside the label Partly built. Where something they or the mark are worked out from could not be read, May be out of date stands there too, also on a planned or built document. The reason is in the lines about the document, and the warning goes by itself after a reading that succeeds. This warning was decided by the Lead Product Manager on the item, and adds to ruling 9.
+- **What is missing.** Once a reading has given the sentence saying what is not built, it stands wherever a partly built document is otherwise said to say in its own text which parts are built.
+- **A document's epics** each have a line under its labels, worked out in `internal/readmodel/documentepics.go`. A named epic keeps the state the list of epics gives it. That list has no word for an epic none of whose pieces has started, so its line adds `and none has started` after the count.
+- **The reading.** The daily document pass reads the code for each mark in question, by rulings 4 to 7 (`internal/doccheck/reading.go`). It makes at most 20 readings a pass, beside its 40 calls for checks and 20 writing turns. A reading gives the mark, what is missing, anything the document says of what is built that is false, and a word for each agreed passage it can tell. A document over 64 KiB is left for its owner.
+- **The header.** The weekly header landing writes the mark a reading gave into the header, also over another value, where the text on main is still the text that was read and no statement by the owner is newer (`internal/doccheck/headers.go`).
+- **Built work that is taken out.** The check after a landing is told the document's mark, and that a change removing what the document says exists makes it untrue.
+- **Which documents an item builds.** A work item says it, or that it builds none, in lines of its notes (`internal/goal/builds.go`). A role gives the answer when it creates the item or later with `serves`, and only the harness writes the line, once it has checked the document (`internal/chat/documentsbuilt.go`).
+- **The items not answered for** are listed by `yoyo document builds`, and in every pass of the Lead Product Manager but one that an event of a named epic started (`internal/readmodel/unansweredbuilds.go`). An item that closed before 15:00 PST on December 30, 2026 is never listed for a document it names.
+- **Which passages an item serves** is a line in its notes too, given through the `passages` field and the `serves` action of [delivery made real](delivery-made-real.md). Few documents have such a link, so today most words rest on a reading or read Not known yet.
+- **How work items are created.** The Lead Product Manager and the development manager use the tracker block's create action, and a program manager uses it inside its own lane, where it may not name a passage (`refusePassages` in `internal/chat/passageserving.go`). A proposal becomes an item when the operator approves it or the harness admits it (`createFromProposal` in `internal/chat/chat.go`). A program manager's creation that the project's rules on admitting work do not let through is put to the operator as such a proposal (`internal/chat/lane.go`). The harness files items itself: for a check failing on main, for feedback that arrives after an epic was delivered, and for a message from outside that is decided to start work. A person can also create one by hand with the tracker's own command.
+- **A document written to answer an item** leaves its text in that item's notes. That says who asked for the document, not what builds it: the correction of one design's mark is noted on an item about four designs.
+- **A document that names no code** gets no check against the code, and the daily pass takes it only where it contradicts another document or its mark is in question.
+- **Evidence.** A passage's evidence, the work serving it and what landed for that work are read afresh for each reading of the page. An owner's judgment that a passage holds keeps counting as evidence until the passage's wording changes, whatever happens to the code. Ruling 8 sets it aside for the word once a later check or reading says otherwise.
 
 ## The ruling
 
@@ -288,9 +251,9 @@ What is said below about work items and the documents they build was read on mai
 
 ## Build pieces, and their order
 
-Sizes are changed lines, code and tests together. The first piece is built, and is usable on its own by the roles that admit work. The second and third may follow it in either order. The fourth follows the third.
+All four pieces are built. Each is kept here as it was planned, with its order and the tests asked of it. Sizes are changed lines, code and tests together. The first was usable on its own by the roles that admit work. The second and third could follow it in either order, and the fourth followed the third.
 
-1. **Items say which document they build. Built** (yoyodyne-mz9ah). Rulings 1, 2 and 15: the lines and their reading beside the passage lines in `internal/goal`, the `builds` and `builds_ended` fields with their description in the write instructions of each role that may give them, the refusal, `yoyo document builds`, and the list in the Lead Product Manager's pass. Tests:
+1. **Items say which document they build** (yoyodyne-mz9ah). Rulings 1, 2 and 15: the lines and their reading beside the passage lines in `internal/goal`, the `builds` and `builds_ended` fields with their description in the write instructions of each role that may give them, the refusal, `yoyo document builds`, and the list in the Lead Product Manager's pass. Tests:
    - a creation that names a planned design without `builds` is refused back, and accepted with an empty list;
    - a program manager's creation in its lane is refused in the same way, accepted with the document named, and accepted with an empty list; its creation naming a passage is still refused;
    - a program manager's creation that becomes a proposal says that `builds` was not carried;
@@ -303,7 +266,7 @@ Sizes are changed lines, code and tests together. The first piece is built, and 
    - a link ended and named again counts;
    - an action of `serves` naming only a document is accepted, and an empty `builds` on an item that builds one is refused;
    - a role's own text holding one of the lines is refused.
-2. **A document's epics, and Being built now (about 350 to 550).** Rulings 10 to 12. This is the item already admitted (yoyodyne-5a7lt), whose own done list gives its tests. It uses the record of piece 1.
+2. **A document's epics, and Being built now (about 350 to 550).** Rulings 10 to 12. This is the item admitted before this design was written (yoyodyne-5a7lt), whose own done list gives its tests. It uses the record of piece 1.
 3. **The mark stays right (about 600).** The item is yoyodyne-k48nt, and it uses the record of piece 1. Rulings 3 to 7, 13 and 14, except the word for each passage: the mark worked out in one function that the labels on both pages, the tree, the list of documents and its filters, and rulings 2 and 15 all read; the reasons a document is due and their order; the reading in the daily pass, started as a document check, with its limit and its recorded answer; the header landing writing a changed mark; and the line in the check after a landing. Tests, each over fixture records:
    - a planned design whose first piece lands reads partly built with no provider call;
    - one whose last piece lands is due that day, and reads built only after the answer;
@@ -328,25 +291,25 @@ Sizes are changed lines, code and tests together. The first piece is built, and 
 
 ## What other documents say until these pieces land
 
-On the points named here, each document below holds as it reads until the piece named lands. The architect revises it then. Where it and this design differ on what a piece builds, the piece is built from this design. What the labels already on main changed in any of them is corrected apart from this design. What piece 1 changed is already said in [delivery made real](delivery-made-real.md).
+The pieces are on main, and the architect revises the documents below one at a time. This list keeps what each piece was to change in them. Where a document named here does not yet say so, this design and the code are right on that point. What the labels changed in any of them before these pieces is corrected apart from this design. What piece 1 changed is already said in [delivery made real](delivery-made-real.md).
 
-**When piece 2 lands:**
+**From piece 2:**
 
-- Section 7 of [the owner document page design](document-tree-as-the-specification.md). It says what stands between the title and the text, and will add the document's epics and Being built now.
+- Section 7 of [the owner document page design](document-tree-as-the-specification.md). It says what stands between the title and the text, and adds the document's epics and Being built now.
 
-**When piece 3 lands:**
+**From piece 3:**
 
-- [Design document upkeep](design-document-upkeep.md). Section 4 gives the reasons for needs review, and gains a mark in question. Section 5 takes a document found untrue straight to its writing turn, and will have its mark read first; it gives the pass two limits, and gains the third; and its weekly header landing writes a mark only into a header that has none, and will also write one that changed. Section 9 gives the only reasons a document that covers no code is on the list of documents due, and gains a mark in question.
-- Decision 3 of [the documents pass](documents-pass.md). It says that the weekly header landing changes `built` only from absent to the recorded value, and that its check and its reviewer refuse a change to a value already there. Both will accept a change from one value to another where the landing names it for that file, and refuse any other. It also says that only the owner's write or a missing value sets the mark.
-- Decisions 16 and 17 of [documents pass, what is shown](documents-pass-what-is-shown.md). Decision 16 labels every document due outside the open epics as held until epic mode ends; one due only for its mark will not be. Decision 17 puts how much of the document is built first on each line of the tree; that will be the mark worked out by ruling 3, and no longer the header's value alone.
+- [Design document upkeep](design-document-upkeep.md). Section 4 gives the reasons for needs review, and gains a mark in question. Section 5 took a document found untrue straight to its writing turn, and has its mark read first; it gave the pass two limits, and gains the third; and its weekly header landing wrote a mark only into a header that had none, and also writes one that changed. Section 9 gives the only reasons a document that covers no code is on the list of documents due, and gains a mark in question.
+- Decision 3 of [the documents pass](documents-pass.md). It said that the weekly header landing changes `built` only from absent to the recorded value, and that its check and its reviewer refuse a change to a value already there. Both accept a change from one value to another where the landing names it for that file, and refuse any other. It also said that only the owner's write or a missing value sets the mark.
+- Decisions 16 and 17 of [documents pass, what is shown](documents-pass-what-is-shown.md). Decision 16 labels every document due outside the open epics as held until epic mode ends; one due only for its mark is not. Decision 17 puts how much of the document is built first on each line of the tree; that is the mark worked out by ruling 3, and no longer the header's value alone.
 - Point 6 of [document checks that keep up](document-checks-that-keep-up.md). It gives the pass two limits, and gains the third.
-- [Documents in epic mode](documents-in-epic-mode.md). Checking every document will name the reading among the checks. Documents that name no code says that one describing none is current; it may still be due for its mark.
-- [The artifact contract](artifact-contract.md). It leaves which `built` value is true to the roles alone; the daily pass's recorded answer will set it too.
+- [Documents in epic mode](documents-in-epic-mode.md). Checking every document names the reading among the checks. Documents that name no code says that one describing none is current; it may still be due for its mark.
+- [The artifact contract](artifact-contract.md). It leaves which `built` value is true to the roles alone; the daily pass's recorded answer sets it too.
 - Rule 2 of [the document checks part](../parts/document-checks.md), which lists the versions of the lines in the record of document checks, and gains the one for an answer.
 
-**When piece 4 lands:**
+**From piece 4:**
 
-- Section 7 of [the owner document page design](document-tree-as-the-specification.md). It gives a passage not selected four marks, and this word becomes the fifth.
+- Section 7 of [the owner document page design](document-tree-as-the-specification.md). It gave a passage not selected four marks, and this word becomes the fifth.
 
 What part descriptions say outside their rules, and what guides say, is corrected in the change that makes it untrue, as for any change to code.
 
