@@ -12,22 +12,22 @@ covers:
     - internal/cli/dashboardacts.go
     - internal/cli/dashboardchild.go
     - internal/maystart/inside.go
-checked_at: 575fea716704a06554ea5e45e94a219bf123f29a
+checked_at: 7596b2cf119ca05d5235736ba2b513c7a03c1f6e
 built: partly built
 parent: dashboard
 status: active
-revision: 12
+revision: 13
 changed:
     action: amended
     by: architect
-    at: 2026-12-31T01:52:32.948747Z
-    reason: 'The section named the wrong place for the generated token: dashboard/token under the product''s state root, which every session can read. Read at main 575fea716: TokenPath in internal/runstate/dashboard.go and DashboardSecretsFolder in internal/runstate/secretfile.go keep it at services/dashboard-<product id>/token under the harness''s state root. Only that fact, and the folders the mode applies to, change. Part of correcting the documents whose text or built marks are wrong (yoyodyne-hczrn).'
+    at: 2026-12-31T03:00:29.694225Z
+    reason: The view of every work item took its place on the main page on December 30, 2026 (yoyodyne-8a8zs.4, on main as d896ef1a9), and this design still listed it as not built and gave the old order of sections. The order, the header, the further pages and every sentence that names a section by its number now say what the page does, and the approved change to the order is carried. Two sections also described as built what never was. The team and work queries have no code, and are withdrawn because the view and Roles at work show who is doing what. The four states of a usage limit, and the choice of one limit across accounts, have no code either; the section now says what usagewindows.go does. The classes of a management turn are given in the order accomplishment.go tests them. History already told elsewhere is shortened, because the earlier text was over the size limit. Read at main b785ad3ea. No rule on acting, security or grouping changes. No test was run.
 approved:
     policy: approvals.designs
-    revision: 12
+    revision: 13
     by: harness
-    at: 2026-12-31T01:52:32.948747Z
-    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 280, for document-280.1 under the automatic approval policy
+    at: 2026-12-31T03:00:29.694225Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 318, for document-318.1 under the automatic approval policy
 ---
 # The dashboard
 
@@ -43,19 +43,15 @@ How the code works now is in [the dashboard part description](../parts/dashboard
 
 ## Where this design came from
 
-On December 16, 2026 this design replaced four designs, under the documents pass's rule of one design for each subject (yoyodyne-lssw.3): the observability read model and dashboard design, the design pass over the main page, the browser tests design and the Blocked list in groups. Each one moved to the history folder and names this design as the one that replaced it. Their decisions stand unless this design says otherwise. Three things changed in the merge, and each is said where it applies:
-
-- **The token is never in a cookie.** The old design said a token could come in a header or a cookie. The code takes it only from the Authorization header, and rule 2 of the part description says why. This design now says the same.
-- **A document decision names what was shown.** Approving or declining a document from the page names the conversation it was shown from and a digest of the text shown. That rule was built after the old design was last revised, and is stated below.
-- **The top status band is gone.** The old design described the band, the band's top line and links from it. The page design pass removed the band, so this design says where each of those things now appears.
+On December 16, 2026 this design replaced four designs, under the documents pass's rule of one design for each subject (yoyodyne-lssw.3): the observability read model and dashboard design, the design pass over the main page, the browser tests design and the Blocked list in groups. Each one moved to the history folder and names this design as the one that replaced it. Their decisions stand unless this design says otherwise.
 
 ## What is built and what is not
 
-Built, as the part description says: the read model and every query below; the main page in the order below, with its rules on figures, folding, labels and times; the Blocked list in groups and the separate list of reports not yet handled; the summary; usage limits; the team at work; what the spend accomplished; the work items page, which shows every work item and its state; the backlog, delivery and Design Documents pages and the page for one document, with the acts that page takes; the security rules; approve, decline and ask about it first; the supervisor's handling of the dashboard and its generated token; and the browser tests, with the machine set up for them.
+Built, as the part description says: the read model and every query below; the main page in the order below, with its rules on figures, folding, labels and times; the view of every work item and its state on the main page; the Blocked list in groups and the separate list of reports not yet handled; the summary; each account's usage limits; what the spend accomplished; the backlog, delivery and Design Documents pages and the page for one document, with the acts that page takes; the security rules; approve, decline and ask about it first; the supervisor's handling of the dashboard and its generated token; and the browser tests, with the machine set up for them.
 
 Not built:
 
-- the view of every work item on the main page. It is on a page of its own today, and [its design](every-work-item-and-its-state.md) says which of its build pieces are built;
+- the pieces of the view of every work item that [its design](every-work-item-and-its-state.md) lists as not built, such as the diagram of its states;
 - the operator's decisions on a work item: answering one on the item's row or card, answering a role's question on the page, recording a step only a person can take, the acts about open epics and their budgets, and the link to a pull request a person merges. Acting from the dashboard, below, sets each of them;
 - the two acts on an item's card, starting a run and releasing a hold, also described there.
 
@@ -69,12 +65,13 @@ The read model is a Go package that has no HTTP or drawing code. It reads only d
 
 - the health of each source and the time it was read, on every answer;
 - active invocations, each with role, backend, model, account alias, configuration revision, work item id and title, phase and start time;
+- every work item with the one state it is in, as [its design](every-work-item-and-its-state.md) says;
 - queued work and what needs the operator's attention;
 - counts by pipeline stage, recent changes between stages, and a bounded list of recent activity;
 - integrated work over daily and weekly windows, counting the same events the command line counts;
 - provider cost, each figure one of the four kinds that [provider usage and cost](provider-usage-and-cost.md) defines: reported, estimated, unknown and comparison only. No total adds two kinds together. Each total shows its reported and estimated parts, its comparison figure apart from both, and its unknown share as a count of calls and a percentage. Unknown is shown as unknown, never as zero. A figure tied to no work item is counted in the total and shown under its role and conversation, never dropped;
 - capacity for each configured account: model, active invocations, state (healthy, waiting, usage limited or capacity blocked), reset time and recent capacity events. `yoyo status --json` carries the runs that are waiting on capacity as `standing.capacity_blocked`, each with its reset time, how long it has waited, and what would free it;
-- usage limits, what the spend accomplished, the team at work, one piece of work, the backlog, the delivery measures and the summary, each described below;
+- usage limits, what the spend accomplished, the backlog, the delivery measures and the summary, each described below;
 - factory problems, described below;
 - program managers: for each configured instance, its name, lane, status (blocked, stale or working, as [the program manager design](program-manager.md) says), its open restart requests and its lane report, served whole one instance at a time. Where a lane report cites a problem, the read model adds that instance's remedy, account of the cause and fixing item to the problem;
 - the rendered text of everything a role wrote that names a work item, under the rules of [the work item references design](work-item-references.md).
@@ -100,7 +97,7 @@ A deep queue, a run in progress and a green queued merge are not problems. A pro
 
 ## The main page
 
-On December 3, 2026, at about 18:40 PST, the operator wrote that the dashboard was a mess: the layout was bad, the labels were wrong, and some lists could be folded while others could not. The dashboard epic's design pass over the whole page (yoyodyne-9515.2) set the page out as below, and its four fixes built it. On December 23, 2026 the operator asked for each epic to be a card on the page; section 2 and the rule on cards below are that decision.
+On December 3, 2026 the operator wrote that the dashboard was a mess: the layout was bad, the labels were wrong, and some lists could be folded while others could not. The design pass over the whole page (yoyodyne-9515.2) set the page out, and its four fixes built it. Two later requests of the operator's changed it. On December 23, 2026 he asked for each epic to be a card on the page; section 2 and the rules on cards below are that decision. On December 27, 2026 he asked for one view of every work item with its state, which is section 4. On December 30, 2026 it took the place of three sections, Running now, Waiting and Where the work stands (yoyodyne-8a8zs.4).
 
 ### The sections, in order
 
@@ -109,47 +106,46 @@ On December 3, 2026, at about 18:40 PST, the operator wrote that the dashboard w
 1. **Waiting on you.** Group 1 of the Blocked list, open when the page loads. Each entry shows its step and, where the page can take the decision, the controls for that kind of decision, which acting from the dashboard sets. Today those are Approve, Decline and Ask about it first. The heading carries the count. When the list is empty it says `Nothing waits on you` on one line.
 2. **Open epics,** only while epic mode is on: one card for each open epic, in the order the read model lists them, as the rules on epic cards below say. While no epic is open, the section is named in the one line at the foot of the page that sections with nothing in them share, as rule 17 of [Dashboard styles](../parts/dashboard-styles.md#rules-that-must-hold) says. In goal mode the section is neither shown nor named.
 3. **Summary,** for today or the last 7 days, without its fourth answer, because section 1 is that answer.
-4. **Running now:** the team at work. Directly below it, under its own heading **Waiting**, comes each run in flight that nothing is working on now, with what it waits on and since when. It is part of section 4 for the numbering in this design, because both list runs in progress; the page shows it as a heading of its own, and `sections.json` lists it as one.
-5. **Where the work stands:** Admitted, Held back by what each waits on, and Startable. Running and landed work are in their own sections.
-6. **Waiting on a decision:** groups 2 to 8 of the Blocked list.
-7. **Problems:** Not working, Stalled, Slowed, and Cleanup after finished work. The factory flow program manager's remedy is shown where its report cites an entry, and its lane report summary heads the section. A provider running slow or limited appears here as entries; it has no section of its own.
-8. **Reports not yet handled.**
-9. **Merge queues,** only where the product has one.
-10. **Spend:** the last 24 hours and the last seven local days by kind (runs, conversations, branch reviews, exchanges, side threads), a daily list for 30 days behind it, each account's usage reading, and a link to what the spend accomplished.
-11. **What finished:** the same two windows, giving endings only in the run history's own words, with cost left to Spend.
-12. **Program managers:** each instance with its full name, lane, status and a link to its lane report.
-13. **The operator's interventions:** today and the last four weeks.
-14. **Items the operator raised on purpose,** only where an unfinished item carries the `raised-by-operator` label or the work items could not be read: one line for each, giving the item with its priority, labels and title, when he raised it, his words, how many waiting items it stands ahead of now, and how long since his last word on it, read from the label and its note as section 6 of [reviewing unmet goals](unmet-goal-review.md) says.
-15. **MCP calls,** only where the product has made some.
-16. **Intake messages,** only once a scheduled intake query has run: how many messages the intake has read, counted by how each ended, read through the read model and never showing a message's text, as [scheduled message intake](scheduled-message-intake.md) says.
+4. **Work items:** the view of every work item and its state, with its filter, search and choice of order, as [its design](every-work-item-and-its-state.md) says. Above the rows come what is under way and, where a developer slot is free, why.
+5. **Documents being published:** each document on its way to the main branch, with its step. These are not work items, so they are not rows of section 4.
+6. **Roles at work:** each role's conversation with a turn going, how long the turn has run, and what it runs on.
+7. **Waiting on a decision:** groups 2 to 8 of the Blocked list, without the entries about one unfinished work item. Those are on that item's row, and whole on its card.
+8. **Problems:** Not working, Stalled, Slowed, and Cleanup after finished work. The factory flow program manager's remedy is shown where its report cites an entry, and its lane report summary heads the section. A provider running slow or limited appears here as entries; it has no section of its own.
+9. **Reports not yet handled.**
+10. **Merge queues,** only where the product has one.
+11. **Spend:** the last 24 hours and the last seven local days by kind (runs, conversations, branch reviews, exchanges, side threads), a daily list for 30 days behind it, each account's usage reading, and a link to what the spend accomplished.
+12. **What finished:** the same two windows, giving endings only in the run history's own words, with cost left to Spend.
+13. **Program managers:** each instance with its full name, lane, status and a link to its lane report.
+14. **The operator's interventions:** today and the last four weeks.
+15. **Items the operator raised on purpose,** only where an unfinished item carries the `raised-by-operator` label or the work items could not be read: one line for each, giving the item with its priority, labels and title, when he raised it, his words, how many waiting items it stands ahead of now, and how long since his last word on it, read from the label and its note as section 6 of [reviewing unmet goals](unmet-goal-review.md) says.
+16. **MCP calls,** only where the product has made some.
+17. **Intake messages,** only once a scheduled intake query has run: how many messages the intake has read, counted by how each ended, read through the read model and never showing a message's text, as [scheduled message intake](scheduled-message-intake.md) says.
 
-**This order is due to change.** On December 27, 2026 the operator asked for one view of every work item with its state. [Every work item and its state](every-work-item-and-its-state.md) designs it and says what becomes of each section above. The view replaces sections 4 and 5, and section 6 keeps only entries about no single work item. The view is on a page of its own first, and the order above stays true until the view takes its place on the main page.
+The page header holds the product name, when the page last read the harness, one link reading `Waiting on you: N` that goes to section 1, a link to the problems, a link to the work items in section 4, and links to the backlog, delivery and Design Documents pages. It also holds the one sentence saying which mode the factory is in, in the words the read model gives. The epics themselves are in section 2, not in the header. There is no band of figures at the top.
 
-The page header holds the product name, when the page last read the harness, one link reading `Waiting on you: N` that goes to section 1, and links to the work items, backlog, delivery and Design Documents pages. It also holds the one sentence saying which mode the factory is in, in the words the read model gives. The epics themselves are in section 2, not in the header. There is no band of figures at the top.
-
-Further pages sit beside the main page: the work items page, until the view it shows moves to the main page; the backlog page; the delivery page; the Design Documents page that [design document upkeep](design-document-upkeep.md) describes; and a page for each document. Each is linked from the header, except a document's page, which the Design Documents page links to, and each links back. They are separate pages so the main page stays one screen of what is happening now.
+Further pages sit beside the main page: the backlog page; the delivery page; the Design Documents page that [design document upkeep](design-document-upkeep.md) describes; and a page for each document. Each is linked from the header, except a document's page, which the Design Documents page links to, and each links back. They are separate pages so the main page stays about what is happening now. The view of every work item had a page of its own before it moved here, and that page's address, `/work-items`, now leads to section 4.
 
 ### Rules for the page
 
 The rules every dashboard page follows are in [Dashboard styles](../parts/dashboard-styles.md#rules-that-must-hold), which the operator asked for on December 28, 2026: how a state is shown, how a list folds, how a time is written, how work is named, the four states of a panel, and the colours, sizes, edges and buttons. They are stated there and not here. What follows is why some of them were chosen, and what is settled for the main page alone.
 
-- **Each figure has one home.** What waits on the operator is in section 1 and the header link; each epic's own counts on its card in section 2; runs in progress in section 4; held work in section 5 by what it waits on and in section 6 by entry; landed work in section 11; cost in section 10. The summary may state a figure once as the headline for its period, and that figure must equal the figure in the section that is its home. A section that needs to refer to another figure links to it rather than repeating the count. An epic card's counts are that epic's members only, so they are not a second home for the product-wide figures.
+- **Each figure has one home.** What waits on the operator is in section 1 and the header link; each epic's own counts on its card in section 2; work in progress and held work in section 4, by state; a decision about no single work item in section 7; landed work in section 12; cost in section 11. The summary may state a figure once as the headline for its period, and that figure must equal the figure in the section that is its home. A section that needs to refer to another figure links to it rather than repeating the count. An epic card's counts are that epic's members only, so they are not a second home for the product-wide figures.
 - **Folding.** Lists fold one way because, on the page this design replaced, some lists could be folded and others could not. The button that folds a list carries `aria-expanded` and opens nothing else. Lists open when the page loads, except the groups this design says open closed, Cleanup after finished work, and each epic card's history. The window listing the items behind a figure opens only from a link worded `List the N items`. The item card and the decisions window stay as windows. A folded or expanded list stays as the operator left it when the page rereads the harness, until the page is reloaded.
-- **One list shows more than 10 rows on load.** The view of every work item shows 100 rows at a time with a button for the next 100, on its own page and later on the main page. Its filter, not a short first list, is what keeps it readable. Every other list keeps to the 10 rows that rule 3 of Dashboard styles sets.
+- **One list shows more than 10 rows on load.** The view of every work item shows 100 rows at a time with a button for the next 100. Its filter, not a short first list, is what keeps it readable. Every other list keeps to the 10 rows that rule 3 of Dashboard styles sets.
 - **A merge queue entry leaves the list once handed back.** The read model counts an entry that was handed back as finished, alongside entries that landed, were released or were set aside. A queue shows its waiting entries, then at most the 3 that left most recently, each saying how it left, under the heading `N waiting to land; M left the queue`. The queue's own record is not changed.
 - **Labels use ordinary words.** The problem kinds read: `Not working: a part of the harness is down, a task keeps failing, or a record cannot be read`; `Stalled: work that should be moving and is not`; `Slowed: work running slower or limited, including work held until the AI provider has capacity`; `Cleanup after finished work: on closed items, or cleanups handed to the development manager; none of it counts as stalled`. Where a reading is out of date, the header says `this reading is out of date` and why. No stored value is shown as it is stored. Run stages, problem kinds, entry kinds, epic states, queue modes and states go through one table of words in `page-words.js`, and a Node test checks that table against the read model's lists, so a new value with no words fails.
 - **Times.** One way of writing a moment lets the operator compare two of them without working anything out: `14:05 PST` for today, `Dec 2, 14:05 PST` for an earlier day. Durations are written in words, such as `2 hours 5 minutes`. A Go test renders the standing for every saved sample and fails on any moment the read model writes in UTC or without its zone.
 - **Where a title comes from.** Work is named by its title because nobody remembers which item a number is. Where a problem or Blocked entry's sentence carries a work item, its heading is that item as `work_item_names` names it, and the read model's sentence follows, unchanged, on the line below. The read model puts every item those entries carry into `work_item_names`, so the page never builds a name itself.
 - **Sections with nothing in them.** The operator asked for these to take one line together, so that what is happening now is not spread out by sections saying that nothing is. How they share that line, and which sections keep their place, is rule 17 of Dashboard styles. It changes no section's place in the order above: a section returns to its place when it has something to show. In epic mode with no epic open, Open epics is one of the sections named in the shared line.
-- **Lists read down the page.** A list is one column, read from top to bottom, no wider than about 75 characters of text. Side by side columns are used only for short figures, such as the spend windows, and for the epic cards in section 2, as the next rule says. Every list inside a card still reads down the card in one column.
+- **Lists read down the page.** A list is one column, read from top to bottom, no wider than about 75 characters of text. Side by side columns are used only for short figures, such as the spend windows, for the epic cards in section 2, as the next rule says, and for the view in section 4, whose rows are a table where the window is wide enough. Every list inside a card still reads down the card in one column.
 - **Epic cards may sit side by side.** An epic card is one block about one epic, not a row of a list, so the cards may sit in columns where the window is wide enough. Each card is at least about 45 and at most about 75 characters of text wide. As many cards sit side by side as fit at that width, and never more than three. Below the width of two cards, as on a phone, they sit in one column. The cards read left to right and then down, in the read model's order, and that is also their order for the keyboard and for a screen reader. A card is as tall as what it holds; cards in one row do not stretch to match.
 - **What an epic card shows, in this order.** First the epic's title, with its identifier once after it. Then its state, in the words `page-words.js` gives it. Then a progress bar with the count written beside it, such as `44 of 50 done`, followed by the running, ready and waiting counts, leaving out any that are zero. Then the members running now, by title. Then what the epic is held by, grouped by who has to act, with the operator's group first. Then its cost, with its limit where one is set, each figure in its kind of cost. Where the members could not be counted, the card says that and why in place of the bar and the counts. An epic with every member done is a short card that says so, with its history still folded under it.
-- **An epic's history is folded.** Under one control on each card, closed when the page loads, sit the members taken out and the operator's words for each, the members that joined without the operator, how each member was counted as done, and the comments left on merged members after delivery. Nothing that the epic block shows today is dropped; it is either on the card or in its history.
-- **The card reads the read model's fields, not its sentences.** The card is drawn from the same epics reading `yoyo status` uses: each open epic's counts, state, waits, budget, cost, taken out, joined, feedback and how each member was counted as done, as separate fields. The page never takes a sentence apart to find a figure. The read model adds the running members' titles to that reading where it does not carry them yet. `yoyo status`'s own output does not change. The browser tests cover an epic with work running, an epic with everything done and a long history, an epic held by the operator, goal mode, and a window as narrow as a phone.
+- **An epic's history is folded.** Under one control on each card, closed when the page loads, sit the members taken out and the operator's words for each, the members that joined without the operator, how each member was counted as done, and the comments left on merged members after delivery.
+- **The card reads the read model's fields, not its sentences.** The card is drawn from the same epics reading `yoyo status` uses: each open epic's counts, state, waits, budget, cost, taken out, joined, feedback, running members and how each member was counted as done, as separate fields. The page never takes a sentence apart to find a figure. The browser tests cover an epic with work running, an epic with everything done and a long history, an epic held by the operator, goal mode, and a window as narrow as a phone.
 - **A card shows what is recorded.** An item's card shows the fields that hold a value. The empty fields are named together on one last line, such as `Not recorded: Target branch, Build on disk`.
 - **Looks matter, but never claim more than the read model does.** The page must look good, because a page that is hard to read costs the operator time every time he looks. It must never suggest more precision than the read model claims, which is why a state is always a word, and a figure nobody could read is never zero. The page polls the harness; nothing is pushed to it. A source that cannot be read is marked and the rest of the page stays usable.
 
-Two other ways of placing the epics were rejected. Keeping them as lines in the header, with the detail at the foot, is what the page did before December 23, 2026, and it buried what an epic is doing and waiting on under its history: that day the four open epics came to 75 lines at the foot. Folding the epics into Where the work stands would mix one epic's counts with the product-wide figures that section is the home of. Cards straight after Waiting on you were chosen because, while epic mode is on, the named epics are what the factory is working on, and the operator asked for them as cards.
+Two other ways of placing the epics were rejected. Keeping them as lines in the header, with the detail at the foot, buried what an epic is doing and waiting on under its history: on December 23, 2026 the four open epics came to 75 lines at the foot. Folding the epics into the product-wide view of the work would mix one epic's counts with the figures that view is the home of. Cards straight after Waiting on you were chosen because, while epic mode is on, the named epics are what the factory is working on, and the operator asked for them as cards.
 
 ### The summary
 
@@ -165,9 +161,9 @@ It keeps no figure of its own; it is built from the standing, throughput and spe
 
 ## The Blocked list in groups
 
-On December 2, 2026, the operator looked at a Blocked list 89 entries long and asked that it be grouped by who or what each entry waits on; that the entries he can do something about come first, with what he can do; and that work outside every open epic be kept apart while epic mode is on. On December 3, looking at 20 reports listed as blocked under the development manager, he said: "They say 'blocked'". The rules below carry both.
+On December 2, 2026, the operator looked at a Blocked list 89 entries long and asked that it be grouped by who or what each entry waits on; that the entries he can do something about come first, with what he can do; and that work outside every open epic be kept apart while epic mode is on. On December 3, looking at 20 reports listed as blocked under the development manager, he objected to their being called blocked. The rules below carry both.
 
-The Blocked list holds work waiting on a decision somebody owes, or on other work, and nothing else. A report not yet handled is not blocked work and is listed apart, except where the ownership resolver gives it to the operator with a step he can take. The read model groups the entries once, in its blocked groups code. The page, `yoyo status` and `yoyo status --json` show the same groups, order and counts.
+The Blocked list holds work waiting on a decision somebody owes, or on other work, and nothing else. A report not yet handled is not blocked work and is listed apart, except where the ownership resolver gives it to the operator with a step he can take. The read model groups the entries once, in its blocked groups code. The page, `yoyo status` and `yoyo status --json` show the same groups and order. The read model also marks each entry about one unfinished work item, and the page shows those on the item instead of in its group.
 
 ### Whether a role's pass will start for an entry
 
@@ -190,11 +186,11 @@ A decision that a role owns but that needs something only the operator can do is
 
 Apart from those decisions, groups 2 to 5 take an entry only when its owner is that role and that role's pass will start for it. While epic mode is on, an entry inside an open epic whose role's pass will not start for it goes to group 7 with the sentence `This waits on the <role>, but nothing will start the <role>'s pass for it; the harness has to be fixed`. An entry outside every open epic in that position is waiting by design and goes to group 8. A program manager's events go to the Lead Product Manager while epic mode is on, so its entry goes to group 2 where her pass will start for it, otherwise to group 7 if it names a member of an open epic, and to group 8 if it does not. An entry that names the operator but offers no step, or fewer answers than its question accepts, goes to group 7 with the sentence `This names you, but offers no step you can take; the harness has to be fixed`. Each entry that group 7 takes by these two rules is also one factory problem of kind Not working, showing the same sentence.
 
-A group with no entries is not shown, except group 1. Within a group, the entry that has waited longest comes first. The Blocked count, the summary's third answer and the Blocked line in `yoyo status` count groups 1 to 7 only.
+A group with no entries is not shown, except group 1. Within a group, the entry that has waited longest comes first. The Blocked count, the summary's third answer and the Blocked line in `yoyo status` count groups 1 to 7 only, and they count the entries the page shows on an item's row.
 
 ### Open and closed, and what the operator can do
 
-Group 1 is the page's first section and is open when the page loads. Groups 2 to 8 are in Waiting on a decision. Each one is closed when the page loads and still shows its name and count, for example `Waiting on the architect: 10`. The operator first asked for every group to be closed on load, group 1 included. Once the band at the top was gone, a closed group 1 would have hidden the only steps he alone can take behind a click.
+Group 1 is the page's first section and is open when the page loads. Groups 2 to 8 are in Waiting on a decision. Each one is closed when the page loads and still shows its name and the count of what it lists there, for example `Waiting on the architect: 10`. The operator first asked for every group to be closed on load, group 1 included. Once the band at the top was gone, a closed group 1 would have hidden the only steps he alone can take behind a click.
 
 Every entry in group 1 gives either the whole command, in backticks with one sentence saying what it does, or every answer the question accepts, each with its command or control and what it causes. An entry leaves group 1 the first time the page reads the harness after his answer is recorded.
 
@@ -214,33 +210,25 @@ One line for each group of the Blocked list, with its name and count; every entr
 
 ## Usage limits across providers and accounts
 
-The `usage_limits` query returns one entry for each limit each configured account reports: provider, account alias, the limit as the provider names its period, the share used as a measured percentage or `not recorded`, the reset time in the operator's zone with the zone named, when the reading was taken, and the runs and conversations held on it. It reads only what the adapters and the usage limit log record.
+The standing carries `usage_windows`: for each account, under each provider it is signed in to, the latest reading of its week's limit, of each model's own week where the provider reports one, and of its five hour limit. Each gives the share used, when it resets in the operator's zone, and how old the reading is. It reads only what the adapters recorded.
 
-Each limit is in exactly one state: **limit reached**, when the provider refused work because of it or reports it fully used; **near limit**, at 80 percent or more; **fine**, under 80 percent; **not recorded**, when no share was reported or the latest reading is more than an hour old. The state is always printed in words beside the figure. All surfaces share the 80 percent mark, and changing it means revising this design.
+- **Every account is said,** with or without a reading. One with none says `no reading yet`, and a share the provider did not report is said as unreported, never as zero.
+- **A reading from before the limit last reset is said as stale,** with its age, because it tells what was used then and not now.
+- **One sentence for each account,** written once by the read model. The page shows it in Spend, and `yoyo status` prints it.
+- **A limit past the mark is a Slowed problem** that names the account, the limit, the share and the reset time. The mark is `execution.usage_window_degraded_percent`, 90 unless the project sets it. A stale reading never raises one.
+- **Work held because a limit was reached** is a Slowed problem of its own, from the read model's reading of capacity.
 
-With one account, the reading shows that account's limits. With more than one, it names the single limit most likely to hold work: first, a reached limit that is holding work, choosing the one holding the most runs and conversations and then the one that resets latest; otherwise, the near limit with the largest share used; otherwise, the limit with the largest share used. Remaining ties go to the account alias in alphabetical order. For example: `Codex, account b: weekly limit 86% used, near limit, resets 14:00 PDT — 5 more limits`. On the page this reading is in Spend, beside each account's reading. `yoyo status` prints it with one line under it for each limit that is near or reached.
+Nothing here is put to the operator: a reached limit is waited out, and moving work between accounts is the routing that [provider adapters and execution endpoints](provider-adapters-and-endpoints.md) already does. An average across accounts was rejected because it hides the one limit that is holding work.
 
-A reached limit that is holding work is a Slowed problem that names the limit and its reset time. So is an account with work assigned whose limits read `not recorded`. A near limit is not a problem. Nothing here is put to the operator: a reached limit is waited out, and moving work between accounts is the routing that [provider adapters and execution endpoints](provider-adapters-and-endpoints.md) already does. An average across accounts was rejected because it hides the one limit that is holding work.
-
-## The team at work
-
-The `team` query returns one row for each role conversation, for each configured developer slot, and for each review in progress. Each row has who it is, the work item it holds, the phase, when the phase began, the latest recorded activity and its time, and how fresh the reading is. Each row is in exactly one state:
-
-- **working:** an invocation is running and its event log recorded activity in the last five minutes;
-- **waiting:** it is held on something that will arrive without anybody deciding, such as a provider reset, a check, a free slot or a queued merge, and the row says what;
-- **blocked:** it is held on a decision somebody owes, and the row links to that problem;
-- **idle:** nothing is assigned or running;
-- **stale:** the records support none of the above. A reading the read model is unsure of is stale, never working.
-
-Recorded activity (turns, tool use, files touched) is shown apart from verified progress (checks passed, a review approved, a change merged), and the two are never combined. Below the rows are the last day's handoffs: from what, to what, the item, and the time. The `work` query shows one work item in four parts: what was asked for, what changed, why it was accepted, and what is uncertain. A part with nothing recorded says `not recorded`.
+This design first gave each limit one of four named states with a fixed mark at 80 percent, and picked one limit to stand for all the accounts. That was never built. It is withdrawn: every account already has its sentence, and a limit that matters is already a problem with its own entry.
 
 ## What the spend accomplished
 
-The `accomplishment` query, served at `/api/accomplishment`, opened from Spend and printed by `yoyo status --spend`, shows what the spend led to. It is built every 15 minutes, and an answer more than 30 minutes old is shown as out of date.
+The `accomplishment` query, served at `/api/accomplishment`, opened from Spend and printed by `yoyo status --spend`, shows what the spend led to. It is built every 15 minutes. Like every reading, it is shown as out of date once it is older than twice the time between builds and the time a build takes, added together.
 
-Each turn of the Lead Product Manager, the architect, the development manager and each program manager is in exactly one class, tested in this order: it **repeated an earlier one** (same role, same inputs, same outcome); it **unblocked delivery** (work it admitted, released, decided or repaired then moved on); it **changed nothing**; or it **changed something, but no work has moved yet**. The class is worked out from the records, never from what a role says about its own turn, and the four shares add up to the whole.
+Each turn of a management role, or each recurring pass with its turns taken together, is in exactly one class, tested in this order: it **unblocked delivery** (work it acted on in the tracker then moved on); it **changed records only** (it changed something, and nothing it acted on has moved since); it **repeated an earlier pass** (it changed nothing, and an earlier pass of the same task had the same inputs and gave the same account); or it **changed nothing**. A turn answering the operator is never counted as a repeat, because his messages are not compared. The class is worked out from the records, never from what a role says about its own turn, and the four shares add up to the whole.
 
-A review counts as preventing a defect only where a later revision from the developer followed its finding and a later review accepted it. A finding with no later revision is shown apart. A completed item's cost has four parts that never count the same money twice: development, its first developer attempt; review, its first review; retries, every later attempt; and management, an equal share of each management turn that named it. A turn that names no item is counted under its role. The first week shown is October 17 to 24, 2026.
+A review counts as preventing a defect only where it asked for a repair, the developer then repaired the change, and the change was then approved or merged. A finding with no approval after it is shown apart. A completed item's cost has four parts that never count the same money twice: development, its first developer attempt; review, every review of it; retries, every later attempt; and management, an equal share of each management turn that named it. A turn that names no item is counted under its role.
 
 ## The backlog and delivery pages
 
@@ -360,6 +348,7 @@ Each of these arrives only by a revision of this design that names it: pages tha
 
 - **Each surface working out its own answer,** which lets the page and `yoyo status` disagree about the same records. This applies to the summary, the groups and the order the scheduler pulls work alike.
 - **A band of figures at the top,** which caused most of the double counting, and **the summary first on the page,** because the summary covers a period while Waiting on you is what only the operator can move now.
+- **A row for each role, developer slot and review, with the last day's handoffs.** This design once planned it as the team at work, with a second query about one work item, and neither was built. The view of every work item says which step each item is at, since when and who moves it next, and Roles at work shows the conversations no item stands for. A third list would show the same work again.
 - **A work queue page beside the view of every work item,** which would list the same items in the same order in two places.
 - **Native `details` elements for folding,** which cannot carry the count and `Show all` the same way in every browser.
 - **Counting work outside the open epics as blocked,** which buried the entries that really were blocked, and **reports in the Blocked list,** which the operator ruled out.
@@ -375,6 +364,7 @@ Each of these arrives only by a revision of this design that names it: pages tha
 - No total adds two kinds of cost, and unknown is never shown as zero.
 - The main page's sections are in the order above, and Waiting on you shows even when it is empty.
 - Every list folds by one control, shows at most 10 rows on load, and reads down the page. The view of every work item is the one exception to the 10 rows and shows 100 at a time.
+- An entry of groups 2 to 8 about one unfinished work item is on that item's card and not under Waiting on a decision, and `yoyo status` still lists and counts it in its group.
 - No moment on the page is in UTC, lacks its zone, or shows seconds. No stored value is shown as it is stored.
 - Every entry is in exactly one group. A document waiting only on the operator's approval is in group 1 with its step. Any other decision needing his hand is in its owner's group and counted. Group 8 and the reports' last group are in no count.
 - Once the operator's decisions on a work item are built: a decision shown in more than one place is counted once, and one answer clears it from all of them; an answer to a text that changed does nothing; a decision a role owes has no button; and nothing on any page merges a pull request.
