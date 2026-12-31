@@ -6,22 +6,67 @@ supports:
     - design-document-upkeep
 covers:
     - internal/config
-checked_at: 13b98f72a38323409382a192b6c04e29b7c0b132
+checked_at: 771add42a64f51c21867d0230378cb854551511f
 built: built
 parent: overview
+passages:
+    - id: p10.1
+      at: rules-that-must-hold/1
+      words: Configuration never grants a role authority. There is
+      changed: 10
+    - id: p10.2
+      at: rules-that-must-hold/2
+      words: Every product path stays inside the repository. The
+      changed: 10
+    - id: p10.3
+      at: rules-that-must-hold/3
+      words: Anything that lets work leave without a person
+      changed: 10
+    - id: p10.4
+      at: rules-that-must-hold/4
+      words: A new setting, left at its default, does
+      changed: 10
+    - id: p10.5
+      at: rules-that-must-hold/5
+      words: Zero means one of three things, and each
+      changed: 10
+    - id: p10.6
+      at: rules-that-must-hold/6
+      words: Some limits are held in code and a
+      changed: 10
+    - id: p10.7
+      at: rules-that-must-hold/7
+      words: Each merge queue check must be one of
+      changed: 10
+    - id: p10.8
+      at: rules-that-must-hold/8
+      words: 'The Slack section holds no credential: the tokens'
+      changed: 10
+    - id: p10.9
+      at: rules-that-must-hold/9
+      words: A persona is at most 32 KiB and
+      changed: 10
+    - id: p10.10
+      at: rules-that-must-hold/10
+      words: Only a program manager may name a lane,
+      changed: 10
+    - id: p10.11
+      at: rules-that-must-hold/11
+      words: A list of intent checks means nothing without
+      changed: 10
 status: active
-revision: 9
+revision: 10
 changed:
     action: amended
     by: architect
-    at: 2026-12-27T03:19:05.63218Z
-    reason: 'Reviewer report report-00b202e04eddc809e21aa613dfce9111, contradiction 2: rule 5 listed the merge queue batch among settings where zero reads as the default, but internal/config/resolve.go lines 693-694 at 72f22efd refuse a written zero, as the merge queue guide says. Moves the batch to the refused list and adds merge_queue_step_overdue_after, whose zero reads as 2 hours (config.go lines 897 and 1022). Rules 1-4 and 6-11 are unchanged.'
+    at: 2026-12-31T02:01:53.349145Z
+    reason: The line on workflow diagrams said only that a project's workflows are drawn on request. The design it links to now describes a picture of the roles, their models and who hands work to whom, with the steps of a run below, on a dashboard page and by the command yoyo workflow draw. At main bcf0ac61c no code has a workflow command or page, so the line now says neither is built. Nothing else in the section changes, and no rule changes. Part of correcting documents whose built marks or text are wrong.
 approved:
     policy: approvals.designs
-    revision: 9
+    revision: 10
     by: harness
-    at: 2026-12-27T03:19:05.63218Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7270, for document-7270.1 under the automatic approval policy
+    at: 2026-12-31T02:01:53.349145Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 286, for document-286.1 under the automatic approval policy
 ---
 # Configuration
 
@@ -69,7 +114,7 @@ The part descriptions folder is one fixed folder, `docs/parts`, and not a settin
 
 The designs and decision records that sit under this description:
 
-- Designs: [the machine home](../designs/machine-home.md), where the harness keeps everything that is not the repository; [configurable workflows](../designs/configurable-workflows.md), the project's own delivery steps run over trusted actions; [portable agent configuration](../designs/portable-agent-configuration.md), how the shipped bundle is copied into a project and what it may change; [project groups](../designs/project-groups.md), several repositories sharing one intent and one set of management roles; and [workflow diagrams](../designs/workflow-diagrams.md), drawing a project's workflows on request.
+- Designs: [the machine home](../designs/machine-home.md), where the harness keeps everything that is not the repository; [configurable workflows](../designs/configurable-workflows.md), the project's own delivery steps run over trusted actions; [portable agent configuration](../designs/portable-agent-configuration.md), how the shipped bundle is copied into a project and what it may change; [project groups](../designs/project-groups.md), several repositories sharing one intent and one set of management roles; and [a picture of the workflow](../designs/workflow-diagrams.md), the roles, their models and who hands work to whom, with the steps of a run below them, drawn from the project's configuration on a dashboard page and by a command, neither of which is built yet.
 - Decision records: [authority by capability](../decisions/authority-by-capability.md), why what a role may do is held in code rather than named in configuration; [which limits stay in code](../decisions/limits-held-in-code.md); [the program manager as a shipped bundle](../decisions/program-manager-is-a-shipped-bundle.md); and [role configuration changes stay in the repository](../decisions/role-configuration-changes-stay-in-the-repository.md), how a role changes a setting it owns.
 
 The guides for someone changing a project's configuration sit under this description, one per group of settings. A guide may name code outside this part's folder, because its list of code only decides which guides are checked again when that code changes:
