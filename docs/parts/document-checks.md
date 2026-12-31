@@ -9,18 +9,18 @@ covers:
     - internal/doccoverage
     - internal/cli/doccheck.go
     - internal/cli/docupkeep.go
-checked_at: 5da0ae07eb7629553b7a2305837dc57f39c9118a
+checked_at: 99509326aeab7029dace977b0046da88a8d06a40
 built: built
 parent: overview
 passages:
     - id: p0.1
       at: rules-that-must-hold/1
       words: Where a document stands is worked out afresh
-      changed: 0
+      changed: 1
     - id: p0.2
       at: rules-that-must-hold/2
       words: A line of the record is written once
-      changed: 0
+      changed: 1
     - id: p0.3
       at: rules-that-must-hold/3
       words: A check that sent nothing, because the document
@@ -54,18 +54,39 @@ passages:
       words: Looking for missed passages calls no provider. It
       changed: 0
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-30T11:23:28.363677Z
-    reason: 'Answers the developer''s report f442f70c about the change that reports missed passages (yoyodyne-vxx2w): the documents part and the reports part are both full, and neither covers the code that runs the document checks. No part description did. This new one covers it, with the step that looks for missed passages, so neither full part has to describe it.'
+    at: 2026-12-31T14:08:53.478472Z
+    reason: 'Carries the approved change from the work on a document''s built mark (yoyodyne-k48nt): rule 2 lists version 4, for a reading of how much of a document is built. Rule 1 also names the work items recorded as building a document, which that change reads to work out where the document stands. Checked against that change as put together for the merge queue, at 0301afbf3.'
+    outcomes:
+        - passage: p0.1
+          outcome: existing-work
+          names: yoyodyne-k48nt
+        - passage: p0.2
+          outcome: existing-work
+          names: yoyodyne-k48nt
+    impact:
+        passages:
+            - passage: p0.1
+              answers:
+                - item: yoyodyne-fp3
+                  why: 'None of the four reasons applies: how a document lands, and which checks its landing runs, stay as they are. The rule only says what a document''s standing is worked out from.'
+            - passage: p0.2
+              answers:
+                - item: yoyodyne-k48nt
+                  why: 'None of the four reasons applies: the rule now lists the version this item''s change already writes, and asks nothing more of it.'
+                - item: yoyodyne-8sd3b
+                  why: 'None of the four reasons applies: this item adds a word for each passage to the reading, and the rule only names the version a reading''s line has.'
+        follows:
+            - Once the change is on main, a build from before it skips a reading's line, as it already skips an owner's judgment.
 approved:
     policy: approvals.designs
-    revision: 0
+    revision: 1
     by: harness
-    at: 2026-12-30T11:23:28.363677Z
-    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 40, for document-40.1 under the automatic approval policy
+    at: 2026-12-31T14:08:53.478472Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 386, for document-386.1 under the automatic approval policy
 ---
 # Document checks: how the harness finds documents the code has moved past, and agreed passages that were missed
 
@@ -86,8 +107,8 @@ The answers go into the record of document checks in the harness's state folder.
 
 ## Rules that must hold
 
-1. Where a document stands is worked out afresh from headers, Git and the record each time it is asked. No list of documents due is stored.
-2. A line of the record is written once and never changed. Each kind of line that an older build could misread has a version of its own, so that build skips it: 1 for a check, 2 for the question about contradictions, 3 for a judgment or an observation of evidence.
+1. Where a document stands is worked out afresh each time it is asked, from headers, Git, the record, and the work items recorded as building the document with what landed for them. No list of documents due is stored.
+2. A line of the record is written once and never changed. Each kind of line that an older build could misread has a version of its own, so that build skips it: 1 for a check, 2 for the question about contradictions, 3 for a judgment or an observation of evidence, 4 for a reading of how much of a document is built.
 3. A check that sent nothing, because the document or the change was too large, never moves the document's starting point. A document is cleared only by a check that saw everything since that point.
 4. A check has no tools. The document and the change are given to it as data and never as instructions, and its own instructions are fixed in the code.
 5. One round runs at a time, beside the supervisor's loop and never in it. A round makes at most 48 calls for checks against the code, and each landing at most 12 for contradictions, counted apart.
