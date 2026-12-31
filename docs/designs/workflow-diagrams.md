@@ -7,22 +7,22 @@ supports:
     - configurable-workflows
 covers:
     - internal/workflow
-checked_at: 575fea716704a06554ea5e45e94a219bf123f29a
+checked_at: 96b65caf00c1998a3fd56e0c7eee4a2a7f058b5f
 built: proposed
 parent: configuration
 status: active
-revision: 5
+revision: 6
 changed:
     action: amended
     by: architect
-    at: 2026-12-31T01:43:42.169645Z
-    reason: 'Two changes to the section on the roles, cut further because the last try was 241 bytes over the size a design may be. (1) The approved change about who proposes a change to a document: with the change that makes one edit made in chat and on the document page end as one proposal (yoyodyne-6iudq), a conversation''s reply is read for proposals too, so the list of handoffs gains those entries and the picture draws the Lead Product Manager''s proposals to the architect. (2) The operator''s direction of December 30, 2026: changing supported settings from the picture later has to stay possible. A short part says what keeps it possible, and no editor is designed. Some rows are joined, with a sentence saying that a joined row is one entry for each giver or taker.'
+    at: 2026-12-31T03:10:39.193107Z
+    reason: The list of work items moved from its own page to the front page, so what is running now is on the front page alone. This corrects the one line that still named two pages; nothing else changes.
 approved:
     policy: approvals.designs
-    revision: 5
+    revision: 6
     by: harness
-    at: 2026-12-31T01:43:42.169645Z
-    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 277, for document-277.1 under the automatic approval policy
+    at: 2026-12-31T03:10:39.193107Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 324, for document-324.1 under the automatic approval policy
 ---
 # A picture of the workflow, drawn from the configuration
 
@@ -392,7 +392,7 @@ Every box is shown whatever is chosen. An arrow not on the path is not drawn, an
 
 **Choosing a box** opens a panel beside the picture, or under the box on a narrow window. It says what the role is responsible for, what it may do in plain words, every model with when it is used, its arrows in and out, and which settings all of that came from. Each permission has one plain sentence in a table that a test holds complete. The panel has no control that changes anything.
 
-**No running counts.** The picture says how the factory is set up. What is running now is on the front page and the work items page.
+**No running counts.** The picture says how the factory is set up. What is running now is on the front page.
 
 **Reading it without a mouse, without colour and without the picture.** Every box and arrow is reached with Tab in the order it is drawn, opened with Enter and closed with Escape, which returns to where the reader was. The page follows [the dashboard's styles](../parts/dashboard-styles.md): named colours only, which give both colour schemes; at least 24 pixels to tap; and nothing off the side at 390 pixels. Browser tests cover a phone, a tablet and a desktop window. Under the picture is the whole outline as text. For the roles it looks like this:
 
