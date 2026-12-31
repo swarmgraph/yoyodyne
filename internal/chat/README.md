@@ -126,7 +126,8 @@ message is finished; `closeMessage` ends it. Per-message counters live on
 `judgeReply` (`splitReply` → `collectReply` → `judgeTrackerBlock` →
 `authorize` in `role.go` → `settleRefusedBlocks` →
 `refuseUnreportedEscalations`) → `refuseRoundWrites`
-(`refuseWrites`, `document.go`) → `recordRoundConcerns` (`recordConcerns`) →
+(`refuseWrites`, `document.go`) → `recordRoundConcerns` (`verifyConcernGoals` /
+`verifyConcernItems` → `recordConcerns`) →
 `recordRoundProposals` (`verifyProposalGoals` / `verifyProposalConditions` /
 `verifyProposalReferences` → `recordProposals` → `admit`) →
 `recordRoundWrites` (`recordWrites`) → `performRoundTrackerActions`
@@ -416,7 +417,9 @@ the record only when written or dropped (`unsentcalls.go`).
 (subject, goal, detail, question, every option) and the option chosen or the
 operator's own words, from `answeredBriefing` (`concern.go`). Where the concern
 is missing a part, or would not fit, `unpairedBriefing` says the answer could
-not be paired with its concern instead.
+not be paired with its concern instead. The dashboard's answer comes in by
+`AnswerShownConcern` (`answer.go`), which checks the question is the one shown
+and then goes the way `answerFromMessage` goes.
 
 ### How are a work item's full text and its runs shown to a role?
 `readActionTarget` and `renderWorkItemEvidence` (`tracker.go`);

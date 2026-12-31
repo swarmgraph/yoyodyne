@@ -109,7 +109,7 @@ The page asks for a token once, and keeps it in that browser for that address.
 yoyo director dashboard token
 ```
 
-and paste it into the page. The one dashboard makes a new shared token every time it starts: after a machine restart, after `yoyo director start` moves it onto a new build, and after a crash. When the page asks again, print the token again. With the shared token you can read every factory, but every approve, decline or question you send from the page is refused, because the shared token stands for nobody.
+and paste it into the page. The one dashboard makes a new shared token every time it starts: after a machine restart, after `yoyo director start` moves it onto a new build, and after a crash. When the page asks again, print the token again. With the shared token you can read every factory, but every approve, decline, answer or question you send from the page is refused, because the shared token stands for nobody.
 
 **Your own token lets you act.** For now only the operator may be bound to one, and the name you bind must be the same name every factory lists you under in its own `operators` settings, holding the grants the act needs, such as `own-intent` ([the operators setting](configuration/agents.md#operators)). Each factory checks that name against its own settings before it acts, so a factory that does not list you refuses what you send it. From start to finish:
 

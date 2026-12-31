@@ -8,6 +8,7 @@ package chat
 // the same word arriving at a conversation that could only read it one way.
 
 import (
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -38,6 +39,43 @@ func (a AnswerOutcome) Render() string {
 	return fmt.Sprintf("[%s] answered: %s\n", a.ConcernID, strings.TrimSpace(a.Subject)) +
 		indent("you said: "+a.Answer) +
 		indent("it reaches the Lead Product Manager when you next say something")
+}
+
+// ShownConcern is a waiting question as a surface showed it to the operator:
+// the conversation it was asked in, its identifier, and the digest of the text
+// shown (runstate.PendingConcern.ShownDigest). It is ShownWrite's counterpart,
+// and needed for the same reason.
+type ShownConcern struct {
+	ConversationID string
+	ConcernID      string
+	Digest         string
+}
+
+// ErrShownConcernNotWaiting is an answer refused because the question it names
+// is not waiting, and ErrShownConcernChanged one refused because the question
+// waiting under that identifier reads differently from the one shown.
+var (
+	ErrShownConcernNotWaiting = errors.New("the question you were shown is not waiting for an answer")
+	ErrShownConcernChanged    = errors.New("the question waiting now does not read as the one you were shown")
+)
+
+// AnswerShownConcern answers the question the operator was shown, and only that
+// one, exactly as a message naming it does; givenOn names the surface it was
+// given on, for the record. The caller holds the conversation, so the question
+// checked here is the question answered.
+func (s *Session) AnswerShownConcern(shown ShownConcern, said, givenOn string) (AnswerOutcome, error) {
+	const nothing = "Nothing was answered, and nothing was said to the %s"
+	id, conversation := strings.TrimSpace(shown.ConcernID), strings.TrimSpace(shown.ConversationID)
+	for _, open := range s.Concerns() {
+		if open.ID != id || open.ConversationID != conversation {
+			continue
+		}
+		if open.recorded().ShownDigest() != strings.TrimSpace(shown.Digest) {
+			return AnswerOutcome{}, fmt.Errorf("%w; read it again before answering it. "+nothing, ErrShownConcernChanged, RoleTitle(s.state.Role))
+		}
+		return s.answerFrom(id, said, givenOn)
+	}
+	return AnswerOutcome{}, fmt.Errorf("%w: it was answered elsewhere, or its conversation has moved on. "+nothing, ErrShownConcernNotWaiting, RoleTitle(s.state.Role))
 }
 
 // namesAConcern reports a message that answers a concern by its identifier, and

@@ -120,7 +120,7 @@ func directorDashboard(ctx context.Context, args []string, stdout, stderr io.Wri
 		fmt.Fprintln(stderr, problem)
 	}
 	if len(people) == 0 {
-		fmt.Fprintln(stdout, "nobody is bound to a token of their own under dashboard.people, so every approve, decline and ask is refused by the factory it reaches")
+		fmt.Fprintln(stdout, "nobody is bound to a token of their own under dashboard.people, so every approve, decline, answer and ask is refused by the factory it reaches")
 	}
 	fmt.Fprintln(stdout, "dashboard.people is read again every ten seconds, so a person bound there later, or a token stored later, is accepted without a restart")
 	fmt.Fprintln(stdout, "the page asks for the token once and keeps it in this browser for this address; `yoyo director dashboard token` prints it again")

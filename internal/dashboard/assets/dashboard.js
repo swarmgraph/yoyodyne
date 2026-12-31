@@ -2190,7 +2190,7 @@ var standingWarningAgeSeconds = 5 * 60;
   // decisionControls are the decisions window's own controls for one entry
   // of the operator's: each opens the window on that decision at its step,
   // where the act is taken and recorded as it is from the window's list. A
-  // question, which is answered in its conversation, offers only asking first.
+  // question is answered rather than approved or declined.
   // Where the decision has left the window's list, nothing is offered.
   function decisionControls(key) {
     var controls = el("div", "blocked-decide");
@@ -2199,16 +2199,14 @@ var standingWarningAgeSeconds = 5 * 60;
       return controls;
     }
     var acts = listed.kind === "concern"
-      ? [{ form: "ask", text: "Ask about it first" }]
+      ? [{ form: "", step: "answer", text: "Answer it" }, { form: "ask", text: "Ask about it first" }]
       : [{ form: "", text: "Approve" }, { form: "decline", text: "Decline" }, { form: "ask", text: "Ask about it first" }];
     acts.forEach(function (act) {
       var button = opener("data-decide", key, el("button", "detail-toggle", act.text));
-      button.setAttribute("data-decide-step", act.form || "approve");
+      button.setAttribute("data-decide-step", act.step || act.form || "approve");
       button.addEventListener("click", function () {
         decideShown = key;
-        showDecide({ element: button, kind: "data-decide", key: key });
-        decideForm = act.form;
-        renderDecide(true);
+        showDecide({ element: button, kind: "data-decide", key: key }, act.form);
       });
       controls.appendChild(button);
     });
@@ -3880,19 +3878,23 @@ var standingWarningAgeSeconds = 5 * 60;
   // command-line verb's own code, so the page says what came back and nothing
   // of its own. Who the session is comes from /api/session when the pop-up is
   // opened. A poll redraws the decision only when the one shown has gone from
-  // the list, or when what stands behind it has changed: a document's number
-  // is counted per conversation, so the same number can come back from a new
-  // conversation with other text, and the view is then redrawn rather than
-  // left showing the old text. Otherwise a reason or a question being typed is
-  // not wiped by the page asking again. An approve or decline of a document
-  // carries the conversation and the digest of the text drawn, and the
-  // dashboard refuses it where either no longer matches what waits.
+  // the list, or when what stands behind it has changed: a number is counted
+  // per conversation, so the same number can come back from a new conversation
+  // with other text, and the view is then redrawn rather than left showing the
+  // old text. Every decision and answer carries the conversation and the digest
+  // of the text drawn, and the dashboard refuses it where either no longer
+  // matches what waits. A decision drawn that another surface decided stays
+  // open with its acts off until the reader leaves it.
+  //
+  // What is typed or chosen is kept in this browser under the decision's own
+  // name until an act is taken or the decision stops waiting, so a failure, a
+  // new reading, closing the window and a reload all leave it.
 
   var decidePopup = document.getElementById("decide");
   var openDecide = false;
   // decideShown is the key of the decision on screen and decideDrawn the key
   // last drawn; decideForm is "" or the form open under it, "decline" or
-  // "ask". decideOutcome is what the last act on it came to, and decideRefused
+  // "ask"; a question's own answer is always open. decideOutcome is what the last act on it came to, and decideRefused
   // whether it was refused or is not known to have been taken. decideByToken is a
   // refusal the token caused — the shared token, or a person without the
   // grant — which a different token can answer, so the pop-up offers one.
@@ -3905,15 +3907,27 @@ var standingWarningAgeSeconds = 5 * 60;
   var decideOutcome = "";
   var decideRefused = false;
   var decideByToken = false;
+  // decideGone says the decision drawn no longer waits: "answered" for a
+  // question answered from here, which stays drawn until the reader leaves it,
+  // and "elsewhere" for a decision made on another surface while it was open.
+  // decideChanged says that while it was open its text was replaced, "text", or
+  // another decision came to wait under its number, "other".
+  var decideGone = "";
+  var decideChanged = "";
   // What belongs to one decision and not to the window is kept by its version,
   // because the window can close on one act still being sent and open on
   // another decision. decideSending is each act in flight, with the form it was
-  // sent from; decideWritten each reason or question last sent, put back in its
-  // box until an act is taken; and decideMissed what an act came to where the
-  // window had left its decision, said when it is next drawn.
+  // sent from; decideUnknown each whose last act is not known to have been
+  // taken, which leaves the window once it leaves the list; and decideMissed
+  // what an act came to where the window had left its decision, said when it is
+  // next drawn.
   var decideSending = {};
-  var decideWritten = {};
+  var decideUnknown = {};
   var decideMissed = {};
+  // draftsKept holds what this page has kept, for a browser that refuses to
+  // store it.
+  var draftPrefix = "yoyo-decision-draft:" + root + ":";
+  var draftsKept = {};
   // decideOpening counts the times the window opened, so that an answer can
   // tell whether the window it was asked from is still the one open.
   var decideOpening = 0;
@@ -3934,14 +3948,109 @@ var standingWarningAgeSeconds = 5 * 60;
     return decisionKey(decision) + "|" + (decision.conversation_id || "") + "|" + (decision.digest || "");
   }
 
-  // shownAs is what an approve or decline carries of the decision drawn: for
-  // a document, the conversation it was shown from and the digest of its text.
+  // decisionName is what a decision keeps while its text changes.
+  function decisionName(decision) {
+    return decisionKey(decision) + "|" + (decision.conversation_id || "");
+  }
+
+  // shownAs is what a decision or an answer carries of the decision drawn: the
+  // conversation it was shown from, where it is held in one, and the digest of
+  // its text.
   function shownAs(decision, body) {
-    if (decision.kind === "document") {
-      body.conversation_id = decision.conversation_id || "";
-      body.digest = decision.digest || "";
+    if (decision.conversation_id) {
+      body.conversation_id = decision.conversation_id;
     }
+    body.digest = decision.digest || "";
     return body;
+  }
+
+  // draftOf is what is written for a decision and not yet taken: the words in
+  // each box, the offered answer chosen, in its own words so that a question
+  // asked again with other answers chooses none of them by its number, whether
+  // his own words are chosen instead, and the form open.
+  function draftOf(decision) {
+    var name = decisionName(decision);
+    if (!draftsKept[name]) {
+      var kept = null;
+      try {
+        kept = JSON.parse(window.localStorage.getItem(draftPrefix + name));
+      } catch (error) {
+        // What cannot be read is no draft.
+      }
+      draftsKept[name] = Object.assign(noDraft(), kept);
+    }
+    return draftsKept[name];
+  }
+
+  function noDraft() {
+    return { form: "", decline: "", ask: "", answer: "", chose: "", own: false };
+  }
+
+  function keepDraft(decision) {
+    var name = decisionName(decision);
+    var draft = draftOf(decision);
+    try {
+      if (draft.decline || draft.ask || draft.answer || draft.chose) {
+        window.localStorage.setItem(draftPrefix + name, JSON.stringify(draft));
+      } else {
+        window.localStorage.removeItem(draftPrefix + name);
+      }
+    } catch (error) {
+      // Kept in this page alone.
+    }
+  }
+
+  // forgetDrafts lets go of what was written for decisions that no longer wait,
+  // on a reading that lists them all. The one drawn keeps its words on screen.
+  function forgetDrafts() {
+    var standing = model.standing;
+    if (!standing || standing.operator_decisions_problem) {
+      return;
+    }
+    var waits = {};
+    (standing.operator_decisions || []).forEach(function (decision) { waits[draftPrefix + decisionName(decision)] = true; });
+    try {
+      for (var at = window.localStorage.length - 1; at >= 0; at -= 1) {
+        var key = window.localStorage.key(at);
+        if (key.indexOf(draftPrefix) === 0 && !waits[key]) {
+          window.localStorage.removeItem(key);
+        }
+      }
+    } catch (error) {
+      // They go at a later reading.
+    }
+  }
+
+  // mayAct is whether this session may decide a decision, as far as the page
+  // knows: the dashboard checks it again.
+  function mayAct(decision) {
+    if (!session || session.acts === undefined) {
+      return true;
+    }
+    var grants = (session.person && session.person.grants) || [];
+    return session.acts && (decision.needs || []).every(function (grant) { return grants.indexOf(grant) >= 0; });
+  }
+
+  // answerInHand is what "Send this answer" would send: the number of an answer
+  // offered, chosen or typed alone, or his own words; and says, which tells him
+  // so before he sends it.
+  function answerInHand(decision) {
+    var draft = draftOf(decision);
+    var options = (decision.options || []).map(function (option) { return option.trim(); });
+    var quoted = function (at) { return "answer " + at + ": “" + options[at - 1] + "”"; };
+    var words = draft.answer.trim();
+    if (!draft.own && draft.chose) {
+      var number = options.indexOf(draft.chose) + 1;
+      return { send: String(number), says: "This sends " + quoted(number) + "." };
+    }
+    if (words === "" || (options.length > 0 && !draft.own)) {
+      return { send: "", says: options.length > 0 ? "Choose an answer, or write your own." : "Write your answer." };
+    }
+    var typed = /^[+-]?\d+$/.test(words) ? parseInt(words, 10) : 0;
+    if (typed >= 1 && typed <= options.length) {
+      return { send: words, says: "You typed only the number " + typed + ", so this sends " + quoted(typed) + "." };
+    }
+    return { send: words, says: "This sends your own words." };
   }
 
   function waitingDecisions() {
@@ -3967,6 +4076,88 @@ var standingWarningAgeSeconds = 5 * 60;
     return button;
   }
 
+  // wordsBox is one labelled box under a decision, whose words are kept as they
+  // are typed.
+  function wordsBox(decision, form, id, label, then) {
+    var box = el("div", "decide-form");
+    var said = el("label", null, label);
+    said.setAttribute("for", id);
+    box.appendChild(said);
+    var words = el("textarea");
+    words.setAttribute("id", id);
+    words.setAttribute("data-words-of", form);
+    words.value = draftOf(decision)[form];
+    words.addEventListener("input", function () {
+      draftOf(decision)[form] = words.value;
+      if (then) {
+        then();
+      }
+      keepDraft(decision);
+    });
+    box.appendChild(words);
+    return box;
+  }
+
+  // answerForm is the answers a question offers, as choices, and the box for
+  // the operator's own words, which is always there.
+  function answerForm(decision) {
+    var form = el("div", "decide-form");
+    var draft = draftOf(decision);
+    var options = (decision.options || []).map(function (option) { return option.trim(); });
+    if (options.indexOf(draft.chose) < 0) {
+      draft.chose = "";
+    }
+    var says = el("p", "decide-sends");
+    says.setAttribute("id", "decide-sends");
+    says.setAttribute("role", "status");
+    var tell = function () { says.textContent = answerInHand(decision).says; };
+    var own = null;
+    if (options.length > 0) {
+      var choices = el("fieldset", "decide-choices");
+      choices.appendChild(el("legend", null, "Your answer"));
+      var choice = function (id, text, chosen, choose) {
+        var line = el("label", "decide-choice");
+        var mark = el("input");
+        mark.setAttribute("type", "radio");
+        mark.setAttribute("name", "decide-choice");
+        mark.setAttribute("id", id);
+        mark.checked = chosen;
+        mark.addEventListener("change", function () {
+          choose();
+          keepDraft(decision);
+          tell();
+        });
+        line.appendChild(mark);
+        line.appendChild(el("span", null, text));
+        choices.appendChild(line);
+        return mark;
+      };
+      options.forEach(function (option, at) {
+        choice("decide-choice-" + (at + 1), (at + 1) + ". " + option, !draft.own && draft.chose === option, function () {
+          draft.chose = option;
+          draft.own = false;
+        });
+      });
+      own = choice("decide-choice-own", "In my own words", draft.own, function () {
+        draft.own = true;
+        draft.chose = "";
+      });
+      form.appendChild(choices);
+    }
+    form.appendChild(wordsBox(decision, "answer", "decide-answer", options.length > 0 ? "Your own words" : "Your answer, in your own words", function () {
+      if (own && draft.answer.trim() !== "") {
+        draft.own = true;
+        draft.chose = "";
+        own.checked = true;
+      }
+      tell();
+    }));
+    tell();
+    form.appendChild(says);
+    form.appendChild(actButton("answer-send", "Send this answer", true));
+    return form;
+  }
+
   // sendingAct is the act in flight on the decision drawn, or "".
   function sendingAct() {
     return decideSending[decideDrawn] ? decideSending[decideDrawn].act : "";
@@ -3975,23 +4166,30 @@ var standingWarningAgeSeconds = 5 * 60;
   // drawBusy turns the window's acts off while one on the decision drawn is
   // being sent, with the one
   // pressed saying so and what is written held as it was sent, and brings them
-  // back after. The buttons stay the same ones, so focus stays on them.
+  // back after. The acts on a decision made elsewhere stay off. The buttons
+  // stay the same ones, so focus stays on them.
   function drawBusy() {
     var actions = document.getElementById("decide-actions");
     var sending = sendingAct();
+    var over = decideGone === "elsewhere";
     Array.prototype.forEach.call(actions.getElementsByTagName("button"), function (button) {
       if (sending) {
         pageWords.turnOff(button, button.getAttribute("data-act") === sending ? "sending" : "");
+      } else if (over && ["previous", "next"].indexOf(button.getAttribute("data-act")) < 0) {
+        pageWords.turnOff(button, "");
       } else {
         pageWords.turnOn(button);
       }
     });
     Array.prototype.forEach.call(actions.getElementsByTagName("textarea"), function (box) {
-      if (sending) {
+      if (sending || over) {
         box.setAttribute("readonly", "");
       } else {
         box.removeAttribute("readonly");
       }
+    });
+    Array.prototype.forEach.call(actions.getElementsByTagName("input"), function (mark) {
+      mark.disabled = Boolean(sending || over);
     });
     renderOutcome();
   }
@@ -4005,7 +4203,10 @@ var standingWarningAgeSeconds = 5 * 60;
     var control = document.activeElement;
     for (var node = control; node; node = node.parentNode) {
       if (node.id === "decide-actions") {
-        return { control: control, act: control.getAttribute("data-act"), id: control.id, decision: decideDrawn };
+        return {
+          control: control, act: control.getAttribute("data-act"), id: control.id, from: control.selectionStart, to: control.selectionEnd,
+          decision: decideDrawnDecision && decisionName(decideDrawnDecision)
+        };
       }
     }
     return null;
@@ -4019,8 +4220,11 @@ var standingWarningAgeSeconds = 5 * 60;
     var same = held.id ? document.getElementById(held.id) : Array.prototype.filter.call(actions.getElementsByTagName("button"), function (button) {
       return button.getAttribute("data-act") === held.act;
     })[0];
-    if (same && isShown(same) && (held.decision === decideDrawn || held.act === "previous" || held.act === "next")) {
+    if (same && isShown(same) && ((decideDrawnDecision && held.decision === decisionName(decideDrawnDecision)) || held.act === "previous" || held.act === "next")) {
       same.focus();
+      if (same.tagName === "TEXTAREA" && same.setSelectionRange) {
+        same.setSelectionRange(held.from, held.to);
+      }
       return;
     }
     var outcome = document.getElementById("decide-outcome");
@@ -4052,12 +4256,43 @@ var standingWarningAgeSeconds = 5 * 60;
     return lines;
   }
 
+  // questionFields is a role's question whole: what it asks, who asks, what it
+  // is about, since when, and what the answer lets go ahead.
+  function questionFields(decision, account, add) {
+    add("Question", decision.question || "not recorded", "card-field-prose");
+    add("Asked by", "the " + (decision.asked_by || decision.role) + (decision.agent ? " (agent " + decision.agent + ")" : ""));
+    add("About", decision.subject || "not recorded", "card-field-prose");
+    if ((decision.work_items || []).length > 0) {
+      add("Work item", decision.work_items.map(function (id) {
+        var name = itemName(id, "");
+        return name && name.indexOf(id) < 0 ? name + " (" + id + ")" : name || id;
+      }).join("; "), "card-field-prose");
+    }
+    add("Waiting since", decision.raised_at && named(decision.raised_at) ? moment(decision.raised_at) : "not recorded");
+    add("What your answer lets go ahead", (decision.lets_go || "not recorded") + ". It is told your answer at its next turn; an answer starts no turn.", "card-field-prose");
+    add("Why it asks", account.why || decision.detail, "card-field-prose");
+    if (account.why_yours) {
+      add("Why it is yours", account.why_yours, "card-field-prose");
+    }
+    if ((account.missing || []).length > 0) {
+      add("Not in its record", account.missing.join("; "), "card-field-prose");
+    }
+    if (decision.conversation_id) {
+      add("Conversation", decision.conversation_id, "card-field-id");
+    }
+    add("Id", decision.id, "card-field-id");
+  }
+
   function decisionFields(decision) {
     var fields = document.getElementById("decide-fields");
     clear(fields);
     var add = function (label, value, className) { fields.appendChild(field(label, value, className)); };
-    add("What", decision.says, "card-field-prose");
     var account = decision.account;
+    if (decision.kind === "concern") {
+      questionFields(decision, account || {}, add);
+      return;
+    }
+    add("What", decision.says, "card-field-prose");
     if (account) {
       add("What changes", account.changes, "card-field-prose");
       if (account.before) {
@@ -4076,11 +4311,8 @@ var standingWarningAgeSeconds = 5 * 60;
         add("Serves", account.serves.join(", "), "card-field-id");
       }
     }
-    if (decision.answer) {
-      add("How to answer", decision.answer, "card-field-id");
-    }
-    add(decision.kind === "amendment" ? "Document" : decision.kind === "document" ? "Document written" : decision.kind === "concern" ? "Work it asks about" : "Work proposed", decision.subject, "card-field-prose");
-    add(decision.kind === "amendment" ? "Proposed change" : decision.kind === "document" ? "The whole document" : decision.kind === "concern" ? "The whole concern" : "Description", decision.detail, "card-field-prose");
+    add(decision.kind === "amendment" ? "Document" : decision.kind === "document" ? "Document written" : "Work proposed", decision.subject, "card-field-prose");
+    add(decision.kind === "amendment" ? "Proposed change" : decision.kind === "document" ? "The whole document" : "Description", decision.detail, "card-field-prose");
     add("Why", decision.why, "card-field-prose");
     if (decision.asking) {
       add("Why it waits on you", decision.asking, "card-field-prose");
@@ -4108,56 +4340,71 @@ var standingWarningAgeSeconds = 5 * 60;
   function decisionActions(decision, index, total) {
     var actions = document.getElementById("decide-actions");
     clear(actions);
-    if (total > 1) {
+    var answered = decideGone === "answered";
+    if (total > 1 || (answered && total > 0)) {
       actions.appendChild(actButton("previous", "Previous"));
       actions.appendChild(actButton("next", "Next"));
     }
-    // A concern is answered in its conversation rather than approved or
-    // declined, so it is offered the question alone, and "How to answer" above
-    // gives the command.
-    if (decision.kind !== "concern") {
+    if (answered) {
+      drawBusy();
+      return;
+    }
+    // A question is answered rather than approved or declined. A session that
+    // may not answer it is shown its choices and what answering needs, and no
+    // button that would be refused.
+    if (decision.kind === "concern" && !mayAct(decision)) {
+      var offered = el("div", "decide-form");
+      if ((decision.options || []).length > 0) {
+        offered.appendChild(el("p", null, "The answers it offers:"));
+        var list = el("ol");
+        decision.options.forEach(function (option) { list.appendChild(el("li", null, option.trim())); });
+        offered.appendChild(list);
+      }
+      offered.appendChild(el("p", "decide-needs", "To answer it here, or ask about it first, use your own dashboard token, held by a person granted " + (decision.needs || []).join(" and ") + "."));
+      actions.appendChild(offered);
+      return;
+    }
+    if (decision.kind === "concern") {
+      actions.appendChild(answerForm(decision));
+    } else {
       actions.appendChild(actButton("approve", "Approve", true));
       actions.appendChild(actButton("decline", "Decline"));
     }
     actions.appendChild(actButton("ask", "Ask first"));
     if (decideForm === "decline") {
-      var reason = el("div", "decide-form");
-      var label = el("label", null, decision.decline_needs_reason ? "Why you are declining it (the record keeps the reason, and a decline without one is refused)" : "Why you are declining it (optional)");
-      label.setAttribute("for", "decide-reason");
-      reason.appendChild(label);
-      var text = el("textarea");
-      text.setAttribute("id", "decide-reason");
-      text.value = writtenFor(decision);
-      reason.appendChild(text);
+      var reason = wordsBox(decision, "decline", "decide-reason", decision.decline_needs_reason ? "Why you are declining it (the record keeps the reason, and a decline without one is refused)" : "Why you are declining it (optional)");
       reason.appendChild(actButton("decline-confirm", "Decline it"));
       actions.appendChild(reason);
     }
     if (decideForm === "ask") {
-      var ask = el("div", "decide-form");
-      var whom = el("label", null, "Your question for the " + decision.ask_role + " (agent " + decision.ask_agent + "); nothing is decided by asking");
-      whom.setAttribute("for", "decide-question");
-      ask.appendChild(whom);
-      var question = el("textarea");
-      question.setAttribute("id", "decide-question");
-      question.value = writtenFor(decision);
-      ask.appendChild(question);
-      ask.appendChild(actButton("ask-send", "Send the question", decision.kind === "concern"));
+      var ask = wordsBox(decision, "ask", "decide-question", "Your question for the " + decision.ask_role + " (agent " + decision.ask_agent + "); nothing is decided by asking");
+      ask.appendChild(actButton("ask-send", "Send the question"));
       actions.appendChild(ask);
     }
     drawBusy();
   }
 
-  // writtenFor is what was written in the open form of this decision and sent
-  // without being taken.
-  function writtenFor(decision) {
-    var written = decideWritten[decisionVersion(decision)];
-    return written && written.form === decideForm ? written.words : "";
+  // renderMoved says what became of the decision drawn while it was open.
+  function renderMoved() {
+    var moved = document.getElementById("decide-moved");
+    var says = decideGone === "elsewhere"
+      ? "This no longer waits on you: it was already decided or answered elsewhere, or withdrawn. Nothing was sent from here, and what you wrote stays until you leave it."
+      : decideChanged === "text" ? "The text changed while you had it open. This is the new text; what you wrote is kept, and nothing was sent."
+        : decideChanged === "other" ? "The one you had open no longer waits, and this is another that came to wait under the same number. Nothing was sent." : "";
+    if (moved.textContent !== says) {
+      moved.textContent = says;
+    }
+    setHidden(moved, says === "");
   }
 
+  // The outcome stands outside the window's states, so it stays beside the
+  // words saying that nothing else waits.
   function renderOutcome() {
     var outcome = document.getElementById("decide-outcome");
     var says = decideOutcome || (sendingAct() ? "Sending…" : "");
-    outcome.textContent = says;
+    if (outcome.textContent !== says) {
+      outcome.textContent = says;
+    }
     outcome.className = "decide-outcome" + (decideOutcome && decideRefused ? " decide-refused" : "");
     setHidden(outcome, says === "");
   }
@@ -4174,10 +4421,11 @@ var standingWarningAgeSeconds = 5 * 60;
     keepDecideFocus(held);
   }
 
-  // A session that is nobody is offered a different token before it presses
-  // anything, and any session is offered one once its token is refused.
+  // A session that is nobody, or may not answer the question drawn, is offered
+  // a different token before it presses anything, and any session is offered one once its token is refused.
   function offerAnotherToken() {
-    setHidden(document.getElementById("decide-switch"), !(decideByToken || (session && session.acts === false && !session.person)));
+    setHidden(document.getElementById("decide-switch"), !(decideByToken || (session && session.acts === false && !session.person) ||
+      (decideDrawnDecision && decideDrawnDecision.kind === "concern" && !mayAct(decideDrawnDecision))));
   }
 
   function drawDecide(force) {
@@ -4198,6 +4446,19 @@ var standingWarningAgeSeconds = 5 * 60;
       return;
     }
     var waiting = waitingDecisions();
+    if (leftTheList(waiting, standing)) {
+      note.textContent = (waiting.length === 0 ? "Nothing else waits on your decision" : waiting.length + " more " + (waiting.length === 1 ? "waits" : "wait") + " on your decision") +
+        " · read " + moment(standing.observed_at);
+      renderMoved();
+      if (force) {
+        decisionActions(decideDrawnDecision, -1, waiting.length);
+      } else {
+        drawBusy();
+      }
+      section("decide", "ready");
+      return;
+    }
+    decideGone = "";
     if (waiting.length === 0) {
       heading.textContent = "Your decisions";
       note.textContent = "read " + moment(standing.observed_at);
@@ -4223,9 +4484,16 @@ var standingWarningAgeSeconds = 5 * 60;
     if (!force && version === decideDrawn) {
       return;
     }
-    if (key !== decideShown || (decideDrawnDecision && decisionKey(decideDrawnDecision) === key && decisionVersion(decideDrawnDecision) !== version)) {
-      decideForm = "";
+    var same = Boolean(decideDrawnDecision) && decisionName(decideDrawnDecision) === decisionName(decision);
+    if (!decideDrawnDecision || decisionKey(decideDrawnDecision) !== key) {
+      decideChanged = "";
+    } else if (decideDrawn !== version) {
+      decideChanged = same ? "text" : "other";
     }
+    if (!same) {
+      decideForm = (key === decideShown && decideStep) || draftOf(decision).form;
+    }
+    decideStep = "";
     decideShown = key;
     decideDrawn = version;
     if (decideSending[version]) {
@@ -4241,46 +4509,66 @@ var standingWarningAgeSeconds = 5 * 60;
     }
     decideDrawnDecision = decision;
     heading.textContent = decision.label;
+    renderMoved();
     decisionFields(decision);
     decisionActions(decision, index, waiting.length);
+    offerAnotherToken();
     section("decide", "ready");
   }
 
-  function shownDecision() {
-    var waiting = waitingDecisions();
-    for (var at = 0; at < waiting.length; at += 1) {
-      if (decisionKey(waiting[at]) === decideShown) {
-        return { decision: waiting[at], index: at, waiting: waiting };
-      }
+  // leftTheList is whether the decision drawn has left the list and stays
+  // drawn: a question answered from here, one whose act is still being sent,
+  // and one decided elsewhere. One decided from here, or whose last act is not
+  // known to have been taken, gives way to the next.
+  function leftTheList(waiting, standing) {
+    var drawn = decideDrawnDecision;
+    if (!drawn || standing.operator_decisions_problem || waiting.some(function (decision) { return decisionKey(decision) === decisionKey(drawn); })) {
+      return false;
     }
-    return null;
+    if (decideGone === "" && !sendingAct()) {
+      if (decidedHere[decideDrawn] || decideUnknown[decideDrawn]) {
+        return false;
+      }
+      decideGone = "elsewhere";
+    }
+    return true;
   }
 
   function onAct(act) {
-    var shown = shownDecision();
-    if (!shown || sendingAct()) {
+    // An act decides what was drawn. Where the list has moved on since, the
+    // dashboard refuses it if it no longer waits as drawn.
+    var decision = decideDrawnDecision;
+    if (!decision || sendingAct() || (decideGone && act !== "previous" && act !== "next")) {
       return;
     }
-    var decision = shown.decision;
-    // An act decides what was drawn. Where the list has moved on since, the
-    // drawn decision is sent, and the dashboard refuses it if it no longer
-    // waits as drawn.
-    if (decideDrawnDecision && decisionKey(decideDrawnDecision) === decisionKey(decision)) {
-      decision = decideDrawnDecision;
-    }
+    var waiting = waitingDecisions();
+    var draft = draftOf(decision);
+    Array.prototype.forEach.call(document.getElementById("decide-actions").getElementsByTagName("textarea"), function (box) {
+      draft[box.getAttribute("data-words-of")] = box.value;
+    });
     switch (act) {
       case "previous":
       case "next":
-        var step = act === "next" ? 1 : shown.waiting.length - 1;
-        decideShown = decisionKey(shown.waiting[(shown.index + step) % shown.waiting.length]);
-        decideForm = "";
-        decideOutcome = "";
+        if (waiting.length === 0) {
+          return;
+        }
+        var index = waiting.map(decisionKey).indexOf(decideShown);
+        var to = act === "next" ? index + 1 : (index < 0 ? waiting.length : index) - 1;
+        decideShown = decisionKey(waiting[(to + waiting.length) % waiting.length]);
+        decideDrawnDecision = null;
+        // What an act came to stays in view as the reader goes on; a refusal
+        // belongs to the decision it was of.
+        if (decideRefused) {
+          decideOutcome = "";
+        }
         decideByToken = false;
         renderDecide(true);
         return;
       case "decline":
       case "ask":
         decideForm = decideForm === act ? "" : act;
+        draft.form = decideForm;
+        keepDraft(decision);
         renderDecide(true);
         var focus = document.getElementById(act === "decline" ? "decide-reason" : "decide-question");
         if (focus) {
@@ -4292,6 +4580,16 @@ var standingWarningAgeSeconds = 5 * 60;
         return;
       case "decline-confirm":
         send("/api/acts/decide", shownAs(decision, { kind: decision.kind, agent: decision.agent || "", id: decision.id, verdict: "decline", reason: document.getElementById("decide-reason").value.trim() }), decision, act);
+        return;
+      case "answer-send":
+        var answer = answerInHand(decision);
+        if (answer.send === "") {
+          decideOutcome = answer.says + " Nothing was sent.";
+          decideRefused = true;
+          renderOutcome();
+          return;
+        }
+        send("/api/acts/decide", shownAs(decision, { kind: decision.kind, agent: decision.agent || "", id: decision.id, answer: answer.send }), decision, act);
         return;
       case "ask-send":
         send("/api/acts/ask", { kind: decision.kind, agent: decision.agent || "", id: decision.id, question: document.getElementById("decide-question").value.trim() }, decision, act);
@@ -4310,14 +4608,15 @@ var standingWarningAgeSeconds = 5 * 60;
   // different token may.
   function send(path, body, decision, act) {
     var current = token();
-    var deciding = body.verdict !== undefined;
+    var deciding = path === "/api/acts/decide";
     var version = decisionVersion(decision);
     var opening = decideOpening;
     var sending = { act: act, form: decideForm };
-    if (decideForm !== "") {
-      decideWritten[version] = { form: decideForm, words: document.getElementById(decideForm === "decline" ? "decide-reason" : "decide-question").value };
-    }
+    keepDraft(decision);
     decideSending[version] = sending;
+    delete decideUnknown[version];
+    decideChanged = "";
+    renderMoved();
     decideOutcome = "";
     decideRefused = false;
     decideByToken = false;
@@ -4333,9 +4632,13 @@ var standingWarningAgeSeconds = 5 * 60;
         delete decideSending[version];
       }
       if (!refusedAct) {
-        delete decideWritten[version];
         if (deciding) {
           decidedHere[version] = true;
+          draftsKept[decisionName(decision)] = noDraft();
+          keepDraft(decision);
+        } else {
+          draftOf(decision).ask = draftOf(decision).form = "";
+          keepDraft(decision);
         }
       }
       var here = decideDrawn === version;
@@ -4346,6 +4649,11 @@ var standingWarningAgeSeconds = 5 * 60;
         decideByToken = Boolean(byToken);
         if (here && !refusedAct) {
           decideForm = "";
+          if (deciding && decision.kind === "concern") {
+            decideGone = "answered";
+          } else if (deciding) {
+            decideDrawnDecision = null;
+          }
         }
         render();
         renderDecide(!refusedAct);
@@ -4368,10 +4676,11 @@ var standingWarningAgeSeconds = 5 * 60;
         forget();
         askForToken("that is not the token this dashboard printed when it started");
       } else if (answer) {
-        finish((answer.decided ? "Done as " + answer.person + ": " : "Asked as " + answer.person + ": ") + answer.done, false);
+        finish((answer.decided ? "Done as " + answer.person + ": " : "Asked as " + answer.person + ": ") + answer.done + (answer.decided ? "\nThis is recorded." : ""), false);
       } else if (outcome.refused) {
         finish("Refused: " + outcome.refused, true, outcome.status === 403);
       } else if (deciding) {
+        decideUnknown[version] = true;
         finish(pageWords.decisionNotKnown(decision, outcome.notKnown), true);
         // One reading beside the page's own clock, which goes on as it was.
         read("/api/standing", current, function (reading) {
@@ -4385,8 +4694,14 @@ var standingWarningAgeSeconds = 5 * 60;
     });
   }
 
-  function showDecide(from) {
+  // decideStep is the form the window was asked to open on, "" for none.
+  var decideStep = "";
+
+  function showDecide(from, step) {
     openDecide = true;
+    decideStep = step || "";
+    decideGone = "";
+    decideChanged = "";
     decideOpening += 1;
     openers.decide = from || null;
     decideForm = "";
@@ -4412,6 +4727,7 @@ var standingWarningAgeSeconds = 5 * 60;
     decideShown = "";
     decideDrawn = "";
     decideDrawnDecision = null;
+    decideOutcome = "";
     close(decidePopup, "decide");
   }
 
@@ -4602,6 +4918,7 @@ var standingWarningAgeSeconds = 5 * 60;
       return;
     }
     show("ready");
+    forgetDrafts();
     openAddressed();
     still(drawSections);
     // An open grouping, and an open entry card, are drawn again from the
@@ -4728,7 +5045,7 @@ var standingWarningAgeSeconds = 5 * 60;
   // request from then on carries it.
   function useAnotherToken() {
     forget();
-    askForToken("The token this page held has been cleared. Paste the token to use instead: your own dashboard token approves, declines, and asks from here, and the shared one reads only.");
+    askForToken("The token this page held has been cleared. Paste the token to use instead: your own dashboard token approves, declines, answers, and asks from here, and the shared one reads only.");
   }
 
   switchToken.addEventListener("click", useAnotherToken);

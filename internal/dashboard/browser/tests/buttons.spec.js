@@ -574,8 +574,7 @@ test("the main page's decisions window: an act still being sent on one decision 
   // Its answer changes nothing in the window open on the other, and is said
   // when the first is opened again.
   await openOn("document-14.1");
-  await act("Ask first").click();
-  await decide.getByRole("textbox").fill("Which section changed?");
+  await expect(decide.getByRole("textbox"), "what was begun on it is still there").toHaveValue("Which section changed?");
   await held[0].fulfill({ status: 409, json: { error: "the document was revised since" } });
   await expect.poll(() => page.evaluate(() => performance.getEntriesByType("resource").filter((each) => each.name.includes("/api/acts/")).length)).toBe(1);
   await expect(decide.getByRole("textbox")).toHaveValue("Which section changed?");

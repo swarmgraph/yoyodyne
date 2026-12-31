@@ -248,6 +248,11 @@ refuses the whole concern block, hands the refusal back to the Lead Product
 Manager saying which goal it could not find, and carries out the rest of the
 reply, so it can raise the question again naming the goal as it is recorded.
 
+A question may also name the one work item it is about. That is the only thing
+that ties it to the item: nothing reads an item out of the question's words. A
+question naming an item the tracker does not hold is refused and handed back the
+same way.
+
 Where the answer is one of a few, the question arrives as those few. The answers
 are listed under it and you pick one with the cursor keys, and the last of them
 is always your own words — for the answer nobody listed, or for the question you
@@ -276,7 +281,8 @@ by accident. A bare `yes` or `no` answers the question where it is the only
 thing the conversation is waiting on, which is the same rule a lone proposal is
 approved by. Anything else is said to the Lead Product Manager and leaves the
 question open, so a sentence about the question reaches it as a sentence and
-the question is still listed for you to answer.
+the question is still listed for you to answer. The dashboard takes the same
+answers [from its page](../deciding-from-the-dashboard-page.md#answering-a-question).
 
 What a message must never do is answer one thing by deciding another. A
 question and a proposal can be waiting at the same time — a turn can raise a

@@ -2,9 +2,9 @@ package dashboard
 
 // The operator's own decisions, taken from the page.
 //
-// The dashboard reads, and it takes exactly four acts besides: approve and
-// decline one thing waiting on the operator's decision, ask about one before
-// deciding it, and judge whether an agreed passage of a document holds, where
+// The dashboard reads, and it takes exactly five acts besides: approve and
+// decline one thing waiting on the operator's decision, answer a question a
+// role put to the operator, ask about one of them before deciding it, and judge whether an agreed passage of a document holds, where
 // its evidence is a judgment. What waits is the read model's list
 // (readmodel.ReadOperatorDecisions), which is what the attention line names as
 // the operator's and a verb decides — never an owner the page works out for
@@ -18,7 +18,7 @@ package dashboard
 // refused every act with the reason. A person who binds a token of their own
 // under operators.<name>.dashboard_token is that person while the tab holds
 // it, and an act is then allowed only where that person holds the grant the
-// decision needs: own-intent for a document or proposed work, and
+// decision needs: own-intent for a document, proposed work or a question, and
 // decide-amendments for a proposed change, with own-intent beside it where the
 // change is to a document the Lead Product Manager owns.
 //
@@ -92,6 +92,12 @@ type Actor interface {
 	// decision passed names them, still match what waits; it is refused
 	// otherwise, with nothing written.
 	Decide(ctx context.Context, decision readmodel.OperatorDecision, approve bool, reason string) (string, error)
+	// Answer gives a role's question the person's answer, exactly as the
+	// conversation's own command does, and says what was answered and what
+	// happens next. It starts no turn. It is refused, with nothing recorded,
+	// where the conversation and digest the decision passed names no longer
+	// match a question that waits.
+	Answer(ctx context.Context, decision readmodel.OperatorDecision, answer string) (string, error)
 	// Ask puts the person's question about it to the conversation of the role
 	// that raised it, or the Lead Product Manager's where that role cannot be
 	// reached in one, and decides nothing. It says where the question went.
@@ -266,15 +272,19 @@ type actRequest struct {
 	Kind  readmodel.DecisionKind `json:"kind"`
 	Agent string                 `json:"agent"`
 	ID    string                 `json:"id"`
-	// Conversation and Digest are the conversation the page showed a document
-	// from and the digest of the text it showed, which an approve or decline of
-	// a document has to carry: its id is counted per conversation, so the id
-	// alone can name a document the person never saw.
+	// Digest is the digest of what the page showed, which every decision and
+	// answer has to carry. Conversation is the conversation the page showed it
+	// from, needed beside it for a document and a question: their ids are
+	// counted per conversation, so the id alone can name one the person never
+	// saw.
 	Conversation string `json:"conversation_id,omitempty"`
 	Digest       string `json:"digest,omitempty"`
 	Verdict      string `json:"verdict,omitempty"`
 	Reason       string `json:"reason,omitempty"`
 	Question     string `json:"question,omitempty"`
+	// Answer is the person's answer to a role's question: the number of an
+	// answer offered, or their own words.
+	Answer string `json:"answer,omitempty"`
 	// Passage is the passage of a document an ask is about, from the page for
 	// one document, in place of a decision: such an ask names no kind, agent
 	// or id. It carries a question, or an edit, never both.
@@ -352,13 +362,13 @@ func unboundReason(act string) string {
 
 // everyAct is every kind of act, for a session told what it cannot do before
 // it tries anything.
-const everyAct = "approve, decline, ask, or record a judgment"
+const everyAct = "approve, decline, answer, ask, or record a judgment"
 
 // triedAct names the act a request asks for, for its refusal to say. It is one
 // of the names here and never words of the request's own, and a request that
 // does not read is refused by a name for any act at its address.
 func triedAct(writer http.ResponseWriter, request *http.Request) string {
-	unread := "approve, decline, or record a judgment"
+	unread := "approve, decline, answer, or record a judgment"
 	if request.URL.Path == askPath {
 		unread = "ask a question"
 	}
@@ -377,6 +387,8 @@ func triedAct(writer http.ResponseWriter, request *http.Request) string {
 		return "ask about a passage"
 	case request.URL.Path == askPath:
 		return "ask a question"
+	case act.Kind == readmodel.DecisionConcern:
+		return "answer a question"
 	case act.Verdict == "approve":
 		return "approve"
 	case act.Verdict == "decline":
@@ -397,7 +409,7 @@ func (s *Server) serveSession(writer http.ResponseWriter, request *http.Request,
 	default:
 		answer.Person = person
 		answer.Acts = true
-		answer.Says = "this session is " + person.Name + ", and an approve, decline, or ask from here is recorded as theirs"
+		answer.Says = "this session is " + person.Name + ", and an approve, decline, answer, or ask from here is recorded as theirs"
 	}
 	writeJSON(writer, request, http.StatusOK, answer)
 }
@@ -426,7 +438,7 @@ func (s *Server) serveAct(writer http.ResponseWriter, request *http.Request, per
 	decoder := json.NewDecoder(io.LimitReader(request.Body, maxActBytes+1))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&act); err != nil {
-		refuse(writer, request, http.StatusBadRequest, "the act could not be read: it is one JSON object naming kind, agent, id, and verdict and reason, or question")
+		refuse(writer, request, http.StatusBadRequest, "the act could not be read: it is one JSON object naming kind, agent, id, and verdict and reason, or answer, or question")
 		return
 	}
 	if act.Judgment != nil {
@@ -467,15 +479,25 @@ func (s *Server) serveAct(writer http.ResponseWriter, request *http.Request, per
 		writeJSON(writer, request, http.StatusOK, actAnswer{Done: done, Person: person.Name, Decision: decision.Key()})
 		return
 	}
-	if decision.Kind == readmodel.DecisionDocument {
-		// Checked here so a stale page is answered at once; the conversation
-		// checks it again while it holds the record, which is the check that
-		// decides (chat.Session.DecideShownWrite).
-		if decision.Digest != act.Digest {
-			refuse(writer, request, http.StatusConflict, "the document waiting under that number now reads differently from the text this page showed. Nothing was done; look at it again before deciding")
+	// Checked here so a stale page is answered at once; for a document and a
+	// question the conversation checks it again while it holds the record, which
+	// is the check that decides (chat.Session.DecideShownWrite and
+	// AnswerShownConcern).
+	if decision.Digest != act.Digest {
+		refuse(writer, request, http.StatusConflict, "the "+decision.Label+" waiting under that id now reads differently from the text this page showed. Nothing was done; look at it again before deciding")
+		return
+	}
+	if decision.Kind != readmodel.DecisionAmendment {
+		decision.ConversationID = act.Conversation
+	}
+	if decision.Kind.Answered() {
+		done, err := s.actor.Answer(request.Context(), decision, act.Answer)
+		if err != nil {
+			refuse(writer, request, http.StatusConflict, "your answer was not sent: "+err.Error())
 			return
 		}
-		decision.ConversationID, decision.Digest = act.Conversation, act.Digest
+		writeJSON(writer, request, http.StatusOK, actAnswer{Done: done, Decided: true, Person: person.Name, Decision: decision.Key()})
+		return
 	}
 	done, err := s.actor.Decide(request.Context(), decision, act.Verdict == "approve", act.Reason)
 	if err != nil {
@@ -515,7 +537,7 @@ func (a actRequest) judgmentProblem(path string) string {
 	switch {
 	case path != decidePath:
 		return "a passage is judged at " + decidePath
-	case a.Passage != nil || a.Kind != "" || a.Agent != "" || a.ID != "" || a.Conversation != "" || a.Digest != "" || a.Verdict != "" || a.Reason != "" || a.Question != "":
+	case a.Passage != nil || a.Kind != "" || a.Agent != "" || a.ID != "" || a.Conversation != "" || a.Digest != "" || a.Verdict != "" || a.Reason != "" || a.Question != "" || a.Answer != "":
 		return "a judgment names the document's evidence and nothing else"
 	case !readmodel.ValidDocumentID(judgment.Document):
 		return "a judgment names the document by its id"
@@ -601,7 +623,7 @@ func (a actRequest) passageProblem(path string) string {
 	switch {
 	case path != askPath:
 		return "a passage is asked about at " + askPath + ", and nothing about it is decided"
-	case a.Kind != "" || a.Agent != "" || a.ID != "" || a.Conversation != "" || a.Digest != "" || a.Verdict != "" || a.Reason != "":
+	case a.Kind != "" || a.Agent != "" || a.ID != "" || a.Conversation != "" || a.Digest != "" || a.Verdict != "" || a.Reason != "" || a.Answer != "":
 		return "an ask about a passage names the passage and nothing waiting on a decision"
 	case !readmodel.ValidDocumentID(passage.Document):
 		return "an ask about a passage names the document it is in by its id"
@@ -650,16 +672,25 @@ func (a actRequest) problem(path string) string {
 		if strings.TrimSpace(a.Question) == "" {
 			return "an ask carries the question"
 		}
-		if a.Verdict != "" || a.Reason != "" {
-			return "an ask decides nothing, so it carries no verdict and no reason"
+		if a.Verdict != "" || a.Reason != "" || a.Answer != "" {
+			return "an ask decides nothing, so it carries no verdict, no reason and no answer"
 		}
 		return ""
 	}
-	if a.Kind.Answered() {
-		return fmt.Sprintf("a %s is answered in the conversation that raised it, not approved or declined; the pop-up gives the command that answers it", a.Kind.Label())
+	if strings.TrimSpace(a.Digest) == "" || a.Kind != readmodel.DecisionAmendment && strings.TrimSpace(a.Conversation) == "" {
+		return "a decision names the digest of the text shown, and the conversation it was shown from where it is held in one, so only what you were shown is decided; reload the page and decide again"
 	}
-	if a.Kind == readmodel.DecisionDocument && (strings.TrimSpace(a.Conversation) == "" || strings.TrimSpace(a.Digest) == "") {
-		return "an approve or decline of a document names the conversation it was shown from and the digest of the text shown, so only that document is decided; reload the page and decide again"
+	if a.Kind.Answered() {
+		switch {
+		case a.Verdict != "" || a.Reason != "" || a.Question != "":
+			return "a " + a.Kind.Label() + " is answered, not approved or declined, so an act on one carries the answer alone"
+		case strings.TrimSpace(a.Answer) == "":
+			return "an answer is needed: an empty one leaves the question open"
+		}
+		return ""
+	}
+	if a.Answer != "" {
+		return "a " + a.Kind.Label() + " is approved or declined, not answered"
 	}
 	if a.Verdict != "approve" && a.Verdict != "decline" {
 		return fmt.Sprintf("verdict %q is not one the dashboard takes; it takes \"approve\" and \"decline\"", a.Verdict)
@@ -674,19 +705,13 @@ func (a actRequest) problem(path string) string {
 // where they may. Asking about a decision is held to the same grant as making
 // it, because the ask is the first half of making it.
 func missingGrant(person Person, decision readmodel.OperatorDecision) string {
-	var needed []config.Grant
-	switch decision.Kind {
-	case readmodel.DecisionAmendment:
-		needed = append(needed, config.GrantDecideAmendments)
-		if decision.Owner == domain.RoleProductManager {
-			needed = append(needed, config.GrantOwnIntent)
-		}
-	default:
-		needed = append(needed, config.GrantOwnIntent)
+	deciding := "deciding"
+	if decision.Kind.Answered() {
+		deciding = "answering"
 	}
-	for _, grant := range needed {
+	for _, grant := range decision.NeededGrants() {
 		if !person.Holds(grant) {
-			return fmt.Sprintf("%s does not hold %q, which deciding a %s needs; nothing was done", person.Name, grant, decision.Label)
+			return fmt.Sprintf("%s does not hold %q, which %s a %s needs; nothing was done", person.Name, grant, deciding, decision.Label)
 		}
 	}
 	return ""

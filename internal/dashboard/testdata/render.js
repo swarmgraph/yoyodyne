@@ -331,10 +331,16 @@ function summaryFor(scenario) {
 
 // Who a session is, as /api/session answers: one bound to a person, and one
 // holding the shared token, which reads only.
-const boundSession = { person: { name: "mason-bryant", grants: ["own-intent", "direct-work", "decide-amendments"] }, says: "this session is mason-bryant, and an approve, decline, or ask from here is recorded as theirs", acts: true };
-const unboundSession = { says: "This page is using the dashboard's shared token, which can read everything but cannot approve, decline, ask, or record a judgment. That needs your own dashboard token: choose Use a different token and paste yours. If you have no token of your own yet, the section on deciding from the page in the operations guide says how to set one up.", acts: false };
+// waitingOnly is the sample of what waits on the operator, holding one kind of
+// it alone.
+const waitingOnly = (kind) => {
+  const standing = fixture("standing-decisions");
+  return Object.assign(standing, { operator_decisions: standing.operator_decisions.filter((decision) => decision.kind === kind) });
+};
+const boundSession = { person: { name: "mason-bryant", grants: ["own-intent", "direct-work", "decide-amendments"] }, says: "this session is mason-bryant, and an approve, decline, answer, or ask from here is recorded as theirs", acts: true };
+const unboundSession = { says: "This page is using the dashboard's shared token, which can read everything but cannot approve, decline, answer, ask, or record a judgment. That needs your own dashboard token: choose Use a different token and paste yours. If you have no token of your own yet, the section on deciding from the page in the operations guide says how to set one up.", acts: false };
 // unboundApproval is the refusal the shared token's approval gets, which names the act.
-const unboundApproval = refused(403, unboundSession.says.replace("approve, decline, ask, or record a judgment", "approve"));
+const unboundApproval = refused(403, unboundSession.says.replace("approve, decline, answer, ask, or record a judgment", "approve"));
 const unreachable = { unreachable: true };
 
 // items answers /api/items/<id> for the ids named, from the item fixtures.
@@ -759,7 +765,17 @@ const scenarios = pages.concat([
   // person's own token, entered there, is the one the approval is sent with.
   over("decide-switch", "decisions", { acts: { "/api/session": (held) => ok(held === "Bearer u" ? boundSession : unboundSession), "/api/acts/decide": (held) => (held === "Bearer u" ? ok({ done: "approved the proposed change amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d to v1-goals, under the Lead Product Manager's authority; nothing was written to v1-goals, and the Lead Product Manager makes the change", decided: true, person: "mason-bryant", decision: "amendment::amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d" }) : unboundApproval) }, open: [{ decide: "list" }, { act: "approve" }, { press: "decide-switch-token" }, { signin: "u" }, { decide: "list" }, { act: "approve" }] }),
   over("decide-loading", "decisions", { acts: { "/api/session": pending }, open: [{ decide: "list" }] }),
-  over("decide-empty", "decisions", { acts: { "/api/session": ok(boundSession) }, open: [{ decide: "list" }, { poll: { "/api/standing": ok(fixture("standing-busy")) } }] }),
+  // The last decision taken leaves the window saying that nothing else waits,
+  // with what was done beside it.
+  over("decide-empty", "decisions", { acts: { "/api/session": ok(boundSession), "/api/acts/decide": ok({ done: "approved the proposed change amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d to v1-goals", decided: true, person: "mason-bryant", decision: "amendment::amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d" }) },
+    open: [{ decide: "list" }, { poll: { "/api/standing": ok(waitingOnly("amendment")) } }, { act: "approve" }] }),
+  // A decision made elsewhere while the window is open on it stays, its acts off.
+  over("decide-elsewhere", "decisions", { acts: { "/api/session": ok(boundSession) }, open: [{ decide: "list" }, { act: "decline" }, { type: { "decide-reason": "not yet" } }, { poll: { "/api/standing": ok(waitingOnly("document")) } }] }),
+  // A question answered, by an offered answer's number typed alone, and one
+  // shown to a session that may not answer it.
+  over("decide-answer", "decisions", { acts: { "/api/session": ok(boundSession), "/api/acts/decide": ok({ done: "answered the Lead Product Manager's question about A billing page for hosted customers (c4807.1): Leave it out of scope\nThe Lead Product Manager is told your answer at its next turn. An answer starts no turn by itself, so nothing changes until then.", decided: true, person: "mason-bryant", decision: "concern:product-manager:c4807.1" }) },
+    open: [{ decide: "list" }, { act: "next" }, { type: { "decide-answer": "2" } }, { act: "answer-send" }] }),
+  over("decide-answer-unbound", "decisions", { acts: { "/api/session": ok(unboundSession) }, open: [{ decide: "list" }, { act: "next" }] }),
   over("decide-error", "decisions-unreadable", { acts: { "/api/session": ok(boundSession) }, open: [{ decide: "list" }] }),
   over("decide-closed", "decisions", { acts: { "/api/session": ok(boundSession) }, open: [{ decide: "list" }], escape: 1 }),
   // A document waiting for the operator's approval in the Lead Product
@@ -967,6 +983,7 @@ async function run(scenario, shared) {
           throw new Error(`${scenario.name}: there is no field ${id} to type into`);
         }
         field.value = step.type[id];
+        field.dispatch("input", {});
       });
       continue;
     }
@@ -1282,10 +1299,12 @@ async function main() {
     // decision shown and what was typed, and nothing goes anywhere else.
     const posted = rendered.requests.filter((request) => request.method !== "GET");
     const expectedActs = {
-      "decide-approve": ["/api/acts/decide", { kind: "amendment", agent: "", id: "amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d", verdict: "approve" }],
-      "decide-unbound": ["/api/acts/decide", { kind: "amendment", agent: "", id: "amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d", verdict: "approve" }],
-      "decide-decline": ["/api/acts/decide", { kind: "amendment", agent: "", id: "amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d", verdict: "decline", reason: "the goal already says this" }],
+      "decide-approve": ["/api/acts/decide", { kind: "amendment", agent: "", id: "amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d", digest: "sha256:7c2b01", verdict: "approve" }],
+      "decide-unbound": ["/api/acts/decide", { kind: "amendment", agent: "", id: "amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d", digest: "sha256:7c2b01", verdict: "approve" }],
+      "decide-decline": ["/api/acts/decide", { kind: "amendment", agent: "", id: "amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d", digest: "sha256:7c2b01", verdict: "decline", reason: "the goal already says this" }],
       "decide-ask": ["/api/acts/ask", { kind: "amendment", agent: "", id: "amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d", question: "Which goal would it change?" }],
+      "decide-empty": ["/api/acts/decide", { kind: "amendment", agent: "", id: "amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d", digest: "sha256:7c2b01", verdict: "approve" }],
+      "decide-answer": ["/api/acts/decide", { kind: "concern", agent: "product-manager", id: "c4807.1", conversation_id: "chat-91253e0e070c17b0663651cc48602122", digest: "sha256:c48071", answer: "2" }],
       "decide-document-approve": ["/api/acts/decide", { kind: "document", agent: "product-manager", id: "document-2328.1", conversation_id: "chat-91253e0e070c17b0663651cc48602122", digest: "sha256:2328a1", verdict: "approve" }],
       "decide-document-decline": ["/api/acts/decide", { kind: "document", agent: "product-manager", id: "document-2328.1", conversation_id: "chat-91253e0e070c17b0663651cc48602122", digest: "sha256:2328a1", verdict: "decline", reason: "" }],
       "decide-document-replaced": ["/api/acts/decide", { kind: "document", agent: "product-manager", id: "document-2328.1", conversation_id: "chat-0000000000000000000000000000beef", digest: "sha256:2328b2", verdict: "approve" }],
@@ -1301,7 +1320,7 @@ async function main() {
       after.forEach((request) => assert.strictEqual(request.authorization, "Bearer u", `${scenario.name}: ${request.url} after the press carried ${request.authorization}`));
     }
     if (scenario.name === "decide-switch") {
-      const approve = { kind: "amendment", agent: "", id: "amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d", verdict: "approve" };
+      const approve = { kind: "amendment", agent: "", id: "amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d", digest: "sha256:7c2b01", verdict: "approve" };
       assert.deepStrictEqual(posted.map((request) => [request.url, request.authorization, JSON.parse(request.body)]), [["/api/acts/decide", "Bearer t", approve], ["/api/acts/decide", "Bearer u", approve]]);
     } else if (expectedActs[scenario.name]) {
       const [where, body] = expectedActs[scenario.name];

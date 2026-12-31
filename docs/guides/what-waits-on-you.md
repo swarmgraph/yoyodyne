@@ -321,7 +321,8 @@ document document-4803.1, a revision of milestone-goals ("Milestone goals") writ
   is answered rather than approved: the two lines say what answering that the
   work should go ahead, and that it should not, lead to, and give the command
   `yoyo chat --message "answer c<turn>.<n> <your answer>"` with any answers
-  the role offered, by number.
+  the role offered, by number. The dashboard takes the same answer
+  [with no command](deciding-from-the-dashboard-page.md#answering-a-question).
 - **Why it is yours** ends on the reason from your closed list.
 - **Not in its record** names any of these the record does not hold — a
   document written with no reason, a revision whose current text could not be
