@@ -418,6 +418,27 @@
       "decide": "closed"
     }
   },
+  "reports-out-of-date": {
+    "page": "ready",
+    "sections": {
+      "roles": "hidden",
+      "waiting": "hidden",
+      "factory": "hidden",
+      "spend": "hidden",
+      "throughput": "hidden",
+      "managers": "hidden",
+      "yours": "empty",
+      "summary": "ready",
+      "work-items": "ready",
+      "reports": "ready"
+    },
+    "popups": {
+      "grouping": "closed",
+      "card": "closed",
+      "report": "closed",
+      "decide": "closed"
+    }
+  },
   "mcp-calls-unreadable": {
     "page": "ready",
     "sections": {
@@ -1768,6 +1789,27 @@
     }
   },
   "accomplished": {
+    "page": "ready",
+    "sections": {
+      "yours": "ready",
+      "summary": "ready",
+      "work-items": "ready",
+      "roles": "ready",
+      "waiting": "ready",
+      "factory": "ready",
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
+    },
+    "popups": {
+      "grouping": "ready",
+      "card": "closed",
+      "report": "closed",
+      "decide": "closed"
+    }
+  },
+  "accomplished-out-of-date": {
     "page": "ready",
     "sections": {
       "yours": "ready",

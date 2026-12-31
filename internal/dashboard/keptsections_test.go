@@ -45,7 +45,9 @@ func (r recordsReader) Spend(ctx context.Context) (readmodel.Spend, error) {
 // spend, the throughput, and the runs in flight are each served as they were
 // last read, with that time and the failure, and the reports, whose own records
 // read, are served as they are now. The summary says which of its answers are
-// old. Once the records read again so does everything, and nothing is old.
+// old. Once the records read again so does everything, and nothing is old. Then
+// the reports are made unreadable in the same way: the report filed is still
+// listed, as it was last read, and not among this reading's problems.
 func TestSectionsKeepTheirLastGoodFiguresWhenTheRecordsOnDiskCannotBeRead(t *testing.T) {
 	t.Parallel()
 	must := func(err error) {
@@ -170,7 +172,7 @@ func TestSectionsKeepTheirLastGoodFiguresWhenTheRecordsOnDiskCannotBeRead(t *tes
 	id, err := report.NewID()
 	must(err)
 	must(reports.Append(report.Report{SchemaVersion: report.SchemaVersion, ID: id, ProductID: product, RepositoryID: "yoyodyne", RunID: going,
-		Role: domain.RoleDeveloper, Severity: report.SeverityNote, Message: "filed while the runs could not be read", RecordedAt: start}))
+		Role: domain.RoleDeveloper, For: domain.RoleArchitect, Severity: report.SeverityNote, Message: "filed while the runs could not be read", RecordedAt: start}))
 	again()
 	check("with the run records unreadable", start, true, 1)
 	again()
@@ -180,4 +182,53 @@ func TestSectionsKeepTheirLastGoodFiguresWhenTheRecordsOnDiskCannotBeRead(t *tes
 	must(os.Rename(aside, runs.Root()))
 	again()
 	check("with them back", clock.now(), false, 1)
+
+	// listed holds the list of reports to the one filed, with the time it was
+	// filed, and the reports to when they were read.
+	listed := func(when string, taken time.Time, failing bool) {
+		t.Helper()
+		var standing served
+		body := get("/api/standing", &standing)
+		health := standing.SectionHealth["reports"]
+		if !health.TakenAt.Equal(taken) || health.OutOfDate() != failing || standing.Reports.Collected != 1 || standing.ReportsProblem != "" {
+			t.Fatalf("%s: the reports say %+v: %s", when, health, body)
+		}
+		if len(standing.ReportGroups) != 1 || len(standing.ReportGroups[0].Entries) != 1 {
+			t.Fatalf("%s: the report filed is not listed: %s", when, body)
+		}
+		identity := standing.ReportGroups[0].Entries[0].Identity
+		entry := func(problems []readmodel.Problem) *readmodel.Problem {
+			for index := range problems {
+				if problems[index].Identity == identity {
+					return &problems[index]
+				}
+			}
+			return nil
+		}
+		current, kept := entry(standing.Problems), entry(standing.KeptReports)
+		if failing {
+			current, kept = kept, current
+			if !strings.Contains(health.Failure, "the collected reports could not be read") || !health.FailedAt.Equal(clock.now()) {
+				t.Fatalf("%s: the reports say %+v", when, health)
+			}
+		}
+		if current == nil || kept != nil || current.Since == nil || !current.Since.Equal(start) || current.Entry.Report == nil || current.Entry.Report.ID != id {
+			t.Fatalf("%s: the entry of the report filed: %s", when, body)
+		}
+		if running := standing.SectionHealth["running"]; running.OutOfDate() || !running.TakenAt.Equal(clock.now()) {
+			t.Fatalf("%s: the runs in flight did not keep updating: %+v", when, running)
+		}
+	}
+	read := clock.now()
+	listed("with the reports read", read, false)
+	must(os.Rename(reports.Path(), reports.Path()+"-aside"))
+	must(os.Mkdir(reports.Path(), 0o700))
+	again()
+	listed("with the reports unreadable", read, true)
+	again()
+	listed("with them still unreadable", read, true)
+	must(os.Remove(reports.Path()))
+	must(os.Rename(reports.Path()+"-aside", reports.Path()))
+	again()
+	listed("with the reports back", clock.now(), false)
 }

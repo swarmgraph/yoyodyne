@@ -1468,7 +1468,8 @@ var standingWarningAgeSeconds = 5 * 60;
   // renderReports is the reports line yoyo status prints, and under it the
   // same figures for each addressee, in the words the model gives them: how
   // many wait on it, how many of those are critical, and whether a recurring
-  // pass reads them; then the reports themselves, in the read model's groups.
+  // pass reads them; then the reports themselves, in the read model's groups,
+  // whose entries are in kept_reports where the reports are an earlier reading's.
   // The section is shown only where a report stands unhandled, as the
   // terminal prints the line only then, or where the reports could not be
   // read.
@@ -1487,7 +1488,7 @@ var standingWarningAgeSeconds = 5 * 60;
     clear(groups);
     var reportGroups = (standing && standing.report_groups) || [];
     if (reportGroups.length > 0) {
-      groups.appendChild(renderReportGroups(reportGroups, standing.problems || []));
+      groups.appendChild(renderReportGroups(reportGroups, (standing.problems || []).concat(standing.kept_reports || [])));
     }
     var problem = standing ? standing.reports_problem : "";
     setHidden(document.getElementById("reports"), list.firstChild === null && reportGroups.length === 0 && !problem);
@@ -2719,6 +2720,16 @@ var standingWarningAgeSeconds = 5 * 60;
     return listing(key, "", "the page asked for a grouping it does not have", "", "", []);
   }
 
+  // notedAge is a listing's note, with when its figures were read and why
+  // nothing newer is shown where the reading behind it is old.
+  function notedAge(note, what, reading) {
+    var said = snapshotNote(what, reading);
+    if (!said) {
+      return note;
+    }
+    return (note ? note + ". " : "") + said + " It was read at " + moment(reading.snapshot.taken_at) + ".";
+  }
+
   function landedGrouping(which) {
     var throughput = model.throughput;
     var label = which === "week" ? "last 7 days" : "today";
@@ -2727,7 +2738,7 @@ var standingWarningAgeSeconds = 5 * 60;
       return { title: title, note: "", state: model.throughputError ? "error" : "loading", waiting: "Reading what the runs came to…", problem: model.throughputError, remedy: whatToDoAboutTheThroughput() };
     }
     var period = windowNamed(throughput, label);
-    return listing(title, period ? (which === "week" ? "runs whose work reached the target branch from " + period.since + ", local days, newest first" : "runs whose work reached the target branch since midnight, local time, newest first") : "",
+    return listing(title, notedAge(period ? (which === "week" ? "runs whose work reached the target branch from " + period.since + ", local days, newest first" : "runs whose work reached the target branch since midnight, local time, newest first") : "", "the throughput", throughput),
       throughput.runs_problem, whatToDoAboutTheThroughput(), "No run landed its work " + label + ".",
       (period && period.landed_items ? period.landed_items : []).map(function (run) { return { id: run.work_item_id, title: run.title, detail: "landed " + moment(run.landed_at) }; }));
   }
@@ -2748,6 +2759,7 @@ var standingWarningAgeSeconds = 5 * 60;
     if (!spend) {
       return { title: title, note: note, state: model.spendError ? "error" : "loading", waiting: "Pricing the last thirty days…", problem: model.spendError, remedy: whatToDoAboutTheSpend() };
     }
+    note = notedAge(note, "the spend", spend);
     if (!spend.problem && spentNothing(spend)) {
       return listing(title, note, "", "", nothingSpent(spend), []);
     }
@@ -2799,6 +2811,7 @@ var standingWarningAgeSeconds = 5 * 60;
     if (!reading) {
       return { title: title, note: note, state: model.accomplishmentError ? "error" : "loading", waiting: "Reading what each pass, review, and item came to…", problem: model.accomplishmentError, remedy: remedy };
     }
+    note = notedAge(note, "what the spend accomplished", reading);
     if (reading.problem) {
       return listing(title, note, reading.problem, remedy, "", []);
     }

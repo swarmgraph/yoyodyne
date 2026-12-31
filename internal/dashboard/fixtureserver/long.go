@@ -81,12 +81,13 @@ var longLists = []longList{
 
 // longExempt are the lists of the standing the page's script reads that the
 // long sample leaves as the busy sample has them, each with why it is never
-// long.
+// long or which lengthened list shows it.
 var longExempt = map[string]string{
 	"developer_slots":             "one entry per configured developer slot, which is a handful on any machine, and the page lists only the idle ones",
 	"batch_pull_request_says":     "one sentence for each target branch, and a project has one or two",
 	"team_branch_update_says":     "one sentence for each target branch, and a project has one or two",
 	"waiting_for_team_merge_says": "one sentence for each target branch, and a project has one or two",
+	"kept_reports":                "the entries report_groups names, carried only where the reports are an earlier reading's, and drawn as the rows of report_groups, which is lengthened",
 	"role_availability":           "one entry for each management role and program manager instance the project configures, a handful, and only the unavailable ones are drawn",
 }
 

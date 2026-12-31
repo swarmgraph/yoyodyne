@@ -1100,6 +1100,10 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			"No conversation has a turn in flight.",
 			"The latest reading of the records not yet shared with the team failed at 14:05 UTC",
 		},
+		"reports-out-of-date": {
+			"The latest reading of the reports failed at 14:05 UTC — the collected reports could not be read: permission denied — so what is shown was read at 13:50 UTC and may be out of date.",
+			"For the development manager: 1", "the merge queue has stopped landing",
+		},
 		"mcp-calls-unreadable": {"Could not be read: the record of MCP calls could not be read: read the MCP call record 20260919-4242.jsonl: permission denied"},
 		// Each intake query by its name and the line the read model writes for
 		// it, the words yoyo status prints; the standing carries no message's
@@ -1264,6 +1268,10 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			`<span class="grouping-title grouping-day">2026-08-21</span>`, "no priced record reaches this far back",
 			"$4.25 from 2 invocations whose moment could not be read, counted in every window above and on no day here",
 			"1 exchange record could not be read, so every figure here and above is at least what it says",
+		},
+		"accomplished-out-of-date": {
+			"The dashboard's last reading of what the spend accomplished failed — the spend log could not be read: permission denied — so what is shown is the reading taken 30 minutes ago. It was read at 13:35 UTC.",
+			"By role, with what each management role's passes led to",
 		},
 		"spend-days-empty": {`<h2 id="grouping-heading" class="popup-title">Spend by day</h2>`, `<p id="grouping-empty" class="empty">Nothing is recorded as spent: no run, conversation, branch review, side thread, or exchange here has a priced record.</p>`},
 		"spend-days-error": {`<h2 id="grouping-heading" class="popup-title">Spend by day</h2>`, "the spend could not be read: open streams: input/output error", "yoyo status --spend 30 prices the same records"},

@@ -88,7 +88,10 @@ var standingSections = []standingSection{
 		}},
 	{"reports", "the reports",
 		func(s *Standing) *string { return &s.ReportsProblem }, nil,
-		func(to, from *Standing) { to.Reports, to.ReportsSays = from.Reports, from.ReportsSays }},
+		func(to, from *Standing) {
+			to.Reports, to.ReportsSays, to.ReportGroups = from.Reports, from.ReportsSays, from.ReportGroups
+			to.KeptReports = from.listedReports()
+		}},
 	{sectionMergeQueues, "the merge queues",
 		func(s *Standing) *string { return &s.MergeQueuesProblem },
 		func(s *Standing) bool {
@@ -180,6 +183,22 @@ func (k *KeptSections) Keep(standing *Standing) {
 		}
 		standing.SectionHealth[section.name] = health
 	}
+}
+
+// listedReports is the entries the report groups name, from the problems list of
+// the reading that made the groups or, in a section already kept, from
+// KeptReports.
+func (s *Standing) listedReports() []Problem {
+	listed := listedIdentities(s.ReportGroups)
+	var reports []Problem
+	for _, from := range [][]Problem{s.Problems, s.KeptReports} {
+		for _, problem := range from {
+			if listed[problem.Identity] {
+				reports = append(reports, problem)
+			}
+		}
+	}
+	return reports
 }
 
 // alsoName adds the names of items this standing does not name. The map is

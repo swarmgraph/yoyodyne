@@ -283,7 +283,9 @@ With every epic ended the section is named in the line at the foot.
    sum of the seven newest lines of the listing behind it. Under the two, a
    label — *Every day for the past 30 days* — opens
    [that listing](#opening-the-month-of-spend), and another what the spend
-   accomplished.
+   accomplished. Either listing, like the listings of what landed, says under
+   its title when its figures were read and why nothing newer is shown, where
+   the latest reading of them failed.
 11. **What finished** — two columns, today and the last seven days, each labeled
    with the local days it covers: how many runs landed their work on the target
    branch, with *List the N items* opening those runs; the other endings, in the run history's own words (stopped on a

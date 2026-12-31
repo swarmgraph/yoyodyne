@@ -575,6 +575,12 @@ const pages = [
     records_not_shared: { what: "the records not yet shared with the team", taken_at: "2026-09-19T13:52:09Z", failure: "the records not yet shared with the team could not be read: permission denied", failed_at: "2026-09-19T14:05:09Z" },
     running: { what: "the runs in flight", taken_at: "2026-09-19T14:05:09Z" }
   } })), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
+  // The reports kept from an earlier reading: their entries are in kept_reports
+  // and not among the problems this reading found.
+  { name: "reports-out-of-date", token: "t", standing: ok(Object.assign(fixture("standing-quiet"), {
+    report_groups: outsideReports.report_groups.slice(0, 1), kept_reports: [critical],
+    section_health: { reports: { what: "the reports", taken_at: "2026-09-19T13:50:09Z", failure: "the collected reports could not be read: permission denied", failed_at: "2026-09-19T14:05:09Z" } }
+  })), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
   { name: "mcp-calls-unreadable", token: "t", standing: ok(fixture("standing-mcp-calls-unreadable")), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
   { name: "intake-queries", token: "t", standing: ok(fixture("standing-intake-queries")), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
   { name: "intake-queries-unreadable", token: "t", standing: ok(fixture("standing-intake-queries-unreadable")), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
@@ -716,6 +722,9 @@ const scenarios = pages.concat([
   // What the spend accomplished, asked for when its listing is opened: read,
   // still being read, and refused.
   over("accomplished", "busy", { asks: { "/api/accomplishment": ok(fixture("accomplishment-busy")) }, open: [{ grouping: "accomplished" }] }),
+  // Opened after a later build of it failed: the figures are the earlier
+  // reading's, said beside when they were read and what the failure was.
+  over("accomplished-out-of-date", "busy", { asks: { "/api/accomplishment": ok(aged(fixture("accomplishment-busy"), { taken_at: "2026-09-19T13:35:09Z", age_seconds: 1800, interval_seconds: 900, failure: "the spend log could not be read: permission denied", failed_at: "2026-09-19T14:05:09Z" })) }, open: [{ grouping: "accomplished" }] }),
   over("accomplished-loading", "busy", { asks: { "/api/accomplishment": pending }, open: [{ grouping: "accomplished" }] }),
   over("accomplished-error", "busy", { asks: { "/api/accomplishment": refused(503, "the state root could not be resolved") }, open: [{ grouping: "accomplished" }] }),
   over("grouping-card", "busy", { items: landedCard, open: [{ grouping: "landed:week" }, { item: "yoyodyne-ifd.439" }] }),

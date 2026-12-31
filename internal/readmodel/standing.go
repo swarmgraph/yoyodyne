@@ -1071,6 +1071,10 @@ type Standing struct {
 	// while epic mode is on those no role's pass will start for last and
 	// uncounted (blockedgroups.go, GroupReports).
 	ReportGroups []BlockedGroup `json:"report_groups"`
+	// KeptReports is the entries ReportGroups names, carried only where the
+	// reports shown are from an earlier reading (keptsections.go). They are
+	// not in Problems, which lists what this reading found.
+	KeptReports []Problem `json:"kept_reports,omitempty"`
 	// HandedOnTasks is each clean-up the maintenance pass handed to the
 	// development manager after it failed the same way three passes in a row,
 	// which puts its run's entries among the leftovers of finished work.

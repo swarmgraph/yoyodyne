@@ -256,7 +256,9 @@ failure said (`failure`) and when (`failed_at`). The sections kept this way are
 `running`, `working`, `not_startable`, `reports`, `merge_queues`, `mcp_calls`,
 `intake_queries`, `waiting_for_team_merge`, `batch_pull_request`,
 `records_not_shared`, `team_branch_updates`, `usage_windows`,
-`owner_interventions` and `raised_items`. A section never read since the
+`owner_interventions` and `raised_items`. Where the reports are kept, the entries
+that `report_groups` lists are under `kept_reports` rather than in `problems`,
+which holds only what this reading found. A section never read since the
 dashboard started has no `taken_at`, and its problem field, such as
 `running_problem`, says why in place of figures. Otherwise a problem field means
 the figures beside it are this reading's and incomplete. `/api/summary` says
