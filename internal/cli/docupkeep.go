@@ -99,7 +99,7 @@ func documentUpkeepPass(configPath string) (doccheck.UpkeepPass, error) {
 		return doccheck.UpkeepPass{}, err
 	}
 	cfg := parts.config
-	name := agentNameForRole(cfg, domain.RoleArchitect)
+	name := cfg.AgentNameForRole(domain.RoleArchitect)
 	architect, ok := cfg.Agents[name]
 	if !ok {
 		return doccheck.UpkeepPass{}, errors.New("no agent is configured for the architect, whose provider the document pass runs on")
@@ -566,7 +566,7 @@ func upkeepRoomFor(resolved config.Resolved) func() (int, error) {
 		if err != nil {
 			return 0, err
 		}
-		architect := agentNameForRole(resolved.Config, domain.RoleArchitect)
+		architect := resolved.Config.AgentNameForRole(domain.RoleArchitect)
 		free, _, err := upkeepRoom(stateRoot, resolved.Config.Product.ID, runstate.ConversationIdentity{Agent: UpkeepConversationName(architect), Role: domain.RoleArchitect})
 		return free, err
 	}

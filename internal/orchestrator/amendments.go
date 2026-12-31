@@ -52,7 +52,7 @@ func (a *activeRun) collectAmendmentsWithoutToolAudit(role domain.AgentRole, ent
 	}
 	collected, problem := amendment.Collect(entries, amendment.Attribution{
 		Role:         role,
-		Agent:        a.pipeline.agentNameForRole(role),
+		Agent:        a.pipeline.Config.AgentNameForRole(role),
 		RunID:        a.state.RunID,
 		WorkItemID:   a.state.WorkItemID,
 		ProductID:    a.pipeline.Config.Product.ID,

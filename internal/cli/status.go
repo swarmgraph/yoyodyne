@@ -1301,7 +1301,7 @@ func documentConfirmations(repository string, cfg config.Config) documentConfirm
 	return documentConfirmer{
 		store:                   artifactStore(repository, cfg.Product),
 		policy:                  artifact.Policy{Brief: cfg.Approvals.Brief, Goals: cfg.Approvals.Goals, Designs: cfg.Approvals.Designs, SpecificationsHome: cfg.Product.Specifications},
-		integratesAutomatically: cfg.Approvals.Integration == domain.ApprovalAutomatic,
+		integratesAutomatically: !cfg.ChangeLands(false).ByPerson(),
 		now:                     time.Now,
 	}
 }
@@ -1438,7 +1438,7 @@ func programManagerInstances(cfg config.Config) []readmodel.ProgramManagerInstan
 func managementRoles(cfg config.Config) []readmodel.ManagedRole {
 	var roles []readmodel.ManagedRole
 	for _, role := range []domain.AgentRole{domain.RoleProductManager, domain.RoleDevelopmentManager, domain.RoleArchitect} {
-		agent := agentNameForRole(cfg, role)
+		agent := cfg.AgentNameForRole(role)
 		if agent == "" {
 			continue
 		}
@@ -1481,7 +1481,7 @@ func pullConversations(parts components) readmodel.Conversations {
 // developer does. A usage window holds intake only where it closes every one of
 // them, because a mapped model the provider still serves is work that can run.
 func developerEndpoints(cfg config.Config) []readmodel.AgentEndpoint {
-	name := agentNameForRole(cfg, domain.RoleDeveloper)
+	name := cfg.AgentNameForRole(domain.RoleDeveloper)
 	if name == "" {
 		return nil
 	}

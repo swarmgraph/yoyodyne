@@ -3,7 +3,6 @@ package cli
 import (
 	"fmt"
 	"io"
-	"sort"
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/config"
@@ -13,27 +12,21 @@ import (
 
 // configuredRouting resolves the pair the configuration gives a role now, the
 // way a new run would be pinned: the developer's for its slot and labels, and
-// the reviewer's. The agent of each role is the first by name, as the
-// pipeline picks it. It is shown beside a run's pinned pair as the published
+// the reviewer's. The agent of each role is the one the pipeline picks
+// (config.Config.AgentNameForRole). It is shown beside a run's pinned pair as the published
 // setting, never as what the run used.
 func configuredRouting(resolved config.Resolved) runstate.ConfiguredPair {
 	return func(role domain.AgentRole, slot int, labels []string) (runstate.RoutingSnapshot, error) {
-		names := make([]string, 0, len(resolved.Config.Agents))
-		for name, agent := range resolved.Config.Agents {
-			if agent.Role == role {
-				names = append(names, name)
-			}
-		}
-		if len(names) == 0 {
+		name := resolved.Config.AgentNameForRole(role)
+		if name == "" {
 			return runstate.RoutingSnapshot{}, fmt.Errorf("the configuration names no %s", role)
 		}
-		sort.Strings(names)
 		var pair config.ResolvedEndpointPair
 		var err error
 		if role == domain.RoleReviewer {
-			pair, err = resolved.ResolveReviewerEndpoints(names[0])
+			pair, err = resolved.ResolveReviewerEndpoints(name)
 		} else {
-			pair, err = resolved.ResolveDeveloperEndpoints(slot, names[0], labels)
+			pair, err = resolved.ResolveDeveloperEndpoints(slot, name, labels)
 		}
 		if err != nil {
 			return runstate.RoutingSnapshot{}, err

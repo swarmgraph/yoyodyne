@@ -73,7 +73,7 @@ func (a *activeRun) collectReportsWithoutToolAudit(role domain.AgentRole, entrie
 	}
 	collected, err := report.Collect(entries, report.Attribution{
 		Role:       role,
-		Agent:      a.pipeline.agentNameForRole(role),
+		Agent:      a.pipeline.Config.AgentNameForRole(role),
 		RunID:      a.state.RunID,
 		WorkItemID: a.state.WorkItemID,
 		// The build the run's record pins rather than this process's own: a run
@@ -240,17 +240,6 @@ func (a *activeRun) addReportProblem(problem string) {
 		a.outcome.ReportProblem += "; " + problem
 	}
 	a.state.ReportProblem = runstate.RecordChannelProblem(a.outcome.ReportProblem)
-}
-
-// agentNameForRole names the configured agent that fills a role, so a report
-// says which agent made it and not only which contract it was working under.
-func (p Pipeline) agentNameForRole(role domain.AgentRole) string {
-	for _, name := range p.agentNames() {
-		if p.Config.Agents[name].Role == role {
-			return name
-		}
-	}
-	return ""
 }
 
 // findReferences is what finds the work items a report's message names as it

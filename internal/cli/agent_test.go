@@ -327,8 +327,8 @@ func TestNamingAnAgentAddressesThatAgentRatherThanItsRole(t *testing.T) {
 	// The sibling that is not named is the one the role alone resolves to, so a
 	// conversation that reached it would be indistinguishable from one that
 	// ignored the name. That is what makes the assertions below discriminating.
-	if agentNameForRole(cfg, domain.RoleArchitect) != "house-architect" {
-		t.Fatalf("the role resolves to %q, so this test proves nothing", agentNameForRole(cfg, domain.RoleArchitect))
+	if cfg.AgentNameForRole(domain.RoleArchitect) != "house-architect" {
+		t.Fatalf("the role resolves to %q, so this test proves nothing", cfg.AgentNameForRole(domain.RoleArchitect))
 	}
 
 	// What the command line resolved travels on to the conversation: the name as

@@ -39,6 +39,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/oneline"
 	"github.com/mason-bryant/yoyodyne/internal/publish"
@@ -185,17 +186,11 @@ func (p MergeQueuePromoter) candidatePaths() changedPathReader {
 // admitsToMergeQueue reports whether an approved change of this run goes to
 // the merge queue rather than being promoted by the run.
 func (a *activeRun) admitsToMergeQueue() bool {
-	p := a.pipeline
-	// The merge queue lands into the project's target branch, so a landing in
-	// the companion intent repository is promoted by the run itself.
-	if a.landsInIntentRepository() {
-		return false
-	}
 	// A confirmed document and a run that brings a file in go through the queue
 	// like any approved change: with the queue on, nothing replays a change
 	// onto a target that moved, so one kept out could land on a target its
 	// checks never saw (outsidefilequeue.go).
-	return p.Config.Execution.MergeQueue && p.MergeQueue != nil
+	return a.landing() == config.MergeQueueLands && a.pipeline.MergeQueue != nil
 }
 
 // admitToMergeQueue admits the run's approved change to its target's queue and

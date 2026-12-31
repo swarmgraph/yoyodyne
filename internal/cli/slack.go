@@ -1310,7 +1310,7 @@ func slackDocket(stateRoot string, productID domain.ProductID, stuckMergeAge tim
 // Product Manager's own time_limits.slack_turn, since hers is the only
 // conversation the channel reaches, or the harness's figure.
 func slackTurnLimit(cfg config.Config) time.Duration {
-	return agentForRole(cfg, domain.RoleProductManager).TimeLimits.SlackTurnLimit()
+	return cfg.AgentForRole(domain.RoleProductManager).TimeLimits.SlackTurnLimit()
 }
 
 // slackMergeQueues is the merge queues the sink reads the day's moves with,

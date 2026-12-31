@@ -242,7 +242,7 @@ func TestAMergeHandedBackBecauseItsCheckNeverStartedLeavesTheChangeNotAtFault(t 
 	f, runs, handback := releasedRunHandback(t)
 	f.tracker.Item.Status = "in_progress"
 	handback.Reason = "its queued merge was withdrawn: " + outsideFailureLead + "GitHub never started the required check build on pull request 41; no repair attempt is charged for it, and the change is not at fault"
-	if err := (MergeQueueRunHandback{Store: runs, Tracker: f.tracker}).HandBack(context.Background(), f.entry, handback); err != nil {
+	if _, err := (MergeQueueRunHandback{Store: runs, Tracker: f.tracker}).HandBack(context.Background(), f.entry, handback); err != nil {
 		t.Fatalf("HandBack() error = %v", err)
 	}
 	saved := f.run.latest()

@@ -30,11 +30,11 @@ func (a *activeRun) spendAttribution(role domain.AgentRole, phase runstate.Spend
 	conflict, handback := a.state.SpendsForConflict()
 	return spend.Attribution{
 		ProductID:      p.Config.Product.ID,
-		Agent:          p.agentNameForRole(role),
+		Agent:          p.Config.AgentNameForRole(role),
 		Phase:          phase,
 		AccountAlias:   a.state.AccountAlias,
 		ConfigRevision: a.state.ConfigRevision,
-		Backend:        p.agentForRole(role).Backend,
+		Backend:        p.Config.AgentForRole(role).Backend,
 		RunID:          a.state.RunID,
 		WorkItemID:     a.state.WorkItemID,
 		Billing:        p.Config.AccountBilling(a.state.AccountAlias),
@@ -76,7 +76,7 @@ func (b BranchReviewer) spendAttribution(reviewID string) spend.Attribution {
 		Phase:          runstate.SpendPhaseReview,
 		AccountAlias:   b.account().Alias,
 		ConfigRevision: b.Config.Revision(),
-		Backend:        Pipeline{Config: b.Config}.agentForRole(domain.RoleReviewer).Backend,
+		Backend:        b.Config.AgentForRole(domain.RoleReviewer).Backend,
 		BranchReviewID: reviewID,
 		Billing:        b.Config.AccountBilling(b.account().Alias),
 	}

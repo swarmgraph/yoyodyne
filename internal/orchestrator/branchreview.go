@@ -639,7 +639,7 @@ func (b BranchReviewer) noteReportProblem(outcome *BranchReviewOutcome, cause er
 // agentName names the configured agent that filled the reviewer role, so a
 // report says which agent made it and not only which contract it worked under.
 func (b BranchReviewer) agentName() string {
-	return Pipeline{Config: b.Config}.agentNameForRole(domain.RoleReviewer)
+	return b.Config.AgentNameForRole(domain.RoleReviewer)
 }
 
 // account is where this branch review is made. A branch review has no run to be

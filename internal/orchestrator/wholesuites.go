@@ -48,7 +48,7 @@ func (p Pipeline) suiteRuns() suiteRuns {
 		return runs
 	}
 	runs.forge = ci.Required
-	if !p.Config.Execution.MergeQueue || p.MergeQueue == nil || !p.forgeChecksStandIn() {
+	if p.landing() != config.MergeQueueLands || p.MergeQueue == nil || !p.forgeChecksStandIn() {
 		// The approved change still meets every declared check on this machine
 		// before it lands (checkCandidateWhole).
 		return runs

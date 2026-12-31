@@ -90,7 +90,7 @@ func (p Pipeline) reviewerPair() (config.ResolvedEndpointPair, bool, error) {
 // resolvedReviewerPair is reviewerPair without the run store, which the merge
 // queue's review, keeping its routing on the queue's generation, does not need.
 func (p Pipeline) resolvedReviewerPair() (config.ResolvedEndpointPair, bool, error) {
-	name := p.agentNameForRole(domain.RoleReviewer)
+	name := p.Config.AgentNameForRole(domain.RoleReviewer)
 	if name == "" || p.ReviewerFor == nil {
 		return config.ResolvedEndpointPair{}, false, nil
 	}

@@ -80,7 +80,7 @@ func documentChecker(configPath string) (doccheck.Checker, error) {
 		return doccheck.Checker{}, err
 	}
 	cfg := parts.config
-	name := agentNameForRole(cfg, domain.RoleArchitect)
+	name := cfg.AgentNameForRole(domain.RoleArchitect)
 	architect, ok := cfg.Agents[name]
 	if !ok {
 		return doccheck.Checker{}, errors.New("no agent is configured for the architect, whose provider the quick check runs on")

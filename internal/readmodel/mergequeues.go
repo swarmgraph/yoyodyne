@@ -167,11 +167,10 @@ func pathWords(path runstate.MergeQueueLandingPath, target string) string {
 	return "by a way this build does not know"
 }
 
-// handbackWords is what became of a change handed back, in ordinary words.
+// handbackWords is why a change came back from the queue, in ordinary words.
+// Who has it now is givenWords.
 func handbackWords(continuation runstate.MergeQueueContinuation) string {
 	switch continuation {
-	case runstate.MergeQueueContinueRepair:
-		return "sent back to its run for repair"
 	case runstate.MergeQueueBudgetExhausted:
 		return "sent back with its repair attempts used up"
 	case runstate.MergeQueueMissingPrerequisite:
@@ -180,6 +179,41 @@ func handbackWords(continuation runstate.MergeQueueContinuation) string {
 		return "sent back, but no single change can be named as the cause"
 	}
 	return "sent back"
+}
+
+// givenWords is who the queue gave a sent-back change to and when, or that
+// nobody has it and why, from the queue's record of what became of it. It never
+// says who was expected to move next: until the queue's step has finished,
+// nobody has been given the change. A record from before what became of a
+// change was kept still says where the change was put on the development
+// manager's list.
+func givenWords(handback runstate.MergeQueueHandback) string {
+	given := handback.GivenAt()
+	if given == nil {
+		return "not given to anybody yet"
+	}
+	at := localMoment(*given)
+	if handback.Became == nil {
+		if handback.AwaitsDevelopmentManager() {
+			return "given to the development manager at " + at
+		}
+		return "who was given it is not recorded"
+	}
+	switch handback.Became.Answer {
+	case runstate.HandbackToDeveloper:
+		return "given to the developer at " + at + " to bring it up to date"
+	case runstate.HandbackToDevelopmentManager:
+		return "given to the development manager at " + at
+	case runstate.HandbackToDocumentOwner:
+		return fmt.Sprintf("given to the %s, who owns the document, at %s", handback.Became.Owner.Title(), at)
+	case runstate.HandbackBackInQueue:
+		return "put back in the queue at " + at + ", because it merges again as it is"
+	case runstate.HandbackTakenUpByHarness:
+		return "taken up again by the harness at " + at
+	case runstate.HandbackItemClosed:
+		return "given to nobody, because its work item was already closed"
+	}
+	return "given to somebody this build does not know at " + at
 }
 
 // modeWords is a queue mode in ordinary words.
@@ -834,14 +868,14 @@ func placedByLanding(read *QueueEntryStanding, landing runstate.MergeQueueLandin
 			}
 		}()
 		if handback.Continuation == runstate.MergeQueueReleased {
-			read.State, read.Why = QueueEntryReleased, handback.Reason
+			read.State, read.Why = QueueEntryReleased, givenWords(*handback)+": "+handback.Reason
 			if handback.TransferTo != "" {
 				read.Why = fmt.Sprintf("moved to %s; %s", modeWords(handback.TransferTo), handback.Reason)
 			}
 			return true
 		}
 		read.returned = handback.Conflict != nil && handback.HandedBackAt == nil && !handback.IsSetAside()
-		read.State, read.Why = QueueEntryHandedBack, fmt.Sprintf("%s; the next move is %s: %s", handbackWords(handback.Continuation), handback.Mover.Possessive(), handback.Reason)
+		read.State, read.Why = QueueEntryHandedBack, fmt.Sprintf("%s; %s: %s", handbackWords(handback.Continuation), givenWords(*handback), handback.Reason)
 		return true
 	}
 	attempt, attempted := landing.Current()

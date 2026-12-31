@@ -459,12 +459,12 @@ type unreachableRun struct {
 	tries int
 }
 
-func (u *unreachableRun) HandBack(ctx context.Context, entry runstate.MergeQueueEntry, handback runstate.MergeQueueHandback) error {
+func (u *unreachableRun) HandBack(ctx context.Context, entry runstate.MergeQueueEntry, handback runstate.MergeQueueHandback) (runstate.MergeQueueHandbackBecame, error) {
 	if entry.RunID == u.runID {
 		u.Mu.Lock()
 		u.tries++
 		u.Mu.Unlock()
-		return errors.New("the repair loop could not be reached")
+		return runstate.MergeQueueHandbackBecame{}, errors.New("the repair loop could not be reached")
 	}
 	return u.RecordingRepair.HandBack(ctx, entry, handback)
 }

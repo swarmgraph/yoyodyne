@@ -81,16 +81,16 @@ func (r *recordingRepair) Report(_ context.Context, _ runstate.MergeQueueEntry, 
 	return nil
 }
 
-func (r *recordingRepair) HandBack(_ context.Context, entry runstate.MergeQueueEntry, handback runstate.MergeQueueHandback) error {
+func (r *recordingRepair) HandBack(_ context.Context, entry runstate.MergeQueueEntry, handback runstate.MergeQueueHandback) (runstate.MergeQueueHandbackBecame, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.fail > 0 {
 		r.fail--
-		return errors.New("the repair loop could not be reached")
+		return runstate.MergeQueueHandbackBecame{}, errors.New("the repair loop could not be reached")
 	}
 	r.entity = entry.RunID
 	r.given = append(r.given, handback)
-	return nil
+	return runstate.MergeQueueHandbackBecame{Answer: runstate.HandbackToDevelopmentManager}, nil
 }
 
 func (r *recordingRepair) count() int {
@@ -542,7 +542,7 @@ func TestTheRunHandbackBlocksTheSameRunOnceAndChargesNothing(t *testing.T) {
 	// Asked again for the same candidate — a process that stopped after the
 	// hand-back and before writing it down — it makes nothing twice.
 	calls := len(f.tracker.Calls)
-	if err := handback.HandBack(context.Background(), f.entry, *f.landing().Handback); err != nil {
+	if _, err := handback.HandBack(context.Background(), f.entry, *f.landing().Handback); err != nil {
 		t.Fatalf("HandBack() again = %v", err)
 	}
 	if f.run.saveCount() != 1 || len(f.tracker.Calls) != calls {
@@ -615,7 +615,7 @@ func TestAHandbackTriedAgainAfterItsRunWriteFailedWritesTheNoteOnce(t *testing.T
 	f.tracker.Item.Status = "in_progress"
 	f.run.failSaves = 1
 	given := MergeQueueRunHandback{Store: runs, Tracker: f.tracker}
-	if err := given.HandBack(context.Background(), f.entry, handback); err == nil {
+	if _, err := given.HandBack(context.Background(), f.entry, handback); err == nil {
 		t.Fatal("HandBack() = nil, want the failed run write reported")
 	}
 	// The note follows the run's record, so a run write that failed leaves the
@@ -623,7 +623,7 @@ func TestAHandbackTriedAgainAfterItsRunWriteFailedWritesTheNoteOnce(t *testing.T
 	if f.tracker.Blocked || len(f.tracker.NoteRecords) != 0 || f.tracker.Item.Notes != "" {
 		t.Fatalf("tracker calls %v, notes %q; want nothing written to the item before the run is saved", f.tracker.Calls, f.tracker.Item.Notes)
 	}
-	if err := given.HandBack(context.Background(), f.entry, handback); err != nil {
+	if _, err := given.HandBack(context.Background(), f.entry, handback); err != nil {
 		t.Fatalf("HandBack() again error = %v", err)
 	}
 	if f.run.latest().CheckFailure == nil || f.run.saveCount() != 1 {
@@ -636,7 +636,7 @@ func TestAHandbackTriedAgainAfterItsRunWriteFailedWritesTheNoteOnce(t *testing.T
 	// A third try finds the hand-back on the run and the note on the item, and
 	// writes neither again.
 	calls := append([]string(nil), f.tracker.Calls...)
-	if err := given.HandBack(context.Background(), f.entry, handback); err != nil {
+	if _, err := given.HandBack(context.Background(), f.entry, handback); err != nil {
 		t.Fatalf("HandBack() a third time error = %v", err)
 	}
 	if f.run.saveCount() != 1 || strings.Join(f.tracker.Calls, " ") != strings.Join(calls, " ") {
@@ -646,7 +646,7 @@ func TestAHandbackTriedAgainAfterItsRunWriteFailedWritesTheNoteOnce(t *testing.T
 	// A blocked item whose notes lack this note still gets it.
 	other, otherRuns, otherHandback := releasedRunHandback(t)
 	other.tracker.Item.Status, other.tracker.Item.Notes = "blocked", "an earlier, different note"
-	if err := (MergeQueueRunHandback{Store: otherRuns, Tracker: other.tracker}).HandBack(context.Background(), other.entry, otherHandback); err != nil {
+	if _, err := (MergeQueueRunHandback{Store: otherRuns, Tracker: other.tracker}).HandBack(context.Background(), other.entry, otherHandback); err != nil {
 		t.Fatalf("HandBack() error = %v", err)
 	}
 	if len(other.tracker.NoteRecords) != 1 || !strings.Contains(other.tracker.NoteRecords[0], otherHandback.Reason) {
@@ -712,7 +712,7 @@ func TestADevelopersRunThatPassedItsChecksIsHandedBackForAnyReason(t *testing.T)
 		// Asked again — a process that stopped before writing down that it had
 		// handed the change back — it writes nothing a second time.
 		saves, calls := f.run.saveCount(), len(f.tracker.Calls)
-		if err := f.promoter.Repair.HandBack(context.Background(), f.entry, *handback); err != nil {
+		if _, err := f.promoter.Repair.HandBack(context.Background(), f.entry, *handback); err != nil {
 			t.Fatalf("HandBack() again = %v", err)
 		}
 		if f.run.saveCount() != saves || len(f.tracker.Calls) != calls {

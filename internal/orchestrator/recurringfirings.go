@@ -454,7 +454,7 @@ func (t Trigger) candidates(ctx context.Context, outage runstate.ProviderOutage,
 	if t.needsDesignWakeWired() {
 		due := dues[NeedsDesignWakeTask]
 		candidates = append(candidates, candidate{
-			name: NeedsDesignWakeTask, role: domain.RoleArchitect, conversation: roleConversationKey(domain.RoleArchitect), kind: firingTask,
+			name: NeedsDesignWakeTask, role: needsDesignRole(), conversation: roleConversationKey(needsDesignRole()), kind: firingTask,
 			due: due, known: known[NeedsDesignWakeTask],
 			find: func(ctx context.Context) (passDue, error) {
 				return t.needsDesignWake(ctx, outage, away)

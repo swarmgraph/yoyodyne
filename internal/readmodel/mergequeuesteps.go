@@ -171,7 +171,7 @@ func setStep(read *QueueEntryStanding, entry runstate.MergeQueueEntry, landing r
 		return
 	case QueueEntryHandedBack:
 		read.left = landing.Handback.At
-		read.Step = handbackWords(landing.Handback.Continuation)
+		read.Step = handbackWords(landing.Handback.Continuation) + "; " + givenWords(*landing.Handback)
 		at(landing.Handback.At)
 		return
 	case QueueEntryRecording:

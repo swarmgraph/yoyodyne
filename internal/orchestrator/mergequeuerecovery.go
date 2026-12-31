@@ -101,13 +101,18 @@ type MergeQueueWithdrawer interface {
 // every repair does — and must hand the run back once however often it is
 // asked, because a process can stop after handing it back and before that is
 // written down. MergeQueueRunHandback is the harness's.
+//
+// HandBack answers what became of the change, and answers the same when asked
+// again. The queue's own step writes that on its record of the entry
+// (queuePromotion.handBack); neither function here does.
 type MergeQueueRepair interface {
-	HandBack(ctx context.Context, entry runstate.MergeQueueEntry, handback runstate.MergeQueueHandback) error
+	HandBack(ctx context.Context, entry runstate.MergeQueueEntry, handback runstate.MergeQueueHandback) (runstate.MergeQueueHandbackBecame, error)
 	// Report puts a handback no single run can take up — a candidate no one
 	// head answers for, or a run that no longer has what a repair continues
 	// from — on the development manager's docket, once however often it is
-	// asked. A handback its run's record refused (IsSetAside) is reported the
-	// same way, saying why it was set aside.
+	// asked, so what became of the change is always that she was given it. A
+	// handback its run's record refused (IsSetAside) is reported the same way,
+	// saying why it was set aside.
 	Report(ctx context.Context, entry runstate.MergeQueueEntry, handback runstate.MergeQueueHandback) error
 }
 
@@ -1015,9 +1020,10 @@ func (e MergeQueueHandbackRefusedError) Error() string {
 func (e MergeQueueHandbackRefusedError) Unwrap() error { return e.Problem }
 
 // handBack gives a handback to whoever takes it up, once, and writes down that
-// it was given: a repair or an exhausted budget to the run, and a handback no
-// single run can take up to the development manager's docket, so no failure
-// the queue meets is written only to the queue's own record.
+// it was given and what became of the change, in one save: a repair or an
+// exhausted budget to the run, and a handback no single run can take up to the
+// development manager's docket, so no failure the queue meets is written only
+// to the queue's own record.
 //
 // The same change, at the same approved head, whose queued merge was already
 // withdrawn from an earlier entry is not handed back to be admitted again in a
@@ -1041,20 +1047,21 @@ func (q *queuePromotion) handBack(ctx context.Context) error {
 		return nil
 	}
 	at := q.now()
+	toDevelopmentManager := &runstate.MergeQueueHandbackBecame{Answer: runstate.HandbackToDevelopmentManager}
 	if handback.DecidedSetAside() {
 		// Set aside by a decision: the run is put on the development manager's
 		// list as it stands, and nothing is written to its record.
 		if err := q.p.Repair.Report(ctx, q.entry, *handback); err != nil {
 			return MergeQueueHandbackUndelivered{Entry: q.entry, Err: fmt.Errorf("put the run of merge queue entry %d, which was set aside, on the development manager's list: %w", q.entry.Order, err)}
 		}
-		handback.DocketedAt = &at
+		handback.DocketedAt, handback.Became = &at, toDevelopmentManager
 		return q.save()
 	}
 	if handback.Continuation.Reported() {
 		if err := q.p.Repair.Report(ctx, q.entry, *handback); err != nil {
 			return MergeQueueHandbackUndelivered{Entry: q.entry, Err: fmt.Errorf("put merge queue entry %d on the development manager's docket: %w", q.entry.Order, err)}
 		}
-		handback.ReportedAt = &at
+		handback.ReportedAt, handback.Became = &at, toDevelopmentManager
 		return q.save()
 	}
 	if earlier, err := q.earlierWithdrawals(); err != nil {
@@ -1070,9 +1077,10 @@ func (q *queuePromotion) handBack(ctx context.Context) error {
 			handback.SetAside, handback.SetAsideAt = "", nil
 			return MergeQueueHandbackUndelivered{Entry: q.entry, Err: fmt.Errorf("put merge queue entry %d, withdrawn %d times, on the development manager's docket: %w", q.entry.Order, earlier+1, err)}
 		}
+		handback.Became = toDevelopmentManager
 		return q.save()
 	}
-	err := q.p.Repair.HandBack(ctx, q.entry, *handback)
+	became, err := q.p.Repair.HandBack(ctx, q.entry, *handback)
 	var refused MergeQueueHandbackRefusedError
 	switch {
 	case errors.As(err, &refused):
@@ -1083,11 +1091,12 @@ func (q *queuePromotion) handBack(ctx context.Context) error {
 			handback.SetAside, handback.SetAsideAt = "", nil
 			return MergeQueueHandbackUndelivered{Entry: q.entry, Err: fmt.Errorf("put merge queue entry %d, which its run's record refused, on the development manager's docket: %w", q.entry.Order, err)}
 		}
+		handback.Became = toDevelopmentManager
 		return q.save()
 	case err != nil:
 		return MergeQueueHandbackUndelivered{Entry: q.entry, Err: fmt.Errorf("hand merge queue entry %d back to run %s for repair: %w", q.entry.Order, q.entry.RunID, err)}
 	}
-	handback.HandedBackAt = &at
+	handback.HandedBackAt, handback.Became = &at, &became
 	return q.save()
 }
 
@@ -1320,13 +1329,17 @@ func mergeQueueHandbackMarker(entry runstate.MergeQueueEntry, handback runstate.
 	return fmt.Sprintf("Merge queue entry %s, generation %d (%s)", entry.EntryID, handback.Generation, handback.Candidate)
 }
 
-func (h MergeQueueRunHandback) HandBack(ctx context.Context, entry runstate.MergeQueueEntry, handback runstate.MergeQueueHandback) error {
+// HandBack gives the change back and answers what became of it. The answer is
+// read from the run as the hand-back left it (becameOf), so a call that finds
+// the hand-back already on the run answers what the first call did.
+func (h MergeQueueRunHandback) HandBack(ctx context.Context, entry runstate.MergeQueueEntry, handback runstate.MergeQueueHandback) (runstate.MergeQueueHandbackBecame, error) {
+	var none runstate.MergeQueueHandbackBecame
 	if h.Store == nil || h.Tracker == nil {
-		return errors.New("handing a merge queue entry back needs the run store and the tracker")
+		return none, errors.New("handing a merge queue entry back needs the run store and the tracker")
 	}
 	state, err := h.Store.Load(entry.RunID)
 	if err != nil {
-		return fmt.Errorf("read run %s: %w", entry.RunID, err)
+		return none, fmt.Errorf("read run %s: %w", entry.RunID, err)
 	}
 	marker := mergeQueueHandbackMarker(entry, handback)
 	// A head that would not merge only because the target moved under it is
@@ -1334,10 +1347,16 @@ func (h MergeQueueRunHandback) HandBack(ctx context.Context, entry runstate.Merg
 	// hand-back already made for this candidate is only finished below.
 	var notCaught string
 	if !h.handedBack(state, marker) {
-		var caught bool
+		if since, answer := takenUpSince(state, marker); since {
+			return answer, nil
+		}
+		var caught *runstate.MergeQueueHandbackBecame
 		caught, notCaught, err = h.catchUp(ctx, entry, handback, state, marker)
-		if caught || err != nil {
-			return err
+		if err != nil {
+			return none, err
+		}
+		if caught != nil {
+			return *caught, nil
 		}
 	}
 	// A release that says nothing about the change is resumed from the kept
@@ -1381,25 +1400,31 @@ func (h MergeQueueRunHandback) HandBack(ctx context.Context, entry runstate.Merg
 	// writes the note a stop between the two left unwritten.
 	item, err := h.Tracker.Show(ctx, entry.WorkItemID)
 	if err != nil {
-		return fmt.Errorf("read %s: %w", entry.WorkItemID, err)
+		return none, fmt.Errorf("read %s: %w", entry.WorkItemID, err)
 	}
 	if item.Status == "closed" {
 		// An item that is closed stays closed: one closed because its change
 		// merged is never reopened (docs/product/operating-rules.md), and nothing
 		// here can tell that closure from another. The hand-back is said on the
 		// item as a note, once, and neither the run nor the docket is changed.
+		// A run that was handed back before its item closed went where its
+		// record says.
+		became := runstate.MergeQueueHandbackBecame{Answer: runstate.HandbackItemClosed}
+		if h.handedBack(state, marker) {
+			became = becameOf(state, marker)
+		}
 		if strings.Contains(item.Notes, marker) {
-			return nil
+			return became, nil
 		}
 		// Nothing is written on the run here, so the findings are pointed to where
 		// the queue keeps them.
 		if _, err := h.Tracker.RecordOutcome(ctx, entry.WorkItemID, closedNotes+" The item was already closed, so it is left closed."); err != nil {
-			return fmt.Errorf("note the merge queue's hand-back on the closed %s: %w", entry.WorkItemID, err)
+			return none, fmt.Errorf("note the merge queue's hand-back on the closed %s: %w", entry.WorkItemID, err)
 		}
-		return nil
+		return became, nil
 	}
 	if h.handedBack(state, marker) {
-		return h.noteAndDocket(ctx, entry, item, state, marker, notes)
+		return becameOf(state, marker), h.noteAndDocket(ctx, entry, item, state, marker, notes)
 	}
 	command := queueReviewCommand
 	if handback.Continuation == runstate.MergeQueueReleased {
@@ -1499,17 +1524,64 @@ func (h MergeQueueRunHandback) HandBack(ctx context.Context, entry runstate.Merg
 	if err := h.Store.Save(state); err != nil {
 		var refused runstate.RefusedStateError
 		if errors.As(err, &refused) {
-			return MergeQueueHandbackRefusedError{RunID: entry.RunID, Problem: err}
+			return none, MergeQueueHandbackRefusedError{RunID: entry.RunID, Problem: err}
 		}
-		return fmt.Errorf("record the hand-back on run %s: %w", entry.RunID, err)
+		return none, fmt.Errorf("record the hand-back on run %s: %w", entry.RunID, err)
 	}
-	return h.noteAndDocket(ctx, entry, item, state, marker, notes)
+	return becameOf(state, marker), h.noteAndDocket(ctx, entry, item, state, marker, notes)
+}
+
+// becameOf is what became of a change whose hand-back is on its run's record,
+// asked of the functions that already decide it: the harness resumes a run
+// released from its kept commit and makes a weekly header landing that no
+// longer merges again; the development manager has a stop that goes on her list;
+// the owner has a document that was judged; and every other run has no
+// developer, and the harness makes its change again.
+//
+// A weekly header landing handed back for any other reason is on the
+// development manager's list like any stopped run.
+func becameOf(state runstate.State, marker string) runstate.MergeQueueHandbackBecame {
+	switch {
+	case releasedForResumption(state, marker) || state.HeaderLandingNoLongerMerged():
+		return runstate.MergeQueueHandbackBecame{Answer: runstate.HandbackTakenUpByHarness}
+	case goesOnTheList(state):
+		return runstate.MergeQueueHandbackBecame{Answer: runstate.HandbackToDevelopmentManager}
+	case state.Document != nil && state.DocumentJudged():
+		return runstate.MergeQueueHandbackBecame{Answer: runstate.HandbackToDocumentOwner, Owner: state.Document.Owner}
+	}
+	return runstate.MergeQueueHandbackBecame{Answer: runstate.HandbackTakenUpByHarness}
+}
+
+// takenUpSince reports a run that was stopped with the hand-back the marker
+// names and has been taken up again since, and what became of the change then.
+// Going on clears the run's blocker, so what it went on from is read instead.
+func takenUpSince(state runstate.State, marker string) (bool, runstate.MergeQueueHandbackBecame) {
+	for _, repair := range state.RepairContinuations {
+		if strings.Contains(repair.SupersededBlocker, marker) {
+			return true, runstate.MergeQueueHandbackBecame{Answer: runstate.HandbackToDevelopmentManager}
+		}
+	}
+	for _, resumed := range state.IntegrationResumptions {
+		if strings.Contains(resumed.SupersededBlocker, marker) {
+			answer := runstate.HandbackToDevelopmentManager
+			if resumed.Cause == runstate.CauseMergeQueueReleased {
+				answer = runstate.HandbackTakenUpByHarness
+			}
+			return true, runstate.MergeQueueHandbackBecame{Answer: answer}
+		}
+	}
+	return false, runstate.MergeQueueHandbackBecame{}
 }
 
 // handedBack reports a run that already carries the hand-back the marker names.
 func (h MergeQueueRunHandback) handedBack(state runstate.State, marker string) bool {
 	if strings.TrimSpace(state.Blocker) == "" {
 		return false
+	}
+	// A check GitHub never started leaves no failure on the run, so there the
+	// blocker alone carries the marker.
+	if strings.Contains(state.Blocker, marker) {
+		return true
 	}
 	if failure := state.CheckFailure; failure != nil && strings.Contains(failure.Output, marker) {
 		return true

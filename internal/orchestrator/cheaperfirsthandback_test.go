@@ -72,7 +72,7 @@ func TestAMergeQueueHandBackOfARunThatStartedCheaperIsRepairedOnTheStrongerModel
 		RepairAttempts: admitted.RepairAttempts, RepairBudget: admitted.RepairBudget(pipeline.Config.Execution.RepairAttemptsBeforeReplan),
 	}
 	handing := MergeQueueRunHandback{Store: store, Tracker: tracker, Docket: docketerOverStore(docket, store, pipeline.Config)}
-	if err := handing.HandBack(context.Background(), entry, handback); err != nil {
+	if _, err := handing.HandBack(context.Background(), entry, handback); err != nil {
 		t.Fatalf("HandBack() error = %v", err)
 	}
 	stopped, err := store.Load(outcome.RunID)

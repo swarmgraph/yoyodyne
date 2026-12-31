@@ -264,7 +264,7 @@ field holds X" questions are answered in `internal/runstate/state.go`.
     `classifyStop`, `recordedStopIn`, `stopRequestClass`, `failureStatus`.
 19. **Validation and agent lookup.** `validate`, `validateReviewPolicy`,
     `validateIndependentInvocations`, `developer`, `reviewer`,
-    `agentForRole`, `runsOnCompiledAdapter`, `validateWorkItem`,
+    `runsOnCompiledAdapter`, `validateWorkItem`,
     `blockingDependencies`.
 20. **Prompts.** `developerContract` / `developerContractTemplate`,
     `developerPrompt`, `repairPrompt`, `pathRefusalRepairPrompt`,

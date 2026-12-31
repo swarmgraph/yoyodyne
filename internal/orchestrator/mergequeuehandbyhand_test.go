@@ -149,7 +149,7 @@ func TestAReleasedHandbackNamesWhatStoppedTheRun(t *testing.T) {
 
 	f, runs, handback := releasedRunHandback(t)
 	f.tracker.Item.Status = "in_progress"
-	if err := (MergeQueueRunHandback{Store: runs, Tracker: f.tracker}).HandBack(context.Background(), f.entry, handback); err != nil {
+	if _, err := (MergeQueueRunHandback{Store: runs, Tracker: f.tracker}).HandBack(context.Background(), f.entry, handback); err != nil {
 		t.Fatalf("HandBack() error = %v", err)
 	}
 	saved := f.run.latest()
@@ -168,7 +168,7 @@ func TestAHandbackOfAnEntryWhoseItemIsClosedLeavesItClosed(t *testing.T) {
 	f.tracker.Item.Status = "closed"
 	given := MergeQueueRunHandback{Store: runs, Tracker: f.tracker}
 	for range 2 {
-		if err := given.HandBack(context.Background(), f.entry, handback); err != nil {
+		if _, err := given.HandBack(context.Background(), f.entry, handback); err != nil {
 			t.Fatalf("HandBack() error = %v", err)
 		}
 	}

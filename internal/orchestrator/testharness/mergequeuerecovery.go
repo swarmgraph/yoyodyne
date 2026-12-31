@@ -65,16 +65,16 @@ func (r *RecordingRepair) Report(_ context.Context, _ runstate.MergeQueueEntry, 
 	return nil
 }
 
-func (r *RecordingRepair) HandBack(_ context.Context, entry runstate.MergeQueueEntry, handback runstate.MergeQueueHandback) error {
+func (r *RecordingRepair) HandBack(_ context.Context, entry runstate.MergeQueueEntry, handback runstate.MergeQueueHandback) (runstate.MergeQueueHandbackBecame, error) {
 	r.Mu.Lock()
 	defer r.Mu.Unlock()
 	if r.Fail > 0 {
 		r.Fail--
-		return errors.New("the repair loop could not be reached")
+		return runstate.MergeQueueHandbackBecame{}, errors.New("the repair loop could not be reached")
 	}
 	r.Entity = entry.RunID
 	r.Given = append(r.Given, handback)
-	return nil
+	return runstate.MergeQueueHandbackBecame{Answer: runstate.HandbackToDevelopmentManager}, nil
 }
 
 func (r *RecordingRepair) Count() int {
