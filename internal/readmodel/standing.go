@@ -1071,6 +1071,16 @@ type Standing struct {
 	// while epic mode is on those no role's pass will start for last and
 	// uncounted (blockedgroups.go, GroupReports).
 	ReportGroups []BlockedGroup `json:"report_groups"`
+	// KeptReports is the entries ReportGroups names, carried only where the
+	// reports shown are from an earlier reading (keptsections.go). They are
+	// not in Problems, which lists what this reading found.
+	KeptReports []Problem `json:"kept_reports,omitempty"`
+	// KeptProblems is each entry of the Blocked list or the problems that was
+	// there when the record it comes from was last read whole, and that this
+	// reading, which could not read that record, does not have (keptentries.go).
+	KeptProblems []KeptProblem `json:"kept_problems,omitempty"`
+	// sources is each record the entries come from, as this reading read it.
+	sources []entrySource
 	// HandedOnTasks is each clean-up the maintenance pass handed to the
 	// development manager after it failed the same way three passes in a row,
 	// which puts its run's entries among the leftovers of finished work.
@@ -1505,6 +1515,11 @@ type Standing struct {
 	// head (main_forge_checks); nil where none has been recorded.
 	MainForgeChecks *MainChecks `json:"main_forge_checks,omitempty"`
 
+	// SectionHealth is when each section KeptSections keeps was read and, where
+	// the latest reading of it failed, why, by the section's name. Only a surface
+	// that keeps the sections fills it.
+	SectionHealth map[string]SectionHealth `json:"section_health,omitempty"`
+
 	// Titles is this reading's one listing of the tracker, which the rendered
 	// lines show every work item they name against. It is nil where no tracker
 	// was wired, and the unreadable reading where the tracker could not be
@@ -1726,6 +1741,7 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	// and this is where a surface finds out that it is asleep.
 	Step(ctx, "reading what the provider is holding back")
 	standing.CapacityBlocked = CapacityBlockedOf(sources, now)
+	standing.readEntries("work held on provider capacity", joinProblems(standing.CapacityBlocked.RunsProblem, standing.CapacityBlocked.ConversationsProblem), standing.CapacityBlocked.Attention()...)
 
 	// The pile is read once and used three times: for how it stands, for the
 	// findings in it that need the operator, and for the reports waiting on a
@@ -1756,6 +1772,16 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	// The reports waiting on a role by name follow the operator's findings: a
 	// critical one stands out under its role's head, never under his.
 	passedOver, passedOverProblem := readPassedOver(sources)
+	var filed, escalated []Attention
+	for _, action := range actions {
+		if action.OperatorAction != nil && action.OperatorAction.ReportID != "" {
+			filed = append(filed, action)
+		} else {
+			escalated = append(escalated, action)
+		}
+	}
+	standing.readEntries("findings in the reports", pileProblem, filed...)
+	standing.readEntries("escalated stoppages", actionsProblem, escalated...)
 	actions = append(actions, readAddressedReports(reports, handlings, pileProblem, passedOver)...)
 	// The proposed changes are read once and used three times, as the switches
 	// are: they are the queue's count and age, each undecided one is a thing
@@ -1770,7 +1796,9 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 		standing.RecommendedAmendments = []RecommendedAmendment{}
 	}
 	standing.AmendmentsProblem = joinProblems(amendments.problem, amendments.sweepProblem)
-	actions = append(actions, amendments.batchAttention()...)
+	batches := amendments.batchAttention()
+	standing.readEntries("recommended changes", joinProblems(amendments.problem, amendments.sweepProblem), batches...)
+	actions = append(actions, batches...)
 	// The documents waiting for approval are read once and used twice, like
 	// the switches: they are on the line, and the ones it names as the
 	// operator's are put to him on the page with the proposed changes that are
@@ -1788,7 +1816,7 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	}
 
 	Step(ctx, "reading what waits on a person")
-	needs, needsProblem := readNeedsHuman(sources, switches, actions, amendments, documents)
+	needs, needsProblem := readNeedsHuman(sources, switches, actions, amendments, documents, standing.readEntries)
 	needsProblem = joinProblems(needsProblem, joinProblems(actionsProblem, passedOverProblem))
 	// The provider answering nobody is on the attention line whatever the queue
 	// holds, because what ends it is a person, and it is the first thing on it:
@@ -1797,6 +1825,7 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	// login, rather than by the stall it causes, which is left off the line below.
 	if switches.providerAway {
 		needs = append([]Attention{sources.OutageAttention(switches.providerOutage)}, needs...)
+		standing.readEntries(entriesOfSwitches, strings.Join(switches.problems, "; "), needs[0])
 	}
 	// A target branch the harness will not catch up to the remote's is on the
 	// attention line whatever else is stopping the choosing, for the reason the
@@ -1808,12 +1837,15 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 			continue
 		}
 		needs = append(needs, divergedTargetAttention(diverged))
+		standing.readEntries(entriesOfSwitches, strings.Join(switches.problems, "; "), needs[len(needs)-1])
 	}
 	// The hold is waiting on a person in the one way a window is not: the window
 	// lifts on the provider's clock, and the configuration that let it hold every
 	// role is the operator's to change.
+	standing.readEntries("provider capacity hold", holdProblem)
 	if attention, held := hold.Attention(); held {
 		needs = append(needs, attention)
+		standing.readEntries("provider capacity hold", holdProblem, attention)
 	}
 	needsProblem = joinProblems(needsProblem, holdProblem)
 	// A pile whose oldest undecided report has been waiting longer than any
@@ -1839,6 +1871,7 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	// which a list of them is not.
 	if aged, waiting := amendments.ageAttention(); waiting {
 		needs = append(needs, aged)
+		standing.readEntries("proposed changes", amendments.problem, aged)
 	}
 	// A stall that is holding admitted work back and is nobody else's line to
 	// carry is attention in its own right. Nothing else reports it: a live session
@@ -1852,6 +1885,7 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 			waiting.ID = divergedTargetAttentionID(switches.diverged[0])
 		}
 		needs = append(needs, waiting)
+		standing.readEntries(entriesOfQueue, notStartableProblem, waiting)
 	}
 	// A part of the product the supervisor has stopped restarting is down and
 	// not coming back on its own, which is the design's degraded state reaching
@@ -1871,7 +1905,9 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	standing.ProgramManagers, standing.ProgramManagersProblem = readProgramManagers(sources, listed, listedErr)
 	// What a program manager's report lists as blocked on a human is said
 	// where the operator already looks, once per item.
-	needs = append(needs, laneHumanBlockAttention(standing.ProgramManagers)...)
+	laneBlocks := laneHumanBlockAttention(standing.ProgramManagers)
+	standing.readEntries("program managers' reports", standing.ProgramManagersProblem, laneBlocks...)
+	needs = append(needs, laneBlocks...)
 	Step(ctx, "reading the recurring passes over conversation work")
 	standing.ConversationPasses, standing.ConversationPassesProblem = ReadConversationPasses(sources)
 	Step(ctx, "reading the merge queues")
@@ -1888,20 +1924,27 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	standing.Epics = readEpics(ctx, sources, standing, slices.Concat(needs, Gated(queue)), needsProblem, listed, listedErr)
 	// A finding admitted naming an epic that did not join is a question the harness
 	// put to the operator, so it is among what needs his decision.
-	needs = append(needs, standing.Epics.findingAttention()...)
+	epicEntries := standing.Epics.findingAttention()
 	// A step an open epic waits on that its role's passes ran out on waits on
 	// nobody who will move it, so it is a problem of that role's, said where
 	// the operator looks first (epicstepnottaken.go).
-	needs = append(needs, standing.Epics.stepNotTakenAttention()...)
+	epicEntries = append(epicEntries, standing.Epics.stepNotTakenAttention()...)
+	standing.readEntries("named epics", standing.Epics.entriesUnread(), epicEntries...)
+	needs = append(needs, epicEntries...)
 	// A conversation whose turn cannot be made small enough to send takes no
 	// turn until the harness is fixed, and nothing else says so
 	// (conversationturntoolarge.go).
-	needs = append(needs, readConversationsTurnTooLarge(sources)...)
+	tooLarge := readConversationsTurnTooLarge(sources)
+	standing.readEntries("conversations stopped", documents.problem, tooLarge...)
+	needs = append(needs, tooLarge...)
+	standing.readEntries("epics held by parked work", joinProblems(runningProblem, standing.Epics.entriesUnread()))
 	if runningProblem == "" {
 		standing.settleEmptySlotsForEpics(slots.free, stall.Reason == ReasonOperatorHold)
 		// Epic work held only by parked items past the idle limit is a stall of
 		// the whole factory, said here and woken for (epicparked.go).
-		needs = append(needs, standing.settleParkedStall(sources, now)...)
+		parkedStall, idleProblem := standing.settleParkedStall(sources, now)
+		standing.readEntries("epics held by parked work", idleProblem, parkedStall...)
+		needs = append(needs, parkedStall...)
 	}
 	// Each ready item is put under its own reason, and only what has none is
 	// left as a stall (notstarted.go).
@@ -1913,14 +1956,18 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	standing.MCPCalls, standing.MCPCallsProblem = ReadMCPCalls(sources.MCPCalls, now)
 	standing.IntakeQueries, standing.IntakeQueriesProblem = ReadIntakeQueries(sources.IntakeQueries)
 	standing.MainChecks, standing.MainForgeChecks, standing.MainChecksProblem = ReadMainChecks(sources.MainChecks)
-	needs = append(needs, standing.Services.Attention()...)
+	down := standing.Services.Attention()
+	standing.readEntries("services", standing.ServicesProblem, down...)
+	needs = append(needs, down...)
 	needsProblem = joinProblems(needsProblem, standing.ServicesProblem)
 	// A running part whose build cannot read a key the configuration now
 	// carries shows a person the decoder's error and nothing else, so it is
 	// said here naming the part, its build, and the keys.
 	mismatches, mismatchProblem := readConfigMismatches(sources)
+	standing.readEntries("settings a running part cannot read", mismatchProblem)
 	for _, mismatch := range mismatches {
 		needs = append(needs, configMismatchAttention(mismatch))
+		standing.readEntries("settings a running part cannot read", mismatchProblem, needs[len(needs)-1])
 	}
 	needsProblem = joinProblems(needsProblem, mismatchProblem)
 	// Every product pass is raised after three failed executions. Preserve the
@@ -1930,6 +1977,7 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	if standing.FactoryProblems == nil {
 		standing.FactoryProblems = []Attention{}
 	}
+	standing.readEntries("failing passes", standing.FactoryProblemsProblem, standing.FactoryProblems...)
 	raised := map[string]bool{}
 	for _, entry := range standing.FactoryProblems {
 		raised[entry.ID] = true
@@ -1938,22 +1986,28 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	// More than one copy of a part running is a factory problem as well: a copy
 	// nobody accounts for posts, pulls, or reads beside the one that should.
 	copies := standing.Services.CopiesAttention()
+	standing.readEntries("services", standing.ServicesProblem, copies...)
 	standing.FactoryProblems = append(standing.FactoryProblems, copies...)
 	needs = append(needs, copies...)
 	// A supervisor whose forge checks all fail on the system certificate store
 	// cannot reach GitHub at all, which is a problem with the whole factory.
-	if failure, problem := ReadForgeCertificate(sources, standing.Services); failure != nil {
+	failure, certificateProblem := ReadForgeCertificate(sources, standing.Services)
+	standing.readEntries("forge certificate", joinProblems(certificateProblem, standing.ServicesProblem))
+	if failure != nil {
 		entry := forgeCertificateAttention(*failure)
+		standing.readEntries("forge certificate", certificateProblem, entry)
 		standing.FactoryProblems = append(standing.FactoryProblems, entry)
 		needs = append(needs, entry)
-	} else if problem != "" {
-		standing.FactoryProblemsProblem = joinProblems(standing.FactoryProblemsProblem, problem)
+	} else if certificateProblem != "" {
+		standing.FactoryProblemsProblem = joinProblems(standing.FactoryProblemsProblem, certificateProblem)
 	}
 	// A disk the factory uses short of free space stops every checkout and
 	// check once it fills, and nothing else would say so before it did.
 	low, lowProblem := ReadLowDiskSpace(sources)
+	standing.readEntries("free disk space", lowProblem)
 	if low != nil {
 		entry := lowDiskSpaceAttention(*low)
+		standing.readEntries("free disk space", lowProblem, entry)
 		standing.FactoryProblems = append(standing.FactoryProblems, entry)
 		needs = append(needs, entry)
 	}
@@ -1962,6 +2016,7 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	// giving the version before it, which nothing else would say.
 	Step(ctx, "reading the release tags with no published release")
 	unpublished, unpublishedProblem := ReadUnpublishedTags(sources)
+	standing.readEntries("unpublished release tags", unpublishedProblem, unpublished...)
 	standing.FactoryProblems = append(standing.FactoryProblems, unpublished...)
 	needs = append(needs, unpublished...)
 	standing.FactoryProblemsProblem = joinProblems(standing.FactoryProblemsProblem, unpublishedProblem)
@@ -1972,6 +2027,7 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	// the one report it filed when it opened.
 	Step(ctx, "reading what the provider is holding and how much of each account's usage limit is spent")
 	providerHeld := readProviderHolds(sources)
+	standing.readEntries("provider holds", providerHeld.problem, providerHeld.entries...)
 	standing.FactoryProblems = append(standing.FactoryProblems, providerHeld.entries...)
 	needs = append(needs, providerHeld.entries...)
 	standing.FactoryProblemsProblem = joinProblems(standing.FactoryProblemsProblem, providerHeld.problem)
@@ -1980,21 +2036,26 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	// the window lifts on the provider's clock, and a refusal when it comes is
 	// waited out by the harness and said where refusals are.
 	standing.UsageWindows = ReadUsageWindows(sources.UsageWindows, sources.UsageAccounts, sources.UsageWindowDegradedPercent, now)
-	standing.FactoryProblems = append(standing.FactoryProblems, standing.UsageWindows.Degraded()...)
+	degraded := standing.UsageWindows.Degraded()
+	standing.readEntries("provider usage", standing.UsageWindows.Problem, degraded...)
+	standing.FactoryProblems = append(standing.FactoryProblems, degraded...)
 	standing.OwnerInterventions = ReadOwnerInterventions(sources, now)
 	standing.RaisedItems = ReadRaisedItems(ctx, sources, now)
 	// A watch session draining past its bound without restarting is a factory
 	// problem whatever the queue holds: it pulls nothing until it restarts, and
 	// from every other record it reads as a session at work. It is on the
 	// attention line already where it is also what stops ready work.
-	if overrun, problem := readDrainOverrun(sources, now); overrun != nil {
+	overrun, overrunProblem := readDrainOverrun(sources, now)
+	standing.readEntries("session draining", overrunProblem)
+	if overrun != nil {
 		entry, _ := overrun.Waiting()
+		standing.readEntries("session draining", overrunProblem, entry)
 		standing.FactoryProblems = append(standing.FactoryProblems, entry)
 		if stall.Reason != ReasonDrainOverrun {
 			needs = append(needs, entry)
 		}
-	} else if problem != "" {
-		standing.FactoryProblemsProblem = joinProblems(standing.FactoryProblemsProblem, problem)
+	} else if overrunProblem != "" {
+		standing.FactoryProblemsProblem = joinProblems(standing.FactoryProblemsProblem, overrunProblem)
 	}
 	// Each item waiting on the architect's design is a factory problem of hers,
 	// P0 first, and on the attention line, which is where `yoyo status` says it.
@@ -2002,6 +2063,7 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	// to approve it or put it in place, is said once, as that step, rather than
 	// as hers.
 	waitingOnDesign := withoutFinishedDesigns(DesignWaits(queue, now), documents.attention)
+	standing.readEntries(entriesOfQueue, notStartableProblem, slices.Concat(waitingOnDesign, workWaits)...)
 	standing.FactoryProblems = append(standing.FactoryProblems, waitingOnDesign...)
 	// Each item held on unfinished work is a problem of its own naming that
 	// work, so the Blocked list's group for it says what each waits on. It is
@@ -2014,6 +2076,7 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	// change behind it, and the queue's own record is a file nobody reads by
 	// accident, so it is a factory problem and on the attention line.
 	queueOverdue := MergeQueueOverdue(standing.MergeQueues)
+	standing.readEntries("merge queues", standing.MergeQueuesProblem, queueOverdue...)
 	standing.FactoryProblems = append(standing.FactoryProblems, queueOverdue...)
 	needs = append(needs, queueOverdue...)
 	if len(waitingOnDesign) > 0 {
@@ -2024,44 +2087,56 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	needsProblem = joinProblems(needsProblem, standing.FactoryProblemsProblem)
 	Step(ctx, "reading the failing tasks, stalls and checks that could not run")
 	failing, failingProblem := ReadFailingTasks(sources)
+	standing.readEntries("failing tasks", failingProblem)
 	for _, task := range failing {
 		if !raised[task.Task] {
 			needs = append(needs, FailingTaskAttention(task))
+			standing.readEntries("failing tasks", failingProblem, needs[len(needs)-1])
 		}
 	}
 	needsProblem = joinProblems(needsProblem, failingProblem)
 	refusedPass, refusedPassProblem := ReadRefusedDocumentPass(sources)
+	standing.readEntries("refused document pass", refusedPassProblem)
 	if refusedPass != nil {
 		needs = append(needs, FailingTaskAttention(*refusedPass))
+		standing.readEntries("refused document pass", refusedPassProblem, needs[len(needs)-1])
 	}
 	needsProblem = joinProblems(needsProblem, refusedPassProblem)
 	refusedLanding, refusedLandingProblem := ReadRefusedHeaderLanding(sources)
+	standing.readEntries("refused landing", refusedLandingProblem)
 	if refusedLanding != nil {
 		needs = append(needs, FailingTaskAttention(*refusedLanding))
+		standing.readEntries("refused landing", refusedLandingProblem, needs[len(needs)-1])
 	}
 	needsProblem = joinProblems(needsProblem, refusedLandingProblem)
 	// A pass that reported findings and left no trace of them is the role's
 	// problem to move rather than a person's, and is said with the role as its
 	// mover until a pass of the same task takes a turn again.
 	untraced, untracedProblem := ReadUntracedPasses(sources)
+	standing.readEntries("untraced passes", untracedProblem)
 	for _, pass := range untraced {
 		needs = append(needs, untracedPassAttention(pass))
+		standing.readEntries("untraced passes", untracedProblem, needs[len(needs)-1])
 	}
 	needsProblem = joinProblems(needsProblem, untracedProblem)
 	// The factory having pulled nothing and completed no pass for longer than
 	// its limit is said here as well as reported: the report is filed once, when
 	// the supervisor notices, and this is where it stands until it clears.
 	factoryStall, factoryStallProblem := ReadFactoryStall(sources)
+	standing.readEntries("factory stall", factoryStallProblem)
 	if factoryStall != nil {
 		needs = append(needs, factoryStallAttention(*factoryStall))
+		standing.readEntries("factory stall", factoryStallProblem, needs[len(needs)-1])
 	}
 	needsProblem = joinProblems(needsProblem, factoryStallProblem)
 	// The tracker not answering listings is said here with since when, from the
 	// record every listing writes, rather than learned from whichever pass or
 	// docket last failed on one.
 	unanswered, unansweredProblem := ReadTrackerUnanswered(sources)
+	standing.readEntries("tracker listings", unansweredProblem)
 	if unanswered != nil {
 		needs = append(needs, trackerUnansweredAttention(*unanswered))
+		standing.readEntries("tracker listings", unansweredProblem, needs[len(needs)-1])
 	}
 	needsProblem = joinProblems(needsProblem, unansweredProblem)
 	// A check that keeps saying it could not run is said here once it has done
@@ -2074,13 +2149,16 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	// until seven days pass without it doing so again: each run says so only on
 	// itself, and the check counted as passed every time.
 	unrun, reruns, unrunProblem := ReadCheckRecords(sources)
+	standing.readEntries("check records", unrunProblem)
 	for _, check := range unrun {
 		needs = append(needs, unrunCheckAttention(check))
+		standing.readEntries("check records", unrunProblem, needs[len(needs)-1])
 	}
 	standing.RerunPassedTests = reruns
 	for _, test := range reruns {
 		if test.Recurring {
 			needs = append(needs, rerunPassedTestAttention(test))
+			standing.readEntries("check records", unrunProblem, needs[len(needs)-1])
 		}
 	}
 	needsProblem = joinProblems(needsProblem, unrunProblem)
@@ -2088,31 +2166,39 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	// every other run's check of that name on the machine is waiting behind it,
 	// and the permit's own record is a file nobody reads by accident.
 	kept, keptProblem := ReadKeptHeavyChecks(sources)
+	standing.readEntries("heavy checks", keptProblem)
 	for _, place := range kept {
 		needs = append(needs, keptHeavyCheckAttention(place))
+		standing.readEntries("heavy checks", keptProblem, needs[len(needs)-1])
 	}
 	needsProblem = joinProblems(needsProblem, keptProblem)
 	// Held work is on both lines for the reason handed-off work below is, and says
 	// a different thing on each: the queue's line says why nothing pulls each
 	// item, and this says who has to move and how many items are waiting on them.
-	needs = append(needs, Held(standing.AwaitingDecision, standing.AwaitingCarryOut)...)
+	queued := Held(standing.AwaitingDecision, standing.AwaitingCarryOut)
 	// Work marked for a conversation is on both lines and says a different thing
 	// on each: the queue's line says why nothing pulls it, and this says who has
 	// to open the conversation. A reader looking for what waits on a person must
 	// not have to read the queue to find the longest wait there is.
-	needs = append(needs, HandedOff(queue)...)
+	queued = append(queued, HandedOff(queue)...)
 	// A human gate is on both lines for the same reason and is the plainest case
 	// of it: the queue says the item will not be pulled, and this says that the
 	// reason is a step reserved for a person and that nothing else will ever take
 	// it. An operator who only read the queue's line would be reading a wait.
-	standing.NeedsHuman = append(needs, Gated(queue)...)
+	queued = append(queued, Gated(queue)...)
+	standing.readEntries(entriesOfQueue, notStartableProblem, queued...)
+	standing.NeedsHuman = append(needs, queued...)
 	// A run record this reading read past is a factory problem, and on the
 	// attention line so `yoyo status` names it too: it is left out of every
 	// section that lists runs, so saying nothing would hide it. It is said once
 	// every section has read, whichever of them met it first.
+	// Any of the reading's listings of the runs may be the one that names a
+	// record, so any of them failing may be why one is no longer named.
 	Step(ctx, "reading the run records that will not read")
+	standing.readEntries(entriesOfRuns, joinProblems(runningProblem, standing.CapacityBlocked.RunsProblem))
 	for _, run := range readPastRuns(sources.Runs, unreadableRuns) {
 		entry := unreadableRunAttention(run)
+		standing.readEntries(entriesOfRuns, "", entry)
 		standing.FactoryProblems = append(standing.FactoryProblems, entry)
 		standing.NeedsHuman = append(standing.NeedsHuman, entry)
 	}
@@ -3504,7 +3590,7 @@ func summarizePile(reports []report.Report, handlings []report.Handling, problem
 // proposals and is never folded into the remainder: the brake's hold, with the
 // runs that tripped it, and each report-derived finding by name. Those are the
 // entries whose wait was measured in weeks before they were named here.
-func readNeedsHuman(sources Sources, held switches, actions []Attention, amendments amendmentReading, documents documentReading) ([]Attention, string) {
+func readNeedsHuman(sources Sources, held switches, actions []Attention, amendments amendmentReading, documents documentReading, read func(string, string, ...Attention)) ([]Attention, string) {
 	attention := make([]Attention, 0, 4+len(actions))
 	if held.operatorHeld {
 		attention = append(attention, operatorHoldAttention(held.operator))
@@ -3524,8 +3610,9 @@ func readNeedsHuman(sources Sources, held switches, actions []Attention, amendme
 	for _, paused := range held.pausing {
 		attention = append(attention, directiveAttention(paused))
 	}
-	attention = append(attention, actions...)
 	problem := strings.Join(held.problems, "; ")
+	read(entriesOfSwitches, problem, attention...)
+	attention = append(attention, actions...)
 
 	// The proposed changes, read once above: each undecided one, after the
 	// batches their owners argued, which are among the findings above.
@@ -3533,15 +3620,19 @@ func readNeedsHuman(sources Sources, held switches, actions []Attention, amendme
 	// for the reason the pile's failure is: the field is what a script reads and
 	// the line is what a person reads.
 	problem = joinProblems(problem, joinProblems(amendments.problem, amendments.sweepProblem))
-	attention = append(attention, amendments.attention()...)
+	proposed := amendments.attention()
+	read("proposed changes", amendments.problem, proposed...)
+	attention = append(attention, proposed...)
 
 	// The documents a role wrote that wait for the operator's approval, after
 	// the changes proposed to documents, since both are documents somebody has
 	// to decide.
+	read("documents and concerns", documents.problem, documents.attention...)
 	attention = append(attention, documents.attention...)
 	problem = joinProblems(problem, documents.problem)
 
 	decisions, decisionsProblem := readProductDecisions(sources)
+	read("product decisions", decisionsProblem, decisions...)
 	attention = append(attention, decisions...)
 	problem = joinProblems(problem, decisionsProblem)
 
@@ -3553,8 +3644,11 @@ func readNeedsHuman(sources Sources, held switches, actions []Attention, amendme
 	// entries where one run is both — a merge the forge still has queued — because
 	// they are two different waits: the step is the harness's to take, and the
 	// publication is whoever's the entry names.
+	var owedProblem string
+	var owed []Attention
 	if outstanding, err := sources.Runs.Outstanding(); err != nil {
-		problem = joinProblems(problem, fmt.Sprintf("the runs that owe a step could not be read: %v", err))
+		owedProblem = fmt.Sprintf("the runs that owe a step could not be read: %v", err)
+		read(entriesOfRuns, owedProblem)
 	} else {
 		for _, state := range outstanding {
 			if !state.Status.Terminal() {
@@ -3563,7 +3657,7 @@ func readNeedsHuman(sources Sources, held switches, actions []Attention, amendme
 			if presence, ok := sources.Runs.(RunHolder); ok {
 				held, err := presence.Held(state.RunID)
 				if err != nil {
-					problem = joinProblems(problem, fmt.Sprintf("the process holding run %s could not be read: %v", state.RunID, err))
+					owedProblem = joinProblems(owedProblem, fmt.Sprintf("the process holding run %s could not be read: %v", state.RunID, err))
 					continue
 				}
 				if held {
@@ -3582,33 +3676,40 @@ func readNeedsHuman(sources Sources, held switches, actions []Attention, amendme
 					continue
 				}
 			}
-			attention = append(attention, owedStepAttention(state))
+			owed = append(owed, owedStepAttention(state))
 		}
 	}
+	read("runs that owe a step", owedProblem, owed...)
+	attention = append(attention, owed...)
+	problem = joinProblems(problem, owedProblem)
 	// What is awaiting the forge is read by the record's own predicate, over every
 	// recorded run, because it is the same reading the channel's heartbeat counts:
 	// a count said hourly in a channel and a line absent from the terminal is the
 	// disagreement this whole package exists to prevent.
+	var forgeProblem string
+	var publishing []Attention
 	if recorded, err := sources.Runs.Recorded(); err != nil {
-		problem = joinProblems(problem, fmt.Sprintf("the promotions awaiting the forge could not be read: %v", err))
+		forgeProblem = fmt.Sprintf("the promotions awaiting the forge could not be read: %v", err)
+		read(entriesOfRuns, forgeProblem)
 	} else {
 		for _, state := range recorded {
 			if len(state.ReconcileFindings) > 0 && (!state.Status.Terminal() || !state.Outstanding()) && !state.AwaitingForge() {
-				attention = append(attention, ReconcileFindingAttention(state))
+				publishing = append(publishing, ReconcileFindingAttention(state))
 			}
 		}
 		for _, state := range AwaitingForge(recorded) {
-			attention = append(attention, awaitingForgeAttention(state))
+			publishing = append(publishing, awaitingForgeAttention(state))
 		}
 		// A change published for a person to merge is waiting on that person, and
 		// is said wherever the line is read (personmerge.go in orchestrator).
 		for _, state := range recorded {
 			if state.WaitingForPersonMerge() {
-				attention = append(attention, personMergeAttention(state))
+				publishing = append(publishing, personMergeAttention(state))
 			}
 		}
 	}
-	return attention, problem
+	read("promotions awaiting the forge", forgeProblem, publishing...)
+	return append(attention, publishing...), joinProblems(problem, forgeProblem)
 }
 
 // readProductDecisions is every product decision about a run still in flight

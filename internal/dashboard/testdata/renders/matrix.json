@@ -397,6 +397,91 @@
       "decide": "closed"
     }
   },
+  "sections-out-of-date": {
+    "page": "ready",
+    "sections": {
+      "waiting": "hidden",
+      "factory": "hidden",
+      "spend": "hidden",
+      "throughput": "hidden",
+      "managers": "hidden",
+      "yours": "empty",
+      "summary": "ready",
+      "work-items": "ready",
+      "roles": "empty",
+      "mcp": "ready"
+    },
+    "popups": {
+      "grouping": "closed",
+      "card": "closed",
+      "report": "closed",
+      "decide": "closed"
+    }
+  },
+  "reports-out-of-date": {
+    "page": "ready",
+    "sections": {
+      "roles": "hidden",
+      "waiting": "hidden",
+      "factory": "hidden",
+      "spend": "hidden",
+      "throughput": "hidden",
+      "managers": "hidden",
+      "yours": "empty",
+      "summary": "ready",
+      "work-items": "ready",
+      "reports": "ready"
+    },
+    "popups": {
+      "grouping": "closed",
+      "card": "closed",
+      "report": "closed",
+      "decide": "closed"
+    }
+  },
+  "entries-out-of-date": {
+    "page": "ready",
+    "sections": {
+      "throughput": "hidden",
+      "yours": "ready",
+      "summary": "ready",
+      "work-items": "ready",
+      "roles": "ready",
+      "waiting": "ready",
+      "factory": "ready",
+      "spend": "empty",
+      "managers": "ready",
+      "epics": "ready",
+      "reports": "ready"
+    },
+    "popups": {
+      "grouping": "ready",
+      "card": "closed",
+      "report": "closed",
+      "decide": "closed"
+    }
+  },
+  "entries-out-of-date-none": {
+    "page": "ready",
+    "sections": {
+      "roles": "hidden",
+      "spend": "hidden",
+      "throughput": "hidden",
+      "managers": "hidden",
+      "yours": "ready",
+      "summary": "ready",
+      "work-items": "ready",
+      "waiting": "ready",
+      "factory": "ready",
+      "epics": "error"
+    },
+    "popups": {
+      "grouping": "closed",
+      "card": "closed",
+      "report": "closed",
+      "decide": "closed"
+    }
+  },
   "mcp-calls-unreadable": {
     "page": "ready",
     "sections": {
@@ -1747,6 +1832,27 @@
     }
   },
   "accomplished": {
+    "page": "ready",
+    "sections": {
+      "yours": "ready",
+      "summary": "ready",
+      "work-items": "ready",
+      "roles": "ready",
+      "waiting": "ready",
+      "factory": "ready",
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
+    },
+    "popups": {
+      "grouping": "ready",
+      "card": "closed",
+      "report": "closed",
+      "decide": "closed"
+    }
+  },
+  "accomplished-out-of-date": {
     "page": "ready",
     "sections": {
       "yours": "ready",

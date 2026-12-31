@@ -71,7 +71,8 @@ This description was written on December 28, 2026 from `snapshot.go` and `workit
 - **The read model.** It builds each reading, and each names its steps as it goes through the read model's record of build steps (`internal/readmodel/buildsteps.go`), such as pricing the event logs for the spend. That is how a build that ran too long can say where it was.
 - **What is kept between builds of the standing.** What was read of the run records, the sweep log, the cost log, the report pile, the watch log, the docket, and each named epic's run prices (`internal/readmodel/keptstanding.go`, with `keptreading.go` and `keptlogs.go` in `internal/runstate`). A build reads again only what changed: a record whose file changed, the lines added to the sweep log and the cost log, the report pile, watch log or docket whole where its file changed, and a run's price once a file it was priced from changed. [The decision on what the dashboard keeps](../decisions/kept-run-records-are-bounded-by-work-in-flight.md) says how much may be held.
 - **The main page's work items.** They are answered from the standing, so they ask nothing of the tracker. Where the latest standing could not place the work items, the page is given the last list that could be worked out, marked stale, with the reason.
-- **The owner summary.** It is made from the latest standing, throughput and spend, and is not built on its own.
+- **The sections of the standing.** One that could not be read is served with its last good figures, when they were read, and why nothing newer is shown, under `section_health`; the other sections are this build's (`internal/readmodel/keptsections.go`). They are held in memory only.
+- **The owner summary.** It is made from the latest standing, throughput and spend, and is not built on its own. An answer made from an earlier reading, or an out-of-date section, says so.
 
 ## Where its code is
 
@@ -83,6 +84,8 @@ Run the Go tests for the dashboard folder, as [the dashboard part](dashboard.md#
 
 ## Known traps
 
+- A reader must return an unreadable source as an error, as `readmodel.Spend.Unread` gives it. A reading returned with only a problem inside it counts as a success and replaces the last good one.
+- A section made from many records, such as what waits on you, the problems, the program managers and the epics' cards, puts back only what came from a record that could not be read, each entry marked with when it was last read and kept out of the counts (`internal/readmodel/keptentries.go`). A new record that gives entries to what waits on somebody or to the problems has to be named there, with `Standing.readEntries`, or its entries vanish when it cannot be read. A record read only in part puts back every entry missing from it, settled ones included, until it reads whole.
 - A reading nobody has asked for in five minutes stops being built. The next request is served the last reading with its age, and starts the building again.
 - Until the first build of a reading ends, a request waits at most four seconds and is then refused, saying how long the first build has been under way. That refusal carries `first_reading_under_way` and a `Retry-After` of three seconds, so the page says the reading is in progress and asks again by itself. A first build that failed is refused without them. Only the standing starts building as soon as the dashboard starts.
 - A reading is marked stale only when it is older than twice the sum of its wait and its latest build time, so a reading that is slow to build is old without being stale. A build that ran past its longest time counts only up to that time, so it never stretches how old a reading may be before it is stale.
