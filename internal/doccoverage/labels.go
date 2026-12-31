@@ -1,6 +1,7 @@
 package doccoverage
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"strings"
@@ -54,17 +55,18 @@ type Label struct {
 // how much of it is built, then a disagreement, then being behind the code,
 // each of the last two only where it is true. built is the document's built
 // value or BuiltNotStated, disagrees says a contradiction marks it, and behind
-// that a check found it untrue of the code (Standing.BehindTheCode). moved is
+// that a check found it untrue of the code (Standing.BehindTheCode). detail is
 // what a planned document says of the code it plans to change
-// (MovedSinceWritten). A planned document is never behind the code, because it
+// (MovedSinceWritten), or what a reading of the code found missing from one
+// partly built (Mark.NotBuilt). A planned document is never behind the code, because it
 // does not describe it yet. The documents that state intent have no labels.
-func Labels(kind, built string, disagrees, behind bool, moved string) []Label {
+func Labels(kind, built string, disagrees, behind bool, detail string) []Label {
 	if ProductKind(kind) {
 		return nil
 	}
 	var labels []Label
 	if artifact.CarriesBuilt(artifact.Kind(kind)) {
-		labels = append(labels, builtMark(built, moved))
+		labels = append(labels, builtMark(built, detail))
 	}
 	if disagrees {
 		labels = append(labels, Label{State: LabelDisagrees, Says: disagreesSays})
@@ -103,12 +105,12 @@ func (d Document) BuiltSays() string {
 // Planned says a built value is that of a document nothing of which is built.
 func Planned(built string) bool { return built == string(artifact.BuiltProposed) }
 
-func builtMark(built, moved string) Label {
+func builtMark(built, detail string) Label {
 	switch built {
 	case string(artifact.BuiltProposed):
-		return Label{State: LabelPlanned, Says: "Planned, not built yet", Short: "Planned", Detail: moved}
+		return Label{State: LabelPlanned, Says: "Planned, not built yet", Short: "Planned", Detail: detail}
 	case string(artifact.BuiltPartly):
-		return Label{State: LabelPartly, Says: "Partly built", Short: "Partly", Detail: "The document's own text says which parts are built."}
+		return Label{State: LabelPartly, Says: "Partly built", Short: "Partly", Detail: cmp.Or(detail, "The document's own text says which parts are built.")}
 	case string(artifact.BuiltBuilt):
 		return Label{State: LabelBuilt, Says: "Built", Short: "Built"}
 	case "", BuiltNotStated:

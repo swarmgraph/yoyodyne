@@ -10,6 +10,7 @@ package readmodel
 // harness's state folder, never the project's checkout.
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"net/url"
@@ -533,7 +534,11 @@ func (d *DesignDocuments) LabelTree() {
 	for at := range d.Tree {
 		line := &d.Tree[at]
 		stands := standing[line.ID]
-		line.Labels = doccoverage.Labels(line.Kind, line.Built, len(stands.Contradictions) > 0, stands.CodeState == doccoverage.StateNeedsUpdate, line.Moved)
+		detail := line.Moved
+		if line.Mark != nil {
+			detail = cmp.Or(detail, line.Mark.NotBuilt)
+		}
+		line.Labels = doccoverage.Labels(line.Kind, line.Built, len(stands.Contradictions) > 0, stands.CodeState == doccoverage.StateNeedsUpdate, detail)
 		if line.SizeProblem != "" {
 			line.Labels = markNotRead(line.Labels, line.SizeProblem)
 		}

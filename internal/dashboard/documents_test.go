@@ -449,6 +449,35 @@ func TestThePassagesDeliveryIsReadBehindTheToken(t *testing.T) {
 	}
 }
 
+func TestTheWordsBesidePassagesAreReadBehindTheTokenAndHeldForOneReading(t *testing.T) {
+	t.Parallel()
+	reading := documentsFixture()
+	at := slices.IndexFunc(reading.Tree, func(line readmodel.TreeDocument) bool { return line.ID == "merge-queue" })
+	line := &reading.Tree[at]
+	line.Labels = doccoverage.Labels(line.Kind, "partly built", false, false, "")
+	line.Mark = &doccoverage.Mark{Read: &doccoverage.MarkReading{Commit: "one", Passages: map[string]string{"p1.1": "built"}}}
+	text := "---\nid: merge-queue\nkind: design\ntitle: The merge queue\npassages:\n    - id: p1.1\n      at: decision/1\n      words: One promotion holds\n      changed: 1\nstatus: active\nrevision: 1\nchanged:\n    action: amended\n    by: architect\n    at: 2026-12-01T10:00:00Z\n    reason: why\n---\n# The merge queue\n\n## Decision\n\n- One promotion holds a lease.\n"
+	texts := map[string]string{reading.Commit + ":" + line.Path: text, "one:" + line.Path: text}
+	w := serve(t, stubReader{standing: standingWith("title"), documents: reading, landings: map[string][]doccoverage.Commit{line.Path: {{ID: "one"}}}, texts: texts})
+	const address = "/api/documents/merge-queue/words"
+	if response, body := w.get(address, nil); response.StatusCode != http.StatusUnauthorized || strings.Contains(body, "Built") {
+		t.Fatalf("without the token: %d %s", response.StatusCode, body)
+	}
+	for range 2 {
+		response, body := w.get(address, bearer(w.server.Token()))
+		if response.StatusCode != http.StatusOK || !strings.Contains(body, `"word":"Built"`) || !strings.Contains(body, `"counts":"1 built"`) {
+			t.Fatalf("%d %s", response.StatusCode, body)
+		}
+		// The second answer is the one held, so it needs no text.
+		clear(texts)
+	}
+	for _, asked := range []string{"/api/documents/nobody/words", "/api/documents/a/b/words"} {
+		if response, body := w.get(asked, bearer(w.server.Token())); response.StatusCode != http.StatusNotFound {
+			t.Fatalf("%s: %d %s", asked, response.StatusCode, body)
+		}
+	}
+}
+
 func TestWhetherAPassageHasBeenCheckedIsReadBehindTheToken(t *testing.T) {
 	t.Parallel()
 	reading := documentsFixture()
@@ -652,7 +681,7 @@ func TestThePageForOneDocumentLoadsNothingFromAnywhereElse(t *testing.T) {
 		}
 	}
 	for _, read := range regexp.MustCompile(`readOf\("([^"]*)"`).FindAllStringSubmatch(script, -1) {
-		if !slices.Contains([]string{"/impact?passage=", "/outcomes?passage=", "/delivery?passage=", "/delivery", "/verification?passage=", "/standings", "/change-outcomes"}, read[1]) {
+		if !slices.Contains([]string{"/impact?passage=", "/outcomes?passage=", "/delivery?passage=", "/delivery", "/verification?passage=", "/standings", "/change-outcomes", "/words"}, read[1]) {
 			t.Fatalf("document.js reads %s of the document", read[1])
 		}
 	}

@@ -148,6 +148,18 @@ var pageWords = (function () {
     return stateWord(each.says, labelTones[each.state] || "plain");
   }
 
+  // passageTones is the colour of the word beside an agreed passage of a document
+  // partly built, by its state (readmodel.PassageWordStates).
+  var passageTones = { built: "landed", "partly-built": "waiting", planned: "plain", "not-known": "plain" };
+
+  // passageWord is that word, in the read model's words, with an edge of its own
+  // for each state (dashboard.css, .passage-word) and what it rests on behind it.
+  function passageWord(each) {
+    var word = document.createElement("span");
+    word.className = "passage-mark passage-word passage-word-" + each.state + " tone-" + (passageTones[each.state] || "plain");
+    return sentenceBehind(word, each.word, each.word + ". " + each.says);
+  }
+
   // isYours says a label is of a new version that waits for the operator to
   // approve it.
   function isYours(each) {
@@ -401,7 +413,7 @@ var pageWords = (function () {
   }
 
   return {
-    stored: stored, tones: tones, said: said, epicState: epicState, tone: tone, itemTones: itemTones, itemTone: itemTone, stateWord: stateWord, labelTones: labelTones, label: label, shortLabel: shortLabel, isYours: isYours, behindTheCode: behindTheCode, wrongWithThePlan: wrongWithThePlan, foundUntrue: foundUntrue, moment: moment, duration: duration,
+    stored: stored, tones: tones, said: said, epicState: epicState, tone: tone, itemTones: itemTones, itemTone: itemTone, stateWord: stateWord, labelTones: labelTones, label: label, passageTones: passageTones, passageWord: passageWord, shortLabel: shortLabel, isYours: isYours, behindTheCode: behindTheCode, wrongWithThePlan: wrongWithThePlan, foundUntrue: foundUntrue, moment: moment, duration: duration,
     underIt: underIt, shortCount: shortCount, stepLines: stepLines,
     actOutcome: actOutcome, decisionNotKnown: decisionNotKnown, questionNotKnown: questionNotKnown,
     turnOff: turnOff, turnOn: turnOn, isOff: isOff

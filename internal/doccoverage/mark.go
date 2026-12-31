@@ -30,6 +30,9 @@ type MarkReading struct {
 	// Built is the answer, empty where the reading could not tell or was not
 	// made, and Reason why. NotBuilt is what is missing, in a sentence.
 	Built, NotBuilt, Reason string
+	// Passages is the built value it gave each agreed passage it could tell, by
+	// the passage's identity, or its address where the document records none.
+	Passages map[string]string
 	// Untrue is what the reading found the document says of what is built that
 	// is false.
 	Untrue string
@@ -90,8 +93,27 @@ type Mark struct {
 	// writing turn told of it has answered: the words of each, under the newest
 	// one's id and since the oldest.
 	untrue *MarkReading
+	// NotBuilt is what the last answer said is missing from a document partly
+	// built, in a sentence, and empty where it gave none.
+	NotBuilt string `json:"-"`
+	// Stated is the owner's last statement, Read the last time the code was
+	// read for how much is built, and LastUntrue the last check that found the
+	// document untrue, each nil where there is none. The word beside each agreed
+	// passage is worked out from them (readmodel.ReadDocumentWords).
+	Stated     *Statement   `json:"-"`
+	Read       *MarkReading `json:"-"`
+	LastUntrue *FoundAt     `json:"-"`
 	// Builds is the work recorded as building the document.
 	Builds []BuildingItem `json:"-"`
+}
+
+// Statement is what a document's owner said of how much of it is built. Commit
+// is empty where the revision that said it is not known.
+type Statement struct {
+	Built, Commit string
+	At            time.Time
+	// LandedSince says work recorded as building the document has landed since.
+	LandedSince bool
 }
 
 // lastAnswer is a point in the history the mark is worked out from: at commit
@@ -142,7 +164,13 @@ func WorkOutMarks(ctx context.Context, git Git, documents []Document, head strin
 // and the value it comes to.
 func workOutMark(ctx context.Context, git Git, document Document, head string, statement lastAnswer, records MarkRecords) (Mark, lastAnswer, string, error) {
 	mark := Mark{Header: document.Built, Builds: records.Builds[document.ID]}
-	last, asked := statement, statement
+	if statement.built != "" {
+		mark.Stated = &Statement{Built: statement.built, Commit: statement.commit, At: statement.at}
+	}
+	if untrue := records.Untrue[document.ID]; len(untrue) > 0 {
+		mark.LastUntrue = &untrue[len(untrue)-1]
+	}
+	last, asked, missing := statement, statement, ""
 	everRead := false
 	var newest *MarkReading
 	for _, reading := range records.Readings[document.ID] {
@@ -152,6 +180,9 @@ func workOutMark(ctx context.Context, git Git, document Document, head string, s
 			continue
 		}
 		everRead = everRead || !reading.ByCheck
+		if !reading.ByCheck && !reading.TooLarge {
+			mark.Read = &reading
+		}
 		newer, err := after(ctx, git, statement, reading.Commit, reading.At)
 		if err != nil {
 			return mark, asked, "", err
@@ -162,7 +193,7 @@ func workOutMark(ctx context.Context, git Git, document Document, head string, s
 		at := lastAnswer{built: reading.Built, commit: reading.Commit, at: reading.At, reading: true, byCheck: reading.ByCheck}
 		newest, asked = &reading, at
 		if reading.Built != "" {
-			last = at
+			last, missing = at, reading.NotBuilt
 		}
 	}
 	if !last.reading && document.Built != "" && last.built != document.Built {
@@ -196,6 +227,13 @@ func workOutMark(ctx context.Context, git Git, document Document, head string, s
 				}
 			}
 			landed = true
+			if mark.Stated != nil && !mark.Stated.LandedSince {
+				since, err := landedAfter(ctx, git, statement, landing)
+				if err != nil {
+					return mark, asked, "", err
+				}
+				mark.Stated.LandedSince = since
+			}
 			sinceLast, err := landedAfter(ctx, git, last, landing)
 			if err != nil {
 				return mark, asked, "", err
@@ -219,6 +257,9 @@ func workOutMark(ctx context.Context, git Git, document Document, head string, s
 		landedAt = latest(landedAt, item.Closed)
 	}
 
+	if built == string(artifact.BuiltPartly) && missing != "" {
+		mark.NotBuilt = strings.TrimSuffix(missing, ".") + "."
+	}
 	if landings > 0 && !unfinished {
 		mark.ask(landedAt, "all the work recorded as building it is finished, and some of it landed since that was last said")
 	}

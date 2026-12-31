@@ -499,15 +499,15 @@ A mark is in question, and the document due for that, where:
   read last, after everything else the pass does.
 
 The pass then reads the code once for it, on the cheaper model, in at most four
-calls, handed the document, the work recorded as building it and up to 12 files
-at a time that it asks for. It answers Planned, Partly built with a sentence on
-what is missing, or Built, and that is the mark from then on. An answer clears
-nothing else. Where the reading finds the document says something false about
-what is built, the document needs an update until it is revised or a writing
-turn told of it finds it still true; no check clears it. Where it cannot tell, the mark
-stays and the document is left for its owner with the reason, until something
-new puts the mark in question. A document over 64 KiB is not read, and is left
-for its owner until it is revised.
+calls, handed the document, its agreed passages, the work recorded as building it
+and up to 12 files at a time it asks for. It answers Planned, Partly built
+with a sentence on what is missing, or Built, which is then the mark, and gives
+a word for each passage it can tell. It clears nothing else. Where it
+finds the document says something false about what is built, the document needs
+an update until revised, or until a writing turn told of it finds it still
+true; no check clears it. Where it cannot tell, the mark stays and the document
+is left for its owner with the reason, until the mark is in question again. One
+over 64 KiB is left unread for its owner until revised.
 
 A document a check found untrue is read before its writing turn, which is handed
 the answer and waits where no reading is left. Documents outside the open epics
