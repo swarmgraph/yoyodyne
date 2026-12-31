@@ -1023,12 +1023,15 @@
     var things = [];
     var due = dueAgainstCode(reading, standing);
     var untrue = !!due && standing.code_state === "needs update";
-    if (due || contradictions.length > 0) {
+    // A question about its mark is no result of a check against the code.
+    var marks = [standing && standing.untrue_by_reading, standing && standing.mark_question].filter(Boolean);
+    if (due || contradictions.length > 0 || marks.length > 0) {
       var why = due && !untrue && planned(reading) && standing.plan_finding;
       var says = due ? [due + (why ? ". " + why.replace(/\.$/, "") : "")] : [];
       if (contradictions.length > 0) {
         says.push(contradictions.length === 1 ? "1 contradiction with another document" : contradictions.length + " contradictions with other documents");
       }
+      marks.forEach(function (mark) { says.push(mark.replace(/\.$/, "")); });
       var links = due && (untrue || !planned(reading)) ? [{ words: "See what was found", check: true }] : [];
       var placed = (reading.conflicts || []).filter(function (conflict) {
         return conflict.passage && (conflict.unmarked || contradictions.some(function (found) {
@@ -1156,6 +1159,9 @@
       (reading.conflicts || []).filter(function (conflict) { return conflict.unmarked; }));
     if (contradictions.length > 0) {
       unsettled.push(plural(contradictions.length, "contradiction") + " with another document");
+    }
+    if (standing && (standing.mark_question || standing.untrue_by_reading)) {
+      unsettled.push("How much of it is built is in question");
     }
     var problems = reading.problems || [];
     if (problems.length > 0) {

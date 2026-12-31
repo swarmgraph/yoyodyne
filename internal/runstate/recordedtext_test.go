@@ -26,6 +26,7 @@ var structuredStrings = map[string]string{
 	"headers.moves[].from":                             "a validated commit, document id or path, each bounded by HeaderLanding.Validate",
 	"headers.moves[].to":                               "a validated commit, document id or path, each bounded by HeaderLanding.Validate",
 	"headers.moves[].built":                            "one of the three built values, refused otherwise by HeaderLanding.Validate",
+	"headers.moves[].built_from":                       "one of the three built values, refused otherwise by HeaderLanding.Validate",
 	"headers.moves[].part_of[]":                        "a document id, at most MaxHeaderChain of them, each bounded by HeaderLanding.Validate",
 	"outside_file.target_commit":                       "validated pinned record identity, address, or checksum, each bounded by OutsideFileLanding.Validate",
 	"outside_file.for":                                 "validated pinned record identity, address, or checksum, each bounded by OutsideFileLanding.Validate",

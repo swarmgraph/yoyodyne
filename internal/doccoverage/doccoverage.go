@@ -1,12 +1,12 @@
 // Package doccoverage answers which documents describe which code, from the
-// documents' own headers and the target branch's history alone, with no
-// provider call: which documents cover a file, which code no part description
+// documents' own headers, the target branch's history, and the checks,
+// readings and building work a caller hands it, with no provider call: which documents cover a file, which code no part description
 // covers, and which documents are behind the code they cover. It is the map
 // the design for design document upkeep (docs/designs/design-document-upkeep.md,
 // sections 1, 2 and 9) describes.
 //
-// Nothing here is stored. Every answer is worked out afresh from the headers
-// and Git each time it is asked, so a restart loses nothing and two readers
+// Nothing here is stored. Every answer is worked out afresh from those
+// each time it is asked, so a restart loses nothing and two readers
 // cannot disagree about what one of them remembered.
 package doccoverage
 
@@ -66,10 +66,13 @@ type Document struct {
 	// CheckedAt is the commit the document was last checked against, empty
 	// where no check was ever recorded for it.
 	CheckedAt string `json:"checked_at,omitempty"`
-	// Built is how much of what the document describes is built, as its
-	// header says: proposed, partly built or built. It is empty for one whose
-	// header does not say, and for a kind that does not carry it.
+	// Built is how much of what the document describes is built: proposed,
+	// partly built or built. It is worked out where Mark is set (WorkOutMarks),
+	// and otherwise as the header says. It is empty for one nothing says it of,
+	// and for a kind that does not carry it.
 	Built string `json:"built,omitempty"`
+	// Mark is how Built was worked out, nil where it was not.
+	Mark *Mark `json:"mark,omitempty"`
 	// Parent is the id of the document this one sits under, empty for one not
 	// placed in the tree yet.
 	Parent string `json:"parent,omitempty"`
@@ -93,14 +96,18 @@ func (d Document) DescribesCode() bool { return len(d.Covers) > 0 }
 // BuiltMissing reports a document whose kind says whether it is built and
 // whose header does not.
 func (d Document) BuiltMissing() bool {
-	return d.Built == "" && artifact.CarriesBuilt(artifact.Kind(d.Kind))
+	header := d.Built
+	if d.Mark != nil {
+		header = d.Mark.Header
+	}
+	return header == "" && artifact.CarriesBuilt(artifact.Kind(d.Kind))
 }
 
 // BuiltLabel is what a list shows first for the document: its built value,
 // "built not stated" where its header should say and does not, or empty for a
 // kind that does not carry one.
 func (d Document) BuiltLabel() string {
-	if d.BuiltMissing() {
+	if d.Built == "" && d.BuiltMissing() {
 		return BuiltNotStated
 	}
 	return d.Built

@@ -76,7 +76,9 @@ func TestDocumentCommandsAnswerFromHeadersAndHistory(t *testing.T) {
 	}
 	stdout, _, code = runCLI(t, "document", "behind", "--config", configPath)
 	// The code no part description covers is counted on the same list.
-	if code != 0 || !strings.Contains(stdout, "is current") || !strings.Contains(stdout, "code files no part description covers; `yoyo document uncovered` lists them") {
+	// Nothing is behind the code, and the design is due once for its mark, which
+	// nobody has read the code for yet.
+	if code != 0 || !strings.Contains(stdout, "nobody has read the code for it yet") || strings.Contains(stdout, "to the code it covers") || !strings.Contains(stdout, "code files no part description covers; `yoyo document uncovered` lists them") {
 		t.Fatalf("behind before a change code = %d, stdout = %q", code, stdout)
 	}
 

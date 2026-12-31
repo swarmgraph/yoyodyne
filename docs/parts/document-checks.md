@@ -73,12 +73,14 @@ Part of: overview
 
 ## What the part does
 
-It keeps documents true of the code. It works out which documents describe which code and which have fallen behind it, asks an AI model whether each of those is still true, and has the untrue ones revised. Four things run or are read here:
+It keeps documents true of the code. It works out which documents describe which code and which have fallen behind it, asks an AI model whether each of those is still true, and has the untrue ones revised. Five things run or are read here:
 
-- **The map.** From the documents' headers and the target branch's history alone, with no call to a provider: which documents cover a file, which code no part description covers, and where each document stands. A document is current, needs review or needs update.
+- **The map.** With no call to a provider: which documents cover a file and which code no part description covers, from the documents' headers and the target branch's files, and where each document stands. Where it stands comes from its header, the target branch's history, the record of checks and readings, and the work items recorded as building it with what landed for them, because a built mark in question makes a document need review. A document is current, needs review or needs update.
 - **The round of checks.** The supervisor looks at the target branch every 30 seconds. It makes a round when the branch has moved, once an hour while nothing lands, and at its first look after it starts. A round first asks, of each document a landing changed, whether it contradicts a document it is joined to. Then it checks each document behind the code against the change to that code since the document's last check.
 - **What a round does after its checks.** It looks for agreed passages that were missed, and files one warning for the Lead Product Manager for each. A passage was missed where the outcome of its newest edit that changed its meaning names work, all of that work closed at least 24 hours ago, and the passage is still not met or not checked. The warning names the passage, the outcome, the work, and what each piece of evidence came to.
-- **The daily pass.** It takes the documents due, needs update first and then needs review, the longest waiting first in each. It checks those that need review and starts a writing turn, in the architect's own conversation for document upkeep, for those found untrue or contradicted. Once a week it also makes one landing that moves the checked commits in the documents' headers. Where that landing is handed back only because it no longer merges, the watch that makes the pass makes it again within ten minutes, at most three times a day, until one merges or the week ends.
+- **The daily pass.** It takes the documents due, needs update first and then needs review, the longest waiting first in each. It checks those that need review and starts a writing turn, in the architect's own conversation for document upkeep, for those found untrue or contradicted. It also reads the code for how much of a document is built, where that mark is in question, at most 20 documents a pass; a writing turn on a document found untrue is handed the answer and waits for it. Once a week it also makes one landing that moves the checked commits in the documents' headers and writes each mark that such a reading changed. Where that landing is handed back only because it no longer merges, the watch that makes the pass makes it again within ten minutes, at most three times a day, until one merges or the week ends.
+
+- **The mark.** How much of a document is built is worked out here, in one function that every surface reads: from the owner's last statement of it or the last reading, whichever is newer, and from the work recorded as building the document that has landed since. No provider is called for it and it is stored nowhere.
 
 The answers go into the record of document checks in the harness's state folder. A check changes nothing in the repository, and no landing waits on one. How it all looks to an operator, with every limit, is in the guide [keeping documents true of the code](../guides/documents/keeping-documents-true.md).
 
@@ -109,7 +111,7 @@ The answers go into the record of document checks in the harness's state folder.
 
 ## Where its code is
 
-The map is in `internal/doccoverage`: what covers a file and what nothing covers (`doccoverage.go`), where each document stands (`due.go`), whether a check saw everything (`evidence.go`), which documents are joined and which of two a contradiction marks (`contradiction.go`), and the readings of Git with the answers it keeps (`git.go`, `savedanswers.go`).
+The map is in `internal/doccoverage`: what covers a file and what nothing covers (`doccoverage.go`), where each document stands (`due.go`), how much of it is built and whether that is in question (`mark.go`), whether a check saw everything (`evidence.go`), which documents are joined and which of two a contradiction marks (`contradiction.go`), and the readings of Git with the answers it keeps (`git.go`, `savedanswers.go`).
 
 The checks are in `internal/doccheck`:
 
@@ -117,9 +119,10 @@ The checks are in `internal/doccheck`:
 - one check and its fixed instructions (`doccheck.go`), cutting a large document or change into parts (`sections.go`, `changeparts.go`), a later check with a larger allowance (`latercheck.go`), and a person's own check (`one.go`);
 - the question about contradictions (`contradiction.go`);
 - the record (`record.go`), the last landing kept there (`landing.go`), and judgments and observations of evidence (`evidence.go`);
+- the reading of how much of a document is built, its instructions, its line in the record and which are owed one (`reading.go`);
 - the daily pass and its writing turns (`upkeep.go`), a pass that could not start (`passstart.go`), a closed usage limit (`usagelimit.go`), the weekly budget (`budget.go`), the weekly header landing (`headers.go`), and the look between passes for one to make again (`headerwatch.go`), whose tries and times are worked out from their runs in `internal/runstate/headerweek.go`.
 
-The command line folder joins these to the product: `internal/cli/doccheck.go` builds the round's watch and makes each call to the provider, and `internal/cli/docupkeep.go` builds the daily pass.
+The command line folder joins these to the product: `internal/cli/doccheck.go` builds the round's watch and makes each call to the provider, and `internal/cli/docupkeep.go` builds the daily pass. `internal/cli/documentmarks.go` works the marks out for every surface, from the landings `internal/readmodel/buildingwork.go` reads.
 
 The look for missed passages is outside the folders this part covers. `missedpassages.go` in `internal/readmodel` works out which were missed, from the same reading of evidence the document page shows. `passagereports.go` in `internal/cli` files the warnings.
 
@@ -131,6 +134,9 @@ Run the Go tests of the two folders. They work on a small Git repository made fo
 
 ## Known traps
 
+- **`Document.Built` is the mark worked out, and `Mark.Header` what the header holds.** They differ until a header landing carries the answer over. Code that asks whether the header lacks a value uses `BuiltMissing`.
+- **A reading is not a check.** It has a line and a version of its own, so code that lists checks never sees one, and what it finds untrue is read from that line. Only a revision, or a writing turn told of it, answers that finding; a check that says still true does not.
+- **Only the readings obey the operator's pause.** The checks and the writing turns of the pass do not read it yet.
 - **Two files are called evidence.go.** The one in `internal/doccoverage` is about what a check of a document was handed. The one in `internal/doccheck` keeps the owner's judgments and the roles' observations of the evidence named for agreed passages.
 - **A line about a contradiction is a check line with one more field.** Code that lists checks has to leave it out before reading its answer as one about the code.
 - **The round holds the watch until what follows its checks ends too.** Slow work added there delays the next round.

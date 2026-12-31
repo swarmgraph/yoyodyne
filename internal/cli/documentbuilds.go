@@ -21,6 +21,7 @@ func unansweredBuilds(parts components) readmodel.UnansweredBuildsSources {
 	return readmodel.UnansweredBuildsSources{
 		Items:     withTrackerRecords(tracker, parts.trackerListings, parts.trackerSlowCalls),
 		Documents: artifactStore(parts.repository, parts.config.Product).Load,
+		Marks:     documentMarks(parts.configPath),
 		Epics: func(ctx context.Context) (maystart.Scope, error) {
 			return conversationEpicDocuments(parts, tracker).DocumentScope(ctx, domain.RoleProductManager, false)
 		},
