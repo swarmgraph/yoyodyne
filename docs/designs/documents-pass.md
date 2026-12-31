@@ -16,22 +16,22 @@ covers:
     - internal/orchestrator/headerlanding.go
     - internal/staleness
     - internal/doctree
-checked_at: 8d2ddd7c92ed8d558c85dff7382bcbaccb76026f
+checked_at: 99509326aeab7029dace977b0046da88a8d06a40
 built: partly built
 parent: documents
 status: active
-revision: 35
+revision: 36
 changed:
     action: amended
     by: architect
-    at: 2026-12-28T22:39:29.17734Z
-    reason: Decision 14 has stood whole in the child design documents-pass-history-and-tree-check on main since December 25, 2026, and this design still held a second full copy. Two copies can come to disagree, and report-2a75e7baab8db575732dc69d291bbe12 names a sentence that would have to be corrected in both. This replaces the copy with a pointer, as decision 13 already has; no rule changes.
+    at: 2026-12-31T14:54:01.036285Z
+    reason: 'Carries the approved change from the item that keeps a document''s built mark right (yoyodyne-k48nt), checked against main at 99509326a: the weekly header landing may now also change the mark from one named value to another after a reading of the code, so an owner''s write or a missing value is no longer the only thing that sets it.'
 approved:
     policy: approvals.designs
-    revision: 35
+    revision: 36
     by: harness
-    at: 2026-12-28T22:39:29.17734Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7605, for document-7605.1 under the automatic approval policy
+    at: 2026-12-31T14:54:01.036285Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 395, for document-395.1 under the automatic approval policy
 ---
 # One pass over the whole document set
 
@@ -87,12 +87,21 @@ Every design, specification, decision, part description and guide carries `built
 - **partly built**: some of it is built, and the document says which part is not;
 - **built**: the code does what it says.
 
-The owner sets it as a field of the document write, as with `covers`; a revision that leaves it out keeps it. A document missing it is put on the list of documents due as needs review, so the upkeep run fills it in. The Design Documents page and `yoyo document` show `built` first.
+The owner sets it as a field of the document write, as with `covers`; a revision that leaves it out keeps it. A document missing it is put on the list of documents due as needs review, so the upkeep run fills it in.
+
+**The value shown can differ from the header's.** The Design Documents page and `yoyo document` show how much is built first. What they show is worked out from the last answer, given by the owner or by a reading of the code, and from the work recorded as building the document that has landed since. When the value may be wrong, the daily pass reads the code and records an answer. [What is built and what is only wanted](what-is-built-and-what-is-wanted.md) rules on both. The header follows in the weekly header landing, as said below.
 
 **The documents that have no built value yet.** When the piece that shortens headers lands, about a hundred existing documents have no `built` value and all become due at once. Two rules keep them from taking the upkeep budget away from documents that may have stopped being true:
 
-- **They come last.** Within needs review, a document due only because `built` is missing comes after every document due for any other reason, such as commits to its covered code or a check that found it wrong. Among themselves they go oldest last change first. Today the upkeep run counts a document due since no known moment as waiting longest (`DueInOrder` in `internal/doccheck/upkeep.go`), which would put all of them at the front; that rule stays for every other reason a document is due.
-- **The value goes in the weekly header landing.** When the upkeep turn on such a document finds nothing to change but the missing value, it records the value with the check, as it records a document found still true, and writes no revision. The weekly header landing (`internal/orchestrator/headerlanding.go`) then writes `built` into that header beside moving `checked_at`. That landing may now change exactly those two lines in each file it names: `checked_at`, to the commit named for that file, and `built`, from absent to the recorded value. The check before the landing's own checks, and the instruction to its reviewer, refuse anything else, including a `built` line that was already present. Where the turn finds anything else to change, it writes a revision as before, carrying `built` in it.
+- **They come late.** Within needs review, a document due only because `built` is missing comes after every document due for any other reason, such as commits to its covered code or a check that found it wrong. Only a document due because nobody has yet read the code for its mark comes later still. Among themselves they go oldest last change first (`DueInOrder` in `internal/doccheck/upkeep.go`). A document due since no known moment for any other reason counts as waiting longest.
+- **The value goes in the weekly header landing.** When the upkeep turn on such a document finds nothing to change but the missing value, it records the value with the check, as it records a document found still true, and writes no revision. The weekly header landing then writes `built` into that header beside moving `checked_at`. Where the turn finds anything else to change, it writes a revision as before, carrying `built` in it.
+
+**What the weekly header landing may do to `built`.** It writes the line in two cases, and only in a file where the landing names the change (`internal/orchestrator/headerlanding.go`):
+
+- from absent to the recorded value;
+- from one value to another, where a reading of the code answered with a value the header does not hold. The landing names both the value it replaces and the one it writes. It does this only where no statement by the owner is newer than the reading, and the document's text on main is still the text that was read.
+
+The check before the landing's own checks, and the instruction to its reviewer, refuse any other change to a `built` line. What else the landing may change in a file is said in [design document upkeep](design-document-upkeep.md#the-weekly-header-landing).
 
 This turns about a hundred reviewed runs into one landing a week, and costs one upkeep turn per document within the weekly budget, as any other review does. It is about 150 to 250 lines with tests, in the ordering of documents due, the check record, the header landing and its review instruction. It follows the piece that shortens headers, or is combined with it if that piece has not yet landed; the development manager decides which.
 
@@ -100,7 +109,7 @@ Rejected: the architect setting the values for all of them in one landing, becau
 
 A document that is no longer a guide to the code is not given a fourth value: it is retired into the history folder (decision 13). Two decision records are history now and are retired by the architect now that the history folder is built: the one recording that v1 runs only on Claude (claude-only-v1-execution), and the one recording the self-hosting milestone that was reached (self-hosting-threshold).
 
-Rejected: reading built from the check after each landing, because that check says whether a document is true, and a design that truthfully says it is not built is true.
+Rejected: taking the value from the check after each landing, because that check says whether a document is true, and a design that truthfully says it is not built is true. Where that check finds a document untrue, it is a reason to read the code for the value, never the value itself.
 
 ### 4. Revision histories leave headers
 
