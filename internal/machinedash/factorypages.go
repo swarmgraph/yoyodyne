@@ -49,7 +49,7 @@ func (s *Server) serveFactory(writer http.ResponseWriter, request *http.Request)
 	switch request.Method {
 	case http.MethodGet, http.MethodHead, http.MethodPost:
 	default:
-		refuse(writer, request, http.StatusMethodNotAllowed, "the one dashboard passes on only what a factory's dashboard answers: reading, and its approve, decline, ask and judgment")
+		refuse(writer, request, http.StatusMethodNotAllowed, "the one dashboard passes on only what a factory's dashboard answers: reading, and its approve, decline, answer, ask and judgment")
 		return
 	}
 	person, signed := s.signIn(request)

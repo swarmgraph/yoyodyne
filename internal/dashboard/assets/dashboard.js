@@ -5041,7 +5041,7 @@ var standingWarningAgeSeconds = 5 * 60;
   // request from then on carries it.
   function useAnotherToken() {
     forget();
-    askForToken("The token this page held has been cleared. Paste the token to use instead: your own dashboard token approves, declines, and asks from here, and the shared one reads only.");
+    askForToken("The token this page held has been cleared. Paste the token to use instead: your own dashboard token approves, declines, answers, and asks from here, and the shared one reads only.");
   }
 
   switchToken.addEventListener("click", useAnotherToken);

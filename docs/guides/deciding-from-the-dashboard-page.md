@@ -25,7 +25,7 @@ approved:
 ---
 Part of: overview > dashboard
 
-This guide is for an operator who wants to approve, decline, or ask about something on the dashboard rather than at the command line. It answers which decisions the page puts to you, what each button does and how it is recorded, how a document is decided only as you saw it, how to set up a token of your own, which grant each decision needs, and what the page refuses. What the rest of the main page shows is in [reading the dashboard page](reading-the-dashboard-page.md), and starting the dashboard is in [running the dashboard](running-the-dashboard.md).
+This guide is for an operator who wants to approve, decline, answer, or ask about something on the dashboard rather than at the command line. It answers which decisions the page puts to you, what each button does and how it is recorded, how a document is decided only as you saw it, how to set up a token of your own, which grant each decision needs, and what the page refuses. What the rest of the main page shows is in [reading the dashboard page](reading-the-dashboard-page.md), and starting the dashboard is in [running the dashboard](running-the-dashboard.md).
 
 ## What the page puts to you
 

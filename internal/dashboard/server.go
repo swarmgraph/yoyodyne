@@ -82,7 +82,7 @@
 //
 // It is a projection, never an engine: it owns no workflow, conversation,
 // provider, or configuration state. The one thing it takes besides reads is
-// the operator's own approve, decline, and ask on what waits on his decision,
+// the operator's own approve, decline, answer, and ask on what waits on his decision,
 // at /api/acts/decide and /api/acts/ask, from a session holding a person's own
 // token rather than the shared one; acts.go says how, and every act is carried
 // out by the same code the command-line verb runs. What it holds is the tokens
@@ -691,7 +691,7 @@ func setResponseHeaders(writer http.ResponseWriter) {
 // paths; there is nothing else to send.
 func (s *Server) allowedMethod(writer http.ResponseWriter, request *http.Request) bool {
 	if request.Method != http.MethodGet && request.Method != http.MethodHead && request.Method != http.MethodPost {
-		refuse(writer, request, http.StatusMethodNotAllowed, "this dashboard reads, and takes nothing but the operator's approve, decline, ask, and judgment")
+		refuse(writer, request, http.StatusMethodNotAllowed, "this dashboard reads, and takes nothing but the operator's approve, decline, answer, ask, and judgment")
 		return false
 	}
 	if request.Method == http.MethodPost && request.URL.Path != decidePath && request.URL.Path != askPath {

@@ -117,8 +117,8 @@ own page, for example while its build is older than the one dashboard.
 `yoyo doctor` in a factory says which it uses, and why
 ([serving the one dashboard](running-the-dashboard.md#serving-the-one-dashboard)).
 
-A person's own token is what lets the page approve, decline, ask and
-judge a passage in a factory in that person's name; the token `yoyo director dashboard token`
+A person's own token is what lets the page approve, decline, answer a
+role's question, ask and judge a passage in a factory in that person's name; the token `yoyo director dashboard token`
 prints reads every page and acts on none. For now only you may be bound.
 Binding yourself takes three steps:
 

@@ -340,7 +340,7 @@ const waitingOnly = (kind) => {
 const boundSession = { person: { name: "mason-bryant", grants: ["own-intent", "direct-work", "decide-amendments"] }, says: "this session is mason-bryant, and an approve, decline, answer, or ask from here is recorded as theirs", acts: true };
 const unboundSession = { says: "This page is using the dashboard's shared token, which can read everything but cannot approve, decline, answer, ask, or record a judgment. That needs your own dashboard token: choose Use a different token and paste yours. If you have no token of your own yet, the section on deciding from the page in the operations guide says how to set one up.", acts: false };
 // unboundApproval is the refusal the shared token's approval gets, which names the act.
-const unboundApproval = refused(403, unboundSession.says.replace("approve, decline, ask, or record a judgment", "approve"));
+const unboundApproval = refused(403, unboundSession.says.replace("approve, decline, answer, ask, or record a judgment", "approve"));
 const unreachable = { unreachable: true };
 
 // items answers /api/items/<id> for the ids named, from the item fixtures.

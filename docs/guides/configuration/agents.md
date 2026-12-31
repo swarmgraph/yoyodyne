@@ -387,10 +387,10 @@ person.
 The Slack sink's allow-list is derived from the `direct-work` holders who bound a
 member id, so a thread reply is acted on or refused by asking this mapping who
 sent it. And the dashboard resolves a tab to the person whose own
-`dashboard_token` it presents, and approves or declines from the page only for
-a person holding `own-intent` — for a document or proposed work — or
-`decide-amendments`, with `own-intent` beside it for a change to a document the
-Lead Product Manager owns. Those are the two acts that carry something the
+`dashboard_token` it presents, and approves, declines, or answers from the page
+only for a person holding `own-intent` — for a document, proposed work, or a
+role's question — or `decide-amendments`, with `own-intent` beside it for a
+change to a document the Lead Product Manager owns. Those are the two acts that carry something the
 harness can resolve to a person: a member id the workspace put on the message,
 and a token the person stored.
 
