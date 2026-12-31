@@ -9,7 +9,7 @@ covers:
     - internal/machinedash/assets/*.css
     - internal/machinedash/assets/*.js
     - internal/machinedash/assets/*.html
-checked_at: 633a0ffa08007459526be3bfd8449a8b5a6b2d20
+checked_at: 267b1186acf3ad4b4efe0f8695a57a8cf8e93232
 built: partly built
 parent: dashboard
 passages:
@@ -24,7 +24,7 @@ passages:
     - id: p0.3
       at: rules-that-must-hold/3
       words: 'A list folds one way: its heading is'
-      changed: 3
+      changed: 7
     - id: p0.4
       at: rules-that-must-hold/4
       words: 'A time is written one way: the reader''s'
@@ -85,19 +85,35 @@ passages:
       at: rules-that-must-hold/18
       words: What a change is held to. A new
       changed: 0
+evidence:
+    - name: lists fold by their heading and show ten rows first
+      passage: p0.3
+      kind: judgment
+      names: No check of main runs these tests, so read them. In internal/dashboard/browser/tests, folding.spec.js holds each main page list named in lists.js to one button in its heading, and rows.spec.js to ten rows and then Show all. In document-page.spec.js, the test that each list of the impact panel shows ten rows covers that panel. The code is foldList in internal/dashboard/assets/dashboard.js, and tenRows and foldingHeading in document.js.
+    - name: the view of every work item shows 100 rows at a time
+      passage: p0.3
+      kind: judgment
+      names: Look at pageOf in internal/dashboard/assets/work-items.js, and at the test in internal/dashboard/browser/tests/work-items.spec.js that a hundred rows are drawn at a time. No check of main runs that test.
+    - name: the heading of each folding list carries its count
+      passage: p0.3
+      kind: judgment
+      names: 'No test holds every heading to a count. Look at the words given to each call of foldList, foldShownList and foldedList in internal/dashboard/assets/dashboard.js, and of foldingHeading in document.js: each has to include how many rows the list holds.'
 status: active
-revision: 6
+revision: 7
 changed:
     action: amended
     by: architect
-    at: 2026-12-29T17:53:54.80882Z
-    reason: 'The second half of the split asked for by the architect''s item on the nearly full style document (yoyodyne-5496l). The lists of state words, left edges of cards and parts are on main in dashboard-state-words-and-parts, compared with the lists here at 4c50af325: every row is there. This document now points to them under the same three headings, because the page''s code and the design for messages sent from a document page name one of those headings. The opening, the note on rules not built yet and the known traps follow the move; the trap about the Thread box is in the new document. The rules, colours, type sizes, gaps, widths and wording table are unchanged.'
+    at: 2026-12-31T02:25:27.166258Z
+    reason: 'Rule 3 said the view of every work item was still to be built. It is built: at main b75f047bb, pageOf in internal/dashboard/assets/work-items.js draws 100 rows at a time. The rule''s meaning does not change. Names the evidence for that rule, which had none. No other rule changes. No test was run. Part of correcting the documents whose built marks or text are wrong (yoyodyne-hczrn).'
+    outcomes:
+        - passage: p0.3
+          outcome: wording-only
 approved:
     policy: approvals.designs
-    revision: 6
+    revision: 7
     by: harness
-    at: 2026-12-29T17:53:54.80882Z
-    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 137, for document-137.1 under the automatic approval policy
+    at: 2026-12-31T02:25:27.166258Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 301, for document-301.1 under the automatic approval policy
 ---
 # Dashboard styles
 
@@ -191,7 +207,7 @@ Say who acts next and what happens then. Never show a stored value as it is stor
 
 1. A state is a word. Colour and edge repeat the word and never stand in for it.
 2. Nothing claims more than was read. A total with a gap says "at least". A figure nobody could read says so, and is never zero.
-3. A list folds one way: its heading is the button and carries the count. A list over ten rows shows ten, then Show all. The one exception is the view of every work item, once built: it shows 100 rows at a time, with a button for the next 100.
+3. A list folds one way: its heading is the button and carries the count. A list over ten rows shows ten, then Show all. The one exception is the view of every work item: it shows 100 rows at a time, with a button for the next 100.
 4. A time is written one way: the reader's own zone, named, with no seconds, and the day only when it is not today.
 5. Work is named by its title. The number follows, smaller, and never stands alone.
 6. Movement only means waiting, and stops for a reader who asked for less motion.
