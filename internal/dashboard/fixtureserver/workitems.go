@@ -9,7 +9,7 @@ import (
 
 // noWorkItems is the list of a tracker that holds none.
 func noWorkItems(observed time.Time) *readmodel.WorkItemList {
-	return &readmodel.WorkItemList{ObservedAt: observed, States: readmodel.WorkItemStates(), Steps: readmodel.WorkItemSteps(), StepsSay: readmodel.WorkItemStepsSay,
+	return &readmodel.WorkItemList{ObservedAt: observed, States: readmodel.WorkItemStates(), Steps: readmodel.WorkItemSteps(), StepsSay: readmodel.WorkItemStepsSay, Moves: readmodel.WorkItemMoves(),
 		Items: []readmodel.WorkItemRow{}, Priorities: []readmodel.WorkItemPriorityCount{}, Publishing: []readmodel.DocumentPublishing{}}
 }
 
@@ -41,7 +41,7 @@ func longWorkItems(observed time.Time) *readmodel.WorkItemList {
 func everyWorkItem(observed time.Time) *readmodel.WorkItemList {
 	steps := map[readmodel.WorkItemStateKey]int{readmodel.WorkItemHeldBack: 1, readmodel.WorkItemReady: 2, readmodel.WorkItemWorkedOn: 3,
 		readmodel.WorkItemStopped: 3, readmodel.WorkItemApproved: 4, readmodel.WorkItemMerged: 5}
-	list := &readmodel.WorkItemList{ObservedAt: observed, States: readmodel.WorkItemStates(), Steps: readmodel.WorkItemSteps(), StepsSay: readmodel.WorkItemStepsSay,
+	list := &readmodel.WorkItemList{ObservedAt: observed, States: readmodel.WorkItemStates(), Steps: readmodel.WorkItemSteps(), StepsSay: readmodel.WorkItemStepsSay, Moves: readmodel.WorkItemMoves(),
 		Decisions: map[string]readmodel.WorkItemDecision{}}
 	filed := observed.Add(-72 * time.Hour)
 	priorities := map[int]int{}

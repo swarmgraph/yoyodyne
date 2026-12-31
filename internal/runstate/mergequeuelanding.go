@@ -42,6 +42,7 @@ import (
 	"fmt"
 	"io/fs"
 	"reflect"
+	"slices"
 	"strings"
 	"time"
 
@@ -590,12 +591,14 @@ func (c MergeQueueContinuation) HandsBackToRun() bool {
 	return c == MergeQueueContinueRepair || c == MergeQueueBudgetExhausted
 }
 
+// MergeQueueContinuations is every way an entry leaves the queue without the
+// queue landing it.
+func MergeQueueContinuations() []MergeQueueContinuation {
+	return []MergeQueueContinuation{MergeQueueContinueRepair, MergeQueueBudgetExhausted, MergeQueueMissingPrerequisite, MergeQueueUnattributed, MergeQueueReleased, MergeQueueLandedOutside}
+}
+
 func (c MergeQueueContinuation) valid() bool {
-	switch c {
-	case MergeQueueContinueRepair, MergeQueueBudgetExhausted, MergeQueueMissingPrerequisite, MergeQueueUnattributed, MergeQueueReleased, MergeQueueLandedOutside:
-		return true
-	}
-	return false
+	return slices.Contains(MergeQueueContinuations(), c)
 }
 
 // MergeQueueHandback is an entry the queue has stopped trying to land because

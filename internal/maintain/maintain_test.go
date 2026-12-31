@@ -236,7 +236,7 @@ func TestAPassRecordsEveryStepAndWhySkippedOnesWereSkipped(t *testing.T) {
 			t.Errorf("step %s was %s and says nothing about why", step.Name, step.Outcome)
 		}
 	}
-	want := []string{StepProvider, StepRunIndex, StepReconcile, StepOldScratch, StepLeftovers, StepTemporaryFolders, StepBuildCache, StepDisk, StepLaunchAgent, StepTrackerCleanup, StepTrackerMeasure, StepTrackerStoreRebuild, StepTrackerLimits, StepTrackerSecrets, StepSandboxChecks, StepRebuild, StepRestartRequests, StepRedeploy, StepSlack, StepRelease}
+	want := []string{StepProvider, StepRunIndex, StepReconcile, StepOldScratch, StepLeftovers, StepTemporaryFolders, StepBuildCache, StepDisk, StepLaunchAgent, StepTrackerCleanup, StepTrackerMeasure, StepTrackerStoreRebuild, StepTrackerLimits, StepTrackerSecrets, StepItemMoves, StepSandboxChecks, StepRebuild, StepRestartRequests, StepRedeploy, StepSlack, StepRelease}
 	if strings.Join(names, ",") != strings.Join(want, ",") {
 		t.Fatalf("steps = %v, want %v", names, want)
 	}
@@ -638,7 +638,7 @@ func TestAPassDuringTheMoveSkipsReconcileAndHasNotFailed(t *testing.T) {
 var goesOnDuringTheMove = map[string]bool{
 	StepProvider: true, StepRunIndex: true, StepOldScratch: true, StepLeftovers: true, StepTemporaryFolders: true,
 	StepBuildCache: true, StepDisk: true, StepLaunchAgent: true, StepTrackerCleanup: true, StepTrackerMeasure: true,
-	StepTrackerStoreRebuild: true, StepTrackerLimits: true, StepTrackerSecrets: true, StepRebuild: true,
+	StepTrackerStoreRebuild: true, StepTrackerLimits: true, StepTrackerSecrets: true, StepItemMoves: true, StepRebuild: true,
 	StepRestartRequests: true, StepRedeploy: true, StepSlack: true,
 }
 
