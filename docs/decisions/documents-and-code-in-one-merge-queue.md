@@ -7,22 +7,22 @@ supports:
 covers:
     - internal/orchestrator/mergequeueorder.go
     - internal/orchestrator/mergequeuedocumentbatch.go
-checked_at: b297e84332c6cb9f698a0a02b5c56c0328d8af35
+checked_at: 6cecdb594a4b884712041a010a130ee4a0dc781f
 built: built
 parent: merge-queue
 status: active
-revision: 5
+revision: 6
 changed:
     action: amended
     by: architect
-    at: 2026-12-16T02:49:37.028847Z
-    reason: 'Merging the designs into one per subject (yoyodyne-lssw.3): the opening said this record decides where it differs from integration through a merge queue until that design is revised. That design is being retired into the merged merge queue design, whose section 3 states the order this record rules and which names this record as one it applies unchanged. The sentence now says so and links there. Every other line is copied unchanged from main 927afc2e71; no ruling changes.'
+    at: 2026-12-31T06:03:28.150865Z
+    reason: 'It said a document never starts ahead of any code already waiting and no longer takes turns with code, which contradicts the merge queue description and the code at 6cecdb594a4b: only code admitted before a document holds it back, and after a document lands waiting ordinary code goes next. No ruling about the queue changes.'
 approved:
     policy: approvals.designs
-    revision: 5
+    revision: 6
     by: harness
-    at: 2026-12-16T02:49:37.028847Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6199, for document-6199.1 under the automatic approval policy
+    at: 2026-12-31T06:03:28.150865Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 161, for document-161.1 under the automatic approval policy
 ---
 # Documents and code in one merge queue, and GitHub's merge queue
 
@@ -54,15 +54,15 @@ Why not a separate line, or landing a document with no combined candidate:
 - two lines landing on one target would need two promotions at once, which [one promotion per target branch](invariants/one-promotion-per-target-branch.md) forbids;
 - a document landed without a candidate built on main as it stands is never checked against main, so a link to a file or heading another change removed would land broken.
 
-What changes the cost is the number of landings documents take, and when they take them. Landing up to eight together cuts the number by up to eight times, and starting them only when no code is waiting means none of them delays a code landing.
+What changes the cost is the number of landings documents take, and when they take them. Landing up to eight together cuts the number by up to eight times, and starting them only where no code admitted before them is waiting means none of them delays a code landing that was already waiting.
 
-## Decision 2: the backlog's order, and documents never ahead of waiting code
+## Decision 2: the backlog's order, and documents never ahead of code already waiting
 
 The operator asked, if the queue stays, about documents ahead of all code that is not priority 0, with code taken by age only after eight hours. That is not kept: it is what held priority 1 code for eight hours.
 
 The order this record first ruled began with four hours by age, then priority 0 code, then waiting documents together, never a document candidate twice in a row while ordinary code waits, then other code by priority. On November 27, 2026 the operator directed that the queue lands approved changes in the backlog's order: priority first, then placement, then approval time (yoyodyne-ifd.429.320). That day about six hours of approved changes were waiting, so nearly every entry had waited four hours or more and the age rule decided every choice: the queue landed oldest first, and the entries the next day's work depended on stood 14th and 15th. The age rule is removed. No entry goes ahead for having waited long, and there is no age limit, fixed or set.
 
-Code entries land in the backlog's order. Waiting documents still land together. A document no longer takes turns with code: a document entry never starts ahead of a code entry already waiting in the queue, whatever that code's priority. The [design for design document upkeep](../designs/design-document-upkeep.md), section 5, rules this, because a document landing must never delay a code change's landing, and the scheduled document pass (yoyodyne-ihd7.5) builds it. Taking turns, which let a document go ahead of waiting priority 1 code at every other landing, is replaced. A document landing still runs only the checks that read documents. The full order is the design's section on the order the queue takes entries in.
+Code entries land in the backlog's order. Waiting documents still land together, after priority 0 code. A document entry never starts ahead of a code entry that was already waiting when the document joined the queue, whatever that code's priority. Code of priority 1 or lower that joins after a document does not hold the document back. Priority 0 code, a change brought up to date after a conflict and the parts of a split candidate go ahead of documents whenever they joined. Code held for a change handed back for a conflict, or waiting on another queue entry's item, cannot be chosen and so does not hold a document back, unless every entry not held is waiting on another. After a document candidate lands, ordinary code goes next where any waits, so documents never land twice in a row while ordinary code waits. The [design for design document upkeep](../designs/design-document-upkeep.md), section 5, rules that documents do not take code's turns, because a document landing must never delay a code change that was already waiting. A document landing still runs only the checks that read documents. The full order is the design's section on the order the queue takes entries in.
 
 While the order fix waited, the architect sent no new revisions for the review of every design against the code (yoyodyne-ifd.437.84), so they added nothing to the line.
 
@@ -104,12 +104,12 @@ When it is reconsidered: once the order fix and landing documents together have 
 - A separate line for documents, or landing documents without a combined candidate: see decision 1.
 - Documents ahead of all ordinary code with an eight hour age limit: it held priority 1 code for eight hours.
 - Keeping an age rule ahead of the backlog's order: when the queue is long, every entry passes the limit, the rule decides every choice, and the queue lands oldest first whatever the priority.
-- Documents taking turns with code: a document still went ahead of waiting code at every other landing, which delays code for a document; see decision 2.
+- Documents taking turns with code whenever each joined: a document still went ahead of code already waiting at every other landing, which delays that code for a document; see decision 2.
 - Moving to GitHub's merge queue now: see decision 3.
 
 ## What a reviewer can check
 
 - The queue's records show no entry taken ahead of the backlog's order for its age alone.
-- The queue's records show no document entry started while a code entry was already waiting.
+- The queue's records show no document entry started while a code entry admitted before it was waiting and could have been chosen.
 - After documents land together, one landing records several document entries.
 - Whether to design the move to GitHub's queue is decided from the daily wait for each kind of entry in the queue's records, not estimated.
