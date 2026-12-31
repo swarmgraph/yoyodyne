@@ -232,6 +232,82 @@ func TestAProtectedTargetLandsThroughThePullRequestAndFollowsOnlyAfterConfirmati
 	}
 }
 
+// assertNothingLanded checks that no part of the entry's landing is recorded:
+// not on its landing record, its run, or its work item.
+func assertNothingLanded(t *testing.T, f *testharness.PromotionFixture) {
+	t.Helper()
+	landing := f.Landing()
+	for _, attempt := range landing.Attempts {
+		if attempt.Landed != nil {
+			t.Fatalf("attempt %d records a landing %#v, want none", attempt.Number, attempt.Landed)
+		}
+	}
+	if landing.Completion != nil || landing.Handback != nil {
+		t.Fatalf("landing = %#v, want no completion and the entry still in the queue", landing)
+	}
+	if f.Run.LatestSaved().Integration != nil || f.Tracker.Closed {
+		t.Fatal("the run or the work item records a landing GitHub has not reported")
+	}
+}
+
+// GitHub taking a merge is not the merge: the landing is recorded only once
+// GitHub reports the pull request merged, and until then each pass waits and
+// asks for nothing again.
+func TestALandingIsRecordedOnlyOnceGitHubReportsThePullRequestMerged(t *testing.T) {
+	t.Parallel()
+
+	f := testharness.NewPromotionFixture(t, testharness.LandProtected)
+	generation := f.Verify()
+	f.Forge.OpenReplies = 2
+	for pass := 1; pass <= 2; pass++ {
+		waiting, err := f.Promote()
+		if err != nil || waiting.Landed || !strings.Contains(waiting.Waiting, "does not report it merged yet") {
+			t.Fatalf("pass %d: Promote() = %#v, %v; want the merge waited for", pass, waiting, err)
+		}
+		if len(f.Forge.MergeRequests()) != 1 {
+			t.Fatalf("pass %d: the merge was asked for %d times, want once", pass, len(f.Forge.MergeRequests()))
+		}
+		assertNothingLanded(t, f)
+	}
+	if landed, err := f.Promote(); err != nil || !landed.Landed || !landed.Completed {
+		t.Fatalf("Promote() once GitHub reports the merge = %#v, %v; want it landed", landed, err)
+	}
+	f.AssertLandedOnce(generation)
+}
+
+// A merge GitHub refuses, and one it holds and then drops, record no landing.
+func TestAMergeGitHubRefusesOrNeverMakesRecordsNoLanding(t *testing.T) {
+	t.Parallel()
+
+	t.Run("refused", func(t *testing.T) {
+		t.Parallel()
+		f := testharness.NewPromotionFixture(t, testharness.LandProtected)
+		f.Verify()
+		f.Forge.MergeErr = publish.MergeRefused{Number: 1, Method: publish.MergeCommit, Status: "BLOCKED", Reason: "a required review is missing"}
+		for pass := 1; pass <= 2; pass++ {
+			if refused, err := f.Promote(); err != nil || refused.Landed {
+				t.Fatalf("pass %d: Promote() = %#v, %v; want nothing landed", pass, refused, err)
+			}
+			assertNothingLanded(t, f)
+		}
+	})
+	t.Run("held and dropped", func(t *testing.T) {
+		t.Parallel()
+		f := testharness.NewPromotionFixture(t, testharness.LandProtected)
+		f.Verify()
+		f.Forge.QueueMerge = true
+		if held, err := f.Promote(); err != nil || held.Waiting == "" || held.Landed {
+			t.Fatalf("Promote() = %#v, %v; want the held merge waited for", held, err)
+		}
+		assertNothingLanded(t, f)
+		f.Forge.DropQueuedMerge()
+		if dropped, err := f.Promote(); err != nil || !dropped.Dropped || dropped.Landed {
+			t.Fatalf("Promote() after the drop = %#v, %v; want the drop reported", dropped, err)
+		}
+		assertNothingLanded(t, f)
+	})
+}
+
 // A candidate the forge merges onto a target that moved since it was checked
 // is not the revision that was checked, and the landing files one critical
 // report naming the merge. One merged on the base it was checked on files none.

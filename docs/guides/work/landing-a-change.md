@@ -337,8 +337,12 @@ shown. `yoyo status` puts a `most recently left the queue:` line above them. A
 change the queue's worker keeps stopping on stays listed, with its problem,
 however long ago it left. A change reads as
 landed only once the queue confirmed the landing on the target; one that is
-approved, verified, or held by the forge says so and says it has not landed,
-and one whose landing nothing has confirmed yet reads as uncertain. A queue
+approved or verified says so and says it has not landed. From the moment the
+harness asks GitHub to merge its pull request, a change reads as merging, not
+landed yet, including while GitHub holds the merge; it reads as landed once
+GitHub reports the pull request merged and the target holds it. A merge GitHub
+refuses is said as not made. Any other step whose outcome nothing has confirmed
+yet, such as moving the local target, reads as uncertain. A queue
 record that cannot be read is said, never left out. A product with no queue
 record prints nothing and the dashboard shows no panel, so both read as they
 did before queues existed.
