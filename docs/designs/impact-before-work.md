@@ -95,33 +95,73 @@ evidence:
       kind: check
       names: test
       test: TestAReportAddressedToARoleIsPutInFrontOfThatRolesPass
+    - name: a revision records the account its write gives
+      passage: p1.3
+      kind: check
+      names: test
+      test: TestARevisionRecordsTheAccountItsWriteGives
+    - name: a revision's entry keeps its account through later writes
+      passage: p1.3
+      kind: check
+      names: test
+      test: TestARevisionEntryKeepsItsImpact
+    - name: a proposal carries the same account
+      passage: p1.3
+      kind: check
+      names: test
+      test: TestAProposalCarriesAnAccountHeldToTheSameChecks
+    - name: a revision takes up the account of a proposal it carries
+      passage: p1.3
+      kind: check
+      names: test
+      test: TestARevisionCarryingAProposalStartsFromItsAccount
+    - name: an account that says too little or too much is refused
+      passage: p1.7
+      kind: check
+      names: test
+      test: TestAnAccountThatSaysTooLittleOrTooMuchIsHandedBack
+    - name: an account answers once for each thing affected
+      passage: p1.7
+      kind: check
+      names: test
+      test: TestAnAccountAnswersForEverythingTheChangeAffects
+    - name: a refusal names everything the account leaves out
+      passage: p1.7
+      kind: check
+      names: test
+      test: TestARevisionIsHandedBackNamingWhatItsAccountLeavesOut
+    - name: the account is checked last
+      passage: p1.7
+      kind: judgment
+      names: 'No test shows the order. Look at refuseWrites in internal/chat/document.go: CheckWrite, which matches the passages and checks their outcomes, runs before accountForImpact, which is the last check.'
+    - name: fifty answers and a line for the rest
+      passage: p1.8
+      kind: check
+      names: test
+      test: TestAnAccountAnswersForEverythingTheChangeAffects
+    - name: an account past its limits is refused
+      passage: p1.8
+      kind: check
+      names: test
+      test: TestAnUnusableImpactIsRefused
+    - name: the list of what a change affects stops at fifty and says what it left out
+      passage: p1.8
+      kind: check
+      names: test
+      test: TestAChangeAffectsTheWorkItsWaitingRevisionOverlapsUpToTheBound
 status: active
-revision: 5
+revision: 6
 changed:
     action: amended
     by: architect
-    at: 2026-12-30T23:57:22.85637Z
-    reason: Ruling 9 said a developer or a reviewer proposes a change when they find an impact during development. Read at main 0c01b3f23cbf, only a developer's reply is read for proposals and the reviewer's permissions do not include proposing one, while a reviewer can address a report to the role that owns the document. The ruling now says that, the rejected alternatives say why a reviewer is not given the right, and six tests are named as evidence for the passage, which had none (yoyodyne-hczrn, step 4).
-    outcomes:
-        - passage: p1.9
-          outcome: already-true
-          names: a proposal carries an account and one question, a proposal's account is checked against what the change affects, a revision starts from the proposal's account, a revision without a whole account is handed back, a reviewer's report is kept beside the verdict, a report reaches the role it is addressed to
-    impact:
-        passages:
-            - passage: p1.9
-              answers:
-                - item: yoyodyne-hczrn
-                  why: 'This is the item that asks for it: name evidence for this passage, or say how the product differs. The passage now says what the product does, and names the tests that show it.'
-                - item: yoyodyne-k6p43
-                  why: The epic asks that an impact found during development comes back to the owner before it is accepted. It still does, on the owning role's revision, whether a developer proposed it or a reviewer reported it.
-        follows:
-            - 'Nothing is left to build: a reviewer can already address a report to the role that owns a document, and that role''s revision already has to carry an account.'
+    at: 2026-12-31T02:06:35.573419Z
+    reason: Step 4 of correcting the documents whose built marks or text are wrong (yoyodyne-hczrn) asks for evidence on rulings 3, 7 and 8, which had none. This names the tests that show each, read at main 771add42a, and says what to look at for the one point no test shows, that the account is checked last. No text changes.
 approved:
     policy: approvals.designs
-    revision: 5
+    revision: 6
     by: harness
-    at: 2026-12-30T23:57:22.85637Z
-    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 220, for document-220.1 under the automatic approval policy
+    at: 2026-12-31T02:06:35.573419Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 289, for document-289.1 under the automatic approval policy
 ---
 # Impact before work
 
