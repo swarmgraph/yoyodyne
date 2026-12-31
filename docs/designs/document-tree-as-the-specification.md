@@ -7,18 +7,18 @@ supports:
 built: partly built
 parent: dashboard
 status: active
-revision: 14
+revision: 15
 changed:
     action: amended
     by: architect
-    at: 2026-12-31T02:42:01.797327Z
-    reason: 'yoyodyne-hczrn: the opening said piece 9c (yoyodyne-vxx2w) was not built, and that two later changes to the page would be on main once their items closed. All three are on main at e9a669b8c. The opening now says so and names the one part left, the prototype''s flows (yoyodyne-3s3r7, still open). No ruling changes. This was read from the landed commits; no test was run.'
+    at: 2026-12-31T16:14:08.546295Z
+    reason: Section 7 said an unselected passage shows four marks. It now names the word for how much of the passage is built, which the change for yoyodyne-8sd3b adds on a partly built document (report-ee668665a403aa8b7c5874d26c02fec8), and the mark of an edit not submitted, which it had left out. It also says what landed for a document's epics (yoyodyne-5a7lt and yoyodyne-70dbx) and the labels Being built now and new version, and carries amendment-6834f171. Read in the code at 8832275ea, which is built on main at 99509326a. No test was run.
 approved:
     policy: approvals.designs
-    revision: 14
+    revision: 15
     by: harness
-    at: 2026-12-31T02:42:01.797327Z
-    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 308, for document-308.1 under the automatic approval policy
+    at: 2026-12-31T16:14:08.546295Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 390, for document-390.1 under the automatic approval policy
 ---
 Part of: overview > dashboard
 
@@ -141,15 +141,27 @@ A surprise that matters to the owner reaches him through his configured channel 
 
 The rules every dashboard page follows are in [Dashboard styles](../parts/dashboard-styles.md#rules-that-must-hold): how a state is shown, how a list folds, how a time is written, how work is named, the four states of a panel, and the colours, sizes, edges and buttons. They hold here and are not repeated. This section says what is settled for this page alone, and why.
 
-**The page with every panel closed** is a quiet reading page: the title once above the text, then the document's labels, then one line about the document, then the text.
+**The page with every panel closed** is a quiet reading page: the title once above the text, then the document's labels, then a line for each of its epics, then one line about the document, then the text.
 
-- **The labels are always seen.** They say how much of the document is built, then Disagrees with another document and Behind the code where each is true. The brief, goals, non-goals and rules documents have none, because they say what is wanted and describe no code. The labels were built on December 30, 2026 (yoyodyne-pilry), after the operator asked to know at once what is wanted and what exists.
+- **The labels are always seen.** They say how much of the document is built, then Disagrees with another document and Behind the code where each is true. After those stand a new version of the document that has not landed, with the step it is at or that it is for the owner to approve, and Being built now, each only where it is true. The brief, goals, non-goals and rules documents say what is wanted and describe no code, so they have none of the first three, and can have only the last two. The first labels were built on December 30, 2026 (yoyodyne-pilry), after the operator asked to know at once what is wanted and what exists.
+- **Beside the label Partly built** stand counts of the agreed passages by how much of each is built, such as `4 built, 2 planned, 1 not known yet`, where the document has agreed passages. Where something these are worked out from could not be read, the words May be out of date stand there too, and on a planned or built document as well. The reason is in the lines about the document, and the words go by themselves after a reading that succeeds (yoyodyne-8sd3b).
+- **Each epic the document belongs to has one line,** always seen: its title as a link, its state, and how many of its pieces have landed. Past two, the rest are behind a button that says how many there are. A document no recorded epic belongs to says nothing about one, and what could not be read is said. Which epics count, their order, their states and their counts are ruled in [what is built and what is only wanted](what-is-built-and-what-is-wanted.md) and, for an epic nobody has named, in [the design under it](epics-nobody-has-named.md).
 - **The line** always says how many things in this document alone are unsettled, in the words Unsettled in this document and then the number or nothing, and how many of its passages have a thread. Between the two it says how the document stands against the code, except for a planned document. That one does not describe the code yet, so no description check of the kind section 5 names is shown for it. Where the owner has written words and not sent them, the line says that too.
-- **The line opens to the rest:** the document's parent and stage; how much of it is built; each document it disagrees with, and both passages; how it stands against the code and why, unless it is only planned; its agreed passages; each unsettled thing with a way to its place; the threads and the words not sent, each with a link to its passage; any problem with its place in the tree; and the technical details. The browser remembers whether it was open. Check logs and full history open only on request.
+- **The line opens to the rest:** the document's parent and stage; how much of it is built and, on a partly built document, what is missing once a reading of the code has said it; each document it disagrees with, and both passages; how it stands against the code and why, unless it is only planned; its agreed passages; each unsettled thing with a way to its place; the threads and the words not sent, each with a link to its passage; any problem with its place in the tree; and the technical details. The browser remembers whether it was open. Check logs and full history open only on request.
 
 The single title and the line that opens were asked for on December 28, 2026, because the title was shown three times and the text began about 620 pixels down a 900 pixel window. The document page item (yoyodyne-8a8zs.9) built them, and the highlighting item (yoyodyne-d9zy9) the words Unsettled in this document.
 
-**Controls appear where the owner is working, not on every paragraph.** An unselected passage shows its text and, where each applies, four marks and nothing else: the word Agreed, the word Thread where the passage has a thread in the Lead Product Manager's conversation, the words Answer on its way while a message about the passage is waiting to reach that conversation or is being answered there, and a changed mark. Selecting a passage, by clicking it, tapping it, or moving to it with the keyboard, adds one small Actions button to it. That button, or a right click on any passage, opens one menu, the same eight actions for every passage: Ask about this, Suggest an edit, What it connects to, What an edit would affect, What became of its edits, Its delivery, How it is checked, and Copy link. Each of the panels the middle five open says in words when it has nothing for that passage. Every passage can be reached with the keyboard, in reading order, and selected with Enter.
+**Controls appear where the owner is working, not on every paragraph.** An unselected passage shows its text and, where each applies, five marks and nothing else:
+
+- the word Agreed;
+- on a partly built document, beside Agreed, one word for how much of that passage is built: Built, Partly built, Planned or Not known yet. What the word rests on is shown when the pointer rests on it, when it is tapped, or when the keyboard reaches it. How the word is decided is in [rulings 8 and 9 of what is built and what is only wanted](what-is-built-and-what-is-wanted.md#the-ruling);
+- the conversation's marker. It says Thread where the passage has a thread in the Lead Product Manager's conversation, and Answer on its way while a message about the passage is waiting to reach that conversation or is being answered there. It also says where an answer is new, where there is no reply yet, and where words about the passage are not sent;
+- the mark of the owner's own edit of the passage that is not submitted, which opens that edit;
+- the revision that reworded it, where the revision being read did.
+
+The marks stand together, and none hides another.
+
+Selecting a passage, by clicking it, tapping it, or moving to it with the keyboard, adds one small Actions button to it. That button, or a right click on any passage, opens one menu, the same eight actions for every passage: Ask about this, Suggest an edit, What it connects to, What an edit would affect, What became of its edits, Its delivery, How it is checked, and Copy link. Each of the panels the middle five open says in words when it has nothing for that passage. Every passage can be reached with the keyboard, in reading order, and selected with Enter.
 
 **A left click on a passage marked Thread also opens its thread.** On any other passage a left click only selects it. A click never replaces words the owner has written and not sent. Where some of the Lead Product Manager's conversation could not be read, a line above the text says that some threads may not be marked.
 
@@ -172,12 +184,13 @@ The single title and the line that opens were asked for on December 28, 2026, be
 - the line that changes a sidebar's width is reached and moved by keyboard, and has a name and a value a screen reader reads;
 - body text contrast at least 7 to 1 against its background, which is more than the 4.5 to 1 that Dashboard styles asks of all text, because this is the text an owner reads at length;
 - headings in at least three visibly different sizes, the largest at least 1.6 times the body size; Dashboard styles names the sizes that meet this;
-- the labels seen whether the line about the document is open or folded, and told apart by their words without colour;
+- the labels, the counts, May be out of date and the epics seen whether the line about the document is open or folded, and the labels told apart by their words without colour;
 - a planned document nowhere said to be checked against the code or behind it;
 - a binding passage marked by a rule in the left margin and the word Agreed beside it, readable without colour;
+- on a partly built document, each agreed passage with one of the four words for how much of it is built, each told apart by its word and its edge without colour, and what it rests on reached by keyboard as well as by pointer;
 - a passage with a thread marked by the word Thread, told apart from Agreed by its word and its edge, readable without colour;
 - a passage with an answer on its way says so in those words, readable without colour, and stops saying it once no message about it is on its way or being answered;
-- no passage's address or identity shown as its name, and no actions or button on an unselected passage, the button by highlighted words aside, which lies over the text and takes no room in it;
+- no passage's address or identity shown as its name, and no Actions button on an unselected passage. The conversation's marker and the mark of an edit are the only marks on one that can be pressed. The button by highlighted words lies over the text and takes no room in it;
 - the menu opened by a highlight covers none of the highlighted words and moves no text;
 - every panel reachable and closable by keyboard alone; Escape inside a panel closes it and returns focus to the passage it was opened from, and the sidebar's own button keeps the focus when it is pressed;
 - below 900 pixels wide, a panel replaces the reading pane, keeps the selected passage quoted at its top, and returning shows the same passage;
