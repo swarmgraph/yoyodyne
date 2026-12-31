@@ -16,22 +16,22 @@ covers:
     - internal/review/mcpcalls.go
     - internal/readmodel/mcpcalls.go
     - internal/backend/conformance/mcp_test.go
-checked_at: 27c62a6eb713f509758cbb5ba867018fda3ac99f
+checked_at: 755d820826cd0f000ed352e0cab9e1a2939a6215
 built: partly built
 parent: conversations
 status: active
-revision: 8
+revision: 9
 changed:
     action: amended
     by: architect
-    at: 2026-12-08T21:49:31.454094Z
-    reason: 'Moving links to failure accounts (yoyodyne-ezq6): this section named the second reading for tools and message intake by its old path under docs/diagnoses, which no longer exists on main; it now names docs/history/diagnoses/yoyodyne-ifd-437-84-9b.md, checked present at main 27c62a6e. Nothing else in the section changes, and the code list is restated unchanged.'
+    at: 2026-12-31T01:15:38.154874Z
+    reason: 'yoyodyne-hczrn: corrects what this design says is built, read at main 755d8208, and corrects the text the reviewer refused in run-55e6af742bfdfc2d6369dd7fb579b558. No call reads the macOS keychain, but each start of the product moves an entry an earlier build left there into the services folder, and an old server directory is left where it is whenever the new one holds any files. It carries the purpose of amendment-cb599203 with the place the code uses now, services/secrets/yoyo-mcp.<product id>.<server>, in place of the folder the change named, which was replaced after it was approved. An agent''s tools setting exists but cannot lower these limits, and a run started from a message is offered no MCP tool. The corrections once listed apart at the end are written into the sections they correct, and build piece 13 joins the list.'
 approved:
     policy: approvals.designs
-    revision: 8
+    revision: 9
     by: harness
-    at: 2026-12-08T21:49:31.454094Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5730, for document-5730.1 under the automatic approval policy
+    at: 2026-12-31T01:15:38.154874Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 259, for document-259.1 under the automatic approval policy
 ---
 # MCP tools through the harness
 
@@ -39,7 +39,7 @@ Part of: overview > conversations
 
 ## What this is for
 
-The Model Context Protocol, MCP, lets a program offer named tools to a client. Today no role can use one: every Claude Code role starts with MCP servers off, read-only Codex roles ignore the account's configuration, and the Codex developer gap is being closed (yoyodyne-ifd.435.39). Mason directed on November 6, 2026: the right approach is not to give agents MCP capabilities, but to let agents ask the harness to use specific configured MCP capabilities.
+The Model Context Protocol, MCP, lets a program offer named tools to a client. When this design was written no role could use one: every Claude Code role started with MCP servers off, read-only Codex roles ignored the account's configuration, and the Codex developer gap was being closed (yoyodyne-ifd.435.39). Mason directed on November 6, 2026: the right approach is not to give agents MCP capabilities, but to let agents ask the harness to use specific configured MCP capabilities.
 
 This design says how. It serves the goal to keep roles, policies and provider selection configurable without making safety invariants optional. It must not break independent review, isolated worktrees, the traceable chain, or running nearly autonomously.
 
@@ -56,7 +56,7 @@ Section 8 narrows the first point in one way, for Slack only, and says why.
 
 Read at commit 88bff330: [the tool interface](tool-interface.md), [portable agent configuration](portable-agent-configuration.md), the invariant [configuration never grants authority](../decisions/invariants/configuration-never-grants-authority.md), the guides on operators and on writing a configuration, and `go.mod`. Read as delivered in this conversation's briefing: [developer sub-agents](developer-sub-agents.md), [pinned outside files](pinned-outside-files.md), [project dependencies in runs](project-dependencies-in-runs.md), and the provider guide's section on unexpected tool calls. Read at commit 52f8379d, for the changes it asks of this design: [scheduled message intake](scheduled-message-intake.md). This design itself was read whole at commit 78786b3a before section 8 was added, and at commit ba7e1114 before section 8's route for Slack was added.
 
-No code was read: not the conversation loop, the code that resumes a developer session, the adapters, or the secret stores. The official Go SDK for MCP was not read either. A build piece reads the code it changes first. Where that code does something this design does not account for, the piece stops and asks the architect.
+No code was read when the design was first written: not the conversation loop, the code that resumes a developer session, the adapters, or the secret stores. The official Go SDK for MCP was not read either. What has been checked against the code since is under What is enforced in code. A build piece reads the code it changes first. Where that code does something this design does not account for, the piece stops and asks the architect.
 
 Section 8's facts about Slack were not read from Slack's documentation by the architect. They come from what the Lead Product Manager reported from that documentation on November 9, 2026: Slack offers no way for an app to register itself, and gives a user token to a desktop client only through an app registered with the workspace, with PKCE turned on. Mason directed the same day that Slack calls post as him and that he register no Slack app. How a Claude Code session started from the command line reaches the Claude account's connectors, and how it can be limited to one tool, was not read either. Build piece 12 reads both first.
 
@@ -78,7 +78,7 @@ mcp:
         send: act
     tickets:
       url: https://mcp.example.com/  # a remote server
-      sign_in: token                 # or oauth or connector; see section 8
+      sign_in: token                 # not built yet; or oauth or connector, see section 8
       credential: file               # or keychain; never a path
       tools:
         list_open: read
@@ -89,13 +89,21 @@ agents:
 ```
 
 - **A server** has exactly one of `command` or `url`. A `url` must be https. Redirects stay on the same host, at most five, and a credential is never sent to any other host.
-- **A server with a `url` states `sign_in`,** one of `token`, where the operator puts a token in the store himself, `oauth`, where the harness signs in as section 8 says, or `connector`, where calls go through the Claude account's own connector for that service, as section 8 says for Slack. `connector` is accepted only for Slack's address in the first build, and such a server names no `credential`. One that states none of these is refused when the configuration loads.
+- **A server with a `url` states `sign_in`,** one of `token`, where the operator puts a token in the store himself, `oauth`, where the harness signs in as section 8 says, or `connector`, where calls go through the Claude account's own connector for that service, as section 8 says for Slack. `connector` is accepted only for Slack's address in the first build, and such a server names no `credential`. One that states none of these is refused when the configuration loads. This setting is not built: it is build piece 10, and until then a server with a `url` uses a token the operator stored, and its declaration leaves `sign_in` out.
 - **`tools` names every tool of that server the project will ever use, each marked `read` or `act`.** `read` means the call changes nothing outside the harness; `act` means it may. The project states this, because what a server says about its own tools is untrusted. A tool the server offers and this list does not name cannot be called by anyone.
 - **`agents.<name>.mcp_tools` lists exact names, written as server and tool.** There are no wildcards, and the default is empty, so a project that says nothing has no MCP calls at all.
-- **Credentials are named by store and never by path.** `credential` is `keychain`, the item `yoyo-mcp.<product id>.<server>` under the account `yoyo`, or `file`, `<server>.token` under the project's state directory in `mcp/`, readable only by the user the harness runs as. This follows `dashboard_token`. A free path was rejected because one line of configuration could then send any file on the machine to a remote server.
-- **A local server keeps its own login in its own directory.** It runs with `mcp/<server>/` under the project's state directory as both its working directory and its home, so its login files are there and nowhere an agent can read them. `credential`, where set for a command, is passed in the environment variable `credential_env` names.
+- **Credentials are named by store and never by path.** `credential` is `keychain` or `file`, and today both name the same file: `services/secrets/yoyo-mcp.<product id>.<server>` under the harness's state directory, readable only by the user the harness runs as. It is in the harness's services folder, which no session the harness starts can read, as [the invariant on that folder](../decisions/invariants/harness-services-are-out-of-every-session-reach.md) requires. `keychain` is the name of the store earlier builds used, and stays valid so that a configuration written for them still loads. A call reads the file and never the macOS keychain. A free path was rejected because one line of configuration could then send any file on the machine to a remote server.
+- **A local server keeps its own login in its own directory.** It runs with `services/mcp/<product id>/<server>/`, in the same services folder, as both its working directory and its home, so its login files are there and nowhere an agent can read them. `credential`, where set for a command, is passed in the environment variable `credential_env` names.
 
-**Who may set it.** All of this is the operator's, as an account is. The typed write of section 6 of portable agent configuration refuses `mcp` and `mcp_tools`, and a developer's change cannot touch `.yoyodyne/`. A role may recommend a tool. The operator sets it once, and nothing is asked call by call.
+**What an earlier build kept elsewhere is moved when the product starts.** Every start tries this again, and its log names what it moved, or what it left and why.
+
+- **An entry in the macOS keychain.** On a Mac, the start looks in the keychain for each declared server's credential, under the name its file has now. It writes what it finds to the file, reads the file back, and only then deletes the entry. Where the file already holds a different value, the entry is left in the keychain and the file is the one used.
+- **A `file` credential** that earlier builds kept under `mcp/` in the product's state directory, which a session could read. It is written to its new place and read back before the old file is removed. The old file is left where the new place already holds a different value.
+- **A local server's own directory,** which earlier builds kept in that same `mcp/` folder. It is moved whole, by one rename. It is left where the new directory already holds any files, whether or not they differ, because those are the ones the server uses. A new directory that is empty is replaced.
+
+An old file or directory that is a link, belongs to another user, or can be read by others is also left where it is. A `file` credential still in the old folder is never read from there: the call is refused, and the refusal says that the next `yoyo start` moves it. `yoyo doctor` names anything left in the old folder, and any declared server's entry still in the keychain.
+
+**Who may set it.** All of this is the operator's, as an account is. The typed write of section 6 of portable agent configuration refuses `mcp` and `mcp_tools`. A developer's change may not alter the `mcp` section or any agent's `mcp_tools`, even where its work item grants `.yoyodyne/`; the check that refuses such a change is build piece 13 and is not built. A role may recommend a tool. The operator sets it once, and nothing is asked call by call.
 
 **A credential that is missing** is a step only a person can take, under the reason `credential`. `yoyo doctor` reports it, one report names the server and the command to run, and calls to that server are refused with that reason meanwhile. Nothing stops. `yoyo mcp login <server>` runs the declared login at the operator's terminal, or for a server with `sign_in: oauth` signs in as section 8 describes, and is refused to an agent's shell. Each machine has its own credentials, so on a machine with no login for a server the calls to it are refused the same way.
 
@@ -111,7 +119,7 @@ agents:
 
 The message reader is the role with no tools of any kind that [scheduled message intake](scheduled-message-intake.md) defines.
 
-A list naming a tool whose class the agent's role does not hold is refused when the configuration loads, naming the agent, the tool, and why. So is a list naming a server or tool the `mcp` section does not declare.
+A list naming a tool whose class the agent's role does not hold is refused when the configuration loads, naming the agent, the tool, and why. So is a list naming a server or tool the `mcp` section does not declare, and a list naming a tool of a class the agent's own `tools:` setting takes away.
 
 **A developer holds read tools only** in the first build. An act taken during a run happens before review, and it could not be undone if review then refuses the change. A later revision may widen this, for a reason somebody can state.
 
@@ -127,7 +135,7 @@ A list naming a tool whose class the agent's role does not hold is refused when 
 
 `arguments` is one JSON object of at most 16 KiB. `id` is made up by the asker, is required for an `act` tool, and is never reused. `why` is optional and is recorded. The result comes back in the same message, framed as untrusted evidence, as a repository read does.
 
-**Limits.** At most 5 calls a reply, 4 rounds a message, 32 KiB returned from one call and 64 KiB from one reply, and 60 seconds for one call. An agent's `tools:` block may tighten these and never widen them. The rounds count against the one budget for each paid message, under guarantee 4 of [one owner for each guarantee](one-owner-for-each-guarantee.md).
+**Limits.** At most 5 calls a reply, 4 rounds a message, 32 KiB returned from one call and 64 KiB from one reply, and 60 seconds for one call. These are the same for every agent. An agent's `tools:` setting may take `mcp.read` or `mcp.act` away from it, but may not lower these limits: a limit written there for either one is refused when the configuration loads, because the code that makes the calls holds its own limits and would not keep to it. The rounds count against the one budget for each paid message, under guarantee 4 of [one owner for each guarantee](one-owner-for-each-guarantee.md).
 
 **Refusals** are handed back in the same message, and nothing is called. The reasons are a closed list:
 
@@ -167,7 +175,7 @@ A developer's sandbox stays exactly as it is. The developer ends its turn with t
 
 Each caller brings its own list. The rest of the path is the same for all three.
 
-**The client is our own, and small, in the first build.** It speaks only what a client needing these calls speaks: the opening exchange, listing tools, and calling a tool, over standard input and output for a command, and over https for a url. It declares no client abilities, and any request a server makes back, such as asking a model or asking a person, is refused. Protocol versions it accepts are one list in code. The official Go SDK was considered and is not used yet: `go.mod` holds one dependency today, a developer run has no network to fetch a new module, and bringing one in would first need a step only a person can take. Everything sits behind the one package, so the SDK can replace the client later with nothing else changing.
+**The client is our own, and small, in the first build.** It speaks only what a client needing these calls speaks: the opening exchange, listing tools, and calling a tool, over standard input and output for a command, and over https for a url. It declares no client abilities, and any request a server makes back, such as asking a model or asking a person, is refused. Protocol versions it accepts are one list in code. The official Go SDK was considered and is not used yet: when this was decided `go.mod` held one dependency, a developer run had no network to fetch a new module, and bringing one in would first have needed a step only a person can take. Everything sits behind the one package, so the SDK can replace the client later with nothing else changing.
 
 **A server runs for one batch.** The harness starts a command server for the calls in one reply, in its own process group, with an environment built from a list and not inherited, under the time limit, and ends the group afterwards. A url server gets a fresh session for each batch. Nothing stays running, so there is no new part to supervise or move onto a new build. A command server runs outside every sandbox as the harness's user, with the same trust as a declared check or research source, which is why only the operator declares one.
 
@@ -180,7 +188,7 @@ Each caller brings its own list. The rest of the path is the same for all three.
 - the outcome: performed, refused with its reason, failed with its reason, or unknown;
 - the result as handed back, its whole size, its digest, and what was cut.
 
-Up to 256 KiB of a result is kept in the record; 32 KiB reaches the agent. It stays on this machine and is never copied into the tracker, Slack, or the dashboard, which show names, outcomes and sizes. `yoyo mcp calls` reads it.
+Up to 256 KiB of a result is kept in the record; 32 KiB reaches the agent. It stays on this machine and is never copied into the tracker, Slack, or the dashboard, which show names, outcomes and sizes. `yoyo mcp calls` reads it. An agent may run that command plainly, which shows no arguments and no result; its `--entry` and `--json` forms, which do, are refused to an agent.
 
 **Two exceptions,** both from [scheduled message intake](scheduled-message-intake.md):
 
@@ -211,9 +219,9 @@ The reviewer holds no MCP tools. A call could change something, and a second cal
 - `mcp.read` and `mcp.act` are rows in the role bundles, the authority inventory, and the tool registry. `yoyo config show` reports each agent's `mcp_tools` beside its capabilities.
 - Calls the harness makes appear in no role's provider stream, so the check on unexpected tool use neither sees nor counts them. They are recorded as tools are, with `tool.requested`, then `tool.performed` or `tool.refused`, on the conversation, the pass, or the run.
 - An MCP call seen in a role's own provider stream stays what it is today: access no role was launched with, filed as a critical report. That report now means the rule below was broken. The session section 8 starts for Slack is not a role's session; its one call is checked as section 8 says.
-- Every adapter launches every role with no MCP server, whatever the `mcp` section says. A test launches each role on each provider with servers configured and credentials stored, and finds no server, connector or credential in its arguments, environment or home. That test depends on the Codex developer fix (yoyodyne-ifd.435.39).
+- Every adapter launches every role with no MCP server, whatever the `mcp` section says. A test launches each role on each provider with servers configured and credentials stored, and finds no server, connector or credential in its arguments, environment or home. That test depended on the Codex developer fix (yoyodyne-ifd.435.39).
 
-**An invariant is warranted.** A correct change to an adapter could turn a server on and break this rule from outside this design. It is recorded separately, as: no agent session holds an MCP server, a connector, or its credentials, and every MCP call is made by the harness's one package, checked against the caller's configured list and recorded. Section 8's route for Slack narrows it, and the invariant's own revision says so before that route is integrated.
+**The invariant.** A correct change to an adapter could turn a server on and break this rule from outside this design, so it is recorded separately as [no agent session holds an MCP server](../decisions/invariants/no-agent-session-holds-an-mcp-server.md): no agent session holds an MCP server, a connector, or its credentials, and every MCP call is made by the harness's one package, checked against the caller's configured list and recorded. Section 8's route for Slack narrows it, and the invariant's own revision says so.
 
 ## 7. A call on a schedule
 
@@ -223,7 +231,7 @@ This design builds only that path and a test driving it. What is queried, how of
 
 ## 8. Signing in to a remote server
 
-Many remote servers want a person to sign in through a web page rather than be handed a token. This section says how the operator does that once, at his own terminal, and how the harness keeps the result without any agent seeing it.
+Nothing in this section is built. Many remote servers want a person to sign in through a web page rather than be handed a token. This section says how the operator does that once, at his own terminal, and how the harness keeps the result without any agent seeing it.
 
 **What the configuration says.** A server with `sign_in: oauth` is signed in to under the OAuth standard the MCP specification names, always with PKCE, and its tokens are kept in the store its `credential` names, as section 1 says. It may also name:
 
@@ -275,7 +283,7 @@ mcp:
 - Where the harness cannot tell whether a posting call happened, the outcome is unknown and the call is never made again, as section 4 says of every `act` call.
 - Each call costs one provider call, counted to the caller like any other.
 
-This narrows the first point of Mason's rule of November 6, and the invariant that keeps it, [no agent session holds an MCP server](../decisions/invariants/no-agent-session-holds-an-mcp-server.md), in this one way only: a session the harness starts, for one call it has already decided and recorded, limited to that one tool. It is narrowed because his direction of November 9 leaves no other way to post as him. The invariant's own revision says so, and the route (yoyodyne-ifd.435.60) is not integrated until that revision has landed.
+This narrows the first point of Mason's rule of November 6, and the invariant that keeps it, [no agent session holds an MCP server](../decisions/invariants/no-agent-session-holds-an-mcp-server.md), in this one way only: a session the harness starts, for one call it has already decided and recorded, limited to that one tool. It is narrowed because his direction of November 9 leaves no other way to post as him. The invariant's own revision says so.
 
 This route is not meant to last. It holds only while Mason has no Slack app. If he later registers one, Slack is signed in to with `sign_in: oauth` as above, the app's client id goes in the configuration, and this route is removed.
 
@@ -286,7 +294,7 @@ This route is not meant to last. It holds only while Mason has no Slack app. If 
 - **Text in a result can try to steer an agent.** Framing it as data lowers this and cannot remove it. Read tools alone for developers and scheduled callers are what limit the harm.
 - **A role could copy a private result into the tracker,** whose export is in the repository. Role instructions say never to. The harness cannot tell, so this is left to instruction and is not enforced.
 - **The claude.ai account's connectors are not reused,** except Slack's, through section 8's route. Each other service needs its own server and login, set up once.
-- **A stored refresh token is a lasting key to the service.** It sits in the keychain or a file only the harness's user can read, as every credential here does. Anyone who can act as that user can use it.
+- **A stored refresh token is a lasting key to the service.** It sits in a file in the services folder that only the harness's user can read and no session the harness starts can, as every credential here does. Anyone else who can act as that user can use it.
 - **A model stands between the decided Slack call and the call made.** Section 8 limits the session to one tool and checks its output against the decided call, so a different call is caught and recorded as failed; it is not prevented before it happens.
 
 ## Alternatives rejected
@@ -307,7 +315,7 @@ This route is not meant to last. It holds only while Mason has no Slack app. If 
 
 - [The tool interface](tool-interface.md): its deferred line on operator tools gains this design as the answer for MCP, with the command coming from the operator's own file, as research's does.
 - [Portable agent configuration](portable-agent-configuration.md): section 6's refused list names `mcp` and `mcp_tools`.
-- The invariant [no agent session holds an MCP server](../decisions/invariants/no-agent-session-holds-an-mcp-server.md): narrowed for section 8's Slack route, in its own revision, before piece 12 is integrated.
+- The invariant [no agent session holds an MCP server](../decisions/invariants/no-agent-session-holds-an-mcp-server.md): narrowed for section 8's Slack route, in its own revision, which has landed.
 - The operator's guides: the setup landed under build piece 7 as [using MCP servers](../guides/configuration/mcp-servers.md), filed under the configuration part description. The guide on signing in to a remote server is written under build piece 11, once pieces 10 and 11 are built; neither is built yet.
 
 ## Build pieces, for the Lead Product Manager to admit
@@ -323,52 +331,52 @@ This route is not meant to last. It holds only while Mason has no Slack app. If 
 9. **The first real server.** The development manager tries one read tool end to end from a conversation and from a developer run, and records what happened. The operator's only part is the login, once. It may use Slack's search through section 8's route once piece 12 has landed.
 10. **Signing in and keeping the tokens.** `sign_in` and its refusal at load, `client_id`, `scopes` and `redirect_port`, registering with the service only where its published details allow it, the 127.0.0.1 listener with its one answer and ten minutes, the state check, writing tokens only on success, and where each token may be sent, tested against a fake service in the repository that issues tokens. Needs 1 and 2.
 11. **Renewal and what the surfaces show.** Renewal under a lock, refresh tokens issued anew on each renewal, tokens that never expire, a refused renewal told once under the reason `credential`, a network failure naming nobody, the command on `yoyo status`, `yoyo doctor` and the dashboard with the dashboard's button, and the guide on signing in. Needs 10 and 7.
-12. **The Slack route.** `sign_in: connector`, accepted only for Slack's address; one Claude Code session on the operator's account for each checked and recorded call, in an empty directory, with only the named Slack tool on, fixed instructions and the arguments as data; posting only the harness's own wording and links; reading the session's output, and recording a failure and filing a critical report where it shows anything but the decided call; never repeating a call whose outcome is unknown; counting the provider call. It first reads how a Claude Code session started from the command line reaches the account's connectors and how it is limited to one tool; where it cannot be limited as section 8 says, it stops and asks the architect. Built under yoyodyne-ifd.435.60. Needs 3, and is not integrated until the invariant's revision has landed.
+12. **The Slack route.** `sign_in: connector`, accepted only for Slack's address; one Claude Code session on the operator's account for each checked and recorded call, in an empty directory, with only the named Slack tool on, fixed instructions and the arguments as data; posting only the harness's own wording and links; reading the session's output, and recording a failure and filing a critical report where it shows anything but the decided call; never repeating a call whose outcome is unknown; counting the provider call. It first reads how a Claude Code session started from the command line reaches the account's connectors and how it is limited to one tool; where it cannot be limited as section 8 says, it stops and asks the architect. Built under yoyodyne-ifd.435.60. Needs 3.
+13. **Refusing a developer's change to this configuration.** `mcp` and every agent's `mcp_tools` read at the change's base and in the change, and a difference refused before review, naming the key, whatever the work item grants. The same comparison is already made for the `intake` section, and this one is made the same way. Done when a test shows a granted change that edits `mcp` refused, and a change that leaves both alone accepted.
 
-Pieces 1 and 2 can start at once and side by side. Pieces 4, 5 and 7 can go side by side after 3, and 10 and 12 can go beside them. The two exceptions in section 4, the message reader's row, and launching a run started from a message with no MCP tools are built under the intake design's own pieces.
+Pieces 1 to 9 are built. Pieces 10 and 12 can go side by side, and 11 follows 10. The two exceptions in section 4, the message reader's row, and launching a run started from a message with no MCP tools belong to the intake design's own pieces.
 
 ## What is enforced in code
 
-Checked against the code by the second reading of the review of every design, for tools and message intake (`docs/history/diagnoses/yoyodyne-ifd-437-84-9b.md`), taken on November 21, 2026 at main 848d86190 and read for this revision at main f50f9e66. Sections 1 to 7 are built, as build pieces 1 to 9, the containment test and the first real server included. Section 8 and build pieces 10 to 12 are a plan and are not built; the item building the Slack route (yoyodyne-ifd.435.60) is blocked.
+Checked against the code by the second reading of the review of every design, for tools and message intake (`docs/history/diagnoses/yoyodyne-ifd-437-84-9b.md`), taken on November 21, 2026 at main 848d86190. Sections 1 to 7 are built, as build pieces 1 to 9, the containment test and the first real server included. For this revision the configuration, where credentials are kept and how old ones are moved, the `tools:` setting, the refused command forms, and what a developer run is offered were read again at main 755d8208; the rest was not. Section 8 and build pieces 10 to 13 are a plan and are not built.
 
 **Enforced in code today:**
 
 - Only `internal/mcpcall` speaks MCP.
 - No adapter gives a role's session a server, a connector, or a credential. The containment test launches every role on every built-in adapter with servers configured and credentials stored, and finds none in its arguments, environment, directory or home.
+- A call reads a stored credential only from its file in the services folder, and a local server runs only in its own directory there.
 - Every call passes the caller's list, and no list names a tool whose class the caller may not hold.
 - The class of a tool comes from the project's declaration, never from the server.
 - A role's typed write cannot change `mcp` or `mcp_tools`.
+- A run of an item started from a message is told of no MCP tool, and a block it writes anyway is not carried out.
 - A record is written before each call and completed after it, and only ever added to. In the code this is two lines, one when the call is asked and one when it settles, kept in daily files for each process in a folder under the project's state directory; the two together are the one entry section 4 describes.
 - An `act` call is never retried, and a repeat with the same `id` calls nothing.
 - Results are scrubbed, bounded, and framed as untrusted before they reach a prompt.
 - The reviewer's evidence holds the run's call records within their 64 KiB share of the 768 KiB review limit, and any cut is declared.
 - A listing whose digest changed since the server's last recorded call files one note for the development manager.
 
-**Not built, though earlier revisions of this design listed them here:**
+**Not built:**
 
 - Refusing at load a server with a `url` that states no `sign_in`, and refusing `sign_in: connector` for any address but Slack's. No code reads `sign_in`, `client_id`, `scopes` or `redirect_port`. Build piece 10.
 - Signing in on 127.0.0.1 with one answer whose state value matches, writing tokens only once the exchange succeeds, and sending each token only where section 8 says. Build piece 10.
 - Renewal under a lock, and never sending a link for signing in to Slack. Build piece 11.
 - Checking a Slack session's output against the decided call. Build piece 12.
-- Launching a run of an item started from a message with no MCP tools. No run starts from a message yet; this is built under the intake design's piece for starting work.
-
-**Where earlier sections are ahead of the code, or wrong:**
-
-- Section 1 says a developer's change cannot touch `.yoyodyne/`. That is wrong: a work item may grant `.yoyodyne/`, and only `.yoyodyne/roles/` is beyond every grant. The decision: even under a grant, a developer's change may not alter the `mcp` section or any agent's `mcp_tools`. The harness compares both at the change's base and in the change, and refuses a difference, naming the key. This is the comparison the intake design asks for its own section, made the way the comparison for role definitions is already made. Not built; build piece 13.
-- Section 2 says an agent's `tools:` block may tighten the limits on calls. No such key exists, and the field the tighter limits would arrive through is set only by tests. Until a design adds a key, the limits in section 2 hold the same for every agent; that sentence of section 2 describes nothing built.
-- Section 4 says `yoyo mcp calls` reads the record. An agent may run it plainly; only its `--entry` and `--json` forms are refused to an agent.
-
-**Build piece 13, for the Lead Product Manager to admit.** The comparison above: `mcp` and every agent's `mcp_tools` read at the change's base and in the change, and a difference refused before review, naming the key, whatever the work item grants. Done when a test shows a granted change that edits `mcp` refused, and a change that leaves both alone accepted.
+- Refusing a developer's change that alters `mcp` or any agent's `mcp_tools`. Build piece 13.
 
 Left to role instructions: what to ask for, and not copying a private result into the tracker.
 
 ## What a reviewer can check
 
-- With no `mcp` section, every launch, instruction and record is exactly today's.
+The lines on `sign_in`, signing in, renewal and Slack describe pieces 10 to 12 and can be checked once those are built.
+
+- With no `mcp` section, every launch, instruction and record is exactly what it was before this design.
 - A tool the server offers and the list omits is refused, and the refusal names no other tool.
 - A credential appears in no prompt, record, log, or session environment.
 - A configuration giving a developer or a reviewer an `act` tool is refused at load, naming both.
-- A credential stored as `file` cannot be read from any path but the one derived from the server's name.
+- A limit written for `mcp.read` or `mcp.act` in an agent's `tools:` setting is refused at load.
+- A call reads a stored credential from no path but the one derived from the product and the server's name, and does not read one left in an old place.
+- A keychain entry an earlier build left is deleted only once its file has been read back holding the same value, and one whose file holds a different value is left.
+- An old server directory is left where it is when the new one holds any files.
 - A developer's ask spends no repair attempt, resumes the same session, and stops at its bounds.
 - A developer run of an item started from a message has no MCP tools, even where the agent's list names some.
 - A killed process leaves an `act` entry that reads as unknown, and calling again with that `id` calls nothing.
