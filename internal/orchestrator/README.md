@@ -773,7 +773,8 @@ moves a group.
 
 `headerlanding.go` is the harness bringing document headers up to date —
 `checked_at` moved where the record of document checks found a document still
-true, a missing `built` written with the value an upkeep turn found, and a
+true, a missing `built` written with the value an upkeep turn found, a `built`
+changed to what a reading of the code found, and a
 stale `Part of` line rewritten (`internal/doccheck/headers.go` decides when and
 what):
 `LandDocumentHeaders` lands one `runstate.HeaderLanding` a week through a run
@@ -784,7 +785,7 @@ let through epic mode though it is for no open epic
 written by `writeHeaders` through `doccoverage.EditHeader` (`headerEdit`),
 refused before its checks by `gateHeaders` (`headerChangeRefusal`, through
 `doccoverage.OnlyHeaderEdited`) where any file changes in more than those
-edits, a `built` line already there included, run with the document checks
+edits, any other change of `built` included, run with the document checks
 (`documentChecks`) and reviewed through `reviewDocument`, the reviewer told by
 `headerAccount` what may change in each file. `continueHeaders` takes up the week's run
 already recorded. It is `runstate.State.HarnessAuthored`, so it is treated as

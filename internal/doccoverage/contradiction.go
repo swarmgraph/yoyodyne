@@ -459,7 +459,7 @@ func contradicted(standing Standing, listed bool, document Document, found []Con
 	if !listed {
 		standing = Standing{Document: document, CheckedAt: document.CheckedAt}
 	}
-	standing.Contradictions = found
+	standing.Contradictions, standing.MarkOnly = found, false
 	var says []string
 	for _, contradiction := range found {
 		says = append(says, contradiction.Says())

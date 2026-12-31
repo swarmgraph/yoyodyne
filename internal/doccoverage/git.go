@@ -531,14 +531,35 @@ func (g Git) Show(ctx context.Context, commit, path string) ([]byte, error) {
 // rather than one for each file. A path the commit does not hold is left out,
 // and so is one that names a folder.
 func (g Git) ShowAll(ctx context.Context, commit string, paths []string) (map[string][]byte, error) {
+	specs := make([]string, 0, len(paths))
+	for _, file := range paths {
+		if file != "" {
+			specs = append(specs, commit+":"+file)
+		}
+	}
+	read, err := g.batch(ctx, specs)
+	if err != nil {
+		return nil, err
+	}
+	files := make(map[string][]byte, len(read))
+	for spec, content := range read {
+		files[strings.TrimPrefix(spec, commit+":")] = content
+	}
+	return files, nil
+}
+
+// batch is the content of each file specs names, a blob's id or a commit and a
+// path, read by one Git process. One Git does not hold, or that is no file, is
+// left out.
+func (g Git) batch(ctx context.Context, specs []string) (map[string][]byte, error) {
 	var input strings.Builder
 	var asked []string
-	for _, file := range paths {
-		if file == "" || strings.ContainsAny(file, "\n\r") {
+	for _, spec := range specs {
+		if spec == "" || strings.ContainsAny(spec, "\n\r") {
 			continue
 		}
-		asked = append(asked, file)
-		input.WriteString(commit + ":" + file + "\n")
+		asked = append(asked, spec)
+		input.WriteString(spec + "\n")
 	}
 	files := map[string][]byte{}
 	if len(asked) == 0 {
@@ -550,25 +571,25 @@ func (g Git) ShowAll(ctx context.Context, commit string, paths []string) (map[st
 		return nil, err
 	}
 	out := answer.String()
-	for _, file := range asked {
+	for _, spec := range asked {
 		line, rest, found := strings.Cut(out, "\n")
 		if !found {
-			return nil, fmt.Errorf("git cat-file stopped answering before %s", file)
+			return nil, fmt.Errorf("git cat-file stopped answering before %s", spec)
 		}
-		fields := strings.Fields(line)
-		if len(fields) == 2 && fields[1] == "missing" {
+		if strings.HasSuffix(line, " missing") {
 			out = rest
 			continue
 		}
+		fields := strings.Fields(line)
 		if len(fields) != 3 {
-			return nil, fmt.Errorf("git cat-file answered %q for %s", line, file)
+			return nil, fmt.Errorf("git cat-file answered %q for %s", line, spec)
 		}
 		size, err := strconv.Atoi(fields[2])
 		if err != nil || size < 0 || size+1 > len(rest) {
-			return nil, fmt.Errorf("git cat-file answered %q for %s, and the content that follows does not match it", line, file)
+			return nil, fmt.Errorf("git cat-file answered %q for %s, and the content that follows does not match it", line, spec)
 		}
 		if fields[1] == "blob" {
-			files[file] = []byte(rest[:size])
+			files[spec] = []byte(rest[:size])
 		}
 		out = rest[size+1:]
 	}

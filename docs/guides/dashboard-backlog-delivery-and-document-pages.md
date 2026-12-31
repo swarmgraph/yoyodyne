@@ -267,10 +267,12 @@ each design, specification, decision, and scoped invariant whose header names
 the code it covers stands against it, with every design the review of every
 design against the code or a check put on the list. It uses
 the main page's token, reads the documents once a minute, and changes nothing.
-It reads only the documents' headers, their text as the target branch holds
-it, the record of document checks, the target branch's history, and, while epic
-mode is on, the open epics as `yoyo document due` reads them, so it makes no
-provider call and spends nothing.
+It reads the documents' headers, their text as the target branch holds it, the
+record of document checks and of the readings of how much is built, the target
+branch's history, the work items and the records of what landed for them, which
+each document's [built mark](reading-a-document-page.md#how-the-mark-is-worked-out)
+is worked out from, and, while epic mode is on, the open epics as
+`yoyo document due` reads them. It makes no provider call and spends nothing.
 
 The page draws the document tree: the overview at the top, each document under
 the parent its header names, and a last branch, "Not placed in the document
@@ -288,14 +290,18 @@ document**, **Behind the code** and **New version on its way** where they are tr
 means](reading-a-document-page.md#the-labels-under-the-title)). The line's left
 edge repeats the first one's colour. Under them, in words, is where the document
 stands against the code: **Behind the code**, where the last
-check found the document untrue, with what it found, when, and a link to the
+check, or a reading of how much is built, found the document untrue, with what it found, when, and a link to the
 part of the document it is about where one is recorded; **needs review**, where the last check could
-not tell, code it covers has changed since it was last checked, or it was never
-checked; **current**; or that it covers no code. A planned document is never
+not tell, code it covers has changed since it was last checked, it was never
+checked, or how much of it is built [is in
+question](documents/keeping-documents-true.md#how-much-of-a-document-is-built),
+with why; **current**; or that it covers no code, with any question about how
+much of it is built, or what a reading found untrue, on a line of its own. A planned document is never
 said to be checked against the code: its line says what was found wrong with the
 plan or that it needs a review, and whether the code it plans to change has moved since it was written. While epic mode is on, a document due that no open epic
 covers, by the same test the scheduled document pass applies, also says **held
-until epic mode ends**, and a line under it says how it is released: you run
+until epic mode ends**, unless all it waits for is a reading of how much of it
+is built, which epic mode does not hold; a line under it says how it is released: you run
 `yoyo document update <name>`, or an epic covering its code is named or
 extended; for a document that covers no code it says instead that its owner
 releases it by writing it from their own conversation with an open epic, or a
@@ -357,7 +363,7 @@ waiting for the epics, each with **kept waiting** written beside it, or **kept
 by your answer** once you have answered to keep it, and who has to act next, as
 `yoyo status` lists them (see
 [which epics the factory works on](epic-mode/which-epics-the-factory-works-on.md#which-epics-the-factory-works-on)). It is read from the harness's own
-record of what epic mode did not start, beside the headers and history, and
+record of what epic mode did not start, beside what the page reads above, and
 still changes nothing.
 
 `yoyo document behind` and `yoyo document due` list the same states in a

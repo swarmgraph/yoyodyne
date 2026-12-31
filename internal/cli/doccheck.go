@@ -100,6 +100,7 @@ func documentChecker(configPath string) (doccheck.Checker, error) {
 	if err != nil {
 		return doccheck.Checker{}, err
 	}
+	loaded = loaded.withMarks(context.Background())
 	return doccheck.Checker{
 		Git:       loaded.git,
 		Root:      loaded.git.Directory,

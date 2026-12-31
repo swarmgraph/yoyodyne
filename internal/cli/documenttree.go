@@ -38,7 +38,7 @@ func runDocumentTree(ctx context.Context, args []string, stdout, stderr io.Write
 		fmt.Fprintln(stderr, err)
 		return 1
 	}
-	return documentTree(ctx, loaded, parsed, *jsonOutput, stdout, stderr)
+	return marked(documentTree)(ctx, loaded, parsed, *jsonOutput, stdout, stderr)
 }
 
 // checkDocumentTree builds the tree from the repository's documents and holds
@@ -98,6 +98,10 @@ func documentTree(ctx context.Context, loaded documentMap, args []string, jsonOu
 	for _, standing := range standings {
 		states[standing.Document.ID] = string(standing.State)
 	}
+	marks := make(map[string]string, len(loaded.documents))
+	for _, document := range loaded.documents {
+		marks[document.ID] = document.Built
+	}
 	shown := map[string]bool{}
 	var build func(node doctree.Node) treeEntry
 	build = func(node doctree.Node) treeEntry {
@@ -108,7 +112,7 @@ func documentTree(ctx context.Context, loaded documentMap, args []string, jsonOu
 			state = "no code to check it against"
 		}
 		entry := treeEntry{ID: node.ID, Kind: node.Kind, Path: node.Path, Level: level, Bytes: node.Bytes,
-			Limit: doctree.Limit(level), Built: node.Built, State: state}
+			Limit: doctree.Limit(level), Built: marks[node.ID], State: state}
 		for _, child := range tree.Children(node.ID) {
 			if !shown[child.ID] {
 				entry.Children = append(entry.Children, build(child))

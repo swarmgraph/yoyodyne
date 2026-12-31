@@ -1,7 +1,8 @@
 package cli
 
-// `yoyo document` answers, from document headers and the target branch's
-// history alone, which documents cover a file, which code no part description
+// `yoyo document` answers, from document headers, the target branch's history,
+// the record of document checks and the work recorded as building each document
+// (documentmarks.go), which documents cover a file, which code no part description
 // covers, which documents are behind the code they cover, and which are due;
 // those spend nothing and change nothing, and internal/doccoverage works out
 // every answer. `yoyo document check` and `yoyo document update` spend: the
@@ -40,15 +41,15 @@ func runDocument(ctx context.Context, args []string, stdout, stderr io.Writer) i
 	}
 	switch args[0] {
 	case "covers":
-		return documentCommand(ctx, "covers", args[1:], 1, stdout, stderr, documentCovers)
+		return documentCommand(ctx, "covers", args[1:], 1, stdout, stderr, marked(documentCovers))
 	case "tree":
 		return runDocumentTree(ctx, args[1:], stdout, stderr)
 	case "uncovered":
 		return documentCommand(ctx, "uncovered", args[1:], 0, stdout, stderr, documentUncovered)
 	case "behind":
-		return documentCommand(ctx, "behind", args[1:], 0, stdout, stderr, documentBehind)
+		return documentCommand(ctx, "behind", args[1:], 0, stdout, stderr, marked(documentBehind))
 	case "due":
-		return documentCommand(ctx, "due", args[1:], 0, stdout, stderr, documentDue)
+		return documentCommand(ctx, "due", args[1:], 0, stdout, stderr, marked(documentDue))
 	case "builds":
 		return runDocumentBuilds(ctx, args[1:], stdout, stderr)
 	case "check":
@@ -152,6 +153,10 @@ type documentMap struct {
 	// rounds reads the rounds of checks in the record of document checks,
 	// nil where there is no record to read.
 	rounds func() ([]doccheck.RoundRecord, error)
+	// record is the record of document checks, nil where there is none, and
+	// marksProblem what could not be read for the marks (withMarks).
+	record       *doccheck.Record
+	marksProblem string
 	// configPath is the configuration the map was read from, which a command
 	// that builds more than the map reads again.
 	configPath string
@@ -223,9 +228,9 @@ func loadDocumentMap(configPath string) (documentMap, error) {
 		return documentMap{}, err
 	}
 	var rounds func() ([]doccheck.RoundRecord, error)
+	var record *doccheck.Record
 	if stateErr == nil {
-		record, err := doccheck.NewRecord(stateRoot, product.ID)
-		if err != nil {
+		if record, err = doccheck.NewRecord(stateRoot, product.ID); err != nil {
 			return documentMap{}, err
 		}
 		rounds = record.Rounds
@@ -246,6 +251,7 @@ func loadDocumentMap(configPath string) (documentMap, error) {
 		budget:      statusUpkeepBudget(resolved),
 		upkeepRoom:  upkeepRoomFor(resolved),
 		rounds:      rounds,
+		record:      record,
 		configPath:  resolved.Path,
 		repository:  repository,
 		artifacts:   artifacts,
@@ -439,7 +445,7 @@ func listDocumentsDue(ctx context.Context, loaded documentMap, scope maystart.Sc
 		entry := dueDocument{Standing: standing, Reasons: standing.DueReasons(doccoverage.MovedSinceWritten(ctx, loaded.git, standing, head))}
 		if scope.On {
 			_, inside := scope.Inside(standing.Document.Answers, standing.Document.Covers)
-			entry.OutsideEpics = !inside
+			entry.OutsideEpics = !inside && !standing.WaitsOnlyForReading()
 			if entry.OutsideEpics {
 				entry.HeldSays = doccoverage.HeldSays(standing.Document.ID, standing.Document.Covers)
 				entry.HeldReason = "held because " + doccoverage.HeldReason

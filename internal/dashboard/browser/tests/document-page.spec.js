@@ -718,6 +718,24 @@ for (const size of sizes) {
       await expect(page.locator("#document-unsettled-list li")).toHaveCount(1);
     });
 
+    test("a document that covers no code still says so while how much of it is built is in question", async ({ page }) => {
+      const why = "How much of it is built has to be read from the code, because nobody has read the code for it yet.";
+      await settledOverview(page);
+      await page.route("**/api/documents", async (route) => {
+        const response = await route.fetch();
+        const body = await response.json();
+        body.unmarked = [];
+        body.documents = body.documents.filter((listed) => listed.id !== "overview").concat({ id: "overview", title: "Overview", state: "needs review", finding: why, mark_question: why });
+        Object.assign(body.tree.find((line) => line.id === "overview"), { unsettled: 1 });
+        await route.fulfill({ response, json: body });
+      });
+      await openDocument(page, "overview");
+      await openLines(page);
+      await expect(page.locator("#about-switch")).toHaveText("Unsettled in this document: 1. Checked against the code: covers no code Threads: none.");
+      await expect(page.locator("#document-check")).toHaveText("Checked against the code: it covers no code, so it is not checked against the code.");
+      await expect(page.locator("#document-unsettled-list li")).toHaveText([why]);
+    });
+
     test("each unsettled thing is listed with a way to its place, as many as the folded line and the tree count", async ({ page }) => {
       const list = page.locator("#document-unsettled-list");
       // The folded line shows the read model's count for the document, which is
