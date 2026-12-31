@@ -1018,7 +1018,10 @@ func stoppageHold(run, latest runstate.State, decided standing, found triage.Fou
 	if preserved && !reading.decided && reading.refused == nil && reading.problem == "" && run.HarnessContinuesCheckStage() {
 		return backlog.Hold{Reason: preservedChange(run, found) + "; " + opens + run.CheckStageStopSays(), Decided: true, Since: stoppedAt(run), RunID: run.RunID}
 	}
-	if preserved && !reading.carryOut && !reading.parked && reading.refused == nil && reading.problem == "" && run.HarnessContinuesStall() {
+	// A decision of any kind standing about this stop, a wait among them, is hers
+	// and the harness does not continue the stall beside it (orchestrator's
+	// stallTask), so the hold says what she decided instead.
+	if preserved && !reading.decided && reading.refused == nil && reading.problem == "" && run.HarnessContinuesStall() {
 		return backlog.Hold{Reason: preservedChange(run, found) + "; " + opens + harnessContinuesStallClause, Decided: true, Since: stoppedAt(run), RunID: run.RunID}
 	}
 	if !preserved && reading.rerun && reading.carryOut && !reading.namedEpics && !reading.parked && reading.problem == "" {

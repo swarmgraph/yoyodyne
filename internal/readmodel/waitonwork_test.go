@@ -381,3 +381,54 @@ func TestAStalledRunWhoseRerunWaitsOnTheParkingIsHeldForTheUnparking(t *testing.
 		t.Fatalf("hold = %#v, want it waiting on the unparking", hold)
 	}
 }
+
+// A run the harness would continue by itself after its AI session went silent
+// is not continued while a decision to wait stands about that stop, so the hold
+// says what the wait is on. A decided repair not yet carried out is still the
+// harness's to act on.
+func TestAStalledRunUnderAWaitIsHeldForWhatTheWaitNames(t *testing.T) {
+	t.Parallel()
+
+	stopped := time.Date(2026, 10, 31, 9, 0, 0, 0, time.UTC)
+	decidedAt := stopped.Add(time.Hour)
+	stall := preservedRun("run-61d9ee30", "yoyodyne-ifd.434.14", stopped)
+	stall.Phase = runstate.PhaseDeveloping
+	stall.BaseCommit, stall.TargetBranch, stall.ProviderSessionID = "c", "main", "session"
+	stall.Environmental = &runstate.EnvironmentalRefusal{
+		Cause: runstate.CauseProcessVanished, ProviderStop: runstate.ProviderStopStalled, RecordedAt: stopped, Settled: true,
+	}
+	if !stall.HarnessContinuesStall() {
+		t.Fatal("the run is not one the harness would continue, so this shows nothing")
+	}
+	hold := func(run runstate.State, counters runstate.TriageCounters) backlog.Hold {
+		counters.WorkItemID = run.WorkItemID
+		return heldReasons([]runstate.State{run}, nil, decisions(map[string]runstate.TriageCounters{run.WorkItemID: counters}), nil, asRecorded)[run.WorkItemID]
+	}
+
+	const waitsOn = "yoyodyne-ifd.428.126.2.3"
+	onWork := hold(stall, runstate.TriageCounters{Decisions: []runstate.TriageDecision{
+		{Decision: runstate.TriageDecisionWait, RunID: stall.RunID, DecidedAt: decidedAt, WaitsOn: waitsOn},
+	}})
+	if onWork.Decided || onWork.WaitsOn != waitsOn || !strings.Contains(onWork.Reason, waitStands(waitsOn)) || strings.Contains(onWork.Reason, harnessContinuesStallClause) {
+		t.Errorf("under a wait on work the hold is %#v, want it waiting on %s", onWork, waitsOn)
+	}
+
+	until := time.Now().AddDate(1, 0, 0)
+	timed := withDecisionOnRecord(stall, runstate.TriageDecisionWait, decidedAt)
+	timed.StopDecisions[0].RevisitAfter = until
+	onTime := hold(timed, runstate.TriageCounters{})
+	if onTime.Decided || !onTime.WaitsUntil.Equal(until) || !strings.Contains(onTime.Reason, waitsUntilSays(decidedAt, until)) || strings.Contains(onTime.Reason, harnessContinuesStallClause) {
+		t.Errorf("under a wait until a time the hold is %#v, want it waiting until %s", onTime, until)
+	}
+
+	repair := hold(stall, runstate.TriageCounters{RepairGrants: 1, CommittedRounds: 2, Decisions: []runstate.TriageDecision{
+		{Decision: runstate.TriageDecisionRepair, RunID: stall.RunID, DecidedAt: decidedAt},
+	}})
+	if !repair.Decided || !strings.Contains(repair.Reason, awaitingCarryOutClause) {
+		t.Errorf("under a decided repair the hold is %#v, want it the harness's to carry out", repair)
+	}
+
+	if undecided := hold(stall, runstate.TriageCounters{}); !undecided.Decided || !strings.Contains(undecided.Reason, harnessContinuesStallClause) {
+		t.Errorf("with nothing decided the hold is %#v, want the harness continuing it at the next free slot", undecided)
+	}
+}

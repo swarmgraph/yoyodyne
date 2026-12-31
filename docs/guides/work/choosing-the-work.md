@@ -339,13 +339,16 @@ hold that is a wait: the next `yoyo reconcile` re-asks the remote, and a merge
 the forge has since made — queued and then landed, landed among others, or made
 by hand after a drop — settles on that sweep with nobody acting, while a merge
 the forge dropped and nobody has made stays the development manager's to decide. A stoppage is passed over
-as one of two things rather than one, because the two have different next
-movers: an item **awaiting a decision** is the development manager's to settle,
+as one of four things rather than one, because what each waits for differs: an item **awaiting a decision** is the development manager's to settle,
 and one **awaiting carry-out of a decision** is one she has settled into one of
 the three decisions that buy another attempt — a repair, a re-run, a merge
-re-arm — which the harness has not yet acted on. A stoppage she settled by
-waiting, re-scoping or escalating leaves the harness nothing to carry out, so it
-is not in that wait.
+re-arm — which the harness has not yet acted on. One she decided to leave is
+**waiting on work the development manager decided to wait for**, naming the item,
+or **waiting until a time the development manager set**, naming the time, and
+nobody owes a decision about it meanwhile. A wait on the stopped item's own
+parent, or an item above it, can never end, so that item is awaiting a decision.
+A stoppage she settled by waiting, re-scoping or escalating leaves the harness
+nothing to carry out, so it is not in that wait.
 
 An approved change the environment stopped short of its promotion — the
 [integration stop](landing-a-change.md#integrating-an-approved-change) — is in the second
