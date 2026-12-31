@@ -828,11 +828,17 @@ var workItemsView = (function () {
     into.appendChild(moves);
   }
 
+  // A reading that comes while the window is open leaves what it shows alone,
+  // so the reader keeps their place. A window opened before the first reading
+  // has nothing to keep, and is filled when that reading comes.
+  var statesDrawn = false;
+
   function drawStates() {
     var into = at("states-list");
-    if (states.open) {
+    if (states.open && statesDrawn) {
       return;
     }
+    statesDrawn = true;
     empty(into);
     drawPicture(into);
     into.appendChild(make("h3", "", "The five steps"));

@@ -8,7 +8,7 @@
 "use strict";
 
 const { expect } = require("@playwright/test");
-const { test, openLoaded } = require("../samples");
+const { test, openLoaded, openSample } = require("../samples");
 
 const says = (page) => page.locator("#work-items-says");
 const rows = (page) => page.locator("#work-items-rows > tr");
@@ -577,6 +577,43 @@ test("what the states mean is one press away, with the five steps and every move
   await page.keyboard.press("Escape");
   await expect(states).toBeHidden();
   await expect(page.locator("#explain")).toBeFocused();
+});
+
+test("what the states mean, opened before the first reading, is filled when it comes and then left alone", async ({ page }) => {
+  await page.clock.install();
+  let letThrough;
+  const held = new Promise((resolve) => { letThrough = resolve; });
+  let answers = 0;
+  await page.route("**/api/work-items*", async (route) => {
+    await held;
+    const answer = await route.fetch();
+    await route.fulfill({ response: answer });
+    answers++;
+  });
+  await openSample(page, "work-items");
+  await expect(page.locator("#page")).toHaveAttribute("data-state", "ready");
+  await press(page, "#explain", "Enter");
+  const states = page.locator("#states");
+  await expect(states).toContainText("The list of states appears once the work items have been read.");
+  await expect(states.getByRole("img")).toHaveCount(0);
+
+  letThrough();
+  await expect(states.getByRole("img")).toBeVisible();
+  await expect(states).not.toContainText("The list of states appears once");
+  await expect(states.getByText("Step 1: Held back", { exact: true })).toBeVisible();
+  await expect(states.getByRole("heading", { name: "How items move" })).toHaveCount(1);
+
+  // Later readings do not draw it again under the reader.
+  const picture = await states.getByRole("img").elementHandle();
+  for (let reading = 0; reading < 2; reading++) {
+    // The second is asked for only once the first has been drawn.
+    const before = answers;
+    await page.clock.runFor(61 * 1000);
+    await expect.poll(() => answers).toBeGreaterThan(before);
+  }
+  await expect(page.locator("#work-items")).toHaveAttribute("data-state", "ready");
+  expect(await picture.evaluate((img) => img.isConnected), "the window was drawn again while open").toBe(true);
+  await expect(states).toBeVisible();
 });
 
 for (const colorScheme of ["light", "dark"]) {
