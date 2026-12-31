@@ -43,7 +43,7 @@ const maxHeaderFileBytes = artifact.MaxFileBytes
 
 // headerReview is what the reviewer of a weekly header landing is told to
 // check, in the bookkeeping item and in place of a developer's account.
-const headerReview = "In each file named, only these may change: the checked_at line in its header, to the commit named for that file; a built line, added where the header had none, with the value named for that file; and the Part of line under its title, rewritten to the chain of parents named for that file. Refuse the landing if anything else changed: any other line, any file not named, a checked_at moved to any other commit, a built line that was already there changed or given another value, or a Part of line that names another chain."
+const headerReview = "In each file named, only these may change: the checked_at line in its header, to the commit named for that file; a built line, added where the header had none or changed from the one value named for that file to the other; and the Part of line under its title, rewritten to the chain of parents named for that file. Refuse the landing if anything else changed: any other line, any file not named, a checked_at moved to any other commit, a built line added or changed in any other way than named for that file, or a Part of line that names another chain."
 
 // HeaderLandingNotMade is why this project's own settings mean the weekly
 // header landing is not made, and empty where it is. The scheduled document
@@ -303,16 +303,16 @@ func headerChangeRefusal(landing runstate.HeaderLanding, changed []string, read 
 		}
 	}
 	if len(refused) > 0 {
-		return fmt.Errorf("the weekly header landing may only move checked_at, write a missing built and rewrite the Part of line in the files it names: %s", strings.Join(refused, "; "))
+		return fmt.Errorf("the weekly header landing may only move checked_at, write the built value it names for a file and rewrite the Part of line in the files it names: %s", strings.Join(refused, "; "))
 	}
 	return nil
 }
 
 // headerEdit is what the landing changes in one file: checked_at moved, built
-// written into a header with none, and the Part of line rewritten, each only
+// written in place of the value the move names or into a header with none, and the Part of line rewritten, each only
 // where the move asks for it.
 func headerEdit(move runstate.HeaderMove) doccoverage.HeaderEdit {
-	return doccoverage.HeaderEdit{From: move.From, To: move.To, Built: move.Built, PartOf: move.PartOf, RewritePartOf: move.RewritePartOf}
+	return doccoverage.HeaderEdit{From: move.From, To: move.To, Built: move.Built, BuiltFrom: move.BuiltFrom, PartOf: move.PartOf, RewritePartOf: move.RewritePartOf}
 }
 
 // headerItem is the bookkeeping item the weekly header landing is recorded
@@ -333,13 +333,15 @@ func headerItem(landing runstate.HeaderLanding) beads.WorkItem {
 // account: each move, and what it is to refuse.
 func headerAccount(landing runstate.HeaderLanding) string {
 	var account strings.Builder
-	fmt.Fprintf(&account, "The harness's weekly header landing. For each document below, the record of document checks found it still true at a later commit than its header records, so its checked_at moves to that commit; or an upkeep turn found how much of it is built where its header does not say, so that value is written in; or its Part of line no longer matches the chain of parents, so it is written afresh. No role wrote this change, no document's revision log gains an entry, and nothing else may change.\n\n%s\n\n", headerReview)
+	fmt.Fprintf(&account, "The harness's weekly header landing. For each document below, the record of document checks found it still true at a later commit than its header records, so its checked_at moves to that commit; or a reading of the code found how much of it is built and its header says nothing or something else, so that value is written in; or its Part of line no longer matches the chain of parents, so it is written afresh. No role wrote this change, no document's revision log gains an entry, and nothing else may change.\n\n%s\n\n", headerReview)
 	for _, move := range landing.Moves {
 		var edits []string
 		if move.MovesCheckedAt() {
 			edits = append(edits, fmt.Sprintf("checked_at %s becomes %s", move.From, move.To))
 		}
-		if move.Built != "" {
+		if move.BuiltFrom != "" {
+			edits = append(edits, fmt.Sprintf("built %q becomes %q", move.BuiltFrom, move.Built))
+		} else if move.Built != "" {
 			edits = append(edits, fmt.Sprintf("built %q is added", move.Built))
 		}
 		if move.RewritePartOf && len(move.PartOf) > 0 {

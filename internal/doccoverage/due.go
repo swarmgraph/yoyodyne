@@ -69,6 +69,13 @@ type Standing struct {
 	// BuiltOnly says the document is due only because its header does not say
 	// whether it is built: nothing else put it on the list.
 	BuiltOnly bool `json:"built_only,omitempty"`
+	// MarkQuestion is why its mark is in question, or left for its owner, in a
+	// sentence, and MarkOnly says nothing else put it on the list (mark.go).
+	MarkQuestion string `json:"mark_question,omitempty"`
+	MarkOnly     bool   `json:"mark_only,omitempty"`
+	// UntrueByReading says the daily reading of what is built, and no check
+	// since, found the document untrue.
+	UntrueByReading bool `json:"untrue_by_reading,omitempty"`
 	// Contradictions are what this document, as the lower of two in the
 	// document tree, was found to contradict after one of them landed, and
 	// what put it at needs update (contradicted). Empty for most documents.
@@ -190,6 +197,7 @@ func Stand(ctx context.Context, git Git, documents []Document, head string, chec
 			standing, listed = builtNotStated(standing, listed, document), true
 		}
 		standing.CodeState, standing.CodeFinding = standing.State, standing.Finding
+		standing, listed = standing.asked(listed, document, checks[document.ID])
 		if found := standingContradictions(document, checks[document.ID], product); len(found) > 0 {
 			standing, listed = contradicted(standing, listed, document, found), true
 		}

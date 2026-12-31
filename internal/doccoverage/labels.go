@@ -215,7 +215,9 @@ func (s Standing) StandsSays() string {
 		says = append(says, planWrongSays)
 	case s.BehindTheCode():
 		says = append(says, behindSays)
-	case s.CodeState == StateNeedsReview:
+	case s.UntrueByReading:
+		says = append(says, "needs update")
+	case s.CodeState == StateNeedsReview || s.MarkQuestion != "":
 		says = append(says, "needs review")
 	}
 	if len(says) == 0 {
@@ -226,10 +228,23 @@ func (s Standing) StandsSays() string {
 
 // DueReasons is why the document is on the list of documents due, one sentence
 // for each reason and nothing that is no reason: a disagreement, then how it
-// stands against the code where that is not current. A planned document gives
+// stands against the code where that is not current, then a question about its
+// mark, which is no result of a check against the code. A planned document gives
 // its reason in words about the plan, followed by moved, MovedSinceWritten's
 // sentence, where the plan itself is due.
 func (s Standing) DueReasons(moved string) []string {
+	reasons := s.reasonsBesideMark(moved)
+	if s.UntrueByReading && !s.Document.DescribesCode() {
+		reasons = append(reasons, "Found untrue by the daily reading of what is built: "+s.Found.said())
+	}
+	if s.MarkQuestion != "" {
+		reasons = append(reasons, s.MarkQuestion)
+	}
+	return reasons
+}
+
+// reasonsBesideMark is the reasons that are not about its mark.
+func (s Standing) reasonsBesideMark(moved string) []string {
 	var reasons []string
 	for _, found := range s.Contradictions {
 		reasons = append(reasons, disagreesSays+": "+found.Says())

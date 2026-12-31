@@ -38,6 +38,12 @@ package doccheck
 // written, and a call refused for a closed usage limit stops the pass until the
 // limit lifts (usagelimit.go).
 //
+// A document whose mark, how much of it is built, is in question has the code
+// read for it first (reading.go), at most MaxReadingsPerPass a pass. Where a
+// check found the document untrue, the writing turn is handed that reading, and
+// waits for it where the pass has none left. Those never read before come after
+// every document due for another reason.
+//
 // A document larger than one turn is handed whole is revised one section at a
 // time (revisePart): the turn is handed the part the check found untrue and
 // writes a revision naming one heading in it, which replaces that section
@@ -84,8 +90,15 @@ type UpkeepPass struct {
 	// Documents lists the documents in force with their headers.
 	Documents func() ([]doccoverage.Document, error)
 	// Asker makes one call on the standard model, metered under document
-	// upkeep.
+	// upkeep: a check's, or one of a reading's.
 	Asker Asker
+	// Work reads the work recorded as building each document, from which the
+	// pass works out each mark and which are in question. Nil works out none, so
+	// nothing is read.
+	Work BuildingWork
+	// Pause reads the operator's pause, as each call of a reading is about to be
+	// made. One that cannot be read counts as a pause. Nil is no pause to read.
+	Pause func() (budget.Pause, error)
 	// Writer writes a revision of a document found untrue. Nil writes none,
 	// and an untrue document is left for the architect.
 	Writer Writer
@@ -117,15 +130,15 @@ type UpkeepPass struct {
 	ReportRefused func(RefusedWrite) error
 	// Taken is what an earlier pass the same day took before a closed usage
 	// limit stopped it, which this pass, run once the limit lifts, counts
-	// against MaxChecksPerPass and MaxDocumentsPerPass. Zero for the day's
-	// first pass.
+	// against MaxChecksPerPass, MaxDocumentsPerPass and MaxReadingsPerPass.
+	// Zero for the day's first pass.
 	Taken PassTaken
 }
 
-// PassTaken is how many calls for checks and how many writing turns a day's
+// PassTaken is how many calls for checks, writing turns and readings a day's
 // passes have taken.
 type PassTaken struct {
-	Checks, Turns int
+	Checks, Turns, Readings int
 }
 
 // RefusedWrite is one revision the scheduled pass asked for that epic mode
@@ -173,6 +186,17 @@ type PassResult struct {
 	// MaxDocumentsPerPass; the documents each left are counted in Waiting.
 	ChecksBounded bool
 	TurnsBounded  bool
+	// Read are the readings of how much is built the pass recorded an answer
+	// of, ReadTooLarge the documents too large for one, each left for its
+	// owner, and ReadingsFailed those whose call failed, with why.
+	Read, ReadTooLarge []Reading
+	ReadingsFailed     []string
+	// ReadingsLeft is how many documents whose mark is in question the pass did
+	// not read. ReadingsPaused is what the operator's pause said where it
+	// stopped them, and MarksProblem why the marks could not be worked out.
+	ReadingsLeft   int
+	ReadingsPaused string
+	MarksProblem   string
 	// Refused are the writing turns whose revision epic mode refused, each
 	// reported to the architect.
 	Refused []RefusedWrite
@@ -252,6 +276,9 @@ type WriteRequest struct {
 	// each of them, or that the other document is the wrong one, which moves
 	// each to that document (settleContradictions).
 	Contradictions []doccoverage.Contradiction
+	// Reading is the reading of how much is built made since the document was
+	// found untrue, nil where there is none.
+	Reading *Reading
 }
 
 // WritePart is the one part of a large document a writing turn is handed.
@@ -336,6 +363,9 @@ func (p UpkeepPass) Run(ctx context.Context) (PassResult, error) {
 		return result, err
 	}
 	latest := Latest(checks)
+	if documents, result.MarksProblem, err = p.marked(ctx, documents, head); err != nil {
+		return result, err
+	}
 	standings, err := doccoverage.Stand(ctx, p.Git, documents, head, latest)
 	if err != nil {
 		return result, err
@@ -346,19 +376,46 @@ func (p UpkeepPass) Run(ctx context.Context) (PassResult, error) {
 	// document outside: it stays on the list with what its check found.
 	mayCheckDocument := mayCheck(p.MayStart)
 	inside := insideOf(ctx, p.MayStart, p.Scope)
-	var due []doccoverage.Standing
+	var due, readable []doccoverage.Standing
 	why, writes := map[string]maystart.Inside{}, map[string]bool{}
 	for _, standing := range DueInOrder(standings) {
 		if !mayCheckDocument(standing.Document) {
 			result.Outside++
 			continue
 		}
+		// A reading starts as a check does, inside the open epics or outside.
+		readable = append(readable, standing)
+		if standing.MarkOnly {
+			// Nothing about it is checked against the code or rewritten.
+			if !standing.WaitsOnlyForReading() {
+				result.Left++
+			}
+			continue
+		}
 		due = append(due, standing)
 		ok, placed := inside(standing.Document)
 		why[standing.Document.ID], writes[standing.Document.ID] = placed, ok
 	}
+	readings, err := p.Record.Readings()
+	if err != nil {
+		return result, err
+	}
+	read := &readingTurns{pass: &p, head: head, result: &result, taken: p.Taken.Readings, costs: lastReadingCosts(readings), done: map[string]Reading{}}
+	// countUnread counts, as the pass ends, the documents still to be read.
+	countUnread := func() {
+		for _, standing := range readable {
+			if _, done := read.done[standing.Document.ID]; done || standing.Document.Mark == nil || standing.Document.Mark.Question == "" {
+				continue
+			}
+			result.ReadingsLeft++
+			if standing.MarkOnly {
+				result.Waiting++
+			}
+		}
+	}
 	if p.Budget == nil {
 		result.Waiting = len(due)
+		countUnread()
 		return result, nil
 	}
 	if result.Budget, err = p.Budget(); err != nil {
@@ -394,8 +451,21 @@ func (p UpkeepPass) Run(ctx context.Context) (PassResult, error) {
 		result.Budget.Add(refused.CostUSD, refused.CostKnown)
 		result.LimitClosed = refused.limit
 		result.Waiting += len(due) - index
-		result.Taken = PassTaken{Checks: checksAsked, Turns: turnsTaken}
+		countUnread()
+		result.Taken = PassTaken{Checks: checksAsked, Turns: turnsTaken, Readings: read.taken}
 		return result, nil
+	}
+	for _, document := range inQuestion(readable, false) {
+		if _, _, err := read.read(ctx, document); err != nil {
+			return result, err
+		}
+		if read.closed != nil {
+			return stopAt(0, Check{limit: read.closed})
+		}
+	}
+	lastRead := map[string]Reading{}
+	for _, line := range readings {
+		lastRead[line.DocumentID] = line
 	}
 	// permitCheck is the permission for the pass's next call checking a
 	// document, granted where the pass's bound on checks and the budget both
@@ -466,6 +536,13 @@ func (p UpkeepPass) Run(ctx context.Context) (PassResult, error) {
 			continue
 		}
 		var allowed budget.Permission
+		// readingOwed says a reading the writing turn is handed is still to be
+		// made, so the turn waits with it.
+		readingOwed := false
+		if mark := standing.Document.Mark; straight && !contradicted && mark != nil && mark.Question != "" && !mark.NeverRead {
+			_, done := read.done[id]
+			readingOwed = !done
+		}
 		finding, untrue := standing.Finding, untrueParts[id]
 		var against []doccoverage.Contradiction
 		if contradicted {
@@ -503,6 +580,26 @@ func (p UpkeepPass) Run(ctx context.Context) (PassResult, error) {
 				continue
 			}
 			result.Settled = append(result.Settled, recorded)
+			if recorded.Answer == doccoverage.AnswerUntrue && standing.Document.Mark != nil && standing.Document.Built != "" {
+				// Its mark is in question from here, inside the open epics or
+				// outside them, so it is read while the pass has a reading left.
+				asked, mark := standing.Document, *standing.Document.Mark
+				mark.Question = "How much of it is built has to be read from the code, because a check has just found the document untrue: " + strings.TrimSuffix(recorded.Reason, ".")
+				asked.Mark = &mark
+				_, done, err := read.read(ctx, asked)
+				if err != nil {
+					return result, err
+				}
+				if read.closed != nil {
+					return stopAt(index, Check{limit: read.closed})
+				}
+				if !done {
+					readingOwed = true
+					if standing.Document.Mark.Question == "" {
+						result.ReadingsLeft++
+					}
+				}
+			}
 			if recorded.Answer != doccoverage.AnswerUntrue || p.Writer == nil {
 				continue
 			}
@@ -519,12 +616,22 @@ func (p UpkeepPass) Run(ctx context.Context) (PassResult, error) {
 				continue
 			}
 		}
+		if readingOwed {
+			result.Waiting++
+			continue
+		}
 		allowed, ok := permitTurn(id)
 		if !ok {
 			result.Waiting++
 			continue
 		}
-		written, settled, refusal, wrote, err := p.write(ctx, allowed, head, standing, finding, untrue, against, doccoverage.ProductDocuments(documents), why[id], true)
+		var handed *Reading
+		if line, done := read.done[id]; done && !line.TooLarge {
+			handed = &line
+		} else if line, found := lastRead[id]; found && !line.TooLarge && !line.At.Before(latest[id].At) {
+			handed = &line
+		}
+		written, settled, refusal, wrote, err := p.write(ctx, allowed, head, standing, finding, untrue, against, doccoverage.ProductDocuments(documents), why[id], true, handed)
 		if err != nil {
 			return result, err
 		}
@@ -575,8 +682,27 @@ func (p UpkeepPass) Run(ctx context.Context) (PassResult, error) {
 			}
 		}
 	}
-	result.Taken = PassTaken{Checks: checksAsked, Turns: turnsTaken}
+	// Those nobody ever read come after every document due for another reason.
+	for _, document := range inQuestion(readable, true) {
+		if _, _, err := read.read(ctx, document); err != nil {
+			return result, err
+		}
+		if read.closed != nil {
+			return stopAt(len(due), Check{limit: read.closed})
+		}
+	}
+	countUnread()
+	result.Taken = PassTaken{Checks: checksAsked, Turns: turnsTaken, Readings: read.taken}
 	return result, nil
+}
+
+// marked is documents with the mark of each worked out at head, where the pass
+// has the work recorded as building them to read.
+func (p UpkeepPass) marked(ctx context.Context, documents []doccoverage.Document, head string) ([]doccoverage.Document, string, error) {
+	if p.Work == nil {
+		return documents, "", nil
+	}
+	return WithMarks(ctx, p.Git, p.Record, documents, head, p.Work)
 }
 
 // UpdateOne is `yoyo document update`: one writing turn of the upkeep
@@ -648,7 +774,7 @@ func (p UpkeepPass) UpdateOne(ctx context.Context, name string) (Check, error) {
 	if finding == "" {
 		finding = "yoyo document update asked for this document to be brought up to date with the code it covers"
 	}
-	check, settled, _, wrote, err := p.write(ctx, decision.Permission, head, standing, finding, latestParts(checks)[standing.Document.ID], standing.Contradictions, doccoverage.ProductDocuments(documents), placed, false)
+	check, settled, _, wrote, err := p.write(ctx, decision.Permission, head, standing, finding, latestParts(checks)[standing.Document.ID], standing.Contradictions, doccoverage.ProductDocuments(documents), placed, false, nil)
 	if err != nil {
 		return Check{}, err
 	}
@@ -689,13 +815,14 @@ func (p UpkeepPass) UpdateOne(ctx context.Context, name string) (Check, error) {
 // code changes. against are the contradictions the turn is taken for, and
 // settled the line that carries its answer to them, for the caller to record
 // after check (settleContradictions); product names the product documents no
-// contradiction is moved onto.
+// contradiction is moved onto. reading is what the turn is told of how much is
+// built, nil where nothing was read.
 //
 // A large document that cannot be revised one section at a time gets no turn:
 // the check returned is marked Writing but not Spent, says why in plain
 // words, and is for the caller to record, which leaves the document at needs
 // update and keeps the pass from trying it again until its code changes.
-func (p UpkeepPass) write(ctx context.Context, permit budget.Permission, head string, standing doccoverage.Standing, finding string, untrue *CheckedPart, against []doccoverage.Contradiction, product map[string]bool, inside maystart.Inside, scheduled bool) (check Check, settled *Check, refusal string, wrote bool, err error) {
+func (p UpkeepPass) write(ctx context.Context, permit budget.Permission, head string, standing doccoverage.Standing, finding string, untrue *CheckedPart, against []doccoverage.Contradiction, product map[string]bool, inside maystart.Inside, scheduled bool, reading *Reading) (check Check, settled *Check, refusal string, wrote bool, err error) {
 	document := standing.Document
 	text, err := p.Git.Show(ctx, head, document.Path)
 	if err != nil {
@@ -721,7 +848,7 @@ func (p UpkeepPass) write(ctx context.Context, permit budget.Permission, head st
 			}, nil, "", true, nil
 		}
 	}
-	written, err := p.Writer.Write(ctx, permit, WriteRequest{Document: document, Head: head, Finding: finding, Text: string(text), Change: change, Inside: inside, ForPerson: !scheduled, Part: part, Contradictions: against})
+	written, err := p.Writer.Write(ctx, permit, WriteRequest{Document: document, Head: head, Finding: finding, Text: string(text), Change: change, Inside: inside, ForPerson: !scheduled, Part: part, Contradictions: against, Reading: reading})
 	if len(against) == 0 {
 		// Only a turn handed contradictions is asked whether the other document
 		// is the wrong one, or whether the two agree.
@@ -1064,7 +1191,8 @@ func (p UpkeepPass) now() time.Time {
 // document due for any other reason, and those go oldest last change first,
 // so the many documents that became due at once for want of the value never
 // take the budget from documents whose code changed
-// (docs/designs/documents-pass.md, decision 3).
+// (docs/designs/documents-pass.md, decision 3). A document due only because
+// nobody has read the code for its mark comes after those, in the same order.
 func DueInOrder(standings []doccoverage.Standing) []doccoverage.Standing {
 	var due []doccoverage.Standing
 	for _, standing := range standings {
@@ -1079,12 +1207,21 @@ func DueInOrder(standings []doccoverage.Standing) []doccoverage.Standing {
 		if due[i].BuiltOnly != due[j].BuiltOnly {
 			return due[j].BuiltOnly
 		}
-		if due[i].BuiltOnly {
+		if first, second := neverReadOnly(due[i]), neverReadOnly(due[j]); first != second {
+			return second
+		}
+		if due[i].BuiltOnly || neverReadOnly(due[i]) {
 			return due[i].Document.Revised.Before(due[j].Document.Revised)
 		}
 		return due[i].DueSince.Before(due[j].DueSince)
 	})
 	return due
+}
+
+// neverReadOnly says nothing put the document on the list but that no reading
+// of the code was ever made for its mark.
+func neverReadOnly(standing doccoverage.Standing) bool {
+	return standing.MarkOnly && standing.Document.Mark.NeverRead
 }
 
 // writingTurns is what the record says of the writing turns already taken,
@@ -1102,7 +1239,7 @@ type writingTurns struct {
 // first: it is already found untrue and unchanged since, or it contradicts
 // another document (contradicted).
 func (w writingTurns) straight(standing doccoverage.Standing, latest map[string]doccoverage.CheckResult) bool {
-	if w.contradicted(standing) {
+	if w.contradicted(standing) || w.writes && standing.UntrueByReading {
 		return true
 	}
 	return w.writes && untrueUnchanged(standing, latest) && !w.writing[standing.Document.ID]
@@ -1162,6 +1299,9 @@ func lastWritten(checks []Check) map[string]time.Time {
 // the code as it stood, or it found the document untrue. Asking again would pay for the same answer; an untrue document waits
 // for the architect's revision instead.
 func settledAlready(standing doccoverage.Standing, latest map[string]doccoverage.CheckResult) bool {
+	if standing.UntrueByReading {
+		return true
+	}
 	check, found := latest[standing.Document.ID]
 	if !found || check.Commit != standing.CheckedAt || standing.Behind() {
 		return false
@@ -1325,6 +1465,10 @@ func (w *PassWatch) Look(ctx context.Context, now time.Time) {
 				}
 			}
 		}
+		// A pass may have made readings alone.
+		if readings, err := w.Record.Readings(); err == nil && len(readings) > 0 {
+			w.last = latestOf(w.last, readings[len(readings)-1].At)
+		}
 	}
 	w.lookAtHeaders(ctx, now)
 	if w.running {
@@ -1376,9 +1520,9 @@ func (w *PassWatch) Look(ctx context.Context, now time.Time) {
 			w.mu.Lock()
 			w.retryAt, w.taken = retryAt, result.Taken
 			w.mu.Unlock()
-			w.log("stopped taking turns, because %s; %d document(s) stay due, and the pass starts again at %s with the %d check(s) and %d writing turn(s) the day has left",
+			w.log("stopped taking turns, because %s; %d document(s) stay due, and the pass starts again at %s with the %d check(s), %d writing turn(s) and %d reading(s) of what is built the day has left",
 				strings.TrimPrefix(result.LimitClosed.Error(), "the provider refused the call because "), result.Waiting, retryAt.Local().Format("Mon Jan 2 15:04 MST"),
-				max(MaxChecksPerPass-result.Taken.Checks, 0), max(MaxDocumentsPerPass-result.Taken.Turns, 0))
+				max(MaxChecksPerPass-result.Taken.Checks, 0), max(MaxDocumentsPerPass-result.Taken.Turns, 0), max(MaxReadingsPerPass-result.Taken.Readings, 0))
 		}
 		switch {
 		case result.Full:
@@ -1386,6 +1530,7 @@ func (w *PassWatch) Look(ctx context.Context, now time.Time) {
 		case len(result.Settled) > 0 || len(result.Written) > 0 || len(result.Failed) > 0 || result.Waiting > 0:
 			w.log("settled %d document(s) and wrote %d revision(s)%s; %d stay due for the next pass; %s", len(result.Settled), result.Revisions(), failedWords(result.Failed), result.Waiting, result.Budget.Line())
 		}
+		w.logReadings(result)
 		for _, failed := range result.Failed {
 			w.log("%s stays due: %s", failed.DocumentID, failed.Reason)
 		}
@@ -1409,6 +1554,32 @@ func (w *PassWatch) Look(ctx context.Context, now time.Time) {
 		}
 		w.logHeaders(result.Headers)
 	}()
+}
+
+// logReadings says what the pass read of how much is built, and what it left.
+func (w *PassWatch) logReadings(result PassResult) {
+	if len(result.Read) > 0 || result.ReadingsLeft > 0 {
+		w.log("read the code for how much of %s is built; %d still to be read wait for the next pass", countOf(len(result.Read), "document", "documents"), result.ReadingsLeft)
+	}
+	if result.ReadingsPaused != "" {
+		w.log("started no further reading of what is built: %s", result.ReadingsPaused)
+	}
+	if result.MarksProblem != "" {
+		w.log("made no reading of what is built: %s", result.MarksProblem)
+	}
+	for _, line := range result.ReadTooLarge {
+		w.log("left how much of %s is built for its owner to say, because %s", line.DocumentID, line.Reason)
+	}
+	for _, failed := range result.ReadingsFailed {
+		w.log("could not read how much is built of %s", failed)
+	}
+}
+
+func latestOf(a, b time.Time) time.Time {
+	if b.After(a) {
+		return b
+	}
+	return a
 }
 
 // failedWords is what the pass's line says of the calls that failed, empty

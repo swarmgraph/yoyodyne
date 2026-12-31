@@ -63,7 +63,11 @@ the line says so.
 ### The labels under the title
 
 The labels say what is wanted and what exists. They are always seen, whether the
-line under them is open or folded. How much is built always comes first:
+line under them is open or folded. How much is built always comes first. It is
+[worked out](documents/keeping-documents-true.md#how-much-of-a-document-is-built)
+from what the document's owner or a reading of the code last said and the work
+that has landed since, so it can differ from the value in the header. While it is
+in question, the line about the document says why:
 
 | Label | What it means | In the tree |
 |---|---|---|

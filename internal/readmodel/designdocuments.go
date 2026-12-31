@@ -82,7 +82,9 @@ type DesignDocumentSources struct {
 	// the page can say which documents due can be worked now. Nil, or a scope
 	// that is off, makes every document due one that can.
 	Scope func(context.Context) (maystart.Scope, error)
-	Now   func() time.Time
+	// MarksProblem is what could not be read for the documents' marks.
+	MarksProblem string
+	Now          func() time.Time
 }
 
 // DesignDocuments is the reading.
@@ -156,6 +158,9 @@ type DesignDocuments struct {
 	WorkableNow     int    `json:"workable_now"`
 	WaitingForEpics int    `json:"waiting_for_epics"`
 	ScopeProblem    string `json:"scope_problem,omitempty"`
+	// MarksProblem says why the marks may not be up to date, empty where they
+	// are.
+	MarksProblem string `json:"marks_problem,omitempty"`
 	// WorkableBytes and HeldBytes are the sizes, below their headers, of the
 	// documents due that can be worked now and of those held, added up from
 	// the tree's sizes; both are zero where the tree was not asked for, and a
@@ -217,6 +222,12 @@ type DesignDocument struct {
 	// Found is what the check that found it untrue recorded, nil where none
 	// did.
 	Found *FoundUntrue `json:"found,omitempty"`
+	// MarkQuestion is why its mark, how much of it is built, is in question or
+	// left for its owner, in a sentence; it is no result of a check against the
+	// code. UntrueByReading is what the daily reading of what is built found
+	// untrue of a document that covers no code.
+	MarkQuestion    string `json:"mark_question,omitempty"`
+	UntrueByReading string `json:"untrue_by_reading,omitempty"`
 	// Changes is how many commits to the code it covers have landed since it
 	// was last checked.
 	Changes int `json:"changes"`
@@ -308,7 +319,7 @@ func ReadDesignDocuments(ctx context.Context, sources DesignDocumentSources) (De
 	if editor == "" {
 		editor = doccoverage.DefaultEditor
 	}
-	reading := DesignDocuments{ObservedAt: now(), Commit: head, Editor: editor, UncoveredCode: uncovered, Documents: []DesignDocument{}, Held: []HeldDocument{}}
+	reading := DesignDocuments{ObservedAt: now(), Commit: head, Editor: editor, MarksProblem: sources.MarksProblem, UncoveredCode: uncovered, Documents: []DesignDocument{}, Held: []HeldDocument{}}
 	// The documents kept waiting are read from the harness's own records rather
 	// than the documents' headers; one that cannot be read costs that group
 	// only, and the reading says why.
@@ -388,10 +399,14 @@ func ReadDesignDocuments(ctx context.Context, sources DesignDocumentSources) (De
 			CodeState:    standing.CodeState,
 			CodeFinding:  standing.CodeFinding,
 			PlanFinding:  standing.PlanFinding,
+			MarkQuestion: standing.MarkQuestion,
 			Found:        foundUntrue(standing.Document.ID, standing.Found),
 			Changes:      len(standing.Changes),
 			// What the document contradicts is shown beside it.
 			Contradictions: standing.Contradictions,
+		}
+		if standing.UntrueByReading && standing.CodeState == "" {
+			document.UntrueByReading, document.Found = standing.Found.Reason(), nil
 		}
 		if len(standing.Contradictions) > 0 {
 			reading.Contradicted++
@@ -412,7 +427,9 @@ func ReadDesignDocuments(ctx context.Context, sources DesignDocumentSources) (De
 		}
 		if standing.State != doccoverage.StateCurrent {
 			// The inside test of decision 16, as `yoyo document due` applies it.
-			_, document.WorkableNow = scope.Inside(standing.Document.Answers, standing.Document.Covers)
+			// A document waiting only for a reading of the code waits for no epic.
+			_, inside := scope.Inside(standing.Document.Answers, standing.Document.Covers)
+			document.WorkableNow = inside || standing.WaitsOnlyForReading()
 			if document.WorkableNow {
 				reading.WorkableNow++
 			} else {
@@ -654,6 +671,9 @@ func (d DesignDocuments) Line() string {
 	}
 	if d.ScopeProblem != "" {
 		said += "; " + d.ScopeProblem
+	}
+	if d.MarksProblem != "" {
+		said += "; " + d.MarksProblem
 	}
 	if d.Contradicted > 0 {
 		said += fmt.Sprintf("; %d of them contradict another document, which nothing refuses", d.Contradicted)

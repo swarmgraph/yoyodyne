@@ -66,10 +66,13 @@ type Document struct {
 	// CheckedAt is the commit the document was last checked against, empty
 	// where no check was ever recorded for it.
 	CheckedAt string `json:"checked_at,omitempty"`
-	// Built is how much of what the document describes is built, as its
-	// header says: proposed, partly built or built. It is empty for one whose
-	// header does not say, and for a kind that does not carry it.
+	// Built is how much of what the document describes is built: proposed,
+	// partly built or built. It is worked out where Mark is set (WorkOutMarks),
+	// and otherwise as the header says. It is empty for one nothing says it of,
+	// and for a kind that does not carry it.
 	Built string `json:"built,omitempty"`
+	// Mark is how Built was worked out, nil where it was not.
+	Mark *Mark `json:"mark,omitempty"`
 	// Parent is the id of the document this one sits under, empty for one not
 	// placed in the tree yet.
 	Parent string `json:"parent,omitempty"`
@@ -93,14 +96,18 @@ func (d Document) DescribesCode() bool { return len(d.Covers) > 0 }
 // BuiltMissing reports a document whose kind says whether it is built and
 // whose header does not.
 func (d Document) BuiltMissing() bool {
-	return d.Built == "" && artifact.CarriesBuilt(artifact.Kind(d.Kind))
+	header := d.Built
+	if d.Mark != nil {
+		header = d.Mark.Header
+	}
+	return header == "" && artifact.CarriesBuilt(artifact.Kind(d.Kind))
 }
 
 // BuiltLabel is what a list shows first for the document: its built value,
 // "built not stated" where its header should say and does not, or empty for a
 // kind that does not carry one.
 func (d Document) BuiltLabel() string {
-	if d.BuiltMissing() {
+	if d.Built == "" && d.BuiltMissing() {
 		return BuiltNotStated
 	}
 	return d.Built
