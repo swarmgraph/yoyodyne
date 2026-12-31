@@ -12,22 +12,22 @@ covers:
     - internal/cli/dashboardacts.go
     - internal/cli/dashboardchild.go
     - internal/maystart/inside.go
-checked_at: 7596b2cf119ca05d5235736ba2b513c7a03c1f6e
+checked_at: 7c12100858052c0bc770cd53dc0f10d1dd76db78
 built: partly built
 parent: dashboard
 status: active
-revision: 13
+revision: 14
 changed:
     action: amended
     by: architect
-    at: 2026-12-31T03:00:29.694225Z
-    reason: The view of every work item took its place on the main page on December 30, 2026 (yoyodyne-8a8zs.4, on main as d896ef1a9), and this design still listed it as not built and gave the old order of sections. The order, the header, the further pages and every sentence that names a section by its number now say what the page does, and the approved change to the order is carried. Two sections also described as built what never was. The team and work queries have no code, and are withdrawn because the view and Roles at work show who is doing what. The four states of a usage limit, and the choice of one limit across accounts, have no code either; the section now says what usagewindows.go does. The classes of a management turn are given in the order accomplishment.go tests them. History already told elsewhere is shortened, because the earlier text was over the size limit. Read at main b785ad3ea. No rule on acting, security or grouping changes. No test was run.
+    at: 2026-12-31T06:39:38.003092Z
+    reason: 'Carries the approved change from the piece that lets the operator answer a role''s question on the dashboard (yoyodyne-hc6st, on main as cb55cef06): that piece, 7a, is built, and 7b and 8 are not. The list of what is built, the controls under Waiting on you, the acts and the grants they need now say so. Also says what that change did to every decision and not only to a document: each names a digest of the text shown, and one that differs is refused. Corrects the two points the reviewer refused in the last version: the page for one document lists everything that waits on the operator, not only what is about that document, and the pointer to a layout the other design does not hold is gone. Read on main at d9142b5f0. No rule on security, grouping or who may act changes. No test was run.'
 approved:
     policy: approvals.designs
-    revision: 13
+    revision: 14
     by: harness
-    at: 2026-12-31T03:00:29.694225Z
-    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 318, for document-318.1 under the automatic approval policy
+    at: 2026-12-31T06:39:38.003092Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 350, for document-350.1 under the automatic approval policy
 ---
 # The dashboard
 
@@ -47,12 +47,12 @@ On December 16, 2026 this design replaced four designs, under the documents pass
 
 ## What is built and what is not
 
-Built, as the part description says: the read model and every query below; the main page in the order below, with its rules on figures, folding, labels and times; the view of every work item and its state on the main page; the Blocked list in groups and the separate list of reports not yet handled; the summary; each account's usage limits; what the spend accomplished; the backlog, delivery and Design Documents pages and the page for one document, with the acts that page takes; the security rules; approve, decline and ask about it first; the supervisor's handling of the dashboard and its generated token; and the browser tests, with the machine set up for them.
+Built, as the part description says: the read model and every query below; the main page in the order below, with its rules on figures, folding, labels and times; the view of every work item and its state on the main page; the Blocked list in groups and the separate list of reports not yet handled; the summary; each account's usage limits; what the spend accomplished; the backlog, delivery and Design Documents pages and the page for one document, with the acts that page takes; the security rules; approve, decline, ask about it first, and answering a role's question under Waiting on you; the supervisor's handling of the dashboard and its generated token; and the browser tests, with the machine set up for them.
 
 Not built:
 
 - the pieces of the view of every work item that [its design](every-work-item-and-its-state.md) lists as not built, such as the diagram of its states;
-- the operator's decisions on a work item: answering one on the item's row or card, answering a role's question on the page, recording a step only a person can take, the acts about open epics and their budgets, and the link to a pull request a person merges. Acting from the dashboard, below, sets each of them;
+- the rest of the operator's decisions on a work item: answering one on the item's row or card, recording a step only a person can take, the acts about open epics and their budgets, and the link to a pull request a person merges. Acting from the dashboard, below, sets each of them;
 - the two acts on an item's card, starting a run and releasing a hold, also described there.
 
 Everything under Deferred is left out on purpose.
@@ -103,7 +103,7 @@ On December 3, 2026 the operator wrote that the dashboard was a mess: the layout
 
 `internal/dashboard/browser/sections.json` records this order, and the browser tests hold the page to it.
 
-1. **Waiting on you.** Group 1 of the Blocked list, open when the page loads. Each entry shows its step and, where the page can take the decision, the controls for that kind of decision, which acting from the dashboard sets. Today those are Approve, Decline and Ask about it first. The heading carries the count. When the list is empty it says `Nothing waits on you` on one line.
+1. **Waiting on you.** Group 1 of the Blocked list, open when the page loads. Each entry shows its step and, where the page can take the decision, the controls for that kind of decision, which acting from the dashboard sets. Today those are Approve, Decline and Ask about it first, or, for a role's question, Answer it and Ask about it first. The heading carries the count. When the list is empty it says `Nothing waits on you` on one line.
 2. **Open epics,** only while epic mode is on: one card for each open epic, in the order the read model lists them, as the rules on epic cards below say. While no epic is open, the section is named in the one line at the foot of the page that sections with nothing in them share, as rule 17 of [Dashboard styles](../parts/dashboard-styles.md#rules-that-must-hold) says. In goal mode the section is neither shown nor named.
 3. **Summary,** for today or the last 7 days, without its fourth answer, because section 1 is that answer.
 4. **Work items:** the view of every work item and its state, with its filter, search and choice of order, as [its design](every-work-item-and-its-state.md) says. Above the rows come what is under way and, where a developer slot is free, why.
@@ -262,19 +262,19 @@ The shared token reads everything and belongs to nobody, so every act it asks fo
 
 The page lists every entry in Waiting on you that is a decision: documents waiting for the operator's approval, proposed changes waiting on them, and the other decisions the resolver names them for. Each shows what it is, which role put it there, what each choice would do, and the item it serves.
 
-A document, a proposed change and proposed work have three controls. Approve and Decline are one click each and take the command line's own act. Ask about it first asks the role a question about that entry and takes no act. The other kinds of decision have controls of their own, in the table under the operator's decisions on a work item.
+A document, a proposed change and proposed work have three controls. Approve and Decline are one click each and take the command line's own act. Ask about it first asks the role a question about that entry and takes no act. A role's question has Answer it in place of the first two. The other kinds of decision have controls of their own, in the table under the operator's decisions on a work item.
 
-Each act needs a grant the person holds, never the token: owning intent (`own-intent`) for a document, proposed work or a concern; deciding amendments (`decide-amendments`) for a proposed change, with owning intent beside it where the document is the Lead Product Manager's; and directing work (`direct-work`) for settling an owed step. Asking needs the same grant as deciding. An act arrives as one JSON object of at most 16 KiB with no unknown fields. The decision is read fresh from the durable records before anything is done, and one decided since the page last read is refused.
+Each act needs a grant the person holds, never the token: owning intent (`own-intent`) for a document, proposed work or a role's question; deciding amendments (`decide-amendments`) for a proposed change, with owning intent beside it where the document is the Lead Product Manager's; and directing work (`direct-work`) for settling an owed step. Asking needs the same grant as deciding. An act arrives as one JSON object of at most 16 KiB with no unknown fields. The decision is read fresh from the durable records before anything is done, and one decided since the page last read is refused.
 
-**A document decision names what was shown.** Approving or declining a document names the conversation the page showed it from and a digest of the text shown. If either one is missing the act is refused, and if either differs from the waiting document the act is refused and nothing is done. This makes sure the operator decides exactly the text they read. The read model carries the conversation and the digest with each waiting document.
+**A decision names what was shown.** Every decision and answer carries a digest of the text the page showed and, where it is kept in a conversation, the conversation it was shown from. If either is missing the act is refused, and if either differs from what waits now the act is refused and nothing is done. This makes sure the operator decides exactly the text they read. The read model carries both with each decision.
 
-**The page for one document takes acts of its own:** asking about a passage, sending an edit to it, and saying whether an agreed passage holds where that is a matter of judgment. [The document tree as the specification](document-tree-as-the-specification.md) describes them. Judging needs the grant to own intent, and is recorded as `yoyo document judge` records it.
+**The page for one document takes acts of its own:** asking about a passage, sending an edit to it, and saying whether an agreed passage holds where that is a matter of judgment. [The document tree as the specification](document-tree-as-the-specification.md) describes them. Judging needs the grant to own intent, and is recorded as `yoyo document judge` records it. That page also lists everything that waits on the operator, whatever document or work it is about, and takes the same decisions as the main page with one exception: a role's question can only be asked about there, and is answered from the main page.
 
 Any further act the command line offers comes by a revision of this design that names the act, the grant it needs and the record it writes. Until then the page refuses it.
 
-### The operator's decisions on a work item, not yet built
+### The operator's decisions on a work item
 
-On December 29, 2026 the operator asked to answer their own decisions on the work item they are about (yoyodyne-x3ma4). Until then this design allowed only two acts on an item's card, starting a run and releasing a hold, and only three controls on any decision. This section replaces both limits.
+On December 29, 2026 the operator asked to answer their own decisions on the work item they are about (yoyodyne-x3ma4). Until then this design allowed only two acts on an item's card, starting a run and releasing a hold, and only three controls on any decision. This section replaces both limits. Of what it sets, answering a role's question under Waiting on you is built (yoyodyne-hc6st), and the rest is not.
 
 A decision tied to a work item may be answered in three places: under Waiting on you, on the item's row in the view of every work item, and on the item's card. It is one decision wherever it is shown. It is counted once, and an answer in one place clears it from all of them. [The design of that view](every-work-item-and-its-state.md) says how a decision is tied to its item, what the row and the card show, and what happens when a decision is answered elsewhere, changes while it is open, or fails to send. This section says which acts are allowed:
 
@@ -287,7 +287,7 @@ A decision tied to a work item may be answered in three places: under Waiting on
 | An epic's budget | a new limit | the code of `yoyo epic budget` | `own-intent` | the record of named epics |
 | A pull request a person merges | none; a link opens it on GitHub | the operator, on GitHub | none | GitHub's own |
 
-- **Every one of these acts names what was shown.** It carries the decision's identifier, the conversation where the decision is kept in one, and a digest of the text shown. The harness reads the decision fresh, and does nothing where it is no longer waiting or its text differs.
+- **Every one of these acts names what was shown,** as a decision above does, by the decision's identifier, the conversation where it is kept in one, and a digest of the text shown. The harness reads the decision fresh, and does nothing where it is no longer waiting or its text differs.
 - **The person's own token shows that a person is acting.** Some of these commands refuse a process the harness started, and a dashboard run by the supervisor can be one. The commands keep what they refuse today. The page calls the function under the command, and only for a request that carries a person's own token with the grant in the table.
 - **An act that is hard to undo asks once more,** naming the item or the epic by its title: recording a step, adding to an epic, keeping out of one, and changing a budget. Any other answer is sent by one press.
 - **A decision a role owes offers no act.** It is shown with who decides it.
@@ -295,7 +295,7 @@ A decision tied to a work item may be answered in three places: under Waiting on
 
 **The acts about epics change a rule, and wait for it.** Rule 2 of [the epic mode part](../parts/epic-mode.md#rules-that-must-hold) says the record of named epics is written only through the operator's acts, which only a command the operator runs may open, and that a test holds the folder to the list of files that do. Adding to an epic, keeping out of one and changing a budget from the page write that record without such a command, so while that rule reads so it forbids them. What the rule protects does not change: only the operator's own act writes the record, and no role and no scheduler can. What changes is that a request carrying a person's own token, with the grant to own intent, counts as the operator's own act beside a command they run. Section 1 of [the epic mode design](epic-mode-design.md) already allows this, from when this design names the acts and they are built, and states the limits on it. The architect revises rule 2 of the part to match, and build piece 8 does not start until that revision is on main. Naming an epic, ending one, and turning epic mode on or off stay at the command line.
 
-The pieces that build this are 7a, 7b and 8 in the design of the view. 7a answers a role's question under Waiting on you, 7b puts the first two kinds of decision in the table on the row and the card, and 8 is the rest of the table. Each lands with tests that its acts write the command's own record, that the shared token and a person without the grant are refused, and that a decision whose text changed is refused with nothing done.
+The pieces that build this are 7a, 7b and 8 in the design of the view. 7a, which answers a role's question under Waiting on you, is built. 7b puts the first two kinds of decision in the table on the row and the card, and 8 is the rest of the table; neither is built. Each lands with tests that its acts write the command's own record, that the shared token and a person without the grant are refused, and that a decision whose text changed is refused with nothing done.
 
 ### Two acts on an item's card, not yet built
 
@@ -367,9 +367,9 @@ Each of these arrives only by a revision of this design that names it: pages tha
 - An entry of groups 2 to 8 about one unfinished work item is on that item's card and not under Waiting on a decision, and `yoyo status` still lists and counts it in its group.
 - No moment on the page is in UTC, lacks its zone, or shows seconds. No stored value is shown as it is stored.
 - Every entry is in exactly one group. A document waiting only on the operator's approval is in group 1 with its step. Any other decision needing his hand is in its owner's group and counted. Group 8 and the reports' last group are in no count.
-- Once the operator's decisions on a work item are built: a decision shown in more than one place is counted once, and one answer clears it from all of them; an answer to a text that changed does nothing; a decision a role owes has no button; and nothing on any page merges a pull request.
+- Once decisions can be answered on a work item's row and card: a decision shown in more than one place is counted once, and one answer clears it from all of them; a decision a role owes has no button; and nothing on any page merges a pull request.
 - Once the acts about epics are built, rule 2 of the epic mode part allows them, and the epic commands still refuse every process they refused before.
-- An act with only the shared token is refused. A document decision whose conversation or digest differs is refused and does nothing. An act's record matches the command line's own, except for who took it and where.
+- An act with only the shared token is refused. A decision or an answer whose digest differs, or whose conversation differs where it is kept in one, is refused and does nothing. An act's record matches the command line's own, except for who took it and where.
 - A configured address that is not loopback is refused both when the configuration is loaded and where the listener opens, and a token in a web address or a cookie is ignored.
 - The token value appears in no log, status output, run record, conversation, channel post or web address.
 - `make dashboard-browser` passes on the `busy` and `long` samples at both window sizes, and no test on main is marked as expected to fail.
