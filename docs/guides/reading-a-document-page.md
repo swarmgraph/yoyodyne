@@ -63,11 +63,9 @@ the line says so.
 ### The labels under the title
 
 The labels say what is wanted and what exists. They are always seen, whether the
-line under them is open or folded. How much is built always comes first. It is
-[worked out](documents/keeping-documents-true.md#how-much-of-a-document-is-built)
-from what the document's owner or a reading of the code last said and the work
-that has landed since, so it can differ from the value in the header. While it is
-in question, the line about the document says why:
+line under them is open or folded. How much is built always comes first, as
+[worked out below](#how-the-mark-is-worked-out), so it can differ from the value
+in the header. While it is in question, the line about the document says why:
 
 | Label | What it means | In the tree |
 |---|---|---|
@@ -101,6 +99,22 @@ Beside it stand up to three more, each only where it is true:
 A document that needs review gets no label for it; the line under the title says
 so. The brief, goals, non-goals and rules have only the label for a new version,
 because they say what is wanted rather than describe what is built.
+
+### How the mark is worked out
+
+The mark a page or a list shows, Planned, Partly built or Built, is worked out
+each time from the last answer and what has happened since. The last answer is
+the newer of the value the owner last set in a revision and the newest one the
+scheduled pass found by reading the code. A planned document reads Partly built
+once work recorded as building it
+([which items those are](configuration/goals.md#the-documents-an-item-builds))
+has landed since. A built one reads Partly built while such work admitted since
+is unfinished or has landed, and Built again where it closed with nothing
+landed. Where the work items or what landed cannot be read, each mark is what
+was last said, and the list, `yoyo status` and the page say so.
+
+When a mark is in question, and how the daily pass settles it, is in
+[keeping documents true](documents/keeping-documents-true.md#how-much-of-a-document-is-built).
 
 ### Showing only some documents
 

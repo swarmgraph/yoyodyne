@@ -19,6 +19,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/mason-bryant/yoyodyne/internal/artifact"
 	"github.com/mason-bryant/yoyodyne/internal/budget"
@@ -341,7 +342,11 @@ func (r *readingTurns) files(ctx context.Context, wanted []string, room int) str
 		if text, err := r.pass.Git.Show(ctx, r.head, name); err != nil {
 			says = "(nothing is there)"
 		} else if says = string(text); len(says) > maxReadingFileBytes {
-			says = says[:maxReadingFileBytes] + "\n(the rest is left out)"
+			end := maxReadingFileBytes
+			for end > 0 && !utf8.RuneStart(says[end]) {
+				end--
+			}
+			says = says[:end] + "\n(the rest is left out)"
 		}
 		if out.Len()+len(says) > room {
 			says = "(left out: this reading was handed all it may be)"

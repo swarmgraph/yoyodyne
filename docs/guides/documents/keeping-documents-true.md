@@ -477,43 +477,34 @@ give the value on a line beginning `Built:`, which is kept the same way.
 
 #### How much of a document is built
 
-The mark a page or a list shows, Planned, Partly built or Built, is worked out
-each time from the last answer and what has happened since. The last answer is
-the newer of the value the document's owner last set in a revision and the
-newest one the scheduled pass found by reading the code. A planned document
-reads Partly built once work recorded as building it
-([which items those are](../configuration/goals.md#the-documents-an-item-builds))
-has landed since. A built one reads Partly built while such work admitted since
-is unfinished or has landed. Where that work closed with nothing landed, it
-reads Built again. Where the work items or what landed cannot be read, each mark
-is what was last said of it, and the list, `yoyo status` and the page say so.
+The mark a page or a list shows, Planned, Partly built or Built, is
+[worked out from the last answer and what has landed since](../reading-a-document-page.md#how-the-mark-is-worked-out).
+The answer comes from the document's owner or from a reading of the code.
 
 A mark is in question, and the document due for that, where:
 
-- all the work recorded as building it is finished and some of it has landed
-  since the mark was last answered;
+- all the work recorded as building it is finished and some has landed since the
+  last answer;
 - a check finds the document untrue;
 - a revision changes what an agreed passage says and does not set the value, on
   a document partly built or built;
 - it is planned or partly built and nobody ever read the code for it. These are
   read last, after everything else the pass does.
 
-The pass then reads the code once for it, on the cheaper model, handed the
-document, the work recorded as building it and up to 12 files at a time that it
-asks for, in at most four calls. It answers Planned, Partly built with a sentence
-on what is missing, or Built, and that is the mark from then on. An answer is no
-check against the code and clears nothing else. Where the reading finds the
-document says something false about what is built, the document needs an update.
-Where it cannot tell, the mark stays and the document is left for its owner with
-the reason. So is a document over 64 KiB, which is not read. Neither is read
-again until something new puts its mark in question, or, for its size, until it
-is revised.
+The pass then reads the code once for it, on the cheaper model, in at most four
+calls, handed the document, the work recorded as building it and up to 12 files
+at a time that it asks for. It answers Planned, Partly built with a sentence on
+what is missing, or Built, and that is the mark from then on. An answer clears
+nothing else. Where the reading finds the document says something false about
+what is built, the document needs an update. Where it cannot tell, the mark
+stays and the document is left for its owner with the reason, until something
+new puts the mark in question. A document over 64 KiB is not read, and is left
+for its owner until it is revised.
 
 A document a check found untrue is read before its writing turn, which is handed
-the answer and waits where no reading is left. Every document is read, inside the
-open epics or outside them, so one due only for its mark is not held until epic
-mode ends. While you have paused the harness with `yoyo pause`, or whether you
-have cannot be read, no reading is started, and the log says why.
+the answer and waits where no reading is left. Documents outside the open epics
+are read too. While you have paused the harness with `yoyo pause`, or whether
+you have cannot be read, no reading is started, and the log says why.
 
 #### Revising a document found untrue
 
