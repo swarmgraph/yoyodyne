@@ -7,22 +7,22 @@ covers:
     - internal/pricing
     - internal/spend
     - internal/cli/cost.go
-checked_at: 5239b95b9d896b01cead0208b690a2ac62be369f
+checked_at: 0078bb7c8e3b55fb24c7b16f25c65d8598d323d9
 built: built
 parent: cost
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
-    at: 2026-12-21T01:21:12.805819Z
-    reason: The guide said an invocation the provider ended without pricing is classified unknown rather than recorded as zero. The code (internal/spend/spend.go) records its amount as zero, classifies it unknown with a reason, and every total reads it as unknown. This brings the sentence into line with the cost document.
+    at: 2026-12-31T06:12:48.193211Z
+    reason: It contradicted the cost description on what a cost log line names. Read at 0078bb7c8e3b, internal/runstate/spend.go requires exactly one of eight identifiers, only a run's line names a work item, and a message reading's line names no role. The guide listed four and left out the side thread, document check, message reading and sandbox check calls.
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-21T01:21:12.805819Z
-    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 40, for document-40.1 under the automatic approval policy
+    at: 2026-12-31T06:12:48.193211Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 167, for document-167.1 under the automatic approval policy
 ---
 # What the work cost
 
@@ -544,15 +544,18 @@ Beside all of that there is an append-only cost log, one line per provider
 invocation, written the moment the provider says what that invocation cost. It
 lives at `<state root>/projects/<product id>/state/spend.jsonl`, and every process the
 harness runs appends to it: the developer's first attempt and every repair after
-it, every review including a branch review, every management-conversation turn,
-and every round of an inter-role exchange.
+it, every review including a branch review, every management-conversation turn
+and side thread turn, every round of an inter-role exchange, every quick check
+of a document after a landing, every reading of a scheduled intake message, and
+every session of the live checks of a provider's sandbox.
 
 Each line carries the role and the configured agent that spent it, the phase, the
 amount and its classification, the account alias and the configuration revision
 that applied, the revision the harness binary that made the call was built from,
-the one thing the invocation belonged to — and the work item, where the invocation was
-made for one — the backend, the adapter version that reached it, the requested and
-resolved models, and when it happened.
+the one thing the invocation belonged to — and, on a run's line, the work item
+it served — the backend, the adapter version that reached it, the requested and
+resolved models, and when it happened. The reader of intake messages is no role,
+so its lines name none.
 
 The backend, the adapter version, the account alias, and the requested model are
 one identity rather than four facts: they are the execution endpoint the turn was
@@ -575,11 +578,12 @@ to name. Each absence is recorded as one rather than guessed at, because a
 comparison nobody can make is an answer and a comparison made against the wrong
 thing is not.
 
-That one thing is a run, a conversation, an exchange, or a branch review, and a
-line names exactly one of the four. A branch review has a field of its own rather
-than borrowing the run's: it is not a run and nothing ever made one for it, so a
-line that carried its identifier as a run id would hand anything joining these
-lines back to run records an id naming no run.
+That one thing is a run, a conversation, a side thread, an exchange, a branch
+review, a document check, a reading of an intake message, or a round of the
+sandbox checks, and a line names exactly one of the eight. A branch review has a
+field of its own rather than borrowing the run's: it is not a run and nothing
+ever made one for it, so a line that carried its identifier as a run id would
+hand anything joining these lines back to run records an id naming no run.
 
 **A line's amount is that invocation's own cost**, by the rule above, and never
 the session's running total. Where the two differ the figure the provider
