@@ -96,6 +96,7 @@ var workItemMoves = func() []WorkItemMove {
 		{Key: "put-back-in-the-queue", from: at(placeStopped), to: at(placeApproved), Says: "An approved change that was set aside is put back in the merge queue."},
 		{Key: "marked-by-hand", from: at(placeHeldBack, placeReady), to: at(placeWorkedOn), Says: "Somebody marks it as taken by hand; or, for an item so marked, its last open piece closes, or it is no longer parked, done in a role's conversation, in need of a design, or in need of a step only the operator can take."},
 		{Key: "mark-by-hand-gives-way", from: at(placeWorkedOn), to: at(placeHeldBack, placeReady), Says: "The mark that it is taken by hand is cleared, or an item so marked gains an open piece, is parked, is given to a role's conversation, or comes to need a design or a step only the operator can take."},
+		{Key: "lands-directly-unfinished", from: at(placeWorkedOn), to: at(placeHeldBack), Says: "In a project with no merge queue, the change lands but does not finish the item, which is parked or waits for the rest."},
 		{Key: "done-by-other-work", from: at(placeHeldBack, placeReady, placeStopped), to: at(placeMerged), Says: "Another item's landed change, or a landed document, did its work."},
 		{Key: "reopened", from: at(placeMerged, placeNotMerged), to: at(placeHeldBack, placeReady), Says: "Somebody opens it again."},
 		{Key: "reopened-still-held", from: at(placeMerged, placeNotMerged), to: at(placeStopped, placeApproved), Says: "Somebody opens it again, and its stopped run or its approved change still holds it."},
@@ -264,7 +265,7 @@ var workItemLeads = func() itemLeads {
 	}
 	leads.landings = map[string]itemLead{
 		runstate.LandingDischarged:  by("lands", "lands-directly"),
-		runstate.LandingEvidence:    by("rest-is-left"),
+		runstate.LandingEvidence:    by("rest-is-left", "lands-directly-unfinished"),
 		runstate.LandingEscalate:    both(shown(DetailCannotBeMet), by("stops")),
 		runstate.LandingNeedsDesign: both(shown(DetailDesignFirst), by("stops")),
 	}

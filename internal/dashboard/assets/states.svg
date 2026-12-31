@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1605" width="1000" height="1605">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1631" width="1000" height="1631">
 <!-- The states a work item can be in, their details, and its moves. Every box, arrow and line is marked with what it shows, and states_test.go holds the marks to the list in internal/readmodel/workitemstates.go and workitemmoves.go, and the colours to dashboard.css. -->
 <style>
 :root { --ink: #1b1f24; --ink-soft: #3d444d; --panel: #ffffff; --panel-inset: #f1f2ee; --rule-strong: #aab1ba; --accent: #1f5f8b; --accent-paper: #e6f0f7; --held: #7a5a00; --held-paper: #fbf3dc; --landed: #1f6f43; --landed-paper: #e7f4ec; }
@@ -224,15 +224,16 @@ text { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; fi
 <g data-state="closed-not-merged" class="closed"><rect class="state" x="30" y="1130" width="270" height="110" rx="12"/><text class="h" x="44" y="1156">Closed, no merge recorded</text>
 <g data-details="no-merge-recorded"><text class="l" x="44" y="1183">Retired, or done with no merge on</text><text class="l" x="44" y="1199">record.</text></g><text class="l" data-moves="retired" x="44" y="1219">Any state but 6 can end here.</text>
 </g>
-<rect class="state" x="30" y="1275" width="940" height="310" rx="12"/><text class="h" x="44" y="1301">Less common moves</text>
+<rect class="state" x="30" y="1275" width="940" height="336" rx="12"/><text class="h" x="44" y="1301">Less common moves</text>
 <g data-moves="rest-is-left"><text class="m" x="44" y="1328">5 to 1</text><text class="l" x="230" y="1328">A change lands but doesn’t finish its item, or a handed back change is split up.</text></g>
 <g data-moves="hand-back-remains"><text class="m" x="44" y="1354">1 to 5</text><text class="l" x="230" y="1354">The last smaller piece closes, and the handed back change is still there.</text></g>
 <g data-moves="put-back-in-the-queue"><text class="m" x="44" y="1380">4 to 5</text><text class="l" x="230" y="1380">A change that was set aside is put back in the merge queue.</text></g>
 <g data-moves="marked-by-hand"><text class="m" x="44" y="1406">1 or 2 to 3</text><text class="l" x="230" y="1406">Somebody marks it as taken by hand, or what held an item so marked ends.</text></g>
 <g data-moves="mark-by-hand-gives-way"><text class="m" x="44" y="1432">3 to 1 or 2</text><text class="l" x="230" y="1432">The mark by hand is cleared, or something else comes to hold the item.</text></g>
-<g data-moves="done-by-other-work"><text class="m" x="44" y="1458">1, 2 or 4 to 6</text><text class="l" x="230" y="1458">Other work that landed did the job.</text></g>
-<g data-moves="reopened"><text class="m" x="44" y="1484">6 or closed to 1 or 2</text><text class="l" x="230" y="1484">The item is opened again.</text></g>
-<g data-moves="reopened-still-held"><text class="m" x="44" y="1510">6 or closed to 4 or 5</text><text class="l" x="230" y="1510">It is opened again, and its stopped run or approved change still holds it.</text></g>
-<g data-moves="cannot-be-read"><text class="m" x="44" y="1536">Any to can’t be read</text><text class="l" x="230" y="1536">A record its state rests on can no longer be read.</text></g>
-<g data-moves="read-again"><text class="m" x="44" y="1562">Can’t be read to any</text><text class="l" x="230" y="1562">The record can be read again.</text></g>
+<g data-moves="lands-directly-unfinished"><text class="m" x="44" y="1458">3 to 1</text><text class="l" x="230" y="1458">Where there is no queue, a change lands but doesn’t finish its item.</text></g>
+<g data-moves="done-by-other-work"><text class="m" x="44" y="1484">1, 2 or 4 to 6</text><text class="l" x="230" y="1484">Other work that landed did the job.</text></g>
+<g data-moves="reopened"><text class="m" x="44" y="1510">6 or closed to 1 or 2</text><text class="l" x="230" y="1510">The item is opened again.</text></g>
+<g data-moves="reopened-still-held"><text class="m" x="44" y="1536">6 or closed to 4 or 5</text><text class="l" x="230" y="1536">It is opened again, and its stopped run or approved change still holds it.</text></g>
+<g data-moves="cannot-be-read"><text class="m" x="44" y="1562">Any to can’t be read</text><text class="l" x="230" y="1562">A record its state rests on can no longer be read.</text></g>
+<g data-moves="read-again"><text class="m" x="44" y="1588">Can’t be read to any</text><text class="l" x="230" y="1588">The record can be read again.</text></g>
 </svg>
