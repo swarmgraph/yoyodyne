@@ -12,22 +12,22 @@ covers:
     - internal/cli/dashboardacts.go
     - internal/cli/dashboardchild.go
     - internal/maystart/inside.go
-checked_at: 943128e4fbea3565b21e3edfe95fde5d3f9ce11f
+checked_at: 755d820826cd0f000ed352e0cab9e1a2939a6215
 built: partly built
 parent: dashboard
 status: active
-revision: 10
+revision: 11
 changed:
     action: amended
     by: architect
-    at: 2026-12-30T05:09:05.2528Z
-    reason: 'yoyodyne-l9py6: document-217.1 was refused only because the design it links to, every work item and its state, was not yet on main in the copy the reviewer read. That design is on main now (pull request #6601, read at 943128e4), with the ways to answer a decision on its item and pieces 7a, 7b and 8, and so is section 1 of the epic mode design, which allows the acts about epics. The text is the same as document-217.1 except that the paragraph on the acts about epics now says section 1 already allows them and only rule 2 of the epic mode part is still to be revised.'
+    at: 2026-12-31T01:04:51.857813Z
+    reason: 'yoyodyne-hczrn: the section said a person''s own token is kept in the keychain or under the state root and written by a command, yoyo operator token, that does not exist. Read at main 755d8208: internal/cli/dashboard.go and dashboardaccess.go keep it as a file in the services folder, and the dashboard creates the one for the setting file where there is none. Shortened to fit the design''s size limit.'
 approved:
     policy: approvals.designs
-    revision: 10
+    revision: 11
     by: harness
-    at: 2026-12-30T05:09:05.2528Z
-    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 2, for document-2.1 under the automatic approval policy
+    at: 2026-12-31T01:04:51.857813Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 255, for document-255.1 under the automatic approval policy
 ---
 # The dashboard
 
@@ -268,7 +268,7 @@ The dashboard is a view of the read model, never the thing that runs the work. I
 
 ### Who a session is
 
-The shared token reads everything and belongs to nobody, so every act it asks for is refused. A person who acts binds their own token under the operators settings as `dashboard_token`. That token is kept in the keychain or in a file under the state root, written by `yoyo operator token <name>`, and refused to agent processes. A person's token must be at least 64 characters, must not be the shared token, and must not be held by anybody else. For now only the operator may be bound. Binding anyone else is refused until this design and the v1 non-goals are revised to allow it.
+The shared token reads everything and belongs to nobody, so every act it asks for is refused. A person who acts binds their own token under the operators settings as `dashboard_token`. It is a file in the harness's services folder, which no agent session can read: `dashboard-<product id>/dashboard.<name>.token` for the setting `file`, which the dashboard creates where there is none, or `secrets/yoyo-dashboard.<product id>.<name>` for `keychain`. A person's token must be at least 64 characters, must not be the shared token, and must not be held by anybody else. For now only the operator may be bound. Binding anyone else is refused until this design and the v1 non-goals are revised to allow it.
 
 ### What the operator may decide from the page
 
