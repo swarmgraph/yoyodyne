@@ -9,22 +9,22 @@ covers:
     - internal/chat/refresh.go
     - internal/chat/rebuild.go
     - internal/chat/chat.go
-checked_at: 13b98f72a38323409382a192b6c04e29b7c0b132
-built: proposed
+checked_at: 7cbf0e1cdda2f8e7f8a8b4a4fd7acdac93a4c934
+built: built
 parent: conversations
 status: active
-revision: 1
+revision: 2
 changed:
     action: amended
     by: architect
-    at: 2026-12-17T22:41:04.828932Z
-    reason: Approves the developer's proposal amendment-309b95d3, raised while building yoyodyne-5rx4i. Decision 2 compares what a resumed turn would really send (the changes, or the whole picture where the changes would be larger) against the picture a rebuild carries. Decision 3 says a session holding the rebuilt form keeps that form across ordinary resumed turns. 'What is built' says the work is under way; the design is not marked built until that work lands.
+    at: 2026-12-31T00:25:32.066953Z
+    reason: 'yoyodyne-hczrn: the design was still marked proposed and said none of its work was on main, though all three decisions landed on December 17, 2026 (yoyodyne-5rx4i). Read against main 7cbf0e1cd: internal/chat/refresh.go, compact.go and refreshsession_test.go, and the guide. The mark becomes built and the section on what is built says where each decision is. No decision changes.'
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-17T22:41:04.828932Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6323, for document-6323.1 under the automatic approval policy
+    at: 2026-12-31T00:25:32.066953Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 232, for document-232.1 under the automatic approval policy
 ---
 # Refreshing a resumed session
 
@@ -73,7 +73,13 @@ A later refresh measures its changes in the same form. Where the record says the
 
 ## What is built and what is not
 
-Decision 1 is how main behaves today. Decisions 2 and 3 are being built under yoyodyne-5rx4i, and none of that work is on main yet. This design is marked built once that work lands.
+All three decisions are built. They landed on December 17, 2026 with the work on how a conversation records the picture its session holds (yoyodyne-5rx4i), and were read again at main 7cbf0e1cd on December 30, 2026. No test was run for that reading.
+
+- **Decision 1:** `deliveredPicture` in `internal/chat/refresh.go` keeps nothing after a recurring pass.
+- **Decision 2:** `refreshPrompt` in the same file compares what the resumed turn would send with the picture a rebuild starts from. Where the first is larger, `compactionDue` in `internal/chat/compact.go` compacts the session, and the `session.compacted` event gives the reason as `picture_moved`, with both sizes.
+- **Decision 3:** the conversation's record says which form the kept picture is in (`delivered_picture_form`), and the next refresh is measured in that form.
+
+The tests listed below are in `internal/chat/refreshsession_test.go`. The guide, [How fresh the picture is](../guides/conversation/how-fresh-the-picture-is.md), describes all three.
 
 ## How a reviewer tells it is done
 
