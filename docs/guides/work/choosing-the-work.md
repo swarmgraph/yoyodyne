@@ -360,6 +360,8 @@ once they answer, and the hold says that instead of naming a command, with what
 its last try was waiting for and when. Where the merge queue let the change go
 for something that says nothing about it, the harness resumes the run by itself
 from its kept commit in the next free developer slot, and the hold says that.
+Where she decided to wait, the harness resumes nothing, and the hold says what
+the wait is on.
 The hold names the verb or the harness's
 own resumption, and
 it names it first, ahead of what was found of the change, so the part that says

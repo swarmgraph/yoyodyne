@@ -421,6 +421,11 @@ func TestAStalledRunUnderAWaitIsHeldForWhatTheWaitNames(t *testing.T) {
 		t.Errorf("under a wait until a time the hold is %#v, want it waiting until %s", onTime, until)
 	}
 
+	timed.StopDecisions[0].RevisitAfter = decidedAt.Add(time.Hour)
+	if lapsed := hold(timed, runstate.TriageCounters{}); lapsed.Decided || !strings.Contains(lapsed.Reason, awaitingDecisionClause) {
+		t.Errorf("once the time has passed the hold is %#v, want her decision owed", lapsed)
+	}
+
 	repair := hold(stall, runstate.TriageCounters{RepairGrants: 1, CommittedRounds: 2, Decisions: []runstate.TriageDecision{
 		{Decision: runstate.TriageDecisionRepair, RunID: stall.RunID, DecidedAt: decidedAt},
 	}})
@@ -430,5 +435,59 @@ func TestAStalledRunUnderAWaitIsHeldForWhatTheWaitNames(t *testing.T) {
 
 	if undecided := hold(stall, runstate.TriageCounters{}); !undecided.Decided || !strings.Contains(undecided.Reason, harnessContinuesStallClause) {
 		t.Errorf("with nothing decided the hold is %#v, want the harness continuing it at the next free slot", undecided)
+	}
+}
+
+// The harness resumes no approved change beside a decision to wait about its
+// stop, so the hold says what the wait is on whichever way the promotion was
+// stopped, and says the harness resumes it only where nothing is decided.
+func TestAnApprovedChangeStoppedBeforeLandingUnderAWaitIsHeldForWhatTheWaitNames(t *testing.T) {
+	t.Parallel()
+
+	const waitsOn = "yoyodyne-slotfix"
+	stopped := time.Date(2026, 10, 31, 9, 0, 0, 0, time.UTC)
+	decidedAt := stopped.Add(time.Hour)
+	until := time.Now().AddDate(1, 0, 0)
+	for name, stop := range map[string]runstate.IntegrationStop{
+		"a service did not answer":     {Cause: runstate.CauseTransportFailure},
+		"the merge queue let it go":    {Cause: runstate.CauseMergeQueueReleased},
+		"the harness stopped retrying": {Cause: runstate.CauseMergeQueueReleased, HarnessRefused: "its checkout is not as the harness left it"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			run := preservedRun("run-6c1b7c91", "yoyodyne-approved", stopped)
+			run.ReviewDecision, run.ReviewSessionID, run.Phase = runstate.ReviewApprove, "review", runstate.PhaseIntegrating
+			stop.Phase, stop.RecordedAt = runstate.PhaseIntegrating, stopped
+			run.IntegrationStop = &stop
+			hold := func(run runstate.State, counters runstate.TriageCounters) backlog.Hold {
+				counters.WorkItemID = run.WorkItemID
+				return heldReasons([]runstate.State{run}, nil, decisions(map[string]runstate.TriageCounters{run.WorkItemID: counters}), nil, asRecorded)[run.WorkItemID]
+			}
+			resumes := func(hold backlog.Hold) bool {
+				return strings.Contains(hold.Reason, "resumes") || strings.Contains(hold.Reason, "triage resume")
+			}
+
+			onWork := hold(run, runstate.TriageCounters{Decisions: []runstate.TriageDecision{
+				{Decision: runstate.TriageDecisionWait, RunID: run.RunID, DecidedAt: decidedAt, WaitsOn: waitsOn},
+			}})
+			if onWork.Decided || onWork.WaitsOn != waitsOn || !strings.Contains(onWork.Reason, waitStands(waitsOn)) || resumes(onWork) {
+				t.Errorf("under a wait on work the hold is %#v, want it waiting on %s", onWork, waitsOn)
+			}
+
+			timed := withDecisionOnRecord(run, runstate.TriageDecisionWait, decidedAt)
+			timed.StopDecisions[0].RevisitAfter = until
+			onTime := hold(timed, runstate.TriageCounters{})
+			if onTime.Decided || !onTime.WaitsUntil.Equal(until) || !strings.Contains(onTime.Reason, waitsUntilSays(decidedAt, until)) || resumes(onTime) {
+				t.Errorf("under a wait until a time the hold is %#v, want it waiting until %s", onTime, until)
+			}
+			timed.StopDecisions[0].RevisitAfter = decidedAt.Add(time.Hour)
+			if lapsed := hold(timed, runstate.TriageCounters{}); lapsed.Decided || !strings.Contains(lapsed.Reason, awaitingDecisionClause) || resumes(lapsed) {
+				t.Errorf("once the time has passed the hold is %#v, want her decision owed", lapsed)
+			}
+
+			if undecided := hold(run, runstate.TriageCounters{}); !undecided.Decided || !resumes(undecided) {
+				t.Errorf("with nothing decided the hold is %#v, want the change resumed", undecided)
+			}
+		})
 	}
 }

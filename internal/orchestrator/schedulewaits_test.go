@@ -39,6 +39,7 @@ func TestAPollSaysWhatAStoppedItemUnderAWaitIsHeldFor(t *testing.T) {
 	items := []beads.WorkItem{
 		{ID: "yoyodyne-onwork", Title: "Waits on another item", Status: "blocked", Priority: 1},
 		{ID: "yoyodyne-ontime", Title: "Waits until a time", Status: "blocked", Priority: 1},
+		{ID: "yoyodyne-approved", Title: "Approved, stopped before landing, waits on another item", Status: "blocked", Priority: 1},
 		{ID: "yoyodyne-epic.1", Title: "Waits on its parent", Status: "blocked", Priority: 1, Parent: "yoyodyne-epic"},
 	}
 	shown := map[string]beads.WorkItem{
@@ -61,14 +62,19 @@ func TestAPollSaysWhatAStoppedItemUnderAWaitIsHeldFor(t *testing.T) {
 		}}
 	}
 
+	approved := stoppedRunOf("run-dddd4444", "yoyodyne-approved", stopped)
+	approved.ReviewDecision, approved.ReviewSessionID, approved.Phase = runstate.ReviewApprove, "review", runstate.PhaseIntegrating
+	approved.IntegrationStop = &runstate.IntegrationStop{Cause: runstate.CauseTransportFailure, Phase: runstate.PhaseIntegrating, RecordedAt: stopped}
+
 	harness := newScheduleHarness(items...)
 	harness.stoppages = heldStoppages{runs: []runstate.State{
-		stoppedRunOf("run-aaaa1111", "yoyodyne-onwork", stopped), onTime,
+		stoppedRunOf("run-aaaa1111", "yoyodyne-onwork", stopped), onTime, approved,
 		stoppedRunOf("run-cccc3333", "yoyodyne-epic.1", stopped),
 	}}
 	harness.decisions = decidedItems{
-		"yoyodyne-onwork": waitOn("run-aaaa1111", "yoyodyne-slotfix"),
-		"yoyodyne-epic.1": waitOn("run-cccc3333", "yoyodyne-epic"),
+		"yoyodyne-onwork":   waitOn("run-aaaa1111", "yoyodyne-slotfix"),
+		"yoyodyne-approved": waitOn("run-dddd4444", "yoyodyne-slotfix"),
+		"yoyodyne-epic.1":   waitOn("run-cccc3333", "yoyodyne-epic"),
 	}
 	harness.onSleep = func(*scheduleHarness, int) bool { return false }
 	open := func(ctx context.Context) (Pull, error) {
@@ -93,9 +99,10 @@ func TestAPollSaysWhatAStoppedItemUnderAWaitIsHeldFor(t *testing.T) {
 		}
 	}
 	if want := map[string]runstate.PassedOverClass{
-		"yoyodyne-onwork": runstate.PassedOverAwaitingWork,
-		"yoyodyne-ontime": runstate.PassedOverAwaitingTime,
-		"yoyodyne-epic.1": runstate.PassedOverAwaitingDecision,
+		"yoyodyne-onwork":   runstate.PassedOverAwaitingWork,
+		"yoyodyne-approved": runstate.PassedOverAwaitingWork,
+		"yoyodyne-ontime":   runstate.PassedOverAwaitingTime,
+		"yoyodyne-epic.1":   runstate.PassedOverAwaitingDecision,
 	}; !reflect.DeepEqual(classes, want) {
 		t.Fatalf("passed over as %v, want %v", classes, want)
 	}
@@ -106,8 +113,9 @@ func TestAPollSaysWhatAStoppedItemUnderAWaitIsHeldFor(t *testing.T) {
 	}
 	const undecided = "held for a decision nobody has made"
 	for id, want := range map[string]string{
-		"yoyodyne-onwork": "decision to wait on yoyodyne-slotfix",
-		"yoyodyne-ontime": "decision to wait until " + localStamp(until),
+		"yoyodyne-onwork":   "decision to wait on yoyodyne-slotfix",
+		"yoyodyne-approved": "decision to wait on yoyodyne-slotfix",
+		"yoyodyne-ontime":   "decision to wait until " + localStamp(until),
 	} {
 		if reason := reasons[id]; !strings.Contains(reason, want) || strings.Contains(reason, undecided) {
 			t.Errorf("%s was passed over because %q, want it to say %q", id, reason, want)

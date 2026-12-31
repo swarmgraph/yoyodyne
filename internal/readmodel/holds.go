@@ -393,7 +393,8 @@ type decidedStanding struct {
 	// rerunBy is the item's later run that carried a re-run decided about this
 	// run out (carriedOutBy), and nil where none has.
 	rerunBy *runstate.State
-	// waits is a decision to wait standing about the run, timed or on named work.
+	// waits is a decision to wait recorded last about the run's current stop,
+	// timed or on named work, and stays true once its time has passed.
 	waits bool
 	// waitsOn is the work item a wait standing about the run names.
 	waitsOn string
@@ -979,32 +980,40 @@ func heldReasons(runs []runstate.State, escalated []runstate.Escalation, decided
 
 // stoppageHold describes one run, regardless of which of an item's runs a hold
 // selects. An approved change stopped at promotion is still the harness's to
-// resume while its branch survives, without a triage decision being needed.
+// resume while its branch survives, without a triage decision being needed,
+// unless the development manager decided to wait.
 // latest is the item's latest run, which is what says whether a re-run decided
 // about this one has been carried out (carriedOutBy).
 func stoppageHold(run, latest runstate.State, decided standing, found triage.Found) backlog.Hold {
 	preserved := found.Holds()
+	reading := decided.of(run.WorkItemID, run).carriedOutBy(run, latest)
+	if reading.rerunBy != nil {
+		// What she decided about the run that carried the re-run out is what
+		// follows it, where that was a wait.
+		later := decided.of(run.WorkItemID, *reading.rerunBy)
+		reading.waits, reading.waitsOn, reading.waitsUntil = later.waits, later.waitsOn, later.waitsUntil
+		if !later.waitsUntil.IsZero() {
+			reading.decidedAt = later.decidedAt
+		}
+	}
 	if run.IntegrationStop != nil && StoppageMover(run, &found, false) == MoverHarness {
+		waitStands := reading.waitsOn != "" || !reading.waitsUntil.IsZero()
 		// A request to finish the merge that the harness set aside answers the stop
 		// as the docket's next mover says it does (triage.Entry.renderNextMover):
 		// the resume is the request it declined, so the hold names nobody to resume
 		// it and gives the same reason. It still holds the item, so nothing pulls it
 		// fresh beside the item that carries its work, and it is decided because
 		// nothing about it is the development manager's to decide.
-		if why, setAside := run.FinishMergeSetAside(); setAside && !run.IntegrationStop.HarnessResumes() {
+		if why, setAside := run.FinishMergeSetAside(); setAside && !waitStands && !run.IntegrationStop.HarnessResumes() {
 			return backlog.Hold{Reason: setAsideIntegration(run, why), Decided: true, Since: stoppedAt(run), RunID: run.RunID}
 		}
-		return backlog.Hold{Reason: stoppedIntegration(run, found, preserved), Decided: true, Since: stoppedAt(run), RunID: run.RunID}
-	}
-	reading := decided.of(run.WorkItemID, run).carriedOutBy(run, latest)
-	if reading.rerunBy != nil {
-		// What she decided about the run that carried the re-run out is what
-		// follows it, where that was a wait.
-		later := decided.of(run.WorkItemID, *reading.rerunBy)
-		reading.waitsOn, reading.waitsUntil = later.waitsOn, later.waitsUntil
-		if !later.waitsUntil.IsZero() {
-			reading.decidedAt = later.decidedAt
+		// The harness resumes nothing beside a decision to wait, whether the wait
+		// stands or its time has passed (orchestrator's resumeTask), so the hold
+		// says what the wait is on, or that the question is hers again.
+		if reading.waits {
+			return heldFor(run.RunID, approvedStoppage(run, found), reading, stoppedAt(run))
 		}
+		return backlog.Hold{Reason: stoppedIntegration(run, found, preserved), Decided: true, Since: stoppedAt(run), RunID: run.RunID}
 	}
 	if run.IntegrationStop != nil {
 		return heldFor(run.RunID, triage.IntegrationGoneSays(run.RunID, found.Describe()), reading, stoppedAt(run))
@@ -1018,10 +1027,10 @@ func stoppageHold(run, latest runstate.State, decided standing, found triage.Fou
 	if preserved && !reading.decided && reading.refused == nil && reading.problem == "" && run.HarnessContinuesCheckStage() {
 		return backlog.Hold{Reason: preservedChange(run, found) + "; " + opens + run.CheckStageStopSays(), Decided: true, Since: stoppedAt(run), RunID: run.RunID}
 	}
-	// A decision of any kind standing about this stop, a wait among them, is hers
-	// and the harness does not continue the stall beside it (orchestrator's
-	// stallTask), so the hold says what she decided instead.
-	if preserved && !reading.decided && reading.refused == nil && reading.problem == "" && run.HarnessContinuesStall() {
+	// The harness does not continue the stall beside any decision about this stop,
+	// a wait whose time has passed among them (orchestrator's stallTask), so the
+	// hold says what she decided, or that the question is hers again.
+	if preserved && !reading.decided && !reading.waits && reading.refused == nil && reading.problem == "" && run.HarnessContinuesStall() {
 		return backlog.Hold{Reason: preservedChange(run, found) + "; " + opens + harnessContinuesStallClause, Decided: true, Since: stoppedAt(run), RunID: run.RunID}
 	}
 	if !preserved && reading.rerun && reading.carryOut && !reading.namedEpics && !reading.parked && reading.problem == "" {
@@ -1429,6 +1438,17 @@ func stoppedIntegration(run runstate.State, found triage.Found, preserved bool) 
 	default:
 		return account + " (" + whatWasFound(found) + ")"
 	}
+}
+
+// approvedStoppage is the account of an approved change something outside the
+// work stopped, for a hold that closes on a decision to wait rather than on the
+// harness resuming it.
+func approvedStoppage(run runstate.State, found triage.Found) string {
+	kept := "that change is kept (" + whatWasFound(found) + ")"
+	if found.Unknown {
+		kept = uncheckable(found)
+	}
+	return fmt.Sprintf("run %s stopped on it before its approved change landed, and %s", run.RunID, kept)
 }
 
 // setAsideIntegration says why an item is held whose approved change the
