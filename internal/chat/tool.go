@@ -174,6 +174,7 @@ func (s *Session) refuseToolBlocks(answer string, parsed parsedReply, alreadyPer
 	if parsed.PassRequest != nil {
 		add(capability.PassRequest, 1)
 	}
+	add(capability.AmendmentPropose, len(parsed.Amendments))
 	if parsed.ReadModel != nil {
 		add(capability.ReadModelRead, 1)
 	}

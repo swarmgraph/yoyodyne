@@ -182,18 +182,19 @@ func (r exchangeEvidenceReaders) readAmendment(_ context.Context, id string) (ex
 	if !found {
 		return exchange.EvidenceRecord{}, exchange.ErrNoRecord
 	}
+	run, conversation := proposal.RaisedIn()
 	evidence := exchange.AmendmentEvidence{
 		ID: proposal.ID,
 		Proposal: exchange.AmendmentProposal{
-			Artifact:   proposal.Artifact,
-			Kind:       string(proposal.Kind),
-			Owner:      proposal.Owner.Title(),
-			Role:       proposal.Role.Title(),
-			Agent:      proposal.Agent,
-			Change:     proposal.Change,
-			Why:        proposal.Why,
-			Intent:     string(proposal.Intent),
-			RunID:      proposal.RunID,
+			Artifact: proposal.Artifact,
+			Kind:     string(proposal.Kind),
+			Owner:    proposal.Owner.Title(),
+			Role:     proposal.Role.Title(),
+			Agent:    proposal.Agent,
+			Change:   proposal.Change,
+			Why:      proposal.Why,
+			Intent:   string(proposal.Intent),
+			RunID:    run, ConversationID: conversation,
 			WorkItemID: proposal.WorkItemID,
 			RaisedAt:   proposal.RaisedAt,
 		},

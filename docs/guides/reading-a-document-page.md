@@ -31,8 +31,10 @@ button does the same, as your browser handles it. That page shows the document
 as the target branch holds it at the commit the Design Documents page was read
 at: its title, once, then [its labels](#the-labels-under-the-title), then one
 line about it, then its text. The title is the
-browser tab's too. Where the text opens with the same title as a heading, the
-formatted view leaves that heading out.
+browser tab's too. Where the text opens with a top-level
+heading, the formatted view leaves that heading out, whatever its words, so one
+title is shown; a link to it goes to the top. A heading with any text before it
+is shown as it is.
 
 The line always says how many things are unsettled in this document, or
 "nothing", how it
@@ -387,7 +389,8 @@ passages above and below stay on the page, and **Ask about this edit** opens
 the thread beside it. Under the editor are the change in words, a box for what
 you mean by it, [what it would affect](#what-a-change-to-a-passage-would-affect)
 as far as is known, and who decides it. **Submit the edit** sends the passage
-as you would have it, the change and what you mean to her conversation as your
+as you would have it, the change, what you mean, and [what already waits to the
+passage](#when-a-change-to-the-passage-is-already-waiting) to her conversation as your
 own message, through the same ask act, and opens the thread. Nothing on the
 page writes the document: she writes the revision where it is hers, or proposes
 it to its owner, so the usual approval decides it. Asking and submitting each
@@ -410,6 +413,38 @@ reload, and goes once the edit is submitted or you cancel it. When the document 
 so, and opening the draft offers **Compare it with the new text**, **Reconcile
 it with the new text**, which makes it an edit of the text as it reads now, and
 **Cancel the draft**.
+
+### When a change to the passage is already waiting
+
+You may have asked for the same edit in `yoyo chat`, or somebody may have
+proposed one. **Changes to it already waiting**, under the editor, names each
+revision a role has written and each proposed change that alters this passage and
+that the main branch does not hold yet: who wrote it, when, and the words it
+would put there, or that it takes the passage out. **Open the whole change** shows
+its reason and all of its text in place. Where nothing waits, it says so. The
+heading carries the count, saying "at least" where some could not be read, and
+folds the list away or opens it again; a list longer than ten shows ten, and a
+button that shows them all.
+
+- **You can always submit.** Your edit may be meant to replace the one waiting.
+- **What could not be read is said.** If some waiting changes, or all of them,
+  could not be read, the lines say so rather than that nothing waits.
+- **Some proposed changes name no passage.** They are counted, because one may be
+  to this passage.
+
+Your message names each waiting change to the Lead Product Manager and quotes its
+words, so what you see is what she is told; where nothing waits it says nothing
+of it. The same edit then ends as one:
+
+- **In a document of hers**, her new revision replaces the one waiting, unless a
+  run has already started on that one; the new one then waits behind it.
+- **In another role's document**, she proposes the change to its owner. A proposal
+  that asks for what one of hers already asks for joins it and is not recorded
+  twice. She is told which one it joined, and where yours is a different change
+  she says so and both are kept.
+
+The thread beside the passage holds what you sent from the page. An edit asked for
+in `yoyo chat` stays in that conversation and is not in the thread.
 
 ## Acting on words you highlight
 

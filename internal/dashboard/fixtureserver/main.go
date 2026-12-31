@@ -340,6 +340,12 @@ func (r fixtureReader) WaitingOverlaps(ctx context.Context, document string) (re
 	return answers[document], ctx.Err()
 }
 
+// WaitingChanges answers from the changes the same file gives.
+func (r fixtureReader) WaitingChanges(ctx context.Context, document string) ([]readmodel.WaitingChange, error) {
+	waiting, err := r.WaitingOverlaps(ctx, document)
+	return waiting.Changes, err
+}
+
 // WorkItemTitles answers from the title each item-<id>.json holds.
 func (r fixtureReader) WorkItemTitles(ctx context.Context) (*readmodel.WorkItemTitles, error) {
 	held, err := filepath.Glob(filepath.Join(r.dir, "item-*.json"))

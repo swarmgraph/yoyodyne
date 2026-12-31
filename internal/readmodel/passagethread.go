@@ -79,6 +79,9 @@ type PassageAsk struct {
 	Edit    string
 	Change  string
 	Meaning string
+	// Waiting is the changes already waiting to the passage, which an edit's
+	// message names so she joins this one to them or replaces them.
+	Waiting PassageWaiting
 	// Replaces is the identity of an earlier message that failed and that this
 	// one is sent in place of, empty where there is none.
 	Replaces string
@@ -109,10 +112,13 @@ const (
 	fieldDraft    = "Their draft edit, not submitted: "
 	// fieldHighlight is followed by the words as a Go quoted string.
 	fieldHighlight = "The words they highlighted, from this passage on, which the question is about: "
-	fieldEdit      = "Their edit: "
-	fieldChange    = "The change, in words: "
-	fieldQuestion  = "Their question: "
-	fieldMeaning   = "What they mean by it: "
+	// fieldWaiting opens a line for each change already waiting to the passage.
+	fieldWaiting     = "Already waiting to this passage: "
+	fieldWaitingWhat = "What to do about what waits: "
+	fieldEdit        = "Their edit: "
+	fieldChange      = "The change, in words: "
+	fieldQuestion    = "Their question: "
+	fieldMeaning     = "What they mean by it: "
 	// meaningNotSaid stands where an edit was sent with no meaning, and is read
 	// back as none.
 	meaningNotSaid = "they did not say."
@@ -144,6 +150,7 @@ func PassageMessage(ask PassageAsk) string {
 	}
 	fmt.Fprintf(&message, "%s%s\n", fieldReads, line(ask.Text))
 	if ask.IsEdit() {
+		message.WriteString(waitingLines(ask.Waiting))
 		fmt.Fprintf(&message, "%s%s\n", fieldEdit, line(ask.Edit))
 		fmt.Fprintf(&message, "%s%s\n", fieldChange, line(ask.Change))
 		meaning := strings.TrimSpace(ask.Meaning)
@@ -161,6 +168,50 @@ func PassageMessage(ask PassageAsk) string {
 	}
 	fmt.Fprintf(&message, "%s%s", fieldQuestion, strings.TrimSpace(ask.Question))
 	return message.String()
+}
+
+// maxQuotedWaitingBytes bounds the words quoted from one waiting change, and
+// maxQuotedWaiting how many changes are quoted, so what waits never crowds the
+// edit out of its own message.
+const (
+	maxQuotedWaitingBytes = 1500
+	maxQuotedWaiting      = 5
+)
+
+// waitingLines names each change already waiting to the passage and quotes its
+// words, a line each, and says what to do about them. It is empty where nothing
+// waits and everything could be read.
+func waitingLines(waiting PassageWaiting) string {
+	var lines strings.Builder
+	for i, change := range waiting.Changes {
+		if i == maxQuotedWaiting {
+			fmt.Fprintf(&lines, "%s%d more, not quoted here.\n", fieldWaiting, len(waiting.Changes)-i)
+			break
+		}
+		what := "a revision written by the "
+		if change.Proposed {
+			what = "a change proposed by the "
+		}
+		fmt.Fprintf(&lines, "%s%s, %s%s", fieldWaiting, change.ID, what, change.By)
+		if !change.At.IsZero() {
+			lines.WriteString(" on " + change.At.Local().Format("2 January 2006 at 15:04 MST"))
+		}
+		switch {
+		case change.Removes:
+			lines.WriteString(", which takes the passage out.\n")
+		case change.Proposed:
+			fmt.Fprintf(&lines, ", which asks: %q\n", singleLine(change.Words, maxQuotedWaitingBytes))
+		default:
+			fmt.Fprintf(&lines, ", which would make it read: %q\n", singleLine(change.Words, maxQuotedWaitingBytes))
+		}
+	}
+	if waiting.Unread != "" {
+		fmt.Fprintf(&lines, "%snot everything that waits could be read, so there may be more: %s.\n", fieldWaiting, singleLine(waiting.Unread, maxQuotedWaitingBytes))
+	}
+	if len(waiting.Changes) > 0 {
+		fmt.Fprintf(&lines, "%swhere their edit below asks for the same thing, keep the one that waits and say so; where it asks for something different, write or propose it as well, saying which of the two it replaces if it does.\n", fieldWaitingWhat)
+	}
+	return lines.String()
 }
 
 // PassageThread is the thread beside one passage.

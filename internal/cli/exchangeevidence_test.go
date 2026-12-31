@@ -218,6 +218,20 @@ func TestAnAmendmentIsReadAsProposedDecidedAndPublishedSeparately(t *testing.T) 
 	}
 }
 
+// The evidence says whether a proposal was raised in a run or in a conversation.
+func TestAnAmendmentsEvidenceSaysWhereItWasRaised(t *testing.T) {
+	t.Parallel()
+
+	for raisedIn, want := range map[string]string{"run-0123456789abcdef0123456789abcdef": "raised in: run run-0", "chat-0123456789abcdef0123456789abcdef": "raised in: conversation chat-0"} {
+		record := evidenceProposal()
+		record.Proposal.RunID = raisedIn
+		text := resolveOne(t, amendmentReaders([]amendment.Record{record}, fixedRuns{}), exchange.Reference{What: "amendment", ID: evidenceAmendmentID}).Text
+		if !strings.Contains(text, want) || strings.Contains(text, "run chat-") {
+			t.Errorf("raised in %s, the evidence does not say %q:\n%s", raisedIn, want, text)
+		}
+	}
+}
+
 // An amendment nobody raised, and an id of the wrong shape, are absent rather
 // than invented; an amendment log that cannot be read is unreadable.
 func TestAnAmendmentThatCannotBeSuppliedIsSaidSo(t *testing.T) {

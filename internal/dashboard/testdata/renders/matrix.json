@@ -1954,6 +1954,27 @@
       "decide": "closed"
     }
   },
+  "attention-amendment-conversation": {
+    "page": "ready",
+    "sections": {
+      "yours": "ready",
+      "summary": "ready",
+      "work-items": "ready",
+      "roles": "ready",
+      "waiting": "ready",
+      "factory": "ready",
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
+    },
+    "popups": {
+      "grouping": "ready",
+      "card": "ready",
+      "report": "closed",
+      "decide": "closed"
+    }
+  },
   "attention-owed-step": {
     "page": "ready",
     "sections": {

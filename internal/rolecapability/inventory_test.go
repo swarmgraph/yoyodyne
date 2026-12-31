@@ -115,6 +115,7 @@ var expresses = map[string]expression{
 			capability.RepositoryRead, capability.RepositoryList, capability.RepositorySearch,
 			capability.ForgeSettingsRead,
 			capability.AgentContextMutate, capability.LaneReportWrite, capability.StopCauseRecord, capability.ServiceRequestRestart, capability.PassRequest,
+			capability.AmendmentPropose,
 			capability.RunRecordLandedDefect, capability.ConfigurationWriteRoleKey,
 			capability.MCPRead, capability.MCPAct, capability.RepositoryAsk,
 		},
@@ -129,6 +130,7 @@ var expresses = map[string]expression{
 			capability.LogRead, capability.RunInspect, capability.RunVerify,
 			capability.HealthObserve, capability.HealthFollow, capability.RunRecover,
 			capability.AgentContextMutate, capability.StopCauseRecord, capability.ServiceRequestRestart, capability.PassRequest,
+			capability.AmendmentPropose,
 			capability.RunRecordLandedDefect, capability.ConfigurationWriteRoleKey,
 			capability.ReportFile, capability.ArtifactProductMutate, capability.ArtifactDesignMutate,
 		},
@@ -784,8 +786,7 @@ var expresses = map[string]expression{
 	"rolecapability.declared-ahead": {
 		question: "which capabilities does a bundle hold that no site asks for yet?",
 		asks: []capability.Capability{
-			capability.ReadModelRead,
-			capability.ReportFile, capability.AmendmentPropose,
+			capability.ReadModelRead, capability.ReportFile, capability.MCPRead,
 		},
 		gap: "holding one of these grants nothing until the site that asks for it is built; each entry names what builds it",
 	},

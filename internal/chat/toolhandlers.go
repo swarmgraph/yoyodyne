@@ -8,6 +8,7 @@ import (
 	"errors"
 	"strings"
 
+	"github.com/mason-bryant/yoyodyne/internal/amendment"
 	"github.com/mason-bryant/yoyodyne/internal/artifact"
 	"github.com/mason-bryant/yoyodyne/internal/capability"
 	"github.com/mason-bryant/yoyodyne/internal/evaluation"
@@ -226,6 +227,26 @@ func (s *Session) performPassRequest(ask PassAsk) PassRequestOutcome {
 		outcome.Failure = err.Error()
 	}
 	return outcome
+}
+
+func (s *Session) proposeAmendments(ctx context.Context, entries []amendment.Entry) []ProposedAmendment {
+	outcomes, err := auditTool(ctx, s, capability.AmendmentPropose, nil, len(entries), func() ([]ProposedAmendment, error) {
+		return s.proposeAmendmentsWithoutToolAudit(ctx, entries), nil
+	}, func(outcomes []ProposedAmendment) (int, bool, error) {
+		var failures []error
+		for _, outcome := range outcomes {
+			if outcome.Failure != "" {
+				failures = append(failures, errors.New(outcome.Failure))
+			}
+		}
+		return 0, false, errors.Join(failures...)
+	})
+	if err != nil && len(outcomes) == 0 {
+		for _, entry := range entries {
+			outcomes = append(outcomes, ProposedAmendment{Artifact: strings.TrimSpace(entry.Artifact), Change: strings.TrimSpace(entry.Change), Failure: err.Error()})
+		}
+	}
+	return outcomes
 }
 
 func (s *Session) conductAsk(ctx context.Context, ask exchange.Ask) conducted {

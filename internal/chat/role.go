@@ -179,6 +179,9 @@ type Authority struct {
 	// pass: the Lead Product Manager's pass.request, which records a request the
 	// scheduler takes and invokes nothing itself.
 	PassRequests bool
+	// Amendments is whether this role may propose a change to a document another
+	// role owns: amendment.propose.
+	Amendments bool
 	// Interventions is whether this role may write down a hand step it noticed
 	// the operator take outside the harness (intervention.go): a role that both
 	// files reports and keeps a lane report, which is the program manager.
@@ -325,6 +328,7 @@ func authorityFrom(role domain.AgentRole, owns string, holds []capability.Capabi
 		ConfigurationWrites: has(capability.ConfigurationWriteRoleKey),
 		StopCauses:          has(capability.StopCauseRecord),
 		PassRequests:        has(capability.PassRequest),
+		Amendments:          has(capability.AmendmentPropose),
 		// A hand step is a report about the line, written by the role that
 		// watches it: every role files reports, so the lane report beside the
 		// filing is what keeps this the program manager's alone.
@@ -566,6 +570,9 @@ func (s *Session) authorize(parsed parsedReply) error {
 	}
 	if parsed.PassRequest != nil && !authority.PassRequests {
 		return blockRefusal(authority, blockPassRequest)
+	}
+	if len(parsed.Amendments) > 0 && !authority.Amendments {
+		return blockRefusal(authority, blockAmendment)
 	}
 	if parsed.Observed != nil && !authority.Interventions {
 		return blockRefusal(authority, blockHandStep)
@@ -1137,6 +1144,8 @@ You own nothing upstream. The brief, the goals, and what is admitted to the back
 ` + laneReportContract + `
 
 ` + exchange.AskingContract + `
+
+` + amendmentProposalContract + `
 
 ` + restartContract + `
 

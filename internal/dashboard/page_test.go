@@ -1320,6 +1320,10 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			// is not his.
 			"<dt>What ends it</dt>", "<dd>decide the proposed change from its conversation</dd>", "<dt>What that needs</dt>", "<dd>amendment action</dd>",
 		},
+		// A change a role proposed from its conversation names the conversation.
+		"attention-amendment-conversation": {
+			"<dt>Proposed by</dt>", "<dd>product-manager (agent product-manager)</dd>", "<dt>In conversation</dt>", "<dd>chat-5c1e9b2d7a4f3e8c6b0d1f2a3c4e5b6d</dd>",
+		},
 		// A step only a person can take is the operator's, and its card says
 		// which reason on his closed list makes it his, what ends it, and what
 		// that needs, all from the read model's answer.
@@ -1598,6 +1602,9 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 	}
 	if !strings.Contains(page("attention-amendment"), `data-item="yoyodyne-ifd.210"`) {
 		t.Errorf("the amendment card does not open the item its proposer was working on")
+	}
+	if strings.Contains(page("attention-amendment-conversation"), "<dt>In run</dt>") {
+		t.Errorf("the card of a change proposed in a conversation says it was proposed in a run")
 	}
 	// Every instance the busy page lists opens its current report.
 	for _, agent := range []string{"docs-pgm", "factory-pgm", "writing-pgm"} {

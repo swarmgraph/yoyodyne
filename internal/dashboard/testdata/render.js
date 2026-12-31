@@ -365,6 +365,15 @@ function over(name, beneath, steps) {
   return Object.assign({}, page, { name, beneath }, steps);
 }
 
+// The busy page's proposed change, proposed by the Lead Product Manager from her
+// conversation rather than by a developer's run.
+const conversing = fixture("standing-busy");
+const conversed = conversing.needs_human.find((entry) => entry.id === "amendment-3f9a1c2e8b7d4f6a9c1e2b3d4f5a6b7c");
+conversed.proposed_in_conversation = "chat-5c1e9b2d7a4f3e8c6b0d1f2a3c4e5b6d";
+Object.assign(conversed.amendment, { role: "product-manager", agent: "product-manager", run_id: conversed.proposed_in_conversation });
+delete conversed.work_item_id;
+delete conversed.amendment.work_item_id;
+
 // A finished document that waits for a person to put it in a repository the
 // harness cannot reach: the busy page's document entry, already confirmed, with
 // where it goes, over the moment it was written.
@@ -701,6 +710,7 @@ const scenarios = pages.concat([
   // and the item's own card opened from it; a card whose entry was settled by
   // the time the page next asked; and one whose line could not be read then.
   over("attention-amendment", "busy", { open: [{ grouping: "attention" }, { entry: "amendment:amendment-3f9a1c2e8b7d4f6a9c1e2b3d4f5a6b7c" }] }),
+  over("attention-amendment-conversation", "busy", { standing: ok(conversing), open: [{ grouping: "attention" }, { entry: "amendment:amendment-3f9a1c2e8b7d4f6a9c1e2b3d4f5a6b7c" }] }),
   over("attention-owed-step", "busy", { open: [{ grouping: "attention" }, { entry: "owed-step:run-2b6f0d3e8a1c4f7b9e5d2a8c6f1b3e70" }] }),
   over("attention-carried-item", "busy", { open: [{ grouping: "attention" }, { entry: "conversation-carried-item:yoyodyne-ifd.188" }] }),
   over("attention-human-gate", "busy", { open: [{ grouping: "attention" }, { entry: "human-gate:signing-key" }] }),

@@ -14,6 +14,7 @@ package notify
 // an event log scrolling sideways.
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"strings"
@@ -624,6 +625,7 @@ func FromProposal(proposal amendment.Proposal) (Notification, error) {
 	if why := strings.TrimSpace(proposal.Why); why != "" {
 		text += " — " + why
 	}
+	run, conversation := proposal.RaisedIn()
 	return Notification{
 		Topic:   topic,
 		Speaker: Persona(proposal.Role, proposal.Agent),
@@ -631,7 +633,7 @@ func FromProposal(proposal amendment.Proposal) (Notification, error) {
 			Kind:     KindProposalRaised,
 			At:       proposal.RaisedAt,
 			Severity: report.SeverityNote,
-			Refs:     Refs{RunID: proposal.RunID, WorkItemID: proposal.WorkItemID},
+			Refs:     Refs{RunID: run, WorkItemID: proposal.WorkItemID, ConversationID: conversation},
 			Detail:   Detail{Artifact: proposal.Artifact, Mover: proposalMove(proposal)},
 			Text:     text,
 		},
@@ -671,6 +673,10 @@ func FromDecision(proposal amendment.Proposal, decision amendment.Decision) (Not
 		text += "; nothing was written to the document yet"
 		move = "the " + decision.Authority.Title() + "'s — it makes the approved change in " + proposal.Artifact + " as a revision."
 	}
+	// One conversation is referred to: the one the owner decided in, which is
+	// what this message is about, or the one the change was proposed in where
+	// the decision names none.
+	run, proposedIn := proposal.RaisedIn()
 	return Notification{
 		Topic:   topic,
 		Speaker: Persona(decision.Authority, ""),
@@ -678,7 +684,7 @@ func FromDecision(proposal amendment.Proposal, decision amendment.Decision) (Not
 			Kind:     KindAmendmentDecided,
 			At:       decision.DecidedAt,
 			Severity: report.SeverityNote,
-			Refs:     Refs{RunID: proposal.RunID, WorkItemID: proposal.WorkItemID, ConversationID: decision.Conversation},
+			Refs:     Refs{RunID: run, WorkItemID: proposal.WorkItemID, ConversationID: cmp.Or(decision.Conversation, proposedIn)},
 			Detail:   Detail{Artifact: proposal.Artifact, Mover: move},
 			Text:     text,
 		},
