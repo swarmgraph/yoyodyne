@@ -82,6 +82,7 @@ func (p *product) documentUpkeep(log func(format string, args ...any)) (*docchec
 	return &doccheck.PassWatch{
 		Record: record,
 		Moving: moving,
+		Pause:  p.operatorPause(),
 		Runs:   runs.Read,
 		Pass:   func() (doccheck.UpkeepPass, error) { return documentUpkeepPass(configPath) },
 		Log:    log,
@@ -125,7 +126,7 @@ func documentUpkeepPass(configPath string) (doccheck.UpkeepPass, error) {
 		Asker:     documentAsker{parts: parts, agent: name, model: model, account: account, backend: architect.Backend},
 		Writer:    upkeepConversation{configPath: configPath, agent: name, model: model, stateRoot: parts.stateRoot, productID: cfg.Product.ID},
 		Work:      buildingWork(configPath, loaded.git),
-		Pause:     readingPause(parts.holds),
+		Pause:     operatorPause(parts.holds),
 		Record:    record,
 		Budget:    upkeepBudget(parts.spend, cfg.Documents),
 		MayStart:  documentCheckMayStart(parts),

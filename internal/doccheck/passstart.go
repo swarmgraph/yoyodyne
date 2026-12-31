@@ -15,6 +15,7 @@ import (
 	"sort"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/budget"
 	"github.com/mason-bryant/yoyodyne/internal/oneline"
 )
 
@@ -38,17 +39,23 @@ type PassStart struct {
 	// LandingRefused is a field of its own, so a build from before it reads a
 	// pass that went on without its landing as one that started.
 	LandingRefused string `json:"landing_refused,omitempty"`
+	// Paused is why the operator's pause stopped the pass once it had started,
+	// Due how many documents it left, and Taken what the day's passes had taken.
+	// While the latest line carries it, the pass is still owed.
+	Paused string    `json:"paused,omitempty"`
+	Due    int       `json:"due,omitempty"`
+	Taken  PassTaken `json:"taken,omitzero"`
 }
 
 // AppendPassStart records one try to start the pass: why it was refused, and
 // why its weekly header landing was, each nil where it was not. A pass with
-// neither is written only where a refusal of either stands, so an ordinary day
-// adds nothing.
+// neither is written only where a refusal of either stands, or where the
+// operator's pause stopped the pass before it, so an ordinary day adds nothing.
 func (r *Record) AppendPassStart(at time.Time, refused, landing error) error {
 	if at.IsZero() {
 		return errors.New("a line saying whether the scheduled pass started needs a time")
 	}
-	line := PassStart{SchemaVersion: RecordSchemaVersion, ProductID: string(r.productID), Kind: PassStartRecordKind, At: at}
+	line := PassStart{At: at}
 	if refused != nil {
 		line.Refused = oneline.Fold(refused.Error(), maxPassStartReason)
 	}
@@ -57,10 +64,28 @@ func (r *Record) AppendPassStart(at time.Time, refused, landing error) error {
 	}
 	if refused == nil && landing == nil {
 		starts, err := r.passStarts()
-		if err != nil || len(refusedStarts(starts)) == 0 && len(refusedLandings(starts)) == 0 {
+		if err != nil || len(refusedStarts(starts)) == 0 && len(refusedLandings(starts)) == 0 && pausedPass(starts) == nil {
 			return err
 		}
 	}
+	return r.appendPassStart(line)
+}
+
+// AppendPassPaused records that the operator's pause stopped a pass that
+// started at at, with what it came to by then.
+func (r *Record) AppendPassPaused(at time.Time, paused budget.PausedError, result PassResult) error {
+	if at.IsZero() {
+		return errors.New("a line saying the operator's pause stopped the scheduled pass needs a time")
+	}
+	line := PassStart{At: at, Paused: oneline.Fold(paused.Error(), maxPassStartReason), Due: result.Waiting, Taken: result.Taken}
+	if refused := result.Headers.Refused; refused != nil {
+		line.LandingRefused = oneline.Fold(refused.Error(), maxPassStartReason)
+	}
+	return r.appendPassStart(line)
+}
+
+func (r *Record) appendPassStart(line PassStart) error {
+	line.SchemaVersion, line.ProductID, line.Kind = RecordSchemaVersion, string(r.productID), PassStartRecordKind
 	encoded, err := json.Marshal(line)
 	if err != nil {
 		return err
@@ -68,7 +93,7 @@ func (r *Record) AppendPassStart(at time.Time, refused, landing error) error {
 	if len(encoded) >= maxRecordLineBytes {
 		return fmt.Errorf("the line saying whether the scheduled pass started is %d bytes, and a line may be %d", len(encoded), maxRecordLineBytes)
 	}
-	return r.appendLine(at, encoded)
+	return r.appendLine(line.At, encoded)
 }
 
 // RefusedStarts is each try to start the pass refused since it last started,
@@ -85,6 +110,20 @@ func (r *Record) RefusedStarts() ([]PassStart, error) {
 func (r *Record) RefusedLandings() ([]PassStart, error) {
 	starts, err := r.passStarts()
 	return refusedLandings(starts), err
+}
+
+// PausedPass is the line of the pass the operator's pause stopped, where no
+// try has been made since, and nil otherwise.
+func (r *Record) PausedPass() (*PassStart, error) {
+	starts, err := r.passStarts()
+	return pausedPass(starts), err
+}
+
+func pausedPass(starts []PassStart) *PassStart {
+	if len(starts) == 0 || starts[len(starts)-1].Paused == "" {
+		return nil
+	}
+	return &starts[len(starts)-1]
 }
 
 func refusedStarts(starts []PassStart) []PassStart {

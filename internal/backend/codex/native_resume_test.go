@@ -134,7 +134,7 @@ func TestNativeResumeReplacesSavedDirectoryGrants(t *testing.T) {
 		Timeout: nativeProbeSubprocessBudget, IdleTimeout: nativeProbeSubprocessBudget, AfterReplyTimeout: nativeProbeSubprocessBudget,
 		// The process runner starts no provider call the budget was not asked
 		// about; this one is charged to no account.
-		AskBudget: budget.AskFor(nil),
+		AskBudget: budget.AskFor(nil, nil),
 	}
 	denied := []string{outside, otherScratch, runRecords, filepath.Join(state, "new"), filepath.Join(state, "new", "scratch"),
 		filepath.Join(oldRepository, ".git"), filepath.Join(newRepository, ".git")}

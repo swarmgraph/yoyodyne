@@ -44,14 +44,17 @@ const (
 	// LeftTooLarge is a document, or a change to its code, too large to send,
 	// recorded as cannot tell with nothing spent.
 	LeftTooLarge LeftReason = "too large"
+	// LeftPaused is a document not checked because the operator's pause stood,
+	// or could not be read, as its call was about to start.
+	LeftPaused LeftReason = "paused"
 )
 
 // LeftReasons are the reasons in the order a line names them.
 func LeftReasons() []LeftReason {
-	return []LeftReason{LeftRoundLimit, LeftReserve, LeftBudget, LeftTooLarge}
+	return []LeftReason{LeftRoundLimit, LeftReserve, LeftBudget, LeftTooLarge, LeftPaused}
 }
 
-// Valid says the reason is one of the four.
+// Valid says the reason is one of the five.
 func (r LeftReason) Valid() bool {
 	for _, known := range LeftReasons() {
 		if r == known {
@@ -81,6 +84,9 @@ type RoundRecord struct {
 	Behind   int        `json:"behind"`
 	Checked  int        `json:"checked"`
 	LeftOver []LeftOver `json:"left_over,omitempty"`
+	// Paused is why the round stopped, where the operator's pause stopped it.
+	// Its landings and the documents it left are the next round's.
+	Paused string `json:"paused,omitempty"`
 	// LaterChecked is how many of the checked documents had been recorded
 	// earlier as too large to check, and were checked by a later check
 	// (latercheck.go); TooLargeEvenInParts how many that later check recorded
@@ -156,6 +162,9 @@ type MissedChecks struct {
 	Rounds   int        `json:"rounds"`
 	Checks   int        `json:"checks"`
 	LeftOver []LeftOver `json:"left_over,omitempty"`
+	// Paused is why the latest of those rounds stopped, where the operator's
+	// pause stopped it.
+	Paused string `json:"paused,omitempty"`
 	// NextWeek is when the next week's budget begins, said where a round left
 	// documents for the budget or the reserve.
 	NextWeek time.Time `json:"next_week,omitzero"`
@@ -201,6 +210,7 @@ func MissedChecksOf(standings []doccoverage.Standing, rounds []RoundRecord, now 
 		}
 		missed.Rounds++
 		missed.Checks += round.Checked
+		missed.Paused = round.Paused
 		missed.LaterChecked += round.LaterChecked
 		missed.TooLargeEvenInParts += round.TooLargeEvenInParts
 		for _, left := range round.LeftOver {
@@ -262,6 +272,9 @@ func (m MissedChecks) Line() string {
 	if !m.NextWeek.IsZero() {
 		fmt.Fprintf(&out, "; the next week's budget begins %s", m.NextWeek.Local().Format("Mon Jan 2 15:04 MST"))
 	}
+	if m.Paused != "" {
+		out.WriteString("; the latest round stopped, and the checks it left are made once the pause lifts, because " + m.Paused)
+	}
 	out.WriteString(m.waitingWords())
 	return out.String()
 }
@@ -307,6 +320,8 @@ func leftWords(left LeftOver) string {
 		return fmt.Sprintf("%s %s left because what remains of the week's budget is kept for the daily pass", documents, verb)
 	case LeftBudget:
 		return fmt.Sprintf("%s %s left because the week's budget for document upkeep is spent", documents, verb)
+	case LeftPaused:
+		return fmt.Sprintf("%s %s not checked because of the operator's pause", documents, verb)
 	}
 	return fmt.Sprintf("%s %s too large to send", documents, verb)
 }

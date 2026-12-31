@@ -164,7 +164,7 @@ func TestEachSandboxCheckIsJudgedByWhatTheSessionDid(t *testing.T) {
 			if runtime.GOOS != "darwin" && slices.Contains(tc.fails, checkMktemp) {
 				t.Skip("mktemp ignores TMPDIR only on macOS")
 			}
-			checks, state, err := runSandboxChecks(t, &tc.cli, budget.AskFor(nil))
+			checks, state, err := runSandboxChecks(t, &tc.cli, budget.AskFor(nil, nil))
 			if err != nil {
 				t.Fatalf("SandboxChecks() error = %v", err)
 			}
@@ -220,7 +220,7 @@ func TestASandboxCheckNobodyServedIsNoReading(t *testing.T) {
 		"a usage limit": {
 			stream: `{"type":"rate_limit_event","session_id":"s","rate_limit_info":{"status":"rejected","resetsAt":1755300000,"rateLimitType":"five_hour"}}` + "\n" +
 				`{"type":"result","subtype":"success","session_id":"s","is_error":true,"result":"You've hit your limit"}`,
-			ask: budget.AskFor(nil), says: "usage limit", calls: 1},
+			ask: budget.AskFor(nil, nil), says: "usage limit", calls: 1},
 		"a paused spend": {ask: refuse, says: "paused all harness activity"},
 	} {
 		t.Run(name, func(t *testing.T) {

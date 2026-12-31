@@ -269,6 +269,10 @@ type Line struct {
 	Asked  *Asked  `json:"asked,omitempty"`
 	Test   *Test   `json:"test,omitempty"`
 	Answer *Answer `json:"answer,omitempty"`
+	// NotStarted, on a reader_started line, takes back the line before it: the
+	// operator's pause refused the reader as it was about to start, so it is not
+	// one of the message's starts.
+	NotStarted bool `json:"not_started,omitempty"`
 }
 
 // Seconds is a duration kept as whole seconds.
@@ -552,6 +556,10 @@ func (s *State) apply(line Line) {
 		}
 		switch line.Kind {
 		case KindReaderStarted:
+			if line.NotStarted {
+				existing.Starts = max(existing.Starts-1, 0)
+				return
+			}
 			existing.Starts++
 			if day := Day(line.At); !slices.Contains(existing.StartDays, day) {
 				existing.StartDays = append(existing.StartDays, day)

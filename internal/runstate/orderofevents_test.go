@@ -29,7 +29,12 @@ package runstate_test
 // not exported; and
 // internal/orchestrator/publicationtests/forgefeedbackorder_test.go, a change
 // request on a pull request found after a newer comment, and one left while a
-// repair round worked or while the pull request was brought up to date. In this package,
+// repair round worked or while the pull request was brought up to date; and the
+// operator's pause coming on as a paid call is about to start, in three files
+// named orderofevents_pause_test.go: internal/orchestrator's for a run's
+// developer and reviewer, internal/doccheck's for a round of document checks and
+// the daily documents pass, and internal/cli's for the check of a whole epic and
+// the other callers outside a run, each against a real process. In this package,
 // orderofevents_accounts_test.go is one run's cost charged to each of the two
 // accounts it ran on, and orderofevents_unreadableaccounts_test.go is account
 // choice read past a run record nobody can read.

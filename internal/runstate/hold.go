@@ -30,6 +30,8 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"github.com/mason-bryant/yoyodyne/internal/budget"
 )
 
 // OperatorHoldSchemaVersion is 1 and has never changed.
@@ -73,6 +75,23 @@ func NewOperatorHoldStore(root string) (*OperatorHoldStore, error) {
 		return nil, errors.New("state root must be an absolute path")
 	}
 	return &OperatorHoldStore{root: filepath.Clean(root)}, nil
+}
+
+// PauseOf reads the operator's pause from holds as the budget asks for it, in
+// local time. Nil holds are no pause to read.
+func PauseOf(holds interface {
+	Held() (OperatorHold, bool, error)
+}) budget.PauseReader {
+	if holds == nil {
+		return nil
+	}
+	return func() (budget.Pause, error) {
+		hold, held, err := holds.Held()
+		if err != nil || !held {
+			return budget.Pause{}, err
+		}
+		return budget.Pause{Held: true, Since: hold.HeldAt.Local()}, nil
+	}
 }
 
 func (s *OperatorHoldStore) Root() string { return s.root }

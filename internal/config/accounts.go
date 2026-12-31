@@ -106,9 +106,10 @@ func (c Config) AccountBudget(alias string) budget.Account {
 }
 
 // AskBudget is how every provider call this configuration serves asks the
-// budget whether it may be charged to an account (budget.Ask).
-func (c Config) AskBudget() budget.Ask {
-	return budget.AskFor(c.AccountBudget)
+// budget whether it may be made now, on an account (budget.Ask). pause reads
+// the operator's pause, and is asked for here so no caller leaves it out.
+func (c Config) AskBudget(pause budget.PauseReader) budget.Ask {
+	return budget.AskFor(c.AccountBudget, pause)
 }
 
 // AccountPool is which half of the pool an account is in.

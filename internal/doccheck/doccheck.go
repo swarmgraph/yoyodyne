@@ -128,7 +128,8 @@ func (c Checker) CheckLanding(ctx context.Context, commit string) ([]Check, erro
 // check makes the quick check of one document against the change to its
 // covered code from from to head, and says how many provider calls it made,
 // and whether permit had no room for all of them, in which case nothing was
-// sent and nothing is to be recorded.
+// sent and nothing is to be recorded. A call the operator's pause refused is
+// returned as its budget.PausedError, and nothing is to be recorded either.
 func (c Checker) check(ctx context.Context, permit func(calls int) (budget.Permission, bool), head, from string, document doccoverage.Document) (Check, int, bool, error) {
 	id, err := NewCheckID()
 	if err != nil {
@@ -163,6 +164,9 @@ func (c Checker) check(ctx context.Context, permit func(calls int) (budget.Permi
 	got := askChange(ctx, c.Asker, id, systemPrompt, parts, changes, message, permit, "the check could not be made: ")
 	if got.NoRoom {
 		return Check{}, 0, true, nil
+	}
+	if got.Paused != nil {
+		return Check{}, got.Calls, false, *got.Paused
 	}
 	check.Spent, check.Model, check.CostUSD, check.CostKnown = true, got.Model, got.CostUSD, got.CostKnown
 	check.At = c.now()

@@ -184,37 +184,26 @@ type readingTurns struct {
 	// done holds each document the pass read, or found too large to read, and
 	// what that recorded.
 	done map[string]Reading
-	// closed is the usage limit a call was refused for, and paused that the
-	// operator's pause was met; no further reading is started after either.
+	// closed is the usage limit a call was refused for, and paused the
+	// operator's pause where it was met; either stops the pass.
 	closed *UsageLimitClosed
-	paused bool
+	paused *budget.PausedError
 }
+
+func (r *readingTurns) stopped() bool { return r.closed != nil || r.paused != nil }
 
 // permit is the permission for the next reading, or for a further call of one
 // already begun: the pause is read as each call is about to be made, and a
 // pause that cannot be read is taken as one.
 func (r *readingTurns) permit(id string, begun bool) (budget.Permission, bool) {
-	limits := budget.Limits{Turns: MaxReadingsPerPass}
-	if r.pass.Pause != nil {
-		pause, err := r.pass.Pause()
-		if err != nil {
-			pause.Held = true
-			r.result.ReadingsPaused = "whether the operator has paused harness activity could not be read: " + err.Error()
-		}
-		limits.Pause = pause
-	}
+	limits := budget.Limits{Turns: MaxReadingsPerPass, Pause: r.pass.Pause.Read()}
 	spent := r.taken
 	if begun {
 		spent--
 	}
 	decision := budget.Decide(budget.Spent{Turns: spent}, limits)
 	if !decision.Permission.Granted() {
-		if limits.Pause.Held {
-			r.paused = true
-			if r.result.ReadingsPaused == "" {
-				r.result.ReadingsPaused = decision.Stop
-			}
-		}
+		r.paused = decision.Permission.Paused()
 		return decision.Permission, false
 	}
 	return decision.Permission, begun || r.result.Budget.Covers(r.costs[id])
@@ -228,7 +217,7 @@ func (r *readingTurns) read(ctx context.Context, document doccoverage.Document) 
 	if line, done := r.done[id]; done {
 		return line, true, nil
 	}
-	if r.closed != nil || r.paused || r.result.MarksProblem != "" {
+	if r.stopped() || r.result.MarksProblem != "" {
 		return Reading{}, false, nil
 	}
 	text, err := r.pass.Git.Show(ctx, r.head, document.Path)
@@ -261,7 +250,13 @@ func (r *readingTurns) read(ctx context.Context, document doccoverage.Document) 
 			// Refused rather than read, so it is not one of the day's.
 			r.closed = closed
 			r.taken--
-		} else if !r.paused {
+		} else if paused := budget.PausedBy(failed); paused != nil || r.paused != nil {
+			// Stopped by the operator's pause, so it is read again whole.
+			if r.paused == nil {
+				r.paused = paused
+			}
+			r.taken--
+		} else {
 			r.result.ReadingsFailed = append(r.result.ReadingsFailed, id+": "+oneLine(failed.Error()))
 		}
 		return line, false, nil

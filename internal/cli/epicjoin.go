@@ -173,7 +173,7 @@ func (e epicJoins) judge(ctx context.Context, request epicjoin.Request, spent fu
 		AccountConfigDir: account.Directory,
 		// The adapter asks the budget, with the account the request carries as
 		// its process starts, whether this call may be charged to it.
-		AskBudget: cfg.AskBudget(),
+		AskBudget: cfg.AskBudget(operatorPause(parts.holds)),
 	})
 	if limit := result.UsageLimit; limit != nil && (err != nil || result.IsError) && parts.usageLimits != nil {
 		refusal := runstate.UsageLimitExhaustion{

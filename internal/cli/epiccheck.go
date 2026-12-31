@@ -690,7 +690,7 @@ func (e epicChecks) judge(ctx context.Context, request epiccheck.Request, spent 
 		AccountAlias: account.Alias, AccountConfigDir: account.Directory,
 		// The adapter asks the budget, with the account the request carries as
 		// its process starts, whether this call may be charged to it.
-		AskBudget: cfg.AskBudget(),
+		AskBudget: cfg.AskBudget(operatorPause(parts.holds)),
 	})
 	if limit := result.UsageLimit; limit != nil && (err != nil || result.IsError) && parts.usageLimits != nil {
 		refusal := runstate.UsageLimitExhaustion{SchemaVersion: runstate.UsageLimitSchemaVersion, ProductID: cfg.Product.ID, At: time.Now().UTC(),
@@ -710,7 +710,9 @@ func (e epicChecks) judge(ctx context.Context, request epiccheck.Request, spent 
 		// A call the provider refused costs nothing and is sent again; one whose
 		// session started may have cost something and counts toward the limit on
 		// sessions for this check.
-		failed := result.UsageLimit == nil && result.ServerOverload == nil && result.ProviderOutage == nil && (result.SessionID != "" || result.LastEvent != 0)
+		// Nor does one the operator's pause kept from starting: the check stays
+		// owed and is sent once the pause lifts.
+		failed := budget.PausedBy(err) == nil && result.UsageLimit == nil && result.ServerOverload == nil && result.ProviderOutage == nil && (result.SessionID != "" || result.LastEvent != 0)
 		return "", errors.Join(err, write(execution.EventReviewCompleted, ended{Refused: err.Error(), Failed: failed}))
 	}
 	says, err := epiccheck.Recorded(result.FinalText, result.SessionID)
