@@ -185,7 +185,7 @@ What a double, a dotted and a solid edge mean, and which colour an edge takes, a
 
 - The computer's own typeface is for almost everything. The one with letters of one width is for identifiers, paths and commands. Georgia is only for the lines about a document, so they are not taken for its text.
 - Corners: 10 pixels for panels, menus and messages (`--radius`); 8 for cards inside a panel; 6 for buttons and fields; 4 for boxed words.
-- Widths: main pages 76rem, the document page 96rem, a list 48rem, a window over the page 46rem, an epic card 75 characters, a document's text 66 characters. Below 640 pixels labels move above their values. Below 900 the document page shows one column at a time.
+- Widths: main pages 76rem, the document page 96rem, a list 48rem, a window over the page 46rem (the one behind What the states mean is 67rem, so that its picture fits at its own size, and its words keep to 46rem), an epic card 75 characters, a document's text 66 characters. Below 640 pixels labels move above their values. Below 900 the document page shows one column at a time.
 
 ### The parts
 
