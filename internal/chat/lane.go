@@ -209,16 +209,17 @@ func (s *Session) proposeLaneCreation(ctx context.Context, outcome *TrackerOutco
 	}
 	s.laneProposals = append(s.laneProposals, pending)
 	outcome.applied("put to the operator as proposal %s in lane %s rather than admitted, because %s: %s%s",
-		pending.ID, pending.Lane, gate, singleLine(proposal.Title, maxSurveyTitleBytes), uncarriedClause(action))
+		pending.ID, pending.Lane, gate, singleLine(proposal.Title, maxSurveyTitleBytes), uncarriedClause(action)+s.uncarriedBuilds(ctx, action))
 }
 
 // uncarriedClause names the arguments of a creation a proposal cannot carry, and
-// is empty for a creation that named none of them.
+// is empty for a creation that named none of them. "builds" has words of its own
+// (uncarriedBuilds), because this role cannot set it afterwards.
 func uncarriedClause(action TrackerAction) string {
 	var dropped []string
 	for _, argument := range action.arguments() {
 		switch argument {
-		case "title", "description", "goal", "relevant_goals", "parent", "class", "kind":
+		case "title", "description", "goal", "relevant_goals", "parent", "class", "kind", "builds":
 		default:
 			dropped = append(dropped, argument)
 		}
@@ -263,7 +264,7 @@ const laneTrackerClause = relevantGoalsClause + "\n\n" + workItemKindClause + "\
 {"actions":[
   {"action":"read","id":"beads-id"},
   {"action":"survey"},
-  {"action":"create","title":"one line","description":"what the work is and what done means","goal":"the goal this work serves","relevant_goals":["other goals the change must not break"],"parent":"beads-id","priority":2,"executor":"conversation:architect","parked":"why nothing should pull it yet","report":"report-id","labels":["bug"],"corrects":["the closed beads-id this correction corrects"],"reason":"why you are admitting it"},
+  {"action":"create","title":"one line","description":"what the work is and what done means","goal":"the goal this work serves","relevant_goals":["other goals the change must not break"],"parent":"beads-id","priority":2,"executor":"conversation:architect","parked":"why nothing should pull it yet","report":"report-id","labels":["bug"],"corrects":["the closed beads-id this correction corrects"],"builds":["document-id"],"reason":"why you are admitting it"},
   {"action":"attribute","id":"beads-id","goal":"the goal it serves","reason":"why"},
   {"action":"update","id":"beads-id","title":"one line","description":"replacement text","note":"text appended to the item's notes","relevant_goals":["goals the change must not break"],"kind":"feature","executor":"conversation:architect","corrects":["a further closed beads-id this correction covers"],"reason":"why"},
   {"action":"label","id":"beads-id","add":"bug","reason":"why this item carries the label"},
@@ -288,6 +289,8 @@ That example lists every action you have, beside "handle" on a report addressed 
 - A "reparent" needs the item and its new parent both to carry your lane label.
 - "priority" is yours to set freely inside your lane, and a "create" that names one is placed at it.
 - Where your lane is a standing goal, a "create" naming in "corrects" the closed items whose landed work breaks it is a correction for a broken standing goal: it is admitted at the priority it names, or at priority 1 where it names none, its notes record each closed item it corrects, a correction naming an item an open correction already names is refused so you widen that one with an "update" naming the further closed items in "corrects", and one pass admits at most three.
+
+` + buildsClause + ` Your creation still may not name a passage in "passages". You have no "serves", so where you learn later that what an item says it builds is wrong, tell the Lead Product Manager.
 
 ` + observedClause + `
 

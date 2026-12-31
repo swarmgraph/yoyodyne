@@ -49,6 +49,8 @@ func runDocument(ctx context.Context, args []string, stdout, stderr io.Writer) i
 		return documentCommand(ctx, "behind", args[1:], 0, stdout, stderr, documentBehind)
 	case "due":
 		return documentCommand(ctx, "due", args[1:], 0, stdout, stderr, documentDue)
+	case "builds":
+		return runDocumentBuilds(ctx, args[1:], stdout, stderr)
 	case "check":
 		return documentCommand(ctx, "check", args[1:], 1, stdout, stderr, documentCheckOne)
 	case "judge":
@@ -78,6 +80,8 @@ Commands:
   behind          list the documents whose code has changed since they were last checked
   due             list the documents due, what their last check found, and the
                   week's budget for document upkeep
+  builds          list the work items that name a document marked proposed or
+                  partly built and do not say whether they build it, 20 at a time
   check <id>      make the quick check of that one document against the target
                   branch now, record what it found, and spend against the budget
   update <document>
@@ -90,7 +94,8 @@ Commands:
 
 All but check, update, judge and tree read only the documents' headers, the record of
 document checks and the target branch's history, and spend nothing; tree also
-reads the documents' text, and spends nothing either. Check asks
+reads the documents' text, and builds the work items, and neither spends anything
+either. Check asks
 the lightest model of the architect's provider about the one document named and
 nothing else; epic mode never refuses it. Options: --config <path>, --json.
 

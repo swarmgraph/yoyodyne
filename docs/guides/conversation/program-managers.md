@@ -70,7 +70,10 @@ Lead Product Manager's does. At `human` the creation is not admitted. It is put 
 you as a proposal with the lane named on the card, and approving it creates the
 item in the lane. A proposal carries the title, description, goal, relevant goals, parent, and
 class. Anything else the creation named, such as its priority, is listed in the
-result for the instance to set once the item is admitted. At `automatic` it is
+result for the instance to set once the item is admitted. The one exception is
+[the documents the item builds](../configuration/goals.md#the-documents-an-item-builds),
+which this role cannot set afterwards: the result says who will be asked for them,
+or that the instance should tell the Lead Product Manager. At `automatic` it is
 admitted against a goal you approved, through the same duplicate-admission guard
 and the same done-condition check. A goal whose document nobody approved puts it
 to you as a proposal instead. Close and retire are refused everywhere. An

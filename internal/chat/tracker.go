@@ -167,7 +167,8 @@ const (
 	// item already in the backlog serves, each at its document's current
 	// revision, as "passages" on a creation records them at admission. It adds
 	// those lines to the notes, and one for each passage "ended" names as no
-	// longer served, and changes nothing else. See passageserving.go.
+	// longer served, and changes nothing else. See passageserving.go. The
+	// documents an item builds are recorded the same way (documentsbuilt.go).
 	actionServes = "serves"
 	actionUpdate = "update"
 	// actionLabel adds one label to an item or takes one off. It is its own
@@ -342,9 +343,9 @@ const (
 var trackerActionArguments = map[string][]string{
 	actionRead:           {"report", "amendment", "offset"},
 	actionSurvey:         {"offset", "text"},
-	actionCreate:         {"title", "description", "goal", "parent", "priority", "class", "kind", "executor", "parked", "directive", "report", "labels", "distinct_from", "relevant_goals", "corrects", "epic_check", "epic_comment", "epic_finding", "epic_build_piece", "passages"},
+	actionCreate:         {"title", "description", "goal", "parent", "priority", "class", "kind", "executor", "parked", "directive", "report", "labels", "distinct_from", "relevant_goals", "corrects", "epic_check", "epic_comment", "epic_finding", "epic_build_piece", "passages", "builds"},
 	actionAttribute:      {"goal"},
-	actionServes:         {"passages", "ended"},
+	actionServes:         {"passages", "ended", "builds", "builds_ended"},
 	actionUpdate:         {"title", "description", "note", "executor", "relevant_goals", "kind", "corrects"},
 	actionLabel:          {"add", "remove"},
 	actionReparent:       {"parent"},
@@ -594,6 +595,13 @@ type TrackerAction struct {
 	// Ended are the passages the item no longer serves, and are taken by "serves"
 	// alone.
 	Ended []ServedPassage `json:"ended,omitempty"`
+	// Builds are the documents the work builds, taken by a creation and by
+	// "serves" (documentsbuilt.go). A list that is there and empty answers that it
+	// builds none, so nil and empty are told apart.
+	Builds []string `json:"builds,omitzero"`
+	// BuildsEnded are the documents the item no longer builds, and are taken by
+	// "serves" alone.
+	BuildsEnded []string `json:"builds_ended,omitempty"`
 	// Parent is a pointer so that detaching an item is expressible: an empty
 	// parent removes the one the tracker records, and an absent one leaves it
 	// alone.
@@ -1648,8 +1656,10 @@ func (a TrackerAction) validateArguments() []error {
 		problems = append(problems, a.epicFindingProblems()...)
 		problems = append(problems, a.epicBuildPieceProblems()...)
 		problems = append(problems, a.passageProblems()...)
+		problems = append(problems, a.buildsProblems()...)
 	case actionServes:
 		problems = append(problems, a.passageProblems()...)
+		problems = append(problems, a.buildsProblems()...)
 	case actionClose:
 		problems = append(problems, a.deliveredByProblems()...)
 	case actionWithdraw:
@@ -1848,7 +1858,7 @@ func (a TrackerAction) validateArguments() []error {
 		}
 	}
 	problems = append(problems, goal.ValidateRelevant(a.RelevantGoals))
-	problems = append(problems, a.writtenPassageLineProblem())
+	problems = append(problems, writtenLineProblem(a.Note+"\n"+a.Reason+"\n"+string(a.Parked)))
 	return problems
 }
 
@@ -1920,6 +1930,12 @@ func (a TrackerAction) arguments() []string {
 	}
 	if len(a.Ended) > 0 {
 		carried = append(carried, "ended")
+	}
+	if a.Builds != nil {
+		carried = append(carried, "builds")
+	}
+	if len(a.BuildsEnded) > 0 {
+		carried = append(carried, "builds_ended")
 	}
 	if a.Parent != nil {
 		carried = append(carried, "parent")
@@ -2734,6 +2750,16 @@ func (s *Session) carryOutTrackerAction(ctx context.Context, outcome *TrackerOut
 			outcome.Failure = refusal
 			return
 		}
+		// So is a document it says it builds that is not one to build, and a
+		// creation naming a document still to be built that says nothing about it.
+		building, refusal := s.builtDocuments(ctx, action.Builds)
+		if refusal == "" {
+			refusal = s.unansweredBuild(ctx, action)
+		}
+		if refusal != "" {
+			outcome.Failure = refusal
+			return
+		}
 		// Work created under an item in a named epic is outside that epic, so it is
 		// refused unless it is a piece judged for joining in this same act.
 		if !s.createsJoiningPiece(action) {
@@ -2785,7 +2811,7 @@ func (s *Session) carryOutTrackerAction(ctx context.Context, outcome *TrackerOut
 			// that wording leaves the attribution alone — which is the whole of what
 			// identity is for, and it has to be true of the moment the item is made
 			// or it is true of nothing.
-			Notes:  s.trackerProvenance(creation.note, action.Reason) + "\n\n" + s.options.Goals.NoteFor(action.Goal) + passagesNote(serving, nil) + s.classNote(action.Class) + directiveNote(prompting) + reportNote(cited) + distinctionNote(distinct, action.DistinctFrom) + s.correctionNote(corrected) + lane + s.parkedNote(action.Parked),
+			Notes:  s.trackerProvenance(creation.note, action.Reason) + "\n\n" + s.options.Goals.NoteFor(action.Goal) + passagesNote(serving, nil) + buildsNote(building, nil, action.buildsNothing()) + s.classNote(action.Class) + directiveNote(prompting) + reportNote(cited) + distinctionNote(distinct, action.DistinctFrom) + s.correctionNote(corrected) + lane + s.parkedNote(action.Parked),
 			Parent: action.parent(),
 			// The executor is set as the item is admitted rather than after it,
 			// because the harness may choose an item the moment it is in the queue: a

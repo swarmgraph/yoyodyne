@@ -518,8 +518,8 @@ ten passages named most recently.
 The same two roles end a link with `serves` too, by naming the passage in
 `ended`, at most ten at a time, with the reason. They do so when the work goes on
 and the document no longer has the passage, or its words have changed so that the
-work no longer carries them out. One action may give `passages`, `ended` or both,
-and is refused where one passage is in both. The harness adds
+work no longer carries them out. One action is refused where one passage is in
+both lists. The harness adds
 `No longer serves passage: v1-goals p12.3` to the notes and changes nothing
 earlier in them. The newest line of either kind decides, so a passage ended by
 mistake is named again in `passages`. An ended passage takes none of the ten
@@ -541,6 +541,45 @@ The document's writer names the same work from the other side, in
 names an item serving other passages of the document, and not the edited one, goes
 back to its writer. An item that names no passage of the document is accepted, and
 a passage it no longer serves is not one it names.
+
+### The documents an item builds
+
+A work item can also say which documents it builds: the designs, specifications,
+decisions, part descriptions and guides whose wanted work its change makes true.
+The role creating the item says so in `builds`, at most three documents by their
+identifiers, and the harness adds a line for each to the item's notes, once it has
+found the document on the target branch:
+`Builds document: lending-tools at revision 4`. An empty list, `"builds":[]`,
+says the item builds none, and adds `Builds no document`.
+
+An item that only mentions a document does not build it, and only its writer
+knows which it is. So where the title or description in a `create` names a
+document marked proposed or partly built and the action gives no `builds`, the
+creation is refused back. The refusal names the document and gives both answers
+as they are to be written. A document is named by its path, by its file name, or
+by an identifier of three or more words, or of two or more with a digit in it;
+an identifier such as `dashboard`, written alone, is taken as the ordinary word.
+
+The Lead Product Manager, the development manager and a program manager creating
+an item in its own lane may all give `builds`. The first two can also say it of an
+item already admitted, open or closed, with `serves`, and end a link by naming the
+document in `builds_ended`, which adds `No longer builds document: lending-tools`.
+A `serves` gives at least one of its four lists: `passages`, `ended`, `builds` and
+`builds_ended`. The newest line for a document decides. An empty `builds` is
+refused on an item that says it builds a document, because that link is ended by
+name. Any other text a role gives in a conversation for an item's notes, such as a
+note, a reason, or a document that answers the item, is refused where it holds one
+of these lines.
+
+Some items are never asked: one made from a proposal, one the harness filed or a
+person created by hand, one whose description was changed afterwards, and one whose
+document was built then and is partly built now. `yoyo document builds` lists each
+that names a document marked proposed or partly built and has none of the three
+lines, at most 20 at a time with how many are left: unfinished items first, those
+of open epics before the rest, then closed ones. An item that closed before
+15:00 PST on December 30, 2026, when this began, is not listed. The Lead Product
+Manager's recurring pass is handed the same list and settles each item with
+`serves`; nothing on it waits on you, and nothing is held back by it.
 
 ## What a change upstream leaves stale
 
