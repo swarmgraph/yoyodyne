@@ -9,22 +9,22 @@ covers:
     - internal/dashboard/token.go
     - internal/slack/supervise.go
     - internal/mcpcredential
-checked_at: eac1a331e92231fab661356b68cf64011678da55
-built: proposed
+checked_at: 575fea716704a06554ea5e45e94a219bf123f29a
+built: partly built
 parent: developer-runs
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
-    at: 2026-12-25T23:20:09.786946Z
-    reason: Resends the December 25 ruling on the Slack token file (yoyodyne-gqz1u), point 5 and build piece 4, unchanged in substance. The merge queue's reviewer refused document-7092.1 because 'What was asked' named the Slack token test item by its number alone; it is now named by what it is, and so is the item point 5 answers. Read at main fc2479b8.
+    at: 2026-12-31T01:48:27.372471Z
+    reason: 'yoyodyne-hczrn: answers the merge queue reviewer''s refusal of document-242.1. Its last list said the dashboard design still had to be corrected, and that correction landed first, which made the sentence false. The list of corrections owed to other designs is replaced by the rule that this decision is followed wherever a design still names an older place, so a design landing its own correction cannot make this text wrong again. Everything else in the section is unchanged from the text the reviewers checked. The code it describes was not changed between 755d820826cd and 575fea716. The mark becomes partly built. No decision changes.'
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-25T23:20:09.786946Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7122, for document-7122.1 under the automatic approval policy
+    at: 2026-12-31T01:48:27.372471Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 265, for document-265.1 under the automatic approval policy
 ---
 Part of: overview > developer-runs
 
@@ -118,4 +118,23 @@ Each is bounded and verified on its own. Turning them into work items and their 
 
 ## Follow-on
 
-Once piece 1 lands, the invariant on harness services is widened to cover every secret the harness keeps, not only those that open its own services, and the designs for tools through the harness and for the dashboard stop offering the keychain. That widening is recorded. Once piece 4 lands, `slack.env` is gone from what the Slack setup guide offers, and this decision's built state is revised from what the code then does.
+This section was read against the code on main at 755d820826cd on December 30, 2026. No test was run for it.
+
+Built:
+
+- **Pieces 1 and 2, secrets as files and the move out of the keychain,** with the item that moves the harness's secrets out of the keychain (yoyodyne-awr8t), December 25, 2026, apart from one check named below. The Slack tokens, the dashboard's tokens and each outside tool server's credential are read from owner-only files in the services folder.
+  - At each start the supervisor moves what an earlier build left of the product's own secrets, in the keychain or under `projects/<product>/mcp/` (`internal/runstate/keychainmove.go`, `internal/harnesssecrets/harnesssecrets.go`, `internal/mcpcredential/mcpcredential.go`). `yoyo doctor` names any of those still there.
+  - A person's own token for the one dashboard belongs to the machine and not to a product, so the supervisor does not move it. The one dashboard moves it as it starts, before it reads the token (`internal/cli/directordashboard.go`).
+  - Where a keychain entry and its services file hold different values, the entry is left, and the program that tried the move says so, as point 5 rules for `slack.env`.
+  - A configuration may still say `keychain` where it names a store. That word now means the secret's file in the services folder.
+- **Piece 4, moving the Slack tokens out of `slack.env`** (yoyodyne-tejwj), December 27, 2026 (`internal/harnesssecrets/slackenv.go`). The test that no launch carries a Slack token no longer exempts that file. The Slack setup guide no longer offers it, and says how tokens still in it are moved.
+- **The rule on harness services** covers every secret the harness keeps: [no session reaches a service the harness runs for itself, or any secret it keeps](invariants/harness-services-are-out-of-every-session-reach.md).
+
+Not built:
+
+- **Piece 3, the live check against things that exist.** The harness runs its own live sandbox checks each day, but none of them yet tries a socket, a file or a keychain entry the harness made. Its item is open (yoyodyne-ifd.435.113), and [the design for the live sandbox checks](../designs/live-sandbox-checks.md) says where it goes.
+- **One check of piece 2: `yoyo doctor` does not look for a person's token for the one dashboard.** Point 2 has it name any harness entry still in the keychain. It asks only for the product's own (`internal/doctor/secrets.go`), so an entry named `yoyo-director-dashboard.<name>` that the one dashboard could not move is said only where that dashboard writes what it did. Doctor is to ask for the entry of each person bound under `dashboard.people` in the director's configuration, where that configuration exists, and give starting the one dashboard as the remedy. Expected at about 150 changed lines with its tests.
+
+What has been seen live until piece 3 lands comes from one developer run on Claude Code, on December 24, 2026. The sandbox refused it both listing the services folder and reading a token file in it ([the record of that run](../history/diagnoses/yoyodyne-ifd-428-126-4-33-services-folder.md)). That run did not show what happens on connecting to a socket that exists in the folder, or on reading a keychain password. It says nothing about a reviewer, a management role or any Codex session. For those, the refusal rests on the settings each adapter writes.
+
+This decision says where a secret is kept. Where a design still names an older place for one, this decision is the one to follow, and the design is corrected in a revision of its own.
