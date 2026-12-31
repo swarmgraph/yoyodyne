@@ -3444,8 +3444,9 @@ span.tree-caret {
   border-color: var(--tone);
 }
 
+/* Wide enough for the picture of the states at its own size. */
 .states-dialog {
-  width: min(46rem, calc(100vw - 1rem));
+  width: min(67rem, calc(100vw - 1rem));
   max-height: 90vh;
   overflow: auto;
   padding: 1rem 1.25rem 1.25rem;
@@ -3461,6 +3462,19 @@ span.tree-caret {
 
 .states-dialog h3 {
   margin-top: 1rem;
+}
+
+.states-picture {
+  overflow-x: auto;
+}
+
+.states-picture img {
+  display: block;
+  max-width: none;
+}
+
+.states-words {
+  max-width: 46rem;
 }
 
 .states-words dt {

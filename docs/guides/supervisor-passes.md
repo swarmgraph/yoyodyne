@@ -53,7 +53,7 @@ services:
       max_hold: 15s        # the longest one cleanup holds the store; 20s at most
 ```
 
-Each pass takes twenty steps, in this order, and each is recorded:
+Each pass takes twenty-one steps, in this order, and each is recorded:
 
 - **provider** — whether the provider is answering, read from the product's
   [outage record](waiting-out-a-provider-or-network.md#waiting-out-a-provider-nobody-can-reach). While it stands,
@@ -381,6 +381,16 @@ Each pass takes twenty steps, in this order, and each is recorded:
   reported once, however many passes find it and across restarts of the
   supervisor. It is not a check a change must pass, since the export changes
   with every note.
+- **`item-moves`** — every unfinished work item's state compared with the one
+  the last pass read, to see that each item moved only as
+  [the list of moves](dashboard-backlog-delivery-and-document-pages.md) says it
+  may. The states an item's runs show it passed through in between are taken into
+  account. For a move the list does not have, the step begins `MOVES THE LIST
+  DOES NOT HAVE`, and files one report for the architect, naming both states, the
+  item and the time. Another item making the same move adds no report until that
+  one is handled. The states are kept in `work-item-states.json` in the product's
+  state folder. When that file is lost or cannot be read, one comparison is
+  missed and nothing else happens.
 - **`sandbox`** — the live checks of the installed Claude Code's sandbox
   ([the design](../designs/live-sandbox-checks.md)): that a developer and a
   reviewer session start, and that a developer can read outside its worktree,

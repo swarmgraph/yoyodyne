@@ -806,9 +806,35 @@ var workItemsView = (function () {
     list.appendChild(make("dd", "", words));
   }
 
+  // drawPicture is the states and moves as one picture. It is drawn at its own
+  // size in a box that scrolls sideways where the window is narrower, and the
+  // words under it say the same.
+  function drawPicture(into) {
+    var picture = make("img", "");
+    picture.src = "assets/states.svg";
+    picture.alt = "A picture of the states of a work item and the moves between them. The lists below say the same in words.";
+    var box = make("div", "states-picture");
+    box.setAttribute("role", "region");
+    box.setAttribute("aria-label", "The states and moves as a picture");
+    box.setAttribute("tabindex", "0");
+    box.appendChild(picture);
+    into.appendChild(box);
+  }
+
+  function drawMoves(into) {
+    into.appendChild(make("h3", "", "How items move"));
+    var moves = make("dl", "states-words");
+    reading.moves.forEach(function (move) { defined(moves, move.from + ", to " + move.to, move.says); });
+    into.appendChild(moves);
+  }
+
   function drawStates() {
     var into = at("states-list");
+    if (states.open) {
+      return;
+    }
     empty(into);
+    drawPicture(into);
     into.appendChild(make("h3", "", "The five steps"));
     into.appendChild(make("p", "", reading.steps_say));
     var steps = make("dl", "states-words");
@@ -821,6 +847,7 @@ var workItemsView = (function () {
       state.details.forEach(function (detail) { defined(details, detail.name, detail.says); });
       into.appendChild(details);
     });
+    drawMoves(into);
   }
 
   // The list opens from its link and from the address that link names.

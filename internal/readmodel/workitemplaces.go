@@ -112,7 +112,7 @@ type workItemPlacer struct {
 // readWorkItemList places every item in listed, the listing the standing
 // was answered from.
 func readWorkItemList(ctx context.Context, sources Sources, standing *Standing, places *queuePlaces, scope EpicScope, listed []beads.WorkItem, listedErr error) *WorkItemList {
-	list := &WorkItemList{ObservedAt: standing.ObservedAt, States: WorkItemStates(), Steps: WorkItemSteps(), StepsSay: WorkItemStepsSay,
+	list := &WorkItemList{ObservedAt: standing.ObservedAt, States: WorkItemStates(), Steps: WorkItemSteps(), StepsSay: WorkItemStepsSay, Moves: WorkItemMoves(),
 		Items: []WorkItemRow{}, Priorities: []WorkItemPriorityCount{}, WithFinished: true, Decisions: map[string]WorkItemDecision{}, Publishing: []DocumentPublishing{}}
 	switch {
 	case sources.Tracker == nil:

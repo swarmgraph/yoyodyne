@@ -84,8 +84,10 @@ run it. Nothing stopped, so it needs no decision:
 The five bars count steps: held back, ready, being worked on, approved, merged.
 A step is not a share of the work done. A stopped item keeps the step its run
 had reached, and says so. An item whose step is not known, and one closed with
-no merge recorded, has no bars. **What the states mean**, beside the heading, lists
-every state, detail and step in a sentence each.
+no merge recorded, has no bars. **What the states mean**, beside the heading, opens
+a picture of the states and the moves between them. Under it is a list of every
+step, every state with its details, and every move with what causes it, in a
+sentence each. In a narrow window the picture scrolls sideways.
 
 At first the list leaves out items that are held back, ready, merged, or closed with
 no merge recorded, and shows an item whose record could not be read. **Filter**

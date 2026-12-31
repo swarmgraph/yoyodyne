@@ -1585,6 +1585,8 @@ func (s *Server) serveAsset(writer http.ResponseWriter, request *http.Request) {
 	switch {
 	case strings.HasSuffix(name, ".css"):
 		writer.Header().Set("Content-Type", "text/css; charset=utf-8")
+	case strings.HasSuffix(name, ".svg"):
+		writer.Header().Set("Content-Type", "image/svg+xml")
 	case strings.HasSuffix(name, ".js"):
 		writer.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 	default:

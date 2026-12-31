@@ -556,7 +556,9 @@ test("a dashboard that stops answering leaves the list, marked out of date", asy
   await expect(rows(page)).toHaveCount(18);
 });
 
-test("what the states mean is one press away, with the five steps", async ({ page }) => {
+test("what the states mean is one press away, with the five steps and every move", async ({ page }) => {
+  let listed;
+  await change(page, (body) => { listed = body; });
   await openItems(page);
   await press(page, "#explain", "Enter");
   const states = page.locator("#states");
@@ -565,11 +567,43 @@ test("what the states mean is one press away, with the five steps", async ({ pag
   for (const step of ["Step 1: Held back", "Step 2: Ready", "Step 3: Being worked on", "Step 4: Approved", "Step 5: Merged"]) {
     await expect(states.getByText(step, { exact: true })).toHaveCount(1);
   }
-  await expect(states.locator("dd")).toHaveCount(5 + 34);
+  const words = await states.locator("dd").allTextContents();
+  const said = (list) => list.map((one) => one.says);
+  expect(words).toEqual([...said(listed.steps), ...said(listed.states.flatMap((state) => state.details)), ...said(listed.moves)]);
+  expect(listed.moves.length).toBeGreaterThan(40);
+  for (const word of words) {
+    expect(word.trim(), "every state, detail and move has its sentence").not.toBe("");
+  }
   await page.keyboard.press("Escape");
   await expect(states).toBeHidden();
   await expect(page.locator("#explain")).toBeFocused();
 });
+
+for (const colorScheme of ["light", "dark"]) {
+  test(`the picture of the states is drawn at its own size in the ${colorScheme} colours`, async ({ page }, info) => {
+    await page.emulateMedia({ colorScheme });
+    await openItems(page);
+    await press(page, "#explain", "Enter");
+    const box = page.locator("#states .states-picture");
+    const picture = box.getByRole("img");
+    await expect(picture).toBeVisible();
+    await expect(picture).toHaveAccessibleName(/The lists below say the same in words/);
+    await expect.poll(() => picture.evaluate((img) => img.complete && img.naturalWidth)).toBe(1000);
+    expect((await picture.boundingBox()).width, "its words are not shrunk to fit the window").toBe(1000);
+    // Only the picture's own box scrolls sideways, and by keyboard too.
+    await noSidewaysScroll(page);
+    expect(await page.locator("#states").evaluate((dialog) => dialog.scrollWidth - dialog.clientWidth)).toBeLessThanOrEqual(0);
+    const hidden = await box.evaluate((one) => one.scrollWidth - one.clientWidth);
+    if (info.project.name === "phone") {
+      expect(hidden).toBeGreaterThan(0);
+      await box.focus();
+      await page.keyboard.press("ArrowRight");
+      await expect.poll(() => box.evaluate((one) => one.scrollLeft)).toBeGreaterThan(0);
+    } else {
+      expect(hidden).toBe(0);
+    }
+  });
+}
 
 test("a run's row says when the run entered its phase in local time, and one with no such record says so", async ({ page }) => {
   // The page adds the year to a time in another year than its clock's, so the
