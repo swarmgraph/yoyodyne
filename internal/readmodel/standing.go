@@ -1505,6 +1505,11 @@ type Standing struct {
 	// head (main_forge_checks); nil where none has been recorded.
 	MainForgeChecks *MainChecks `json:"main_forge_checks,omitempty"`
 
+	// SectionHealth is when each section KeptSections keeps was read and, where
+	// the latest reading of it failed, why, by the section's name. Only a surface
+	// that keeps the sections fills it.
+	SectionHealth map[string]SectionHealth `json:"section_health,omitempty"`
+
 	// Titles is this reading's one listing of the tracker, which the rendered
 	// lines show every work item they name against. It is nil where no tracker
 	// was wired, and the unreadable reading where the tracker could not be

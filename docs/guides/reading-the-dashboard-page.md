@@ -706,8 +706,12 @@ plane, and work is still directed from the conversation and the commands above.
   or the spend that fails after one succeeded is not a refusal: the answer is
   the last good reading, whole, with the failure and when it happened under
   `snapshot.failure` and `snapshot.failed_at` beside that reading's age, and
-  the page says the reading is out of date and names the failure. What the
-  read model could read with one source missing is a different thing, and is
+  the page says the reading is out of date and names the failure. A section of
+  the standing whose own records could not be read keeps its last good figures
+  in the same way, with a line under its heading saying when they were read and
+  why nothing newer is shown, while the other sections keep updating. What the
+  read model could read with one source missing is a different thing, as is a
+  section never read since the dashboard started, and is
   said inside the answer line by line — the page says that line could not be
   read in place of its count, as the terminal does, and lists the reason under
   the counts, rather than counting an unreadable line as empty.

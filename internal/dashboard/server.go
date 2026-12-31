@@ -169,6 +169,11 @@ const policy = "default-src 'none'; script-src 'self'; style-src 'self'; img-src
 // Reader is the read model as the server is handed it. It is an interface so
 // the security conventions can be driven without a state directory, which is
 // the only way a refusal nobody may weaken gets a test that holds it.
+//
+// A reading whose source cannot be read is returned as an error, never as an
+// empty reading with the reason inside it: the error is what keeps the last
+// good one on the page. A problem said inside a reading is for figures that are
+// there and incomplete.
 type Reader interface {
 	// Standing reads the read model. An error is a refusal of the whole answer,
 	// never a partial one: what the read model could answer with a source missing
@@ -177,7 +182,7 @@ type Reader interface {
 	// Throughput reads what landed over the model's two windows. It is a second
 	// reading rather than part of the first because it reads every recorded run
 	// rather than the ones in flight. The same rule holds: an error refuses the
-	// whole answer, and a source missing is said inside it.
+	// whole answer, and a run record that would not read is named inside it.
 	Throughput(ctx context.Context) (readmodel.Throughput, error)
 	// Spend reads what the harness spent over the last twenty-four hours and
 	// the last seven local days, and what each of the last thirty days cost. It
@@ -288,6 +293,10 @@ type Server struct {
 	// placed is the last list of work items a standing could work out
 	// (workitems.go).
 	placed placedWorkItems
+	// sections is the last good reading of each section of the standing, which a
+	// standing that could not read one is served with. Only the standing's own
+	// build uses it, and one runs at a time.
+	sections readmodel.KeptSections
 	// words is the words last worked out for the documents' agreed passages.
 	words heldWords
 	// hosts is every Host header that names the bound address or an allowed
@@ -385,6 +394,7 @@ func withSnapshots(s *Server) *Server {
 		// A build told to stop is not a whole reading, so its list is not kept.
 		if err == nil && ctx.Err() == nil {
 			s.placed.keep(standing)
+			s.sections.Keep(&standing)
 		}
 		return standing, err
 	})
@@ -1521,20 +1531,20 @@ func (s *Server) serveSummary(writer http.ResponseWriter, request *http.Request)
 		return
 	}
 	in := readmodel.SummaryInputs{Period: period}
-	if reading, err := s.standing.latest(request.Context()); err != nil {
+	if reading, age, err := s.standing.latestWithAge(request.Context()); err != nil {
 		in.StandingProblem = err.Error()
 	} else if standing, ok := reading.(readmodel.Standing); ok {
-		in.Standing = &standing
+		in.Standing, in.StandingHealth = &standing, age.health("the standing")
 	}
-	if reading, err := s.throughput.latest(request.Context()); err != nil {
+	if reading, age, err := s.throughput.latestWithAge(request.Context()); err != nil {
 		in.ThroughputProblem = err.Error()
 	} else if throughput, ok := reading.(readmodel.Throughput); ok {
-		in.Throughput = &throughput
+		in.Throughput, in.ThroughputHealth = &throughput, age.health("the throughput")
 	}
-	if reading, err := s.spend.latest(request.Context()); err != nil {
+	if reading, age, err := s.spend.latestWithAge(request.Context()); err != nil {
 		in.SpendProblem = err.Error()
 	} else if spend, ok := reading.(readmodel.Spend); ok {
-		in.Spend = &spend
+		in.Spend, in.SpendHealth = &spend, age.health("the spend")
 	}
 	s.serveReading(writer, request, func(context.Context) (any, error) { return readmodel.Summarize(in), nil })
 }

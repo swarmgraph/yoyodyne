@@ -1091,6 +1091,15 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			"asked for a tool not on the caller's list: 1 refused",
 			"1 act call(s) in the record may or may not have happened",
 		},
+		// A section shown from an earlier reading says when it was read and why
+		// nothing newer is shown, beside its figures or its having nothing in it.
+		"sections-out-of-date": {
+			`<p class="stale" id="mcp-out-of-date" role="status">The latest reading of the MCP calls failed at 14:05 UTC — the record of MCP calls could not be read: permission denied — so what is shown was read at 13:50 UTC and may be out of date.</p>`,
+			"1 act call(s) in the record may or may not have happened",
+			"The latest reading of the conversations with a turn in flight failed at 14:05 UTC",
+			"No conversation has a turn in flight.",
+			"The latest reading of the records not yet shared with the team failed at 14:05 UTC",
+		},
 		"mcp-calls-unreadable": {"Could not be read: the record of MCP calls could not be read: read the MCP call record 20260919-4242.jsonl: permission denied"},
 		// Each intake query by its name and the line the read model writes for
 		// it, the words yoyo status prints; the standing carries no message's

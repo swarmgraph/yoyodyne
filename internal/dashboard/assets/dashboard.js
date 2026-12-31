@@ -306,6 +306,52 @@ var standingWarningAgeSeconds = 5 * 60;
     section(id, "empty", text + (old ? " That was read at " + old + " and is out of date, so it may not be so now." : ""));
   }
 
+  // keptSections is the sections of the standing each panel draws that keep
+  // their last good figures where the latest reading of them failed.
+  var keptSections = {
+    "work-items": ["running", "not_startable"],
+    roles: ["working"],
+    reports: ["reports"],
+    queues: ["merge_queues"],
+    spend: ["usage_windows"],
+    interventions: ["owner_interventions"],
+    raised: ["raised_items"],
+    mcp: ["mcp_calls"],
+    intake: ["intake_queries"]
+  };
+
+  // outOfDate is the sentence each named section shown from an earlier reading
+  // calls for: when it was read, and why nothing newer is shown.
+  function outOfDate(names) {
+    var sections = (model.standing && model.standing.section_health) || {};
+    return names.map(function (name) { return sections[name]; }).filter(function (health) {
+      return health && health.failure && health.taken_at;
+    }).map(function (health) {
+      return "The latest reading of " + health.what + " failed at " + moment(health.failed_at) + " — " + health.failure +
+        " — so what is shown was read at " + moment(health.taken_at) + " and may be out of date.";
+    });
+  }
+
+  // renderOutOfDate puts those sentences under the heading of each panel. The
+  // element is made the first time a panel needs one.
+  function renderOutOfDate() {
+    Object.keys(keptSections).forEach(function (id) {
+      var said = outOfDate(keptSections[id]).join(" ");
+      var note = document.getElementById(id + "-out-of-date");
+      if (!note && said) {
+        var head = document.getElementById(id + "-heading").parentNode;
+        note = el("p", "stale");
+        note.setAttribute("id", id + "-out-of-date");
+        note.setAttribute("role", "status");
+        head.parentNode.insertBefore(note, head.nextSibling);
+      }
+      if (note) {
+        note.textContent = said;
+        setHidden(note, !said);
+      }
+    });
+  }
+
   // foldEmptySections hides every section that was read and has nothing in it
   // and names them together on the one line at the foot, and shows again, in
   // its own place, each that has something. The line's words change only when
@@ -314,6 +360,7 @@ var standingWarningAgeSeconds = 5 * 60;
     namedOnLine = foldable.filter(function (each) {
       var node = document.getElementById(each.id);
       var empty = node.getAttribute("data-state") === "empty" && !(each.reading && oldReading(each.reading, each.listed)) &&
+        outOfDate(keptSections[each.id] || []).length === 0 &&
         // Spend shows the provider usage readings whatever the spend is.
         !(each.id === "spend" && document.getElementById("usage-limits").firstChild);
       // Open epics is hidden and shown by renderEpics, by the mode.
@@ -1283,6 +1330,7 @@ var standingWarningAgeSeconds = 5 * 60;
   function renderTeamBranchUpdate(standing) {
     var list = document.getElementById("team-branch-update");
     var said = standing && standing.team_branch_update_says ? standing.team_branch_update_says : [];
+    said = outOfDate(["team_branch_updates"]).concat(said);
     var problem = standing && standing.team_branch_update_problem ? standing.team_branch_update_problem : "";
     if (!list) {
       if (!problem && said.length === 0) {
@@ -1312,6 +1360,7 @@ var standingWarningAgeSeconds = 5 * 60;
     var list = document.getElementById("team-merge");
     var said = standing && standing.waiting_for_team_merge_says ? standing.waiting_for_team_merge_says : [];
     var problem = standing && standing.waiting_for_team_merge_problem ? standing.waiting_for_team_merge_problem : "";
+    said = outOfDate(["waiting_for_team_merge", "batch_pull_request", "records_not_shared"]).concat(said);
     if (standing && standing.batch_pull_request_problem) {
       said = said.concat([standing.batch_pull_request_problem]);
     }
@@ -1331,7 +1380,7 @@ var standingWarningAgeSeconds = 5 * 60;
         return;
       }
       list = el("ul", "team-merge");
-      list.id = "team-merge";
+      list.setAttribute("id", "team-merge");
       list.setAttribute("aria-label", "Waiting for the team's merge");
       banner.parentNode.insertBefore(list, banner.nextSibling);
     }
@@ -4954,6 +5003,7 @@ var standingWarningAgeSeconds = 5 * 60;
     renderRaised();
     renderMCP();
     renderIntake();
+    renderOutOfDate();
     foldEmptySections();
     renderProblemsLink(model.standing);
   }

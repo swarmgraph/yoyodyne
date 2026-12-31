@@ -357,6 +357,9 @@ type Accomplishment struct {
 	Problem string `json:"problem,omitempty"`
 }
 
+// Unread is why the spend log could not be read, as Spend.Unread.
+func (a Accomplishment) Unread() error { return unreadBecause(a.Problem) }
+
 // The conversation events that say a turn changed something, and the tracker
 // actions that read rather than change.
 var (

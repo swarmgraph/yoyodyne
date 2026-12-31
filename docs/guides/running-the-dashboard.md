@@ -245,6 +245,24 @@ of 117 one build took 6.4 seconds, and under more load it passed the tracker's
 thirty-second timeout and the page hung or showed errors exactly when the
 harness was busiest.
 
+A reading that cannot read the records it is made from is a failed build: the
+spend without the event logs, the throughput and the delivery measures without
+the run records, and what the spend accomplished without the spend log. The
+standing is made from many records, so one that cannot be read costs only its
+own section. That section goes on showing what it last read while the others
+keep updating, and `section_health` says of each such section when its figures
+were read (`taken_at`) and, where the latest reading of it failed, what the
+failure said (`failure`) and when (`failed_at`). The sections kept this way are
+`running`, `working`, `not_startable`, `reports`, `merge_queues`, `mcp_calls`,
+`intake_queries`, `waiting_for_team_merge`, `batch_pull_request`,
+`records_not_shared`, `team_branch_updates`, `usage_windows`,
+`owner_interventions` and `raised_items`. A section never read since the
+dashboard started has no `taken_at`, and its problem field, such as
+`running_problem`, says why in place of figures. Otherwise a problem field means
+the figures beside it are this reading's and incomplete. `/api/summary` says
+`out of date, read at …` on each answer made from an earlier reading, with the
+failure in that answer's detail.
+
 The open and ready work a standing shows comes from one listing of the
 tracker shared by every dashboard tab, `yoyo status`, Slack, and the passes on
 the machine, and the tracker is asked for it at most once a minute however many

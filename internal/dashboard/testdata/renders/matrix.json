@@ -397,6 +397,27 @@
       "decide": "closed"
     }
   },
+  "sections-out-of-date": {
+    "page": "ready",
+    "sections": {
+      "waiting": "hidden",
+      "factory": "hidden",
+      "spend": "hidden",
+      "throughput": "hidden",
+      "managers": "hidden",
+      "yours": "empty",
+      "summary": "ready",
+      "work-items": "ready",
+      "roles": "empty",
+      "mcp": "ready"
+    },
+    "popups": {
+      "grouping": "closed",
+      "card": "closed",
+      "report": "closed",
+      "decide": "closed"
+    }
+  },
   "mcp-calls-unreadable": {
     "page": "ready",
     "sections": {

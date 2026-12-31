@@ -12,7 +12,7 @@
 // -update-renders rewrites them.
 //
 // The document model is deliberately small. The script uses getElementById,
-// createElement, textContent, appendChild, removeChild, firstChild, className,
+// createElement, textContent, appendChild, insertBefore, removeChild, firstChild, className,
 // setAttribute, removeAttribute, addEventListener (on an element and on the
 // document), focus, activeElement, getElementsByTagName, isConnected, and value, and this implements those and no more, so a
 // new DOM call in the script fails here loudly rather than passing on a shim
@@ -82,6 +82,18 @@ class Node {
     }
     child.parentNode = this;
     this.childNodes.push(child);
+    return child;
+  }
+  get nextSibling() {
+    return this.parentNode ? this.parentNode.childNodes[this.parentNode.childNodes.indexOf(this) + 1] || null : null;
+  }
+  insertBefore(child, before) {
+    this.appendChild(child);
+    if (before) {
+      this.childNodes.pop();
+      this.childNodes.splice(this.childNodes.indexOf(before), 0, child);
+    }
+    this.ownerDocument.index();
     return child;
   }
   removeChild(child) {
@@ -555,6 +567,14 @@ const pages = [
   { name: "queues-stopped", token: "t", standing: ok(fixture("standing-queues-stopped")), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
   { name: "queues-unreadable", token: "t", standing: ok(fixture("standing-queues-unreadable")), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
   { name: "mcp-calls", token: "t", standing: ok(fixture("standing-mcp-calls")), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
+  // Sections whose latest reading failed, shown as last read with when and why:
+  // one with figures, and two with nothing in them, which keep their place.
+  { name: "sections-out-of-date", token: "t", standing: ok(Object.assign(fixture("standing-mcp-calls"), { section_health: {
+    mcp_calls: { what: "the MCP calls", taken_at: "2026-09-19T13:50:09Z", failure: "the record of MCP calls could not be read: permission denied", failed_at: "2026-09-19T14:05:09Z" },
+    working: { what: "the conversations with a turn in flight", taken_at: "2026-09-19T13:51:09Z", failure: "the conversations could not be read: permission denied", failed_at: "2026-09-19T14:05:09Z" },
+    records_not_shared: { what: "the records not yet shared with the team", taken_at: "2026-09-19T13:52:09Z", failure: "the records not yet shared with the team could not be read: permission denied", failed_at: "2026-09-19T14:05:09Z" },
+    running: { what: "the runs in flight", taken_at: "2026-09-19T14:05:09Z" }
+  } })), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
   { name: "mcp-calls-unreadable", token: "t", standing: ok(fixture("standing-mcp-calls-unreadable")), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
   { name: "intake-queries", token: "t", standing: ok(fixture("standing-intake-queries")), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
   { name: "intake-queries-unreadable", token: "t", standing: ok(fixture("standing-intake-queries-unreadable")), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },

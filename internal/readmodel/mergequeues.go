@@ -433,6 +433,9 @@ type MergeQueueStanding struct {
 	// landedRuns is every run whose change the queue records as landed, with
 	// when, whether or not its entry is still among those above.
 	landedRuns map[string]time.Time
+	// unread says the queue's entries could not be read, so that none is listed
+	// says nothing of whether it has any.
+	unread bool
 	// Open counts the entries the queue has not finished with, which are
 	// waiting to land, and Finished every entry that left it, shown or not.
 	Open     int `json:"open"`
@@ -516,6 +519,7 @@ func readMergeQueue(queues MergeQueues, key runstate.MergeQueueKey, now time.Tim
 	entries, err := queues.Entries(key)
 	if err != nil {
 		problems = append(problems, fmt.Sprintf("the queue for %s could not be read: %v", key.TargetBranch, err))
+		standing.unread = true
 		return standing, strings.Join(problems, "; ")
 	}
 	queues, done := landingsOnce(queues, key)

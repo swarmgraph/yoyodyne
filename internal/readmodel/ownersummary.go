@@ -174,7 +174,13 @@ type SummaryInputs struct {
 	ThroughputProblem string
 	Spend             *Spend
 	SpendProblem      string
-	Period            SummaryPeriod
+	// StandingHealth, ThroughputHealth and SpendHealth say when each reading was
+	// taken and why no newer one replaced it, where its latest failed. The
+	// answers made from it then say so.
+	StandingHealth   SectionHealth
+	ThroughputHealth SectionHealth
+	SpendHealth      SectionHealth
+	Period           SummaryPeriod
 	// Now anchors the period; it defaults to the standing's observation time,
 	// and to the wall clock where there is none.
 	Now time.Time
@@ -212,7 +218,7 @@ func Summarize(in SummaryInputs) OwnerSummary {
 		summary.StartsStopped.Line = summary.StartsStopped.line()
 		summary.Decisions = withStartsStopped(summary.Decisions, *summary.StartsStopped, in.Standing)
 	}
-	if summary.nothing() {
+	if !summary.sayOutOfDate(in, now) && summary.nothing() {
 		summary.Quiet = "Nothing landed, nothing is in progress or blocked, no run ended without landing, nothing needs you, and nothing was spent, " + summary.SinceSays + "."
 	}
 	for _, answer := range summary.answers() {
@@ -221,6 +227,40 @@ func Summarize(in SummaryInputs) OwnerSummary {
 		}
 	}
 	return summary
+}
+
+// sayOutOfDate says on each answer made from an earlier reading when that was
+// read and why, and reports whether any was.
+func (s *OwnerSummary) sayOutOfDate(in SummaryInputs, now time.Time) bool {
+	var running, waiting []SectionHealth
+	if in.Standing != nil {
+		running = in.Standing.outOfDate(sectionRunning, sectionMergeQueues)
+		waiting = in.Standing.outOfDate(sectionNotStartable)
+	}
+	any := false
+	for _, made := range []struct {
+		from    []SectionHealth
+		answers []*SummaryAnswer
+	}{
+		{[]SectionHealth{in.ThroughputHealth}, []*SummaryAnswer{&s.Landed, &s.Published, &s.Failures}},
+		{append(running, in.StandingHealth), []*SummaryAnswer{&s.Moving}},
+		{append(waiting, in.StandingHealth), []*SummaryAnswer{&s.Blocked, &s.Decisions}},
+		{[]SectionHealth{in.SpendHealth}, []*SummaryAnswer{&s.Cost}},
+	} {
+		for _, health := range made.from {
+			if !health.OutOfDate() {
+				continue
+			}
+			any = true
+			for _, answer := range made.answers {
+				if !answer.Unread {
+					answer.Says += "; out of date, read at " + summaryMoment(health.TakenAt, now)
+					answer.Detail = append(answer.Detail, health.says(now))
+				}
+			}
+		}
+	}
+	return any
 }
 
 // nothing reports every answer read and empty, and nothing spent.
