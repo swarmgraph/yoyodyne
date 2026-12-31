@@ -87,3 +87,34 @@ func readBuilds(notes string) (building []BuiltDocument, held bool) {
 func SaysBuildsNothing(notes string) bool {
 	return slices.ContainsFunc(strings.Split(notes, "\n"), func(line string) bool { return strings.TrimSpace(line) == BuildsNothing })
 }
+
+// The two lines that answer whether an item is an epic
+// (docs/designs/epics-nobody-has-named.md, ruling 1): work with one outcome,
+// finished when its pieces are, or a heading that only collects work of one
+// kind. They are only ever added, and the newest decides.
+const (
+	CountsAsEpic = "Counts as an epic"
+	NotAnEpic    = "Does not count as an epic"
+)
+
+// EpicNote is the line that records the answer.
+func EpicNote(epic bool) string {
+	if epic {
+		return CountsAsEpic
+	}
+	return NotAnEpic
+}
+
+// EpicAnswer is what a work item's notes say of whether it counts as an epic,
+// and whether they say it at all.
+func EpicAnswer(notes string) (epic, answered bool) {
+	for _, line := range slices.Backward(strings.Split(notes, "\n")) {
+		switch strings.TrimSpace(line) {
+		case CountsAsEpic:
+			return true, true
+		case NotAnEpic:
+			return false, true
+		}
+	}
+	return false, false
+}

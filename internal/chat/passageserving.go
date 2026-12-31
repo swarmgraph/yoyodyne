@@ -37,8 +37,8 @@ const servesClause = `"passages" on a "create" is optional and says which agreed
 // action alone shows. Whether each exists needs the documents (servedPassages).
 func (a TrackerAction) passageProblems() []error {
 	var problems []error
-	if a.Action == actionServes && len(a.Passages)+len(a.Ended)+len(a.BuildsEnded) == 0 && a.Builds == nil {
-		problems = append(problems, errors.New(`serves requires "passages", naming each agreed passage the item serves by its document and its identity, "ended", naming each it no longer serves the same way, "builds", naming each document it builds, or "builds_ended", naming each it no longer builds`))
+	if a.Action == actionServes && len(a.Passages)+len(a.Ended)+len(a.BuildsEnded) == 0 && a.Builds == nil && a.Epic == nil {
+		problems = append(problems, errors.New(`serves requires "passages", naming each agreed passage the item serves by its document and its identity, "ended", naming each it no longer serves the same way, "builds", naming each document it builds, "builds_ended", naming each it no longer builds, or "epic", saying whether it counts as an epic`))
 	}
 	served, listed := passageListProblems("passages", a.Passages)
 	problems = append(problems, listed...)
@@ -276,7 +276,7 @@ func endedPassages(id string, held []goal.ServedPassage, named []ServedPassage) 
 // recordServedPassages carries out "serves": it adds a line for each passage
 // the item does not already say it serves at the document's current revision,
 // and one for each it no longer serves, does the same for the documents it
-// builds, and changes nothing else.
+// builds and for whether it counts as an epic, and changes nothing else.
 func (s *Session) recordServedPassages(ctx context.Context, outcome *TrackerOutcome) {
 	action := outcome.Action
 	id := strings.TrimSpace(action.ID)
@@ -309,7 +309,11 @@ func (s *Session) recordServedPassages(ctx context.Context, outcome *TrackerOutc
 	added := slices.DeleteFunc(slices.Clone(serving), func(passage goal.ServedPassage) bool { return slices.Contains(held, passage) })
 	started := slices.DeleteFunc(slices.Clone(building), func(document goal.BuiltDocument) bool { return slices.Contains(built, document) })
 	nothing := action.buildsNothing() && !goal.SaysBuildsNothing(notes)
-	if len(added)+len(ended)+len(started)+len(unbuilt) == 0 && !nothing {
+	answer := action.Epic
+	if epic, answered := goal.EpicAnswer(notes); answer != nil && answered && epic == *answer {
+		answer = nil
+	}
+	if len(added)+len(ended)+len(started)+len(unbuilt) == 0 && !nothing && answer == nil {
 		var already []string
 		if len(serving) > 0 {
 			already = append(already, "serves "+describePassages(serving))
@@ -319,6 +323,9 @@ func (s *Session) recordServedPassages(ctx context.Context, outcome *TrackerOutc
 		}
 		if action.buildsNothing() {
 			already = append(already, "builds no document")
+		}
+		if action.Epic != nil {
+			already = append(already, describeEpicAnswer(*action.Epic))
 		}
 		outcome.applied("%s already says it %s, so nothing was added", id, strings.Join(already, ", and "))
 		return
@@ -354,7 +361,15 @@ func (s *Session) recordServedPassages(ctx context.Context, outcome *TrackerOutc
 	if nothing {
 		recorded = append(recorded, "builds no document")
 	}
-	change := beads.WorkItemChange{AppendNotes: s.trackerProvenance(what, action.Reason) + passagesNote(added, ended) + buildsNote(started, unbuilt, nothing)}
+	if answer != nil {
+		if len(recorded) == 0 {
+			what = "Recorded whether it counts as an epic"
+		} else {
+			what += ", and whether it counts as an epic"
+		}
+		recorded = append(recorded, describeEpicAnswer(*answer))
+	}
+	change := beads.WorkItemChange{AppendNotes: s.trackerProvenance(what, action.Reason) + passagesNote(added, ended) + buildsNote(started, unbuilt, nothing) + epicNote(answer)}
 	if _, err := s.options.Tracker.Update(ctx, id, change); err != nil {
 		outcome.fail(err)
 		return

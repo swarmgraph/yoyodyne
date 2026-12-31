@@ -690,11 +690,11 @@ type Trigger struct {
 	// without it records nothing finished and hands her no such heading. See
 	// finishedwork.go.
 	FinishedWork RecurringFinishedWork
-	// UnansweredBuilds is the section naming the items that name a document not
-	// wholly built and do not say whether they build it, read for the first turn
-	// of every pass of a recurring task of the Lead Product Manager's, and empty
-	// where there is none to settle (readmodel.UnansweredBuildsSection).
-	// Optional.
+	// UnansweredBuilds is the section naming the items that do not say whether
+	// they build the document they name, or whether they count as an epic, read
+	// for the first turn of every pass of a recurring task of the Lead Product
+	// Manager's, and empty where there is none to settle
+	// (readmodel.UnansweredBuildsSection). Optional.
 	UnansweredBuilds func(ctx context.Context) (string, error)
 	// Unpublished and OpenWork are the documents written and not yet published
 	// and the tracker's items, from which every pass of the architect's and of the

@@ -153,7 +153,11 @@ writes a revision, and is described with the scheduled pass below):
 - `yoyo document builds` lists the work items that name a document marked
   proposed or partly built and do not say
   [whether they build it](../configuration/goals.md#the-documents-an-item-builds),
-  for the Lead Product Manager to settle.
+  and the unfinished items, carried in a role's conversation, that have a
+  document's work under them and do not say
+  [whether they count as an epic](../configuration/goals.md#whether-an-item-counts-as-an-epic),
+  for the Lead Product Manager to settle. An item with both questions is listed
+  once. An epic you ever named is not asked about.
 
 `yoyo document judge` is the owner's: it records whether an agreed passage holds
 ([whether a passage has been

@@ -343,9 +343,9 @@ const (
 var trackerActionArguments = map[string][]string{
 	actionRead:           {"report", "amendment", "offset"},
 	actionSurvey:         {"offset", "text"},
-	actionCreate:         {"title", "description", "goal", "parent", "priority", "class", "kind", "executor", "parked", "directive", "report", "labels", "distinct_from", "relevant_goals", "corrects", "epic_check", "epic_comment", "epic_finding", "epic_build_piece", "passages", "builds"},
+	actionCreate:         {"title", "description", "goal", "parent", "priority", "class", "kind", "executor", "parked", "directive", "report", "labels", "distinct_from", "relevant_goals", "corrects", "epic_check", "epic_comment", "epic_finding", "epic_build_piece", "passages", "builds", "epic"},
 	actionAttribute:      {"goal"},
-	actionServes:         {"passages", "ended", "builds", "builds_ended"},
+	actionServes:         {"passages", "ended", "builds", "builds_ended", "epic"},
 	actionUpdate:         {"title", "description", "note", "executor", "relevant_goals", "kind", "corrects"},
 	actionLabel:          {"add", "remove"},
 	actionReparent:       {"parent"},
@@ -602,6 +602,9 @@ type TrackerAction struct {
 	// BuildsEnded are the documents the item no longer builds, and are taken by
 	// "serves" alone.
 	BuildsEnded []string `json:"builds_ended,omitempty"`
+	// Epic answers whether the item counts as an epic, and is taken by a creation
+	// and by "serves" (epicanswer.go). It is nil where nobody answered.
+	Epic *bool `json:"epic,omitempty"`
 	// Parent is a pointer so that detaching an item is expressible: an empty
 	// parent removes the one the tracker records, and an absent one leaves it
 	// alone.
@@ -1937,6 +1940,9 @@ func (a TrackerAction) arguments() []string {
 	if len(a.BuildsEnded) > 0 {
 		carried = append(carried, "builds_ended")
 	}
+	if a.Epic != nil {
+		carried = append(carried, "epic")
+	}
 	if a.Parent != nil {
 		carried = append(carried, "parent")
 	}
@@ -2390,6 +2396,10 @@ func (s *Session) applyTrackerAction(ctx context.Context, outcome *TrackerOutcom
 			singleLine(attribution.Named, maxTrackerFailureBytes), attribution.Reason)
 		return
 	}
+	if refusal := s.epicAnswerRefusal(outcome.Action); refusal != "" {
+		outcome.Failure = refusal
+		return
+	}
 	// An action that would put new work in the backlog is held to the same gate a
 	// proposal is. Admission is the one operation here that spends the operator's
 	// trust rather than tidying what they already agreed to, and a gate the
@@ -2811,7 +2821,7 @@ func (s *Session) carryOutTrackerAction(ctx context.Context, outcome *TrackerOut
 			// that wording leaves the attribution alone — which is the whole of what
 			// identity is for, and it has to be true of the moment the item is made
 			// or it is true of nothing.
-			Notes:  s.trackerProvenance(creation.note, action.Reason) + "\n\n" + s.options.Goals.NoteFor(action.Goal) + passagesNote(serving, nil) + buildsNote(building, nil, action.buildsNothing()) + s.classNote(action.Class) + directiveNote(prompting) + reportNote(cited) + distinctionNote(distinct, action.DistinctFrom) + s.correctionNote(corrected) + lane + s.parkedNote(action.Parked),
+			Notes:  s.trackerProvenance(creation.note, action.Reason) + "\n\n" + s.options.Goals.NoteFor(action.Goal) + passagesNote(serving, nil) + buildsNote(building, nil, action.buildsNothing()) + epicNote(action.Epic) + s.classNote(action.Class) + directiveNote(prompting) + reportNote(cited) + distinctionNote(distinct, action.DistinctFrom) + s.correctionNote(corrected) + lane + s.parkedNote(action.Parked),
 			Parent: action.parent(),
 			// The executor is set as the item is admitted rather than after it,
 			// because the harness may choose an item the moment it is in the queue: a
@@ -3127,7 +3137,7 @@ func (s *Session) carryOutTrackerAction(ctx context.Context, outcome *TrackerOut
 		// item says the work was withdrawn rather than finished, and the operator
 		// is told in those words. Nothing here deletes anything, because scope the
 		// operator asked for is never dropped quietly.
-		if _, err := s.options.Tracker.Complete(ctx, id, s.trackerProvenance(retiredWithoutBeingDone, action.Reason)); err != nil {
+		if _, err := s.options.Tracker.Complete(ctx, id, s.trackerProvenance(beads.RetiredWithoutBeingDone, action.Reason)); err != nil {
 			outcome.fail(err)
 			return
 		}
@@ -3306,12 +3316,6 @@ func (o *TrackerOutcome) refused(err error) {
 	o.Applied = false
 	o.Failure = singleLine(err.Error(), maxTrackerRefusalBytes)
 }
-
-// retiredWithoutBeingDone is what a retired item records about itself. It is
-// stated in full on the item because the tracker holds retired and finished work
-// in the same closed state, and an item that does not say which it was is one
-// nobody can tell apart from work that landed.
-const retiredWithoutBeingDone = "Retired from the backlog without being done"
 
 // creation names what a creation actually was: the note written onto the item
 // and the line the operator reads. The two are kept together so an item's

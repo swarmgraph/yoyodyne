@@ -202,8 +202,8 @@ func recurringTrigger(parts components, configPath string, stderr io.Writer) orc
 	// work finished that way read for the Lead Product Manager's heading
 	// (orchestrator/finishedwork.go).
 	trigger.FinishedWork = newFinishedWork(parts)
-	// The items that name a document not wholly built and do not say whether they
-	// build it, as `yoyo document builds` lists them.
+	// The items that do not say whether they build the document they name, or
+	// whether they count as an epic, as `yoyo document builds` lists them.
 	trigger.UnansweredBuilds = func(ctx context.Context) (string, error) {
 		list, problem, err := unansweredBuilds(parts).Read(ctx)
 		section := readmodel.UnansweredBuildsSection(list)

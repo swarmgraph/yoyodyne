@@ -56,7 +56,10 @@ var pageWords = (function () {
       working: "working",
       "out-of-budget": "out of budget",
       "waiting-on-the-operator": "waiting on you",
-      "blocked-outside-the-factory": "blocked outside the factory"
+      "blocked-outside-the-factory": "blocked outside the factory",
+      "not-started": "not started",
+      started: "started",
+      closed: "closed"
     },
     // A work item's status as the tracker stores it, on the item's card. The
     // tracker keeps no closed list of its statuses, so these are the ones the
@@ -94,7 +97,8 @@ var pageWords = (function () {
     manager: { blocked: "waiting", stale: "wrong", working: "working" },
     epic: {
       cancelled: "plain", "delivered-integrated": "landed", "delivered-handed-over": "landed", working: "working",
-      "out-of-budget": "wrong", "waiting-on-the-operator": "wrong", "blocked-outside-the-factory": "waiting"
+      "out-of-budget": "wrong", "waiting-on-the-operator": "wrong", "blocked-outside-the-factory": "waiting",
+      "not-started": "plain", started: "plain", closed: "plain"
     },
     status: { open: "plain", in_progress: "working", blocked: "waiting", deferred: "plain", closed: "plain" },
     step: {
