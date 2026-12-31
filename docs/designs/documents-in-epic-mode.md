@@ -6,22 +6,22 @@ supports:
     - v1-goals
 covers:
     - internal/doccheck
-checked_at: 767137f0981870b55459ae2bf183756d9170f3ab
+checked_at: 0b0e602bbfd82415eab77f5156c65ff38c778e20
 built: partly built
 parent: design-document-upkeep
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
-    at: 2026-12-28T21:27:29.730026Z
-    reason: 'yoyodyne-k6p43: read again at main 767137f0. Checking every document in epic mode is built, with separate entries for a check and for a writing turn, and the design still described the one shared entry as today''s code. A new section says what is built and names the open item for each part that is not. The list of documents kept waiting was said to hold only documents written before refusal began; three ways one can still join it are now stated. The reviewer''s list gains the revision that only adds links to a document''s children. No decision changes.'
+    at: 2026-12-31T19:48:28.745099Z
+    reason: 'yoyodyne-k6p43: read again at main 0b0e602bb. The section did not name the daily pass''s reading of how much of a document is built, which starts as a check does for every document, inside the open epics or outside. It now does, and says that a document naming no code can be due for that reading, that the weekly header landing also writes how much is built, and that the operator''s pause stops these checks whatever epic mode says. No decision changes.'
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-28T21:27:29.730026Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7588, for document-7588.1 under the automatic approval policy
+    at: 2026-12-31T19:48:28.745099Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 447, for document-447.1 under the automatic approval policy
 ---
 # Documents in epic mode
 
@@ -58,12 +58,14 @@ Checking is not decided by this test. Every document is checked, inside or outsi
 ## Checking every document
 
 - **What is checked.** Every document is checked, inside or outside the open epics. That covers the quick check after a landing (section 4), the questions about contradictions a landing asks, a person's `yoyo document check` (section 8), and the daily pass's checking (section 5). They run under the same order, limits and weekly budget as when epic mode is off. [Document checks that keep up](document-checks-that-keep-up.md) sets that order and those limits, and they are the same in and out of epic mode.
+- **Reading how much is built is a check too.** Where it is in question how much of a document is built, the daily pass reads the code and records the answer, by rulings 4 to 7 of [what is built and what is only wanted](what-is-built-and-what-is-wanted.md). The reading changes nothing in the document, so it starts as a check does, for every document, inside or outside. It has a limit of its own, 20 in one pass, and spends from the same weekly budget. A document that names no code can be due for this reading as well, and stays so after it has been asked which code it describes and answered that it describes none: that answer settles which code to check it against, not how much of it is built.
 - **The daily pass runs in epic mode.** Its clock starts whether or not epic mode is on. While epic mode is on, it checks every document due and starts writing turns only for documents inside, as below.
 - **What is recorded.** Each answer is recorded against its commit, as section 4 says. A document outside found still true is current. One found untrue is needs update, with the check's reason. One whose check cannot tell is needs review. While epic mode is on, neither of the last two is rewritten when it is outside, and status counts each among the documents due like any other.
-- **The weekly header landing** moves the checked commit in the header of every document checked, inside or outside. It records a check and changes nothing a document says. It is a document landing, as section 5 says, and takes no code's turn.
-- **When a document outside is written.** A document outside that a check finds untrue waits at needs update until one of three things happens: epic mode ends, an epic covering its code is named or extended, or a person runs `yoyo document update` for it. It is then rewritten from the check already recorded. Section 5 takes such a document straight to a writing turn when its covered code has not changed since.
-- **When epic mode ends,** nothing is made up all at once, because no check was skipped.
-- **Asked like any other start.** The harness asks its one decision on what may start for each kind of upkeep work, as it does for everything else it starts, so the tests that hold every way of starting work to that decision hold here too. The list of things that may start (`internal/maystart/paths.go`) has one entry for a document check and another for the daily pass's writing turn. With epic mode on, a document check may start for every document. It is refused only where the record of named epics cannot be read, and then nothing is checked and every document due stays listed. A writing turn may start only for a document inside, which `insideOf` in `internal/doccheck/doccheck.go` asks of each document before any turn starts. A person's own command (section 8) is not something the harness starts, and epic mode never refuses it.
+- **The weekly header landing** moves the checked commit in the header of every document checked, inside or outside, and writes how much of a document is built where a recorded answer differs from its header. It carries answers already recorded and changes nothing else a document says. It is a document landing, as section 5 says, and takes no code's turn.
+- **When a document outside is written.** A document outside that a check finds untrue waits at needs update until one of three things happens: epic mode ends, an epic covering its code is named or extended, or a person runs `yoyo document update` for it. It is then rewritten from the check already recorded. Section 5 takes such a document to a writing turn without a second check when its covered code has not changed since. Where that finding put in question how much of it is built, the reading above is made first, without waiting for any of the three, and its answer is handed to the writing turn.
+- **When epic mode ends,** nothing is made up all at once, because epic mode held back no check.
+- **Asked like any other start.** The harness asks its one decision on what may start for each kind of upkeep work, as it does for everything else it starts, so the tests that hold every way of starting work to that decision hold here too. The list of things that may start (`internal/maystart/paths.go`) has one entry for a document check and another for the daily pass's writing turn. With epic mode on, a document check may start for every document. That decision refuses it only where the record of named epics cannot be read, and then nothing is checked and every document due stays listed. A writing turn may start only for a document inside, which `insideOf` in `internal/doccheck/doccheck.go` asks of each document before any turn starts. A person's own command (section 8) is not something the harness starts, and epic mode never refuses it.
+- **The operator's pause is separate from epic mode.** While `yoyo pause` stands, no paid check, question, reading or writing turn starts, for a document inside or outside, and a person's own check or update is refused too. What the pause stopped is recorded as neither an answer nor a failure, and is made once the pause lifts.
 
 ## Documents that name no code
 
