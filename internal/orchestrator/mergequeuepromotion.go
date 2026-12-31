@@ -1697,7 +1697,11 @@ func (q *queuePromotion) readHeldChecks(ctx context.Context) error {
 	return nil
 }
 
-// confirm establishes the landing the attempt's last mutation made.
+// confirm establishes the landing the attempt's last mutation made. A merge
+// asked of the forge is a landing only once the forge itself reports the pull
+// request merged and the remote target holds it (confirmWith): the forge taking
+// the request is not the merge. Until it reports that, nothing is recorded as
+// landed and the next pass reads the pull request again.
 func (q *queuePromotion) confirm(ctx context.Context) error {
 	attempt := q.attempt()
 	if !attempt.Path.ThroughForge() {
@@ -1715,6 +1719,15 @@ func (q *queuePromotion) confirm(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("read pull request %d after its merge: %w", attempt.PullRequest,
 			gitHubAway(fmt.Sprintf("reading pull request %d after its merge", attempt.PullRequest), err))
+	}
+	if !state.Merged {
+		if strings.EqualFold(state.State, "CLOSED") {
+			q.outcome.Unresolved = fmt.Sprintf("pull request %d was closed and GitHub does not report it merged, although its merge was asked for and accepted; nothing is recorded as landed", attempt.PullRequest)
+			return nil
+		}
+		q.outcome.Waiting = fmt.Sprintf("GitHub accepted the merge of pull request %d and does not report it merged yet (it reads %s), so nothing is recorded as landed; the next pass reads it again",
+			attempt.PullRequest, strings.ToLower(nonEmpty(state.State, "unreported")))
+		return nil
 	}
 	return q.confirmWith(ctx, state.MergeCommit, state.MergedAt)
 }

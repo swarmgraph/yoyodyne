@@ -259,7 +259,8 @@ With every epic ended the section is named in the line at the foot.
    three passes in a row. The problem names whose it is to move, and why where
    it is yours, and for a stop that repeats how many passes, since when, and
    the reason. A change reads as landed only once the queue
-   confirmed it on the target.
+   confirmed it on the target, and as merging from when GitHub is asked to
+   merge it until then.
    [Merge queues on `yoyo status` and the dashboard](work/landing-a-change.md#merge-queues-on-yoyo-status-and-the-dashboard)
    says the same for the terminal. While shown it is ready, or says what could
    not be read; it is never shown loading or empty.

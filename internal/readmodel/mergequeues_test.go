@@ -385,7 +385,7 @@ func TestAMergeGitHubHoldsIsShownWithWhatGitHubLastSaidItWasWaitingOn(t *testing
 	}
 	rendered := ReadStanding(context.Background(), Sources{MergeQueues: queues}).RenderMergeQueues()
 	for _, line := range []string{
-		"held by the forge, not landed yet",
+		"merging, held by GitHub until its requirements are met, not landed yet",
 		`GitHub said the merge of pull request 1828 was waiting on: the required check "build" has not finished`,
 		at.Local().Format("2006-01-02 15:04 MST"),
 		"GitHub could not be asked about pull request 1829",

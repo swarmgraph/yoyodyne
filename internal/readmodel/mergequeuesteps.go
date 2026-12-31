@@ -197,6 +197,12 @@ func setStep(read *QueueEntryStanding, entry runstate.MergeQueueEntry, landing r
 			at(withdrawal.IntendedAt)
 		}
 		return
+	case QueueEntryMerging:
+		read.Step = fmt.Sprintf("merging pull request %d, waiting for GitHub to report it merged", attempt.PullRequest)
+		if requested, asked := attempt.Mutation(runstate.MergeQueueRequestMerge); asked {
+			at(requested.RequestedAt)
+		}
+		return
 	case QueueEntryForgeHolds, QueueEntryAwaitsForge:
 		since := runstate.MergeQueueRequestMerge
 		read.Step = fmt.Sprintf("waiting for GitHub to merge pull request %d", attempt.PullRequest)
@@ -477,7 +483,7 @@ func waitingOnWords(entry QueueEntryStanding) string {
 		return "GitHub merging it: " + entry.Why
 	case QueueEntryAwaitsForge:
 		return "GitHub being ready to merge it: " + entry.Why
-	case QueueEntryUncertain, QueueEntryLanding, QueueEntryRecording:
+	case QueueEntryMerging, QueueEntryUncertain, QueueEntryLanding, QueueEntryRecording:
 		return entry.Why
 	}
 	return entry.Why
