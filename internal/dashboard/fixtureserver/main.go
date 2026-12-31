@@ -105,6 +105,9 @@ var scenarios = map[string]scenario{
 	// documents-labels is the quiet dashboard with a document in every state a
 	// label can have (labels.go).
 	"documents-labels": {standing: "standing-quiet", throughput: "throughput-quiet", spend: "spend-quiet", documents: labelSample},
+	// documents-epics is documents-labels in epic mode, with the epics its
+	// documents belong to (epicSample).
+	"documents-epics": {standing: "standing-quiet", throughput: "throughput-quiet", spend: "spend-quiet", documents: labelSample, epics: "epics-cards"},
 	// epics is the quiet dashboard in epic mode with three open epics as
 	// cards: one with work running, one with everything done and a long
 	// history, and one waiting on the operator; goal is the quiet dashboard
@@ -556,6 +559,11 @@ func reader(dir string, s scenario) (dashboard.Reader, error) {
 		r.standing.WorkItems = everyWorkItem(r.standing.ObservedAt)
 	case s.standing != "" && r.standing.NotStartableProblem == "":
 		r.standing.WorkItems = noWorkItems(r.standing.ObservedAt)
+	}
+	if s.documents == labelSample && s.epics != "" {
+		nameEpicSample(&r.standing)
+	} else if s.documents != "" {
+		r.standing.NameDocumentWork(nil, nil, nil, nil)
 	}
 	if s.workItemsOld {
 		failed := r.standing.ObservedAt

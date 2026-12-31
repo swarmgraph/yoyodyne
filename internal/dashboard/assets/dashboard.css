@@ -2226,6 +2226,18 @@ span.tree-caret {
   margin: 0.25rem 0 0.75rem;
 }
 
+/* The names of the documents the filter could not tell about, under that line. */
+.document-filter-untold {
+  margin: 0 0 0.75rem;
+  padding-left: 1.2rem;
+}
+
+.document-filter-untold a {
+  display: inline-block;
+  padding: var(--gap-2) 0;
+  overflow-wrap: anywhere;
+}
+
 /* A label that opens something looks like what it is, a link. */
 .item-open > .state-word {
   text-decoration: underline;
@@ -2310,6 +2322,24 @@ span.tree-caret {
 .document-labels > li {
   display: flex;
   max-width: 100%;
+}
+
+/* The epics a document belongs to, one line each, under its labels. */
+.document-epics {
+  margin: var(--gap-8) 0;
+  line-height: 1.6;
+}
+
+.document-epics ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.document-epics li,
+.document-epics p {
+  margin: var(--gap-4) 0;
+  overflow-wrap: anywhere;
 }
 
 .document-kind {

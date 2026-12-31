@@ -302,6 +302,7 @@
     show("loading");
     var trees = readTree(current);
     readWaiting(current);
+    readWork(current);
     fetch(root + "api/documents/" + encodeURIComponent(id), {
       headers: { Accept: "application/json", Authorization: "Bearer " + current },
       cache: "no-store"
@@ -365,9 +366,11 @@
     keptDrafts();
     takeKeptMessages();
     drawEditMarks();
-    if (!keepPlace && !toHeading()) {
+    drawEpics();
+    if (!keepPlace && !leftFor && !toHeading()) {
       returnToLastRead();
     }
+    returnFromEpic();
     if (!keepPlace && selected && new URLSearchParams(window.location.search).get("panel") === "verification") {
       openPanel("verification", null, { passage: selected });
     } else if (!keepPlace && new URLSearchParams(window.location.search).get("panel") === "waiting") {
@@ -406,6 +409,13 @@
   // it is built with what the read model says of that.
   function drawLabels(labels) {
     var line = document.getElementById("document-labels");
+    labels = labels.concat(work && work.being_built ? [work.being_built] : []);
+    // Drawn again only when it says something else, so focus on one stays.
+    var holds = JSON.stringify(labels);
+    if (line.getAttribute("data-holds") === holds) {
+      return;
+    }
+    line.setAttribute("data-holds", holds);
     clear(line);
     line.hidden = labels.length === 0;
     labels.forEach(function (label) {
@@ -424,6 +434,125 @@
     if (mark) {
       labelled("document-built", "How much is built:", " " + mark.says + "." + (mark.detail ? " " + mark.detail : ""));
     }
+  }
+
+  // work is the epics this document belongs to and whether it is being built now,
+  // as last read (readmodel.DocumentWork); workFailed is why the latest reading
+  // of it failed. It is read as often as the standing it comes from.
+  var work = null;
+  var workFailed = "";
+  var allEpics = false;
+  var epicsShown = 2;
+
+  function readWork(current) {
+    return fetch(root + "api/documents/" + encodeURIComponent(id) + "/work", {
+      headers: { Accept: "application/json", Authorization: "Bearer " + current },
+      cache: "no-store"
+    }).then(function (response) {
+      return response.json().then(function (body) {
+        // The first reading after the dashboard starts is asked for again with
+        // the next one, and is no failure.
+        if (underWay(body)) {
+          return;
+        }
+        if (!response.ok) {
+          throw new Error((body && body.error) || (response.status + " " + response.statusText));
+        }
+        work = body;
+        workFailed = "";
+      });
+    }).catch(function (error) {
+      workFailed = error.message;
+    }).then(function () {
+      if (shown) {
+        drawLabels(shown.labels || []);
+        drawEpics();
+      }
+    });
+  }
+
+  // drawEpics writes one line for each epic, under the labels, in the order the
+  // read model gives, with all past the second behind a count, and what could
+  // not be read. A document with no epic on record shows nothing.
+  function drawEpics() {
+    var box = document.getElementById("document-epics");
+    var epics = (work && work.epics) || [];
+    var problem = workFailed
+      ? "The epics this document belongs to, and whether it is being built now, could not be read" + (work ? " again, so this is what was last read" : "") + ": " + workFailed + "."
+      : (work && work.problem) || "";
+    var holds = JSON.stringify([epics, problem, allEpics]);
+    if (box.getAttribute("data-holds") === holds) {
+      return;
+    }
+    box.setAttribute("data-holds", holds);
+    var focused = box.contains(document.activeElement) ? document.activeElement.getAttribute("data-epic") : null;
+    clear(box);
+    box.hidden = epics.length === 0 && problem === "";
+    if (epics.length > 0) {
+      var list = box.appendChild(document.createElement("ul"));
+      list.setAttribute("aria-label", "Epics this document belongs to");
+      epics.slice(0, allEpics ? epics.length : epicsShown).forEach(function (epic) {
+        list.appendChild(epicLine(epic));
+      });
+    }
+    if (epics.length > epicsShown && !allEpics) {
+      box.appendChild(actionButton("Show all " + epics.length + " epics", function () {
+        allEpics = true;
+        drawEpics();
+        box.querySelectorAll("a[data-epic]")[epicsShown].focus();
+      }));
+    }
+    if (problem !== "") {
+      box.appendChild(paragraph("note note-problem", problem));
+    }
+    epicFocus(focused);
+    returnFromEpic();
+  }
+
+  function epicLine(epic) {
+    var row = document.createElement("li");
+    row.appendChild(document.createTextNode("Epic: "));
+    var link = row.appendChild(linkTo(pageAddress.under(root, epic.address), epic.title));
+    link.setAttribute("data-epic", epic.work_item_id);
+    link.addEventListener("click", function () {
+      window.history.replaceState({ epic: epic.work_item_id, all: allEpics, top: window.scrollY }, "");
+    });
+    row.appendChild(document.createTextNode(" "));
+    row.appendChild(pageWords.epicState(epic));
+    row.appendChild(document.createTextNode((epic.state ? " " : ": " + (epic.state_problem || "the reading says no more") + ". ") + epic.landed + "."));
+    return row;
+  }
+
+  // epicFocus puts the keyboard on one epic's link, and answers whether it has one.
+  function epicFocus(epic) {
+    var link = epic && Array.prototype.find.call(document.querySelectorAll("#document-epics a[data-epic]"), function (each) {
+      return each.getAttribute("data-epic") === epic;
+    });
+    if (link) {
+      link.focus({ preventScroll: true });
+    }
+    return !!link;
+  }
+
+  // leftFor is what the browser kept with this page as an epic's link was
+  // followed from it: which epic, and how far down the page was. Coming back
+  // returns there, with the keyboard on that link, once the text and the epics
+  // are both drawn.
+  var leftFor = window.history.state && window.history.state.epic ? window.history.state : null;
+
+  function returnFromEpic() {
+    if (!leftFor || (!work && workFailed === "") || page.getAttribute("data-state") !== "ready") {
+      return;
+    }
+    var left = leftFor;
+    leftFor = null;
+    window.history.replaceState(null, "");
+    if (left.all && !allEpics) {
+      allEpics = true;
+      drawEpics();
+    }
+    epicFocus(left.epic);
+    window.scrollTo(0, left.top);
   }
 
   // drawDisagreements lists, in the folded lines, each document this one
@@ -6949,6 +7078,7 @@
     }
     liveTicks += 1;
     readWaiting(waitingToken, true);
+    readWork(waitingToken);
     if (panelFor && panelKind === "thread" &&
         threadReads === 0 && document.getElementById("thread-answering").hidden) {
       drawThread();

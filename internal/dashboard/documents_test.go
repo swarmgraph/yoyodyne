@@ -530,6 +530,27 @@ func TestTheDocumentFilterReadsNothingFromAnywhereElse(t *testing.T) {
 	}
 }
 
+// The epics a document belongs to come from the standing's own reading, behind
+// the token, and a document with none is answered with an empty list.
+func TestTheWorkOnADocumentIsServedFromTheStandingBehindTheToken(t *testing.T) {
+	t.Parallel()
+	standing := readmodel.Standing{WorkItems: &readmodel.WorkItemList{Items: []readmodel.WorkItemRow{{ID: "ep.1", State: readmodel.WorkItemWorkedOn, Detail: readmodel.DetailInReview}}},
+		Epics: &readmodel.Epics{Open: []readmodel.OpenEpic{{WorkItemID: "ep", Title: "Lend a tool", Done: 2, Running: 1, EpicStanding: readmodel.EpicStanding{State: readmodel.EpicWorking}}}}}
+	standing.NameDocumentWork([]beads.WorkItem{{ID: "ep.1", Notes: "Builds document: queue at revision 1"}}, nil, []readmodel.EpicItems{{ID: "ep", Items: []string{"ep.1"}}}, nil)
+	w := serve(t, stubReader{standing: standing})
+	response, body := w.get("/api/documents/queue/work", bearer(w.server.Token()))
+	want := `{"epics":[{"work_item_id":"ep","title":"Lend a tool","state":"working","landed":"2 of 3 pieces landed","address":"/#epic-ep"}],"being_built":{"state":"being-built","says":"Being built now"}}`
+	if response.StatusCode != http.StatusOK || strings.TrimSpace(body) != want {
+		t.Fatalf("the work on a document: %d %s, want %s", response.StatusCode, body, want)
+	}
+	if _, body := w.get("/api/documents/lease/work", bearer(w.server.Token())); strings.TrimSpace(body) != `{"epics":[]}` {
+		t.Fatalf("a document with no work: %s", body)
+	}
+	if response, body := w.get("/api/documents/queue/work", nil); response.StatusCode != http.StatusUnauthorized || strings.Contains(body, "epics") {
+		t.Fatalf("without the token: %d %s", response.StatusCode, body)
+	}
+}
+
 func TestThePageForOneDocumentLoadsNothingFromAnywhereElse(t *testing.T) {
 	t.Parallel()
 	w := serve(t, stubReader{standing: standingWith("title")})
@@ -556,7 +577,7 @@ func TestThePageForOneDocumentLoadsNothingFromAnywhereElse(t *testing.T) {
 	// sections 7 and 8).
 	for _, fetched := range regexp.MustCompile(`fetch\(([^,]*),`).FindAllStringSubmatch(script, -1) {
 		switch strings.TrimSpace(fetched[1]) {
-		case `root + "api/documents/" + encodeURIComponent(id)`, `root + "api/documents"`,
+		case `root + "api/documents/" + encodeURIComponent(id)`, `root + "api/documents/" + encodeURIComponent(id) + "/work"`, `root + "api/documents"`,
 			`root + "api/document-search?words=" + encodeURIComponent(words) + "&show=" + encodeURIComponent(filter.shown())`, `root + "api/standing"`,
 			`root + "api/items/" + encodeURIComponent(item)`, `root + "api/acts/" + act`, `root + "api/acts/ask"`, `root + "api/acts/decide"`,
 			`root + "api/passage-thread?document=" + encodeURIComponent(shown.id) + "&passage=" + encodeURIComponent(passage.address) + byIdentity`,

@@ -26,22 +26,42 @@ func TestTheFilterMatchesAnyMarkChosenAndEveryLabelThatNarrows(t *testing.T) {
 		line("goals"), line("plan", doccoverage.LabelPlanned, doccoverage.LabelDisagrees), line("part", doccoverage.LabelPartly),
 		line("late", doccoverage.LabelPartly, doccoverage.LabelDisagrees, doccoverage.LabelBehind), line("unread", doccoverage.LabelNotRead),
 	}, texts: map[string]string{"goals": "words", "plan": "words", "part": "words", "late": "other", "unread": "words"}}
-	for shown, want := range map[string]struct{ matches, unread, says string }{
-		"":                       {"", "", "Every document: 5"},
-		"no-such":                {"", "", "Every document: 5"},
-		"partly-built":           {"part late", "unread", "Partly built: 2 of 5. How much is built could not be read for 1 more, so it is shown too"},
-		"partly-built,planned":   {"plan part late", "unread", "Planned or Partly built: 3 of 5. How much is built could not be read for 1 more, so it is shown too"},
-		"disagrees":              {"plan late", "", "Disagrees with another document: 2 of 5"},
-		"behind,disagrees":       {"late", "", "Disagrees with another document, and Behind the code: 1 of 5"},
-		"partly-built,disagrees": {"late", "", "Partly built, and Disagrees with another document: 1 of 5"},
-		"built,behind":           {"", "", "Built, and Behind the code: 0 of 5. No document matches"},
+	for shown, want := range map[string]struct{ matches, untold, says, untoldSays string }{
+		"":                       {"", "", "Every document: 5", ""},
+		"no-such":                {"", "", "Every document: 5", ""},
+		"partly-built":           {"part late", "unread", "Partly built: 2 of 5", "1 more could not be told, because its header could not be read"},
+		"partly-built,planned":   {"plan part late", "unread", "Planned or Partly built: 3 of 5", "1 more could not be told, because its header could not be read"},
+		"disagrees":              {"plan late", "unread", "Disagrees with another document: 2 of 5", "1 more could not be told, because its header could not be read"},
+		"behind":                 {"late", "unread", "Behind the code: 1 of 5", "1 more could not be told, because its header could not be read"},
+		"behind,disagrees":       {"late", "unread", "Disagrees with another document, and Behind the code: 1 of 5", "1 more could not be told, because its header could not be read"},
+		"partly-built,disagrees": {"late", "unread", "Partly built, and Disagrees with another document: 1 of 5", "1 more could not be told, because its header could not be read"},
+		"built,behind":           {"", "unread", "Built, and Behind the code: 0 of 5. No document matches", "1 could not be told, because its header could not be read"},
 	} {
 		got := FilterDocuments(reading, shown)
-		if strings.Join(got.Matches, " ") != want.matches || strings.Join(got.Unread, " ") != want.unread || got.Says != want.says {
+		var untold []string
+		for _, each := range got.Untold {
+			untold = append(untold, each.ID)
+		}
+		if strings.Join(got.Matches, " ") != want.matches || strings.Join(untold, " ") != want.untold || got.Says != want.says || got.UntoldSays != want.untoldSays {
 			t.Errorf("%q: %+v, want %+v", shown, got, want)
 		}
 		if got.Choices[1].Count != 2 || got.Choices[4].Count != 2 {
 			t.Errorf("%q: the counts change with what is chosen: %+v", shown, got.Choices)
+		}
+	}
+	// One whose mark cannot be read, but which is known to stand well against
+	// the code, is no match for Behind the code rather than one not told.
+	known := reading
+	known.Documents = []DesignDocument{{ID: "unread", State: doccoverage.StateCurrent}}
+	if got := FilterDocuments(known, "behind"); len(got.Untold) != 0 || got.UntoldSays != "" {
+		t.Errorf("a document known not to be behind = %+v", got)
+	}
+	// With every header readable, nothing is said of any that could not be told.
+	readable := reading
+	readable.Tree = reading.Tree[:4]
+	for _, choice := range documentFilterChoices() {
+		if got := FilterDocuments(readable, string(choice.State)); len(got.Untold) != 0 || got.UntoldSays != "" {
+			t.Errorf("%s with every header readable = %+v", choice.State, got)
 		}
 	}
 	read := func(context.Context, string, string) ([]byte, error) { return nil, errors.New("not there") }

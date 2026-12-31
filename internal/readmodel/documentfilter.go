@@ -21,13 +21,21 @@ type DocumentFilter struct {
 	Choices []DocumentFilterChoice `json:"choices"`
 	// Shown is the choices in force, in the order offered.
 	Shown []doccoverage.LabelState `json:"shown"`
-	// Matches are the documents that match, by id, and Unread those whose mark
-	// for how much is built could not be read, which are never hidden for it
-	// and are not counted.
-	Matches []string `json:"matches"`
-	Unread  []string `json:"unread,omitempty"`
-	Total   int      `json:"total"`
-	Says    string   `json:"says"`
+	// Matches are the documents that match, by id, and Untold those whose
+	// headers could not be read, so that whether they match is not known. They
+	// are never hidden for it and are not counted, and UntoldSays says so.
+	Matches    []string         `json:"matches"`
+	Untold     []UntoldDocument `json:"untold,omitempty"`
+	Total      int              `json:"total"`
+	Says       string           `json:"says"`
+	UntoldSays string           `json:"untold_says,omitempty"`
+}
+
+// UntoldDocument names a document the filter could not tell about, for a link.
+type UntoldDocument struct {
+	ID      string `json:"id"`
+	Title   string `json:"title"`
+	Address string `json:"address"`
 }
 
 // DocumentFilterChoice is one choice: its label's words and how many documents
@@ -55,7 +63,8 @@ func documentFilterChoices() []DocumentFilterChoice {
 // FilterDocuments is the filter over the reading's tree for the choices shown
 // names, separated by commas; a name that is no choice is left out. A document
 // matches where it has one of the chosen marks for how much is built, or none
-// is chosen, and every chosen label that narrows.
+// is chosen, and every chosen label that narrows. One that fails no choice known
+// of it, but whose answer to another is not known, could not be told.
 func FilterDocuments(reading DesignDocuments, shown string) DocumentFilter {
 	filter := DocumentFilter{Commit: reading.Commit, Choices: documentFilterChoices(), Shown: []doccoverage.LabelState{}, Matches: []string{}, Total: len(reading.Tree)}
 	asked := strings.Split(shown, ",")
@@ -73,26 +82,35 @@ func FilterDocuments(reading DesignDocuments, shown string) DocumentFilter {
 			marks = append(marks, choice.Says)
 		}
 	}
+	stands := map[string]bool{}
+	for _, document := range reading.Documents {
+		stands[document.ID] = true
+	}
 	for _, line := range reading.Tree {
 		has := map[doccoverage.LabelState]bool{}
 		for _, label := range line.Labels {
 			has[label.State] = true
 		}
-		marked, narrowed := len(marks) == 0, true
+		// Where a document's header cannot be read, how much is built is not
+		// known, and neither is how it stands unless the reading holds that.
+		unread := has[doccoverage.LabelNotRead]
+		marked, narrowed, untold := len(marks) == 0, true, unread && len(marks) > 0
 		for at := range filter.Choices {
 			choice := &filter.Choices[at]
 			switch {
 			case has[choice.State]:
 				choice.Count++
 				marked = marked || !choice.Narrows && chosen[choice.State]
+			case choice.Narrows && chosen[choice.State] && unread && !stands[line.ID]:
+				untold = true
 			case choice.Narrows && chosen[choice.State]:
 				narrowed = false
 			}
 		}
 		switch {
 		case !narrowed || len(filter.Shown) == 0:
-		case has[doccoverage.LabelNotRead] && len(marks) > 0:
-			filter.Unread = append(filter.Unread, line.ID)
+		case untold:
+			filter.Untold = append(filter.Untold, UntoldDocument{ID: line.ID, Title: line.Title, Address: line.Address})
 		case marked:
 			filter.Matches = append(filter.Matches, line.ID)
 		}
@@ -109,8 +127,12 @@ func FilterDocuments(reading DesignDocuments, shown string) DocumentFilter {
 	if len(filter.Matches) == 0 {
 		filter.Says += ". No document matches"
 	}
-	if unread := len(filter.Unread); unread > 0 {
-		filter.Says += fmt.Sprintf(". How much is built could not be read for %d more, so %s shown too", unread, plural(unread, "it is", "they are"))
+	if untold := len(filter.Untold); untold > 0 {
+		more := "more "
+		if len(filter.Matches) == 0 {
+			more = ""
+		}
+		filter.UntoldSays = fmt.Sprintf("%d %scould not be told, because %s could not be read", untold, more, plural(untold, "its header", "their headers"))
 	}
 	return filter
 }
@@ -118,5 +140,6 @@ func FilterDocuments(reading DesignDocuments, shown string) DocumentFilter {
 // Holds says a document is shown by the filter: it matches, it could not be
 // told, or nothing is chosen.
 func (f DocumentFilter) Holds(id string) bool {
-	return len(f.Shown) == 0 || slices.Contains(f.Matches, id) || slices.Contains(f.Unread, id)
+	return len(f.Shown) == 0 || slices.Contains(f.Matches, id) ||
+		slices.ContainsFunc(f.Untold, func(each UntoldDocument) bool { return each.ID == id })
 }

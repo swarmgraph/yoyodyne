@@ -20,21 +20,17 @@ changed:
 
 Part of: overview > dashboard
 
-This guide is for an owner reading one document on the dashboard, at `/documents/<id>`. It answers what the page shows above the text, how it links to the document's parent, how the formatted and raw views differ and which links lead where, how passages are selected and marked Agreed, what changed in the document since you last looked and what it conflicts with, how you ask the Lead Product
-Manager about a passage or about words you highlight in it, and submit an edit to it, what a passage connects to; what the panels beside a selected passage show: what an edit would affect, what became of its edits, its delivery, and how it is checked; and what the list of what waits on you shows and where each entry leads; and how the page keeps itself up to date while it is open. Starting the dashboard and its token are in [running the dashboard](running-the-dashboard.md), and the Design Documents page that links here is in [the dashboard's backlog, delivery and Design Documents pages](dashboard-backlog-delivery-and-document-pages.md#the-design-documents-page).
+This guide is for an owner reading one document on the dashboard, at `/documents/<id>`. It covers what stands above the text, the formatted and raw views and where links lead, how passages are selected and marked Agreed, what changed since you last looked and what conflicts, how you ask the Lead Product Manager about a passage or highlighted words, and submit an edit, what a passage connects to, the panels beside a selected passage (what an edit would affect, what became of its edits, its delivery, and how it is checked), what waits on you, and how the page keeps itself up to date. Starting the dashboard and its token are in [running the dashboard](running-the-dashboard.md), and the Design Documents page that links here is in [the dashboard's backlog, delivery and Design Documents pages](dashboard-backlog-delivery-and-document-pages.md#the-design-documents-page).
 
 ## The page for one document
 
 A document's name opens the dashboard's own page for that one document, at
-`/documents/<id>`, in a tab of its own; a click with Cmd, Ctrl or the middle
-button does the same, as your browser handles it. That page shows the document
+`/documents/<id>`, in a tab of its own. That page shows the document
 as the target branch holds it at the commit the Design Documents page was read
-at: its title, once, then [its labels](#the-labels-under-the-title), then one
-line about it, then its text. The title is the
-browser tab's too. Where the text opens with a top-level
-heading, the formatted view leaves that heading out, whatever its words, so one
-title is shown; a link to it goes to the top. A heading with any text before it
-is shown as it is.
+at: its title, once, then [its labels](#the-labels-under-the-title) and epics,
+then one line about it, then its text. The title is the browser tab's too. Where
+the text opens with a top-level heading, the formatted view leaves it out, so one
+title is shown; a link to it goes to the top.
 
 The line always says how many things are unsettled in this document, or
 "nothing", how it
@@ -42,17 +38,14 @@ stands against the code (Behind the code, needs review, current, or covers no co
 with "never checked" where it never was), and how many passages have a thread.
 A planned document's line says nothing of the code, because it does not describe
 it yet.
-Where you have words not sent, it says that too. Press it, or press Enter on it,
-to open the rest, and again to fold it; this browser remembers which, for every
-document's page. Open, it says the document's parent, its stage, how much of it
+Where you have words not sent, it says that too. Press it to open the rest, and again to fold it; this browser remembers which. Open, it says the document's parent, its stage, how much of it
 is built, each document it disagrees with, by title, with a link and both
 passages, where it stands against the code and why, with the date a check found
 it untrue and a link to the part of the document that is about, where one is recorded, what is unsettled, its threads, and each problem with
 its place in the tree as the tree check finds it, with who fixes it. Under what
 is unsettled is a list of each thing with a way to its place: the passage a
 contradiction or an open edit is about, what the check found, or the problem in
-the tree. It holds as many entries as the line counts. With nothing unsettled,
-the line says so.
+the tree.
 
 ### The labels under the title
 
@@ -67,7 +60,7 @@ line under them is open or folded. How much is built always comes first:
 | **Not stated** (grey) | its header should say how much is built, and does not | Not stated |
 | **How much is built could not be read** (red) | its header holds a value that is none of the three, or cannot be read; the open line says why, and nothing checks it against the code until it is corrected | Not read |
 
-Beside it stand up to three more, each only where it is true:
+Beside it stand up to four more, each only where it is true:
 
 - **Disagrees with another document** (amber): a check found that a passage here
   and one in another document cannot both be right, and this is the one marked to
@@ -87,10 +80,18 @@ Beside it stand up to three more, each only where it is true:
   says the step: being written, in review, approved and not landed, or in the
   merge queue. Where the step is yours it says **New version for you to approve**
   (red) instead, and pressing it opens What waits on you, where you do that.
+- **Being built now** (blue): a run that has not ended, or the merge queue, holds
+  an item that builds the document or serves an agreed passage of it.
 
 A document that needs review gets no label for it; the line under the title says
-so. The brief, goals, non-goals and rules have only the label for a new version,
-because they say what is wanted rather than describe what is built.
+so. The brief, goals, non-goals and rules have only the last two, because they say
+what is wanted.
+
+Under the labels is a line for each epic holding such an item: its title, which
+opens the epic, then its state and how many of its pieces have landed, as Open
+epics shows them. One being worked on comes first, then one not started, then one
+over; past two, a button shows all. With no such epic, or with epic mode off,
+there is no line. What could not be read is said there.
 
 ### Showing only some documents
 
@@ -106,9 +107,10 @@ One line under it says what is shown, such as "Partly built: 53 of 272", and
 closed as you had them. While the filter is on, every branch holding a match is
 open, and the parents of a match stay, in quieter text and not counted. The
 document you are reading stays too, and says "Does not match the filter" where it
-does not. Where nothing matches, the line says so. A document whose mark for how
-much is built could not be read is never hidden for it, and the line says how many
-there are; where the filter itself cannot be read, it says so and hides nothing.
+does not. Where nothing matches, the line says so. A document whose header could
+not be read may match or not, so it is shown and not counted: the line says how
+many there are, and opens their names. Where the filter itself cannot be read, it
+says so and hides nothing.
 
 Search looks only through the documents the filter shows. Opening another
 document keeps the filter. This browser remembers what you ticked, and it is in
@@ -962,8 +964,8 @@ stay apart where colour is turned off or forced.
 
 Once a document is shown, the page reads again by itself, with no reload, while
 its tab is in view; nothing is read while the tab is hidden. Every 10 seconds
-it reads what waits on you, so the count on **What waits on you** and the
-list, when it is open, are current. Only the entries that changed are drawn
+it reads the epics and what waits on you, so they, **Being built now** and the count on
+**What waits on you** are current. Only the entries that changed are drawn
 again, so a work item you opened stays open, and an entry you are writing a
 reason or a question in is left alone until you send it. In the same 10
 seconds it reads the thread the sidebar holds, shown or hidden, or every 4

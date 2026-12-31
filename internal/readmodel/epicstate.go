@@ -306,6 +306,9 @@ type EndedEpic struct {
 	WorkItemID string `json:"work_item_id"`
 	Title      string `json:"title"`
 	EpicStanding
+	// counted is its members as an open epic's are counted, which the page of a
+	// document it built shows (documentepics.go).
+	counted OpenEpic
 }
 
 func (s EpicStanding) render() string {

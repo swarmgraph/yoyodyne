@@ -947,6 +947,10 @@ func (s *Server) serveDocument(writer http.ResponseWriter, request *http.Request
 		s.serveDocumentStandings(writer, request, document)
 		return
 	}
+	if document, isWork := strings.CutSuffix(id, documentWorkSuffix); isWork {
+		s.serveDocumentWork(writer, request, document)
+		return
+	}
 	if document, isVerification := strings.CutSuffix(id, documentVerificationSuffix); isVerification {
 		s.serveDocumentVerification(writer, request, document)
 		return
@@ -1293,6 +1297,29 @@ func (s *Server) serveDocumentStandings(writer http.ResponseWriter, request *htt
 		return
 	}
 	s.serveReading(writer, request, func(context.Context) (any, error) { return standings, err })
+}
+
+// documentWorkSuffix is where the page for one document reads the epics the
+// document belongs to and whether it is being built now, after the document's
+// own address.
+const documentWorkSuffix = "/work"
+
+// serveDocumentWork is the work on one document as the latest reading of the
+// standing worked it out (readmodel.Standing.WorkOn), so the page asks for it
+// as often as it reads the standing, and an epic's count is the one its card
+// shows.
+func (s *Server) serveDocumentWork(writer http.ResponseWriter, request *http.Request, id string) {
+	if !readmodel.ValidDocumentID(id) {
+		refuse(writer, request, http.StatusNotFound, "nothing is served at that path")
+		return
+	}
+	latest, err := s.standing.latest(request.Context())
+	if err != nil {
+		refuseReading(writer, request, err)
+		return
+	}
+	standing, _ := latest.(readmodel.Standing)
+	s.serveReading(writer, request, func(context.Context) (any, error) { return standing.WorkOn(id), nil })
 }
 
 // passageThreadPath is where the page for one document reads the thread
