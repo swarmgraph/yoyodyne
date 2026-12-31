@@ -2166,6 +2166,24 @@ span.tree-caret {
   }
 }
 
+/* A document kept in view while the filter is on for one below it, or because
+   it is the one being read: its name in quieter text than a match's. */
+.tree-entry-head.tree-quiet .tree-name,
+.tree-quiet > .tree-line .document-name {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+/* The filter's button and the one that clears it, over the menu. */
+.document-filter + .work-items-says {
+  margin: 0.25rem 0 0.75rem;
+}
+
+/* A label that opens something looks like what it is, a link. */
+.item-open > .state-word {
+  text-decoration: underline;
+}
+
 .search-count {
   color: var(--ink-soft);
   font-size: var(--size-14);

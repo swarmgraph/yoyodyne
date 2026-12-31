@@ -49,7 +49,7 @@ func TestEachDocumentIsShownAtItsStage(t *testing.T) {
 	for _, id := range []string{"held", "returned", "asked", "approved", "queued", "both", "landed", "quiet"} {
 		tree = append(tree, TreeDocument{ID: id})
 	}
-	stageTree(tree, "0123456789abcdef", func() ([]runstate.Conversation, error) { return conversations, nil }, landed)
+	stageTree(tree, "0123456789abcdef", DesignDocumentSources{Conversations: func() ([]runstate.Conversation, error) { return conversations, nil }, Landed: landed})
 	want := map[string]struct{ stage, says string }{
 		"held":     {StageDraft, "its author is holding it back from sending"},
 		"returned": {StageDraft, "handed back without landing"},
@@ -72,7 +72,7 @@ func TestEachDocumentIsShownAtItsStage(t *testing.T) {
 	}
 
 	// Records that cannot be read say the stage is not known, never merged.
-	stageTree(tree, "0123456789abcdef", func() ([]runstate.Conversation, error) { return nil, errors.New("the folder is gone") }, nil)
+	stageTree(tree, "0123456789abcdef", DesignDocumentSources{Conversations: func() ([]runstate.Conversation, error) { return nil, errors.New("the folder is gone") }})
 	if tree[0].Stage.Stage != "" || !strings.Contains(tree[0].Stage.Says, "not known") || !strings.Contains(tree[0].Stage.Says, "the folder is gone") {
 		t.Fatalf("an unreadable record gives %#v", tree[0].Stage)
 	}

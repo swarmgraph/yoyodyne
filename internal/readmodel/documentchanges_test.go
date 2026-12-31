@@ -165,10 +165,10 @@ func TestAConflictWithAnInvariantNamesItAndSaysItHasNoPage(t *testing.T) {
 			t.Errorf("the %s invariant: %+v", name, conflict)
 		}
 	}
-	if unmarked.Related != "Queue (design) links to "+title || unmarked.Next != "The architect, who owns Queue (design), which is marked as needing an update." || len(unmarked.Unknown) != 2 {
+	if unmarked.Related != "Queue (design) links to "+title || unmarked.Next != "The architect, who owns Queue (design), which is the one marked to change." || len(unmarked.Unknown) != 2 {
 		t.Errorf("against the unmarked invariant: %+v", unmarked)
 	}
-	if marked.Related != title+" links to Operating rules (rules)" || marked.Next != "The architect, who owns "+title+", which is marked as needing an update." ||
+	if marked.Related != title+" links to Operating rules (rules)" || marked.Next != "The architect, who owns "+title+", which is the one marked to change." ||
 		!strings.Contains(marked.Unknown[0], "the words quoted from "+title+" are no longer in its text") {
 		t.Errorf("against the marked invariant: %+v", marked)
 	}
@@ -213,7 +213,7 @@ func TestTheDocumentPageCarriesItsConflicts(t *testing.T) {
 	}
 	for _, conflict := range []DocumentConflict{lower[0], upper[0]} {
 		if len(conflict.Unknown) != 3 || !strings.Contains(conflict.Unknown[0], "the words quoted from Lending (part) are no longer in its text") ||
-			!strings.Contains(conflict.Unknown[1], "the check marks Queue (design)") || conflict.Next != "The architect, who owns Queue (design), which is marked as needing an update." {
+			!strings.Contains(conflict.Unknown[1], "the check marks Queue (design)") || conflict.Next != "The architect, who owns Queue (design), which is the one marked to change." {
 			t.Errorf("what is said of it: %+v", conflict)
 		}
 		// One recorded before the relation was is read as a pair in the tree.

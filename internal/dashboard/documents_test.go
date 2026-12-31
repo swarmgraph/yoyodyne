@@ -504,6 +504,31 @@ func TestADocumentCalledDeliveryIsServedAtItsOwnAddress(t *testing.T) {
 	}
 }
 
+// The filter both pages load reads this origin's filter reading and nothing
+// else, and the reading is refused without the token.
+func TestTheDocumentFilterReadsNothingFromAnywhereElse(t *testing.T) {
+	t.Parallel()
+	reading := readmodel.DesignDocuments{Tree: []readmodel.TreeDocument{{ID: "queue", Kind: "design", Built: "partly built"}}}
+	reading.LabelTree()
+	w := serve(t, stubReader{standing: standingWith("title"), documents: reading})
+	_, script := w.get("/assets/document-filter.js", nil)
+	for _, forbidden := range []string{"http://", "https://", ".style.", ".style=", "innerHTML", "eval(", "new Function", "XMLHttpRequest", "WebSocket", "sendBeacon"} {
+		if strings.Contains(script, forbidden) {
+			t.Fatalf("document-filter.js carries %q", forbidden)
+		}
+	}
+	if strings.Count(script, "fetch(") != 1 || !strings.Contains(script, `fetch(page.root + "api/document-filter?show=" + encodeURIComponent(chosen.join(","))`) {
+		t.Fatal("document-filter.js fetches something other than this origin's filter reading")
+	}
+	response, body := w.get("/api/document-filter?show=partly-built", bearer(w.server.Token()))
+	if response.StatusCode != http.StatusOK || !strings.Contains(body, `"matches":["queue"]`) || !strings.Contains(body, `"says":"Partly built: 1 of 1"`) {
+		t.Fatalf("the filter with the token: %d %s", response.StatusCode, body)
+	}
+	if response, body := w.get("/api/document-filter", nil); response.StatusCode != http.StatusUnauthorized || strings.Contains(body, "choices") {
+		t.Fatalf("the filter without the token: %d %s", response.StatusCode, body)
+	}
+}
+
 func TestThePageForOneDocumentLoadsNothingFromAnywhereElse(t *testing.T) {
 	t.Parallel()
 	w := serve(t, stubReader{standing: standingWith("title")})
@@ -531,7 +556,7 @@ func TestThePageForOneDocumentLoadsNothingFromAnywhereElse(t *testing.T) {
 	for _, fetched := range regexp.MustCompile(`fetch\(([^,]*),`).FindAllStringSubmatch(script, -1) {
 		switch strings.TrimSpace(fetched[1]) {
 		case `root + "api/documents/" + encodeURIComponent(id)`, `root + "api/documents"`,
-			`root + "api/document-search?words=" + encodeURIComponent(words)`, `root + "api/standing"`,
+			`root + "api/document-search?words=" + encodeURIComponent(words) + "&show=" + encodeURIComponent(filter.shown())`, `root + "api/standing"`,
 			`root + "api/items/" + encodeURIComponent(item)`, `root + "api/acts/" + act`, `root + "api/acts/ask"`, `root + "api/acts/decide"`,
 			`root + "api/passage-thread?document=" + encodeURIComponent(shown.id) + "&passage=" + encodeURIComponent(passage.address) + byIdentity`,
 			`root + "api/passage-links?at=" + encodeURIComponent(key)`,
