@@ -21,14 +21,23 @@ const (
 	ImpactBeforeRecord = "before-impact"
 )
 
-// WaitingChange is a change to one document no branch holds yet that carries an
-// account: a revision its role wrote, whose WriteID is what a decision on it
-// names, or a proposed change, which has none.
+// WaitingChange is a change to one document no branch holds yet: a revision its
+// role wrote, whose WriteID is what a decision on it names, or a proposed
+// change, which has none. ID names either. Impact is the account it carries,
+// where it carries one.
 type WaitingChange struct {
+	ID      string           `json:"id,omitempty"`
 	WriteID string           `json:"write_id,omitempty"`
 	By      string           `json:"by"`
 	At      time.Time        `json:"at,omitzero"`
-	Impact  *artifact.Impact `json:"impact"`
+	Impact  *artifact.Impact `json:"impact,omitempty"`
+	// Action and Section are a revision's own: what it does, and the section
+	// its text replaces where that is not the whole document. Text is the
+	// revision's text or what a proposed change asks for, and Why its reason.
+	Action  string `json:"action,omitempty"`
+	Section string `json:"section,omitempty"`
+	Text    string `json:"text,omitempty"`
+	Why     string `json:"why,omitempty"`
 }
 
 // WaitingAccount is a waiting change's account of one passage.

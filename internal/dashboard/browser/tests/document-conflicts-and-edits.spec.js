@@ -1,7 +1,8 @@
 // On a document's page: the Conflicts view's lists of agreed passages the
 // product breaks and passages not checked, the evidence an edit recorded as
-// already true names, and what the page says of an edit submitted from a
-// passage the reader has since left. It runs in the desktop project, at 1366 by
+// already true names, what the editor says of changes already waiting to the
+// passage, the document's title being shown once, and what the page says of an
+// edit submitted from a passage the reader has since left. It runs in the desktop project, at 1366 by
 // 850 and at 390 by 844, as document-page.spec.js does, on the documents
 // sample. The document is made as long as docs/overview.md, and what the tests
 // need of its records is answered here in the shapes the dashboard serves.
@@ -511,6 +512,110 @@ for (const size of sizes) {
       await words(page).press("Escape");
       await page.reload();
       await expect(editMark(page, queue)).toHaveText("Your edit: not known if sent");
+    });
+
+    test("the editor names each change already waiting to the passage, opens it whole, and still submits", async ({ page }) => {
+      const sent = [];
+      await page.route("**/api/acts/ask", async (route) => {
+        sent.push(route.request().postDataJSON());
+        await route.fulfill({ json: { done: "sent your edit", person: "mason", decided: false, decision: id + "#" + lend } });
+      });
+      await opened(page);
+      await begin(page, lend, "Suggest an edit");
+      const changing = editor(page).locator(".editor-changing");
+      await expect(changing.locator("p").first()).toHaveText("2 changes to this passage already waiting. You can still submit yours: the Lead Product Manager is told what waits, and keeps one where the two ask for the same thing.");
+      const entries = changing.locator("ul > li");
+      await expect(entries).toHaveCount(2);
+      await expect(entries.nth(0)).toContainText(/A revision written by the Lead Product Manager, Dec 2[78], \d+:\d\d \S+/);
+      await expect(entries.nth(0)).toContainText("It would read: [lend-tools] A neighbour can borrow a tool for three days and is told when it is due back.");
+      await expect(entries.nth(1)).toContainText("A change proposed by the architect, ");
+      await expect(entries.nth(1)).toContainText("It asks: Say that a loan can be renewed once.");
+
+      // Opened in place, by keyboard, with its reason and all of its text.
+      const open = entries.nth(0).getByRole("button", { name: "Open the whole change" });
+      await expect(entries.nth(0).locator("pre")).toBeHidden();
+      await open.focus();
+      await page.keyboard.press("Enter");
+      await expect(entries.nth(0)).toContainText("Why: Two neighbours asked for a shorter loan.");
+      await expect(entries.nth(0)).toContainText("The section “Goals” as it would read:");
+      await expect(entries.nth(0).locator("pre")).toContainText("[fair-queue] When two neighbours ask");
+      const close = entries.nth(0).getByRole("button", { name: "Close the whole change" });
+      await expect(close).toHaveAttribute("aria-expanded", "true");
+      expect((await close.boundingBox()).height).toBeGreaterThanOrEqual(24);
+      expect(await nothingOffTheSide(page)).toBe(true);
+
+      await words(page).fill("A neighbour can borrow a tool for ten days.");
+      await editor(page).getByRole("button", { name: "Submit the edit" }).click();
+      await expect.poll(() => sent.length).toBe(1);
+      expect(sent[0].passage.edit).toBe("A neighbour can borrow a tool for ten days.");
+    });
+
+    test("the editor says when nothing waits, when only some could be read, and when nothing could, and takes the edit each time", async ({ page }) => {
+      let impact;
+      await page.route("**/api/documents/" + id + "/impact?*", async (route) => {
+        const response = await route.fetch();
+        await (impact === null ? route.fulfill({ status: 503, json: { error: "the branch is gone" } }) : route.fulfill({ response, json: { ...await response.json(), changing: impact } }));
+      });
+      await opened(page);
+      const changing = editor(page).locator(".editor-changing");
+      for (const [given, says] of [
+        [{ changes: [] }, ["No change to this passage is waiting."]],
+        [{ changes: [], unplaced: 1 }, ["No change to this passage is waiting.", "1 proposed change to this document does not say which passage it is to."]],
+        [{ changes: [], unread: "the proposals are locked" }, ["Not every change waiting to this document could be read, so there may be one to this passage: the proposals are locked. You can still submit yours."]],
+        [{ changes: [{ id: "document-1.1", by: "Lead Product Manager", removes: true }], unread: "the proposals are locked" },
+          [/^At least 1 change to this passage already waiting\./, "A revision written by the Lead Product Manager, at a time that was not recorded", "It would take this passage out.",
+            "Not every change waiting to this document could be read, so there may be more: the proposals are locked. You can still submit yours."]],
+        [null, ["Whether a change to this passage is already waiting could not be read. You can still submit yours."]],
+      ]) {
+        impact = given;
+        await begin(page, queue, "Suggest an edit");
+        await expect(changing.locator("p:visible")).toHaveText(says);
+        await expect(editor(page).getByRole("button", { name: "Submit the edit" })).toBeEnabled();
+        await words(page).press("Escape");
+        await expect(editor(page)).toHaveCount(0);
+      }
+    });
+
+    test("the document's title is shown once, and a link to the heading left out goes to the top", async ({ page }) => {
+      let text = (was) => was;
+      await page.route(new RegExp("/api/documents/" + id + "$"), async (route) => {
+        const response = await route.fetch();
+        const body = await response.json();
+        body.text = text(body.text.replace("## Goals", "## Before the goals\n\n" + filler + "\n\n## Goals"));
+        await route.fulfill({ response, json: body });
+      });
+      const heading = page.locator("#document-heading");
+      const inText = page.locator("#document-formatted h1");
+      const linked = "\n\nBack to [the opening](#lending-in-full).\n";
+      for (const [name, change, shown] of [
+        ["a heading that differs from the title", (was) => was.replace("# Sample goals", "# Lending in full") + linked, []],
+        ["a heading the same as the title", (was) => was, []],
+        ["no first heading", (was) => was.replace("# Sample goals\n", ""), []],
+        ["text before the heading", (was) => "Read this first.\n\n" + was, ["Sample goals"]],
+      ]) {
+        text = change;
+        await opened(page);
+        await expect(heading, name).toBeVisible();
+        await expect(heading, name).toContainText("Sample goals");
+        await expect(page.locator("#document-formatted h1:visible"), name).toHaveText(shown);
+        await expect(page.locator("#document-formatted"), name).toContainText("These goals are sample text");
+      }
+
+      // The heading left out keeps its address, which leads to the title.
+      text = (was) => was.replace("# Sample goals", "# Lending in full") + linked;
+      await opened(page);
+      const link = page.locator("#document-formatted").getByRole("link", { name: "the opening" });
+      await link.scrollIntoViewIfNeeded();
+      await expect(heading).not.toBeInViewport();
+      await link.click();
+      await expect(heading).toBeInViewport();
+      await expect(inText).toBeHidden();
+      await page.goto(page.url().replace(/#.*$/, "") + "?again#lending-in-full");
+      await expect(page.locator("#page")).toHaveAttribute("data-state", "ready");
+      await expect(heading).toBeInViewport();
+      // The text itself is as the file has it.
+      await page.getByRole("button", { name: "Raw", exact: true }).click();
+      await expect(page.locator("#document-text")).toContainText("# Lending in full");
     });
   });
 }

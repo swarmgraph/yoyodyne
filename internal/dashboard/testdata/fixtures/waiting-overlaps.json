@@ -9,7 +9,9 @@
     "waiting": 1,
     "work": [],
     "changes": [
-      { "write_id": "document-12.1", "by": "Lead Product Manager", "at": "2026-12-27T18:00:00Z", "impact": {
+      { "id": "document-12.1", "write_id": "document-12.1", "by": "Lead Product Manager", "at": "2026-12-27T18:00:00Z", "action": "revise", "section": "Goals", "why": "Two neighbours asked for a shorter loan.",
+        "text": "- [lend-tools] A neighbour can borrow a tool for three days and is told when it is due back.\n  *Supports: neighbours share what they own.*\n- [fair-queue] When two neighbours ask for the same tool, the one who asked first is offered it first.\n  *Supports: neighbours share what they own.*",
+        "impact": {
         "passages": [
           { "passage": "p1.1", "answers": [
             { "document": "sample-goals", "passage": "p2.1", "reason": "dependent-weakened", "why": "A shorter loan ends before the next neighbour is told." },
@@ -19,7 +21,8 @@
         "follows": ["The reminder goes out a day sooner."],
         "question": { "asks": "May a loan be shorter than a week when somebody else is waiting?", "reason": "dependent-weakened", "unblocks": "The Lead Product Manager can revise the fair queue beside this passage." }
       } },
-      { "by": "architect", "at": "2026-12-26T18:00:00Z", "impact": {
+      { "id": "amendment-0123456789abcdef0123456789abcdef", "by": "architect", "at": "2026-12-26T18:00:00Z",
+        "text": "Say that a loan can be renewed once.", "why": "The renewal notice has nothing to point at.", "impact": {
         "passages": [{ "passage": "goals/1", "answers": [{ "document": "sample-goals", "passage": "p2.1", "why": "It says nothing of the length." }] }]
       } }
     ]

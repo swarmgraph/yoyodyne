@@ -258,7 +258,7 @@ about this check, and this document does not answer it.
 A role that may not edit a document and has no way to say it is wrong has two
 moves left, and both are bad: build against intent it believes is wrong, or edit
 the document anyway. So there is a third: one block, in the contract, carried by
-every role that has it. Today that is the developer, which is the role that meets
+every role that has it. In a run that is the developer, which is the role that meets
 the boundary while implementing against a document — a developer that finds the
 design contradicts the goal it serves ends its reply with it:
 
@@ -282,9 +282,19 @@ interim reply earns — opens with it in the harness's own words: nothing was
 recorded, nobody was asked, do not describe the proposal as raised, take the
 claim back out of anything already written, and propose it again if it is still
 worth proposing. That role's next reply spends it, so an agent is told once, and
-a refusal is only ever shown to the role that earned it. Since the developer is
-the only role carrying the block today, the developer is the only role that earns
-one.
+a refusal is only ever shown to the role that earned it. The developer is the
+only role whose run reply is read for the block, so it is the only one that earns
+one there.
+
+The Lead Product Manager and a program manager send the same block from a
+conversation, for a document that is not theirs: this is how an edit you ask her
+for to a design reaches the architect. They are told in the conversation whether
+each proposal was recorded and why one was not. A proposal that asks for what one
+of the same role's undecided proposals to that document already asks for is not
+recorded a second time. The two are compared by the words they share, as a run
+compares what its developer proposes again. The role is told in the same message
+which proposal it joined, with its words, and where its own is a different change
+it sends it again naming that proposal in its reason, and both are kept.
 
 The condition is the whole of it, and it is worth reading plainly: **a
 developer invoked once, whose only reply carried the refused block, is never

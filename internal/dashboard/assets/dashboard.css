@@ -2876,7 +2876,8 @@ span.tree-caret {
   font-size: var(--size-14);
 }
 
-.thread-receives pre {
+.thread-receives pre,
+.waiting-text {
   white-space: pre-wrap;
   font-size: var(--size-14);
 }

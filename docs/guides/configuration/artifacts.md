@@ -686,15 +686,15 @@ weaken.
 
 | Kind | Owner | Every other role |
 | --- | --- | --- |
-| `brief`, `goals`, `non-goals`, `rules` | Lead Product Manager | Asks questions and reports what it believes is wrong; a developer run also [proposes amendments](protected-paths-and-proposals.md#proposing-a-change-to-a-document-you-do-not-own) |
-| `design`, `specification`, `decision`, `part`, `guide`, `overview` | Architect | Identifies risks, asks questions, and reports what it believes is wrong; a developer run also [proposes amendments](protected-paths-and-proposals.md#proposing-a-change-to-a-document-you-do-not-own), and a developer whose change makes a part description untrue corrects it in that change, all but its rules ([part descriptions](../documents/keeping-documents-true.md#part-descriptions)) |
+| `brief`, `goals`, `non-goals`, `rules` | Lead Product Manager | Asks questions and reports what it believes is wrong; a developer run, and a program manager in conversation, also [proposes amendments](protected-paths-and-proposals.md#proposing-a-change-to-a-document-you-do-not-own) |
+| `design`, `specification`, `decision`, `part`, `guide`, `overview` | Architect | Identifies risks, asks questions, and reports what it believes is wrong; a developer run, and the Lead Product Manager or a program manager in conversation, also [proposes amendments](protected-paths-and-proposals.md#proposing-a-change-to-a-document-you-do-not-own), and a developer whose change makes a part description untrue corrects it in that change, all but its rules ([part descriptions](../documents/keeping-documents-true.md#part-descriptions)) |
 
-A proposed amendment comes only from a developer run's reply today: that is the
-one reply the harness reads the block in, as
+A proposed amendment comes from a developer run's reply, or from the reply of a
+role holding the permission in its conversation: the Lead Product Manager, a
+program manager, or the developer, as
 [proposing a change to a document you do not own](protected-paths-and-proposals.md#proposing-a-change-to-a-document-you-do-not-own)
-says. The program manager holds the permission to propose one, but no
-conversation's reply is read for it yet, so every role other than the developer
-puts its case to the owner as a question or as a report addressed to that role.
+says. Every other role puts its case to the owner as a question or as a report
+addressed to that role.
 
 The development manager appears in neither row, because it owns no repository
 document: its decomposition is Beads work rather than Markdown. Nothing here

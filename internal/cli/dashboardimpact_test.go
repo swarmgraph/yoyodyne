@@ -42,7 +42,8 @@ func TestWaitingOverlapsAreTheNamedDocumentsAlone(t *testing.T) {
 	tracker := &listedWork{items: []beads.WorkItem{
 		{ID: "example-1", Title: "Lend a ladder", Status: "open"}, {ID: "example-2", Title: "Keep a queue", Status: "open"}}}
 	found, err := waitingOverlaps(context.Background(), "lending", writes(), tracker)
-	want := readmodel.WaitingOverlaps{Waiting: 1, Work: []readmodel.OverlappedWork{{ID: "example-1", Title: "Lend a ladder", Why: "the document names this item"}}}
+	want := readmodel.WaitingOverlaps{Waiting: 1, Work: []readmodel.OverlappedWork{{ID: "example-1", Title: "Lend a ladder", Why: "the document names this item"}},
+		Changes: []readmodel.WaitingChange{{ID: "document-1.1", WriteID: "document-1.1", Action: "revise"}}}
 	if err != nil || !reflect.DeepEqual(found, want) {
 		t.Fatalf("waitingOverlaps() = %#v, %v", found, err)
 	}
@@ -54,9 +55,9 @@ func TestWaitingOverlapsAreTheNamedDocumentsAlone(t *testing.T) {
 	}
 }
 
-// The accounts shown are the waiting writes' own and those of proposed changes
-// that no waiting write already carries.
-func TestWaitingAccountsComeFromWritesAndProposals(t *testing.T) {
+// What waits is the writes themselves and the proposed changes no waiting write
+// already carries, whether or not one says what it affects.
+func TestWaitingChangesComeFromWritesAndProposals(t *testing.T) {
 	t.Parallel()
 
 	account := &artifact.Impact{Passages: []artifact.PassageImpact{{Passage: "p1.1"}}}
@@ -68,11 +69,12 @@ func TestWaitingAccountsComeFromWritesAndProposals(t *testing.T) {
 	var records []amendment.Record
 	for _, proposal := range []amendment.Proposal{
 		{ID: "amendment-1", Artifact: "lending", Impact: account}, {ID: "amendment-2", Artifact: "lending", Role: domain.RoleDeveloper, Impact: account},
-		{ID: "amendment-3", Artifact: "queue", Impact: account}, {ID: "amendment-4", Artifact: "lending"},
+		{ID: "amendment-3", Artifact: "queue", Impact: account}, {ID: "amendment-4", Artifact: "lending", Role: domain.RoleProductManager, Change: "say ten days", Why: "the operator asked"},
 	} {
 		records = append(records, amendment.Record{Proposal: &proposal})
 	}
-	if changes := proposedChanges("lending", records, []runstate.PendingWrite{write}); len(changes) != 1 || changes[0].By != "developer" || changes[0].WriteID != "" {
+	if changes := proposedChanges("lending", records, []runstate.PendingWrite{write}); len(changes) != 2 || changes[0].By != "developer" || changes[0].WriteID != "" ||
+		changes[1].ID != "amendment-4" || changes[1].Text != "say ten days" || changes[1].Why != "the operator asked" {
 		t.Fatalf("proposedChanges() = %+v", changes)
 	}
 }

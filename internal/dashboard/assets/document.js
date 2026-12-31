@@ -528,7 +528,7 @@
     try {
       var markdown = window.markdownit({ html: false, linkify: false, typographer: false });
       build(markdown.parse(reading.text, {}), formattedView, links(reading));
-      foldTitle(reading.title);
+      foldTitle();
     } catch (error) {
       unavailable("The formatted view is not available: the text could not be formatted (" + error.message + "), so it is shown as it is written.");
       return false;
@@ -685,17 +685,16 @@
     toHeading();
   });
 
-  // foldTitle leaves the heading the text opens with out of the formatted view
-  // where it is the document's title, or the start of it, because the title
-  // stands above the text already. A heading that says anything else stays.
-  function foldTitle(title) {
+  // foldTitle leaves a top-level heading the text opens with out of the
+  // formatted view, whatever its words, because the title in the document's
+  // header stands above the text already and one title is enough. One with
+  // anything before it stays. A link to the heading left out goes to the title
+  // (toHeading).
+  function foldTitle() {
     var first = formattedView.firstElementChild;
-    if (!first || first.tagName !== "H1") {
-      return;
+    if (first && first.tagName === "H1") {
+      first.hidden = true;
     }
-    var says = first.textContent.trim().toLowerCase();
-    var whole = String(title || "").trim().toLowerCase();
-    first.hidden = says !== "" && (whole === says || whole.indexOf(says + ":") === 0);
   }
 
   // links is the lookup a link in the reading's text is resolved by: the
@@ -4639,6 +4638,67 @@
     });
   }
 
+  // drawChanging says in the editor which changes already waiting alter the
+  // passage: who wrote each, when, and the words it would put there, with a
+  // button that opens the whole of it in place. Nothing here stops an edit
+  // being submitted, since it may be meant to replace the one that waits.
+  function drawChanging(into, impact) {
+    clear(into);
+    if (!impact) {
+      into.appendChild(paragraph("editor-line", "Whether a change to this passage is already waiting could not be read. You can still submit yours."));
+      return;
+    }
+    var changing = impact.changing;
+    if (changing.changes.length > 0) {
+      into.appendChild(paragraph("editor-line", (changing.unread ? "At least " : "") + plural(changing.changes.length, "change") +
+        " to this passage already waiting. You can still submit yours: the Lead Product Manager is told what waits, and keeps one where the two ask for the same thing."));
+      var list = document.createElement("ul");
+      changing.changes.forEach(function (change) { list.appendChild(changingEntry(change)); });
+      into.appendChild(list);
+    } else if (!changing.unread) {
+      into.appendChild(paragraph("editor-line", "No change to this passage is waiting."));
+    }
+    if (changing.unread) {
+      into.appendChild(paragraph("editor-line", "Not every change waiting to this document could be read, so there may be " +
+        (changing.changes.length > 0 ? "more" : "one to this passage") + ": " + changing.unread + ". You can still submit yours."));
+    }
+    if (changing.unplaced) {
+      into.appendChild(paragraph("editor-line", plural(changing.unplaced, "proposed change") + " to this document " +
+        (changing.unplaced === 1 ? "does" : "do") + " not say which passage " + (changing.unplaced === 1 ? "it is" : "they are") + " to."));
+    }
+  }
+
+  function changingEntry(change) {
+    var item = document.createElement("li");
+    item.appendChild(paragraph("editor-line", (change.proposed ? "A change proposed by the " : "A revision written by the ") + change.by +
+      (change.at ? ", " + pageWords.moment(change.at) : ", at a time that was not recorded")));
+    item.appendChild(paragraph("editor-line", change.removes ? "It would take this passage out." :
+      (change.proposed ? "It asks: " : "It would read: ") + change.words));
+    var whole = document.createElement("div");
+    whole.hidden = true;
+    if (change.why) {
+      whole.appendChild(paragraph("editor-line", "Why: " + change.why));
+    }
+    if (change.text) {
+      whole.appendChild(paragraph("editor-line", (change.proposed ? "What it asks for:" : change.section ? "The section “" + change.section + "” as it would read:" : "The whole document as it would read:") +
+        (change.cut ? " Only its start is shown here." : "")));
+      var written = document.createElement("pre");
+      written.className = "waiting-text";
+      written.tabIndex = 0;
+      written.textContent = change.text;
+      whole.appendChild(written);
+    }
+    var open = editorButton("Open the whole change", function () {
+      whole.hidden = !whole.hidden;
+      open.setAttribute("aria-expanded", String(!whole.hidden));
+      open.textContent = whole.hidden ? "Open the whole change" : "Close the whole change";
+    });
+    open.setAttribute("aria-expanded", "false");
+    item.appendChild(open);
+    item.appendChild(whole);
+    return item;
+  }
+
   // drawImpact says first what question a waiting change asks him, where one
   // does, then what a change to the passage would affect, what each change to it
   // still waiting says of that, and what the earlier ones said, from the
@@ -6354,13 +6414,20 @@
     parts.appendChild(label);
     parts.appendChild(change);
     parts.appendChild(meaningLabel);
+    var changing = document.createElement("h4");
+    changing.textContent = "Changes to it already waiting";
+    parts.appendChild(changing);
+    var changes = document.createElement("div");
+    changes.className = "editor-changing";
+    changes.appendChild(paragraph("editor-line", "Reading whether a change to this passage is already waiting."));
+    parts.appendChild(changes);
     var affects = document.createElement("h4");
     affects.textContent = "What it would affect, as it is known";
     parts.appendChild(affects);
     var affected = document.createElement("div");
     affected.className = "editor-affects";
     parts.appendChild(affected);
-    drawAffects(affected, passage);
+    drawAffects(affected, passage, function (impact) { drawChanging(changes, impact); });
     parts.appendChild(paragraph("editor-line", "Which of these changes need your answer before work starts is judged after you submit the edit, by the role that writes it into the document."));
     var decides = document.createElement("h4");
     decides.textContent = "Who decides it";

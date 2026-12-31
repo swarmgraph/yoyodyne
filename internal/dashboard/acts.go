@@ -29,6 +29,7 @@ package dashboard
 // another origin cannot send here without the Origin this server refuses.
 
 import (
+	"cmp"
 	"context"
 	"crypto/subtle"
 	"encoding/json"
@@ -565,12 +566,28 @@ func (s *Server) servePassageAsk(writer http.ResponseWriter, request *http.Reque
 		}
 		ask.Question, ask.To = readmodel.NewsQuestion(edit), edit.Next
 	}
+	if ask.IsEdit() {
+		ask.Waiting = s.waitingTo(request.Context(), passage.Document, passage.Address, passage.Identity)
+	}
 	done, err := s.actor.AskAboutPassage(request.Context(), ask)
 	if err != nil {
 		refuse(writer, request, http.StatusConflict, "nothing was sent: "+err.Error())
 		return
 	}
 	writeJSON(writer, request, http.StatusOK, actAnswer{Done: done, Person: person.Name, Decision: passage.Document + "#" + passage.Address})
+}
+
+// waitingTo is the changes already waiting to a passage an edit is being sent
+// to, by its identity where it has one, since the document may have moved since
+// the page was read. Nothing here refuses the edit: what could not be read is
+// said in the message it is sent as.
+func (s *Server) waitingTo(ctx context.Context, document, address, identity string) readmodel.PassageWaiting {
+	latest, err := s.documents.latest(ctx)
+	if err != nil {
+		return readmodel.PassageWaiting{Unread: err.Error()}
+	}
+	reading, _ := latest.(readmodel.DesignDocuments)
+	return readmodel.ReadPassageWaiting(ctx, reading, document, cmp.Or(identity, address), s.reader.DocumentText, s.reader.WaitingChanges)
 }
 
 // maxHighlight is the most highlighted text an ask carries, leaving room in

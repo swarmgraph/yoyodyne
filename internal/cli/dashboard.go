@@ -733,43 +733,71 @@ func (r dashboardReader) DocumentLandings(ctx context.Context, commit, path stri
 	return git.Landings(ctx, commit, path, limit)
 }
 
-// WaitingOverlaps is the changes to one document no branch holds yet, as every
-// role's conversation keeps them, and the open work they overlap, by the check
-// a role's pass is handed (orchestrator.AllDocumentOverlaps). The tracker is
-// listed only where a change waits.
+// WaitingOverlaps is the changes to one document no branch holds yet, and the
+// open work they overlap, by the check a role's pass is handed
+// (orchestrator.AllDocumentOverlaps). The tracker is listed only where a change
+// waits.
 func (r dashboardReader) WaitingOverlaps(ctx context.Context, document string) (readmodel.WaitingOverlaps, error) {
 	ctx = beads.ForPageRefresh(ctx)
-	resolved, err := loadConfiguration(r.configPath)
+	waiting, err := r.waitingChanges(document)
 	if err != nil {
 		return readmodel.WaitingOverlaps{}, err
+	}
+	overlaps, err := waitingOverlaps(ctx, document, waiting.writes, chatTracker(execution.OSProcessRunner{}, waiting.repository))
+	if waiting.proposedUnread != nil {
+		overlaps.ChangesProblem = waiting.proposedUnread.Error()
+	}
+	overlaps.Changes = append(overlaps.Changes, waiting.proposed...)
+	return overlaps, err
+}
+
+// WaitingChanges is the same changes without the work they overlap, so the
+// tracker is not read. What could be read comes back beside an error.
+func (r dashboardReader) WaitingChanges(_ context.Context, document string) ([]readmodel.WaitingChange, error) {
+	waiting, err := r.waitingChanges(document)
+	if err != nil {
+		return nil, err
+	}
+	return append(waitingRevisions(document, waiting.writes), waiting.proposed...), waiting.proposedUnread
+}
+
+// documentsWaiting is every document no branch holds yet, as every role's
+// conversation keeps them, and the changes proposed to one document, or why
+// those could not be read.
+type documentsWaiting struct {
+	repository     string
+	writes         []runstate.PendingWrite
+	proposed       []readmodel.WaitingChange
+	proposedUnread error
+}
+
+func (r dashboardReader) waitingChanges(document string) (documentsWaiting, error) {
+	resolved, err := loadConfiguration(r.configPath)
+	if err != nil {
+		return documentsWaiting{}, err
 	}
 	stateRoot, err := productStateRoot(resolved)
 	if err != nil {
-		return readmodel.WaitingOverlaps{}, err
+		return documentsWaiting{}, err
 	}
-	repository, err := resolvePath(config.ProjectDirectory(resolved.Path), resolved.Config.Product.Repository)
-	if err != nil {
-		return readmodel.WaitingOverlaps{}, err
+	waiting := documentsWaiting{}
+	if waiting.repository, err = resolvePath(config.ProjectDirectory(resolved.Path), resolved.Config.Product.Repository); err != nil {
+		return documentsWaiting{}, err
 	}
 	store, err := runstate.NewConversationStore(stateRoot, resolved.Config.Product.ID)
 	if err != nil {
-		return readmodel.WaitingOverlaps{}, err
+		return documentsWaiting{}, err
 	}
-	writes, err := unpublishedDocuments{store: store, landed: artifactStore(repository, resolved.Config.Product)}.Unpublished()
-	if err != nil {
-		return readmodel.WaitingOverlaps{}, err
+	if waiting.writes, err = (unpublishedDocuments{store: store, landed: artifactStore(waiting.repository, resolved.Config.Product)}).Unpublished(); err != nil {
+		return documentsWaiting{}, err
 	}
-	overlaps, err := waitingOverlaps(ctx, document, writes, chatTracker(execution.OSProcessRunner{}, repository))
 	var records []amendment.Record
 	proposals, unread := runstate.NewAmendmentStore(stateRoot, resolved.Config.Product.ID)
 	if unread == nil {
 		records, unread = proposals.List()
 	}
-	if unread != nil {
-		overlaps.ChangesProblem = unread.Error()
-	}
-	overlaps.Changes = append(overlaps.Changes, proposedChanges(document, records, writes)...)
-	return overlaps, err
+	waiting.proposed, waiting.proposedUnread = proposedChanges(document, records, waiting.writes), unread
+	return waiting, nil
 }
 
 // WorkItemTitles is every work item's title as the tracker holds it now.
@@ -870,24 +898,37 @@ func (r dashboardReader) VerificationRecords() readmodel.VerificationRecords {
 
 // waitingOverlaps is WaitingOverlaps over the writes and the tracker it reads.
 func waitingOverlaps(ctx context.Context, document string, writes []runstate.PendingWrite, tracker orchestrator.RecurringOpenWork) (readmodel.WaitingOverlaps, error) {
-	writes = slices.DeleteFunc(writes, func(write runstate.PendingWrite) bool { return strings.TrimSpace(write.Artifact) != document })
-	found := readmodel.WaitingOverlaps{Waiting: len(writes)}
+	writes = writesTo(document, writes)
+	found := readmodel.WaitingOverlaps{Waiting: len(writes), Changes: waitingRevisions(document, writes)}
 	if len(writes) == 0 {
 		return found, nil
-	}
-	for _, write := range writes {
-		if write.Impact != nil {
-			owner, _ := artifact.Owner(artifact.Kind(cmp.Or(write.DocumentKind, write.Kind)))
-			found.Changes = append(found.Changes, readmodel.WaitingChange{WriteID: write.ID, By: owner.Title(), At: write.WrittenAt, Impact: write.Impact})
-		}
 	}
 	var err error
 	found.Work, err = orchestrator.OverlappedByWrite(ctx, tracker, writes...)
 	return found, err
 }
 
-// proposedChanges is each proposed change to one document that carries an
-// account, decided or not, that no waiting write is already carrying into it.
+func writesTo(document string, writes []runstate.PendingWrite) []runstate.PendingWrite {
+	var to []runstate.PendingWrite
+	for _, write := range writes {
+		if strings.TrimSpace(write.Artifact) == document {
+			to = append(to, write)
+		}
+	}
+	return to
+}
+
+func waitingRevisions(document string, writes []runstate.PendingWrite) []readmodel.WaitingChange {
+	var changes []readmodel.WaitingChange
+	for _, write := range writesTo(document, writes) {
+		owner, _ := artifact.Owner(artifact.Kind(cmp.Or(write.DocumentKind, write.Kind)))
+		changes = append(changes, readmodel.WaitingRevision(write, owner.Title()))
+	}
+	return changes
+}
+
+// proposedChanges is each proposed change to one document, undecided or
+// approved, that no waiting write is already carrying into it.
 func proposedChanges(document string, records []amendment.Record, writes []runstate.PendingWrite) []readmodel.WaitingChange {
 	waiting := amendment.Pending(records)
 	for _, approved := range amendment.Unlanded(records) {
@@ -896,8 +937,9 @@ func proposedChanges(document string, records []amendment.Record, writes []runst
 	var changes []readmodel.WaitingChange
 	for _, proposal := range waiting {
 		carried := slices.ContainsFunc(writes, func(write runstate.PendingWrite) bool { return slices.Contains(write.Carries, proposal.ID) })
-		if proposal.Artifact == document && proposal.Impact != nil && !carried {
-			changes = append(changes, readmodel.WaitingChange{By: proposal.Role.Title(), At: proposal.RaisedAt, Impact: proposal.Impact})
+		if proposal.Artifact == document && !carried {
+			changes = append(changes, readmodel.WaitingChange{ID: proposal.ID, By: proposal.Role.Title(), At: proposal.RaisedAt,
+				Impact: proposal.Impact, Text: proposal.Change, Why: proposal.Why})
 		}
 	}
 	return changes

@@ -20,6 +20,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/amendment"
 	"github.com/mason-bryant/yoyodyne/internal/artifact"
 	"github.com/mason-bryant/yoyodyne/internal/backend"
 	"github.com/mason-bryant/yoyodyne/internal/beads"
@@ -1603,6 +1604,9 @@ type Reply struct {
 	// PassRequest is the pass this reply asked a program manager instance for,
 	// as recorded or refused.
 	PassRequest *PassRequestOutcome `json:"pass_request,omitempty"`
+	// ProposedAmendments is every change this message proposed to a document
+	// another role owns, in order, with what became of each.
+	ProposedAmendments []ProposedAmendment `json:"proposed_amendments,omitempty"`
 	// Observed is the hand step this reply wrote down as taken outside the
 	// harness, as recorded or refused.
 	Observed *ObservedOutcome `json:"observed,omitempty"`
@@ -2170,6 +2174,9 @@ type messageRounds struct {
 	// configWriteRounds counts the rounds that asked for a configuration write,
 	// whose results are handed back within the message up to its bound.
 	configWriteRounds int
+	// amendmentHandBacks counts the rounds a proposed change that was not
+	// recorded as sent was handed back in, against maxAmendmentHandBacks.
+	amendmentHandBacks int
 	// researchRounds counts the rounds that actually went outside this machine.
 	researchRounds int
 	// repositoryRounds counts the rounds that read the repository, and
@@ -3003,6 +3010,15 @@ func (s *Session) recordRoundRequests(ctx context.Context, m *messageRounds, r *
 		reply.PassRequest = &outcome
 		reply.notePassRequest(outcome)
 		if err := s.handBackOrCarry(r, renderPassRequestResult(outcome)); err != nil {
+			return err
+		}
+	}
+	// The changes it proposed to documents other roles own.
+	if len(r.parsed.Amendments) > 0 {
+		outcomes := s.proposeAmendments(ctx, r.parsed.Amendments)
+		reply.ProposedAmendments = append(reply.ProposedAmendments, outcomes...)
+		reply.noteProposedAmendments(outcomes)
+		if err := s.handBackProposals(m, r, outcomes); err != nil {
 			return err
 		}
 	}
@@ -4330,6 +4346,9 @@ type parsedReply struct {
 	// PassRequest is the one program manager instance this reply asked for a
 	// pass, where it asked. Only a role holding pass.request may.
 	PassRequest *PassAsk
+	// Amendments are the changes this reply proposed to documents another role
+	// owns. Only a role holding amendment.propose may.
+	Amendments []amendment.Entry
 	// Observed is the one hand step this reply asked to have recorded as taken
 	// outside the harness, where it asked. Only a role holding report.file may.
 	Observed *ObservedAsk
@@ -4510,6 +4529,12 @@ func splitReply(role domain.AgentRole, answer string) (parsedReply, error) {
 	} else {
 		prose = next
 	}
+	next, amendments, err := amendment.Extract(prose)
+	if err != nil {
+		refuse(blockAmendment, amendment.Fence, &AmendmentProposalError{Err: err})
+	} else {
+		prose = next
+	}
 	next, observed, err := extractIntervention(prose)
 	if err != nil {
 		refuse(blockHandStep, interventionFence, &InterventionError{Err: err})
@@ -4557,6 +4582,7 @@ func splitReply(role domain.AgentRole, answer string) (parsedReply, error) {
 	parsed.ConfigWrite = configWrite
 	parsed.StopCauses = stopCauses
 	parsed.PassRequest = passRequest
+	parsed.Amendments = amendments
 	parsed.Observed = observed
 	parsed.Writes = writes
 	return parsed, trackerErr
@@ -5342,6 +5368,8 @@ func (s *Session) converse(ctx context.Context, screen console.Console) error {
 		// What it asked a program manager instance for, because the request is
 		// durable and the pass it asks for runs at the scheduler's next pull.
 		s.harnessBlock(screen, func(w io.Writer) { s.reportPassRequest(w, reply) })
+		// What it proposed to the owners of documents that are not its own.
+		s.harnessBlock(screen, func(w io.Writer) { s.reportProposedAmendments(w, reply) })
 		// What it wrote down about the operator's own hand, because the record is
 		// of him and he should hear it from here first.
 		s.harnessBlock(screen, func(w io.Writer) { s.reportObserved(w, reply) })
@@ -5477,6 +5505,11 @@ func (s *Session) converse(ctx context.Context, screen console.Console) error {
 		var unreadablePassRequest *PassRequestError
 		if errors.As(err, &unreadablePassRequest) {
 			fmt.Fprintf(out, "%v\nNothing was requested and no pass was asked for; ask it what it meant to request.\n\n", unreadablePassRequest)
+			continue
+		}
+		var unreadableAmendments *AmendmentProposalError
+		if errors.As(err, &unreadableAmendments) {
+			fmt.Fprintf(out, "%v\nNothing was proposed to anybody; ask it what it meant to propose.\n\n", unreadableAmendments)
 			continue
 		}
 		var unreadableObserved *InterventionError
@@ -7134,6 +7167,8 @@ A handling that says a report is covered by work maps every request the report m
 ` + exchange.AskingContract + `
 
 ` + passRequestContract + `
+
+` + amendmentProposalContract + `
 
 ` + report.Contract + `
 

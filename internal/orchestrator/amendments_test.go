@@ -253,9 +253,9 @@ func TestTheSameArgumentRewordedOnARepairAttemptIsOneProposal(t *testing.T) {
 	}
 	// The score is the comparison's own, so it is the one this pair is measured at
 	// below rather than a number the record made up.
-	want := amendmentLikeness(amendmentArgumentOf(amendment.Proposal{Artifact: "v1-design", Change: rewordedGrantShapeArgument}),
-		amendmentArgumentOf(amendment.Proposal{Artifact: "v1-design", Change: rewordedGrantShapeRestatement}))
-	if dropped.Likeness != want || dropped.Likeness < amendmentRestatementLikeness {
+	want := amendment.Likeness(amendment.Proposal{Artifact: "v1-design", Change: rewordedGrantShapeArgument},
+		amendment.Proposal{Artifact: "v1-design", Change: rewordedGrantShapeRestatement})
+	if dropped.Likeness != want || dropped.Likeness < amendment.RestatementLikeness {
 		t.Fatalf("likeness = %v, want %v", dropped.Likeness, want)
 	}
 }
@@ -446,15 +446,15 @@ func TestOneArgumentSpelledTwoWaysIsRecognisedAndTwoArgumentsAreNot(t *testing.T
 		t.Run(testCase.name, func(t *testing.T) {
 			t.Parallel()
 
-			left := amendmentArgumentOf(amendment.Proposal{Artifact: "v1-design", Change: testCase.left})
-			right := amendmentArgumentOf(amendment.Proposal{Artifact: "v1-design", Change: testCase.right})
-			if got := sameAmendmentArgument(left, right); got != testCase.same {
-				t.Errorf("sameAmendmentArgument() = %v, want %v", got, testCase.same)
+			left := amendment.Proposal{Artifact: "v1-design", Change: testCase.left}
+			right := amendment.Proposal{Artifact: "v1-design", Change: testCase.right}
+			if got := amendment.Restates(left, right); got != testCase.same {
+				t.Errorf("amendment.Restates() = %v, want %v", got, testCase.same)
 			}
 			// Which of the two the developer wrote first decides nothing about
 			// whether they are one argument, so the comparison is symmetric.
-			if got := sameAmendmentArgument(right, left); got != testCase.same {
-				t.Errorf("reversed, sameAmendmentArgument() = %v, want %v", got, testCase.same)
+			if got := amendment.Restates(right, left); got != testCase.same {
+				t.Errorf("reversed, amendment.Restates() = %v, want %v", got, testCase.same)
 			}
 		})
 	}
@@ -467,9 +467,9 @@ func TestOneArgumentSpelledTwoWaysIsRecognisedAndTwoArgumentsAreNot(t *testing.T
 func TestOneChangeAskedOfTwoDocumentsIsTwoArguments(t *testing.T) {
 	t.Parallel()
 
-	left := amendmentArgumentOf(amendment.Proposal{Artifact: "v1-design", Change: enforcedSectionArgument})
-	right := amendmentArgumentOf(amendment.Proposal{Artifact: "v1-goals", Change: enforcedSectionArgument})
-	if sameAmendmentArgument(left, right) {
+	left := amendment.Proposal{Artifact: "v1-design", Change: enforcedSectionArgument}
+	right := amendment.Proposal{Artifact: "v1-goals", Change: enforcedSectionArgument}
+	if amendment.Restates(left, right) {
 		t.Fatal("the same change to two documents was folded into one proposal")
 	}
 }
@@ -481,13 +481,13 @@ func TestOneChangeAskedOfTwoDocumentsIsTwoArguments(t *testing.T) {
 func TestAChangeWithNoContentWordsIsComparedLiterally(t *testing.T) {
 	t.Parallel()
 
-	first := amendmentArgumentOf(amendment.Proposal{Artifact: "v1-design", Change: "it should be about this"})
-	same := amendmentArgumentOf(amendment.Proposal{Artifact: "v1-design", Change: "It should be   about this"})
-	other := amendmentArgumentOf(amendment.Proposal{Artifact: "v1-design", Change: "it should not be about that"})
-	if !sameAmendmentArgument(first, same) {
+	first := amendment.Proposal{Artifact: "v1-design", Change: "it should be about this"}
+	same := amendment.Proposal{Artifact: "v1-design", Change: "It should be   about this"}
+	other := amendment.Proposal{Artifact: "v1-design", Change: "it should not be about that"}
+	if !amendment.Restates(first, same) {
 		t.Error("the same wordless change was read as two arguments")
 	}
-	if sameAmendmentArgument(first, other) {
+	if amendment.Restates(first, other) {
 		t.Error("two different wordless changes were folded into one")
 	}
 }

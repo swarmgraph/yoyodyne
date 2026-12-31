@@ -148,7 +148,7 @@ a defect after landing on a run of the cheaper-model trial) →
 `performConfigWrite` (`configwrite.go`: the development manager's request to
 set one key of the project's configuration, checked by `config.WriteRoleKey`
 through `Options.ConfigurationWrites` and handed back within the message) →
-`performStopCauses` → `performPassRequest` → `performObserved`, each result
+`performStopCauses` → `performPassRequest` → `proposeAmendments` → `performObserved`, each result
 put beside what the round hands back or written down for the next turn by
 `handBackOrCarry` → `continueMessage`, which hands a refused question back or
 asks another role with `conductAsk` (`exchange.go`) and decides the next

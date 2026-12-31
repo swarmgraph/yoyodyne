@@ -643,10 +643,11 @@ for (const size of sizes) {
       // A link to the heading left out of the text goes to the title.
       await page.evaluate(() => { window.location.hash = "#one-pass-over-the-whole-document-set"; });
       await expect(page.locator("#document-title")).toBeInViewport();
-      // A text whose first heading is not its title keeps that heading.
+      // A first heading that is not the title is left out too.
       holder.change = (reading) => ({ ...reading, title: "Another name" });
       await page.reload();
-      await expect(page.locator("#document-formatted h1")).toBeVisible();
+      await expect(page.locator("#document-title")).toContainText("Another name");
+      await expect(page.locator("#document-formatted h1")).toBeHidden();
       if (size.width >= 900) {
         // The text's measure holds on the narrowest wide screen the design names.
         await page.setViewportSize({ width: 1280, height: 850 });
@@ -3348,7 +3349,7 @@ for (const size of sizes) {
 
         let answer = { status: 200, json: { commit: "abc", says: "A change to this passage would affect 57 agreed passages.",
           affects: Array.from({ length: 50 }, (_, at) => ({ name: "Agreed passage: Rule " + (at + 1), why: "It links to the section this passage is in.", address: "/documents/sample-goals#goals/1" })),
-          left_out: "The first 50 are listed; 7 agreed passages left out.", notes: [checksNotKnown], waiting: [] } };
+          left_out: "The first 50 are listed; 7 agreed passages left out.", notes: [checksNotKnown], waiting: [], changing: { changes: [] } } };
         await page.route("**/api/documents/documents-pass/impact?**", (route) => route.fulfill(answer));
         await again();
         await expect(affects.locator("li")).toHaveCount(50);

@@ -48,6 +48,9 @@ type PassageImpact struct {
 	// WaitingUnread says some of the changes still waiting could not be read,
 	// so Waiting may lack some.
 	WaitingUnread bool `json:"waiting_unread,omitempty"`
+	// Changing is each change still waiting that alters the passage, with the
+	// words it would put there, whether or not it carries an account.
+	Changing PassageWaiting `json:"changing"`
 }
 
 // BearingNote names, in a few words to stand beside a question, the note at
@@ -90,8 +93,8 @@ func impactQuestion(account *artifact.Impact) *ImpactQuestion {
 
 // WaitingOverlaps is how many changes to one document wait to be published, and
 // the admitted work they overlap. Changes is each of them, and each proposed
-// change to the document not written into it yet, that carries an account, and
-// ChangesProblem why the proposed ones could not be read.
+// change to the document not written into it yet, and ChangesProblem why the
+// proposed ones could not be read.
 type WaitingOverlaps struct {
 	Waiting int              `json:"waiting"`
 	Work    []OverlappedWork `json:"work"`
@@ -178,8 +181,14 @@ func ReadPassageImpact(ctx context.Context, reading DesignDocuments, id, address
 	passages := len(impact.Affects)
 
 	waiting, err := overlaps(ctx, id)
-	impact.Waiting = (&impactNames{reading: reading, read: read, work: waiting.Work, titles: titles}).waitingAccounts(ctx, id, address, waiting.Changes)
+	names := &impactNames{reading: reading, read: read, work: waiting.Work, titles: titles}
+	impact.Waiting = names.waitingAccounts(ctx, id, address, waiting.Changes)
 	impact.WaitingUnread = waiting.ChangesProblem != "" || (err != nil && waiting.Waiting == 0)
+	unread := waiting.ChangesProblem
+	if unread == "" && impact.WaitingUnread {
+		unread = err.Error()
+	}
+	impact.Changing = names.waitingWords(ctx, id, address, waiting.Changes, unread)
 	listed := map[string]bool{}
 	for _, work := range waiting.Work {
 		if !listed[work.ID] {
