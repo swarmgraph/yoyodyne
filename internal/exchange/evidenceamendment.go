@@ -50,10 +50,13 @@ type AmendmentProposal struct {
 	Intent   string
 	// Revision is the document's revision the proposal was proposed against,
 	// and empty where the proposal did not record one.
-	Revision   string
-	RunID      string
-	WorkItemID string
-	RaisedAt   time.Time
+	Revision string
+	// RunID is the run it was raised in, and ConversationID the conversation
+	// where it was raised in one instead.
+	RunID          string
+	ConversationID string
+	WorkItemID     string
+	RaisedAt       time.Time
 }
 
 // AmendmentDecision is what was decided, by whom, when, and why.
@@ -137,8 +140,12 @@ func (a AmendmentEvidence) Text() string {
 	if proposal.Intent != "" {
 		fmt.Fprintf(&rendered, "  intent, as the proposer said: %s\n", proposal.Intent)
 	}
-	if proposal.WorkItemID != "" || proposal.RunID != "" {
-		fmt.Fprintf(&rendered, "  raised in: run %s", orUnnamed(proposal.RunID))
+	if proposal.WorkItemID != "" || proposal.RunID != "" || proposal.ConversationID != "" {
+		if proposal.ConversationID != "" {
+			fmt.Fprintf(&rendered, "  raised in: conversation %s", proposal.ConversationID)
+		} else {
+			fmt.Fprintf(&rendered, "  raised in: run %s", orUnnamed(proposal.RunID))
+		}
 		if proposal.WorkItemID != "" {
 			fmt.Fprintf(&rendered, ", for work item %s", proposal.WorkItemID)
 		}

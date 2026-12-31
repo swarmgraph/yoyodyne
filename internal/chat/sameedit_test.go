@@ -15,6 +15,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/artifact"
 	backendapi "github.com/mason-bryant/yoyodyne/internal/backend"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/notify"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
@@ -219,5 +220,56 @@ func TestAProposalThatIsNotRecordedIsSaid(t *testing.T) {
 	reply := said(t, session, inChat)
 	if records, _ := session.options.Amendments.List(); len(records) != 0 || len(reply.ProposedAmendments) != 0 {
 		t.Fatalf("an unreadable block proposed %+v", records)
+	}
+}
+
+// A change proposed from a conversation is said to come from that conversation,
+// and never from a run, wherever it is read; one from a run still names its run.
+func TestAProposalMadeInAConversationIsNotSaidToComeFromARun(t *testing.T) {
+	t.Parallel()
+
+	session, _, _ := scripted(t, proposes("say ten days", "the operator asked"))
+	said(t, session, inChat)
+	records, err := session.options.Amendments.List()
+	if err != nil || len(records) != 1 {
+		t.Fatalf("proposed: %+v, %v", records, err)
+	}
+	proposal := *records[0].Proposal
+	conversation := session.state.ConversationID
+	ran := proposal
+	ran.RunID = "run-0123456789abcdef0123456789abcdef"
+
+	for _, test := range []struct {
+		proposal          amendment.Proposal
+		reads             string
+		run, conversation string
+	}{
+		{proposal, "in conversation " + conversation, "", conversation},
+		{ran, "in run " + ran.RunID, ran.RunID, ""},
+	} {
+		if whole := amendment.ReadWhole(records, test.proposal); !strings.Contains(whole, test.reads) || strings.Contains(whole, "run "+conversation) {
+			t.Errorf("read whole, it does not say %q:\n%s", test.reads, whole)
+		}
+		raised, err := notify.FromProposal(test.proposal)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if refs := raised.Event.Refs; refs.RunID != test.run || refs.ConversationID != test.conversation {
+			t.Errorf("the message that it was raised refers to %+v", refs)
+		}
+		for _, decidedIn := range []string{"chat-of-the-owner", ""} {
+			decided, err := notify.FromDecision(test.proposal, amendment.Decision{ProposalID: test.proposal.ID, Verdict: amendment.VerdictDeclined,
+				Decider: amendment.DeciderOwner, Authority: domain.RoleArchitect, Reason: "a fortnight is right", Conversation: decidedIn, DecidedAt: fixedClock{}.Now()})
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := decidedIn
+			if want == "" {
+				want = test.conversation
+			}
+			if refs := decided.Event.Refs; refs.RunID != test.run || refs.ConversationID != want {
+				t.Errorf("the message that it was decided refers to %+v, want conversation %q", refs, want)
+			}
+		}
 	}
 }

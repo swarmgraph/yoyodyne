@@ -28,7 +28,11 @@ func ReadWhole(records []Record, proposal Proposal) string {
 	if proposal.Agent != "" && proposal.Agent != string(proposal.Role) {
 		proposer = proposal.Agent + " (" + string(proposal.Role) + ")"
 	}
-	fmt.Fprintf(&rendered, "Proposed by: %s, in run %s", proposer, proposal.RunID)
+	if run, conversation := proposal.RaisedIn(); conversation != "" {
+		fmt.Fprintf(&rendered, "Proposed by: %s, in conversation %s", proposer, conversation)
+	} else {
+		fmt.Fprintf(&rendered, "Proposed by: %s, in run %s", proposer, run)
+	}
 	if proposal.WorkItemID != "" {
 		fmt.Fprintf(&rendered, ", working on %s", proposal.WorkItemID)
 	}
