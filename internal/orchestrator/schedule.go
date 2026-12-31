@@ -8173,7 +8173,7 @@ func passedOverReason(entry backlog.Entry) (string, bool) {
 	case entry.NeedsDesign:
 		return needsDesignReason(entry.NeedsDesignSince), true
 	case entry.Awaiting != "" && !entry.AwaitingLanding:
-		return heldReason(entry.Awaiting, entry.AwaitingCarryOut), true
+		return heldReason(entry), true
 	case entry.HumanGates.Holds():
 		return entry.Hold(), true
 	default:
@@ -8189,11 +8189,13 @@ func passedOverReason(entry backlog.Entry) (string, bool) {
 // waiting for something. An item in more than one is told the thing that would
 // still hold once the others lifted.
 //
-// A held item is one of two classes rather than one, because the two have
-// different next movers: a stoppage nobody has decided about waits on the
-// development manager, and a decision she recorded waits on the harness. The
-// queue already knows which — the hold says so — and reporting both as one class
-// is what made thirty-three carried-out-shaped items read as a decision backlog.
+// A held item is one of four classes rather than one, because what each waits
+// for differs: a stoppage nobody has decided about waits on the development
+// manager, a decision she recorded waits on the harness, and a decision to wait
+// waits on the work item or the time it names. The queue already knows which —
+// the hold says so, and a wait that is over or can never end is no longer on it
+// (readmodel's endWaits) — and reporting a decided one as undecided sends a
+// reader to somebody who owes nothing.
 // A gated item is a third mover again — the person whose step it is — and is its
 // own class for the same reason.
 func unreadyClass(entry backlog.Entry) runstate.PassedOverClass {
@@ -8206,6 +8208,10 @@ func unreadyClass(entry backlog.Entry) runstate.PassedOverClass {
 		return runstate.PassedOverWaitingOnDesign
 	case entry.AwaitingCarryOut:
 		return runstate.PassedOverAwaitingCarryOut
+	case entry.AwaitingWork != "":
+		return runstate.PassedOverAwaitingWork
+	case entry.AwaitingUntil != nil:
+		return runstate.PassedOverAwaitingTime
 	case entry.Awaiting != "" && !entry.AwaitingLanding:
 		return runstate.PassedOverAwaitingDecision
 	case entry.HumanGates.Holds():
@@ -8228,17 +8234,21 @@ func unreadyClass(entry backlog.Entry) runstate.PassedOverClass {
 // nothing anybody could act on — which is how 41 items, two of them p0, went a
 // morning without one line saying which of them were waiting on a person.
 //
-// It opens on which of the two waits this is, because that is what says who to
-// go to: a stoppage nobody has decided about is the development manager's, and a
-// decision she recorded is the harness's to act on. The words after it are the
-// hold's own account, which says the same thing at length.
-func heldReason(awaiting string, carryOut bool) string {
+// It opens on which of the waits unreadyClass tells apart this is, because that
+// is what says who to go to. The words after it are the hold's own account, which
+// is what the health reading says of the item too.
+func heldReason(entry backlog.Entry) string {
 	held := "it is held for a decision nobody has made and this is not a wait for anything"
-	if carryOut {
+	switch unreadyClass(entry) {
+	case runstate.PassedOverAwaitingCarryOut:
 		held = "it is held for the carry-out of a decision already recorded and this is not a wait for anything"
+	case runstate.PassedOverAwaitingWork:
+		held = "it is held by the development manager's decision to wait on " + entry.AwaitingWork
+	case runstate.PassedOverAwaitingTime:
+		held = "it is held by the development manager's decision to wait until " + localStamp(*entry.AwaitingUntil)
 	}
 	return fmt.Sprintf("%s: %s. Until that is settled, it is passed over at every pull",
-		held, singleLine(awaiting, maxScheduleReasonBytes))
+		held, singleLine(entry.Awaiting, maxScheduleReasonBytes))
 }
 
 // parkedReason says that the work was deliberately taken out of reach, and says

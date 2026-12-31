@@ -193,7 +193,8 @@ closed in the harness's name, and while it stands `yoyo status` holds the item
 as the harness's move rather than as a decision waiting on anybody. The
 operator's pause and the intake hold stop it exactly as they stop a recorded
 decision's carry-out; a decision she records about the current stoppage first is
-carried out instead. A decision already carried out for an earlier stoppage of
+carried out instead, and where that decision is to wait, the harness does not
+continue the run and `yoyo status` says what the wait is on. A decision already carried out for an earlier stoppage of
 the same run does not prevent this continuation. If the watching session restarts
 between the silence and the continuation, its replacement reads the run and
 docket records and carries on the same run under the same bounds. Maintenance

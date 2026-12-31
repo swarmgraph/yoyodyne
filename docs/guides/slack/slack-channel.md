@@ -352,7 +352,8 @@ nothing is pulling.
 
 **The cause is the last poll's own, rather than this message's.** A session that
 starts nothing records what it passed over and why — awaiting a decision,
-awaiting carry-out of one already recorded, parked, carried in a conversation,
+awaiting carry-out of one already recorded, waiting on work or until a time the
+development manager decided to wait for, parked, carried in a conversation,
 sequenced behind a run, waiting out the provider's usage limit — and this reads
 that account rather than working out a second one from the silence. The first two
 are named apart because they are two different people to go to, and the message
