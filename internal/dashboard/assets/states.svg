@@ -1,0 +1,238 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1605" width="1000" height="1605">
+<!-- The states a work item can be in, their details, and its moves. Every box, arrow and line is marked with what it shows, and states_test.go holds the marks to the list in internal/readmodel/workitemstates.go and workitemmoves.go, and the colours to dashboard.css. -->
+<style>
+:root { --ink: #1b1f24; --ink-soft: #3d444d; --panel: #ffffff; --panel-inset: #f1f2ee; --rule-strong: #aab1ba; --accent: #1f5f8b; --accent-paper: #e6f0f7; --held: #7a5a00; --held-paper: #fbf3dc; --landed: #1f6f43; --landed-paper: #e7f4ec; }
+@media (prefers-color-scheme: dark) { :root { --ink: #e8eaed; --ink-soft: #c5cad1; --panel: #1b1f24; --panel-inset: #22272d; --rule-strong: #4a525c; --accent: #7db6e0; --accent-paper: #1c2a36; --held: #e6c46a; --held-paper: #2f2915; --landed: #7dcf9a; --landed-paper: #1a2d22; } }
+text { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; fill: var(--ink); }
+.h { font-size: 18px; font-weight: 700; }
+.b { font-size: 14px; text-anchor: middle; }
+.m { font-size: 14px; font-weight: 700; }
+.l { font-size: 13px; fill: var(--ink-soft); }
+.a { fill: none; stroke: var(--ink-soft); stroke-width: 1.7; marker-end: url(#head); }
+#head path { fill: var(--ink-soft); }
+.state { fill: var(--panel-inset); stroke: var(--rule-strong); stroke-width: 2; }
+.detail { fill: var(--panel); stroke: var(--rule-strong); stroke-width: 1.3; }
+.working .state { fill: var(--accent-paper); stroke: var(--accent); }
+.working .detail { stroke: var(--accent); }
+.stopped .state { fill: var(--held-paper); stroke: var(--held); }
+.stopped .detail { stroke: var(--held); }
+.landed .state { fill: var(--landed-paper); stroke: var(--landed); }
+.landed .detail { stroke: var(--landed); }
+.closed .state { fill: var(--panel); stroke-dasharray: 6 5; }
+.pausing .detail { stroke-dasharray: 4 4; }
+</style>
+<defs><marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z"/></marker></defs>
+<rect class="detail" x="455" y="14" width="200" height="34" rx="17"/><text class="b" x="555" y="36">The item is filed</text>
+<g data-moves="filed-held"><path class="a" d="M500 48 L500 66 L300 66 L300 90"/>
+</g>
+<g data-moves="filed-ready"><path class="a" d="M610 48 L610 66 L780 66 L780 90"/>
+</g>
+<g data-state="held-back"><rect class="state" x="30" y="90" width="480" height="335" rx="12"/><text class="h" x="44" y="116">1. Not started, held back</text>
+<g data-details="parked"><rect class="detail" x="42" y="130" width="222" height="48" rx="7"/>
+<text class="b" x="153" y="150.5">Parked by the Lead</text>
+<text class="b" x="153" y="167.5">Product Manager</text>
+</g>
+<g data-details="needs-design"><rect class="detail" x="274" y="130" width="222" height="48" rx="7"/>
+<text class="b" x="385" y="159">Needs a design</text>
+</g>
+<g data-details="comes-after"><rect class="detail" x="42" y="187" width="222" height="48" rx="7"/>
+<text class="b" x="153" y="207.5">Comes after</text>
+<text class="b" x="153" y="224.5">another item</text>
+</g>
+<g data-details="covered"><rect class="detail" x="274" y="187" width="222" height="48" rx="7"/>
+<text class="b" x="385" y="207.5">Covered by its own</text>
+<text class="b" x="385" y="224.5">smaller pieces</text>
+</g>
+<g data-details="conversation"><rect class="detail" x="42" y="244" width="222" height="48" rx="7"/>
+<text class="b" x="153" y="264.5">Done in a role’s</text>
+<text class="b" x="153" y="281.5">conversation</text>
+</g>
+<g data-details="person-step"><rect class="detail" x="274" y="244" width="222" height="48" rx="7"/>
+<text class="b" x="385" y="264.5">Needs a step only</text>
+<text class="b" x="385" y="281.5">the operator can take</text>
+</g>
+<g data-details="instruction"><rect class="detail" x="42" y="301" width="222" height="48" rx="7"/>
+<text class="b" x="153" y="321.5">Paused by an</text>
+<text class="b" x="153" y="338.5">instruction</text>
+</g>
+<g data-details="outside-epics"><rect class="detail" x="274" y="301" width="222" height="48" rx="7"/>
+<text class="b" x="385" y="321.5">Outside the open epics,</text>
+<text class="b" x="385" y="338.5">or epic budget spent</text>
+</g>
+<g data-details="elsewhere"><rect class="detail" x="42" y="358" width="222" height="48" rx="7"/>
+<text class="b" x="153" y="378.5">Waits on another factory,</text>
+<text class="b" x="153" y="395.5">or on a missing part</text>
+</g>
+<g data-details="unreadable"><rect class="detail" x="274" y="358" width="222" height="48" rx="7"/>
+<text class="b" x="385" y="378.5">Can’t be read, with</text>
+<text class="b" x="385" y="395.5">the reason</text>
+</g>
+</g>
+<g data-state="ready"><rect class="state" x="610" y="90" width="360" height="335" rx="12"/><text class="h" x="624" y="116">2. Ready, not started</text>
+<g data-details="no-slot"><rect class="detail" x="624" y="130" width="332" height="48" rx="7"/>
+<text class="b" x="790" y="159">No free slot</text>
+</g>
+<g data-details="same-files"><rect class="detail" x="624" y="187" width="332" height="48" rx="7"/>
+<text class="b" x="790" y="207.5">Comes after work that</text>
+<text class="b" x="790" y="224.5">changes the same files</text>
+</g>
+<g data-details="tried-again"><rect class="detail" x="624" y="244" width="332" height="48" rx="7"/>
+<text class="b" x="790" y="264.5">Left for another slot, or</text>
+<text class="b" x="790" y="281.5">waiting to be tried again</text>
+</g>
+<g data-details="starts-held"><rect class="detail" x="624" y="301" width="332" height="48" rx="7"/>
+<text class="b" x="790" y="321.5">New work is stopped</text>
+<text class="b" x="790" y="338.5">for everything</text>
+</g>
+<g data-details="not-starting"><rect class="detail" x="624" y="358" width="332" height="48" rx="7"/>
+<text class="b" x="790" y="387">Nothing is starting</text>
+</g>
+</g>
+<g data-moves="hold-ends"><path class="a" d="M510 200 L610 200"/>
+<text class="l" x="560" y="192" text-anchor="middle">hold ends</text>
+</g>
+<g data-moves="held"><path class="a" d="M610 300 L510 300"/>
+<text class="l" x="560" y="292" text-anchor="middle">held again</text>
+</g>
+<g data-state="stopped" class="stopped"><rect class="state" x="30" y="520" width="270" height="330" rx="12"/><text class="h" x="44" y="546">4. Stopped</text>
+<g data-details="design-first"><rect class="detail" x="42" y="560" width="246" height="48" rx="7"/>
+<text class="b" x="165" y="589">Needs a design first</text>
+</g>
+<g data-details="cannot-be-met"><rect class="detail" x="42" y="616" width="246" height="48" rx="7"/>
+<text class="b" x="165" y="645">Can’t be met as written</text>
+</g>
+<g data-details="needs-decision"><rect class="detail" x="42" y="672" width="246" height="48" rx="7"/>
+<text class="b" x="165" y="701">Needs a decision</text>
+</g>
+<g data-details="waits-by-decision"><rect class="detail" x="42" y="728" width="246" height="48" rx="7"/>
+<text class="b" x="165" y="757">Waiting, by decision</text>
+</g>
+<g data-details="decided"><rect class="detail" x="42" y="784" width="246" height="48" rx="7"/>
+<text class="b" x="165" y="804.5">Decided, waiting for the</text>
+<text class="b" x="165" y="821.5">harness to act</text>
+</g>
+</g>
+<g data-moves="parked-or-split"><path class="a" d="M205 520 L205 425"/>
+<text class="l" x="212" y="468" text-anchor="start">parked, or</text>
+<text class="l" x="212" y="483" text-anchor="start">split up</text>
+</g>
+<g data-moves="stop-remains"><path class="a" d="M50 425 L50 520"/>
+<text class="l" x="57" y="455" text-anchor="start">hold ends, but its</text>
+<text class="l" x="57" y="470" text-anchor="start">stop still needs</text>
+<text class="l" x="57" y="485" text-anchor="start">an answer</text>
+</g>
+<g data-moves="settled"><path class="a" d="M288 520 L288 450 L650 450 L650 425"/>
+<text class="l" x="530" y="444" text-anchor="middle">its design lands, or its cause clears</text>
+</g>
+<g data-moves="started-by-name"><path class="a" d="M410 425 L410 520"/>
+<text class="l" x="403" y="486" text-anchor="end">a person starts</text>
+<text class="l" x="403" y="501" text-anchor="end">it by name</text>
+</g>
+<g data-moves="given-back"><path class="a" d="M880 520 L880 425"/>
+<text class="l" x="887" y="468" text-anchor="start">the start didn’t</text>
+<text class="l" x="887" y="483" text-anchor="start">take hold</text>
+</g>
+<g data-state="worked-on" class="working"><rect class="state" x="370" y="520" width="600" height="330" rx="12"/><text class="h" x="534" y="546">3. Being worked on</text>
+<g data-details="starting"><rect class="detail" x="385" y="560" width="92" height="66" rx="7"/>
+<text class="b" x="431" y="598">Starting</text>
+</g>
+<g data-details="developing"><rect class="detail" x="499" y="560" width="96" height="66" rx="7"/>
+<text class="b" x="547" y="589.5">Being</text>
+<text class="b" x="547" y="606.5">developed</text>
+</g>
+<g data-details="checks-here checks-github checks-answered"><rect class="detail" x="617" y="560" width="214" height="66" rx="7"/><text class="b" x="724" y="581">In checks: here,</text><text class="b" data-moves="github-answers" x="724" y="598">in GitHub’s, then answered</text><text class="b" x="724" y="615">and not taken up yet</text></g>
+<g data-details="in-review"><rect class="detail" x="853" y="560" width="102" height="66" rx="7"/>
+<text class="b" x="904" y="598">In review</text>
+</g>
+<g data-details="by-hand"><rect class="detail" x="385" y="646" width="150" height="48" rx="7"/>
+<text class="b" x="460" y="666.5">Marked as taken</text>
+<text class="b" x="460" y="683.5">by hand</text>
+</g>
+<g data-details="repair"><rect class="detail" x="560" y="684" width="230" height="46" rx="7"/>
+<text class="b" x="675" y="703.5">Back with the developer</text>
+<text class="b" x="675" y="720.5">for repair</text>
+</g>
+<g class="pausing" data-details="paused" data-moves="pauses goes-on"><rect class="detail" x="560" y="756" width="340" height="76" rx="7"/><text class="b" x="730" y="782">Paused for something outside it:</text><text class="b" x="730" y="799">a usage limit, GitHub down, other work.</text><text class="b" x="730" y="816">Any step can pause, then carries on.</text></g>
+</g>
+<g data-moves="slot-takes-it"><path class="a" d="M720 425 L720 482 L431 482 L431 560"/>
+<text class="l" x="585" y="498" text-anchor="middle">a free slot takes it</text>
+</g>
+<g data-moves="developer-starts"><path class="a" d="M477 593 L499 593"/>
+</g>
+<g data-moves="checked-here sent-to-github"><path class="a" d="M595 593 L617 593"/>
+</g>
+<g data-moves="reviewed answer-passes"><path class="a" d="M831 593 L853 593"/>
+</g>
+<g data-moves="run-takes-over"><path class="a" d="M431 646 L431 626"/>
+<text class="l" x="438" y="641" text-anchor="start">a run takes it</text>
+</g>
+<g data-moves="check-fails answer-fails"><path class="a" d="M705 626 L705 684"/>
+<text class="l" x="698" y="650" text-anchor="end">fails, or conflicts</text>
+<text class="l" x="698" y="665" text-anchor="end">with main</text>
+</g>
+<g data-moves="checked-again"><path class="a" d="M770 684 L770 626"/>
+<text class="l" x="777" y="659" text-anchor="start">fixed</text>
+</g>
+<g data-moves="changes-asked"><path class="a" d="M880 626 L880 707 L790 707"/>
+<text class="l" x="873" y="700" text-anchor="end">changes</text>
+</g>
+<g data-moves="stops"><path class="a" d="M370 640 L300 640"/>
+<text class="l" x="335" y="632" text-anchor="middle">stops</text>
+</g>
+<g data-moves="carried-on"><path class="a" d="M300 776 L370 776"/>
+<text class="l" x="335" y="738" text-anchor="middle">carried</text>
+<text class="l" x="335" y="753" text-anchor="middle">on, or</text>
+<text class="l" x="335" y="768" text-anchor="middle">run again</text>
+</g>
+<g data-state="approved" class="landed"><rect class="state" x="370" y="930" width="600" height="120" rx="12"/><text class="h" x="570" y="956">5. Approved</text>
+<g data-details="in-queue"><rect class="detail" x="785" y="972" width="170" height="60" rx="7"/>
+<text class="b" x="870" y="1007">In the merge queue</text>
+</g>
+<g data-details="landing"><rect class="detail" x="570" y="972" width="185" height="60" rx="7"/>
+<text class="b" x="662.5" y="990">Checked and reviewed</text>
+<text class="b" x="662.5" y="1007">again on latest main,</text>
+<text class="b" x="662.5" y="1024">or landing</text>
+</g>
+<g data-details="handed-back"><rect class="detail" x="385" y="972" width="150" height="60" rx="7"/>
+<text class="b" x="460" y="1007">Handed back</text>
+</g>
+</g>
+<g data-moves="approved"><path class="a" d="M930 626 L930 972"/>
+<text class="l" x="923" y="895" text-anchor="end">approved</text>
+</g>
+<g data-moves="queue-takes-it-up"><path class="a" d="M785 1002 L755 1002"/>
+</g>
+<g data-moves="queue-hands-back"><path class="a" d="M570 1002 L535 1002"/>
+</g>
+<g data-moves="handed-back-and-repaired"><path class="a" d="M460 972 L460 707 L560 707"/>
+<text class="l" x="467" y="895" text-anchor="start">repaired</text>
+</g>
+<g data-moves="cannot-land"><path class="a" d="M385 1002 L220 1002 L220 850"/>
+<text class="l" x="302" y="994" text-anchor="middle">can’t land</text>
+</g>
+<g data-moves="lands-directly"><path class="a" d="M970 800 L986 800 L986 1185 L970 1185"/>
+<text class="l" x="978" y="1095" text-anchor="end">merged directly, where there is no queue</text>
+</g>
+<g data-state="merged" class="landed"><rect class="state" x="370" y="1130" width="600" height="110" rx="12"/><text class="h" x="384" y="1156">6. Merged</text>
+<g data-details="merged"><rect class="detail" x="570" y="1170" width="385" height="52" rx="7"/>
+<text class="b" x="762.5" y="1201">Merged, with the landing on record</text>
+</g>
+</g>
+<g data-moves="lands"><path class="a" d="M662 1032 L662 1170"/>
+<text class="l" x="655" y="1095" text-anchor="end">lands</text>
+</g>
+<g data-state="closed-not-merged" class="closed"><rect class="state" x="30" y="1130" width="270" height="110" rx="12"/><text class="h" x="44" y="1156">Closed, no merge recorded</text>
+<g data-details="no-merge-recorded"><text class="l" x="44" y="1183">Retired, or done with no merge on</text><text class="l" x="44" y="1199">record.</text></g><text class="l" data-moves="retired" x="44" y="1219">Any state but 6 can end here.</text>
+</g>
+<rect class="state" x="30" y="1275" width="940" height="310" rx="12"/><text class="h" x="44" y="1301">Less common moves</text>
+<g data-moves="rest-is-left"><text class="m" x="44" y="1328">5 to 1</text><text class="l" x="230" y="1328">A change lands but doesn’t finish its item, or a handed back change is split up.</text></g>
+<g data-moves="hand-back-remains"><text class="m" x="44" y="1354">1 to 5</text><text class="l" x="230" y="1354">The last smaller piece closes, and the handed back change is still there.</text></g>
+<g data-moves="put-back-in-the-queue"><text class="m" x="44" y="1380">4 to 5</text><text class="l" x="230" y="1380">A change that was set aside is put back in the merge queue.</text></g>
+<g data-moves="marked-by-hand"><text class="m" x="44" y="1406">1 or 2 to 3</text><text class="l" x="230" y="1406">Somebody marks it as taken by hand, or what held an item so marked ends.</text></g>
+<g data-moves="mark-by-hand-gives-way"><text class="m" x="44" y="1432">3 to 1 or 2</text><text class="l" x="230" y="1432">The mark by hand is cleared, or something else comes to hold the item.</text></g>
+<g data-moves="done-by-other-work"><text class="m" x="44" y="1458">1, 2 or 4 to 6</text><text class="l" x="230" y="1458">Other work that landed did the job.</text></g>
+<g data-moves="reopened"><text class="m" x="44" y="1484">6 or closed to 1 or 2</text><text class="l" x="230" y="1484">The item is opened again.</text></g>
+<g data-moves="reopened-still-held"><text class="m" x="44" y="1510">6 or closed to 4 or 5</text><text class="l" x="230" y="1510">It is opened again, and its stopped run or approved change still holds it.</text></g>
+<g data-moves="cannot-be-read"><text class="m" x="44" y="1536">Any to can’t be read</text><text class="l" x="230" y="1536">A record its state rests on can no longer be read.</text></g>
+<g data-moves="read-again"><text class="m" x="44" y="1562">Can’t be read to any</text><text class="l" x="230" y="1562">The record can be read again.</text></g>
+</svg>

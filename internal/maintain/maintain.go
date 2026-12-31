@@ -144,6 +144,9 @@
 //     reported once, naming the item and the kind of secret and never the
 //     value, so the credential can be replaced; nothing is edited. A key prefix
 //     quoted in a note is not a key, and is not reported.
+//   - item-moves: every unfinished work item's state compared with the one the
+//     last pass read (itemmoves.go). A move the list of moves does not have is
+//     reported to the architect once, until that report is handled.
 //   - sandbox: the live checks of the installed provider's sandbox, each a real
 //     session in a throwaway repository, judged by what it did
 //     (sandboxchecks.go). It is taken once a day or when the installed version
@@ -183,6 +186,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/oneline"
+	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 	"github.com/mason-bryant/yoyodyne/internal/releasecut"
 	"github.com/mason-bryant/yoyodyne/internal/repowrite"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
@@ -391,6 +395,12 @@ type Pass struct {
 	Reports      Reports
 	RepositoryID string
 	Build        string
+	// WorkItems reads every work item and its state, ItemRuns is the run records
+	// that date the states an item passed through, and ItemStates the states the
+	// last pass read; where one is nil the item moves step says so.
+	WorkItems  func(context.Context) *readmodel.WorkItemList
+	ItemRuns   ItemRuns
+	ItemStates ItemStates
 	// RunIndex is the run records' index the pass rebuilds; where it is nil the
 	// step says nothing is wired and the index is rebuilt only by the other
 	// readers that rebuild it (runstate.Store.RebuildRunIndex).
@@ -494,8 +504,9 @@ type underway struct {
 // index rebuilt, then reconcile, then the old scratch folders under .git
 // cleared, then what ended runs left running stopped, then the shared build cache trimmed, then what the factory holds on the disk measured, then the launch agent kept, then the tracker's cleanup, with the record of the cleanup where one ran,
 // then the measurement of the tracker's store, then its rebuild, then the
-// check of its limits, then the read of its export for secrets, and then the
-// live checks of the provider's sandbox.
+// check of its limits, then the read of its export for secrets, then the
+// work items' moves compared with the list, and then the live checks of the
+// provider's sandbox.
 type offGoroutine struct {
 	indexed    runstate.SweepStep
 	reconciled runstate.SweepStep
@@ -510,6 +521,7 @@ type offGoroutine struct {
 	rebuilt    runstate.SweepStep
 	limits     runstate.SweepStep
 	secrets    runstate.SweepStep
+	itemMoves  runstate.SweepStep
 	sandbox    runstate.SweepStep
 }
 
@@ -621,6 +633,7 @@ func (p *Pass) Look(ctx context.Context, now time.Time) {
 		work.rebuilt = p.rebuildTracker(ctx)
 		work.limits = p.checkTrackerLimits()
 		work.secrets = p.checkTrackerSecrets()
+		work.itemMoves = p.checkItemMoves(ctx)
 		work.sandbox = p.checkSandbox(ctx, sandbox, sandboxUnread)
 		done <- work
 	}()
@@ -707,6 +720,7 @@ func (p *Pass) finish(ctx context.Context, done offGoroutine) {
 	recorded.Steps = append(recorded.Steps, done.rebuilt)
 	recorded.Steps = append(recorded.Steps, done.limits)
 	recorded.Steps = append(recorded.Steps, done.secrets)
+	recorded.Steps = append(recorded.Steps, done.itemMoves)
 	recorded.Steps = append(recorded.Steps, done.sandbox)
 	if done.sandbox.SandboxReading != nil {
 		p.sandboxReading = done.sandbox.SandboxReading

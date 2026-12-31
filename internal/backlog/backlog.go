@@ -1083,6 +1083,12 @@ const (
 	HeldByEpicBudget HoldKind = "epic-budget"
 )
 
+// HoldKinds is every kind of hold.
+func HoldKinds() []HoldKind {
+	return []HoldKind{HeldForAPerson, HeldForAGate, HeldParked, HeldForDesign, HeldWaitingOn, HeldInherited, HeldByConversation, HeldUnread,
+		HeldCovered, HeldByDirective, HeldByStall, HeldByScheduler, HeldOutsideEpics, HeldByEpicBudget}
+}
+
 // NeedsDesignHold is what holds an item carrying the needs-design label, in the
 // words every place that refuses to start one uses: the queue, the scheduler's
 // passed-over reasons, the re-run carry-out, and the pipeline's own start. It is
