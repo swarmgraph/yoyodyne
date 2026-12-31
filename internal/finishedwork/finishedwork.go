@@ -156,6 +156,21 @@ func SentBackFor(kept []followup.FollowUp, item string) (followup.FollowUp, bool
 	return latest, true
 }
 
+// FinishStanding is the latest follow-up of this kind about the item, where the
+// finish it records still stands: it is open, or its check passed because the
+// item was closed. One the Lead Product Manager sent back, or anybody else ended,
+// records no finish that stands, and neither does any before it.
+func FinishStanding(kept []followup.FollowUp, item string) (followup.FollowUp, bool) {
+	var latest followup.FollowUp
+	found := false
+	for _, f := range kept {
+		if Is(f) && Item(f) == item {
+			latest, found = f, true
+		}
+	}
+	return latest, found && latest.Closed == nil
+}
+
 // Recorded is what recording a finish wrote.
 type Recorded struct {
 	FollowUp followup.FollowUp

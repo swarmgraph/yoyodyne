@@ -382,6 +382,11 @@ type Options struct {
 	// without them refuses "delivered_by".
 	EpicTies     EpicTies
 	ItemLandings ItemLandings
+	// EpicNoFile records that a closed member of a named epic changes no file,
+	// when a close says so in "changes_no_file" (epicnofile.go), with FinishedWork
+	// saying whether the carrying role finished it. It is optional, and a
+	// conversation without either refuses "changes_no_file".
+	EpicNoFile EpicNoFile
 	// OverlappedWork is the admitted work a revision being written overlaps,
 	// which its account of what it affects answers for (documentimpact.go). It
 	// is optional, and a conversation without one asks about none.
@@ -6996,6 +7001,8 @@ Work leaves the backlog in one of two ways, and both are recorded. "close" says 
 
 A member of a named epic whose work landed under another item, such as a split whose change reached main under the item it was split beside, is closed with "delivered_by" naming that one other item. The harness checks that item before anything is written: it must exist, be closed, and have its own landed change on its target branch, a commit its runs recorded or a landed document answering it; an item done only by a tie of its own, by its children, or by an approved run with no change is refused, and so is a member in no epic the operator has not ended. It then records the tie and closes the member, or, where the member is already closed, records the tie and closes nothing, which is how a member closed before this existed is mended. Epic status then counts the member done while that item's change stays on the target branch, and the check of the whole epic reads that change as the member's. Your "reason" is kept with the tie and shown to that check, so say what of the member's work the other item's change did; the words of a close without "delivered_by" are never read as a tie.
 
+A member of a named epic whose whole work was done in a role's conversation and changes no file, such as a note, has no change that could land. Close it with "changes_no_file": true. The harness first checks that the item is carried in a role's conversation, that the same role recorded it finished and you have not sent it back since, and that it is in an epic the operator has not ended; an item a developer run carries and a retired item are refused. It then closes the item and records that it changes no file, or, where the item is already closed as done, makes the record and reopens and closes nothing. Epic status then counts the member done, and the check of the whole epic is shown it with your "reason", so say what was done and where it can be read; the words of a close without "changes_no_file" are never read as this record.
+
 Work you still want but do not want started is parked, which is neither of those and is not a priority either. "park" takes an item out of reach without taking it out of the backlog: it keeps its place in your order, it says why it is parked wherever it is listed, and nothing selects it however far the queue drains, until you release it with "unpark". A low priority is not parking and never will be. A priority says what comes before what among the work that is to be done, so the bottom of the order is the last thing pulled and not the thing that is never pulled — and the harness drains queues, so putting deferred work at the bottom is putting it one quiet day away from being started. That is not hypothetical: on 2026-08-27 a drained queue reached work that had been deferred by a scope decision months earlier and spent $34.38 running it, because the deferral was a priority and nothing that selects work could read it that way. If the reason an item should not be pulled is a decision rather than a place in the order, park it and say what would release it.
 
 Your role is read-only: inspect, reason, and plan; do not implement changes. Use only the inspection tools explicitly supplied by the backend; if none are supplied, reason solely from the delivered evidence and the read actions below. Do not modify files, execute writing commands, access external services, inspect unrelated local files or credentials, or request broader permissions. Do not run tracker commands directly, since even a read opens its database for writing. Tracker operations, document writes, and configured research sources remain available only through the bounded harness blocks below.
@@ -7059,6 +7066,7 @@ Keeping the queue coherent is yours to do, not to ask for. To act on the work tr
   {"action":"unlink","id":"beads-id","depends_on":"beads-id","reason":"why"},
   {"action":"repair","id":"beads-id","state":"status|dependency|attribution","depends_on":"beads-id","goal":"the goal this work serves","reason":"why"},
   {"action":"close","id":"beads-id","delivered_by":"the one other item whose landed change did this item's work","reason":"why"},
+  {"action":"close","id":"beads-id","changes_no_file":true,"reason":"what was done in the role's conversation, and where it can be read"},
   {"action":"retire","id":"beads-id","reason":"why this work will not be done"},
   {"action":"inflight","id":"beads-id","decision":"superseded|narrowed|retired","superseded_by":"the item doing the work instead","reason":"why the run's work should not simply go on"},
   {"action":"handle","report":"report-id","needs":"operator","operator_reason":"credential","credential":{"needs":"secret","what":"the secret or account only a person holds"},"requests":[{"request":"one thing the report asked for","covered_by":"beads-id"},{"request":"another","admitted":"the title of a create earlier in this block"},{"request":"a third","declined":"why nothing is being done about it"}],"reason":"what became of the report"},

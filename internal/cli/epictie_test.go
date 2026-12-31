@@ -68,3 +68,42 @@ func TestTheCheckOfTheWholeEpicIsGivenEachCountedTie(t *testing.T) {
 		t.Errorf("a tie status did not count was given: %+v, %v", uncounted, err)
 	}
 }
+
+// The check of the whole epic is given a member counted done because its work
+// changes no file with what each role said; one status did not count is given none.
+func TestTheCheckOfTheWholeEpicIsGivenEachMemberThatChangesNoFile(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	operator, err := epicscope.ForOperator(root, "yoyodyne")
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := time.Date(2026, 12, 31, 9, 0, 0, 0, time.UTC)
+	const note = "yoyodyne-k6p43.1"
+	if _, err := operator.Start(epicscope.Naming{Epic: "yoyodyne-k6p43", From: "terminal", Members: []string{note}}, at); err != nil {
+		t.Fatal(err)
+	}
+	progress, err := epicprogress.Open(root, "yoyodyne")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := progress.CloseNoFile(epicprogress.NoFileClose{Member: note, FinishedBy: domain.RoleDevelopmentManager, FollowUp: "followup-1", FinishedAt: at, Finished: "the note is written",
+		ClosedAt: at.Add(time.Hour), Role: domain.RoleProductManager, Conversation: "chat-1", Turn: 9, Reason: "read in full"}); err != nil {
+		t.Fatal(err)
+	}
+	record, err := epicscope.Read(root, "yoyodyne")
+	if err != nil {
+		t.Fatal(err)
+	}
+	view, err := epicprogress.Read(root, "yoyodyne", record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	member, uncounted := epiccheck.Member{WorkItemID: note}, epiccheck.Member{WorkItemID: note}
+	noFileWork(view, readmodel.EpicLandedCommit{WorkItemID: note, NoFile: &readmodel.EpicNoFileWork{}}, &member)
+	noFileWork(view, readmodel.EpicLandedCommit{}, &uncounted)
+	want := epiccheck.NoFile{FinishedBy: domain.RoleDevelopmentManager, Finished: "the note is written", ClosedBy: domain.RoleProductManager, Reason: "read in full"}
+	if member.NoFile == nil || *member.NoFile != want || uncounted.NoFile != nil {
+		t.Errorf("the check is given %+v, and %+v where status did not count it; want %+v and nothing", member.NoFile, uncounted.NoFile, want)
+	}
+}

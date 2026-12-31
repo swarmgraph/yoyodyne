@@ -603,10 +603,23 @@ the tie without closing it again. Status checks the tied item's change again at 
 reading and names it, as `<member> is done, delivered by <item>, landed on main as
 commit <commit>`; where that change is no longer on the target, the member is named as
 closed without its change having landed, with the tie beside it. The check of the whole
-epic is given the tied item's change as the member's, with the reason she gave. For an
+epic is given the tied item's change as the member's, with the reason she gave. A closed
+member whose whole work changes no file, such as a note a role wrote in its own
+conversation, has no change that could land. It counts as done when a role's
+conversation carries it, that role recorded it finished, and the Lead Product Manager
+closed it with `"changes_no_file": true`. The harness refuses that, saying why and
+closing nothing, on an item a developer run carries, on one retired without being done,
+on one its role has not recorded finished or that she has sent back since, and on one in
+no epic you have not ended. Giving the same close on an item already closed as done
+makes the record without reopening it. The record is kept in `epic-progress.json`
+beside the ties and belongs to that one closing: an item opened again and closed without
+it is not counted. The words of a close reason are never read as the record. Status says
+`<member> is done, and its work changes no file`, with who finished it, who closed it
+and why, and the check of the whole epic is given the same, with what the role said when
+it finished. For an
 epic you ended, a commit on the target counts only for a member the
 tracker had closed by then, because the commit does not say when it got there, and a
-tie only where it was written by then. An item with an unanswered question that names it keeps its
+tie, or a record that the work changes no file, only where it was written by then. An item with an unanswered question that names it keeps its
 epic from being shown as delivered. A question between roles that names it holds it while the
 question is open, unless every work item the question names is closed, which holds nothing even
 before the harness closes the question on its next maintenance pass. While its latest round is

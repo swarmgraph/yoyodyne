@@ -328,7 +328,8 @@ the old entry is kept. Beside the entries, not in any one of them, it keeps each
 member tied to the other item whose landed change delivered it, written when the Lead
 Product Manager closes the member with `delivered_by`, so naming an epic again keeps
 those ties; a later tie for the same member replaces the earlier one, which is kept
-as history ([which epics the factory works on](epic-mode/which-epics-the-factory-works-on.md)
+as history. It keeps there too each member she closed with `changes_no_file`, because
+a role did its whole work in conversation and no file changes ([which epics the factory works on](epic-mode/which-epics-the-factory-works-on.md)
 says how status counts one). A build older than ties refuses a progress file holding
 one, and so starts nothing while epic mode is on. `epic-progress-begun.json` lists the namings whose entry was
 begun, which shows that an entry once existed. Neither file is made until the first

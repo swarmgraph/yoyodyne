@@ -49,10 +49,11 @@ func (a TrackerAction) deliveredByProblems() []error {
 	return nil
 }
 
-// tiesClosed reports a close that ties its item to the item that delivered it,
-// which is meaningful on an item already closed: it records the tie alone.
-func (a TrackerAction) tiesClosed() bool {
-	return a.Action == actionClose && strings.TrimSpace(a.DeliveredBy) != ""
+// recordsOnClosed reports a close that is meaningful on an item already closed,
+// where it makes its record alone: one that ties the item to the item that
+// delivered it, or one that says its work changes no file (epicnofile.go).
+func (a TrackerAction) recordsOnClosed() bool {
+	return a.Action == actionClose && (strings.TrimSpace(a.DeliveredBy) != "" || a.ChangesNoFile)
 }
 
 // closeDeliveredBy checks the item delivered_by names, writes the tie, and then

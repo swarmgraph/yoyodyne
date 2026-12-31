@@ -194,6 +194,9 @@ type EpicLandedCommit struct {
 	// the member is counted done by that tie: the commit, run and document are
 	// then that item's own landed change (epictie.go).
 	DeliveredBy string `json:"delivered_by,omitempty"`
+	// NoFile is set for a member counted done because its close recorded that its
+	// work changes no file (epicnofile.go); there is then no commit.
+	NoFile *EpicNoFileWork `json:"no_file,omitempty"`
 	// Says is the line status prints for it (Line), which the dashboard's epic
 	// card lists in the epic's history.
 	Says string `json:"says,omitempty"`
@@ -206,6 +209,9 @@ func (l EpicLandedCommit) Line() string {
 	name := l.name
 	if name == "" {
 		name = l.WorkItemID
+	}
+	if l.NoFile != nil {
+		return l.NoFile.line(name)
 	}
 	if l.DeliveredBy != "" {
 		return l.deliveredLine(name)
@@ -1009,7 +1015,7 @@ func (s *epicStandings) doneAt(epic epicscope.Epic, entry epicprogress.Entry, id
 		if err != nil || done {
 			return done, handed, err
 		}
-		return s.tiedAt(id, at)
+		return s.recordedAt(id, at)
 	}
 	return pieces > 0, handed, nil
 }
@@ -1299,7 +1305,7 @@ func (s *epicStandings) member(epic epicscope.Epic, entry epicprogress.Entry, id
 		if err != nil || held > 0 && len(notDone) == 0 {
 			return epicMember{done: err == nil}, err
 		}
-		if counted, err := s.countTie(id); err != nil || counted {
+		if counted, err := s.countRecorded(id); err != nil || counted {
 			return epicMember{done: err == nil}, err
 		}
 		return s.replaced(epic, entry, id, returned, budgetRefuses, seen, notDone...)
@@ -1617,7 +1623,7 @@ func (s *epicStandings) children(id string, seen map[string]bool) (held int, not
 			}
 		}
 		if s.done(child) && !done {
-			if done, err = s.countTie(child); err != nil {
+			if done, err = s.countRecorded(child); err != nil {
 				return 0, nil, err
 			}
 		}
@@ -1685,7 +1691,7 @@ func (s *epicStandings) replaced(epic epicscope.Epic, entry epicprogress.Entry, 
 		why += fmt.Sprintf("; it is tied as delivered by %s, whose own landed change is not on its target branch, so the tie counts for nothing", s.name(tie.DeliveredBy, ""))
 	}
 	return epicMember{waits: []EpicWait{{Owner: MoverProductManager, Says: fmt.Sprintf(
-		"%s %s: admit it again, have it replaced, or ask the operator to take it out (yoyo epic remove %s %s --words <text>)", s.name(id, ""), why, epic.WorkItemID, id)}}}, nil
+		"%s %s: %sadmit it again, have it replaced, or ask the operator to take it out (yoyo epic remove %s %s --words <text>)", s.name(id, ""), why, s.noFileWay(id), epic.WorkItemID, id)}}}, nil
 }
 
 // pieces is each piece in the epic that stands for a member: one that came from
