@@ -18,7 +18,7 @@ passages:
     - id: p1.3
       at: the-ruling/3
       words: Naming a passage on work already admitted. A
-      changed: 1
+      changed: 5
     - id: p1.4
       at: the-ruling/4
       words: Goals are linked already. For a passage that
@@ -175,18 +175,36 @@ evidence:
       kind: judgment
       names: flagged and findRemoved in internal/readmodel/passagedelivery.go work the flags out from the items and the document on each read. Look for anything that stores a flag, or that schedules another look at one.
 status: active
-revision: 4
+revision: 5
 changed:
     action: amended
     by: architect
-    at: 2026-12-30T17:09:38.176721Z
-    reason: 'Names what would show nine agreed passages true, five of which the harness reported as not checked after their work closed (yoyodyne-tj34j). Each test named was read on main at 5da0ae07e against what its passage says. Two passages also carry a judgment, for a part no test shows: the limit of 100 changes in the search for a removed passage, and that nothing stores a flag or schedules a check on it. No wording of the design changes.'
+    at: 2026-12-31T01:20:23.611086Z
+    reason: 'Carries the approved change amendment-c3e36ea00643641ad8a74d27196e8af2: serves also records which documents an item builds and no longer builds, so it takes four lists and needs at least one of them. Ruling 3 and the part on ending a link say so, as the design what-is-built-and-what-is-wanted asks when its first piece lands. Nothing about passages changes.'
+    outcomes:
+        - passage: p1.3
+          outcome: existing-work
+          names: yoyodyne-mz9ah
+    impact:
+        passages:
+            - passage: p1.3
+              answers:
+                - item: yoyodyne-mz9ah
+                  why: That work builds the two added lists, so the passage states what it does and asks nothing more of it.
+                - item: yoyodyne-5a7lt
+                  why: It shows a document's epics from the lines this action adds. The passage now says the action adds them, which is what that work needs, and nothing it relies on is removed.
+                - item: yoyodyne-hczrn
+                  why: It corrects what documents say is built. This revision keeps this one true and changes nothing that work rests on.
+                - item: yoyodyne-k6p43
+                  why: The epic keeps every link between a passage and its work as it was. The action gains two lists about documents, and naming or ending a passage works as before.
+        follows:
+            - 'Nothing further has to be built: the change for yoyodyne-mz9ah already takes the four lists and refuses an action that gives none of them.'
 approved:
     policy: approvals.designs
-    revision: 4
+    revision: 5
     by: harness
-    at: 2026-12-30T17:09:38.176721Z
-    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 98, for document-98.1 under the automatic approval policy
+    at: 2026-12-31T01:20:23.611086Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 229, for document-229.1 under the automatic approval policy
 ---
 Part of: overview > dashboard > document-tree-as-the-specification
 
@@ -196,12 +214,13 @@ This is the child design for piece 8 of [the owner document page design](documen
 
 It serves the v1 goal that the approved document tree is the product's specification, in the words "see each passage's dependencies, and the epics and work implementing a change to it, and follow them back", and the goal of a traceable chain from the brief through goals, designs, work, code changes and verification. It is held to the standing goals of plain language and near autonomy: no link is asked of the owner, and every link is named in words.
 
-It was written on December 27, 2026, and how a link ends was added on December 28, 2026. All three of its build pieces are on main. What exists today, how the page reads it, and the build pieces were last revised on December 29, 2026, read against main at 745ca96b2.
+It was written on December 27, 2026, and how a link ends was added on December 28, 2026. All three of its build pieces are on main. What exists today, how the page reads it, and the build pieces were last revised on December 29, 2026, read against main at 745ca96b2. The four lists `serves` takes were added on December 30, 2026, read in the change of yoyodyne-mz9ah that builds two of them.
 
 ## What exists today
 
 - A work item records the goal it serves as one line in its notes, added and never rewritten, read back with the newest line winning (`Note`, `NoteFor` and `NamedIn` in `internal/goal/goal.go`). A goal that carries an identifier is recorded by it.
 - A work item records each agreed passage it serves, and each it no longer serves, as a line in its notes (`internal/goal/passages.go`). Only the harness writes these lines, for the `passages` field on a creation and for the `serves` action, once it has checked them (`internal/chat/passageserving.go`).
+- A work item records which documents it builds, or that it builds none, as lines beside those (`internal/goal/builds.go`). [What is built and what is only wanted](what-is-built-and-what-is-wanted.md#the-ruling) rules on them.
 - A goal is an agreed passage: it sits under a goals document's `Goals` heading, which [passage identity](passage-identity.md) counts as agreed. Like any agreed passage, it gets an identity the first time its document is revised after identities began to be written, and is known by its address until then.
 - [What became of each edit](edit-outcomes.md) records each changed agreed passage's outcome in the revision's entry in the header. The words `existing-work` and `new-work` name a work item, and `new-work` must name one created after the edit.
 - [Impact before work](impact-before-work.md) puts a revision whose impact account carries a question to the owner on his approval. Naming a passage on work is refused while such a question waits, as section 7 below says.
@@ -213,7 +232,7 @@ It was written on December 27, 2026, and how a link ends was added on December 2
 
 1. **Two sides, each written by the role that already owns it, and nothing stored twice.** The document's side is the outcome entries the owning role writes (piece 6): they say which work carries out a change. The work's side is a line in the work item's notes, written when the work is admitted: it says which passage the work serves and at which revision. Each is the record of its own writer. The panel shows both, and says beside each link which side recorded it.
 2. **Naming a passage when work is admitted.** The tracker block's create action takes a new optional field, `passages`, a list of at most 10 entries, each naming a document by its id and an agreed passage by its identity. The harness checks each against the document's header on main and writes one line per passage on the new item, `Serves passage: <document> <identity> at revision <n>`, where `n` is the document's revision on main at admission. The line is written through the same path as the goal line, so notes stay append-only. The roles that admit work are the ones that may name a passage: the Lead Product Manager and, for the pieces she splits, the development manager.
-3. **Naming a passage on work already admitted.** A new tracker action, `serves`, open to the same roles, adds the same line to an existing item, at the document's current revision. It is how an older item gains a link, and how a flag of section 9 is cleared. The same action can also record that the item no longer serves a passage, as [Ending a link](#ending-a-link) says. It changes nothing else on the item.
+3. **Naming a passage on work already admitted.** A new tracker action, `serves`, open to the same roles, adds the same line to an existing item, at the document's current revision. It is how an older item gains a link, and how a flag of section 9 is cleared. The same action can also record that the item no longer serves a passage, as [Ending a link](#ending-a-link) says, and which documents the item builds or no longer builds, as [What is built and what is only wanted](what-is-built-and-what-is-wanted.md#the-ruling) says. It takes four lists and needs at least one of them. It changes nothing else on the item.
 4. **Goals are linked already.** For a passage that is a goal, every item whose goal line resolves to that goal serves it. The panel shows those items under the heading of work attributed to this goal, and says that the revision they were admitted against was not recorded. No item is rewritten to add a passage line for a goal it already names.
 5. **Epics are worked out from their members.** An epic serves the passages its members serve, each with the revision its member recorded. From an epic, the panel leads to each of those passages at that revision. Nothing is written on an epic, because its membership is the operator's own.
 6. **Landed changes.** For each item linked to a passage, the panel lists what landed for it, from the merge queue's record of each landing. Where a landing predates that record, it is read from the first line of the merge commits on main, at most the newest 1,000, with how many were not read said.
@@ -229,9 +248,9 @@ It was written on December 27, 2026, and how a link ends was added on December 2
 
 The role that admitted an item can record that it no longer serves a passage, so a flag for a removed or reworded passage can end while the work goes on.
 
-- **The field.** `serves` takes a second optional list, `ended`, in the same shape as `passages` and with the same limit of 10 entries. An action gives one list or both, and never the same passage in both. Its reason is required, and is kept in the item's notes.
-- **The line.** Each entry adds one line, `No longer serves passage: <document> <identity>`. For each passage the newest line of either kind decides, so a passage ended by mistake is named again with `passages`. Nothing earlier in the notes is changed.
-- **What is checked.** An entry is checked against the item's own lines and not against the document, because the document may no longer have the passage. One the item does not serve now is refused, naming the item and the passage. Section 7 does not refuse an ending: a question waiting on the owner holds back new links, not the removal of an old one.
+- **The field.** Beside `passages`, `serves` takes `ended`, in the same shape and with the same limit of 10 entries. Its other two lists, `builds` and `builds_ended`, are about documents and not passages. An action gives at least one of the four, and an empty `builds` counts as given, because it says the item builds no document. The same passage is never in both `passages` and `ended`. The action's reason is required, and is kept in the item's notes.
+- **The line.** Each entry of `ended` adds one line, `No longer serves passage: <document> <identity>`. For each passage the newest line of either kind decides, so a passage ended by mistake is named again with `passages`. Nothing earlier in the notes is changed.
+- **What is checked.** An entry of `ended` is checked against the item's own lines and not against the document, because the document may no longer have the passage. One the item does not serve now is refused, naming the item and the passage. Section 7 does not refuse an ending: a question waiting on the owner holds back new links, not the removal of an old one. If any entry in any of the four lists is refused, nothing in the action is recorded.
 - **Only the harness writes the line.** Text a role supplies that holds a line in this form is refused, as text holding a `Serves passage:` line is.
 - **What the panel shows afterwards.** The item leaves the passage's work, and its flag ends. Where the document's own outcome entry still names the item, the panel keeps that link as recorded by the document, and says that the work item has since recorded that it no longer serves the passage. For the check of section 8, an ended passage is one the item does not name.
 
@@ -250,7 +269,9 @@ Nothing here added a field to a header, a waiting write or a proposal, so no old
 
 - **8a. Links written and checked. Built** (yoyodyne-0w6b5). The `passages` field on create and the `serves` action, their description in the write instructions given to the roles that admit work, the note line, the refusal of section 7, the agreement check of section 8, and the bound of section 12, each with a test that the action or write is refused back naming the problem.
 - **8b. The delivery panel on real records. Built** (yoyodyne-9am1y). The delivery address; goal and epic links worked out as sections 4 and 5 say; landed changes; the flags of sections 9 and 10 in the panel and in Conflicts; the link from the list of what waits on the owner; removing the example delivery data and its heading. Browser tests at both screen sizes: every item is named by its title before its identifier; every date is local with the zone named; a flag says both revisions and who moves it next; the panel carries no Example heading.
-- **8c. Ending a link. Built** (yoyodyne-p47q7). Everything under [Ending a link](#ending-a-link): the `ended` list and its description in the write instructions, the line and its reading in `internal/goal/passages.go`, the refusals, and the panel's words where only the document still names the item. Tests: an ended link ends the flag of section 9 and of section 10 while the item stays open; a passage named again after an ending counts again; an ending is accepted for a passage the document no longer has; an entry the item does not serve is refused, naming it; an ended passage takes none of the 10 places.
+- **8c. Ending a link. Built** (yoyodyne-p47q7). The parts of [Ending a link](#ending-a-link) about passages: the `ended` list and its description in the write instructions, the line and its reading in `internal/goal/passages.go`, the refusals, and the panel's words where only the document still names the item. Tests: an ended link ends the flag of section 9 and of section 10 while the item stays open; a passage named again after an ending counts again; an ending is accepted for a passage the document no longer has; an entry the item does not serve is refused, naming it; an ended passage takes none of the 10 places.
+
+The `builds` and `builds_ended` lists are not a piece of this design. They are piece 1 of [What is built and what is only wanted](what-is-built-and-what-is-wanted.md#build-pieces-and-their-order), built by yoyodyne-mz9ah.
 
 ## What must be true
 
