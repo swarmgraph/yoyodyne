@@ -7,18 +7,18 @@ supports:
 built: partly built
 parent: dashboard
 status: active
-revision: 13
+revision: 14
 changed:
     action: amended
     by: architect
-    at: 2026-12-30T21:06:31.408704Z
-    reason: 'Carries the approved change from the label work (yoyodyne-pilry): the page shows labels between the title and the one line about the document, a planned document is never said to be checked against the code, and each line of the tree carries a short word for how much is built. Checked against main at 6f03b55c5. It also stops calling three things already in the code there work still to be built: the shorter page, the menu that opens by highlighted words, and the two lists piece 9c added to Conflicts. No ruling changes.'
+    at: 2026-12-31T02:42:01.797327Z
+    reason: 'yoyodyne-hczrn: the opening said piece 9c (yoyodyne-vxx2w) was not built, and that two later changes to the page would be on main once their items closed. All three are on main at e9a669b8c. The opening now says so and names the one part left, the prototype''s flows (yoyodyne-3s3r7, still open). No ruling changes. This was read from the landed commits; no test was run.'
 approved:
     policy: approvals.designs
-    revision: 13
+    revision: 14
     by: harness
-    at: 2026-12-30T21:06:31.408704Z
-    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 155, for document-155.1 under the automatic approval policy
+    at: 2026-12-31T02:42:01.797327Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 308, for document-308.1 under the automatic approval policy
 ---
 Part of: overview > dashboard
 
@@ -30,7 +30,7 @@ It serves the v1 goal that the approved document tree is the product's specifica
 
 It stays inside the v1 non-goals. The page is the local dashboard, not a hosted control plane. Every act it takes is the operator's own and is recorded as the command line records the same act. Only the operator, through his own token, takes them. It keeps no work state of its own.
 
-**How much is built,** read on December 29, 2026: every piece in section 9 except 9c, the remaining kinds of difference in Conflicts (yoyodyne-vxx2w). Section 7 also rules two later changes to the page: the shorter page (yoyodyne-8a8zs.9), and the menu that opens by highlighted words, with the wording of the counts (yoyodyne-d9zy9). Each of those two is on main once its item closes.
+**How much is built,** read at main e9a669b8c on December 30, 2026: every piece in section 9 is on main. The last was 9c, the remaining kinds of difference in Conflicts (yoyodyne-vxx2w), which landed that day. The two later changes to the page that section 7 rules are on main too: the shorter page (yoyodyne-8a8zs.9), and the menu that opens by highlighted words, with the wording of the counts (yoyodyne-d9zy9). One thing is left. The clickable prototype's chat, editing, and Changes and Conflicts flows do not yet match the page, and their own item (yoyodyne-3s3r7) brings them into line, as section 10 says. This design is marked partly built until that item lands.
 
 ## Whether this design passes
 
